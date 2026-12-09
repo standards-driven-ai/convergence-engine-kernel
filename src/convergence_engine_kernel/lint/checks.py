@@ -530,16 +530,19 @@ DECISION_KIND = "decision"
 STANDARD_KINDS = frozenset({"guideline", "pattern"})
 GOVERNED_BY_FIELD = "governed_by"
 RELATED_RECORDS_FIELD = "related_records"
+# The guideline and pattern schema version that moved a standard's Decisions into governed_by.
+STANDARD_GOVERNED_BY_SCHEMA_VERSION = 2
 
 
 def _check_standard_governance(context: _RecordContext, fields: dict[str, Any]) -> None:
-    """A guideline's or a pattern's `governed_by` names only Decisions, and once the record is at its kind's current
-    schema it names every Decision it holds in its header there, not in `related_records`
+    """A guideline's or a pattern's `governed_by` names only Decisions, and once the record is at the schema version that
+    moved them there it names every Decision it holds in its header there, not in `related_records`
     (decision:2026-12-09-each-relationship-is-a-typed-header-field). A record still to be migrated is left to
     RECORD_SCHEMA_BEHIND, since the migration moves its Decisions."""
     if context.kind.name not in STANDARD_KINDS:
         return
-    at_current_schema = fields.get(RECORD_SCHEMA_VERSION_FIELD) == context.kind.record_schema_version
+    stated = fields.get(RECORD_SCHEMA_VERSION_FIELD)
+    migrated = isinstance(stated, int) and is_schema_version(stated) and stated >= STANDARD_GOVERNED_BY_SCHEMA_VERSION
     for reference in context.references:
         if reference.field == GOVERNED_BY_FIELD and reference.record_kind != DECISION_KIND:
             context.report(
@@ -547,7 +550,7 @@ def _check_standard_governance(context: _RecordContext, fields: dict[str, Any]) 
                 f"governed_by names {reference.record_kind} `{reference.record_title}`: a {context.kind.name}'s governed_by "
                 "names only Decisions (artifact-types/registry.md § Guideline, § Pattern)",
             )
-        elif reference.field == RELATED_RECORDS_FIELD and reference.record_kind == DECISION_KIND and at_current_schema:
+        elif reference.field == RELATED_RECORDS_FIELD and reference.record_kind == DECISION_KIND and migrated:
             context.report(
                 "STANDARD_DECISION_FIELD",
                 f"related_records names Decision `{reference.record_title}`: a {context.kind.name} names the Decisions that "

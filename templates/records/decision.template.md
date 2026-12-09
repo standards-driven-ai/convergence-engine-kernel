@@ -19,7 +19,7 @@ concerns: $concerns_yaml
 # resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this Decision resolves, upheld or dismissed, with why in its Rationale
 # related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
 # principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles that ground it (artifact-types/registry.md § Decision)
-# principles_set_aside: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles it sets aside, each pair with the leading one declared in a tension
+# principles_set_aside: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles it sets aside (artifact-types/registry.md § Principle and Tension; TENSION_UNDECLARED)
 # related_paths: [docs/some-file.md]   repository paths
 ---
 

@@ -345,16 +345,15 @@ def _with_governing_moved(header: str, kind: str) -> str | None:
         decisions = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
         governing = [entry for entry in decisions if not _names_a_decision_of(kinds_own, entry)]
         kept = [entry for entry in entries if not _DECISION_ENTRY.match(entry)]
-        if governing:
-            existing = _top_level_block_span(lines, "governed_by")
-            if existing is not None:
-                lines[existing[1] : existing[1]] = governing
-                related = _top_level_block_span(lines, "related_records")
-                assert related is not None
-                start, end = related
-                lines[start:end] = [lines[start], *kept] if kept else []
-            else:
-                lines[start:end] = ["governed_by:", *governing, *(["related_records:", *kept] if kept else [])]
+        existing = _top_level_block_span(lines, "governed_by") if governing else None
+        if existing is not None:
+            lines[existing[1] : existing[1]] = governing
+            related = _top_level_block_span(lines, "related_records")
+            assert related is not None
+            start, end = related
+        if decisions:
+            remaining = ["related_records:", *kept] if kept else []
+            lines[start:end] = ["governed_by:", *governing, *remaining] if governing and existing is None else remaining
     return _SCHEMA_VERSION_1.sub("record_schema_version: 2", "\n".join(lines), count=1)
 
 

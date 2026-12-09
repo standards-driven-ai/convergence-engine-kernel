@@ -98,7 +98,7 @@ def check_relations_in_prose(summary: RecordSummary, text: str, index: CitationI
                         "RELATION_IN_PROSE",
                         f"{summary.path}:{line_number + offset}",
                         f'"{relation.group(0)}" `{cited[0]}:{cited[1]}` is stated only in prose; '
-                        "add the record to a typed field (a relation field, `governed_by`, `enforces` or `related_records`)",
+                        "add the record to the typed field named for the relation (a relation field, `governed_by` or `enforces`)",
                     )
                 )
     return findings
