@@ -17,10 +17,11 @@ from pathlib import Path
 from convergence_engine_kernel.context_retrieval import call_log, recipes, relations, render, store
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY, index_directory
-from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index
+from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index, project_directories_listed
 from convergence_engine_kernel.context_retrieval.stems import query_words
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.lint.changes import changed_paths
+from convergence_engine_kernel.modules.loading import session_text
 
 LONG_OUTPUT_LINES = 100
 WHOLE_FILE_LIMIT = 12_000
@@ -135,7 +136,8 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     if not found:
         print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
         return EXIT_NOT_FOUND
-    text, ok = render.render_read(index.root, reader, found[0], args.section, WHOLE_FILE_LIMIT)
+    applied = session_text(index.root, found[0].path, project_directories_listed(index.root))
+    text, ok = render.render_read(index.root, reader, found[0], args.section, WHOLE_FILE_LIMIT, applied)
     _deliver(index.root, "read", args.subject, text, [found[0].path], False)
     return 0 if ok else EXIT_NOT_FOUND
 

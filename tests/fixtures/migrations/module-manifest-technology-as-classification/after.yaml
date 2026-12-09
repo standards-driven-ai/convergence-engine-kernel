@@ -4,4 +4,4 @@ module_name: "Python mechanics"
 module_purpose: "How code in Python is written."
 standing: draft
 fills_slots: [language-mechanics]
-classifications: {domain: [technology], stack: [python]}
+classifications: {domain: [technology], ecosystem: [python]}

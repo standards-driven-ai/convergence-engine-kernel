@@ -71,14 +71,28 @@ def dropping_module_versions(step_slug: str, *file_names: str) -> MigrationStep:
 
 _TECHNOLOGY_LINE = re.compile(r"^technology: *[\"']?(?P<stack>[a-z0-9]+(?:-[a-z0-9]+)*)[\"']? *\n", re.MULTILINE)
 
-# A manifest's one `technology` becomes its classifications: the technology domain and that value of its stack.
+# A manifest's one `technology` becomes its classifications: the technology domain and that value of its ecosystem.
 TECHNOLOGY_AS_CLASSIFICATION = MigrationStep(
     step_slug="module-manifest-technology-as-classification",
     file_names=("module.yaml",),
     in_old_shape=lambda text: bool(_TECHNOLOGY_LINE.search(text)),
     migrate=lambda text: _TECHNOLOGY_LINE.sub(
-        lambda match: f"classifications: {{domain: [technology], stack: [{match['stack']}]}}\n", text
+        lambda match: f"classifications: {{domain: [technology], ecosystem: [{match['stack']}]}}\n", text
     ),
+)
+
+# The technology domain's sub-classification is its `ecosystem` (once `stack`): the body of products and conventions a
+# standard governs. A stack is a named selection of facets, published as a bundle, never a classification
+# (decision:2026-12-09-facets-make-standard-modules-composable). The key is renamed in a manifest's classifications,
+# written as a flow mapping on the `classifications:` line or as the block beneath it.
+_CLASSIFICATIONS = re.compile(r"^classifications:[^\n]*\n?(?:[ \t]+[^\n]*\n?)*", re.MULTILINE)
+_STACK_KEY = re.compile(r"(^[ \t]+|[{,][ \t]*)stack(?=[ \t]*:)", re.MULTILINE)
+
+CLASSIFICATION_BY_ECOSYSTEM = MigrationStep(
+    step_slug="module-manifest-classification-by-ecosystem",
+    file_names=("module.yaml",),
+    in_old_shape=lambda text: any(_STACK_KEY.search(match.group(0)) for match in _CLASSIFICATIONS.finditer(text)),
+    migrate=lambda text: _CLASSIFICATIONS.sub(lambda match: _STACK_KEY.sub(r"\1ecosystem", match.group(0)), text),
 )
 
 _FROM_BUNDLE_LINE = re.compile(r"^(?P<indent>[ \t]*)from_bundle:[^\n]*\n(?![ \t]*required_by:)", re.MULTILINE)
@@ -404,6 +418,18 @@ RUN_LOG_GUARDRAILS_PHASE = MigrationStep(
     file_suffixes=(".yaml", ".yml"),
 )
 
+# A lock lists the facet instances in force (decision:2026-12-09-facets-make-standard-modules-composable); one written
+# before lists none.
+_LOCK_FACET_INSTANCES_LINE = re.compile(r"^facet_instances:", re.MULTILINE)
+_LOCK_MODULES_LINE = re.compile(r"^modules:", re.MULTILINE)
+
+LOCK_WITH_FACET_INSTANCES = MigrationStep(
+    step_slug="lock-with-facet-instances",
+    file_names=("selected-modules.lock",),
+    in_old_shape=lambda text: bool(_LOCK_MODULES_LINE.search(text)) and not _LOCK_FACET_INSTANCES_LINE.search(text),
+    migrate=lambda text: _LOCK_MODULES_LINE.sub("facet_instances: []\nmodules:", text, count=1),
+)
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -426,6 +452,8 @@ STEPS = (
     RUN_LOG_GUARDRAILS_PHASE,
     KINDS_WITH_RECORD_SCHEMA_VERSION,
     RECORDS_WITH_RECORD_SCHEMA_VERSION,
+    CLASSIFICATION_BY_ECOSYSTEM,
+    LOCK_WITH_FACET_INSTANCES,
     STANDARDS_WITH_GOVERNED_BY,
 )
 

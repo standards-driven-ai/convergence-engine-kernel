@@ -1,6 +1,6 @@
 """Projects: directories below a repository's root that hold a selection of their own, and what is in force in each.
 
-A workspace may hold several projects (three platforms on different stacks, say). The root's selection holds for the
+A workspace may hold several projects (three platforms in different ecosystems, say). The root's selection holds for the
 whole repository; a project's selection adds standard modules, replaces a root standard module that does the same job
 (the same standard module, slug or slot), or leaves one out (`without`). What results is in force for every path inside
 that project, and the project's lock lists it, so a tool given that lock sees one standard module per slot and never

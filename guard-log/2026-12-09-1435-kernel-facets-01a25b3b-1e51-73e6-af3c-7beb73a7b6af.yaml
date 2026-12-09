@@ -1,0 +1,27 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b3b-1e51-73e6-af3c-7beb73a7b6af
+ran_at: 2026-12-09T14:35:00Z
+branch: kernel/facets
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+  - standard-form
+catches:
+  - {by: ratification-backing, class: advisory, note: "description said the 13:13:18Z statement approved the edited text; now states it confirmed the three triggers"}
