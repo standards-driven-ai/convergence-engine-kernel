@@ -8,7 +8,7 @@ sealed and a new mark is refused.
 
 import datetime
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -168,8 +168,11 @@ def ratify_record(
     kinds: RecordKinds,
     vocabularies: Vocabularies,
     read_workspace: Callable[[str], WorkspaceRecords],
+    signing_modules: Mapping[str, str],
 ) -> RatifyResult:
-    """Check the grant and write the mark; InvalidArgument, naming every problem, when the mark cannot be written."""
+    """Check the grant and write the mark; InvalidArgument, naming every problem, when the mark cannot be written. `kinds` and
+    `vocabularies` are those in force at `root`, the selected standard modules' included, and `signing_modules` maps each kind a
+    selected standard module declares to its slug, so a grant may name the module's capability qualified by it."""
     path = root / record_path
     located = _locate_record(root, PurePosixPath(record_path), kinds)
     if located is None or not path.is_file():
@@ -187,7 +190,7 @@ def ratify_record(
         text = without_mark(text)
     grant_vocabularies = GrantVocabularies.of(vocabularies)
     if kind.signed_by not in grant_vocabularies.capabilities:
-        raise InvalidArgument(f"`{kind.signed_by}` is not in registry:capabilities")
+        raise InvalidArgument(f"`{kind.signed_by}` is not in registry:capabilities, nor signs a kind of a standard module selected here")
     is_root = kind.name == GRANT_KIND and fields.get("basis") == BOOTSTRAP_BASIS
 
     warnings: list[str] = []
@@ -230,7 +233,7 @@ def ratify_record(
             if isinstance(computed, str):
                 raise InvalidArgument(f"the grant cannot be checked: {computed}")
             coverage = computed
-            problems = chain_problems(replace(mark, covered_as=coverage), records)
+            problems = chain_problems(replace(mark, covered_as=coverage), records, signing_modules.get(kind.name))
         if problems:
             raise InvalidArgument("the grant does not entitle this mark: " + "; ".join(problems))
 

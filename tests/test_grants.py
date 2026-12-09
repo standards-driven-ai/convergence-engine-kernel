@@ -19,7 +19,18 @@ from convergence_engine_kernel.grants.chain import (
 )
 from convergence_engine_kernel.grants.coverage import record_coverage
 from convergence_engine_kernel.grants.evaluation import Outcome, contains, covers, decide, holds_within, overlaps
-from convergence_engine_kernel.grants.model import Coverage, Grant, Mark, Member, Statement, Within, covered_as_problems, statement_problems
+from convergence_engine_kernel.grants.model import (
+    Coverage,
+    Grant,
+    Mark,
+    Member,
+    Statement,
+    Within,
+    capability_names,
+    covered_as_problems,
+    is_module_capability,
+    statement_problems,
+)
 from convergence_engine_kernel.grants.workspaces import (
     WORKSPACE_DIRECTORY_VARIABLE,
     WorkspaceRecords,
@@ -29,6 +40,7 @@ from convergence_engine_kernel.grants.workspaces import (
     workspace_directory_file,
     workspace_identity_problems,
 )
+from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
@@ -49,6 +61,7 @@ CAPABILITIES = frozenset({"ratify-decision", "ratify-result", "grant-capability"
 EFFECTS = frozenset({"allow", "deny"})
 SCOPES = frozenset({"repository", "package"})
 SOURCE = "https://example.invalid/review/1"
+KERNEL_CAPABILITIES = read_vocabulary("capabilities")
 
 
 def allow(*capabilities: str, conditions: bool = False, **within: tuple[str, ...]) -> Statement:
@@ -125,30 +138,31 @@ class TestCovers:
 class TestDecide:
     def test_an_allow_statement_covering_the_record_allows(self) -> None:
         assert (
-            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("ratify-decision"),), None), "ratify-decision", KERNEL_RECORD) is Outcome.ALLOWED
+            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("ratify-decision"),), None), ("ratify-decision",), KERNEL_RECORD)
+            is Outcome.ALLOWED
         )
 
     def test_a_capability_not_named_is_not_allowed(self) -> None:
         assert (
-            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("raise-objection"),), None), "ratify-decision", KERNEL_RECORD)
+            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("raise-objection"),), None), ("ratify-decision",), KERNEL_RECORD)
             is Outcome.NOT_ALLOWED
         )
 
     def test_a_deny_is_checked_before_every_allow(self) -> None:
         statements = (allow("ratify-decision"), deny("ratify-decision", concerns=("vocabulary",)))
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), "ratify-decision", KERNEL_RECORD) is Outcome.DENIED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.DENIED
 
     def test_a_deny_that_does_not_cover_the_record_leaves_the_allow(self) -> None:
         statements = (allow("ratify-decision"), deny("ratify-decision", concerns=("privacy",)))
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), "ratify-decision", KERNEL_RECORD) is Outcome.ALLOWED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.ALLOWED
 
     def test_an_allow_with_conditions_covers_nothing_until_they_are_evaluated(self) -> None:
         statements = (allow("ratify-decision", conditions=True),)
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), "ratify-decision", KERNEL_RECORD) is Outcome.NOT_ALLOWED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.NOT_ALLOWED
 
     def test_a_deny_with_conditions_denies_as_if_it_had_none(self) -> None:
         statements = (allow("ratify-decision"), deny("ratify-decision", conditions=True))
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), "ratify-decision", KERNEL_RECORD) is Outcome.DENIED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.DENIED
 
 
 class TestReach:
@@ -246,6 +260,75 @@ class TestStatementShape:
         assert len(problems) == len(expected) and all(
             problem.startswith(prefix) for problem, prefix in zip(problems, expected, strict=True)
         )
+
+
+class TestModuleCapabilities:
+    """A standard module's capability, named bare where the module is selected, or qualified by its slug wherever the grant is
+    held; either entitles only a mark on a kind that module declares."""
+
+    QUALIFIED = "use-case/confirm-use-case"
+    USE_CASE = Coverage(engine_uuid=None, package_uuid=None, concerns=())
+
+    @pytest.mark.parametrize(
+        "name, expected",
+        [
+            ("use-case/confirm-use-case", True),
+            ("confirm-use-case", False),
+            ("use-case:confirm-use-case", False),
+            ("use-case/", False),
+            ("/confirm-use-case", False),
+            ("use-case/confirm/use-case", False),
+            ("Use-Case/confirm-use-case", False),
+            ("use-case/*", False),
+        ],
+    )
+    def test_a_qualified_name_is_a_module_slug_and_a_capability(self, name: str, expected: bool) -> None:
+        assert is_module_capability(name) is expected
+
+    def test_a_module_kinds_capability_has_its_qualified_name_too(self) -> None:
+        assert capability_names("confirm-use-case", "use-case") == ("confirm-use-case", self.QUALIFIED)
+        assert capability_names("confirm-use-case", "other-module") == ("confirm-use-case", "other-module/confirm-use-case")
+        assert capability_names("ratify-decision", None) == ("ratify-decision",)
+
+    def test_a_grant_may_name_a_qualified_capability_wherever_it_is_held(self) -> None:
+        assert statement_problems([{"effect": "allow", "capabilities": [self.QUALIFIED]}], CAPABILITIES, EFFECTS, SCOPES) == []
+
+    def test_a_bare_capability_no_selected_module_signs_with_is_unknown(self) -> None:
+        problems = statement_problems([{"effect": "allow", "capabilities": ["confirm-use-case"]}], CAPABILITIES, EFFECTS, SCOPES)
+        assert len(problems) == 1 and "confirm-use-case" in problems[0]
+        known = CAPABILITIES | {"confirm-use-case"}
+        assert statement_problems([{"effect": "allow", "capabilities": ["confirm-use-case"]}], known, EFFECTS, SCOPES) == []
+
+    def records(self, *statements: Statement) -> GrantRecords:
+        root = grant(ROOT_GRANT, ROOT_HOLDER, statements, mark(ROOT_HOLDER, "grant-capability", None), basis="bootstrap")
+        return grant_records([root], MEMBERS)
+
+    def confirmation(self) -> Mark:
+        return mark(ROOT_HOLDER, "confirm-use-case", ROOT_GRANT, covered=self.USE_CASE)
+
+    def test_a_qualified_grant_entitles_a_mark_on_its_modules_kind(self) -> None:
+        assert chain_problems(self.confirmation(), self.records(allow(self.QUALIFIED)), "use-case") == []
+
+    def test_a_qualified_grant_entitles_nothing_on_another_modules_kind_or_a_kind_no_module_declares(self) -> None:
+        records = self.records(allow(self.QUALIFIED))
+        assert any("does not allow" in problem for problem in chain_problems(self.confirmation(), records, "other-module"))
+        assert any("does not allow" in problem for problem in chain_problems(self.confirmation(), records, None))
+
+    def test_a_bare_grant_entitles_a_mark_on_a_selected_modules_kind(self) -> None:
+        assert chain_problems(self.confirmation(), self.records(allow("confirm-use-case")), "use-case") == []
+
+    def test_a_deny_under_either_name_refuses(self) -> None:
+        for denied in (self.QUALIFIED, "confirm-use-case"):
+            records = self.records(allow("confirm-use-case", self.QUALIFIED), deny(denied))
+            assert any("denies" in problem for problem in chain_problems(self.confirmation(), records, "use-case"))
+
+    def test_a_qualified_capability_is_given_only_by_a_member_who_holds_it(self) -> None:
+        holding = self.records(allow(self.QUALIFIED, "grant-capability"))
+        given = delegated(allow(self.QUALIFIED))
+        assert grant_problems(given, grant_records([*holding.grants.values(), given], MEMBERS)) == []
+        lacking = self.records(allow("confirm-use-case", "grant-capability"))
+        problems = grant_problems(given, grant_records([*lacking.grants.values(), given], MEMBERS))
+        assert any("beyond what" in problem for problem in problems)
 
 
 class TestChain:
@@ -713,6 +796,7 @@ class TestRatify:
             kinds,
             kernel_vocabularies(kinds),
             lambda _uuid: WorkspaceRecords(unresolved="none"),
+            {},
         )
         return list(result.warnings)
 
@@ -889,14 +973,23 @@ class TestCreate:
     def test_a_member_and_a_grant_are_written_and_lint_clean(self, workspace: Path) -> None:
         member_path = create_member(workspace, "reader", "A reader of the group's work", lambda: OUTSIDER)
         grant_path = create_grant(
-            workspace, DAY, "reading", "Raise objections", OUTSIDER, "granted", None, ["raise-objection"], lambda: THIRD_GRANT
+            workspace,
+            DAY,
+            "reading",
+            "Raise objections",
+            OUTSIDER,
+            "granted",
+            None,
+            ["raise-objection"],
+            KERNEL_CAPABILITIES,
+            lambda: THIRD_GRANT,
         )
         assert member_path.name == "reader.md" and grant_path.name == "2026-12-07-reading.md"
         findings = run_lint(workspace)
         assert ids(findings) == ["SECTIONS", "SECTIONS"] or all(finding.check_id != "GRANT_STATEMENTS" for finding in findings)
 
     def test_a_role_lists_its_capabilities_in_full(self) -> None:
-        assert grant_capabilities("standards-maintainer", ["ratify-result", "grant-capability"]) == [
+        assert grant_capabilities("standards-maintainer", ["ratify-result", "grant-capability"], KERNEL_CAPABILITIES) == [
             "ratify-decision",
             "ratify-standard",
             "grant-capability",
@@ -905,8 +998,8 @@ class TestCreate:
         ]
 
     def test_accepting_assumptions_and_waiving_checks_can_be_granted(self) -> None:
-        assert grant_capabilities(None, ["accept-assumption", "waive-check"]) == ["accept-assumption", "waive-check"]
-        assert grant_capabilities(None, ["waive-check"]) == ["waive-check"]
+        assert grant_capabilities(None, ["accept-assumption", "waive-check"], KERNEL_CAPABILITIES) == ["accept-assumption", "waive-check"]
+        assert grant_capabilities(None, ["waive-check"], KERNEL_CAPABILITIES) == ["waive-check"]
 
     @pytest.mark.parametrize(
         "role, capabilities",
@@ -914,12 +1007,12 @@ class TestCreate:
     )
     def test_a_grant_needs_registered_capabilities(self, role: str | None, capabilities: list[str]) -> None:
         with pytest.raises(InvalidArgument):
-            grant_capabilities(role, capabilities)
+            grant_capabilities(role, capabilities, KERNEL_CAPABILITIES)
 
     @pytest.mark.parametrize("member_uuid, basis", [("not-a-uuid", "granted"), (OUTSIDER, "inherited")])
     def test_a_grant_needs_a_member_and_a_basis(self, tmp_path: Path, member_uuid: str, basis: str) -> None:
         with pytest.raises(InvalidArgument):
-            create_grant(tmp_path, DAY, "reading", "Raise objections", member_uuid, basis, None, ["raise-objection"])
+            create_grant(tmp_path, DAY, "reading", "Raise objections", member_uuid, basis, None, ["raise-objection"], KERNEL_CAPABILITIES)
 
     def test_the_cli_creates_a_member_and_a_grant(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert record_main(["new", "--root", str(tmp_path), "member", "--slug", "reader", "--title", "A reader"]) == 0

@@ -42,11 +42,17 @@ def _names(statement: Statement, capability: str, effect: str) -> bool:
     return statement.effect == effect and capability in statement.capabilities
 
 
-def decide(grant: Grant, capability: str, coverage: Coverage) -> Outcome:
-    if any(_names(statement, capability, "deny") and covers(statement.within, coverage) for statement in grant.statements):
+def _names_any(statement: Statement, names: tuple[str, ...], effect: str) -> bool:
+    return statement.effect == effect and any(name in statement.capabilities for name in names)
+
+
+def decide(grant: Grant, capability_names: tuple[str, ...], coverage: Coverage) -> Outcome:
+    """Whether the grant allows a mark for the record; `capability_names` are every name of the mark's capability a statement may
+    list (grants.model.capability_names), so a deny under any of them refuses."""
+    if any(_names_any(statement, capability_names, "deny") and covers(statement.within, coverage) for statement in grant.statements):
         return Outcome.DENIED
     if any(
-        _names(statement, capability, "allow") and not statement.has_conditions and covers(statement.within, coverage)
+        _names_any(statement, capability_names, "allow") and not statement.has_conditions and covers(statement.within, coverage)
         for statement in grant.statements
     ):
         return Outcome.ALLOWED

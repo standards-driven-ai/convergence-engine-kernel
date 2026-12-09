@@ -137,7 +137,8 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
 
 
 # Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
-UNDECLARED_VOCABULARIES = ("battery-modes", "capabilities", "grant-effects", "grant-scopes")
+CAPABILITIES_VOCABULARY = "capabilities"
+UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
 
 
 def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
@@ -193,17 +194,27 @@ def _own_vocabulary(slug: str, paths: list[Path]) -> frozenset[str]:
     return frozenset(values)
 
 
+def known_capabilities(modules: LoadedModules) -> frozenset[str]:
+    """The capabilities a grant may name bare where `modules` are selected: the kernel's (registry:capabilities) and those the
+    selected standard modules' kinds are signed by."""
+    return read_vocabulary(CAPABILITIES_VOCABULARY) | modules.signing_capabilities
+
+
 def vocabularies_for(modules: LoadedModules, own_roots: Sequence[Path] = ()) -> Vocabularies:
     """Every vocabulary the kinds name: the kernel's own, then a selected standard module's `registries/{slug}.md`, then the
     repository's own (`own_roots`, nearest first), so a repository's own kind can use a vocabulary it holds. A
     vocabulary has one declarer: the repository's own registry of a slug the kernel or a standard module declares stops lint.
     For an extensible vocabulary, the kernel's values and every selected standard module's together (the repository's own
-    additions are read by lint with its records)."""
+    additions are read by lint with its records). The capabilities are the kernel's and those the selected standard modules'
+    kinds are signed by (`signed_by`), so a grant here may name them bare (guideline:members-and-grants § Grants)."""
     slugs = {field.vocabulary for kind in modules.kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
     found: dict[str, frozenset[str]] = {}
     for slug in sorted(slugs):
         if slug in EXTENSIBLE_VOCABULARIES:
             found[slug] = _extended_by_modules(slug, modules)
+            continue
+        if slug == CAPABILITIES_VOCABULARY:
+            found[slug] = known_capabilities(modules)
             continue
         own = _own_vocabulary_paths(slug, own_roots)
         try:
@@ -687,8 +698,8 @@ def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> lis
 
 
 def _check_signing_capabilities(kinds: RecordKinds, vocabularies: Vocabularies) -> list[Finding]:
-    """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kinds name capabilities
-    its own declaration registers (registry:capabilities), which the kernel's registry does not list."""
+    """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kind names, in its
+    `signed_by`, the capability it registers, which the kernel's registry does not list."""
     capabilities = vocabularies.of("capabilities")
     kernel_declared = {raw["name"] for raw in kernel_declared_kinds()}
     return [
@@ -1107,6 +1118,7 @@ def lint_scope(
             _engine_uuid(files, config),
             changed,
             read_workspace or machine_workspace_reader(),
+            modules.signing_modules,
         )
     )
     findings.extend(

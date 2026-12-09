@@ -4,12 +4,13 @@ Pure: every function takes parsed fields and returns values or problems; nothing
 """
 
 import datetime
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
+from convergence_engine_kernel.record_kinds import SLUG_PATTERN, SLUG_WORD
 
 WILDCARD = "*"
 GRANT_CAPABILITY = "grant-capability"
@@ -23,6 +24,28 @@ WILDCARD_KEYS = frozenset({"engine_uuids", "concerns", "result_kinds"})
 UUID_KEYS = frozenset({"engine_uuids", "package_uuids"})
 # What a mark records about the record it signs, so the grant is checked against facts that never move.
 COVERED_AS_KEYS = frozenset({"engine_uuid", "package_uuid", "concerns", "result_kind"})
+# A capability a standard module's kind is signed by, qualified by that module's slug: `{module_slug}/{capability}`. A grant
+# may name one wherever it is held, selected there or not; it entitles only a mark on a kind that module declares.
+MODULE_CAPABILITY_SEPARATOR = "/"
+_MODULE_CAPABILITY = re.compile(rf"^{SLUG_WORD}{MODULE_CAPABILITY_SEPARATOR}{SLUG_WORD}$")
+
+
+def module_capability(module_slug: str, capability: str) -> str:
+    return f"{module_slug}{MODULE_CAPABILITY_SEPARATOR}{capability}"
+
+
+def is_module_capability(name: str) -> bool:
+    """Whether a capability a grant names is qualified by a standard module's slug; whether that module declares it is
+    checked when the grant is relied on, where the module is selected."""
+    return bool(_MODULE_CAPABILITY.match(name))
+
+
+def capability_names(capability: str, signing_module_slug: str | None) -> tuple[str, ...]:
+    """The names a grant statement may list to cover a mark made under `capability`: the capability itself, and, for a kind a
+    selected standard module declares, the capability qualified by that module's slug."""
+    if signing_module_slug is None:
+        return (capability,)
+    return (capability, module_capability(signing_module_slug, capability))
 
 
 @dataclass(frozen=True)
@@ -165,9 +188,12 @@ def statement_problems(raw: Any, capabilities: frozenset[str], effects: frozense
         if not _is_name_list(named) or not named:
             problems.append(f"{where}: capabilities is a non-empty list of distinct capabilities")
         else:
-            unknown = [name for name in named if name not in capabilities]
+            unknown = [name for name in named if name not in capabilities and not is_module_capability(name)]
             if unknown:
-                problems.append(f"{where}: capabilities not granted by registry:capabilities: {', '.join(unknown)}")
+                problems.append(
+                    f"{where}: capabilities neither in registry:capabilities, signing a selected standard module's kind, nor"
+                    f" named as {{module_slug}}{MODULE_CAPABILITY_SEPARATOR}{{capability}}: {', '.join(unknown)}"
+                )
         if "within" in statement:
             problems.extend(_within_problems(statement["within"], where, scopes))
         if "conditions" in statement:

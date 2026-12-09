@@ -8,6 +8,7 @@ related_records:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
   - {record_kind: decision, record_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d, record_title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"}
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
+  - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's signing capability bare where the module is selected, and qualified by its slug anywhere"}
 ---
 
 # Standard modules
@@ -45,6 +46,12 @@ How a standard module (a released, versioned set of standards an engine or works
 - A standard module that says how to build a value lists it under `fulfils_types` for one engine, with `variant_slug` only where fulfilments for different variants differ. If it cites the type's definition, it requires the providing standard module.
 - Never write a dependency between engines' standards by hand. The lock check pairs them: for every provided value and every engine working there that acts on it, exactly one standard module in force fulfils it, one per variant where fulfilments name one; a value has one provider; a fulfilment with no provider is a notice.
 - A design uses only values its lock provides. Run `engine-module types --uses …` (or the engine's own check, which calls the same function) whenever a design changes, as well as when the lock does: a new value in a design can make a valid lock insufficient.
+
+## Signing a Standard Module's Kinds
+
+- A sealed kind a standard module declares names the capability that signs it in its `signed_by`, and that is the capability's only registration: the module keeps no capabilities registry of its own, and the kernel's `registry:capabilities` never lists it. Name a capability for the act on the kind (`confirm-use-case`), so a group can grant it without granting the kernel's broader ones.
+- Where the module is selected, its capability is known like the kernel's: a grant there names it bare, and lint and `engine-record` accept it. A grant held where the module is not selected, the group's members-and-grants workspace among them, names it as `{module_slug}/{capability}`, which entitles a mark only on that module's kind where the module is selected (`guideline:members-and-grants` § Grants).
+- `engine-record ratify` and `sign-statement` and `engine-review gate` read the kinds in force at the repository's root, the selected standard modules' included, as lint does, so they need the selected modules synced (`engine-module sync`). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
 
 ## What a Selecting Repository May Change
 

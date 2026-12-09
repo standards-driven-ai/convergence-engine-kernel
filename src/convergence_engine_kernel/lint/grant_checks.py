@@ -4,7 +4,7 @@ The members and grants a mark relies on are this repository's own, or, for a gra
 on the default branch of the workspace that holds them, found through this machine's workspace directory.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -94,6 +94,7 @@ def _mark_findings(
     engine_uuid: str | None,
     texts: Callable[[str], str],
     check_coverage: bool,
+    signing_modules: Mapping[str, str],
 ) -> list[Finding]:
     kind = kinds[summary.kind_name]
     mark = read_mark(summary.mark, kind.signed_by)
@@ -115,7 +116,8 @@ def _mark_findings(
     records = locations.of(mark.grant_workspace_uuid)
     if isinstance(records, str):
         return [*findings, Finding("GRANT_UNRESOLVED", summary.path, f"grants not checkable here: {records}")]
-    findings += [Finding("GRANT_CHAIN", summary.path, f"ratified: {problem}") for problem in chain_problems(mark, records)]
+    problems = chain_problems(mark, records, signing_modules.get(kind.name))
+    findings += [Finding("GRANT_CHAIN", summary.path, f"ratified: {problem}") for problem in problems]
     if check_coverage and mark.covered_as is not None:
         coverage = record_coverage(kind.name, fields_of(texts(summary.path)) or {}, engine_uuid, mark.capability)
         if isinstance(coverage, str):
@@ -136,8 +138,10 @@ def check_members_and_grants(
     engine_uuid: str | None,
     changed: frozenset[str] | None,
     read_workspace: WorkspaceReader,
+    signing_modules: Mapping[str, str],
 ) -> list[Finding]:
-    """Every member and grant record's shape, every grant's chain, one root per domain, and every mark's grant."""
+    """Every member and grant record's shape, every grant's chain, one root per domain, and every mark's grant.
+    `signing_modules` maps each kind a selected standard module declares to its slug, for grants naming the module's capability."""
     grant_vocabularies = GrantVocabularies.of(vocabularies)
     held = [summary for summary in local if summary.kind_name in (GRANT_KIND, MEMBER_KIND)]
     grants, members = read_members_and_grants(((summary.path, texts(summary.path)) for summary in held), kinds, grant_vocabularies)
@@ -149,5 +153,5 @@ def check_members_and_grants(
     for summary in local:
         if summary.mark is not None:
             check_coverage = changed is None or summary.path in changed
-            findings += _mark_findings(summary, kinds, config, locations, engine_uuid, texts, check_coverage)
+            findings += _mark_findings(summary, kinds, config, locations, engine_uuid, texts, check_coverage, signing_modules)
     return findings
