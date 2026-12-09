@@ -32,7 +32,7 @@ A vocabulary tabled in a guideline is not checked as a vocabulary, and the grade
 
 ## Context to Resume
 
-The rule: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. Found by an audit of every per-value table in the kernel, the standards repository, the steward and the three software engines, which found no kernel registry these tables duplicate except `registry:capability-grades`.
+The rule: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. Found by an audit of every per-value table in the kernel, the standards repository and four engines, which found no kernel registry these tables duplicate except `registry:capability-grades`.
 
 ## Intended Shape
 
