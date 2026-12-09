@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-Which kinds are standards is listed in four places in the code, and they differ: `STANDARD_KINDS` (`src/convergence_engine_kernel/lint/repository_checks.py`), `STANDARD_DIRECTORIES` (`src/convergence_engine_kernel/discovery/manifest.py`), `STANDARD_HOMES` (`src/convergence_engine_kernel/measures/sources.py`) and `GOVERNING_KINDS` (`src/convergence_engine_kernel/context_retrieval/relations.py`). `STANDARD_DIRECTORIES` also copies each kind's directory and slug field, and `STANDARD_HOMES` each kind's directory and index, which `record-kinds.yaml` already declares; `GOVERNING_KINDS` is the wider set of governing kinds, the standard kinds among them.
+Which kinds are standards is listed in four places in the code, and they differ: `STANDARD_KINDS` (`src/convergence_engine_kernel/lint/repository_checks.py`), `STANDARD_DIRECTORIES` (`src/convergence_engine_kernel/discovery/manifest.py`), `STANDARD_HOMES` (`src/convergence_engine_kernel/measures/sources.py`) and `GOVERNING_KINDS` (`src/convergence_engine_kernel/context_retrieval/relations.py`). `STANDARD_DIRECTORIES` also copies each kind's directory and slug field, and `STANDARD_HOMES` each kind's directory and index; `record-kinds.yaml` already declares each kind's home and slug field, and the index path follows from the registry kind's home; `GOVERNING_KINDS` is the wider set of governing kinds, the standard kinds among them.
 
 ## Why It Matters
 
