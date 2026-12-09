@@ -87,7 +87,7 @@ Every reference an engine makes must be checkable from what is installed beside 
 - `RELATION_TARGET` accepts local, pinned-kernel and pinned-module targets and refuses any other.
 - The manifest gains `bounds`, which states an engine's boundaries checkably (owned record kinds, result kinds produced, action kinds), and the overlap check is built over it, before release and at install. It is named `bounds`, not `boundaries`, because the record kinds an engine owns are a limit on what it holds, not a dividing line between engines like the result and action kinds.
 - A case that seems to need one engine to cite another is raised at once with the maintainer, since none is expected.
-- Prose citations across repositories still need a form (`backlog:cross-repository-citations`); the published list the overlap check reads is the discovery catalog (`backlog:cross-engine-discovery`).
+- Prose citations across repositories still need a form (`backlog:cross-repository-citations`); the published list the overlap check reads is the discovery catalog (`guideline:finding-what-other-engines-provide`).
 
 ## Authors and Contributors
 

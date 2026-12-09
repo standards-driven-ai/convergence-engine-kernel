@@ -13,7 +13,6 @@ related_records:
   - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}
   - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
   - {record_kind: decision, record_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, record_title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"}
-  - {record_kind: backlog_item, record_uuid: 95e6ceef-0796-42fa-847b-18bf7f9df2bf, record_title: "Member configuration: one home for a group's settings, each option listed with its tier and default"}
 ---
 
 # The group's configuration is one file in its workspace, read by one reader in a fixed order

@@ -60,7 +60,7 @@ The figure is only worth having if it is cheap to get and right. Having agents r
 
 ## Consequences
 
-- The review battery's cost report keeps fresh and cached tokens apart; `backlog:check-token-costs-across-runs` builds on this.
+- The review battery's cost report keeps fresh and cached tokens apart; `decision:2026-12-07-guardrails-cost-is-measured-by-phase-from-the-session-transcript` builds on this.
 
 ## Authors and Contributors
 
