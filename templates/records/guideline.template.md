@@ -15,3 +15,12 @@ standing: draft
 ## {A Descriptive Section}
 
 {The standard itself, complete: what to do and how to decide. A binding statement is written as one, and names the check that enforces it (a lint check ID or a guardrail) when one does. Why a statement holds belongs in a Decision, cited at most once; nobody needs to open the Decision to do the work.}
+
+## {A Choice, as a Decision Table}
+
+{Optional section form, for a choice the conditions settle without weighing (`guideline:writing-records` § Decision Tables). One sentence: the choice this table settles and when it is consulted. Then the table: the condition columns first, then the choice, then why or the standard that rules. Rows do not overlap; the last row's conditions are `Any other case`, giving the default or naming the section where the remaining cases are weighed. A table whose first column is a vocabulary other records cite, each value with its own data, is a registry, not a decision table. Leave this section out when the guideline states no such choice.}
+
+| When {condition} | And {condition} | Choose | Why |
+| --- | --- | --- | --- |
+| {case} | {case} | {choice} | {reason, or the standard that rules} |
+| Any other case | | {default, or "weighed in § …"} | {reason} |

@@ -64,6 +64,7 @@ EXPECTED_FILES = sorted(
         "templates/records/assumption.template.md",
         "templates/records/backlog.template.md",
         "templates/records/change.template.md",
+        "templates/records/checklist.template.md",
         "templates/records/decision.template.md",
         "templates/records/fact.template.md",
         "templates/records/guardrail.template.md",

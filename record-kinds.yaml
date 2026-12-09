@@ -339,6 +339,34 @@ kinds:
       - "guideline:writing-records § Guidelines and Patterns"
       - "artifact-types/registry.md § Pattern"
 
+  # A checklist is a standard: closed questions asked of one subject at one named point, outside the review of a change,
+  # with a fixed outcome when one fails (decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test).
+  - name: checklist
+    cited_as: checklist
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["checklists/{slug}.md"]
+    slug_form: words
+    template: templates/records/checklist.template.md
+    fields:
+      checklist_uuid: {type: uuid, required: true}
+      checklist_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      enforces: {type: references}
+      related_records: {type: references}
+      principles: {type: references, reference_kinds: [principle]}
+    sections: ["Applies To", "Items", "When an Item Fails"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test"
+      - "guideline:writing-records § Choosing a Record's Kind"
+      - "artifact-types/registry.md § Checklist"
+
   # A principle is a standard: it says what is valued, once, and holds no procedure; other standards and Decisions name
   # it by reference. The kernel defines the kind; its records live in standard modules, or in an engine whose conduct
   # alone rests on them (decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them).

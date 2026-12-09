@@ -26,6 +26,7 @@ Every kind of file that holds context for agents is a record kind with a templat
 | `guardrail` | `guardrail_uuid` (v4), `guardrail_slug` | `guardrail:{slug}` | `guardrails/{slug}.md`, listed in `guardrails/registry.md` | `templates/records/guardrail.template.md` |
 | `guideline` | `guideline_uuid` (v4), `guideline_slug` | `guideline:{slug}` | `guidelines/{slug}.md`, listed in `guidelines/registry.md` | `templates/records/guideline.template.md` |
 | `pattern` | `pattern_uuid` (v4), `pattern_slug` | `pattern:{slug}` | `patterns/{pattern_type}/{slug}.md`, listed in `patterns/registry.md` | `templates/records/pattern.template.md` |
+| `checklist` | `checklist_uuid` (v4), `checklist_slug` | `checklist:{slug}` | `checklists/{slug}.md`, listed in `checklists/registry.md` where one exists | `templates/records/checklist.template.md` |
 | `consideration` | `consideration_uuid` (v4), `consideration_slug` | `consideration:{slug}` | `working-papers/{slug}/consideration.md`, in a workspace, inside the folder it describes | `templates/records/consideration.template.md` |
 | `fact` | `fact_uuid` (v4), `fact_slug` | `fact:{slug}` | `facts/{slug}.md`, listed in `facts/registry.md` where one exists | `templates/records/fact.template.md` |
 | `member` | `member_uuid` (v4), `member_slug` | `member:{slug}` | `members/{slug}.md`, in the workspace that holds members and grants | `templates/records/member.template.md` |
@@ -135,7 +136,7 @@ One narrow question the review battery answers about a change, with the checklis
 A standard: how a kind of work is done and how to decide within it, complete enough to follow without opening a Decision (`decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them`). Binding statements are written in it as such, each naming the lint check or guardrail that enforces it when one does.
 
 - **Fields:** `record-kinds.yaml`, kind `guideline`. `related_records` names the Decisions that back and explain it; a guideline names at least one there or in its text (`STANDARD_BACKED`).
-- **Body:** the work it governs, as the first paragraph; then sections named for what they hold. A Decision may explain a guideline, but never holds a standard the guideline lacks.
+- **Body:** the work it governs, as the first paragraph; then sections named for what they hold. A choice the conditions settle without weighing takes the decision table form: conditions, then the choice, then why, with no overlapping rows and a last row for any other case (`guideline:writing-records` § Decision Tables; the template's § {A Choice, as a Decision Table}). A Decision may explain a guideline, but never holds a standard the guideline lacks.
 
 ## Pattern
 
@@ -144,6 +145,14 @@ A standard that states one shape to apply: the fields of a message or a file and
 - **Fields:** `record-kinds.yaml`, kind `pattern`: `scope`, `standing`, `pattern_type` (a value of `registry:pattern-types`, which standard modules and engines extend: `guideline:record-kind-standard` § Pattern Types), and optionally `related_records` (the Decisions that back it; `STANDARD_BACKED`), `related_paths` (the code that reads or writes the shape) and `principles`.
 - **Home:** `patterns/{pattern_type}/{slug}.md`; a pattern sits in the directory its type names (`HOME_FIELD`). Created with `task record -- new pattern --slug … --title … --pattern-type …`.
 - **Sections:** Applies To (what the shape is of, who writes and reads it), Shape (complete; a shape with several parts gives each a `###` heading), Example (one conforming instance), and optionally Conformance Question: one closed question, quoted, that a check asks of an instance.
+
+## Checklist
+
+A standard that holds closed questions asked together of one subject (an input received, a piece of work before it is handed on, a release) at one named point, with the fixed outcome when one is answered no. A change in review is not its subject: the battery's checks of a change are guardrails. When to create one rather than a guardrail, a pattern or a guideline: `guideline:writing-records` § Choosing a Record's Kind; why: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`.
+
+- **Fields:** `record-kinds.yaml`, kind `checklist`: `scope`, `standing`, and optionally `enforces` (the standards its items check the subject against), `related_records` (the Decisions that back it; `STANDARD_BACKED`) and `principles`.
+- **Home:** `checklists/{slug}.md`, listed in `checklists/registry.md` where that index exists. Created with `task record -- new checklist --slug … --title …`.
+- **Sections:** Applies To (the subject, the point it is asked at, who asks it), Items (numbered closed questions in the order asked, each naming the standard it is decided against, a pattern's Conformance Question asked rather than restated), When an Item Fails (whether asking stops at the first failure, what is returned or recorded and to whom, what may proceed meanwhile). Where its runs must be tracked, a `procedure` step applies it.
 
 ## Fact
 
@@ -161,7 +170,7 @@ One review-battery run (`guideline:review-battery` § Run Log): a YAML file, not
 
 ## Procedure and Procedure Run
 
-Ordered steps a session carries out, and one run of them (`decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them`). YAML files, holding data and no prose.
+Ordered steps a session carries out, and one run of them (`decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them`). YAML files, holding data and no prose. A procedure is a run-tracked use of a `repeatable-procedure` pattern, its steps the pattern's steps by slug and the pattern named in `governed_by`, or an ad hoc procedure with no pattern, still written to this form, its `governed_by` naming where its steps' meanings are stated (`guideline:writing-records` § Choosing a Record's Kind, rule 3).
 
 - **Fields:** `record-kinds.yaml`, kinds `procedure` and `procedure_run`; the rules below are what lint checks (`PROCEDURE`, `PROCEDURE_RUN`).
 - **A procedure** is `procedures/{slug}.yaml`: `procedure_uuid`, `procedure_slug`, `title`; optionally `extends_procedure_slug`, `governed_by` (reference objects naming what governs this procedure alone), `step_states`, `skip_reasons` and `steps`. `steps` lists the steps in order, each `{step_slug, after}`; `after` names the steps beside it that must be closed first. A step's slug is unique in the whole procedure. `step_states` maps each state the procedure names to an outcome, `done` or `skipped` (`registry:procedure-step-outcomes`); `pending` is every procedure's own state and is never declared. `skip_reasons` maps each reason a step may be skipped for to its meaning; a session's context, budget or wish to stop is never one.
@@ -191,7 +200,7 @@ Capabilities given to one member, in statements (`guideline:members-and-grants` 
 
 ## Content Uses the Record Kinds
 
-Every piece of content is a record of a registered kind, written from that kind's template, at its kind's home: a Decision, a backlog item, a registry (a vocabulary, an index, or a definition of kinds such as this one), a guardrail, a guideline, a pattern, a principle, a procedure, or a kind an engine or a standard module declares. Nobody creates a free-form content file of a type no kind registers, such as a `docs/` page; content that fits no kind waits for a kind to be declared (`decision:2026-12-06-content-uses-the-registered-record-kinds`).
+Every piece of content is a record of a registered kind, written from that kind's template, at its kind's home: a Decision, a backlog item, a registry (a vocabulary, an index, or a definition of kinds such as this one), a guardrail, a guideline, a pattern, a checklist, a principle, a procedure, or a kind an engine or a standard module declares. Nobody creates a free-form content file of a type no kind registers, such as a `docs/` page; content that fits no kind waits for a kind to be declared (`decision:2026-12-06-content-uses-the-registered-record-kinds`).
 
 - **What is not content:** a navigation `README.md`, a template (`*.template.md`), Claude Code's own files, anything under a directory whose name starts with a dot, and the files of a standard module, which its own manifest governs.
 - **Checked:** in the governed directories, a Markdown file at no kind's home is `UNRECOGNIZED_RECORD`; anywhere else, a Markdown file that is none of the above and no record is `CONTENT_OUTSIDE_KINDS`. `content_exempt_paths` in `.engine-lint.yaml` lists files and directories whose Markdown is not content (test fixtures) or is waiting for its kind, each with its reason.
