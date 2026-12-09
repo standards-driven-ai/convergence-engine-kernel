@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from convergence_engine_kernel.front_matter import split_front_matter
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
+from convergence_engine_kernel.lint.checks import STANDARD_KINDS, RecordReference, RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import table_references
 from convergence_engine_kernel.record_kinds import RELATIONSHIP_FIELDS
@@ -147,20 +147,21 @@ def parse_index_registry(path: str, text: str) -> IndexRegistry:
     return IndexRegistry(path=path, listed=table_references(split_front_matter(text).body))
 
 
-# The kinds whose every record is a standard; a registry is one unless it is an index.
-STANDARD_KINDS = frozenset({"guideline", "pattern", "checklist"})
+# The kinds whose every record is a standard; a registry is one unless it is an index. A checklist is a standard too,
+# though its header keeps the Decisions that back it in related_records, so the governed_by checks pass it by.
+STANDARD_RECORD_KINDS = STANDARD_KINDS | {"checklist"}
 
 
 def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], index_registry_paths: Iterable[str]) -> list[Finding]:
     """A standard (a guideline, a pattern, a checklist, or a registry that is not an index) names a Decision that backs it.
 
-    It names one in `related_records` or cites one in its text as `decision:slug`; whether the Decision exists is the
-    reference and citation checks' question.
+    It names one in any header field (`governed_by` by its kind's section, though any field counts) or cites one in its
+    text as `decision:slug`; whether the Decision exists is the reference and citation checks' question.
     """
     indexes = set(index_registry_paths)
     findings: list[Finding] = []
     for summary in local:
-        is_standard = summary.kind_name in STANDARD_KINDS or (summary.kind_name == "registry" and summary.path not in indexes)
+        is_standard = summary.kind_name in STANDARD_RECORD_KINDS or (summary.kind_name == "registry" and summary.path not in indexes)
         if not is_standard:
             continue
         names_decision = any(reference.record_kind == "decision" for reference in summary.references)

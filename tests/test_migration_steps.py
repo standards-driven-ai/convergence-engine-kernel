@@ -71,6 +71,128 @@ class TestMatching:
         assert pending_steps("selected-modules.lock", text) == []
 
 
+class TestGovernedBy:
+    """A guideline's or a pattern's governing Decisions move from `related_records` to `governed_by`, and nothing else does."""
+
+    STEP = STEP_BY_SLUG["standards-with-governed-by"]
+    RULING = '  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, record_title: "A ruling"}\n'
+    ITEM = '  - {record_kind: backlog_item, record_uuid: 00000000-0000-4000-8000-000000000072, record_title: "An item"}\n'
+
+    def header(self, identity: str, version: int, fields: str) -> str:
+        return f'---\n{identity}: 00000000-0000-4000-8000-000000000070\ntitle: "T"\nrecord_schema_version: {version}\n{fields}---\n\n# T\n'
+
+    def test_a_list_of_only_decisions_becomes_governed_by(self) -> None:
+        before = self.header("pattern_uuid", 1, f"related_records:\n{self.RULING}related_paths: [src/a.py]\n")
+        assert migrated("patterns/p.md", before) == self.header(
+            "pattern_uuid", 2, f"governed_by:\n{self.RULING}related_paths: [src/a.py]\n"
+        )
+
+    def test_a_standard_with_no_decision_entry_is_only_raised(self) -> None:
+        only_items = self.header("guideline_uuid", 1, f"related_records:\n{self.ITEM}")
+        assert migrated("guidelines/g.md", only_items) == self.header("guideline_uuid", 2, f"related_records:\n{self.ITEM}")
+
+    def test_entries_join_a_governed_by_already_written(self) -> None:
+        before = self.header(
+            "guideline_uuid", 1, f"governed_by:\n{self.RULING}related_records:\n{self.ITEM}{self.RULING.replace('71', '73')}"
+        )
+        assert migrated("guidelines/g.md", before) == self.header(
+            "guideline_uuid", 2, f"governed_by:\n{self.RULING}{self.RULING.replace('71', '73')}related_records:\n{self.ITEM}"
+        )
+
+    def test_a_one_line_list_is_written_as_a_block_list_and_moved(self) -> None:
+        flow = (
+            'related_records: [{record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, record_title: "A ruling"}, '
+            '{record_kind: backlog_item, record_uuid: 00000000-0000-4000-8000-000000000072, record_title: "An item"}]\n'
+        )
+        assert migrated("guidelines/g.md", self.header("guideline_uuid", 1, flow)) == self.header(
+            "guideline_uuid", 2, f"governed_by:\n{self.RULING}related_records:\n{self.ITEM}"
+        )
+
+    def test_a_one_line_list_keeps_each_entrys_keys_in_their_order(self) -> None:
+        flow = (
+            "governed_by: [{record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, "
+            'record_title: "A ruling: why", section: "Decision", read_at_commit: 1a2b3c4d5e6f}]\n'
+        )
+        assert migrated("guidelines/g.md", self.header("guideline_uuid", 1, flow)) == self.header(
+            "guideline_uuid",
+            2,
+            "governed_by:\n  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, "
+            'record_title: "A ruling: why", section: Decision, read_at_commit: 1a2b3c4d5e6f}\n',
+        )
+
+    @pytest.mark.parametrize("text", ["null", "true", "1.0", "123", "2026-12-09", "a: b", "~"])
+    def test_a_string_yaml_would_read_as_something_else_is_quoted(self, text: str) -> None:
+        flow = f'governed_by: [{{record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, section: "{text}"}}]\n'
+        written = migrated("guidelines/g.md", self.header("guideline_uuid", 1, flow))
+        assert f'section: "{text}"}}' in written
+
+    def test_an_empty_one_line_list_is_dropped(self) -> None:
+        before = self.header("pattern_uuid", 1, "related_records: []\n")
+        assert migrated("patterns/p.md", before) == self.header("pattern_uuid", 2, "")
+
+    @pytest.mark.parametrize("kind", ["guideline", "pattern"])
+    def test_a_decision_the_kinds_own_governed_by_names_is_dropped(self, kind: str) -> None:
+        kinds_own = '  - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Typed"}\n'
+        before = self.header(f"{kind}_uuid", 1, f"related_records:\n{kinds_own}{self.ITEM}{self.RULING}")
+        assert migrated(f"{kind}s/s.md", before) == self.header(
+            f"{kind}_uuid", 2, f"governed_by:\n{self.RULING}related_records:\n{self.ITEM}"
+        )
+
+    @pytest.mark.parametrize("kind", ["guideline", "pattern"])
+    @pytest.mark.parametrize("beside", ["", ITEM], ids=["alone", "beside another record"])
+    def test_a_list_whose_only_decisions_are_the_kinds_own_loses_them(self, kind: str, beside: str) -> None:
+        kinds_own = '  - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Typed"}\n'
+        before = self.header(f"{kind}_uuid", 1, f"related_records:\n{kinds_own}{beside}related_paths: [src/a.py]\n")
+        remaining = f"related_records:\n{beside}" if beside else ""
+        assert migrated(f"{kind}s/s.md", before) == self.header(f"{kind}_uuid", 2, f"{remaining}related_paths: [src/a.py]\n")
+
+    @pytest.mark.parametrize(
+        ("kind", "other_kinds_decision"),
+        [
+            ("guideline", "e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f"),
+            ("pattern", "c20daaaf-f59e-4e03-af0f-afad49ad8acf"),
+        ],
+    )
+    def test_a_decision_only_another_kind_names_moves(self, kind: str, other_kinds_decision: str) -> None:
+        entry = f'  - {{record_kind: decision, record_uuid: {other_kinds_decision}, record_title: "Other"}}\n'
+        before = self.header(f"{kind}_uuid", 1, f"related_records:\n{entry}")
+        assert migrated(f"{kind}s/s.md", before) == self.header(f"{kind}_uuid", 2, f"governed_by:\n{entry}")
+
+    @pytest.mark.parametrize(
+        "flow",
+        [
+            'related_records: [{record_kind: decision, record_title: "unterminated}]\n',
+            "related_records: [{record_kind: decision, oops}]\n",
+            "related_records: [decision]\n",
+            "related_records: [{record_uuid: 00000000-0000-4000-8000-000000000071}]\n",
+            "related_records: [{record_kind: decision, section: [a, b]}]\n",
+            "related_records: [{record_kind: decision, section: true}]\n",
+        ],
+        ids=[
+            "not YAML",
+            "a key with no value",
+            "an entry that is not a mapping",
+            "an entry with no kind",
+            "a value that is a list",
+            "a value that is a boolean",
+        ],
+    )
+    def test_a_one_line_list_that_cannot_be_read_is_left_for_lint_to_report(self, flow: str) -> None:
+        unreadable = self.header("guideline_uuid", 1, flow)
+        assert migrated("guidelines/g.md", unreadable) == unreadable
+        assert pending_steps("guidelines/g.md", unreadable) == ["standards-with-governed-by"]
+
+    @pytest.mark.parametrize(
+        ("identity", "version"),
+        [("decision_uuid", 1), ("backlog_item_uuid", 1), ("registry_uuid", 1), ("guideline_uuid", 2)],
+        ids=["decision", "backlog item", "registry", "migrated"],
+    )
+    def test_other_kinds_and_migrated_standards_are_left_alone(self, identity: str, version: int) -> None:
+        before = self.header(identity, version, f"related_records:\n{self.RULING}")
+        assert not self.STEP.in_old_shape(before)
+        assert migrated("records/r.md", before) == before
+
+
 class TestCommand:
     def test_check_reports_without_changing_and_a_run_migrates_every_file(self, tmp_path: Path) -> None:
         (tmp_path / "project").mkdir()

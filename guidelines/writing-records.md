@@ -2,13 +2,11 @@
 guideline_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5
 guideline_slug: writing-records
 title: "Writing Records"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, record_title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"}
-  - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them"}
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
-  - {record_kind: decision, record_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, record_title: "Every record carries its own kind's identity fields"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
   - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"}
 ---
@@ -96,7 +94,7 @@ A decision table states a choice the conditions settle: given these conditions, 
 ## What Gets Recorded
 
 - **What should be recorded is recorded, in the kind it belongs to:** a ruling as a Decision, a standard in a guideline, a pattern, a checklist or a registry (§ Choosing a Record's Kind), an idea or gap as a backlog item. Nothing from a session is stored as a record because it might prove useful later; a session's transcript is read directly if a past statement is ever needed.
-- **Every standard names the Decision that backs it.** A guideline, a pattern or a checklist does so in `related_records` or by citing it; a registry that is not an index cites it in its opening sentence. Lint flags a standard that names none (`STANDARD_BACKED`).
+- **Every standard names the Decision that backs it.** A guideline, a pattern, a checklist or a registry that is not an index does so as its kind's section says (`artifact-types/registry.md` § Guideline, § Pattern, § Checklist, § Registry). Lint flags a standard that names none (`STANDARD_BACKED`).
 - **Decisions are ratified; standards are not.** A standard is governed by the Decisions that back it, and comes into force with them.
 
 ## Addressing the Reader

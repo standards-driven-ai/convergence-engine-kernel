@@ -2,9 +2,9 @@
 guideline_uuid: c9794125-122c-41fc-9a2f-32635155bcc2
 guideline_slug: sourcing-and-citation
 title: "Sourcing and Citation"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
   - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}

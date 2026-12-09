@@ -2,9 +2,9 @@
 guideline_uuid: b5a1480e-9f60-41ea-a15c-3f47d34d3c37
 guideline_slug: finding-what-other-engines-provide
 title: "Finding What Other Engines Provide"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 265e38b6-4662-48c6-94b9-e971e5246be7, record_title: "Engines beyond those installed are found through one generated catalog per list"}
 ---
 

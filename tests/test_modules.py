@@ -1087,7 +1087,7 @@ class TestNewRecordOfAModuleKind:
 
     TEMPLATE = (
         "---\nuse_case_uuid: $use_case_uuid\nuse_case_slug: $use_case_slug\ntitle: $title_yaml\nrecord_schema_version: 1\n"
-        "written_on: $written_on\n# guidance, dropped\n---\n\n# $title\n\n"
+        "written_on: $written_on\n# guidance, dropped\n# supersedes: [{…}]\n# related_records: [{…}]\n---\n\n# $title\n\n"
     ) + "".join(f"## {section}\n\n{{…}}\n\n" for section in USE_CASE_SECTIONS)
 
     def new(self, root: Path) -> int:

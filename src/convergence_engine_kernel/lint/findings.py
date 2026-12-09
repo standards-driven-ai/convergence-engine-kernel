@@ -42,6 +42,8 @@ CHECK_IDS = (
     "TITLE_MATCHES_H1",
     "SECTIONS",
     "DECISION_FORM",
+    "STANDARD_GOVERNED_BY_KIND",
+    "STANDARD_DECISION_FIELD",
     # Records together
     "UUID_UNIQUE",
     "SLUG_UNIQUE",

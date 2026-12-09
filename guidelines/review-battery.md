@@ -2,7 +2,7 @@
 guideline_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568
 guideline_slug: review-battery
 title: "Review Battery"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

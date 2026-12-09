@@ -2,9 +2,9 @@
 guideline_uuid: 28f60420-5250-4e55-bf34-c28d56f9f2d2
 guideline_slug: engine-guardrails
 title: "An Engine's Own Guardrails"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 679562a6-da2e-41b7-b586-0180ac9bdd22, record_title: "An engine's own guardrails live in its guardrails package, imported from its files and run beside the kernel's"}
 ---
 

@@ -1,0 +1,35 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25ae6-e58d-74bd-a9a8-d3b9011e79fc
+ran_at: 2026-12-09T13:03:00Z
+branch: records/typed-relationships
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+    REF_RESOLVES: 1
+    RELATION_IN_PROSE: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: decision-retrospective, class: violation, note: "STANDARD_BACKED stopped counting a registry's governed_by without the Decision saying so"}
+  - {by: intake-completeness, class: violation, note: "an open ratifier question listed no owners checked"}
+  - {by: reference-integrity, class: violation, note: "writing-records restated each kind's backing field instead of pointing to its section"}
+  - {by: reference-semantics, class: advisory, note: "the migrate hint misled for a record already at version 2"}
+  - {by: standards-conformance, class: advisory, note: "the step ignored a one-line reference list; two names unclear; Registry fields omitted the field"}
+  - {by: ruling-conformance, class: advisory, note: "writing-records not backed by the Decision; Decision did not name the backing sections"}
+  - {by: token-efficiency, class: advisory, note: "Pattern fields copied the kind's field list"}
+  - {by: versioning-semantics, class: advisory, note: "the description listed three of five extends"}
