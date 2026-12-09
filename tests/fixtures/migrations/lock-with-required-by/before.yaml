@@ -1,5 +1,6 @@
 selection_sha256: aaaa
 bundles: []
+facet_instances: []
 modules:
 - module_slug: use-case
   module_uuid: fe79bf28-0019-49a1-aeef-c8c23ff08628

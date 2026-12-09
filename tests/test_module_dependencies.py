@@ -150,8 +150,8 @@ class TestTypes:
     def test_two_fulfilments_for_one_engine_and_variant(self) -> None:
         modules = [self.providing("design"), self.fulfilling("a", "design"), self.fulfilling("b", "design")]
         assert type_check(modules, ["design"]).problems == ("the type form is fulfilled for design by a and b; select one",)
-        per_stack = [self.providing("design"), self.fulfilling("a", "design", "react"), self.fulfilling("b", "design", "vue")]
-        assert type_check(per_stack, ["design"]).problems == ()
+        per_ecosystem = [self.providing("design"), self.fulfilling("a", "design", "react"), self.fulfilling("b", "design", "vue")]
+        assert type_check(per_ecosystem, ["design"]).problems == ()
 
     def test_a_type_has_one_provider(self) -> None:
         other = replace(self.providing("design"), module_slug="forms-2", module_uuid="uuid-forms-2")
@@ -202,7 +202,7 @@ class TestHeldModules:
             ("MODULE_DEPTH", "standard-modules/a/module.yaml", "depth 1, bringing in 1 standard module(s)")
         ]
 
-    def test_a_part_cites_only_its_own_module_or_one_it_requires_directly(self) -> None:
+    def test_a_module_cites_only_itself_or_one_it_requires_directly(self) -> None:
         held = {"standard-modules/a": a_module("a", "b"), "standard-modules/b": a_module("b", "c"), "standard-modules/c": a_module("c")}
         markdown = {
             "standard-modules/a": {"s.md": "- `a#one` Uses `b#two` and `c#three`.\n"},
@@ -210,7 +210,8 @@ class TestHeldModules:
             "standard-modules/c": {"s.md": "- `c#three` Three.\n"},
         }
         assert [finding.message for finding in check_held_statements(held, markdown)] == [
-            "cites c#three; a part cites only its own standard module or one it requires directly"
+            "cites c#three; a standard module cites only itself or one it requires directly, and a conditional part also "
+            "the modules its facet instance's entry names in cites_modules"
         ]
 
     def test_a_held_citation_resolves_and_is_not_retired(self) -> None:
@@ -243,20 +244,20 @@ standing: active
 
 | Domain | Sub-classification | Its values | Definition | Membership test |
 | --- | --- | --- | --- | --- |
-| `technology` | `stack` | `registry:stacks` | Building software | Would only software builders select it? |
+| `technology` | `ecosystem` | `registry:ecosystems` | Building software | Would only software builders select it? |
 """
 
-STACKS = """---
+ECOSYSTEMS = """---
 registry_uuid: {uuid}
-registry_slug: stacks
-title: "Stacks"
+registry_slug: ecosystems
+title: "Ecosystems"
 record_schema_version: 1
 standing: active
 ---
 
-# Stacks
+# Ecosystems
 
-| Stack | Definition | Membership test |
+| Ecosystem | Definition | Membership test |
 | --- | --- | --- |
 | `python` | The Python language | Is it about Python? |
 | `react` | The React library | Is it about React? |
@@ -267,19 +268,19 @@ class TestClassifications:
     def check(self, held: dict[str, ModuleManifest], domains: str = DOMAINS) -> list[str]:
         files = {
             "registries/domains.md": domains.format(uuid=fixed_uuid(1, 4)),
-            "registries/stacks.md": STACKS.format(uuid=fixed_uuid(2, 4)),
+            "registries/ecosystems.md": ECOSYSTEMS.format(uuid=fixed_uuid(2, 4)),
         }
         return [finding.message for finding in check_classifications(held, "standard-modules", files.__getitem__, frozenset(files))]
 
-    def on(self, slug: str, *stacks: str, domains: tuple[str, ...] = ("technology",)) -> ModuleManifest:
+    def on(self, slug: str, *ecosystems: str, domains: tuple[str, ...] = ("technology",)) -> ModuleManifest:
         values: tuple[tuple[str, tuple[str, ...]], ...] = (("domain", domains),)
-        return a_module(slug, classifications=(*values, ("stack", stacks)) if stacks else values)
+        return a_module(slug, classifications=(*values, ("ecosystem", ecosystems)) if ecosystems else values)
 
     def test_each_place_the_rule_gives(self) -> None:
         held = {
             "standard-modules/technology/python/python-mechanics": self.on("python-mechanics", "python"),
             "standard-modules/technology/general/layers": self.on("layers"),
-            "standard-modules/technology/general/two-stacks": self.on("two-stacks", "python", "react"),
+            "standard-modules/technology/general/two-ecosystems": self.on("two-ecosystems", "python", "react"),
             "standard-modules/general/principles": a_module("principles"),
             "standard-modules/result-kind/use-case": a_module("use-case", defines_result_kind="use-case"),
             "standard-modules/technology/python/p/y/pytest-use": self.on("pytest-use", "python"),
@@ -302,7 +303,7 @@ class TestClassifications:
         assert self.check({"standard-modules/legal/general/licences": self.on("licences", domains=("legal",))}) == [
             "the domain legal is not in registries/domains.md"
         ]
-        assert self.check({"standard-modules/technology/cobol/c": self.on("c", "cobol")}) == ["cobol is not a registered stack"]
+        assert self.check({"standard-modules/technology/cobol/c": self.on("c", "cobol")}) == ["cobol is not a registered ecosystem"]
         wrong_key = a_module("c", classifications=(("domain", ("technology",)), ("language", ("python",))))
         assert self.check({"standard-modules/technology/python/c": wrong_key}) == [
             "language is the sub-classification of none of its domains"
@@ -315,7 +316,7 @@ class TestClassifications:
         ]
 
     def test_a_malformed_domain_row(self) -> None:
-        broken = DOMAINS.replace("`registry:stacks`", "stacks")
+        broken = DOMAINS.replace("`registry:ecosystems`", "ecosystems")
         assert any("holds the domain, its sub-classification" in message for message in self.check({}, broken))
 
 

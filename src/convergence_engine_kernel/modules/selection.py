@@ -21,6 +21,7 @@ import yaml
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
+from convergence_engine_kernel.modules.facets import FacetInstanceInForce, SelectedFacetInstance
 from convergence_engine_kernel.modules.manifest import (
     MODULE_UUID_VERSION,
     ModuleReference,
@@ -46,12 +47,14 @@ _URL_PATTERNS = (
 )
 
 _SELECTION_KEYS = frozenset({"sources", "modules"})
-_OPTIONAL_SELECTION_KEYS = frozenset({"bundles", "engines", "without"})
+_OPTIONAL_SELECTION_KEYS = frozenset({"bundles", "engines", "without", "facet_instances"})
+_SELECTED_FACET_INSTANCE_KEYS = frozenset({"facet_instance_slug"})
 _BUNDLE_KEYS = frozenset({"bundle_slug", "bundle_uuid", "source_slug", "rev"})
 _ENGINE_KEYS = frozenset({"engine_slug", "engine_uuid", "required_slots"})
 _SOURCE_KEYS = frozenset({"source_slug", "url"})
 _SELECTED_KEYS = frozenset({"module_slug", "module_uuid", "source_slug", "rev"})
-_LOCK_KEYS = frozenset({"selection_sha256", "bundles", "modules"})
+_LOCK_KEYS = frozenset({"selection_sha256", "bundles", "facet_instances", "modules"})
+_LOCKED_FACET_INSTANCE_KEYS = ("facet_instance_slug", "facet_type_slug", "defined_by", "selected", "from_bundle", "asserted_by")
 _LOCKED_BUNDLE_KEYS = ("bundle_slug", "bundle_uuid", "source_slug", "url", "rev", "commit", "path", "content_sha256")
 _LOCKED_KEYS = (
     "module_slug",
@@ -73,6 +76,9 @@ LOCK_HEADER = (
     "# `selection_sha256` is the digest of the selection files it was written from, so a lock is out of date exactly\n"
     "# when one of those files changes. `from_bundle` names the bundle a standard module came from; null when selected directly.\n"
     "# `required_by` names the standard module whose `requires` brought it in; null when it was selected or came from a bundle.\n"
+    "# `facet_instances` lists each facet instance in force here: its facet type, the module whose facet registry defines it\n"
+    "# (`defined_by`, null for this repository's own), whether a selection lists it, the bundle that did, and the modules\n"
+    "# that assert it.\n"
 )
 
 
@@ -128,6 +134,7 @@ class Selection:
     without: tuple[ModuleReference, ...] = ()  # bundle members, and in a project root standard modules, it leaves out
     bundles: tuple[SelectedBundle, ...] = ()
     engines: tuple[WorkingEngine, ...] = ()
+    facet_instances: tuple[SelectedFacetInstance, ...] = ()
 
     def source(self, source_slug: str) -> ModuleSource:
         return next(source for source in self.sources if source.source_slug == source_slug)
@@ -179,6 +186,7 @@ class Lock:
     selection_sha256: str
     modules: tuple[LockedModule, ...]
     bundles: tuple[LockedBundle, ...] = ()
+    facet_instances: tuple[FacetInstanceInForce, ...] = ()
 
 
 def selection_digest(*selection_texts: str) -> str:
@@ -311,6 +319,29 @@ def _engine_entry_problems(raw: Any) -> list[str]:
     return problems if len(set(slugs)) == len(slugs) else [*problems, "engines names each engine once"]
 
 
+def facet_instance_entry_problems(raw: Any) -> list[str]:
+    """A selection's or a bundle's `facet_instances`: each `{facet_instance_slug}`."""
+    if not isinstance(raw, list) or not raw:
+        return ["facet_instances is a non-empty list of {facet_instance_slug}"]
+    problems = []
+    for position, entry in enumerate(raw, start=1):
+        if not isinstance(entry, dict) or set(entry) != _SELECTED_FACET_INSTANCE_KEYS:
+            problems.append(f"facet_instances entry {position} holds exactly facet_instance_slug")
+        elif not _is_slug(entry["facet_instance_slug"]):
+            problems.append(f"facet_instances entry {position}: facet_instance_slug is a slug")
+    slugs = [entry.get("facet_instance_slug") for entry in raw if isinstance(entry, dict)]
+    return problems if len(set(slugs)) == len(slugs) else [*problems, "facet_instances names each facet instance once"]
+
+
+def parse_facet_instance_entries(raw: Any) -> tuple[SelectedFacetInstance, ...]:
+    """Entries `facet_instance_entry_problems` has passed."""
+    return tuple(SelectedFacetInstance(entry["facet_instance_slug"]) for entry in raw or [])
+
+
+def render_facet_instance_entries(facet_instances: tuple[SelectedFacetInstance, ...]) -> list[dict[str, str]]:
+    return [{"facet_instance_slug": instance.facet_instance_slug} for instance in facet_instances]
+
+
 def selection_problems(raw: Any, is_project: bool = False) -> list[str]:
     """`is_project`: a project's selection, whose standard modules and bundles may also name the root's sources."""
     allowed = _SELECTION_KEYS | _OPTIONAL_SELECTION_KEYS
@@ -339,6 +370,8 @@ def selection_problems(raw: Any, is_project: bool = False) -> list[str]:
         problems.extend(_bundle_entry_problems(raw["bundles"], source_slugs))
     if "engines" in raw:
         problems.extend(_engine_entry_problems(raw["engines"]))
+    if "facet_instances" in raw:
+        problems.extend(facet_instance_entry_problems(raw["facet_instances"]))
     return problems
 
 
@@ -355,6 +388,7 @@ def parse_selection(raw: Any, is_project: bool = False, label: str = SELECTION_F
         engines=tuple(
             WorkingEngine(entry["engine_slug"], entry["engine_uuid"], tuple(entry["required_slots"])) for entry in raw.get("engines", [])
         ),
+        facet_instances=parse_facet_instance_entries(raw.get("facet_instances")),
     )
 
 
@@ -381,6 +415,8 @@ def render_selection(selection: Selection) -> str:
             {"engine_slug": engine.engine_slug, "engine_uuid": engine.engine_uuid, "required_slots": list(engine.required_slots)}
             for engine in selection.engines
         ]
+    if selection.facet_instances:
+        document["facet_instances"] = render_facet_instance_entries(selection.facet_instances)
     if selection.without:
         document["without"] = [{"module_uuid": module.module_uuid, "module_slug": module.module_slug} for module in selection.without]
     header = "# The standard modules selected here, each pinned at a tag or commit (the kernel's artifact-types/registry.md).\n"
@@ -425,21 +461,55 @@ def _locked_bundle_problems(entry: Any, position: int) -> list[str]:
     return [f"{where}: {key} is malformed" for passes, key in checks if not passes]
 
 
+def _locked_facet_instance_problems(entry: Any, position: int) -> list[str]:
+    where = f"facet_instances entry {position}"
+    if not isinstance(entry, dict) or set(entry) != set(_LOCKED_FACET_INSTANCE_KEYS):
+        return [f"{where} holds exactly {', '.join(_LOCKED_FACET_INSTANCE_KEYS)}"]
+    asserted = entry["asserted_by"]
+    checks = (
+        (_is_slug(entry["facet_instance_slug"]), "facet_instance_slug"),
+        (_is_slug(entry["facet_type_slug"]), "facet_type_slug"),
+        (entry["defined_by"] is None or uuid_version(entry["defined_by"]) == MODULE_UUID_VERSION, "defined_by"),
+        (isinstance(entry["selected"], bool), "selected"),
+        (entry["from_bundle"] is None or uuid_version(entry["from_bundle"]) == MODULE_UUID_VERSION, "from_bundle"),
+        (isinstance(asserted, list) and all(uuid_version(item) == MODULE_UUID_VERSION for item in asserted), "asserted_by"),
+    )
+    return [f"{where}: {key} is malformed" for passes, key in checks if not passes]
+
+
 def parse_lock(raw: Any, label: str = LOCK_FILE) -> Lock:
     """The lock; MalformedRecord if it is not in shape (it is never edited by hand)."""
     if not isinstance(raw, dict) or set(raw) != _LOCK_KEYS:
-        raise MalformedRecord(f"{label} holds selection_sha256, bundles and standard modules; run `engine-module lock`;{OLDER_SHAPE_HINT}")
+        raise MalformedRecord(
+            f"{label} holds selection_sha256, bundles, facet instances and standard modules; run `engine-module lock`;{OLDER_SHAPE_HINT}"
+        )
     if not isinstance(raw["selection_sha256"], str) or not CONTENT_DIGEST_PATTERN.match(raw["selection_sha256"]):
         raise MalformedRecord(f"{label}: selection_sha256 is malformed; run `engine-module lock`")
-    if not isinstance(raw["modules"], list) or not isinstance(raw["bundles"], list):
-        raise MalformedRecord(f"{label}: bundles and standard modules are lists; run `engine-module lock`")
+    if not all(isinstance(raw[key], list) for key in ("modules", "bundles", "facet_instances")):
+        raise MalformedRecord(f"{label}: bundles, facet instances and standard modules are lists; run `engine-module lock`")
     problems = [problem for position, entry in enumerate(raw["modules"], start=1) for problem in _locked_problems(entry, position)]
     problems += [problem for position, entry in enumerate(raw["bundles"], start=1) for problem in _locked_bundle_problems(entry, position)]
+    problems += [
+        problem
+        for position, entry in enumerate(raw["facet_instances"], start=1)
+        for problem in _locked_facet_instance_problems(entry, position)
+    ]
     if problems:
         raise MalformedRecord(f"{label}: " + "; ".join(problems) + "; run `engine-module lock`")
     modules = tuple(LockedModule(**{key: entry[key] for key in _LOCKED_KEYS}) for entry in raw["modules"])
     bundles = tuple(LockedBundle(**{key: entry[key] for key in _LOCKED_BUNDLE_KEYS}) for entry in raw["bundles"])
-    return Lock(selection_sha256=raw["selection_sha256"], modules=modules, bundles=bundles)
+    facet_instances = tuple(
+        FacetInstanceInForce(
+            facet_instance_slug=entry["facet_instance_slug"],
+            facet_type_slug=entry["facet_type_slug"],
+            defined_by=entry["defined_by"],
+            selected=entry["selected"],
+            from_bundle=entry["from_bundle"],
+            asserted_by=tuple(entry["asserted_by"]),
+        )
+        for entry in raw["facet_instances"]
+    )
+    return Lock(selection_sha256=raw["selection_sha256"], modules=modules, bundles=bundles, facet_instances=facet_instances)
 
 
 def render_lock(lock: Lock) -> str:
@@ -448,6 +518,10 @@ def render_lock(lock: Lock) -> str:
         "bundles": [
             {key: getattr(bundle, key) for key in _LOCKED_BUNDLE_KEYS}
             for bundle in sorted(lock.bundles, key=lambda bundle: bundle.bundle_slug)
+        ],
+        "facet_instances": [
+            {key: list(getattr(instance, key)) if key == "asserted_by" else getattr(instance, key) for key in _LOCKED_FACET_INSTANCE_KEYS}
+            for instance in sorted(lock.facet_instances, key=lambda instance: instance.facet_instance_slug)
         ],
         "modules": [
             {key: getattr(module, key) for key in _LOCKED_KEYS} for module in sorted(lock.modules, key=lambda module: module.module_slug)
