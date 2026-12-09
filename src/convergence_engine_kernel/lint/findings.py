@@ -42,6 +42,7 @@ CHECK_IDS = (
     "TITLE_MATCHES_H1",
     "SECTIONS",
     "DECISION_FORM",
+    "RETIRED_NAME",
     # Records together
     "UUID_UNIQUE",
     "SLUG_UNIQUE",

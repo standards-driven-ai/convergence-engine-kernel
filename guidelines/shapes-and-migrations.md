@@ -6,11 +6,12 @@ record_schema_version: 1
 standing: active
 related_records:
   - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
+  - {record_kind: decision, record_uuid: d968e273-7645-411c-a1e4-86c8c37a5cf3, record_title: "Retired names are listed beside the record kinds, and lint refuses them in any record for 30 days"}
 ---
 
 # Shapes and Migrations
 
-How the shape of a machine-read file or a record field changes, how the kernel's readers treat a file in another shape, and how a repository moves to the shapes a new kernel pin reads. Read it before adding, renaming or changing the meaning of a key in any file a tool reads, or before moving a kernel pin. Why: `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations`.
+How the shape of a machine-read file or a record field changes, how the kernel's readers treat a file in another shape, and how a repository moves to the shapes a new kernel pin reads. Read it before adding, renaming or changing the meaning of a key in any file a tool reads, or before moving a kernel pin. Why: `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations`, `decision:2026-12-09-retired-names-are-listed-and-lint-refuses-them`.
 
 ## Changing a Shape
 
@@ -19,6 +20,14 @@ How the shape of a machine-read file or a record field changes, how the kernel's
 3. **Each record kind has a schema version.** A kind's definition in `record-kinds.yaml` carries `record_schema_version`, a whole number from 1. Raise it, in the same change as the kind's template (which states the same number) and the kind's migration step, whenever the kind's schema changes.
 4. **Each record states the version it was written to**, as `record_schema_version` in its header, after its title; `engine-record` writes the kind's current version. A record that states none, or a version its kind never had, is a finding (`RECORD_SCHEMA_VERSION`); a record behind its kind's current version warns and names the migrate command (`RECORD_SCHEMA_BEHIND`).
 5. **A record's version changes only when that record is migrated**, by its kind's migration step through `engine-migrate`. Never raise records' versions in a sweep because a kernel, an engine or a standard released; a record nobody migrates keeps the version it was written to and stays readable.
+
+## Retired Names
+
+1. **A renamed key's old name is retired.** In the same change as the rename, add it to `retired_names` in the kernel's `record-kinds.yaml`: the old name, its replacement, and `retired_on`, the date of the rename. A rename made before the list existed is added when it is found.
+2. **Lint refuses a retired name in a record** (`RETIRED_NAME`, blocking): as a header key at any depth, or as a code span in the body (`` `name` `` or `` `name: value` ``). The plain word in prose passes, and so does a fenced code block. It runs in every repository that runs `engine-lint`, so a name the kernel retired cannot return in an engine or the standards repository.
+3. **A ratified sealed record is not checked.** It is history, frozen by its mark, and may name what was current when it was signed or the rename it records; a draft is checked.
+4. **A retired name is checked for 30 days from its `retired_on`**, long enough for every repository to root it out at its next pin move, and then no longer, so the list never makes lint check old names forever. The entry stays in the list as the record of the rename. Expiry only ever removes a finding, so this is the one lint check that reads the date: a change that passes never starts failing as days go by.
+5. **Only the kernel lists retired names.** An engine's or a standard module's declaration holds kinds alone (`EXTENSION_DECLARATION`).
 
 ## Reading a File
 

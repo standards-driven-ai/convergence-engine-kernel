@@ -1,5 +1,6 @@
 """Linting one repository: reads each file once and applies every check."""
 
+import datetime
 import os
 import re
 import tomllib
@@ -80,6 +81,7 @@ from convergence_engine_kernel.lint.repository_checks import (
     parse_index_registry,
     records_by_uuid,
 )
+from convergence_engine_kernel.lint.retired_name_checks import check_retired_names, retired_names_in_force
 from convergence_engine_kernel.lint.table_checks import table_order_problems
 from convergence_engine_kernel.lint.term_checks import check_overridden_phrases, check_overrides, declared_overrides, overridable_terms
 from convergence_engine_kernel.lint.text_checks import (
@@ -122,6 +124,7 @@ from convergence_engine_kernel.record_kinds import (
     RecordKinds,
     kernel_declared_kinds,
     kernel_kinds,
+    kernel_retired_names,
     kinds_with_extensions,
     read_declaration,
     referenceable_uuid_versions,
@@ -1013,6 +1016,18 @@ def _check_citation_graph(
     return findings
 
 
+def _check_retired_names(texts: dict[str, str], local: list[RecordSummary], today: datetime.date) -> list[Finding]:
+    """No record uses a name the kernel retired within the last 30 days (RETIRED_NAME); a ratified sealed record is
+    history and is not checked."""
+    retired_names = retired_names_in_force(kernel_retired_names(), today)
+    return [
+        finding
+        for summary in local
+        if summary.path in texts and not (summary.sealed and summary.ratified)
+        for finding in check_retired_names(summary.path, texts[summary.path], retired_names)
+    ]
+
+
 def _check_read_points(files: RepositoryFiles, local: list[RecordSummary]) -> list[Finding]:
     """Citations are read at merged commits, or after a Change of the same request that declares the record.
 
@@ -1107,11 +1122,12 @@ def lint_scope(
     excluded_subtrees: tuple[str, ...] = (),
     known_records: Sequence[RecordSummary] = (),
     read_workspace: WorkspaceReader | None = None,
+    today: datetime.date | None = None,
 ) -> tuple[list[Finding], list[RecordSummary]]:
     """Every check over the files under `root` but outside `excluded_subtrees` (the projects below it, each linted with
     the standard modules in force there), and the records found. `known_records` are records elsewhere in the repository that
     these may cite. `read_workspace` reads another workspace's members and grants (default: through this
-    machine's directory)."""
+    machine's directory). `today` decides which retired names are still checked (default: today's UTC date)."""
     modules = modules or no_modules()
     paths = frozenset(path for path in _walk(root, config.excluded_dirs) if project_of(path, excluded_subtrees) is None)
     files = RepositoryFiles(root=root, paths=paths)
@@ -1164,6 +1180,7 @@ def lint_scope(
     findings.extend(_check_procedures(files, modules))
     findings.extend(_check_conflict_markers(files, excluded_subtrees))
     findings.extend(_check_text(files, texts, config, kinds, vocabularies, local, installed, deleted))
+    findings.extend(_check_retired_names(texts, local, today or datetime.datetime.now(datetime.UTC).date()))
     findings.extend(_check_terms(files, texts, config))
     findings.extend(_run_providers(root, config, modules, files, local))
     findings.extend(_check_read_points(files, local))
@@ -1186,13 +1203,14 @@ def lint_repository(
     kinds: RecordKinds | None = None,
     modules: LoadedModules | None = None,
     read_workspace: WorkspaceReader | None = None,
+    today: datetime.date | None = None,
 ) -> list[Finding]:
     """Every check over the repository. `changed`, when given, limits the title check to those paths. `modules` are
     the selected standard modules, loaded; their kinds are read as records and their listed check providers run."""
     modules = modules or no_modules()
     if kinds is not None:
         modules = replace(modules, kinds=kinds)
-    return lint_scope(root, config, vocabularies, changed, modules, read_workspace=read_workspace)[0]
+    return lint_scope(root, config, vocabularies, changed, modules, read_workspace=read_workspace, today=today)[0]
 
 
 def lint_every_scope(root: Path, since: str, all_titles: bool) -> list[tuple[Finding, str]]:
