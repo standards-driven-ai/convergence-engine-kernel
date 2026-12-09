@@ -1,0 +1,37 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b4e-050d-73b2-a913-bc24bab5b1c6
+ran_at: 2026-12-09T14:56:00Z
+branch: kernel/record-kind-boundaries
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: ratification-backing, class: violation, note: "Decision text grew after its 11:05Z mark; approval of the final text put to the ratifier"}
+  - {by: ruling-conformance, class: violation, note: "Decision narrated who stated the rulings and when; now states the boundaries itself"}
+  - {by: ruling-conformance, class: violation, note: "catalog deferral departs from Adding a Kind 6; framed as a waiver request"}
+  - {by: intake-completeness, class: violation, note: "deferred catalog entry had no backlog item; the-catalog-of-kinds-lists-checklist added"}
+  - {by: standards-conformance, class: violation, note: "kind table's tool-created row left out assumption and objection"}
+  - {by: reference-integrity, class: violation, note: "rule 6 restated and overstated what the context tool reads; cites finding-context"}
+  - {by: reference-semantics, class: violation, note: "standard-kinds backlog misnamed which lists copy what"}
+  - {by: reference-semantics, class: violation, note: "Decision said the context tool leaves a retired checklist out"}
+  - {by: token-efficiency, class: advisory, note: "padding sentence before the kind table removed"}
+  - {by: standards-conformance, class: advisory, note: "stray full stop and an unclear extending-procedure sentence"}
+  - {by: intake-completeness, class: advisory, note: "sort-test wording, test plan and unrequested deferral in the description"}
