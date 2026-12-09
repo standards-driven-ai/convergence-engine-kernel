@@ -7,7 +7,7 @@ scope: repository
 decided_on: 2026-12-09
 concerns: [repository-structure, change-control]
 decision_form: directive
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T12:32:19Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:30:15Z"}
 related_records:
   - {record_kind: guideline, record_uuid: 59c08b9a-2dde-4691-9640-8fae2ef86ca3, record_title: "Messages between an engine and its steward"}
   - {record_kind: pattern, record_uuid: 28b8b2b9-d84a-46d8-aede-f95f209c878e, record_title: "An Engine's Message to Its Steward"}
@@ -17,7 +17,7 @@ related_records:
 
 ## Challenge Statement
 
-The kernel's message queue (`convergence_engine_kernel.messages.transport`) can be kept in a git repository that two hosts each write, committing to their own branch and merging into its default branch. A merge conflict there stops the merge until a person resolves a file nobody edits by hand. The queue named each message by the stream's next sequence number (`{sequence}-{message_uuid}.md`), counted under a lock that holds only on one machine, and each acknowledgement by its message alone (`{message_uuid}.yaml`). Two hosts writing the same stream could each write sequence 3, or each acknowledge the same message, and the merge would then conflict.
+The kernel's message queue (`convergence_engine_kernel.messages.transport`) can be kept in a git repository that two hosts each write, committing to their own branch and merging into its default branch. A merge conflict there costs a resolution step on files no one should need to reconcile, and risks a message being lost or duplicated in the resolution. The queue named each message by the stream's next sequence number (`{sequence}-{message_uuid}.md`), counted under a lock that holds only on one machine, and each acknowledgement by its message alone (`{message_uuid}.yaml`). Two hosts writing the same stream could each write sequence 3, or each acknowledge the same message, and the merge would then conflict.
 
 ## Decision
 

@@ -20,10 +20,8 @@ from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomi
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import (
     LocatedWorkspace,
-    WorkspaceRecords,
     locate_workspace,
     read_workspace_directory,
-    records_at,
     workspace_directory_file,
 )
 from convergence_engine_kernel.identity import mint_standing_uuid, uuid_version
@@ -105,18 +103,6 @@ def machine_group_workspace() -> LocatedWorkspace:
     if located.root is None or located.branch is None:
         raise MachineSettingMissing(f"the group workspace cannot be found: {located.unresolved}")
     return located
-
-
-def machine_group_records() -> WorkspaceRecords:
-    """The member and grant files of the group workspace this machine acts for, as merged on its default branch; unresolved,
-    naming what to run, when the workspace is not named, not found or not readable."""
-    located = locate_machine_group_workspace()
-    if located.root is None or located.branch is None:
-        return WorkspaceRecords(unresolved=f"the group workspace cannot be found: {located.unresolved}")
-    records = records_at(located.root, located.branch, f"the group workspace at {located.root}")
-    if records.unresolved is not None:
-        return WorkspaceRecords(unresolved=f"{records.unresolved}: repair the checkout, or run `{SET_GROUP_WORKSPACE_COMMAND}`")
-    return records
 
 
 def set_group_workspace(workspace_uuid: str) -> MachineSettings:

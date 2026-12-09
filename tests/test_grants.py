@@ -611,6 +611,30 @@ def committed(root: Path) -> Path:
     return root
 
 
+class TestAnOfficialRepository:
+    def test_with_no_machine_setting_and_no_workspace_it_passes_lint(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """An official repository names no workspace and its marks name no grant; with no group workspace named on this
+        machine and no workspace present, lint passes and reads no workspace."""
+        root = tmp_path / "official"
+        write(root, ".engine-lint.yaml", "governed_dirs: [decisions]\nexcluded_dirs: ['.git']\n")
+        stated_mark = (
+            f"{{member_uuid: {ROOT_HOLDER}, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: '2026-12-08T10:00:00Z'}}"
+        )
+        write(root, "decisions/2026/12/2026-12-08-a-ruling.md", decision_record("2026-12-08-a-ruling", stated_mark))
+        committed(root)
+
+        def refuse(*_arguments: object) -> None:
+            pytest.fail("lint in an official repository reached for a workspace")
+
+        monkeypatch.setattr("convergence_engine_kernel.machine_settings.read_machine_settings", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_directory", refuse)
+        assert lint_main([str(root)]) == 0
+        out = capsys.readouterr().out
+        assert "GRANT" not in out and "FAIL" not in out
+
+
 class TestAnotherWorkspace:
     def kernel_like(self, tmp_path: Path, mark_text: str) -> Path:
         root = tmp_path / "kernel"

@@ -4,9 +4,9 @@ on its default branch.
 Effects: reads the kernel's registries, the repository's lint configuration, this machine's settings and workspace
 directory, and the group workspace through git. The group workspace is, in order: the one `.engine-lint.yaml` names in
 `members_and_grants_workspace_uuid`; the repository itself, when it is a workspace that names no other (it holds
-`workspace.yaml`); else the one this machine acts for (`machine.yaml`), which is how an official repository, naming no
-workspace, reads its group's settings. A workspace that cannot be found is reported, never guessed at, and its settings
-are then the registry's defaults.
+`workspace.yaml`); else the one this machine acts for (`machine.yaml`), so an engine acting for a group reads that group's
+settings wherever it runs; an official repository names none and works with none present. A workspace that cannot be
+found is reported, never guessed at, and its settings are then the registry's defaults.
 """
 
 from collections.abc import Mapping

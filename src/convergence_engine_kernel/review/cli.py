@@ -20,6 +20,7 @@ from convergence_engine_kernel.review.battery import (
     explain_back,
     fixture_reviewer,
     gate_merge,
+    members_and_grants_govern,
     reviewer_file_drift,
     run_fixtures_hybrid,
     run_hybrid_review,
@@ -49,6 +50,7 @@ from convergence_engine_kernel.review.module_checks import (
 )
 from convergence_engine_kernel.review.session_agents import AgentTask, launch_line, opencode_headless_line
 from convergence_engine_kernel.review.sign_off import sign_off_line
+from convergence_engine_kernel.statements.gate import OFFICIAL_REPOSITORY_GOVERNANCE
 from convergence_engine_kernel.tool_commands import runnable
 
 REPORTS_DIRECTORY = ".claude/guard-reports"  # git-ignored
@@ -90,6 +92,9 @@ def _print_scope(root: Path, base: str | None, head: str) -> int:
 
 
 def _gate(root: Path, base: str | None, head: str) -> int:
+    if not members_and_grants_govern(root, base, head):
+        print(f"The gate does not apply: {OFFICIAL_REPOSITORY_GOVERNANCE}.")
+        return 0
     problems = gate_merge(root, base, head)
     for problem in problems:
         print(f"refused\t{problem}")
