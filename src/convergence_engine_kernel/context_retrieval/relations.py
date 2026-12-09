@@ -416,7 +416,7 @@ def trace(
     only the links held in those typed fields, such as an endpoint specification's `serves_screens`, followed to their end."""
     if depth is None and not within and not follow:
         raise StoppingRuleMissing("trace needs a stopping rule: --depth N, --within GLOB, --follow FIELD, or a combination")
-    unknown = sorted(set(follow) - reader.catalog.link_fields)
+    unknown = sorted(set(follow) - reader.catalog.followable_fields)
     if unknown:
         names = ", ".join(unknown)
         raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")

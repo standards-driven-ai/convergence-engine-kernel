@@ -54,7 +54,7 @@ class KindCatalog:
         return frozenset(kind.cited_as for kind in self.kinds if kind.folder_record)
 
     @property
-    def link_fields(self) -> frozenset[str]:
+    def followable_fields(self) -> frozenset[str]:
         """Every field the index reads as a link under its own name: a reference, references or paths field some kind in
         force declares, and a slug field named for a kind (`extends_procedure_slug`)."""
         named = frozenset(name for kind in self.kinds for name in kind.slug_fields if self.kind_named_by(name) is not None)

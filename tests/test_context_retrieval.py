@@ -318,7 +318,7 @@ def test_trace_follows_a_paths_field(repository: Path) -> None:
 
 def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path) -> None:
     reader, conn = reader_for(repository)
-    links = reader.catalog.link_fields
+    links = reader.catalog.followable_fields
     assert {"governed_by", "enforced_by", "related_paths", "extends_procedure_slug", "procedure_slug"} <= links
     # a record's own slug, a slug field that names no kind (a tension's posture) and plain fields are not links
     assert not {"title", "rule_slug", "decision_slug", "posture_slug", "standing"} & links
