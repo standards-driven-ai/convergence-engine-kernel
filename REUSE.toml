@@ -1,0 +1,12 @@
+# Licensing for every file in this repository (https://reuse.software/spec-3.3/), declared once here rather than in
+# per-file headers. The copyright line is collective and names nobody. Contributors keep their copyrights; no
+# assignment is required, contributions come in under Apache-2.0 by GitHub's Terms of Service
+# (inbound=outbound), with no Developer Certificate of Origin sign-off.
+# The holder is this project, Convergence Engines: contributing makes nobody an author of Standards-Driven AI as a whole.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "The Convergence Engines Authors"
+SPDX-License-Identifier = "Apache-2.0"

@@ -1,0 +1,18 @@
+---
+registry_uuid: 1ffb8b3b-ce20-415f-a8eb-3a0b0f2fcab1
+registry_slug: standings
+title: "Standings"
+record_schema_version: 1
+standing: active
+---
+
+# Standings
+
+Where a living record (one edited in place, such as a registry) stands. Stored in its `standing` field. A Decision is sealed and stores no standing; its standing is computed from later records. Why the values are these: `decision:2026-11-26-status-fields-are-named-per-vocabulary`; `expired` is derived and never stored, so it is not listed.
+
+| Value | Meaning |
+| --- | --- |
+| `draft` | Not in force yet; usually a document that takes several sessions |
+| `active` | In force |
+| `superseded` | Taken over by a later record |
+| `retired` | Set aside; nothing took over |

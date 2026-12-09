@@ -1,0 +1,300 @@
+"""Record kinds as data: the kernel's declaration loads, and every header-rule breach in a declaration is found."""
+
+import copy
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from convergence_engine_kernel.declarations import check_declaration
+from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
+from convergence_engine_kernel.record_kinds import (
+    DECLARATION_FILE,
+    kernel_declared_kind,
+    kinds_from_declaration,
+    parse_kind,
+    read_declaration,
+)
+from tests.conftest import check_ids, lint
+
+KERNEL_ROOT = Path(__file__).resolve().parents[1]
+
+
+def kernel_raw() -> Any:
+    return read_declaration((KERNEL_ROOT / DECLARATION_FILE).read_text(encoding="utf-8"), DECLARATION_FILE)
+
+
+def a_kind(**changes: Any) -> dict[str, Any]:
+    kind: dict[str, Any] = {
+        "name": "ruling",
+        "cited_as": "ruling",
+        "record_schema_version": 1,
+        "identity_class": "standing",
+        "shape": "sealed",
+        "storage": "markdown",
+        "repository": "workspace",
+        "homes": ["rulings/{slug}.md"],
+        "slug_form": "dated-words",
+        "slug_date_field": "ruled_on",
+        "fields": {
+            "ruling_uuid": {"type": "uuid", "required": True},
+            "ruling_slug": {"type": "slug", "required": True},
+            "title": {"type": "text", "required": True},
+            "ruled_on": {"type": "date", "required": True},
+            "concerns": {"type": "vocabulary_list", "vocabulary": "concerns"},
+        },
+        "sections": ["Ruling"],
+        "signed_by": "ratify-ruling",
+        "template": "templates/ruling.template.md",
+        "governed_by": ["decision:2026-12-08-rulings-are-a-kind", "guideline:rulings"],
+    }
+    kind.update(changes)
+    return kind
+
+
+RULING_TEMPLATE = """---
+ruling_uuid: $ruling_uuid
+ruling_slug: $ruling_slug
+title: $title_yaml
+record_schema_version: 1
+ruled_on: $ruled_on
+# concerns: [<…>]
+---
+
+# $title
+
+## Ruling
+
+{The ruling.}
+"""
+
+
+def problems(*kinds: dict[str, Any], existing: list[dict[str, Any]] | None = None) -> list[str]:
+    return [problem.check_id for problem in check_declaration({"kinds": list(kinds)}, existing or [])]
+
+
+def with_field(name: str, spec: Any) -> dict[str, Any]:
+    kind = a_kind()
+    kind["fields"] = {**kind["fields"], name: spec}
+    return kind
+
+
+def an_event(**changes: Any) -> dict[str, Any]:
+    event: dict[str, Any] = {
+        "name": "sync_run",
+        "cited_as": "sync-run",
+        "record_schema_version": 1,
+        "identity_class": "time-ordered",
+        "shape": "event",
+        "storage": "yaml",
+        "repository": "engine",
+        "homes": ["sync-runs/{YYYY-MM-DD}-{HHMM}-{sync-run-uuid}.yaml"],
+        "fields": {
+            "sync_run_uuid": {"type": "uuid", "required": True},
+            "synced": {"type": "structure", "required": True, "defined_in": "docs.md", "checked_by": "SYNC_RUN"},
+        },
+        "sections": [],
+        "signed_by": None,
+    }
+    event.update(changes)
+    return event
+
+
+class TestKernelDeclaration:
+    def test_the_kernel_declaration_passes_its_own_checks(self) -> None:
+        assert check_declaration(kernel_raw()) == []
+
+    def test_it_declares_the_kernel_kinds_in_order(self) -> None:
+        kinds = kinds_from_declaration(kernel_raw(), DECLARATION_FILE)
+        assert kinds.names == (
+            "registry",
+            "decision",
+            "change",
+            "assumption",
+            "objection",
+            "waiver",
+            "backlog_item",
+            "guardrail",
+            "guideline",
+            "pattern",
+            "principle",
+            "tension",
+            "consideration",
+            "fact",
+            "member",
+            "grant",
+        )
+        assert kinds["backlog_item"].cited_as == "backlog"
+        assert kinds["decision"].is_sealed and kinds["decision"].signed_by == "ratify-decision"
+        assert kinds.by_cited_as("backlog") is kinds["backlog_item"] and kinds.by_cited_as("ruling") is None
+        with pytest.raises(KeyError):
+            kinds["ruling"]
+
+    def test_the_yaml_kinds_are_declared_but_not_read_as_records(self) -> None:
+        names = [kind["name"] for kind in kernel_raw()["kinds"]]
+        assert names[-3:] == ["procedure", "procedure_run", "run_log"]
+        assert "procedure_run" not in kinds_from_declaration(kernel_raw(), DECLARATION_FILE).names
+
+    def test_a_yaml_kind_is_read_from_the_declaration_for_its_own_check(self) -> None:
+        run = kernel_declared_kind("procedure_run")
+        assert run.allowed_fields == ("procedure_run_uuid", "procedure_slug", "started_at", "started_in_session_id", "recorded_steps")
+        assert kernel_declared_kind("run_log").required_fields[-2:] == ("lint", "guardrails")
+        with pytest.raises(KernelDataMissing, match="no kind `ruling`"):
+            kernel_declared_kind("ruling")
+
+    def test_an_event_starts_with_its_uuid_and_needs_no_slug_in_its_home(self) -> None:
+        assert problems(an_event()) == []
+
+    @pytest.mark.parametrize(
+        "event",
+        [
+            an_event(identity_class="standing"),
+            an_event(
+                fields={
+                    "synced": {"type": "structure", "required": True, "defined_in": "docs.md", "checked_by": "SYNC_RUN"},
+                    "sync_run_uuid": {"type": "uuid", "required": True},
+                }
+            ),
+            an_event(shape="living"),
+        ],
+    )
+    def test_each_breach_of_the_event_rules_is_found(self, event: dict[str, Any]) -> None:
+        assert "EXTENSION_DECLARATION" in problems(event)
+
+    def test_a_declared_engine_kind_is_read(self) -> None:
+        kinds = kinds_from_declaration({"kinds": [a_kind()]}, "x")
+        assert kinds["ruling"].slug_date_field == "ruled_on"
+
+    def test_kinds_lint_does_not_read_yet_are_left_out(self) -> None:
+        manifest = a_kind(
+            name="manifest", cited_as="manifest", identity_class="singleton", shape="living", storage="yaml", homes=["m.yaml"]
+        )
+        manifest["fields"] = {"version": {"type": "text"}}
+        manifest["signed_by"] = None
+        manifest.pop("slug_form")
+        manifest.pop("slug_date_field")
+        assert kinds_from_declaration({"kinds": [a_kind(), manifest]}, "x").names == ("ruling",)
+
+    def test_a_broken_declaration_is_refused_naming_each_problem(self) -> None:
+        with pytest.raises(MalformedRecord, match=r"EXTENSION_DECLARATION.*DATE_FIELD_SUFFIX"):
+            kinds_from_declaration({"kinds": [a_kind(shape="frozen"), with_field("ruled_at", {"type": "date"})]}, "x")
+
+    def test_unparseable_yaml_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord, match="does not parse"):
+            read_declaration("kinds: [unclosed", DECLARATION_FILE)
+
+
+class TestCheckDeclaration:
+    def test_a_valid_engine_kind_beside_the_kernel_kinds_passes(self) -> None:
+        assert problems(a_kind(), existing=kernel_raw()["kinds"]) == []
+
+    @pytest.mark.parametrize(
+        "raw",
+        [None, {"kinds": []}, {"declaration_version": 1, "kinds": [a_kind()]}, {"kinds": [a_kind()], "extra": 1}],
+    )
+    def test_a_malformed_document_is_refused(self, raw: Any) -> None:
+        assert [problem.check_id for problem in check_declaration(raw)] == ["EXTENSION_DECLARATION"]
+
+    def test_a_key_the_reader_does_not_know_is_refused_naming_the_migrate_command(self) -> None:
+        [problem] = check_declaration({"declaration_version": 1, "kinds": [a_kind()]})
+        assert "uv run --frozen engine-migrate" in problem.message
+
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            "not a mapping",
+            a_kind(colour="blue"),
+            {key: value for key, value in a_kind().items() if key != "homes"},
+            a_kind(name="Ruling"),
+            a_kind(cited_as="Ruling Record"),
+            a_kind(identity_class="eternal"),
+            a_kind(shape="frozen"),
+            a_kind(storage="xml"),
+            a_kind(repository="cloud"),
+            a_kind(homes=[]),
+            a_kind(homes=["rulings/ruling.md"]),
+            a_kind(slug_form="numbered"),
+            a_kind(slug_date_field="title"),
+            a_kind(fields={}),
+            a_kind(required_one_of=[["missing_field"]]),
+            a_kind(sections="Ruling"),
+            a_kind(section_markers={"Missing": "x"}),
+            a_kind(signed_by="Ratify Ruling"),
+            a_kind(shape="living"),
+            a_kind(identity_class="slug-only"),
+            with_field("bad-name", {"type": "text"}),
+            with_field("note", {"type": "prose"}),
+            with_field("note", "text"),
+            with_field("note", {"type": "text", "required": "yes"}),
+            with_field("status", {"type": "vocabulary"}),
+            with_field("note", {"type": "text", "vocabulary": "concerns"}),
+            with_field("member_uuid", {"type": "text"}),
+        ],
+    )
+    def test_each_breach_of_the_header_rules_is_found(self, kind: Any) -> None:
+        assert "EXTENSION_DECLARATION" in problems(kind)
+
+    def test_the_header_order_is_checked(self) -> None:
+        kind = a_kind()
+        kind["fields"] = {"title": kind["fields"]["title"], **{k: v for k, v in kind["fields"].items() if k != "title"}}
+        assert problems(kind) == ["EXTENSION_DECLARATION"]
+
+    def test_the_identity_fields_keep_their_types(self) -> None:
+        kind = a_kind()
+        kind["fields"] = {**kind["fields"], "ruling_slug": {"type": "text", "required": True}}
+        assert set(problems(kind)) == {"EXTENSION_DECLARATION"}
+
+    @pytest.mark.parametrize("name, spec", [("ruled_at", {"type": "date"}), ("expires", {"type": "date"}), ("starts_at", {"type": "text"})])
+    def test_date_and_time_suffixes_are_checked(self, name: str, spec: dict[str, Any]) -> None:
+        assert set(problems(with_field(name, spec))) == {"DATE_FIELD_SUFFIX"}
+
+    def test_a_time_field_ends_in_at(self) -> None:
+        assert problems(with_field("ran_at", {"type": "time"})) == []
+
+    def test_a_field_keeps_one_type_everywhere(self) -> None:
+        assert problems(with_field("title", {"type": "text", "required": True}), existing=kernel_raw()["kinds"]) == []
+        colliding = a_kind()
+        colliding["fields"] = {**colliding["fields"], "concerns": {"type": "vocabulary_list", "vocabulary": "topics"}}
+        assert problems(colliding, existing=kernel_raw()["kinds"]) == ["FIELD_COLLISION"]
+        assert problems(with_field("scope", {"type": "text"}), existing=kernel_raw()["kinds"]) == ["FIELD_COLLISION"]
+
+    def test_a_purpose_sentence_is_accepted_and_read(self) -> None:
+        purpose = "A ruling a member gave on one subject."
+        assert problems(a_kind(purpose=purpose)) == []
+        assert parse_kind(a_kind(purpose=purpose)).purpose == purpose
+        assert parse_kind(a_kind()).purpose is None
+
+    @pytest.mark.parametrize("purpose", ["", "   ", "One line.\nAnother line.", 3, ["a list"]])
+    def test_a_purpose_that_is_not_one_sentence_is_refused(self, purpose: Any) -> None:
+        assert problems(a_kind(purpose=purpose)) == ["EXTENSION_DECLARATION"]
+
+    def test_a_kind_is_declared_once(self) -> None:
+        assert problems(a_kind(), a_kind()) == ["EXTENSION_DECLARATION", "EXTENSION_DECLARATION"]
+        assert problems(a_kind(name="decision", cited_as="decision"), existing=kernel_raw()["kinds"]) != []
+
+
+class TestDeclarationInARepository:
+    def test_an_engine_declaration_is_checked_against_the_kernel_kinds(self, engine_repository: Path) -> None:
+        (engine_repository / DECLARATION_FILE).write_text("kinds:\n  - name: decision\n    record_schema_version: 1\n")
+        assert check_ids(lint(engine_repository)) == ["EXTENSION_DECLARATION"]
+
+    def test_an_unparseable_declaration_is_reported(self, engine_repository: Path) -> None:
+        (engine_repository / DECLARATION_FILE).write_text("kinds: [unclosed\n")
+        assert check_ids(lint(engine_repository)) == ["EXTENSION_DECLARATION"]
+
+    def test_a_valid_engine_declaration_is_clean(self, engine_repository: Path) -> None:
+        raw = {"kinds": [copy.deepcopy(a_kind())]}
+        (engine_repository / DECLARATION_FILE).write_text(yaml.safe_dump(raw, sort_keys=False))
+        (engine_repository / "templates").mkdir(exist_ok=True)
+        (engine_repository / "templates" / "ruling.template.md").write_text(RULING_TEMPLATE)
+        assert lint(engine_repository) == []
+
+    def test_an_engine_kind_whose_template_is_missing_or_stale_is_reported(self, engine_repository: Path) -> None:
+        (engine_repository / DECLARATION_FILE).write_text(yaml.safe_dump({"kinds": [a_kind()]}, sort_keys=False))
+        missing = [finding for finding in lint(engine_repository) if finding.check_id == "KIND_TEMPLATE"]
+        assert len(missing) == 1 and "does not exist" in missing[0].message
+        (engine_repository / "templates").mkdir(exist_ok=True)
+        (engine_repository / "templates" / "ruling.template.md").write_text(RULING_TEMPLATE.replace("## Ruling", "## Verdict"))
+        stale = [finding for finding in lint(engine_repository) if finding.check_id == "KIND_TEMPLATE"]
+        assert len(stale) == 1 and "headings" in stale[0].message

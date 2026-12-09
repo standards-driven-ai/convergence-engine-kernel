@@ -1,0 +1,134 @@
+version: "3"
+
+env:
+  # uv's cache, git clones included, stays inside the repository (pyproject.toml, [tool.uv] cache-dir).
+  UV_CACHE_DIR: "{{.ROOT_DIR}}/.uv-cache"
+
+tasks:
+  install:
+    desc: Install the environment, the pre-commit hook, and what the harness running it needs
+    cmds:
+      - uv sync --frozen
+      - git config core.hooksPath .githooks
+      - uv run --frozen engine-harness install
+
+  lint:
+    desc: Lint the kernel's own records (blocking findings fail; warnings are reported)
+    cmds:
+      - uv run --frozen engine-lint .
+
+  lint-strict:
+    desc: Lint, treating warnings as failures
+    cmds:
+      - uv run --frozen engine-lint . --strict
+
+  check:
+    desc: Lint and format-check the Python with ruff; type-check it with mypy (the gate) and ty
+    cmds:
+      - uv run --frozen ruff check .
+      - uv run --frozen ruff format --check .
+      - uv run --frozen mypy src/ tests/ benchmarks/
+      - uv run --frozen ty check
+
+  format:
+    desc: Format the Python and apply ruff's safe fixes
+    cmds:
+      - uv run --frozen ruff format .
+      - uv run --frozen ruff check --fix .
+
+  test:
+    desc: Run the kernel's tests
+    cmds:
+      - uv run --frozen pytest
+
+  pre-commit:
+    desc: Everything the pre-commit hook runs, plus the tests
+    cmds:
+      - .githooks/pre-commit
+      - task: test
+
+  benchmark:
+    desc: "Time engine-lint on synthetic repositories of many records, with each YAML loader (task benchmark -- 10000 100000)"
+    cmds:
+      - uv run --frozen python benchmarks/lint_at_scale.py {{.CLI_ARGS}}
+
+  config:
+    desc: "Read the group's settings, or set up its configuration (task config -- get KEY|list|setup …; task config -- --help)"
+    cmds:
+      - uv run --frozen engine-config {{.CLI_ARGS}}
+
+  migrate:
+    desc: "Bring machine-read files to the pinned kernel's shapes (task migrate -- --check to only report)"
+    cmds:
+      - uv run --frozen engine-migrate {{.CLI_ARGS}}
+
+  benchmark-history:
+    desc: "Time lint's reads of a long history of deleted records (task benchmark-history -- 10000 100000)"
+    cmds:
+      - uv run --frozen python benchmarks/history_at_scale.py {{.CLI_ARGS}}
+
+  harness:
+    desc: "Install what a harness needs here (task harness -- install [--harness claude-code|opencode]; task harness -- --help)"
+    cmds:
+      - uv run --frozen engine-harness {{.CLI_ARGS}}
+
+  stop-guard:
+    desc: "What a session still owes, and whether it may stop (task stop-guard -- check|decide --session-id …; task stop-guard -- --help)"
+    cmds:
+      - uv run --frozen engine-stop-guard {{.CLI_ARGS}}
+
+  record:
+    desc: "Create a record with a minted UUID (task record -- new decision --slug … --title …; task record -- --help)"
+    cmds:
+      - uv run --frozen engine-record {{.CLI_ARGS}}
+
+  procedure:
+    desc: "Run a procedure (task procedure -- start|record|open …; task procedure -- --help)"
+    cmds:
+      - uv run --frozen engine-procedure {{.CLI_ARGS}}
+
+  module:
+    aliases: [standard-module]
+    desc: "Select, pin and fetch standard modules (task module -- add|lock|sync|list …; task module -- --help)"
+    cmds:
+      - uv run --frozen engine-module {{.CLI_ARGS}}
+
+  signal:
+    desc: "Messages to and from the steward (task signal -- send|answer|inbox|ack|defer|wait …; task signal -- --help)"
+    cmds:
+      - uv run --frozen engine-signal {{.CLI_ARGS}}
+
+  review:
+    desc: "The review battery's tooling (task review -- scope|write-context|write-reviewers; task review -- --help)"
+    cmds:
+      - uv run --frozen engine-review {{.CLI_ARGS}}
+
+  benchmark-context:
+    desc: "Time engine-context-retrieval on synthetic repositories of many records (task benchmark-context -- 10000 100000)"
+    cmds:
+      - uv run --frozen python benchmarks/context_at_scale.py {{.CLI_ARGS}}
+
+  context:
+    desc: "What a piece of work needs, from one call (task context -- governs|cited-by|reach|trace|gather|topic|find|read …; task context -- --help)"
+    cmds:
+      - uv run --frozen engine-context-retrieval {{.CLI_ARGS}}
+
+  versions:
+    desc: "A record's versions, worked out from history (task versions -- prepare|refresh|number|list|stale|read-at|at-date|agreement|check-changes …; task versions -- --help)"
+    cmds:
+      - uv run --frozen engine-versions {{.CLI_ARGS}}
+
+  catalog:
+    desc: "Find what other engines provide, through cached catalogs (task catalog -- find|fetch|refresh|read-engine|generate …; task catalog -- --help)"
+    cmds:
+      - uv run --frozen engine-catalog {{.CLI_ARGS}}
+
+  measure:
+    desc: "Record an observed measure, or report all seven (task measure -- record intake|request|question|blind-readers …; task measure -- report)"
+    cmds:
+      - uv run --frozen engine-measure {{.CLI_ARGS}}
+
+  create-engine:
+    desc: "Create an engine repository (task create-engine -- --into … --engine-slug … --engine-name … --engine-purpose … --kernel-rev …)"
+    cmds:
+      - uv run --frozen engine-scaffold create {{.CLI_ARGS}}

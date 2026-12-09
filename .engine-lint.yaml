@@ -1,0 +1,40 @@
+# engine-lint configuration for the kernel's own repository. Check IDs: src/convergence_engine_kernel/lint/findings.py.
+# Severities: blocking, warning, off (every check is blocking unless set here).
+governed_dirs:
+  - artifact-types
+  - assumptions
+  - backlog
+  - changes
+  - decisions
+  - guardrails
+  - guidelines
+  - objections
+  - patterns
+  - registries
+  - waivers
+
+# Index registries list exactly the records of one kind in their directory.
+index_registries:
+  decisions/registry.md: decision
+  guardrails/registry.md: guardrail
+  guidelines/registry.md: guideline
+  patterns/registry.md: pattern
+  registries/registry.md: registry
+
+# Terms the maintainer has ruled out, checked in every scanned file except this one.
+forbidden_terms:
+  - term: blueprint
+    say_instead: "\"technical system design\", or the design term that fits"
+
+scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py", ".tmpl"]
+# The lint configuration itself is always exempt; the scaffold carries its copy for engines.
+forbidden_term_exempt_files: ["templates/engine-repository/dot-engine-lint.yaml.tmpl"]
+excluded_dirs: [".git", ".venv", ".uv-cache", ".claude", ".pytest_cache", ".mypy_cache", "__pycache__"]
+
+# Working papers are kept verbatim as evidence, and standard module fixtures are copies of another repository; their citations
+# and links are not checked.
+prose_citation_exempt_dirs: ["tests/fixtures/standard-modules"]
+
+# Markdown that is not content: test inputs.
+content_exempt_paths: ["tests/fixtures"]
+

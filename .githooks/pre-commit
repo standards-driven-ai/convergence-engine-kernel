@@ -1,0 +1,18 @@
+#!/bin/sh
+# Installed by `task install` (git config core.hooksPath .githooks). Every step runs and reports, even after one
+# fails; the commit is refused if any failed.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+UV_CACHE_DIR="$PWD/.uv-cache"
+export UV_CACHE_DIR
+failed=0
+run() {
+    echo "pre-commit: $*"
+    "$@" || failed=1
+}
+run uv run --frozen engine-lint .
+run uv run --frozen engine-review write-reviewers --check
+run uv run --frozen ruff check .
+run uv run --frozen ruff format --check .
+run uv run --frozen mypy src/ tests/ benchmarks/
+run uv run --frozen ty check
+exit $failed

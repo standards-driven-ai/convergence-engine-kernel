@@ -1,0 +1,89 @@
+[project]
+name = "convergence-engine-kernel"
+version = "0.1.0"
+description = "The shared kernel every convergence engine is built on: record shapes, the record linter, record creation, the engine repository scaffold, the review battery's tooling, procedures and the stop guard"
+# Python 3.14 (uuid.uuid7() is in its standard library); `.python-version` selects it so a newer global pin
+# does not override the project.
+requires-python = ">=3.14"
+dependencies = ["pyyaml==6.0.3"]
+
+[project.scripts]
+engine-lint = "convergence_engine_kernel.lint.cli:main"
+engine-record = "convergence_engine_kernel.records.cli:main"
+engine-scaffold = "convergence_engine_kernel.scaffold.cli:main"
+engine-review = "convergence_engine_kernel.review.cli:main"
+engine-procedure = "convergence_engine_kernel.procedures.cli:main"
+engine-module = "convergence_engine_kernel.modules.cli:main"
+engine-standard-module = "convergence_engine_kernel.modules.cli:main"
+engine-context-retrieval = "convergence_engine_kernel.context_retrieval.cli:main"
+engine-versions = "convergence_engine_kernel.versions.cli:main"
+engine-migrate = "convergence_engine_kernel.migrations.cli:main"
+engine-config = "convergence_engine_kernel.group_configuration.cli:main"
+engine-signal = "convergence_engine_kernel.messages.cli:main"
+engine-catalog = "convergence_engine_kernel.discovery.cli:main"
+engine-measure = "convergence_engine_kernel.measures.cli:main"
+engine-stop-guard = "convergence_engine_kernel.stop_guard.cli:main"
+engine-harness = "convergence_engine_kernel.harness.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "mypy==2.4.1",
+    "ruff==0.17.4",
+    "ty==0.0.100",
+    "types-pyyaml==6.0.12.20261103",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/convergence_engine_kernel"]
+
+# The kernel's vocabularies, templates (record, engine repository and reviewer templates), record kinds, records
+# (guardrails, guidelines and patterns among them) and review battery contract have one home each, at the repository root.
+# An installed kernel (an engine's pinned dependency) carries them here; an editable install reads the root.
+[tool.hatch.build.targets.wheel.force-include]
+"registries" = "convergence_engine_kernel/kernel_data/registries"
+"templates" = "convergence_engine_kernel/kernel_data/templates"
+# The kinds as data, and the kernel's own records, which an engine's relationships and references may cite by UUID.
+"record-kinds.yaml" = "convergence_engine_kernel/kernel_data/record-kinds.yaml"
+# The default models each harness runs at each capability grade, and the agent definitions every repository runs.
+"model-grades.yaml" = "convergence_engine_kernel/kernel_data/model-grades.yaml"
+".kernel-agent-definitions" = "convergence_engine_kernel/kernel_data/.kernel-agent-definitions"
+"decisions" = "convergence_engine_kernel/kernel_data/decisions"
+"backlog" = "convergence_engine_kernel/kernel_data/backlog"
+"guardrails" = "convergence_engine_kernel/kernel_data/guardrails"
+"guidelines" = "convergence_engine_kernel/kernel_data/guidelines"
+"patterns" = "convergence_engine_kernel/kernel_data/patterns"
+# The kernel's shared procedures, which an engine's procedures may extend.
+"procedures" = "convergence_engine_kernel/kernel_data/procedures"
+# The context tool's recipes, which an engine's own recipes add to.
+"context-recipes.yaml" = "convergence_engine_kernel/kernel_data/context-recipes.yaml"
+
+[tool.mypy]
+strict = true
+exclude = ["^tests/fixtures/standard-modules/"]
+
+[tool.ruff]
+line-length = 140
+# Standard module fixtures are copies of another repository's standard modules, checked there.
+extend-exclude = ["tests/fixtures/standard-modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ty.src]
+include = ["src", "tests", "benchmarks"]
+exclude = ["tests/fixtures/standard-modules"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv]
+# uv's cache, git clones included, stays inside the repository so git applies this tree's configuration to them.
+# The path is relative to where uv runs; tasks and the pre-commit hook set UV_CACHE_DIR to the root's copy.
+cache-dir = ".uv-cache"
+# Resolve only releases at least 14 days old; move this date forward deliberately when upgrading.
+exclude-newer = "2026-11-11T00:00:00Z"

@@ -1,0 +1,6 @@
+module_slug: use-case
+fulfils_types:
+  - {type_slug: use-case, engine_slug: software-design, variant_slug: python}
+  - type_slug: api
+    engine_slug: software-design
+    variant_slug: python

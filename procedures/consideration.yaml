@@ -1,0 +1,50 @@
+procedure_uuid: 9440a648-32f0-47dc-b4b9-c22159da1583
+procedure_slug: consideration
+title: "Consideration"
+step_states:
+  completed: done
+  completed-on-fallback-model: done
+  failed: done
+  skipped: skipped
+skip_reasons:
+  experimental-posture: "The project's posture is experimental, so testing at scale is left out"
+  no-scale-dimension: "Nothing in the question changes with size, so there is nothing to test at scale"
+  blocked-by-permission-prompt: "A permission prompt blocked the step; it was reported and never answered"
+  requester-withdrew: "The requester withdrew or narrowed the request, in their own words"
+  no-decision-informed: "The consideration informs no Decision record, so there are no options to harvest"
+steps:
+  - step_slug: state-variant
+  - step_slug: assign-models
+    after: [state-variant]
+  - step_slug: scope-scale-testing
+    after: [assign-models]
+  - step_slug: research
+    after: [scope-scale-testing]
+    for_each:
+      items: "The researchers, one by default; more when the requester asks for independent proposals from the start"
+      steps:
+        - step_slug: experiments
+          for_each:
+            items: "The experiments this researcher runs, each framed before it starts; none when nothing needs testing"
+            steps:
+              - step_slug: frame
+              - step_slug: run
+                after: [frame]
+              - step_slug: report-back
+                after: [run]
+        - step_slug: write-research
+          after: [experiments]
+  - step_slug: critique
+    after: [research]
+    for_each:
+      items: "The critics, each named by the angle it criticizes from; one by default"
+      steps:
+        - step_slug: criticize
+  - step_slug: respond
+    after: [critique]
+  - step_slug: joint
+    after: [respond]
+  - step_slug: harvest-options
+    after: [joint]
+  - step_slug: final-report
+    after: [harvest-options]

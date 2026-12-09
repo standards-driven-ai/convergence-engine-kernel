@@ -1,0 +1,25 @@
+# Context recipes for `engine-context-retrieval gather <recipe> <subject>`: what one kind of work needs, in one call.
+# An engine's own `context-recipes.yaml` adds recipes under names the kernel does not use.
+#
+# Each step takes one answer about the subject (`subject`, `governs`, `cited-by`, `reach`), optionally only some of
+# its tiers, and either includes each member's text (`whole`: the file, or the one section the answer names) or lists
+# it (`listing`). A file one step includes is never repeated by a later step. Each recipe has a fixture: a task with a
+# known answer set, in tests/test_context_recipes.py; a recipe changes with its fixture.
+
+recipes:
+  edit-record:
+    description: "Change one record: the record, what governs it and every later record that changed that, its kind's definition and template, and what cites it"
+    subject: a record ID, UUID or path
+    steps:
+      - {take: subject, content: whole, why: "the record itself"}
+      - {take: governs, tiers: [stated], content: whole, why: "governs it"}
+      - {take: governs, tiers: [by kind], content: whole, why: "defines its kind"}
+      - {take: governs, tiers: [names it], content: listing, why: "a governing record that cites it; read to confirm"}
+      - {take: cited-by, content: listing, why: "cites it; check after a change"}
+
+  change-impact:
+    description: "Before changing or removing a file: everything a change to it may reach, listed with the reason"
+    subject: a record ID, UUID or path
+    steps:
+      - {take: subject, content: listing, why: "the subject"}
+      - {take: reach, content: listing, why: "a change may reach it"}

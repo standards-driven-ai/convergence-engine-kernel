@@ -1,0 +1,35 @@
+# engine-lint configuration (the kernel's tool, at the commit pinned in pyproject.toml).
+# Severities: blocking, warning, notice, off (every check is blocking unless set under checks, except the notices).
+engine_identity_file: engine.yaml
+
+governed_dirs:
+  - assumptions
+  - backlog
+  - changes
+  - decisions
+  - guidelines
+  - objections
+  - patterns
+  - principles
+  - registries
+  - tensions
+  - waivers
+
+# Index registries list exactly the records of one kind in their directory.
+index_registries:
+  decisions/registry.md: decision
+  guidelines/registry.md: guideline
+  registries/registry.md: registry
+
+# Terms the maintainer has ruled out, checked in every scanned file except this one.
+forbidden_terms:
+  - term: blueprint
+    say_instead: "\"technical system design\", or the design term that fits"
+
+scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py"]
+excluded_dirs: [".git", ".venv", ".uv-cache", ".claude", ".pytest_cache", ".mypy_cache", "__pycache__"]
+
+# BARE_SLUG starts as a warning here: engine-lint does not yet read this engine's own vocabularies, so one of their
+# values that equals a record's slug would be flagged. Make it blocking once it reports nothing it should not.
+checks:
+  BARE_SLUG: warning

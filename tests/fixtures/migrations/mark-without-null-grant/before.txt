@@ -1,0 +1,6 @@
+ratified: {member_uuid: 00000000-0000-4000-8000-000000000046, capability: ratify-decision, grant: null, ratified_on: 2026-11-27, stated_at: "2026-11-27T08:14:30Z"}
+closed_questions:
+  workspace_content_permitted_by: {member_uuid: 00000000-0000-4000-8000-000000000046, capability: permit-workspace-content, grant: null, ratified_on: 2026-11-27, stated_at: "2026-11-27T18:15:00Z"}
+  others:
+    - {member_uuid: 00000000-0000-4000-8000-000000000046, capability: ratify-decision, grant: {record_kind: grant, record_uuid: 00000000-0000-4000-8000-000000000047, record_title: Root}, covered_as: {concerns: []}, ratified_on: 2026-11-28, stated_at: "2026-11-28T09:00:00Z"}
+note: "grant: null, written in prose, is no mark."

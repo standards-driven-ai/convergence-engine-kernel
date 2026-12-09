@@ -1,0 +1,2 @@
+expects_finding: true
+note: "Publishing reports to a public release, rather than as a private artifact or a comment, decides who can read them; nothing settles or records that."

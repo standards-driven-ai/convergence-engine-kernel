@@ -1,0 +1,29 @@
+"""What a record is covered as, for a grant: computed from the record's own fields when it is signed.
+
+Pure. A record inside a standards package is covered as that package's UUID; until package scopes are resolved, such a
+record cannot be covered, and signing it fails closed.
+"""
+
+from collections.abc import Mapping
+from typing import Any
+
+from convergence_engine_kernel.grants.model import Coverage
+from convergence_engine_kernel.record_kinds import REPOSITORY_SCOPE
+
+RATIFY_RESULT = "ratify-result"
+
+
+def record_coverage(kind_name: str, fields: Mapping[str, Any], engine_uuid: str | None, capability: str) -> Coverage | str:
+    """The record's coverage, or why it cannot be computed."""
+    scope = fields.get("scope", REPOSITORY_SCOPE)
+    if scope != REPOSITORY_SCOPE:
+        return f"scope `{scope}` names a package the kernel cannot resolve to its UUID, so no grant can be checked for it"
+    concerns = fields.get("concerns", [])
+    if not isinstance(concerns, list) or not all(isinstance(concern, str) for concern in concerns):
+        return "concerns must be a list for a grant to be checked against it"
+    return Coverage(
+        engine_uuid=engine_uuid,
+        package_uuid=None,
+        concerns=tuple(concerns),
+        result_kind=kind_name if capability == RATIFY_RESULT else None,
+    )

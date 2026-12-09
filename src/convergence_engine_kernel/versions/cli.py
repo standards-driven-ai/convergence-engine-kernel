@@ -1,0 +1,146 @@
+"""engine-versions: a record's versions, worked out from history and never written.
+
+Every command but `prepare` and `check-changes` first brings the local index up to date with the default branch's
+first-parent line. Exit codes: 0 answered and nothing wrong; 1 something to act on (an out-of-date or invalid
+citation, a disagreement); 2 git could not answer (the message says why and what to run).
+"""
+
+import argparse
+import datetime
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.lint.config import CONFIG_FILE
+from convergence_engine_kernel.versions import history, queries
+from convergence_engine_kernel.versions.change_records import front_matter_fields
+from convergence_engine_kernel.versions.citations import citations_of
+from convergence_engine_kernel.versions.index import VersionIndex, range_index, refresh
+from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
+
+EXIT_ACT = 1
+EXIT_UNAVAILABLE = 2
+
+
+def prepare(root: Path) -> None:
+    """Turn on git's commit-graph with changed-path filters in this clone, and keep it written on every fetch."""
+    history.set_config(root, "core.commitGraph", "true")
+    history.set_config(root, "fetch.writeCommitGraph", "true")
+    history.write_commit_graph(root)
+
+
+def _index_registries(root: Path) -> frozenset[str]:
+    """The index registries named in the lint configuration: their rows follow the records they list."""
+    path = root / CONFIG_FILE
+    try:
+        raw = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except YAMLError:
+        return frozenset()
+    registries = raw.get("index_registries", {}) if isinstance(raw, dict) else {}
+    return frozenset(registries) if isinstance(registries, dict) else frozenset()
+
+
+def _print_agreement(problems: list[queries.AgreementProblem]) -> int:
+    for problem in problems:
+        print(f"{problem.change_uuid or '-'}: {problem.message}")
+    print(f"engine-versions: {len(problems)} disagreement(s) between Changes and their commits")
+    return EXIT_ACT if problems else 0
+
+
+def _stale(root: Path, index: VersionIndex, paths: list[str]) -> int:
+    acting = 0
+    for relative in paths:
+        fields = front_matter_fields((root / relative).read_text(encoding="utf-8"))
+        for state in (queries.citation_state(index, root, citation) for citation in citations_of(fields or {})):
+            numbers = "" if state.cited_number is None else f" (cited {state.cited_number}, now {state.current_number})"
+            print(f"{state.status} {relative} {state.citation.field}: {state.citation.record_title}{numbers}: {state.detail}")
+            acting += state.status in ("out-of-date", "invalid")
+    return EXIT_ACT if acting else 0
+
+
+def _run(arguments: argparse.Namespace, root: Path) -> int:
+    command = arguments.command
+    if command == "prepare":
+        prepare(root)
+        print("engine-versions: the commit-graph with changed-path filters is on in this clone")
+        return 0
+    if command == "check-changes":
+        pull_request = range_index(root, arguments.base, arguments.head)
+        return _print_agreement(queries.agreement_problems(pull_request, _index_registries(root), one_pull_request=True))
+    index = refresh(root, arguments.branch, rebuild=command == "refresh" and arguments.rebuild)
+    answers: dict[str, Callable[[], int]] = {
+        "refresh": lambda: _say(f"engine-versions: {index.branch_ref} indexed to {index.tip} ({index.tip_seq} commits)"),
+        "number": lambda: _number(root, index, arguments.record_uuid, arguments.at),
+        "list": lambda: _list(index, arguments.record_uuid),
+        "stale": lambda: _stale(root, index, arguments.paths),
+        "read-at": lambda: _say(queries.read_at_commit(index, root, arguments.head)),
+        "at-date": lambda: _at_date(index, arguments.moment),
+        "agreement": lambda: _print_agreement(queries.agreement_problems(index, _index_registries(root))),
+    }
+    return answers[command]()
+
+
+def _say(line: str) -> int:
+    print(line)
+    return 0
+
+
+def _number(root: Path, index: VersionIndex, record_uuid: str, at: str | None) -> int:
+    print(queries.record_number(index, record_uuid, None if at is None else queries.line_position(index, root, at)))
+    return 0
+
+
+def _list(index: VersionIndex, record_uuid: str) -> int:
+    for version in queries.record_versions(index, record_uuid):
+        print(f"{version.number} {version.effect} {version.change_uuid} {version.commit_id} {version.committed_on.isoformat()}")
+    return 0
+
+
+def _at_date(index: VersionIndex, moment_text: str) -> int:
+    moment = datetime.datetime.fromisoformat(moment_text)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.UTC)
+    commit = queries.commit_at(index, moment)
+    if commit is None:
+        print(f"engine-versions: {index.branch_ref} has no commit by {moment_text}", file=sys.stderr)
+        return EXIT_ACT
+    print(commit)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="engine-versions", description="A record's versions, worked out from history.")
+    parser.add_argument("--root", default=".", help="a path inside the repository (default: the current directory)")
+    parser.add_argument("--branch", help="the default branch's ref (default: the fetched origin/HEAD, else main)")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("prepare", help="turn on the commit-graph with changed-path filters in this clone (session start)")
+    commands.add_parser("refresh", help="bring the index up to date").add_argument(
+        "--rebuild", action="store_true", help="rebuild it from history"
+    )
+    number = commands.add_parser("number", help="a record's number, for display")
+    number.add_argument("record_uuid")
+    number.add_argument("--at", help="a commit on the default branch's first-parent line (default: its tip)")
+    commands.add_parser("list", help="every Change that reached the default branch for a record").add_argument("record_uuid")
+    commands.add_parser("stale", help="the out-of-date citations of results").add_argument("paths", nargs="+")
+    commands.add_parser("read-at", help="the commit to cite as read at, for work at HEAD").add_argument("--head", default="HEAD")
+    commands.add_parser("at-date", help="the default branch at a moment (ISO 8601; UTC when no offset)").add_argument("moment")
+    commands.add_parser("agreement", help="where Changes on the default branch and their commits disagree")
+    check = commands.add_parser("check-changes", help="a pull request's check: its Changes' declared records against its commits")
+    check.add_argument("--base", required=True)
+    check.add_argument("--head", default="HEAD")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = build_parser().parse_args(argv)
+    root = Path(arguments.root).resolve()
+    try:
+        return _run(arguments, root)
+    except KernelError as error:
+        print(f"engine-versions: {error}", file=sys.stderr)
+        return EXIT_UNAVAILABLE
+
+
+if __name__ == "__main__":
+    sys.exit(main())

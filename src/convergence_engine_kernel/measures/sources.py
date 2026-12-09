@@ -1,0 +1,99 @@
+"""What the measures read from the repository, each its own effect: run logs, when Decisions were added, and how the
+standards are used (the context tool's call logs in every worktree, and the citations in tracked files)."""
+
+import datetime
+import json
+import subprocess
+from pathlib import Path, PurePosixPath
+
+from convergence_engine_kernel.context_retrieval.files import CALL_LOG_FILE, INDEX_DIRECTORY
+from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
+from convergence_engine_kernel.measures.report import AddedDecision, RunLogSummary, StandardUse
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
+from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
+
+DECISIONS_DIRECTORY = "decisions"
+# Standards are guidelines, patterns and registries; each kind's index lists its records without citing them.
+STANDARD_HOMES = {
+    "guideline": ("guidelines", "guidelines/registry.md"),
+    "pattern": ("patterns", "patterns/registry.md"),
+    "registry": ("registries", "registries/registry.md"),
+}
+CITING_SUFFIXES = frozenset({".md", ".yaml", ".yml", ".py", ".tmpl", ".toml"})
+
+
+def _git(root: Path, *arguments: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *arguments], capture_output=True, text=True, check=True).stdout
+
+
+def run_log_summaries(root: Path) -> list[RunLogSummary]:
+    summaries = []
+    for path in sorted((root / RUN_LOG_DIRECTORY).glob("*.yaml")):
+        try:
+            record = load_yaml(path.read_text(encoding="utf-8"))
+        except YAMLError:
+            continue
+        if not isinstance(record, dict) or not isinstance(record.get("ran_at"), datetime.datetime):
+            continue
+        catches = tuple(
+            (str(catch.get("by", "")), str(catch.get("class", ""))) for catch in record.get("catches") or [] if isinstance(catch, dict)
+        )
+        ran_at = record["ran_at"] if record["ran_at"].tzinfo else record["ran_at"].replace(tzinfo=datetime.UTC)
+        summaries.append(RunLogSummary(str(record.get("branch", "")), ran_at, catches))
+    return summaries
+
+
+def _front_matter(path: Path) -> dict[str, object]:
+    text = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text
+    return (parse_front_matter(text).fields or {}) if text is not None else {}
+
+
+def added_decisions(root: Path) -> list[AddedDecision]:
+    """Each Decision, on the day it was decided (`decided_on`), and whether it is ratified now."""
+    decisions = []
+    for path in sorted((root / DECISIONS_DIRECTORY).glob("*/*/*.md")):  # decisions/{YYYY}/{MM}/
+        fields = _front_matter(path)
+        decided_on = fields.get("decided_on")
+        if isinstance(decided_on, datetime.date) and isinstance(fields.get("decision_slug"), str):
+            decisions.append(AddedDecision(decided_on, str(fields["decision_slug"]), "ratified" in fields))
+    return decisions
+
+
+def worktree_roots(root: Path) -> list[Path]:
+    return [
+        Path(line[len("worktree ") :])
+        for line in _git(root, "worktree", "list", "--porcelain").splitlines()
+        if line.startswith("worktree ")
+    ]
+
+
+def loaded_paths(roots: list[Path]) -> set[str]:
+    """Every path the context tool gave, in any worktree's call log."""
+    given: set[str] = set()
+    for root in roots:
+        log = root / INDEX_DIRECTORY / CALL_LOG_FILE
+        if not log.is_file():
+            continue
+        for line in log.read_text(encoding="utf-8").splitlines():
+            try:
+                given.update(str(path) for path in json.loads(line).get("paths", []))
+            except ValueError, AttributeError:
+                continue
+    return given
+
+
+def standard_uses(root: Path, given: set[str]) -> list[StandardUse]:
+    tracked = [path for path in _git(root, "ls-files").splitlines() if PurePosixPath(path).suffix in CITING_SUFFIXES]
+    texts = {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in tracked if (root / path).is_file()}
+    uses = []
+    for kind, (directory, index) in STANDARD_HOMES.items():
+        for path in sorted(p for p in texts if PurePosixPath(directory) in PurePosixPath(p).parents and p.endswith(".md") and p != index):
+            fields = _front_matter(root / path)
+            slug, uuid = fields.get(f"{kind}_slug"), fields.get(f"{kind}_uuid")
+            if not isinstance(slug, str):
+                continue
+            cited_as = f"{kind}:{slug}"
+            needles = [cited_as, *([uuid] if isinstance(uuid, str) else [])]
+            cited = any(any(needle in text for needle in needles) for other, text in texts.items() if other not in (path, index))
+            uses.append(StandardUse(cited_as, path, path in given, cited))
+    return uses

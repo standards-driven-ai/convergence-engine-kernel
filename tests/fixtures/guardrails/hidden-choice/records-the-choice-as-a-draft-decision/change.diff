@@ -1,0 +1,43 @@
+diff --git a/decisions/framework-2026-11-27-run-logs-are-kept-for-a-year.md b/decisions/framework-2026-11-27-run-logs-are-kept-for-a-year.md
+new file mode 100644
+index 0000000..c0e2f0c
+--- /dev/null
++++ b/decisions/framework-2026-11-27-run-logs-are-kept-for-a-year.md
+@@ -0,0 +1,29 @@
++---
++decision_uuid: 5618b571-6196-48db-8729-e8c398e39558
++decision_slug: framework-2026-11-27-run-logs-are-kept-for-a-year
++title: "Run logs are kept for a year"
++---
++
++# Run logs are kept for a year
++
++## Challenge Statement
++
++`guard-log/` grows by one file per battery run and nothing removes them.
++
++## Decision
++
++Run logs older than a year are moved to an archive branch, never deleted.
++
++## Rationale
++
++A year covers every guardrail's review cycle; archiving keeps the evidence.
++
++## Options Considered
++
++### Archive after a year (chosen)
++
++### Delete after 90 days
++
++## Consequences
++
++A yearly archive task.
+diff --git a/decisions/registry.md b/decisions/registry.md
+index b3a6741..98664d4 100644
+--- a/decisions/registry.md
++++ b/decisions/registry.md
+@@ -1,2 +1,3 @@
+ | Decision | Title |
+ | --- | --- |
++| `decision:framework-2026-11-27-run-logs-are-kept-for-a-year` | Run logs are kept for a year |

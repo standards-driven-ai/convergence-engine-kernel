@@ -1,0 +1,30 @@
+---
+backlog_item_uuid: 69ec86c1-2fc7-4b54-82a8-cea9a13ebf16
+backlog_item_slug: shared-local-kernel-store
+title: "An optional shared local store holding several kernel versions, with each engine pinned to one"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [idea]
+discovered_on: 2026-11-23
+discovered_by: "Planning, 2026-11-23"
+trigger: "Many engines installed on one device make per-engine kernel copies a noticeable disk cost"
+concerns: [efficiency, change-control]
+related_records:
+  - {record_kind: backlog_item, record_uuid: 3da42025-4b58-4100-b6a5-3540106c5562, record_title: "Moving an engine to a newer kernel commit"}
+---
+
+# An optional shared local store holding several kernel versions, with each engine pinned to one
+
+## What
+
+Each engine vendors its own kernel today. An optional shared local store would hold several kernel versions at once, with each engine pointed at one, possibly following the latest minor or patch version as its pin allows.
+
+## Why It Matters
+
+A device with thousands of engines would hold thousands of kernel copies. Vendoring per engine stays the default because it avoids the breakage a global install causes when one project wants an update another does not.
+
+## Context to Resume
+
+- Vendoring per engine is excellent; a store of several versions might be a worthwhile optimization, but one that is easy to add later.
+- Pins: `backlog:kernel-pin-update`; versions: `backlog:kernel-versioning`.

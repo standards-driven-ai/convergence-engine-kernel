@@ -1,0 +1,264 @@
+"""engine-record: records are created with minted UUIDs, listed in their index, and lint clean."""
+
+import datetime
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, RecordExists
+from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.records.cli import main as record_main
+from convergence_engine_kernel.records.create import (
+    create_backlog_item,
+    create_decision,
+    create_guardrail,
+    create_guideline,
+    create_registry,
+    find_record,
+)
+from convergence_engine_kernel.records.render import (
+    append_index_row,
+    reference_object_lines,
+    render_template,
+    without_template_guidance,
+)
+from tests.conftest import check_ids, fixed_uuid, lint
+
+DAY = datetime.date(2026, 11, 25)
+CITED_UUID = fixed_uuid(4242, 4)
+
+
+def lint_clean(root: Path) -> bool:
+    return lint(root) == []
+
+
+def back_with_a_decision(root: Path, standard: Path) -> None:
+    """A new standard names the Decision behind it (STANDARD_BACKED); here, a Decision made for the purpose."""
+    decision(root, "backing-ruling", "A backing ruling")
+    standard.write_text(standard.read_text() + f"\nWhy: `decision:{DAY.isoformat()}-backing-ruling`.\n")
+
+
+def index_uuid(root: Path) -> str:
+    return (root / "decisions" / "registry.md").read_text().splitlines()[1].split(": ")[1]
+
+
+def decision(root: Path, words: str = "first-ruling", title: str = "A ruling", mint: Callable[[], str] | None = None) -> Path:
+    return create_decision(root, DAY, words, title, ["vocabulary"], mint)
+
+
+def backlog_item(root: Path, words: str = "a-check", related: list[str] | None = None, mint: Callable[[], str] | None = None) -> Path:
+    return create_backlog_item(
+        root, words, "A check", "on-request", ["gap"], ["guardrails"], "a test", related or [index_uuid(root)], DAY, mint
+    )
+
+
+class TestCreate:
+    def test_a_decision_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
+        path = decision(engine_repository, title='The "first" ruling', mint=record_minter)
+        assert path.name == "2026-11-25-first-ruling.md"
+        text = path.read_text()
+        assert "decided_on: 2026-11-25\n" in text and "concerns: [vocabulary]\n" in text and "decided_in" not in text
+        assert (
+            '| `decision:2026-11-25-first-ruling` | The "first" ruling |' in (engine_repository / "decisions" / "registry.md").read_text()
+        )
+        assert lint_clean(engine_repository)
+
+    def test_a_backlog_item_is_written_with_its_related_record_and_clean(self, engine_repository: Path) -> None:
+        path = backlog_item(engine_repository)
+        assert path.name == "a-check.md"
+        assert f'record_uuid: {index_uuid(engine_repository)}, record_title: "Decision Registry"' in path.read_text()
+        assert lint_clean(engine_repository)
+
+    def test_a_backlog_item_may_relate_to_a_kernel_record(self, engine_repository: Path) -> None:
+        kernel_decision = Path(__file__).resolve().parents[1] / "decisions/2026/11/2026-11-25-discipline-module-and-engine.md"
+        kernel_uuid = kernel_decision.read_text().splitlines()[1].split(": ")[1]
+        backlog_item(engine_repository, related=[kernel_uuid])
+        assert lint_clean(engine_repository)
+
+    def test_a_registry_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
+        path = create_registry(engine_repository, "result-kinds", "Result Kinds", record_minter)
+        assert "`registry:result-kinds`" in (engine_repository / "registries" / "registry.md").read_text()
+        assert check_ids(lint(engine_repository)) == ["STANDARD_BACKED"]
+        back_with_a_decision(engine_repository, path)
+        assert lint_clean(engine_repository)
+
+    def test_a_guardrail_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
+        index = engine_repository / "guardrails" / "registry.md"
+        index.parent.mkdir(exist_ok=True)  # the scaffold already made guardrails/ for the engine's own guardrail code
+        index.write_text("# Guardrails\n\n| Guardrail | Title |\n| --- | --- |\n")
+        create_guardrail(engine_repository, "privacy", "Privacy", "checklist", record_minter)
+        assert "| `guardrail:privacy` | Privacy |" in index.read_text()
+        assert [finding for finding in lint(engine_repository) if finding.path.startswith("guardrails/privacy")] == []
+
+    def test_a_guideline_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
+        path = create_guideline(engine_repository, "review-routing", "Review Routing", record_minter)
+        assert path.relative_to(engine_repository).as_posix() == "guidelines/review-routing.md"
+        assert "standing: draft\n" in path.read_text()
+        assert "| `guideline:review-routing` | Review Routing |" in (engine_repository / "guidelines" / "registry.md").read_text()
+        assert check_ids(lint(engine_repository)) == ["STANDARD_BACKED"]
+        back_with_a_decision(engine_repository, path)
+        assert lint_clean(engine_repository)
+
+    def test_an_unlisted_guideline_fails_the_index_check(self, engine_repository: Path) -> None:
+        create_guideline(engine_repository, "review-routing", "Review Routing")
+        index = engine_repository / "guidelines" / "registry.md"
+        index.write_text(index.read_text().replace("| `guideline:review-routing` | Review Routing |\n", ""))
+        assert "REGISTRY_SYNC" in check_ids(lint(engine_repository))
+
+    def test_an_unregistered_review_pass_is_refused(self, engine_repository: Path) -> None:
+        with pytest.raises(InvalidArgument, match="registry:review-passes"):
+            create_guardrail(engine_repository, "privacy", "Privacy", "glance")
+        assert not (engine_repository / "guardrails" / "privacy.md").exists()
+
+    @pytest.mark.parametrize("make", ["decision", "backlog_item", "registry", "guardrail", "guideline"])
+    def test_a_record_carries_no_template_guidance(self, engine_repository: Path, make: str) -> None:
+        if make == "decision":
+            path = decision(engine_repository)
+        elif make == "backlog_item":
+            path = backlog_item(engine_repository)
+        elif make == "guardrail":
+            path = create_guardrail(engine_repository, "privacy", "Privacy", "checklist")
+        elif make == "guideline":
+            path = create_guideline(engine_repository, "routing", "Routing")
+        else:
+            path = create_registry(engine_repository, "result-kinds", "Result Kinds")
+        header = path.read_text().split("---\n")[1]
+        assert header and not [line for line in header.splitlines() if line.startswith("#")]
+
+    def test_the_default_minters_mint_version_4(self, engine_repository: Path) -> None:
+        for path in (decision(engine_repository), backlog_item(engine_repository), create_registry(engine_repository, "minted", "Minted")):
+            assert uuid_version(path.read_text().splitlines()[1].split(": ")[1]) == 4
+
+    def test_an_existing_record_is_never_overwritten(self, engine_repository: Path) -> None:
+        decision(engine_repository, "once")
+        with pytest.raises(RecordExists):
+            decision(engine_repository, "once", "Twice")
+
+    @pytest.mark.parametrize("words, title", [("Not Slug", "A"), ("a", ""), ("a", "A | B"), ("a", "two\nlines")])
+    def test_invalid_arguments_are_refused_and_nothing_is_written(self, engine_repository: Path, words: str, title: str) -> None:
+        before = (engine_repository / "decisions" / "registry.md").read_text()
+        with pytest.raises(InvalidArgument):
+            decision(engine_repository, words, title)
+        assert (engine_repository / "decisions" / "registry.md").read_text() == before
+        assert sorted(path.name for path in (engine_repository / "decisions").iterdir()) == ["registry.md"]
+
+    @pytest.mark.parametrize(
+        "concerns",
+        [[], ["naming"], ["privacy", "privacy"]],
+    )
+    def test_a_decision_needs_registered_concerns(self, engine_repository: Path, concerns: list[str]) -> None:
+        with pytest.raises(InvalidArgument):
+            create_decision(engine_repository, DAY, "a", "A", concerns)
+
+    @pytest.mark.parametrize(
+        "categories, related",
+        [(["wish"], None), ([], None), (["gap"], [fixed_uuid(999, 4)]), (["gap"], ["not-a-uuid"]), (["gap"], [])],
+    )
+    def test_a_backlog_item_needs_registered_categories_and_a_resolvable_related_record(
+        self, engine_repository: Path, categories: list[str], related: list[str] | None
+    ) -> None:
+        related_uuids = related if related is not None else [index_uuid(engine_repository)]
+        with pytest.raises(InvalidArgument):
+            create_backlog_item(engine_repository, "a", "A", "on-request", categories, ["privacy"], "a test", related_uuids, DAY)
+        assert not (engine_repository / "backlog" / "a.md").exists()
+
+    def test_find_record_reads_the_repository_then_the_kernel(self, engine_repository: Path) -> None:
+        assert find_record(engine_repository, index_uuid(engine_repository)) == ("registry", "Decision Registry")
+        assert find_record(engine_repository, fixed_uuid(999, 4)) is None
+
+
+class TestReferenceTitles:
+    def cite(self, engine_repository: Path, record_title: str) -> list[str]:
+        decision(engine_repository, "cited", "The cited ruling", lambda: CITED_UUID)
+        item = backlog_item(engine_repository, "cites", related=[CITED_UUID])
+        item.write_text(item.read_text().replace('record_title: "The cited ruling"', f'record_title: "{record_title}"'))
+        return [f"{finding.check_id} {finding.path}" for finding in lint(engine_repository)]
+
+    def test_a_reference_carrying_the_cited_title_is_clean(self, engine_repository: Path) -> None:
+        assert self.cite(engine_repository, "The cited ruling") == []
+
+    def test_a_reference_carrying_another_title_is_found(self, engine_repository: Path) -> None:
+        assert self.cite(engine_repository, "The ruling") == ["REFERENCE_TITLE backlog/cites.md"]
+
+
+class TestRender:
+    def test_a_missing_value_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord):
+            render_template("$present $absent", {"present": "x"})
+
+    def test_template_guidance_is_dropped_from_the_front_matter_only(self) -> None:
+        text = "---\na: 1\n# guidance\n#   - an option\nb: 2\n---\n\n# Title\n\n## What\n"
+        assert without_template_guidance(text) == "---\na: 1\nb: 2\n---\n\n# Title\n\n## What\n"
+
+    def test_indented_lines_and_trailing_comments_are_kept(self) -> None:
+        text = "---\na: |\n  # a line of a block scalar\nb: 2  # trailing\n---\n# T\n"
+        assert without_template_guidance(text) == text
+
+    @pytest.mark.parametrize("text", ["# No front matter\n", "---\n# unclosed\n", ""])
+    def test_text_without_closed_front_matter_is_returned_unchanged(self, text: str) -> None:
+        assert without_template_guidance(text) == text
+
+    def test_a_row_is_added_after_the_last_table_line(self) -> None:
+        text = "# R\n\n| A | B |\n| --- | --- |\n| `x:a` | a |\n\nAfter.\n"
+        assert append_index_row(text, "| `x:b` | b |") == "# R\n\n| A | B |\n| --- | --- |\n| `x:a` | a |\n| `x:b` | b |\n\nAfter.\n"
+
+    def test_a_registry_without_a_table_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord):
+            append_index_row("# R\n", "| `x:b` | b |")
+
+    def test_reference_object_lines_quote_the_title(self) -> None:
+        line = reference_object_lines([("decision", fixed_uuid(1, 4), 'A "quoted": title')])
+        assert line == f'  - {{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: "A \\"quoted\\": title"}}'
+
+
+class TestCli:
+    def test_new_decision_prints_its_path(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        arguments = ["--slug", "cli", "--title", "Cli", "--date", "2026-11-25", "--concern", "vocabulary"]
+        assert record_main(["new", "--root", str(engine_repository), "decision", *arguments]) == 0
+        assert capsys.readouterr().out.strip() == "decisions/2026/11/2026-11-25-cli.md"
+
+    def test_new_backlog_and_registry(self, engine_repository: Path) -> None:
+        root = str(engine_repository)
+        backlog = ["--slug", "b", "--title", "B", "--trigger", "on-request", "--category", "idea", "--category", "gap"]
+        backlog += ["--concern", "privacy", "--discovered-by", "a test", "--related-record", index_uuid(engine_repository)]
+        assert record_main(["new", "--root", root, "backlog", *backlog]) == 0
+        assert "categories: [idea, gap]\n" in (engine_repository / "backlog" / "b.md").read_text()
+        assert record_main(["new", "--root", root, "registry", "--slug", "r", "--title", "R"]) == 0
+        back_with_a_decision(engine_repository, engine_repository / "registries" / "r.md")
+        assert lint_clean(engine_repository)
+
+    def test_a_backlog_item_without_a_related_record_is_refused_by_the_parser(self, engine_repository: Path) -> None:
+        with pytest.raises(SystemExit):
+            record_main(["new", "backlog", "--slug", "b", "--title", "B", "--trigger", "t", "--category", "gap", "--concern", "privacy"])
+
+    def test_new_guardrail(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        arguments = ["new", "--root", str(engine_repository), "guardrail", "--slug", "g", "--title", "G", "--review-pass", "checklist"]
+        assert record_main(arguments) == 0
+        assert capsys.readouterr().out.strip() == "guardrails/g.md"
+
+    def test_new_guideline(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert record_main(["new", "--root", str(engine_repository), "guideline", "--slug", "g", "--title", "G"]) == 0
+        assert capsys.readouterr().out.strip() == "guidelines/g.md"
+
+    @pytest.mark.parametrize("identity_class, version", [("standing", 4), ("time-ordered", 7)])
+    def test_mint_uuid(self, identity_class: str, version: int, capsys: pytest.CaptureFixture[str]) -> None:
+        assert record_main(["mint-uuid", identity_class]) == 0
+        assert uuid_version(capsys.readouterr().out.strip()) == version
+
+    def test_an_unknown_identity_class_is_refused(self) -> None:
+        with pytest.raises(SystemExit):
+            record_main(["mint-uuid", "record"])
+
+    def test_errors_exit_2_with_a_message(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert record_main(["new", "--root", str(tmp_path / "missing"), "registry", "--slug", "r", "--title", "R"]) == 2
+        assert "is not a directory" in capsys.readouterr().err
+
+    def test_a_bad_date_is_refused_by_the_parser(self) -> None:
+        with pytest.raises(SystemExit):
+            record_main(["new", "decision", "--slug", "a", "--title", "A", "--concern", "privacy", "--date", "x"])
+
+    def test_findings_name_their_check(self, engine_repository: Path) -> None:
+        item = backlog_item(engine_repository)
+        item.write_text(item.read_text().replace("categories: [gap]", "categories: [wish]"))
+        assert check_ids(lint(engine_repository)) == ["FIELD_VALUE"]

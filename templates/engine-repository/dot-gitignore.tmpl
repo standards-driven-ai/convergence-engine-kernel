@@ -1,0 +1,26 @@
+# Session-local working state
+.claude/worktrees/
+.claude/settings.local.json
+.claude/guard-reports/
+.engine-signal/
+
+# Rendered from .agent-definitions/ by engine-harness install, for each harness that uses them
+.claude/agents/guard-*.md
+.claude/agents/consideration-*.md
+.claude/skills/review-battery/
+.opencode/agents/guard-*.md
+.opencode/agents/consideration-*.md
+.opencode/skills/review-battery/
+
+# Tooling
+.venv/
+.uv-cache/
+# The selected standards modules, fetched by engine-module sync (selected-modules.lock pins them)
+.engine-modules/
+__pycache__/
+*.pyc
+
+# Secrets and private values; never committed
+.env
+.engine-review.local.yaml
+.engine-harness.local.yaml

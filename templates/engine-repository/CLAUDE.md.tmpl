@@ -1,0 +1,60 @@
+# ${engine_slug}_convergence-engine
+
+${engine_purpose}
+
+This engine is built on the convergence engine kernel, pinned at one commit in `pyproject.toml`. It works without a steward: a session here needs nothing outside this repository and the maintainer.
+
+## First Step in Every Session
+
+1. Work in a git worktree on its own branch, never in the main checkout: `git worktree add .claude/worktrees/<name> -b <branch>`.
+2. Run `task install` there if `.venv/` is missing.
+3. Run `task versions -- prepare` once per clone: it turns on git's commit-graph with changed-path filters, which version and history questions need, and is quick once done (the kernel's `guideline:versioning` § The Index).
+4. Read `engine.yaml` and `guidelines/registry.md`, then only the guidelines the task needs. A Decision says why a standard is shaped as it is; open one only to understand or change that standard.
+
+## Working Agreements
+
+- **Ratified Decisions govern.** Decisions are ratified, not standards: each standard is governed by the Decisions that back it, and this engine works under standards whose Decisions are ratified.
+- **Plan first.** Agree the plan with the maintainer before editing.
+- **No personal data.** No names, contact details, family or home details. Refer to a person this engine serves as "the individual" (the kernel's `registry:terms`, `the-individual`), or by the phrase this engine names for it in its own `registries/terms.md`.
+- **Content is a record of a registered kind**, from its template, at its kind's home; never a free-form page such as a `docs/` file (the kernel's `artifact-types/registry.md` § Content Uses the Record Kinds; lint: `CONTENT_OUTSIDE_KINDS`).
+- **Records are created by the tools.** `task record -- new decision --slug … --title …` (also `backlog`, `registry`, `change`, `assumption`, `objection`, `waiver`) mints the UUID, fills the template and lists the record in its index. Never type or invent a UUID; `task record -- mint-uuid standing` prints one when a kind has no template yet (`time-ordered` only for records sorted or searched by time).
+- **The record header:** the kernel's `artifact-types/registry.md` § The Record Header; each kind's fields are in the kernel's `record-kinds.yaml`. Claude Code's own files (`CLAUDE.md`, `.claude/`) keep their own formats.
+- **Reference, don't restate.** Every fact has one home; cite it as `kind:slug` rather than copying it.
+- **Commit as you go**, on the branch. The pre-commit hook runs lint, the reviewer-file check, ruff and ty (`task pre-commit`), and CI runs it on every pull request. A pull request is the review gate.
+- **Review battery.** Once the requested work is done, run the `review-battery` skill before the pull request opens (the kernel's `guideline:review-battery` § When the Battery Runs). `.engine-review.yaml` selects the guardrails; after changing it or this engine's own `guardrails/`, run `task review -- write-reviewers`.
+- **This engine's own guardrails** live in `guardrails/${engine_package}/`: hybrid guardrails in `hybrid.py`, which `engine-review run-hybrid` runs beside the kernel's (`engine_guardrails` in `.engine-review.yaml`). How to write one: the kernel's `guideline:engine-guardrails`.
+- **Considering anything.** When anyone asks for something to be considered or evaluated, run the kernel procedure `procedure:consideration` (the kernel's `guideline:consideration`); its agents are installed by `task install`, on the models the kernel's `guideline:model-pinning` sets.
+- **Run uv through `task`, or from the repository root.** uv's cache lives in `.uv-cache/` (git-ignored) so git applies this tree's configuration when uv fetches the pinned kernel. Python is 3.14 (`.python-version`), whatever the machine's global pin.
+- **Sign-off.** A member signs a Decision with the capability its kind's declaration names (`ratify-decision`), under a grant that holds it. A signed Decision carries the member's `ratified` mark, written and checked by `task record -- ratify` (the kernel's `guideline:members-and-grants`).
+
+## Where a Change Belongs
+
+The kernel's routing guidance, at the pinned commit: ${kernel_web_url}/blob/${kernel_rev}/guidelines/repository-routing.md
+
+| Repository | Owns |
+| --- | --- |
+| This one, `${engine_slug}_convergence-engine` | This discipline's own standards, Decisions, registries and backlog, and its own tools (named `${engine_slug}-…`) |
+| `convergence-engine-kernel` | The record header, the shared definitions, the `engine-` tools and the scaffold |
+| `convergence-engine-standards` | The official standards shared between engines |
+| A steward engine, if one is used | Routing: which engine a request goes to |
+| A workspace | A person's or group's own content |
+
+- **Personal data never goes in an engine, the kernel or the standards repository.**
+- **A change another repository owns** is made in that repository, in its own worktree, on its own branch and pull request. Never copy it here. Each pull request links the other.
+- **Push** each branch to its own repository's `origin` once its checks pass, and open a pull request (a draft while work continues). Never merge: the maintainer merges.
+- **A kernel change this engine needs** reaches it by moving the kernel pin. Before the kernel pull request merges, the pin may point at its unmerged commit only while this engine's pull request stays a draft, the two pull requests link each other, and the kernel pull request is merged with a merge commit; after that merge, move the pin to the merged commit if needed, and only then take this pull request out of draft.
+
+## Navigation
+
+| Need | Go to |
+| --- | --- |
+| Identity and purpose | `engine.yaml` |
+| Standards: how this engine's work is done | `guidelines/registry.md` |
+| Why it is shaped this way | `decisions/registry.md` |
+| Vocabularies (the kernel's are read at its pinned commit) | `registries/registry.md` |
+| Open items | `backlog/` |
+| Record templates (copied from the kernel) | `templates/records/` |
+| Lint configuration | `.engine-lint.yaml` |
+| Review battery: guardrails selected, reviewer models | `.engine-review.yaml`; the generated `.agent-definitions/agents/guard-*.md` |
+| Tasks | `Taskfile.yml` (`task --list`) |
+| Record kinds, the header and the shared terms | The kernel at the pinned commit: ${kernel_web_url}/tree/${kernel_rev} |

@@ -1,0 +1,8 @@
+diff --git a/src/package/retry.py b/src/package/retry.py
+index 1111111..2222222 100644
+--- a/src/package/retry.py
++++ b/src/package/retry.py
+@@ -10,2 +10,3 @@
+ def delay(attempt: int) -> float:
++    # The service asks clients to wait at least half a second before retrying a rate-limited request.
+     return 0.5 * 2**attempt

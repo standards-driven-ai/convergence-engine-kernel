@@ -1,0 +1,200 @@
+"""Rendering harness-neutral definitions into each harness's own files. Pure.
+
+- Claude Code: an agent is `agents/{name}.md` with `name`, `description`, `tools` (an allowlist) and `model`; a skill is
+  `skills/{name}/SKILL.md` with `name` and `description` (code.claude.com/docs/en/sub-agents § Frontmatter reference,
+  code.claude.com/docs/en/skills § Frontmatter reference and § Choose where skills load; read 2026-12-05).
+- OpenCode: an agent is `agents/{name}.md`, its ID the path, with `description`, `mode: subagent`, `model` as
+  `provider/model` and `permissions`, ordered rules of which the last match wins; a skill is `skills/{name}/SKILL.md`
+  with `name` and `description` (OpenCode v2.4.4 docs `services/site/src/docs/content/agents.mdx`, `skills.mdx` and
+  `permissions.mdx`, source `packages/core/src/config/plugin/agent.ts`, `packages/schema/src/config/agent.ts`; read
+  2026-12-05).
+
+A field a harness cannot carry is never dropped silently: the renderer returns it as a gap, and the rendered file names
+it in a comment. Each path is relative to the harness's directory (`.claude`, `.opencode`, or the person's own).
+"""
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import PurePosixPath
+
+from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.front_matter import yaml_quoted
+from convergence_engine_kernel.harness.definitions import (
+    AGENT_DEFINITIONS,
+    EDIT,
+    GLOB,
+    GREP,
+    READ,
+    SHELL,
+    SKILL_DEFINITIONS,
+    WEB_FETCH,
+    WEB_SEARCH,
+    AgentDefinition,
+    SkillDefinition,
+)
+from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE
+from convergence_engine_kernel.harness.model_grades import DEFAULT_DISCIPLINE, GradeModels, ResolvedGrade
+
+RENDERED_MARKER = "# Rendered by `engine-harness install`"
+AGENTS = PurePosixPath("agents")
+SKILLS = PurePosixPath("skills")
+SKILL_FILE = "SKILL.md"
+_CLAUDE_CODE_TOOLS = {
+    READ: ("Read",),
+    GLOB: ("Glob",),
+    GREP: ("Grep",),
+    SHELL: ("Bash",),
+    EDIT: ("Edit", "Write"),
+    WEB_FETCH: ("WebFetch",),
+    WEB_SEARCH: ("WebSearch",),
+}
+_OPENCODE_ACTIONS = {
+    READ: "read",
+    GLOB: "glob",
+    GREP: "grep",
+    SHELL: "shell",
+    EDIT: "edit",
+    WEB_FETCH: "webfetch",
+    WEB_SEARCH: "websearch",
+}
+# Claude Code's subagent `model` takes an alias or a full model ID (sub-agents § Choose a model, read 2026-12-05).
+_CLAUDE_CODE_ALIASES = ("sonnet", "opus", "haiku", "fable", "inherit")
+_CLAUDE_MODEL_PREFIX = "claude-"
+_OPENCODE_ANTHROPIC_PROVIDER = "anthropic"
+
+
+@dataclass(frozen=True)
+class Gap:
+    harness: str
+    definition: str  # its path under the repository, such as `.agent-definitions/agents/guard-x.md`
+    field: str
+    note: str  # what the harness does instead
+
+
+@dataclass(frozen=True)
+class Rendered:
+    path: PurePosixPath  # relative to the harness's directory
+    text: str
+    gaps: tuple[Gap, ...]
+    resolved_grade: ResolvedGrade | None = None  # set when the agent names a capability grade
+
+
+def harness_model(harness: str, model: str, model_map: Mapping[str, Mapping[str, str]]) -> str:
+    """The name `harness` knows `model` by: the repository's map first, else the harness's rule for Claude model IDs."""
+    mapped = model_map.get(harness, {}).get(model)
+    if mapped is not None:
+        return mapped
+    if harness == CLAUDE_CODE and (model.startswith(_CLAUDE_MODEL_PREFIX) or model in _CLAUDE_CODE_ALIASES):
+        return model
+    if harness == OPENCODE and model.startswith(_CLAUDE_MODEL_PREFIX):
+        return f"{_OPENCODE_ANTHROPIC_PROVIDER}/{model}"
+    raise MalformedRecord(f"{harness} has no name for the model `{model}`; map it under models.{harness} in .engine-harness.yaml")
+
+
+def _front_matter(source: PurePosixPath, gaps: tuple[Gap, ...], fields: list[str], resolved: ResolvedGrade | None = None) -> str:
+    comments = [f"{RENDERED_MARKER} from {source}; change that and install again, never this file."]
+    comments += [f"# Not carried by {gap.harness}: {gap.field}. {gap.note}" for gap in gaps]
+    comments += [f"# Capability grade {resolved.describe()}"] if resolved is not None else []
+    return "\n".join(["---", *comments, *fields, "---", ""])
+
+
+def _resolved_grade(harness: str, definition: AgentDefinition, grade_models: GradeModels | None) -> ResolvedGrade | None:
+    if definition.model_grade is None or dict(definition.harness_models).get(harness) is not None:
+        return None
+    if grade_models is None:
+        raise MalformedRecord(f"{AGENT_DEFINITIONS}/{definition.name}.md names a capability grade, and no grades are pinned")
+    return grade_models.resolve(harness, definition.model_grade, definition.discipline or DEFAULT_DISCIPLINE)
+
+
+def _model_line(harness: str, definition: AgentDefinition, model_map: Mapping[str, Mapping[str, str]], chosen: str | None) -> list[str]:
+    """The harness's own name wins; then the model chosen from a grade; then the definition's model, mapped."""
+    own = dict(definition.harness_models).get(harness)
+    if own is not None:
+        return [f"model: {own}"]
+    if chosen is not None:
+        return [f"model: {chosen}"]
+    if definition.model is not None:
+        return [f"model: {harness_model(harness, definition.model, model_map)}"]
+    return []
+
+
+def _claude_code_agent(definition: AgentDefinition, name: str, model_lines: list[str], resolved: ResolvedGrade | None) -> Rendered:
+    source = AGENT_DEFINITIONS / f"{definition.name}.md"
+    fields = [f"name: {name}", f"description: {yaml_quoted(definition.description)}"]
+    if definition.tools is not None:
+        fields.append("tools: " + ", ".join(tool for each in definition.tools for tool in _CLAUDE_CODE_TOOLS[each]))
+    fields += model_lines
+    gaps: tuple[Gap, ...] = ()
+    if definition.shell_commands is not None:
+        note = (
+            "An agent's tools name whole tools, so Bash is given whole; only its instructions limit the commands "
+            "(code.claude.com/docs/en/sub-agents § Restrict which tools a subagent can use, read 2026-12-05)."
+        )
+        gaps = (Gap(CLAUDE_CODE, str(source), "shell_commands", note),)
+    text = _front_matter(source, gaps, fields, resolved) + "\n" + definition.instructions
+    return Rendered(AGENTS / f"{name}.md", text, gaps, resolved)
+
+
+def _permission(action: str, resource: str, effect: str) -> str:
+    return f"  - {{action: {yaml_quoted(action)}, resource: {yaml_quoted(resource)}, effect: {effect}}}"
+
+
+def _opencode_agent(definition: AgentDefinition, name: str, model_lines: list[str], resolved: ResolvedGrade | None) -> Rendered:
+    source = AGENT_DEFINITIONS / f"{definition.name}.md"
+    fields = [f"description: {yaml_quoted(definition.description)}", "mode: subagent", *model_lines]
+    if definition.tools is not None:
+        rules = [_permission("*", "*", "deny")]
+        for tool in definition.tools:
+            commands = definition.shell_commands if tool == SHELL and definition.shell_commands is not None else ("*",)
+            rules += [_permission(_OPENCODE_ACTIONS[tool], command, "allow") for command in commands]
+        fields += ["permissions:", *rules]
+    text = _front_matter(source, (), fields, resolved) + "\n" + definition.instructions
+    return Rendered(AGENTS / f"{name}.md", text, (), resolved)
+
+
+def model_slug(model: str) -> str:
+    """A model's name as words joined by hyphens, for the name of the copy that runs on it."""
+    return re.sub(r"[^a-z0-9]+", "-", model.lower()).strip("-")
+
+
+def render_agent_files(
+    harness: str, definition: AgentDefinition, model_map: Mapping[str, Mapping[str, str]], grade_models: GradeModels | None = None
+) -> list[Rendered]:
+    """`definition` as `harness` reads it. A capability grade resolves through `grade_models` to its first available
+    model, and the rendered file names the grade, its models and any fallback. When the lead chooses the model, one
+    more copy, `{name}-{model}`, is rendered for each further model the grade offers."""
+    if harness == CLAUDE_CODE:
+        render = _claude_code_agent
+    elif harness == OPENCODE:
+        render = _opencode_agent
+    else:
+        raise MalformedRecord(f"no renderer for the harness `{harness}`")
+    resolved = _resolved_grade(harness, definition, grade_models)
+    chosen = resolved.model if resolved is not None else None
+    files = [render(definition, definition.name, _model_line(harness, definition, model_map, chosen), resolved)]
+    if resolved is not None and definition.lead_chooses_model:
+        files += [
+            render(definition, f"{definition.name}-{model_slug(model)}", [f"model: {model}"], resolved) for model in resolved.models[1:]
+        ]
+    return files
+
+
+def render_agent(
+    harness: str, definition: AgentDefinition, model_map: Mapping[str, Mapping[str, str]], grade_models: GradeModels | None = None
+) -> Rendered:
+    """The agent's own file, on its grade's default model when it names one."""
+    return render_agent_files(harness, definition, model_map, grade_models)[0]
+
+
+def render_skill(harness: str, definition: SkillDefinition) -> Rendered:
+    """Both harnesses read the same skill file, each from its own directory."""
+    if harness not in (CLAUDE_CODE, OPENCODE):
+        raise MalformedRecord(f"no renderer for the harness `{harness}`")
+    source = SKILL_DEFINITIONS / f"{definition.name}.md"
+    fields = [f"name: {definition.name}", f"description: {yaml_quoted(definition.description)}"]
+    return Rendered(SKILLS / definition.name / SKILL_FILE, _front_matter(source, (), fields) + "\n" + definition.instructions, ())
+
+
+def is_rendered(text: str) -> bool:
+    return text.startswith(f"---\n{RENDERED_MARKER}")

@@ -1,0 +1,77 @@
+---
+guideline_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616
+guideline_slug: versioning
+title: "Versioning"
+record_schema_version: 1
+standing: active
+related_records:
+  - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
+---
+
+# Versioning
+
+What names a state and what names a thing, how a record's number is worked out, how a result cites what it was built on, how several live versions and old release lines are kept, and where semver applies. Read it before citing a record, before releasing, or when a change may alter a record's intent. Why: `decision:2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages`, `decision:2026-12-08-the-kernel-keeps-a-local-version-index`.
+
+## Names
+
+1. **A commit names a state. A UUID names a thing. Nothing else is written.** A state is cited by its full commit hash; a thing by its kind's UUID: version 4 for what stands as itself, version 7 for records sorted by time (`artifact-types/registry.md` § The Record Header). Numbers, dates and "7th version" are worked out for display and never stored.
+2. **Write the full hash**, never a shortened one: the shortest unique form grows as history does.
+3. **The default branch at a date** is the newest commit on its first-parent line committed by then (`task versions -- at-date`). Every command that means "the default branch at a date" walks first parents, so a side-branch commit, or a commit dated long before it merged, is never returned.
+
+## A Record's Number
+
+1. **Git holds history.** Write no version number into a file, generate no manifest of versions, and keep no copies or archive of old versions.
+2. **A Change declares its effect on each record it covers.** `altered` means intent changed: an implementing agent would build something different. `corrected` means it would not. When it is unclear, it is `altered`.
+3. **The number is 1 plus the Changes that altered the record**, counted up to a commit on the default branch's first-parent line (`task versions -- number UUID [--at COMMIT]`, `task versions -- list UUID`). It is counted per Change, never per commit, so a request merged by merge commit, rebase or squash counts once, and a Change record edited after it merged changes no count (`task versions -- agreement` reports the edit).
+4. **One altering Change per record per pull request.** Two Changes in one pull request that would each alter a record fold into one Change (`task versions -- check-changes`). An early merge and a revert are new Changes and count again; numbers never go down.
+5. **Where a number cannot be worked out.** A shallow checkout, a release archive or an installed standard module has no history, so it shows no number and judges no citation. A number wanted there is stamped when the copy is made, as part of the release.
+
+## Citations
+
+1. **A citation is the record's UUID and the commit it was read at**: a reference object (`artifact-types/registry.md` § The Record Header, rule 6) with a read point. The tool fills it in: `task versions -- read-at` prints the commit for work at `HEAD`.
+2. **The read-at commit is a merged commit**, on the first-parent line of the default branch of the repository that holds the record; never a branch commit. A request merged later by squash or rebase leaves its branch commits unreachable, so a branch commit would name nothing; a commit already on the default branch's first-parent line stays there under every merge method. `engine-lint` refuses any other (`READ_AT_COMMIT`), and reports the check as not run where history is missing (`READ_AT_UNCHECKED`).
+3. **One read-at commit per result.** The result carries `read_at_commit` once; a citation read at a different commit carries its own `read_at_commit`, which wins for that citation.
+4. **A record changed in the same request is cited by that Change**: `read_after_change_uuid` names the request's Change that adds, alters or corrects it, and that Change declares the record (`READ_AT_COMMIT`). Nothing says "current" or "next". Once the request merges, by any method, the Change has a place on the first-parent line, and the citation resolves to it and to a number; nothing is rewritten at merge.
+5. **A citation is out of date** when a Change that altered the record reached the default branch after its read point. A correction never makes it out of date (`task versions -- stale PATH…`). A citation of a variant's arm is also out of date once the variant is concluded against that arm (§ Variants).
+6. **Standards are cited through the lock**, which already holds each standard module's commit; the form is the same.
+7. **A citation into implementation code** names that repository, the path and the commit.
+
+## The Index
+
+1. **The kernel keeps one local index per clone**, in its shared git directory (`convergence-engine/versions.sqlite`), so every worktree uses one copy. It is a cache: never committed, deleted at will, and rebuilt from history alone (`task versions -- refresh --rebuild`). Every `task versions` command catches it up with the default branch first; a catch-up costs only the new commits.
+2. **Run `task versions -- prepare` once per clone**, at session start. It turns on git's commit-graph with changed-path filters, which git does not turn on by default (git-scm.com, "git-commit-graph" § Configuration, `commitGraph.changedPaths` "Defaults to unset", https://git-scm.com/docs/git-commit-graph, read 2026-12-08) and a clone does not copy (TODO(verify)), and has every fetch keep them written.
+3. **What it refuses and how it fails.** It refuses a shallow clone, whose counts would be wrong without an error. In a clone made without file contents it fetches the Change records and records it needs in one request. A damaged index, or one in another format, is deleted and rebuilt. One session writes at a time; another waits and then finds nothing to add. A question about an older commit is answered from the rows it has and never triggers a rebuild.
+4. **Checks read a range and the index**, never all history. A pull request's check (`task versions -- check-changes --base BASE`) reads its range alone and fails closed when the range is not fetched whole.
+5. **What disagrees** (`task versions -- agreement`, `check-changes`): a Change declaring a record its commits did not touch, other than one it supersedes; a commit touching a record no Change declares; a commit naming a Change no record holds; a Change record edited after it reached the default branch; a Change record outside its day's folder; and, in a pull request, two Changes altering one record. Index registries are left out, since their rows follow the records they list.
+
+## Variants
+
+Several live versions of one thing at once (an A/B test) are variants, not versions. The form is settled; the renderer and its checks are built at the first real test.
+
+1. **In a prose record,** the baseline text and the variant text sit side by side as two marked arms carrying one variant UUID. Everything outside the marks is shared and exists once.
+2. **In a file a program parses,** a variant is a second file: a parser reading two arms of one file silently takes one of them.
+3. **One small variant record** states the question, the state, and the date by which it is reviewed for removal. It lists no files; a search by its UUID finds them.
+4. **Variant blocks nest or stand apart and never cross**, checked on the merged result. A variant is not concluded while another live variant sits inside the text it would remove. A Change that edits one arm of a live variant says so.
+5. **Effects.** Introducing a variant is a correction; keeping its arm is an altering Change; dropping it is a correction. A state with a live variant is the commit plus the arm. Every reader renders the arms before it lints, searches or gathers context.
+6. **For running software,** the variant is a feature flag keyed by the variant's UUID, removed when the test ends.
+
+## Semver and Releases
+
+1. **Semver is for interfaces and packages**: anything someone building on or integrating with must change for on a major version, or may have reason to delay on a minor. Engines and standards use it.
+2. **A workspace has no version.** Its state is its commit, shown with its date. How someone versions a site or system they build is set by the standards they select.
+3. **Every 0.x.x is a pre-release**, with no separate alpha or beta label. A 0.x line may receive patch releases (0.3.1). The major becomes 1 only at the official release. Semver itself calls 0.y.z "initial development" and keeps "pre-release" for a hyphenated suffix, so package tools do not apply their pre-release rules to 0.x.x.
+4. **Tags are for releases only.**
+
+## Old Release Lines
+
+1. **An old line that still gets patches is a maintenance branch of the same repository,** made from the release tag when its first patch is needed. Until then the tag holds the state and no branch exists.
+2. **A fix lands on the default branch first and is picked back.** Where the fault no longer exists there, it is fixed on the maintenance branch.
+3. **A maintenance branch is never merged upward** into the default branch.
+4. **Each backport is its own Change and names the Change it backports.**
+5. **Each release states how long its line is patched**: a pick conflicts wherever the line next to the fault has changed since the release, so an old line costs more the further the code has moved.
+6. **A separate project only when different people own the old line.**
+7. **On a maintenance branch** a citation's commit is on that branch's first-parent line, the index gives no number, and a patched state is named by its release tag and commit.
+
+## Shared Numbers and Lists
+
+1. **Remove shared numbers and lists that cause merge conflicts** where no required function is lost. Registry tables stay, since they are required context; a table that only gains rows is merged by union and checked after the merge (`artifact-types/registry.md` § Registry).

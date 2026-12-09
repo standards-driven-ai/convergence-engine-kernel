@@ -1,0 +1,98 @@
+version: "3"
+
+env:
+  # uv's cache, git clones included, stays inside the repository (pyproject.toml, [tool.uv] cache-dir).
+  UV_CACHE_DIR: "{{.ROOT_DIR}}/.uv-cache"
+
+tasks:
+  install:
+    desc: Install the environment (the kernel at its pinned commit), the pre-commit hook, and what the harness running it needs
+    cmds:
+      - uv sync --frozen
+      - git config core.hooksPath .githooks
+      - uv run --frozen engine-harness install
+
+  lint:
+    desc: Lint this engine's records (blocking findings fail; warnings are reported)
+    cmds:
+      - task: module-sync
+      - uv run --frozen engine-lint .
+
+  lint-strict:
+    desc: Lint, treating warnings as failures
+    cmds:
+      - task: module-sync
+      - uv run --frozen engine-lint . --strict
+
+  module:
+    aliases: [standard-module]
+    desc: "Select, pin and fetch standard modules (task module -- add|lock|sync|list …; task module -- --help)"
+    cmds:
+      - uv run --frozen engine-module {{.CLI_ARGS}}
+
+  module-sync:
+    desc: Put the selected modules in the cache, as selected-modules.lock pins them (nothing to do without a selection)
+    cmds:
+      - uv run --frozen engine-module sync
+
+  check:
+    desc: Lint and format-check any Python with ruff and type-check it with ty
+    cmds:
+      - uv run --frozen ruff check .
+      - uv run --frozen ruff format --check .
+      - uv run --frozen ty check
+
+  pre-commit:
+    desc: Everything the pre-commit hook runs
+    cmds:
+      - .githooks/pre-commit
+
+  review:
+    desc: "The review battery's tooling (task review -- scope|write-context|write-reviewers|…; task review -- --help)"
+    cmds:
+      - uv run --frozen engine-review {{.CLI_ARGS}}
+
+  procedure:
+    desc: "Run a procedure (task procedure -- start|record|open …; task procedure -- --help)"
+    cmds:
+      - uv run --frozen engine-procedure {{.CLI_ARGS}}
+
+  migrate:
+    desc: "Bring machine-read files to the pinned kernel's shapes (task migrate -- --check to only report)"
+    cmds:
+      - uv run --frozen engine-migrate {{.CLI_ARGS}}
+
+  versions:
+    desc: "A record's versions, worked out from history (task versions -- prepare|refresh|number|list|stale|read-at|at-date|agreement|check-changes …)"
+    cmds:
+      - uv run --frozen engine-versions {{.CLI_ARGS}}
+
+  signal:
+    desc: "Messages to and from the steward (task signal -- send|answer|inbox|ack|defer|wait …; task signal -- --help)"
+    cmds:
+      - uv run --frozen engine-signal {{.CLI_ARGS}}
+
+  harness:
+    desc: "Install what a harness needs here (task harness -- install [--harness claude-code|opencode]; task harness -- --help)"
+    cmds:
+      - uv run --frozen engine-harness {{.CLI_ARGS}}
+
+  stop-guard:
+    desc: "What a session still owes, and whether it may stop (task stop-guard -- check|decide --session-id …; task stop-guard -- --help)"
+    cmds:
+      - uv run --frozen engine-stop-guard {{.CLI_ARGS}}
+
+  record:
+    desc: "Create a record with a minted UUID (task record -- new decision --slug … --title …; task record -- --help)"
+    cmds:
+      - uv run --frozen engine-record {{.CLI_ARGS}}
+
+  measure:
+    desc: "Record an observed measure, or report all seven (task measure -- record intake|request|question|blind-readers …; task measure -- report)"
+    cmds:
+      - uv run --frozen engine-measure {{.CLI_ARGS}}
+
+  catalog:
+    desc: "Find what other engines provide, through cached catalogs (task catalog -- find|fetch|refresh|read-engine …)"
+    cmds:
+      - uv run --frozen engine-catalog {{.CLI_ARGS}}

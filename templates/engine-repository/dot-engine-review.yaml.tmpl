@@ -1,0 +1,68 @@
+# engine-review configuration: what the review battery selects in this engine and how it runs. Written by engine-scaffold;
+# the keys and what each holds: the kernel's guideline:review-battery § Selecting Guardrails. After changing it, run
+# `task review -- write-reviewers`.
+
+base: main
+
+# Written by tools; left out of every reviewer's diff.
+generated_files: [uv.lock, .agent-definitions/agents/guard-*.md, .agent-definitions/skills/review-battery.md]
+
+surfaces:
+  records: [backlog/**, decisions/**, "guardrails/*.md", registries/**, engine.yaml]
+  templates: [templates/**]
+  tooling:
+    - .githooks/**
+    - "guardrails/*/**"  # this engine's own guardrail code; the guardrail records are under records
+    - .github/**
+    - pyproject.toml
+    - Taskfile.yml
+    - .engine-lint.yaml
+    - .engine-review.yaml
+    - .engine-stop-guard.yaml
+    - .opencode/**
+    - .gitignore
+    - .python-version
+  guidance: [README.md, CLAUDE.md, guidelines/**, .claude/**, .agent-definitions/**]
+
+# The kernel's selection for its own repository, as a starting point; select what applies here.
+guardrails:
+  privacy-and-forbidden-names: [all]
+  standards-conformance: [records, templates, tooling, guidance]
+  reference-integrity: [records, templates, guidance]
+  reference-semantics: [records, templates, guidance]
+  ratification-backing: [records, guidance]
+  ruling-conformance: [all]
+  versioning-semantics: [records, tooling]
+  explain-back: [all]
+  token-efficiency: [records, templates, guidance]
+  decision-retrospective: [all]
+  intake-completeness: [all]
+  hidden-choice: [all]
+  external-claims: [all]
+
+# person: a member signs each Change before it merges, so guardrail:hidden-choice is held; none: nobody must, and it gates.
+# A .engine-review.yaml in a subdirectory may set it for that subtree; each file takes its own setting, and a Change needs a signature only for the files whose setting requires one.
+change_signer: person
+
+agent_models:
+  default: claude-opus-5-5
+  by_agent:
+    # The readers' pairing: the kernel's guardrail:explain-back § Checklist.
+    guard-explain-back-reader-a: claude-haiku-5-5
+    guard-explain-back-reader-b: claude-sonnet-5-5
+  # Every reviewer on OpenCode runs on Kimi K3.1 Pro (guideline:model-pinning § Guardrail Reviewers), except the second blind
+  # reader, on GLM-5.4, so the two readers run on different models there too. Both IDs are in models.dev (read 2026-12-08); neither has been run.
+  by_harness:
+    opencode: moonshotai/kimi-k3.1-pro
+  by_agent_in_harness:
+    opencode:
+      guard-explain-back-reader-b: zhipuai/glm-5.4
+
+# Public strings only. Private ones go under the same key in the git-ignored .engine-review.local.yaml.
+forbidden_strings: []
+
+# This engine's own hybrid guardrails, run beside the kernel's: a function imported from guardrails/ (the kernel's
+# guideline:engine-guardrails).
+engine_guardrails:
+  python_path: guardrails
+  entry_point: ${engine_package}.hybrid:hybrid_guardrails

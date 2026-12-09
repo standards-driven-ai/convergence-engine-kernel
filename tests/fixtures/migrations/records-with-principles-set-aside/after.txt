@@ -1,0 +1,8 @@
+---
+decision_slug: a
+principles_set_aside: [{record_kind: principle, record_uuid: x}]
+---
+
+# A
+
+outweighs: kept, since the body is no front matter.

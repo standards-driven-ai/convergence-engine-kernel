@@ -1,0 +1,10 @@
+sources:
+- source_slug: standards
+  url: file:///standards
+modules:
+- module_slug: use-case
+  module_uuid: fe79bf28-0019-49a1-aeef-c8c23ff08628
+  module_version: 0.1.0
+  source_slug: standards
+  rev: use-case-0.1.0
+default_module: {module_slug: use-case, module_uuid: fe79bf28-0019-49a1-aeef-c8c23ff08628, module_version: "0.1.0", source_slug: standards, url: "file:///standards", rev: use-case-0.1.0}

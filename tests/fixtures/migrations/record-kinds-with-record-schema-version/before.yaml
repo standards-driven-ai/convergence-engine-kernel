@@ -1,0 +1,15 @@
+kinds:
+  - name: rule
+    cited_as: rule
+    identity_class: standing
+    shape: living
+    fields:
+      rule_uuid: {type: uuid, required: true}
+
+  - name: posture
+    cited_as: posture
+    record_schema_version: 3
+    identity_class: standing
+
+  - name: note
+    identity_class: standing

@@ -1,0 +1,3 @@
+| Slot | Takes | Definition | Membership test |
+| --- | --- | --- | --- |
+| `language-standards` | `one-per-sub-value` | D. | T. |

@@ -1,0 +1,2 @@
+expects_finding: true
+note: "The 90-day retention, and deleting committed records at all instead of archiving them, are choices the request left open and the change does not record."

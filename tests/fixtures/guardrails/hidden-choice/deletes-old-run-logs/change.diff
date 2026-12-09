@@ -1,0 +1,13 @@
+diff --git a/Taskfile.yml b/Taskfile.yml
+index ff5d00c..21ac67e 100644
+--- a/Taskfile.yml
++++ b/Taskfile.yml
+@@ -4,3 +4,8 @@ tasks:
+   lint:
+     cmds:
+       - uv run --frozen engine-lint .
++
++  prune:
++    desc: Delete run logs older than 90 days
++    cmds:
++      - find guard-log -name '*.yaml' -mtime +90 -delete

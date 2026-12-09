@@ -1,0 +1,548 @@
+"""The version index on small generated repositories: counts, catch-up and rebuild, faults, citations and agreement."""
+
+import datetime
+import sqlite3
+import subprocess
+import threading
+from collections.abc import Iterable
+from pathlib import Path
+
+import pytest
+
+from convergence_engine_kernel.versions import history, index, queries, store
+from convergence_engine_kernel.versions.change_records import (
+    change_declaration,
+    change_record_folder,
+    minted_at,
+    misplaced_change_record,
+    record_uuid_of,
+)
+from convergence_engine_kernel.versions.citations import Citation, citations_of, is_full_commit, read_point_problem
+from convergence_engine_kernel.versions.cli import main as versions_main
+from convergence_engine_kernel.versions.history import HistoryUnavailable
+from convergence_engine_kernel.versions.index import refresh
+from tests.versions_repository import MERGE_METHODS, Covered, Repository, change_uuid, record_text, standing_uuid
+
+RECORD = standing_uuid(1)
+OTHER = standing_uuid(2)
+RECORD_PATH = "decisions/record.md"
+OTHER_PATH = "decisions/other.md"
+
+
+def seeded(path: Path) -> Repository:
+    """A repository whose first request adds RECORD with its Change."""
+    repository = Repository(path)
+    repository.write(RECORD_PATH, record_text(RECORD, "record", "First."))
+    repository.write_change(change_uuid(1), [Covered(RECORD, "added")])
+    repository.commit("Add the record", change_uuid(1))
+    return repository
+
+
+def alter(repository: Repository, number: int, method: str, effect: str = "altered", body: str | None = None) -> str:
+    return repository.request(
+        f"request-{number}",
+        method,
+        change_uuid(number),
+        [Covered(RECORD, effect)],
+        {RECORD_PATH: record_text(RECORD, "record", body or f"Body {number}.")},
+    )
+
+
+def citation(read_at_commit: str | None = None, read_after_change_uuid: str | None = None, record_uuid: str = RECORD) -> Citation:
+    return Citation("related_records", record_uuid, "record", None, read_at_commit, read_after_change_uuid)
+
+
+class TestChangeRecords:
+    def test_the_folder_is_the_utc_day_the_uuid_was_minted(self) -> None:
+        assert change_record_folder(change_uuid(1, day=0)) == "changes/2026/11/30"
+        assert change_record_folder(change_uuid(1, day=2)) == "changes/2026/12/02"
+        assert minted_at(change_uuid(1)).tzinfo == datetime.UTC
+
+    def test_a_record_in_its_days_folder_is_placed_and_one_elsewhere_is_not(self) -> None:
+        change = change_uuid(5, day=1)
+        assert misplaced_change_record(f"changes/2026/12/01/{change}.md", change) is None
+        assert "changes/2026/12/01/" in (misplaced_change_record(f"changes/{change}.md", change) or "")
+
+    def test_a_change_declaration_is_read_and_anything_else_is_not(self) -> None:
+        text = Repository.__module__  # any non-record text
+        assert change_declaration(text) is None
+        declaration = change_declaration(
+            "---\nchange_uuid: " + change_uuid(1) + "\ncovers_records:\n  - {record_uuid: " + RECORD + ", effect: altered}\n---\n"
+        )
+        assert declaration is not None and declaration.covered[0].effect == "altered"
+        assert change_declaration("---\nchange_uuid: " + RECORD + "\n---\n") is None  # a version 4 UUID is no Change
+
+    def test_a_records_uuid_is_its_first_field(self) -> None:
+        assert record_uuid_of(record_text(RECORD, "x", "y")) == RECORD
+        assert record_uuid_of("---\ntitle: x\ndecision_uuid: " + RECORD + "\n---\n") is None
+        assert record_uuid_of("no front matter") is None
+
+
+class TestNumbers:
+    @pytest.mark.parametrize("method", MERGE_METHODS)
+    def test_each_altering_change_raises_the_number_once_however_it_merged(self, tmp_path: Path, method: str) -> None:
+        repository = seeded(tmp_path)
+        before = repository.head()
+        alter(repository, 2, method)
+        alter(repository, 3, method)
+        found = refresh(tmp_path)
+        assert queries.record_number(found, RECORD) == 3
+        assert queries.record_number(found, RECORD, store.line_seq(found.conn, before)) == 1
+        assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 2, 3]
+
+    def test_a_correction_raises_nothing(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge", effect="corrected")
+        assert queries.record_number(refresh(tmp_path), RECORD) == 1
+
+    def test_two_records_are_counted_apart(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.request("other", "merge", change_uuid(2), [Covered(OTHER, "added")], {OTHER_PATH: record_text(OTHER, "other", "x")})
+        alter(repository, 3, "merge")
+        found = refresh(tmp_path)
+        assert (queries.record_number(found, RECORD), queries.record_number(found, OTHER)) == (2, 1)
+
+    def test_a_request_of_two_commits_merged_by_rebase_counts_once(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("two-commits")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "One."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        repository.commit("First half", change_uuid(2))
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Two."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")], note="Amended.")
+        repository.commit("Second half", change_uuid(2))
+        repository.merge("two-commits", "rebase")
+        assert queries.record_number(refresh(tmp_path), RECORD) == 2
+
+    def test_a_change_record_edited_after_it_merged_changes_no_count_and_is_reported(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge")
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered"), Covered(OTHER, "altered")], note="Signed.")
+        repository.commit("Seal the Change", change_uuid(2))
+        found = refresh(tmp_path)
+        assert queries.record_number(found, RECORD) == 2
+        assert queries.record_number(found, OTHER) == 1
+        assert any("edited after it first reached the line" in problem.message for problem in queries.agreement_problems(found))
+
+
+class TestCatchUpAndRebuild:
+    def test_catching_up_gives_the_same_rows_as_a_full_rebuild(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge")
+        refresh(tmp_path)
+        alter(repository, 3, "squash")
+        alter(repository, 4, "rebase")
+        caught_up = refresh(tmp_path)
+        caught_up_rows = _rows(caught_up.conn)
+        rebuilt = refresh(tmp_path, rebuild=True)
+        assert caught_up_rows == _rows(rebuilt.conn)
+        assert queries.record_number(rebuilt, RECORD) == 4
+
+    def test_a_catch_up_reads_only_the_new_commits(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge")
+        first = refresh(tmp_path)
+        alter(repository, 3, "merge")
+        seen: list[str | None] = []
+        original = history.first_parent_line
+
+        def spy(root: Path, tip: str, since: str | None) -> list[history.LineCommit]:
+            seen.append(since)
+            return original(root, tip, since)
+
+        monkeypatch.setattr(history, "first_parent_line", spy)
+        refresh(tmp_path)
+        assert seen == [first.tip]
+
+    def test_nothing_new_reads_no_history(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        seeded(tmp_path)
+        refresh(tmp_path)
+        monkeypatch.setattr(history, "first_parent_line", _fail)
+        assert refresh(tmp_path).tip_seq == 1
+
+    def test_a_rewritten_branch_is_rebuilt_from_scratch(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge")
+        refresh(tmp_path)
+        repository.git("reset", "-q", "--hard", "HEAD~1")
+        alter(repository, 3, "squash")
+        found = refresh(tmp_path)
+        assert [version.change_uuid for version in queries.record_versions(found, RECORD)] == [change_uuid(1), change_uuid(3)]
+
+    def test_every_worktree_of_a_clone_shares_one_index(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path / "main")
+        repository.git("worktree", "add", "-q", str(tmp_path / "other"), "-b", "other")
+        refresh(tmp_path / "main")
+        assert (tmp_path / "main" / ".git" / "convergence-engine" / "versions.sqlite").is_file()
+        assert refresh(tmp_path / "other").tip == repository.git("rev-parse", "main")
+        assert not (tmp_path / "other" / ".git").is_dir()
+
+    def test_a_question_about_an_older_commit_never_rebuilds(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        repository = seeded(tmp_path)
+        old = repository.head()
+        alter(repository, 2, "merge")
+        found = refresh(tmp_path)
+        monkeypatch.setattr(store, "clear_rows", _fail)
+        monkeypatch.setattr(history, "first_parent_line", _fail)
+        again = refresh(tmp_path)
+        assert queries.record_number(again, RECORD, queries.line_position(again, tmp_path, old)) == 1
+        assert again.tip == found.tip
+
+
+class TestFaults:
+    def test_a_shallow_clone_is_refused(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path / "origin")
+        alter(repository, 2, "merge")
+        subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{tmp_path / 'origin'}", str(tmp_path / "shallow")], check=True)
+        with pytest.raises(HistoryUnavailable, match="shallow"):
+            refresh(tmp_path / "shallow")
+
+    def test_a_full_clone_is_not_refused(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path / "origin")
+        alter(repository, 2, "merge")
+        subprocess.run(["git", "clone", "-q", f"file://{tmp_path / 'origin'}", str(tmp_path / "full")], check=True)
+        found = refresh(tmp_path / "full")
+        assert found.branch_ref == "refs/remotes/origin/main"
+        assert queries.record_number(found, RECORD) == 2
+
+    def test_a_clone_without_file_contents_fetches_what_it_needs_in_one_request(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repository = seeded(tmp_path / "origin")
+        alter(repository, 2, "merge")
+        alter(repository, 3, "rebase")
+        repository.git("config", "uploadpack.allowFilter", "true")
+        repository.git("config", "uploadpack.allowAnySHA1InWant", "true")
+        partial = tmp_path / "partial"
+        subprocess.run(
+            ["git", "clone", "-q", "--no-checkout", "--filter=blob:none", f"file://{tmp_path / 'origin'}", str(partial)], check=True
+        )
+        fetches: list[int] = []
+        original = history.fetch_objects
+
+        def spy(root: Path, remote: str, ids: Iterable[str]) -> None:
+            wanted = list(ids)
+            fetches.append(len(wanted))
+            original(root, remote, wanted)
+
+        monkeypatch.setattr(history, "fetch_objects", spy)
+        found = refresh(partial)
+        assert len(fetches) == 1 and fetches[0] > 0
+        assert queries.record_number(found, RECORD) == 3
+
+    def test_a_damaged_index_is_deleted_and_rebuilt(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        path = refresh(tmp_path).conn.execute("PRAGMA database_list").fetchone()[2]
+        Path(path).write_bytes(b"not a database at all, just bytes" * 100)
+        assert queries.record_number(refresh(tmp_path), RECORD) == 1
+
+    def test_an_index_of_another_format_is_rebuilt(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        found = refresh(tmp_path)
+        found.conn.execute("UPDATE meta SET value = 'older' WHERE key = 'index_format'")
+        assert store.meta(refresh(tmp_path).conn, "index_format") == store.INDEX_FORMAT
+
+    def test_a_missing_default_branch_is_reported(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        with pytest.raises(HistoryUnavailable, match="has no commit"):
+            refresh(tmp_path, branch="refs/heads/absent")
+
+    def test_one_writer_at_a_time_and_the_second_finds_nothing_to_add(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        first = refresh(tmp_path)
+        blocker = sqlite3.connect(first.conn.execute("PRAGMA database_list").fetchone()[2], isolation_level=None)
+        blocker.execute("BEGIN IMMEDIATE")
+        results: list[int] = []
+        worker = threading.Thread(target=lambda: results.append(refresh(tmp_path, rebuild=True).tip_seq))
+        worker.start()
+        blocker.execute("COMMIT")
+        worker.join()
+        assert results == [1]
+
+
+class TestDefaultBranchAtADate:
+    def test_a_side_commit_dated_earlier_is_never_the_answer(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        first = repository.head()
+        repository.start_branch("side")
+        repository.write(OTHER_PATH, record_text(OTHER, "other", "side"))
+        side = repository.commit("Side work")
+        repository.merge("side", "merge")
+        side_time = int(repository.git("show", "-s", "--format=%ct", side))
+        found = refresh(tmp_path)
+        assert queries.commit_at(found, datetime.datetime.fromtimestamp(side_time, tz=datetime.UTC)) == first
+
+    def test_before_the_first_commit_there_is_no_answer(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        assert queries.commit_at(refresh(tmp_path), datetime.datetime(2000, 1, 1, tzinfo=datetime.UTC)) is None
+
+
+class TestReadAt:
+    def test_work_on_a_branch_reads_at_the_newest_merged_commit_it_contains(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        merged = repository.head()
+        repository.start_branch("work")
+        repository.commit("Branch work")
+        repository.git("checkout", "-q", "main")
+        alter(repository, 2, "merge")
+        repository.git("checkout", "-q", "work")
+        assert queries.read_at_commit(refresh(tmp_path), tmp_path) == merged
+
+    def test_a_branch_commit_is_not_on_the_line(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("work")
+        branch_commit = repository.commit("Branch work")
+        with pytest.raises(queries.NotOnLine):
+            queries.line_position(refresh(tmp_path), tmp_path, branch_commit)
+
+
+class TestCitationsUnderEachMergeMethod:
+    @pytest.mark.parametrize("method", MERGE_METHODS)
+    def test_a_merged_read_at_commit_keeps_resolving_and_goes_out_of_date_on_an_alteration(self, tmp_path: Path, method: str) -> None:
+        repository = seeded(tmp_path)
+        read_at = repository.head()
+        alter(repository, 2, method, effect="corrected")
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(read_at)).status == "current"
+        alter(repository, 3, method)
+        state = queries.citation_state(refresh(tmp_path), tmp_path, citation(read_at))
+        assert (state.status, state.cited_number, state.current_number) == ("out-of-date", 1, 2)
+
+    @pytest.mark.parametrize("method", ("squash", "rebase"))
+    def test_a_branch_commit_cited_before_a_squash_or_rebase_names_nothing_merged(self, tmp_path: Path, method: str) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request-2")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Changed."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        branch_commit = repository.commit("Request", change_uuid(2))
+        repository.git("checkout", "-q", "main")
+        repository.request("other", "merge", change_uuid(3), [Covered(OTHER, "added")], {OTHER_PATH: record_text(OTHER, "other", "x")})
+        repository.merge("request-2", method)
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(branch_commit)).status == "invalid"
+
+    @pytest.mark.parametrize("method", MERGE_METHODS)
+    def test_a_citation_by_the_requests_own_change_resolves_after_any_merge(self, tmp_path: Path, method: str) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request-2")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Changed."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        repository.commit("Request", change_uuid(2))
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(None, change_uuid(2))).status == "pending"
+        repository.merge("request-2", method)
+        state = queries.citation_state(refresh(tmp_path), tmp_path, citation(None, change_uuid(2)))
+        assert (state.status, state.cited_number) == ("current", 2)
+        alter(repository, 3, method)
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(None, change_uuid(2))).status == "out-of-date"
+
+    def test_a_record_held_elsewhere_is_unchecked(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation("a" * 40, record_uuid=OTHER)).status == "unchecked"
+
+    def test_a_citation_with_no_read_point_is_invalid(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation()).status == "invalid"
+
+
+class TestCitationsOfAResult:
+    def test_the_results_read_at_commit_applies_unless_a_citation_names_its_own(self) -> None:
+        own, result = "b" * 40, "a" * 40
+        fields = {
+            "read_at_commit": result,
+            "related_records": [
+                {"record_kind": "decision", "record_uuid": RECORD, "record_title": "x"},
+                {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "read_at_commit": own},
+                {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "read_after_change_uuid": change_uuid(2)},
+            ],
+        }
+        found = citations_of(fields)
+        assert [(item.read_at_commit, item.read_after_change_uuid) for item in found] == [
+            (result, None),
+            (own, None),
+            (None, change_uuid(2)),
+        ]
+
+    def test_a_read_point_is_a_full_lowercase_hash_and_only_one_kind(self) -> None:
+        assert is_full_commit("a" * 40) and is_full_commit("b" * 64)
+        assert not is_full_commit("a" * 7) and not is_full_commit("A" * 40)
+        assert read_point_problem({"read_at_commit": "a" * 40}) is None
+        assert read_point_problem({"read_at_commit": "abc1234"}) is not None
+        assert read_point_problem({"read_at_commit": "a" * 40, "read_after_change_uuid": change_uuid(1)}) is not None
+
+
+class TestAgreement:
+    def test_a_request_whose_change_and_commits_agree_reports_nothing(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge")
+        assert queries.agreement_problems(refresh(tmp_path)) == []
+
+    def test_a_declared_record_no_commit_touched_is_reported(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.request(
+            "r2",
+            "merge",
+            change_uuid(2),
+            [Covered(RECORD, "altered"), Covered(OTHER, "altered")],
+            {RECORD_PATH: record_text(RECORD, "record", "x")},
+        )
+        messages = [problem.message for problem in queries.agreement_problems(refresh(tmp_path))]
+        assert any(OTHER in message and "no commit of it touched" in message for message in messages)
+
+    def test_a_superseded_record_need_not_be_touched(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.request(
+            "r2",
+            "merge",
+            change_uuid(2),
+            [Covered(RECORD, "altered"), Covered(OTHER, "superseded")],
+            {RECORD_PATH: record_text(RECORD, "record", "x")},
+        )
+        assert queries.agreement_problems(refresh(tmp_path)) == []
+
+    def test_a_touched_record_the_change_does_not_declare_is_reported(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.request(
+            "r2",
+            "merge",
+            change_uuid(2),
+            [Covered(RECORD, "altered")],
+            {RECORD_PATH: record_text(RECORD, "record", "x"), OTHER_PATH: record_text(OTHER, "other", "y")},
+        )
+        messages = [problem.message for problem in queries.agreement_problems(refresh(tmp_path))]
+        assert any(OTHER in message and "does not declare" in message for message in messages)
+
+    def test_a_commit_with_no_change_touching_a_record_is_reported(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Unrecorded."))
+        repository.commit("No Change")
+        messages = [problem.message for problem in queries.agreement_problems(refresh(tmp_path))]
+        assert any("names no Change" in message for message in messages)
+
+    def test_an_index_registry_is_left_out(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.write("decisions/registry.md", "---\nregistry_uuid: " + standing_uuid(9) + "\nregistry_slug: decisions\n---\n")
+        repository.commit("Registry")
+        assert queries.agreement_problems(refresh(tmp_path), frozenset({"decisions/registry.md"})) == []
+
+    def test_a_trailer_naming_a_change_with_no_record_is_reported(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "x"))
+        repository.commit("Orphan", change_uuid(7))
+        messages = [problem.message for problem in queries.agreement_problems(refresh(tmp_path))]
+        assert any("no record of it reached the line" in message for message in messages)
+
+    def test_a_change_record_outside_its_days_folder_is_reported(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "x"))
+        repository.write(
+            f"changes/{change_uuid(2)}.md",
+            "---\nchange_uuid: " + change_uuid(2) + "\ncovers_records:\n  - {record_uuid: " + RECORD + ", effect: altered}\n---\n",
+        )
+        repository.commit("Flat", change_uuid(2))
+        messages = [problem.message for problem in queries.agreement_problems(refresh(tmp_path))]
+        assert any("puts it in changes/2026/11/30/" in message for message in messages)
+
+    def test_a_squash_commit_without_trailers_belongs_to_the_changes_it_adds(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "squash")
+        assert queries.agreement_problems(refresh(tmp_path)) == []
+
+
+class TestPullRequestCheck:
+    def _two_changes_altering_one_record(self, repository: Repository) -> None:
+        repository.start_branch("request")
+        for number in (2, 3):
+            repository.write(RECORD_PATH, record_text(RECORD, "record", f"Edit {number}."))
+            repository.write_change(change_uuid(number), [Covered(RECORD, "altered")])
+            repository.commit(f"Edit {number}", change_uuid(number))
+
+    def test_two_changes_altering_one_record_in_a_pull_request_are_reported(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        self._two_changes_altering_one_record(repository)
+        problems = queries.agreement_problems(index.range_index(tmp_path, "main", "request"), one_pull_request=True)
+        assert any("fold them into one Change" in problem.message for problem in problems)
+
+    def test_one_change_per_record_passes(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Edit."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        repository.commit("Edit", change_uuid(2))
+        assert queries.agreement_problems(index.range_index(tmp_path, "main", "request"), one_pull_request=True) == []
+
+    def test_an_unknown_base_fails_closed(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        with pytest.raises(HistoryUnavailable):
+            index.range_index(tmp_path, "absent", "HEAD")
+
+    def test_a_range_crossing_the_shallow_boundary_fails_closed(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path / "origin")
+        alter(repository, 2, "rebase")
+        alter(repository, 3, "rebase")
+        shallow = tmp_path / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{tmp_path / 'origin'}", str(shallow)], check=True)
+        subprocess.run(["git", "-C", str(shallow), "fetch", "-q", "--depth", "2", "origin"], check=True)
+        root_commit = subprocess.run(
+            ["git", "-C", str(tmp_path / "origin"), "rev-list", "--max-parents=0", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        subprocess.run(["git", "-C", str(shallow), "fetch", "-q", "--depth", "1", "origin", root_commit], check=True)
+        with pytest.raises(HistoryUnavailable, match="shallow boundary"):
+            index.range_index(shallow, root_commit, "HEAD")
+
+
+class TestCommandLine:
+    def test_number_list_and_read_at(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge")
+        assert versions_main(["--root", str(tmp_path), "number", RECORD]) == 0
+        assert versions_main(["--root", str(tmp_path), "list", RECORD]) == 0
+        assert versions_main(["--root", str(tmp_path), "read-at"]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[0] == "2"
+        assert lines[1].startswith("1 added") and lines[2].startswith("2 altered")
+        assert lines[3] == repository.head()
+
+    def test_stale_exits_one_for_an_out_of_date_citation_and_zero_when_current(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        read_at = repository.head()
+        cited = f"  - {{record_kind: decision, record_uuid: {RECORD}, record_title: record}}\n"
+        result = f"---\nread_at_commit: {read_at}\nrelated_records:\n{cited}---\n"
+        repository.write("results/result.md", result)
+        assert versions_main(["--root", str(tmp_path), "stale", "results/result.md"]) == 0
+        alter(repository, 2, "merge")
+        assert versions_main(["--root", str(tmp_path), "stale", "results/result.md"]) == 1
+
+    def test_a_shallow_clone_exits_two_naming_the_fix(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        seeded(tmp_path / "origin")
+        subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{tmp_path / 'origin'}", str(tmp_path / "shallow")], check=True)
+        assert versions_main(["--root", str(tmp_path / "shallow"), "number", RECORD]) == 2
+        assert "git fetch --unshallow" in capsys.readouterr().err
+
+    def test_prepare_turns_on_changed_path_filters(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        assert versions_main(["--root", str(tmp_path), "prepare"]) == 0
+        assert history.commit_graph_files_exist(tmp_path)
+        configured = subprocess.run(
+            ["git", "-C", str(tmp_path), "config", "fetch.writeCommitGraph"], capture_output=True, text=True, check=True
+        )
+        assert configured.stdout.strip() == "true"
+
+    def test_at_date_and_agreement(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        assert versions_main(["--root", str(tmp_path), "at-date", "2099-01-01T00:00:00Z"]) == 0
+        assert versions_main(["--root", str(tmp_path), "at-date", "2000-01-01"]) == 1
+        assert versions_main(["--root", str(tmp_path), "agreement"]) == 0
+        assert capsys.readouterr().out.splitlines()[0] == repository.head()
+
+    def test_check_changes_reads_the_range(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request")
+        repository.write(OTHER_PATH, record_text(OTHER, "other", "Undeclared."))
+        repository.commit("Undeclared edit")
+        assert versions_main(["--root", str(tmp_path), "check-changes", "--base", "main", "--head", "request"]) == 1
+
+
+def _rows(conn: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
+    return {table: sorted(conn.execute(f"SELECT * FROM {table}").fetchall()) for table in store.DATA_TABLES}
+
+
+def _fail(*_: object, **__: object) -> None:
+    raise AssertionError("must not be called")

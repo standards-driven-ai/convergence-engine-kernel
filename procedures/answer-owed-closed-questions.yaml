@@ -1,0 +1,14 @@
+procedure_uuid: 8231b9ec-b425-4c7f-96e1-212ea720733f
+procedure_slug: answer-owed-closed-questions
+title: "Answer the closed questions owed to a review agent"
+step_states:
+  answered: done
+  withdrawn: skipped
+skip_reasons:
+  record-changed: "The record changed after the run, so the next run of its checks asks the item again"
+steps:
+  - step_slug: answer-each
+    for_each:
+      items: "Each closed-question item the service did not answer, for the check's review agent in the session"
+      steps:
+        - step_slug: answer

@@ -1,0 +1,186 @@
+"""SQLite effects for the version index: open it, write rows, read rows. No decisions about what to count.
+
+The index is a local cache in the clone's shared git directory, so every worktree uses one copy. It is never committed,
+may be deleted at any time, and is rebuilt from history alone. Its own format mark (`INDEX_FORMAT`) is compared on open,
+and a mismatch or a damaged file means delete and rebuild.
+"""
+
+import sqlite3
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+INDEX_DIRECTORY = "convergence-engine"
+INDEX_FILE = "versions.sqlite"
+INDEX_FORMAT = "1"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
+BUSY_TIMEOUT_SECONDS = 30
+
+TABLES = (
+    "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE line_commits (seq INTEGER PRIMARY KEY, commit_id TEXT NOT NULL UNIQUE, committed_at INTEGER NOT NULL)",
+    "CREATE INDEX line_commits_by_time ON line_commits (committed_at)",
+    "CREATE TABLE changes (change_uuid TEXT PRIMARY KEY, seq INTEGER NOT NULL, path TEXT NOT NULL)",
+    "CREATE TABLE covered (change_uuid TEXT NOT NULL, record_uuid TEXT NOT NULL, effect TEXT NOT NULL, seq INTEGER NOT NULL)",
+    "CREATE INDEX covered_by_record ON covered (record_uuid, seq)",
+    "CREATE INDEX covered_by_change ON covered (change_uuid)",
+    "CREATE TABLE change_edits (change_uuid TEXT NOT NULL, seq INTEGER NOT NULL, path TEXT NOT NULL)",
+    """CREATE TABLE touches (
+        commit_id TEXT NOT NULL, change_uuid TEXT, record_uuid TEXT NOT NULL, path TEXT NOT NULL)""",
+    "CREATE INDEX touches_by_change ON touches (change_uuid)",
+    "CREATE INDEX touches_by_record ON touches (record_uuid)",
+)
+DATA_TABLES = ("line_commits", "changes", "covered", "change_edits", "touches")
+
+
+@dataclass(frozen=True)
+class CoveredRow:
+    change_uuid: str
+    record_uuid: str
+    effect: str
+    seq: int
+
+
+@dataclass(frozen=True)
+class TouchRow:
+    commit_id: str
+    change_uuid: str | None
+    record_uuid: str
+    path: str
+
+
+@dataclass(frozen=True)
+class VersionRow:
+    seq: int
+    commit_id: str
+    committed_at: int
+    change_uuid: str
+    effect: str
+
+
+def index_path(common_git_directory: Path) -> Path:
+    return common_git_directory / INDEX_DIRECTORY / INDEX_FILE
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    """Autocommit, so the caller's BEGIN IMMEDIATE makes it the one writer; others wait up to the busy timeout."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_SECONDS, isolation_level=None)
+    conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_SECONDS * 1000}")
+    return conn
+
+
+def stored_format(conn: sqlite3.Connection) -> str | None:
+    """The index's format mark; None for an empty file. Raises sqlite3.DatabaseError when the file is damaged."""
+    if not conn.execute("SELECT count(*) FROM sqlite_master WHERE name = 'meta'").fetchone()[0]:
+        return None
+    row = conn.execute("SELECT value FROM meta WHERE key = 'index_format'").fetchone()
+    return str(row[0]) if row else None
+
+
+def create_tables(conn: sqlite3.Connection) -> None:
+    for statement in TABLES:
+        conn.execute(statement)
+    set_meta(conn, "index_format", INDEX_FORMAT)
+
+
+def clear_rows(conn: sqlite3.Connection) -> None:
+    for table in DATA_TABLES:
+        conn.execute(f"DELETE FROM {table}")
+    conn.execute("DELETE FROM meta WHERE key != 'index_format'")
+
+
+def meta(conn: sqlite3.Connection, key: str) -> str | None:
+    row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return str(row[0]) if row else None
+
+
+def set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
+
+
+def last_seq(conn: sqlite3.Connection) -> int:
+    return int(conn.execute("SELECT coalesce(max(seq), 0) FROM line_commits").fetchone()[0])
+
+
+def insert_line_commit(conn: sqlite3.Connection, seq: int, commit_id: str, committed_at: int) -> None:
+    conn.execute("INSERT INTO line_commits (seq, commit_id, committed_at) VALUES (?, ?, ?)", (seq, commit_id, committed_at))
+
+
+def change_seq(conn: sqlite3.Connection, change_uuid: str) -> int | None:
+    row = conn.execute("SELECT seq FROM changes WHERE change_uuid = ?", (change_uuid,)).fetchone()
+    return int(row[0]) if row else None
+
+
+def insert_change(conn: sqlite3.Connection, change_uuid: str, seq: int, path: str, covered: Iterable[tuple[str, str]]) -> None:
+    conn.execute("INSERT INTO changes (change_uuid, seq, path) VALUES (?, ?, ?)", (change_uuid, seq, path))
+    conn.executemany(
+        "INSERT INTO covered (change_uuid, record_uuid, effect, seq) VALUES (?, ?, ?, ?)",
+        [(change_uuid, record_uuid, effect, seq) for record_uuid, effect in covered],
+    )
+
+
+def insert_change_edit(conn: sqlite3.Connection, change_uuid: str, seq: int, path: str) -> None:
+    conn.execute("INSERT INTO change_edits (change_uuid, seq, path) VALUES (?, ?, ?)", (change_uuid, seq, path))
+
+
+def insert_touches(conn: sqlite3.Connection, rows: Iterable[TouchRow]) -> None:
+    conn.executemany(
+        "INSERT INTO touches (commit_id, change_uuid, record_uuid, path) VALUES (?, ?, ?, ?)",
+        [(row.commit_id, row.change_uuid, row.record_uuid, row.path) for row in rows],
+    )
+
+
+def line_seq(conn: sqlite3.Connection, commit_id: str) -> int | None:
+    row = conn.execute("SELECT seq FROM line_commits WHERE commit_id = ?", (commit_id,)).fetchone()
+    return int(row[0]) if row else None
+
+
+def line_commit_at(conn: sqlite3.Connection, seq: int) -> tuple[str, int] | None:
+    row = conn.execute("SELECT commit_id, committed_at FROM line_commits WHERE seq = ?", (seq,)).fetchone()
+    return (str(row[0]), int(row[1])) if row else None
+
+
+def newest_seq_at_or_before(conn: sqlite3.Connection, timestamp: int) -> int | None:
+    row = conn.execute("SELECT max(seq) FROM line_commits WHERE committed_at <= ?", (timestamp,)).fetchone()
+    return int(row[0]) if row and row[0] is not None else None
+
+
+def altering_count(conn: sqlite3.Connection, record_uuid: str, up_to_seq: int, altering_effect: str) -> int:
+    query = "SELECT count(*) FROM covered WHERE record_uuid = ? AND effect = ? AND seq <= ?"
+    return int(conn.execute(query, (record_uuid, altering_effect, up_to_seq)).fetchone()[0])
+
+
+def altering_after(conn: sqlite3.Connection, record_uuid: str, after_seq: int, altering_effect: str) -> list[CoveredRow]:
+    query = "SELECT change_uuid, record_uuid, effect, seq FROM covered WHERE record_uuid = ? AND effect = ? AND seq > ? ORDER BY seq"
+    return [CoveredRow(str(c), str(r), str(e), int(s)) for c, r, e, s in conn.execute(query, (record_uuid, altering_effect, after_seq))]
+
+
+def record_versions(conn: sqlite3.Connection, record_uuid: str) -> list[VersionRow]:
+    query = """SELECT covered.seq, commit_id, committed_at, change_uuid, effect FROM covered
+        JOIN line_commits ON line_commits.seq = covered.seq WHERE record_uuid = ? ORDER BY covered.seq, change_uuid"""
+    return [VersionRow(int(s), str(c), int(t), str(u), str(e)) for s, c, t, u, e in conn.execute(query, (record_uuid,))]
+
+
+def record_is_known(conn: sqlite3.Connection, record_uuid: str) -> bool:
+    for table in ("covered", "touches"):
+        if conn.execute(f"SELECT 1 FROM {table} WHERE record_uuid = ? LIMIT 1", (record_uuid,)).fetchone():
+            return True
+    return False
+
+
+def all_changes(conn: sqlite3.Connection) -> list[tuple[str, int, str]]:
+    return [(str(c), int(s), str(p)) for c, s, p in conn.execute("SELECT change_uuid, seq, path FROM changes ORDER BY seq, change_uuid")]
+
+
+def covered_by_change(conn: sqlite3.Connection, change_uuid: str) -> list[CoveredRow]:
+    query = "SELECT change_uuid, record_uuid, effect, seq FROM covered WHERE change_uuid = ? ORDER BY record_uuid"
+    return [CoveredRow(str(c), str(r), str(e), int(s)) for c, r, e, s in conn.execute(query, (change_uuid,))]
+
+
+def all_touches(conn: sqlite3.Connection) -> list[TouchRow]:
+    query = "SELECT commit_id, change_uuid, record_uuid, path FROM touches ORDER BY rowid"
+    return [TouchRow(str(c), None if u is None else str(u), str(r), str(p)) for c, u, r, p in conn.execute(query)]
+
+
+def all_change_edits(conn: sqlite3.Connection) -> list[tuple[str, int, str]]:
+    return [(str(c), int(s), str(p)) for c, s, p in conn.execute("SELECT change_uuid, seq, path FROM change_edits ORDER BY seq")]

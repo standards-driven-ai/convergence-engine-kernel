@@ -1,0 +1,39 @@
+# ${engine_slug}_convergence-engine
+
+The ${engine_name} convergence engine. ${engine_purpose}
+
+> Decisions are ratified, not standards: each standard is governed by the Decisions that back it, and this engine works under standards whose Decisions are ratified.
+
+## What this is
+
+A convergence engine: standards, guardrails, records and tools that direct AI agents so that independent sessions given the same request reach the same result. This one covers a single discipline, stated above. It is built on the [convergence engine kernel](${kernel_web_url}), pinned at one commit in `pyproject.toml`, and works on its own: a steward is optional.
+
+## Documentation index
+
+| Need | Go to |
+| --- | --- |
+| The engine's identity: slug, name, UUID, purpose, result kinds | `engine.yaml` |
+| How agent sessions work here | `CLAUDE.md` |
+| Standards: how this discipline is practised | `guidelines/registry.md` |
+| Why those standards are shaped as they are | `decisions/registry.md` |
+| This engine's vocabularies | `registries/registry.md` |
+| Open ideas, improvements, gaps and debt | `backlog/README.md` |
+| Record shapes (copied from the kernel) | `templates/records/` |
+| What every record's header holds, and why | The kernel's [`artifact-types/registry.md`](${kernel_web_url}/blob/${kernel_rev}/artifact-types/registry.md) at the pinned commit |
+| The terms every engine shares | The kernel's [`registries/terms.md`](${kernel_web_url}/blob/${kernel_rev}/registries/terms.md) |
+| What lint checks | `.engine-lint.yaml`; run `task lint` |
+| Every task | `task --list` |
+
+## Getting started
+
+1. Install git, [uv](https://docs.astral.sh/uv/) and [Task](https://taskfile.dev/).
+2. Run `task install`. It installs the kernel's tools at the pinned commit and a pre-commit hook that runs lint. What each agent harness needs installs itself: the repository commits the hooks that start it (kernel: `guideline:stop-guard` § Installing).
+3. Open an agent session in the repository; it starts from `CLAUDE.md`.
+
+## Contribution
+
+Contribution guidelines are in progress; the organization's guide is [`CONTRIBUTING.md`](https://github.com/standards-driven-ai/.github/blob/main/CONTRIBUTING.md). Contributions are licensed under this repository's licence, as GitHub's Terms of Service provide (inbound=outbound); no Developer Certificate of Origin sign-off is required. Issues are welcome.
+
+## License
+
+Apache License 2.0: `LICENSE`, declared for every file in `REUSE.toml` (kernel: `decision:2026-11-29-every-repository-is-licensed-apache-2-0-declared-once-in-reuse-toml`).

@@ -1,0 +1,9 @@
+bundle_manifest_version: 1
+bundle_uuid: 22222222-2222-4222-8222-222222222222
+bundle_slug: python-web
+bundle_name: "Python web"
+bundle_purpose: "Standards for a Python web service."
+standing: active
+sources:
+  - {source_slug: standards, url: "https://example.com/standards.git"}
+modules: []

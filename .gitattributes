@@ -1,0 +1,4 @@
+# Tables that only gain rows merge by git's union driver, so two pull requests that each add a row never conflict.
+# engine-lint checks each one after the merge (TABLE_ORDER); `engine-record sort-tables` repairs the order.
+# A table whose rows are edited or deleted never gets this line: union would keep both edits, or bring a deleted row back.
+decisions/registry.md merge=union

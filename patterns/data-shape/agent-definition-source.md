@@ -1,0 +1,48 @@
+---
+pattern_uuid: d9bb34fd-2dbb-40c7-b2c5-23b3ea669408
+pattern_slug: agent-definition-source
+title: "An Agent or Skill Definition Source"
+record_schema_version: 1
+scope: repository
+standing: active
+pattern_type: data-shape
+related_paths: [src/convergence_engine_kernel/harness/definitions.py]
+---
+
+# An Agent or Skill Definition Source
+
+## Applies To
+
+The one harness-neutral source of an agent or a skill a repository needs, which `engine-harness install` renders into each harness's own files. Written by hand for an engine's own agents, or by `engine-review write-reviewers` for the battery's reviewers. How it is rendered per harness: `guideline:harness-support` § Agent and Skill Definitions. Why: `decision:2026-12-05-agents-and-skills-are-defined-once-and-rendered-per-harness`.
+
+## Shape
+
+A Markdown file: plain data in YAML front matter, the instructions in the body.
+
+| Source | Fields |
+| --- | --- |
+| `.agent-definitions/agents/{name}.md` | `name` (the file's name; lowercase words joined by hyphens), `description`, and optionally `model` (the kernel's model ID) or `model_grade` (with `discipline` and `lead_chooses_model`), `harness_models` (`guideline:model-pinning` § Agent Definitions), `tools` (some of `read`, `glob`, `grep`, `shell`, `edit`, `web-fetch`, `web-search`; left out, the harness's default set) and `shell_commands` (the only shell commands it may run, `*` ending a prefix; needs `shell` in `tools`) |
+| `.agent-definitions/skills/{name}.md` | `name`, `description` |
+
+Any other field is refused, so nothing is lost by a typing slip.
+
+## Example
+
+`.agent-definitions/agents/schema-checker.md`:
+
+```markdown
+---
+name: schema-checker
+description: Checks that each changed item schema follows the engine's item-schema pattern.
+model_grade: standard
+discipline: software-design
+tools: [read, grep, shell]
+shell_commands: ["task context -- *"]
+---
+
+Read the review context first, then each changed schema file, and report in the shape `pattern:review-findings` states.
+```
+
+## Conformance Question
+
+> Does this file's front matter hold `name` (equal to the file's name), `description`, and otherwise only the optional fields this pattern lists, with `shell_commands` only where `tools` includes `shell`, and the agent's instructions in the body? Answer yes or no.

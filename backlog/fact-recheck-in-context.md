@@ -1,0 +1,30 @@
+---
+backlog_item_uuid: ae939c9a-79db-4bda-b0b5-c20fe3c17b43
+backlog_item_slug: fact-recheck-in-context
+title: "The context tool shows a fact that is due for its recheck"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-08
+discovered_by: "Adding the fact kind to the kernel"
+trigger: "When the first fact is written in any repository"
+concerns: [sourcing]
+related_records:
+  - {record_kind: decision, record_uuid: 5e81eaa2-4426-47e3-ad72-618b3b76317f, record_title: "A fact is concluded from sources, kept apart from them, and rechecked"}
+---
+
+# The context tool shows a fact that is due for its recheck
+
+## What
+
+When `engine-context-retrieval` gives a fact whose `recheck_on` has passed, it says so beside the fact, with its `recheck_when` where one is given, so the session rechecks the fact before relying on it. The day is the reader's today, computed at read time and never stored.
+
+## Why It Matters
+
+A fact's recheck point is only useful if someone sees it pass. Lint cannot report it, since no lint result depends on today's date, so the reader that gives the fact to a session is where staleness becomes visible.
+
+## Context to Resume
+
+- The kind and why staleness is computed: `decision:2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them`.
+- The fields: `artifact-types/registry.md` § Fact.

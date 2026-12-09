@@ -1,0 +1,10 @@
+run_log_uuid: 00000000-0000-7000-8000-000000000001
+checks: {kept: "a checks key outside phases stays"}
+cost:
+  domain: kernel
+  phases:
+    first_pass: {fresh_tokens: 1000, cache_read_tokens: 20000, requests: 30}
+    guardrails: {fresh_tokens: 950, cache_read_tokens: 19000, requests: 60}
+    rework: {fresh_tokens: 100, cache_read_tokens: 2000, requests: 5}
+  other:
+    checks: 3

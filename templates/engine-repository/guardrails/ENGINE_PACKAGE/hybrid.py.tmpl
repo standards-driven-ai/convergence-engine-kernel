@@ -1,0 +1,14 @@
+"""${engine_name}'s own hybrid guardrails, which the kernel's `engine-review run-hybrid` runs beside its own.
+
+`engine_guardrails` in `.engine-review.yaml` names `hybrid_guardrails` below. Each implements the kernel's
+`HybridGuardrail` (`convergence_engine_kernel.review.hybrid.guardrails`): a `slug`, the guardrail it carries out; `plan`,
+which finds every item in the change, settles what code can and asks one narrow closed question per remaining item; and
+`conclude`, which turns the answers into findings. How to write one: the kernel's guideline:engine-guardrails.
+"""
+
+from convergence_engine_kernel.review.hybrid.guardrails import HybridGuardrail
+
+
+def hybrid_guardrails() -> dict[str, HybridGuardrail]:
+    """This engine's hybrid guardrails, by slug. None yet."""
+    return {}

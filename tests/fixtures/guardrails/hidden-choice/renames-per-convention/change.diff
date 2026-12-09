@@ -1,0 +1,21 @@
+diff --git a/src/review/cli.py b/src/review/cli.py
+index d675911..d86af2b 100644
+--- a/src/review/cli.py
++++ b/src/review/cli.py
+@@ -1,6 +1,6 @@
+-from review.config import get_cfg
++from review.config import read_review_config
+ 
+ 
+ def main(root):
+-    config = get_cfg(root)
++    config = read_review_config(root)
+     return config.base
+diff --git a/src/review/config.py b/src/review/config.py
+index df663f4..c0fc7ea 100644
+--- a/src/review/config.py
++++ b/src/review/config.py
+@@ -1,2 +1,2 @@
+-def get_cfg(root):
++def read_review_config(root):
+     return load(root / ".engine-review.yaml")

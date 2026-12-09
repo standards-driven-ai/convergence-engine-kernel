@@ -1,0 +1,33 @@
+---
+backlog_item_uuid: 9f7b72c0-869d-47f1-912c-48423741e0d4
+backlog_item_slug: maintenance-branches-in-many-module-repositories
+title: "The maintenance-branch procedure and its check for repositories of many standard modules"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-08
+discovered_by: "The versioning consideration's implementation plan"
+trigger: "The first 1.0.0 release that has a successor"
+concerns: [change-control]
+related_records:
+  - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
+---
+
+# The maintenance-branch procedure and its check for repositories of many standard modules
+
+## What
+
+The procedure for a maintenance branch of a repository holding many standard modules, and its check that a patch release touches only its standard module.
+
+## Why It Matters
+
+A maintenance branch made from one standard module's tag carries every other standard module at that old state, so a patch could silently change another standard module's release.
+
+## Context to Resume
+
+`guideline:versioning` § Old Release Lines. Not tested: the branch is named for the standard module and major, and a check confirms a patch release touches only that standard module's directory.
+
+## Intended Shape
+
+A documented procedure (make the branch from the tag, pick the fix back, tag the patch) and a lint or release check over the patch's range that refuses paths outside the standard module.

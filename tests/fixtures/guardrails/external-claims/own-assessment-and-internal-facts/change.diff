@@ -1,0 +1,8 @@
+diff --git a/guidelines/review-battery.md b/guidelines/review-battery.md
+index 1111111..2222222 100644
+--- a/guidelines/review-battery.md
++++ b/guidelines/review-battery.md
+@@ -28,2 +28,3 @@
+ ## When the Battery Runs
+ 
++Running the battery once per pull request is the better trade, since its reviewers cost far more than lint, which already runs on every commit.

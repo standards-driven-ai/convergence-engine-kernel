@@ -1,0 +1,34 @@
+---
+backlog_item_uuid: 4c39644f-0e75-448e-8b10-997b01966700
+backlog_item_slug: trade-off-criteria-template
+title: "A trade-off criteria template: Fixed Guarantees, Firm Qualities, Flexible Refinements"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-11-25
+discovered_by: "The kernel's early planning"
+trigger: "The first template or guideline that ranks trade-offs"
+concerns: [standards-packages, documentation]
+related_records:
+  - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
+---
+
+# A trade-off criteria template: Fixed Guarantees, Firm Qualities, Flexible Refinements
+
+## What
+
+A template in the kernel for the criteria a standard or guideline weighs, in the three tiers `decision:2026-11-25-trade-off-criteria-fall-in-three-tiers` rules: Fixed Guarantees, Firm Qualities and Flexible Refinements.
+
+## Why It Matters
+
+When two criteria pull against each other, a session needs to know which yields; until the template exists, each standard states its tiers its own way.
+
+## Context to Resume
+
+- The tiers and their rules: `registry:trade-off-tiers`; the reasons for their names: `decision:2026-11-25-trade-off-criteria-fall-in-three-tiers`.
+- Its home within `templates/` is open: `templates/records/` holds record templates only.
+
+## Intended Shape
+
+A template that a standard or guideline fills with its own criteria under the three tiers, each Firm Quality in priority order, with a place to cite the Decision behind any deviation from a quality and the log of deviations from a refinement.

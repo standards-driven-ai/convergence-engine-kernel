@@ -1,0 +1,6 @@
+manifest_version: 1
+module_uuid: 11111111-1111-4111-8111-111111111111
+module_slug: use-case
+module_name: "Use case"
+module_purpose: "Defines the use-case result."
+standing: active

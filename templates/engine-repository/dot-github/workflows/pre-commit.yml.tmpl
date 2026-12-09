@@ -1,0 +1,35 @@
+name: pre-commit
+
+# Every check the pre-commit hook runs (`task pre-commit`), on every pull request. Written by engine-scaffold from
+# the kernel's own workflow at the pinned commit.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      # Each action is pinned to the commit of a release at least 14 days old when pinned. Tags, commits and
+      # publication dates read 2026-11-27 from GitHub's API (repos/{owner}/{repo}/releases and /commits/{tag}).
+      # actions/checkout v7.0.1, published 2026-07-20: https://github.com/actions/checkout/releases/tag/v7.0.1
+      # On a pull request this checks out the merge of the request with its base, so lint checks the merged result:
+      # a file in an older shape or a union-merged table out of order is caught before it reaches the default branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # astral-sh/setup-uv v10.3.3, published 2026-10-28: https://github.com/astral-sh/setup-uv/releases/tag/v10.3.3
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: "0.13.7"  # published 2026-11-03: https://github.com/astral-sh/uv/releases/tag/0.13.7
+          enable-cache: false  # uv's cache stays inside the repository (Taskfile.yml)
+      # go-task/setup-task v2.2.0, published 2026-08-09: https://github.com/go-task/setup-task/releases/tag/v2.2.0
+      - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e
+        with:
+          version: "3.54.0"  # published 2026-10-01: https://github.com/go-task/task/releases/tag/v3.54.0
+      - name: Install, frozen
+        run: task install
+      - name: Lint, type checks and reviewer files
+        run: task pre-commit

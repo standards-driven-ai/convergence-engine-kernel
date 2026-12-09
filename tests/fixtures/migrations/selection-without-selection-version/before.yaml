@@ -1,0 +1,4 @@
+selection_version: 1
+sources:
+  - {source_slug: standards, url: "https://example.com/standards.git"}
+modules: []

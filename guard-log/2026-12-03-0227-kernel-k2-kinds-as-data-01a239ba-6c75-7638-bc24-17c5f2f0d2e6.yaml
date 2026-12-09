@@ -1,0 +1,46 @@
+# A review-battery run (docs/review-battery.md § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a239ba-6c75-7638-bc24-17c5f2f0d2e6
+ran_at: 2026-12-03T02:27:00Z
+branch: kernel/k2-kinds-as-data
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: violation, note: "root CLAUDE.md restated the record header rules; now a pointer"}
+  - {by: intake-completeness, class: violation, note: "K3 and K4 deferrals had no backlog item; two added"}
+  - {by: ruling-conformance, class: violation, note: "slug form of the removed person term in two Decisions"}
+  - {by: standards-conformance, class: violation, note: "a run's steps and a procedure's steps had two shapes; run field is recorded_steps"}
+  - {by: decision-retrospective, class: escalation, note: "renames reached captured evidence in docs/plans; restored"}
+  - {by: standards-conformance, class: escalation, note: "YAML kinds undeclared; procedure, procedure_run and run_log declared"}
+  - {by: reference-integrity, class: escalation, note: "field lists duplicated record-kinds.yaml; registry page and template point to it"}
+  - {by: decision-retrospective, class: violation, note: "event header rule unrecorded; added to the procedure Decision, which revises the header Decision"}
+  - {by: decision-retrospective, class: violation, note: "cross-repository citation form treated as settled; kept open"}
+  - {by: privacy-and-forbidden-names, class: violation, note: "engine names in a backlog item, a test comment and the scaffold Decision"}
+  - {by: ratification-backing, class: violation, note: "agreements cited a review that does not hold them; now the session where stated"}
+  - {by: ruling-conformance, class: violation, note: "a paper's own proposed tool name was restored as evidence; renamed again"}
+  - {by: standards-conformance, class: violation, note: "field_names duplicated RecordKind properties; removed"}
+  - {by: explain-back, class: violation, note: "event header wording read as UUID-only; clarified"}
+  - {by: reference-semantics, class: violation, note: "K3/K4 items claimed pull request 9 lists the migration's steps; reworded with read date"}
+cost:
+  agent_runs: 24
+  approximate_tokens: 26003376
+  fresh_tokens: 2105892
+  cache_read_tokens: 23897484
+  agent_requests: 305
+  wall_seconds: 18574

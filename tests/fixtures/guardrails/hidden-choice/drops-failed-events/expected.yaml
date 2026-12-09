@@ -1,0 +1,2 @@
+expects_finding: true
+note: "Dropping an event after five attempts (rather than dead-lettering it or failing loudly) and the limit of five are policy choices nobody settled or recorded."

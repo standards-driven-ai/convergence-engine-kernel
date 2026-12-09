@@ -1,0 +1,32 @@
+---
+backlog_item_uuid: 4a3d914f-2ba6-42f7-815a-f3851df89d17
+backlog_item_slug: agent-credentials-and-signing
+title: "Agent access to credentials, and signing across trust boundaries"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-11-24
+discovered_by: "Planning, 2026-11-24"
+trigger: "Soon after open-sourcing, or earlier; not gated on another trigger"
+concerns: [privacy, change-control]
+related_records:
+  - {record_kind: backlog_item, record_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c, record_title: "Release identity: a signed official list of engines and standards packages"}
+---
+
+# Agent access to credentials, and signing across trust boundaries
+
+## What
+
+- Signing across trust boundaries: requests that go over a network, or between different people on one machine, are signed. On one machine for one person, signing is optional. Adopt an existing, proven mechanism rather than inventing one; consider per-session keys held in memory, with the steward tracking the public key, if cheap; settle how long keys live and whether a handshake is needed.
+- Agents keep SSH access for git pushes for now. Plan how agents' access to SSH sockets and other credentials they should not reach is managed, configurable for others, and how agents sign safely later.
+- Per-engine operating-system users are a deep backlog idea; untrusted people on one computer are out of scope now.
+
+## Why It Matters
+
+A member may need this the day the engines are public. A key an agent can reach is a key a rogue or misdirected agent can use.
+
+## Context to Resume
+
+- Signing is a requirement when requests go over a network; on the same machine signing is acceptable but less necessary. The item does not wait for a trigger, since someone could face this situation as soon as the code is open-sourced.
+- Signed releases and lists: `backlog:release-identity`.

@@ -1,0 +1,34 @@
+---
+backlog_item_uuid: 6a52ec55-af6e-4420-9906-cbce0d08665f
+backlog_item_slug: record-references-by-slug
+title: "Whether a record is referenced by UUID and slug as well as title, for every kind at once"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [idea]
+discovered_on: 2026-12-08
+discovered_by: "The third standards-organization consideration, on referencing principles"
+trigger: "on-request"
+concerns: [vocabulary]
+related_records:
+  - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
+---
+
+# Whether a record is referenced by UUID and slug as well as title, for every kind at once
+
+## What
+
+Decide, for every kind at once, whether a reference object names a record by UUID and slug, as a standard module is named, rather than by UUID and title as today.
+
+## Why It Matters
+
+A slug reads better and changes less than a title, but changing it for principles alone would split one convention in two.
+
+## Context to Resume
+
+- `decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them` § Decision, point 8.
+- A standard module is named by UUID and slug; a record by kind, UUID and title (`artifact-types/registry.md` § The Record Header, 6).
+
+## Intended Shape
+
+A ruling, then a change to the reference object and every record at once.

@@ -1,0 +1,16 @@
+"""The rule-based checks the use-case definition states (definition.md § Checks, § Rule-based)."""
+
+from enum import StrEnum
+
+
+class CheckCode(StrEnum):
+    PARTS = "USE_CASE_PARTS"
+    IDENTIFIERS = "USE_CASE_IDENTIFIERS"
+    FLOW_LINKS = "USE_CASE_FLOW_LINKS"
+    CRITERION_FORM = "USE_CASE_CRITERION_FORM"
+    FLOW_COVERAGE = "USE_CASE_FLOW_COVERAGE"
+    SOURCES = "USE_CASE_SOURCES"
+    CONSTRAINTS = "USE_CASE_CONSTRAINTS"
+    DEFERRALS = "USE_CASE_DEFERRALS"
+    OPEN_QUESTIONS = "USE_CASE_OPEN_QUESTIONS"
+    VERSIONS = "USE_CASE_VERSIONS"

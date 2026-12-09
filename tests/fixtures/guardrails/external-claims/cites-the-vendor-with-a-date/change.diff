@@ -1,0 +1,8 @@
+diff --git a/README.md b/README.md
+index 1111111..2222222 100644
+--- a/README.md
++++ b/README.md
+@@ -4,2 +4,3 @@
+ ## Costs
+ 
++The closed-question service charges 0.40 US dollars per million input tokens for its smallest model ([Pricing](https://example.com/pricing), the service's own page, read 2026-12-08).

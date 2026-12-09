@@ -1,0 +1,5 @@
+# Stop guard fixtures
+
+- `claude-code-stop-input.json`: the Stop hook input example in Claude Code's hooks reference, verbatim (code.claude.com/docs/en/hooks § Stop input, read 2026-12-02).
+- `claude-code-subagent-start-input.json`, `claude-code-subagent-stop-input.json`: the SubagentStart and SubagentStop input examples in the same reference, verbatim (§ SubagentStart input, § SubagentStop input, read 2026-12-05).
+- `opencode-plugin-harness.mjs`: runs the OpenCode plugin template against a stand-in for OpenCode's plugin context. The `experimental.idle` hook's event (`{sessionID, background}`) and `ctx.session.synthetic`'s input are shaped as OpenCode v2.4.4's plugin package declares them (`packages/plugin/src/promise/session.ts`, read 2026-12-03); the same event was seen live from OpenCode v2.4.4 on 2026-12-03 (`docs/harness-support.md` note 2). Each step can also make a session a subagent (a child session, which `ctx.session.get` reports with its `parentID`, as `packages/schema/src/session.ts` declares it) or compact a session in place, as `packages/core/src/session/compaction.ts` does (read 2026-12-05).

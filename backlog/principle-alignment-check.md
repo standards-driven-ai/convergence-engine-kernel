@@ -1,0 +1,35 @@
+---
+backlog_item_uuid: 7e271003-4b09-454a-b754-b44f5a66676b
+backlog_item_slug: principle-alignment-check
+title: "The alignment check: principles in tension, settled by the product's posture"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-08
+discovered_by: "The third standards-organization consideration, on principles in tension"
+trigger: "The first real tension declared with a posture"
+concerns: [standards-packages]
+related_records:
+  - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
+---
+
+# The alignment check: principles in tension, settled by the product's posture
+
+## What
+
+The check that, for one lock and the posture of the product it serves, every tension whose two principles are both named by locked standard modules has exactly one side leading, warning otherwise, and warning on a tension with no posture until a Decision in the selecting repository settles it. It reads the posture from its one home, the product's posture record (`products/{product_slug}/posture.yaml` in the workspace holding the product's records), whose values come from the postures registry of the engine that defines them; nothing on the selection or the lock records it again.
+
+## Why It Matters
+
+Conflicting principles selected for one project are a warning sign unless the product's posture separates them cleanly. The check is specified and cannot run yet: no tension has yet been declared with a posture.
+
+## Context to Resume
+
+- `decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them` § Decision, points 5 to 7.
+- The cheap sources of declarations are built: `principles_set_aside` and the `TENSION_UNDECLARED` notice.
+- The check's correctness on fully declared tensions is true by construction; it has not met real tensions or postures.
+
+## Intended Shape
+
+A reader of the product's posture record, a structured "which leads" on the tension kind, and the check in `engine-module lock` and lint.

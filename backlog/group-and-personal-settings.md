@@ -1,0 +1,40 @@
+---
+backlog_item_uuid: a276030a-ba46-4fb9-a6a8-0d6fdb1c3420
+backlog_item_slug: group-and-personal-settings
+title: "Classify every setting as group or personal, and let a member override only personal ones"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-08
+discovered_by: "Planning, 2026-12-08"
+trigger: "Before a second member joins a group, or once the measurement and citation conflicts below are ruled"
+concerns: [repository-structure, session-conduct]
+related_records:
+  - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
+  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
+---
+
+# Classify every setting as group or personal, and let a member override only personal ones
+
+## What
+
+The group holds every setting. Settings about how the workspace works, how information is recorded and organized, or anything affecting more than one member are **group** settings only: a member cannot set them. **Personal** settings, about how agents engage with one member (presentation format, how the member ratifies), take the group's value as a default, and a member's own value always wins. Today `group-configuration.yaml` lets a member override any setting (`decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`), and `registry:configuration-keys` records no class.
+
+## Why It Matters
+
+Until it is built, one member can change for everyone how records are written (for example, how members are cited), and nothing tells a member which settings are theirs to choose.
+
+## Context to Resume
+
+- Not built in the launch round because two settings conflict with ratified rulings and need the maintainer's call first:
+  - The `advanced.measurement.*` switches are per member by `decision:2026-11-26-measurement-is-an-advanced-opt-in` ("switched per member"), yet a measure records information, which the rule makes a group setting.
+  - `other.decision_citation` is a member's own choice by the configuration Decision, yet it decides how records cite people, which affects every reader.
+- Proposed classes: `set_at_initialization.ratification` personal; `set_at_initialization.posture`, `other.decision_citation`, `advanced.grade_fallback_order` and `advanced.measurement.battery_costs` group; the other measurement switches as ruled above.
+- Engines describe their options in their own registries in the same table, so a new column must be read as optional there, defaulting to group (fail closed).
+
+## Intended Shape
+
+- A `Class` column (`group` or `personal`) in every `group-configuration.yaml` table of `registry:configuration-keys`, read by `group_configuration/options.py`.
+- `engine-config` and lint refuse a member's value for a group setting (`GROUP_CONFIGURATION`), and resolve a member's value only for a personal one; the guideline's resolution order and the configuration Decision say so, edited in place while unmerged.
+- Tests for both classes, at the root, per member and in a subdirectory.

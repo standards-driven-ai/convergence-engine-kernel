@@ -1,0 +1,73 @@
+---
+decision_uuid: $decision_uuid
+decision_slug: $decision_slug
+title: $title_yaml
+record_schema_version: 1
+scope: repository
+decided_on: $decided_on
+concerns: $concerns_yaml
+# Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
+# decision_form: directive   only when no alternative was weighed: Options Considered then holds just the line `No alternative was weighed: this Decision records a directive.` Left out, the Decision is weighed and names at least two options (registry:decision-forms)
+# ratified: {member_uuid: <the member's member_uuid>, capability: ratify-decision, ratified_on: YYYY-MM-DD, source: "<the host review's address>"}   when a member signs, with the capability record-kinds.yaml names (signed_by); without it, a draft
+# ratified: {…, ratified_on: YYYY-MM-DD, stated_at: YYYY-MM-DDTHH:MM:SSZ}   when the member approved by stating it to an agent: no source, no words of the approval, and never a session
+# Each relationship is written on a later Decision only, as reference objects copied from the earlier record (decided no later than this one):
+# supersedes: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   replaces it entirely
+# revises: [{record_kind: decision, record_uuid: <…>, record_title: "<…>", section: Decision}]   changes one part (section or part)
+# extends: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   adds to it without changing it
+# retires: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   ends it with nothing in its place
+# carries_forward: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   keeps a reviser or extender of a superseded record in force
+# resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this Decision resolves, upheld or dismissed, with why in its Rationale
+# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# related_paths: [docs/some-file.md]   repository paths
+---
+
+# $title
+
+## Challenge Statement
+
+{Why a decision is needed: who or what is affected, what the problem is, how often it arises, and what it costs to leave unresolved. Facts with citations; unknowns marked.}
+
+## Decision
+
+{The ruling, stated declaratively. A rule a session needs for usual work is stated in full in the guideline or registry it governs, and summarized here with a citation of it; this record keeps why.}
+
+## Rationale
+
+{The overall perspective that decided the ruling, then what connects, compares and contrasts the reasons listed under each option, so the detail below reads as one argument: why the chosen option wins against the challenge and against each alternative, and what it assumes. The reasoning of the members who made the ruling is written here and in the options as clear prose of the record's own, corrected where a statement was transcribed in error; never quoted, attributed or credited inline (Authors and Contributors names them).}
+
+**When to revisit:** {The evidence or conditions that would justify reopening it.}
+
+## Options Considered
+
+### {Option name} (chosen)
+
+{What the option is.}
+
+**Advantages**
+
+- {Every reason that favours this option, one per line, each stated fully enough to be weighed later without the conversation it came from: what it gains, for whom, and at what scale.}
+
+**Disadvantages**
+
+- {Every reason against it, stated as fully: what it costs or risks, and when that would matter.}
+
+### {Another option}
+
+{What the option is.}
+
+**Advantages**
+
+- {advantage}
+
+**Disadvantages**
+
+- {disadvantage}
+
+## Consequences
+
+{What changes, what it costs, what it makes possible or harder later.}
+
+## Authors and Contributors
+
+- **Authors:** {each member who made the ruling, by `member_uuid` in backticks}
+- **Contributors:** {each member who supplied options or reasons weighed in it, by `member_uuid`; leave the line out when there are none}

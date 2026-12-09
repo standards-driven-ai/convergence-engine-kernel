@@ -1,0 +1,259 @@
+"""engine-context-retrieval: what a piece of work needs, from one call.
+
+Ask by task: `governs`, `cited-by`, `reach`, `trace` and `gather` answer questions about a record and say how complete
+they are. `topic` and `find` are for questions with no subject record. Every command first brings the repository's
+index up to date from its files, so its answers match them.
+"""
+
+import argparse
+import datetime
+import re
+import sqlite3
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+from convergence_engine_kernel.context_retrieval import call_log, recipes, relations, render, store
+from convergence_engine_kernel.context_retrieval.answers import Answer
+from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY, index_directory
+from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index
+from convergence_engine_kernel.context_retrieval.stems import query_words
+from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.lint.changes import changed_paths
+
+LONG_OUTPUT_LINES = 100
+WHOLE_FILE_LIMIT = 12_000
+PREVIEW_LINES = 40
+EXIT_NOT_FOUND = 1
+EXIT_ERROR = 2
+
+
+def repository_root(start: Path) -> Path:
+    completed = subprocess.run(["git", "-C", str(start), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+    return Path(completed.stdout.strip()) if completed.returncode == 0 else start
+
+
+def _reader(index: OpenIndex) -> relations.Reader:
+    return relations.Reader(index.conn, index.catalog, index.declared_by_module)
+
+
+def _deliver(root: Path, command: str, subject: str, text: str, paths: list[str], to_file_when_long: bool) -> None:
+    """Print the answer; a long topic set goes to a file, with its head and the file's path printed."""
+    call_log.append_call(root, command, subject, paths, len(text))
+    lines = text.splitlines()
+    if not to_file_when_long or len(lines) <= LONG_OUTPUT_LINES:
+        print(text, end="")
+        return
+    name = re.sub(r"[^a-z0-9]+", "-", subject.lower()).strip("-")[:60] or "answer"
+    path = index_directory(root) / ANSWERS_DIRECTORY / f"{command}-{name}.md"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    coverage = lines[next((i for i, line in enumerate(lines) if line.startswith("Coverage")), len(lines)) :]
+    print(
+        "\n".join(
+            [
+                *lines[:PREVIEW_LINES],
+                "",
+                f"... {len(lines)} lines in all; the whole set is in {path}. Read it before concluding anything is missing.",
+                "",
+                *coverage,
+            ]
+        )
+    )
+
+
+def _answer_command(index: OpenIndex, args: argparse.Namespace, build: Callable[[relations.Reader, store.Document], Answer]) -> int:
+    reader = _reader(index)
+    found = relations.resolve_subject(reader, args.subject)
+    if not found and args.command == "cited-by" and ":" in args.subject:
+        answer = relations.cited_by_id(reader, args.subject.strip("`"))
+        _deliver(index.root, args.command, args.subject, render.render_answer(reader, answer), answer.paths, False)
+        return 0 if answer.members else EXIT_NOT_FOUND
+    if not found:
+        print(f"no record, UUID or path matches `{args.subject}`; try: engine-context-retrieval find {args.subject}", file=sys.stderr)
+        return EXIT_NOT_FOUND
+    for document in found:
+        answer = build(reader, document)
+        _deliver(index.root, args.command, args.subject, render.render_answer(reader, answer), [document.path, *answer.paths], False)
+    return 0
+
+
+def run_governs(index: OpenIndex, args: argparse.Namespace) -> int:
+    return _answer_command(index, args, relations.governs)
+
+
+def run_cited_by(index: OpenIndex, args: argparse.Namespace) -> int:
+    return _answer_command(index, args, relations.cited_by)
+
+
+def run_reach(index: OpenIndex, args: argparse.Namespace) -> int:
+    return _answer_command(index, args, relations.reach)
+
+
+def run_trace(index: OpenIndex, args: argparse.Namespace) -> int:
+    return _answer_command(
+        index, args, lambda reader, document: relations.trace(reader, document, args.depth, tuple(args.within), args.through_indexes)
+    )
+
+
+def run_topic(index: OpenIndex, args: argparse.Namespace) -> int:
+    reader = _reader(index)
+    found = relations.topic(reader, args.query, args.depth, args.seeds, args.deeper_siblings)
+    _deliver(index.root, "topic", args.query, render.render_answer(reader, found.answer), found.answer.paths, True)
+    return 0 if found.answer.members else EXIT_NOT_FOUND
+
+
+def run_find(index: OpenIndex, args: argparse.Namespace) -> int:
+    reader = _reader(index)
+    found = relations.find(reader, args.query)
+    words = query_words(args.query)
+    text = render.render_find(reader, index.root, args.query, words, found, args.page)
+    shown = found[(args.page - 1) * render.FIND_PAGE : args.page * render.FIND_PAGE]
+    _deliver(index.root, "find", args.query, text, [document.path for document, _ in shown], False)
+    return 0 if found else EXIT_NOT_FOUND
+
+
+def run_show(index: OpenIndex, args: argparse.Namespace) -> int:
+    reader = _reader(index)
+    found = relations.resolve_subject(reader, args.subject)
+    if not found:
+        print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
+        return EXIT_NOT_FOUND
+    for document in found:
+        _deliver(index.root, "show", args.subject, render.render_show(reader, document), [document.path], False)
+    return 0
+
+
+def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
+    reader = _reader(index)
+    found = relations.resolve_subject(reader, args.subject)
+    if not found:
+        print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
+        return EXIT_NOT_FOUND
+    text, ok = render.render_read(index.root, reader, found[0], args.section, WHOLE_FILE_LIMIT)
+    _deliver(index.root, "read", args.subject, text, [found[0].path], False)
+    return 0 if ok else EXIT_NOT_FOUND
+
+
+def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
+    reader = _reader(index)
+    recipe = recipes.find_recipe(recipes.load_recipes(index.root), args.recipe)
+    found = relations.resolve_subject(reader, args.subject)
+    if not found:
+        print(f"recipe {recipe.name} expects {recipe.subject}; nothing matches `{args.subject}`", file=sys.stderr)
+        return EXIT_NOT_FOUND
+    subject = found[0]
+    entries = recipes.materialize(index.root, reader, recipes.select(reader, recipe, subject))
+    text = recipes.render_bundle(reader, recipe, subject, entries, relations.subject_coverage(reader, subject))
+    _deliver(index.root, "gather", f"{recipe.name} {args.subject}", text, [entry.member.path for entry in entries], False)
+    return 0
+
+
+def run_recipes(index: OpenIndex, args: argparse.Namespace) -> int:
+    for recipe in recipes.load_recipes(index.root).values():
+        print(f"{recipe.name}\t<{recipe.subject}>\t{recipe.description}")
+    return 0
+
+
+def run_sql(index: OpenIndex, args: argparse.Namespace) -> int:
+    names, rows = store.fetch(index.conn, args.query)
+    print("\t".join(names))
+    for row in rows:
+        print("\t".join("" if value is None else str(value) for value in row))
+    return 0
+
+
+def run_misses(index: OpenIndex, args: argparse.Namespace) -> int:
+    """What a change touched that no call gave, since a time: the miss log beside the run log."""
+    since = datetime.datetime.fromisoformat(args.since)
+    since = since if since.tzinfo else since.replace(tzinfo=datetime.UTC)
+    calls = call_log.calls_since(index.root, since)
+    changed = changed_paths(index.root, args.base)
+    if changed is None:
+        print(f"`{args.base}` does not resolve to a commit", file=sys.stderr)
+        return EXIT_ERROR
+    missed = call_log.misses(changed, calls)
+    print(f"Calls since {since.isoformat()}: {len(calls)}; characters returned: {sum(c.characters for c in calls)}.")
+    print(f"Files changed since {args.base}: {len(changed)}; given by no call: {len(missed)}.")
+    print("\n".join(f"- {path}" for path in missed))
+    return 0
+
+
+COMMANDS: dict[str, Callable[[OpenIndex, argparse.Namespace], int]] = {
+    "governs": run_governs,
+    "cited-by": run_cited_by,
+    "reach": run_reach,
+    "trace": run_trace,
+    "gather": run_gather,
+    "topic": run_topic,
+    "find": run_find,
+    "show": run_show,
+    "read": run_read,
+    "recipes": run_recipes,
+    "run-sql": run_sql,
+    "misses": run_misses,
+}
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="engine-context-retrieval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--root", help="the repository to answer over (default: the git repository holding the current directory)")
+    sub = p.add_subparsers(dest="command", required=True)
+    subject_help = "a record ID (`kind:slug`), a former ID, a UUID or a path"
+    for name, description in (
+        ("governs", "everything that governs a file, in three tiers, with what each tier is certain of"),
+        ("cited-by", "every file that cites it: by link, ID, UUID, path or title; holds what `grep -F` finds"),
+        ("reach", "what a change to it may reach: what it governs and checks, its later records, what cites it"),
+    ):
+        sub.add_parser(name, help=description).add_argument("subject", help=subject_help)
+    trace = sub.add_parser("trace", help="files reached by following citations outward, as far as a stopping rule you state")
+    trace.add_argument("subject", help=subject_help)
+    trace.add_argument("--depth", type=int, help="how many citation steps to follow")
+    trace.add_argument("--within", action="append", default=[], help="follow only into paths matching this glob (repeatable)")
+    trace.add_argument("--through-indexes", action="store_true", help="also follow registry, README and CLAUDE files")
+    gather = sub.add_parser("gather", help="one bundle of what a kind of work needs (see `recipes`)")
+    gather.add_argument("recipe")
+    gather.add_argument("subject", help=subject_help)
+    topic = sub.add_parser(
+        "topic", help="a candidate set for a subject in words with no record: never complete, always says what it covered"
+    )
+    topic.add_argument("query")
+    topic.add_argument("--depth", type=int, default=relations.TOPIC_DEPTH, help="BM25 ranks listed (default 200)")
+    topic.add_argument("--seeds", type=int, default=relations.TOPIC_SEEDS, help="best hits whose links and considerations are added")
+    topic.add_argument("--deeper-siblings", action="store_true", help="also files in subfolders of the seeds' considerations")
+    find = sub.add_parser("find", help="every file holding a word, best first, 100 to a page with a count of the rest")
+    find.add_argument("query")
+    find.add_argument("--page", type=int, default=1)
+    sub.add_parser("show", help="a file's identity, standing and every link in and out").add_argument("subject", help=subject_help)
+    read = sub.add_parser("read", help="a file's text, or one section of it")
+    read.add_argument("subject", help=subject_help)
+    read.add_argument("--section", help="a heading, or part of one")
+    sub.add_parser("recipes", help="the recipes `gather` takes")
+    sql = sub.add_parser("run-sql", help="read-only SQL over the index's tables")
+    sql.add_argument("query")
+    misses = sub.add_parser("misses", help="files changed since a commit that no call since a time gave")
+    misses.add_argument("--since", required=True, help="an ISO time, such as when the session began")
+    misses.add_argument("--base", default="HEAD", help="the commit the change started from (default HEAD)")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    root = Path(args.root).resolve() if args.root else repository_root(Path.cwd())
+    try:
+        index = open_current_index(root)
+    except (store.SQLiteTooOld, sqlite3.Error, KernelError) as error:
+        print(f"engine-context-retrieval: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    try:
+        return COMMANDS[args.command](index, args)
+    except (recipes.RecipeError, relations.StoppingRuleMissing, sqlite3.Error, ValueError) as error:
+        print(f"engine-context-retrieval: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    finally:
+        index.conn.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

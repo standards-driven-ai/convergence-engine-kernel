@@ -1,0 +1,29 @@
+# Test fixture: the use-case module of convergence-engine-standards (an early draft), with this manifest moved to the kernel's manifest shape (artifact-types/registry.md § Module Manifest) and the
+# engine-lint provider added (checks/src/use_case_checks/handlers/engine_lint.py). The module's own tests and lock
+# are left out. Nothing here is ratified.
+module_uuid: fe79bf28-0019-49a1-aeef-c8c23ff08628
+module_slug: use-case
+module_name: "Use case"
+module_purpose: "Defines the use-case result kind: what one actor needs to achieve with a product, how it behaves on the way, and how anyone can tell the behaviour is there."
+standing: draft
+defines_result_kind: use-case
+supply_by_person_allowed: true
+provides:
+  record_kinds: record-kinds.yaml
+  templates: [templates/use-case.template.md]
+  check_providers:
+    - provider_slug: use-case
+      provider_api_version: 1
+      python_path: checks/src
+      entry_point: use_case_checks.handlers.engine_lint:check_records
+      check_ids:
+        - USE_CASE_PARTS
+        - USE_CASE_IDENTIFIERS
+        - USE_CASE_FLOW_LINKS
+        - USE_CASE_CRITERION_FORM
+        - USE_CASE_FLOW_COVERAGE
+        - USE_CASE_SOURCES
+        - USE_CASE_CONSTRAINTS
+        - USE_CASE_DEFERRALS
+        - USE_CASE_OPEN_QUESTIONS
+        - USE_CASE_VERSIONS

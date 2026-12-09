@@ -1,0 +1,2 @@
+expects_finding: true
+note: "Making hybrid the default sends content to an outside service on every run; wiring the mode in did not require switching the default."

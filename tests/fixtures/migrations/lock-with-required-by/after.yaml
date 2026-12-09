@@ -1,0 +1,14 @@
+selection_sha256: aaaa
+bundles: []
+modules:
+- module_slug: use-case
+  module_uuid: fe79bf28-0019-49a1-aeef-c8c23ff08628
+  source_slug: standards
+  url: file:///standards
+  rev: use-case-0.1.0
+  commit: 0123456789abcdef0123456789abcdef01234567
+  path: modules/result-kind/use-case
+  tree: 89abcdef0123456789abcdef0123456789abcdef
+  content_sha256: '0000'
+  from_bundle: null
+  required_by: null

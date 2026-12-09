@@ -1,0 +1,34 @@
+---
+backlog_item_uuid: bee12757-60eb-4b60-9bd4-b0d80668ac53
+backlog_item_slug: engine-signal-relays-an-origin
+title: "engine-signal passes a member's words back with their origin"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-08
+discovered_by: "Building engine-signal"
+trigger: "When an engine first needs to pass a member's relayed words back to the steward"
+concerns: [session-conduct]
+related_records:
+  - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
+---
+
+# engine-signal passes a member's words back with their origin
+
+## What
+
+`engine-signal send` takes `--origin-of MESSAGE`, naming a received message whose `origin` the engine passes back, and copies that origin into the new message exactly as received, so the steward reads the member's words as the member's (`pattern:engine-message` § What Does Not Belong).
+
+## Why It Matters
+
+Until then an engine that needs to pass a member's words back can only refer to the received message by its `message_uuid`; the words reach the steward only through that reference.
+
+## Context to Resume
+
+- The header's `origin` is written by the tools, never by a model (`pattern:engine-message` § The Header). The tool must copy it from a message in this engine's own stream, never take it as an argument.
+- The framing check reads the origin's words as the member's, not as the engine's framing, so the closed question may need to say so.
+
+## Intended Shape
+
+`--origin-of` on `send`, refused unless the named message is in this engine's stream and carries an `origin`; tests that the copy is byte for byte and that a hand-written origin is impossible.

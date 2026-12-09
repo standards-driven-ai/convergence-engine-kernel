@@ -1,0 +1,85 @@
+"""The kernel's migration steps: each is pure, recognises its old shape by its keys, and is safe to run twice."""
+
+from pathlib import Path
+
+import pytest
+
+from convergence_engine_kernel.migrations import cli
+from convergence_engine_kernel.migrations.steps import STEPS, MigrationStep, migrated, migrated_paths, pending_steps, reads
+
+FIXTURES = Path(__file__).parent / "fixtures" / "migrations"
+STEP_BY_SLUG = {step.step_slug: step for step in STEPS}
+
+
+def a_path_it_reads(step: MigrationStep) -> str:
+    return step.file_names[0] if step.file_names else f"record{step.file_suffixes[0]}"
+
+
+def fixture(step_slug: str, name: str) -> str:
+    """A step's fixture; `.txt` for a step that reads every record, so the kernel's own migration and lint leave it alone."""
+    folder = FIXTURES / step_slug
+    path = folder / f"{name}.yaml" if (folder / f"{name}.yaml").is_file() else folder / f"{name}.txt"
+    return path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("step", STEPS, ids=lambda step: step.step_slug)
+class TestEachStep:
+    def test_the_before_fixture_becomes_the_after_fixture(self, step: MigrationStep) -> None:
+        assert step.migrate(fixture(step.step_slug, "before")) == fixture(step.step_slug, "after")
+
+    def test_the_old_shape_is_recognised_and_the_new_one_is_not(self, step: MigrationStep) -> None:
+        assert step.in_old_shape(fixture(step.step_slug, "before"))
+        assert not step.in_old_shape(fixture(step.step_slug, "after"))
+
+    def test_running_the_chain_twice_changes_nothing(self, step: MigrationStep) -> None:
+        path = f"somewhere/{a_path_it_reads(step)}"
+        once = migrated(path, fixture(step.step_slug, "before"))
+        assert migrated(path, once) == once == fixture(step.step_slug, "after")
+        assert pending_steps(path, once) == []
+
+    def test_a_file_of_another_name_is_left_alone(self, step: MigrationStep) -> None:
+        before = fixture(step.step_slug, "before")
+        assert migrated("other.txt", before) == before
+        assert pending_steps("other.txt", before) == []
+
+
+class TestMatching:
+    def test_a_step_reads_its_file_at_the_root_and_in_any_directory(self) -> None:
+        step = STEP_BY_SLUG["module-manifest-without-manifest-version"]
+        assert reads(step, "module.yaml")
+        assert reads(step, "standard-modules/result-kind/use-case/module.yaml")
+        assert not reads(step, "standard-modules/use-case/module.yaml.bak")
+
+    def test_only_paths_some_step_reads_are_listed(self) -> None:
+        paths = ["README.txt", "record-kinds.yaml", "a/module.yaml", "p/selected-modules.lock", "notes.json"]
+        assert migrated_paths(paths) == ["a/module.yaml", "p/selected-modules.lock", "record-kinds.yaml"]
+
+    def test_the_mark_step_reads_every_record_and_configuration(self) -> None:
+        step = STEP_BY_SLUG["mark-without-quote"]
+        assert all(reads(step, path) for path in ("decisions/a.md", ".engine-review.yaml", "config/x.yml"))
+        assert not reads(step, "decisions/a.md.bak")
+
+    def test_a_mark_without_a_stated_approval_or_a_quote_in_prose_is_left_alone(self) -> None:
+        text = (
+            "ratified: {member_uuid: m, ratified_on: 2026-11-27, source: x, quote: kept}\n"
+            '   > ratified: {member_uuid: m, stated_at: 2026-11-27T08:14:30Z, quote: "a copy in prose"}\n'
+        )
+        assert pending_steps("decisions/a.md", text) == []
+
+    def test_a_nested_key_of_the_same_name_is_not_a_format_integer(self) -> None:
+        text = "kinds:\n  - lock_version: 3\n"
+        assert pending_steps("selected-modules.lock", text) == []
+
+
+class TestCommand:
+    def test_check_reports_without_changing_and_a_run_migrates_every_file(self, tmp_path: Path) -> None:
+        (tmp_path / "project").mkdir()
+        (tmp_path / "project" / "selected-modules.yaml").write_text(fixture("selection-without-selection-version", "before"))
+        (tmp_path / ".venv").mkdir()
+        (tmp_path / ".venv" / "module.yaml").write_text("manifest_version: 1\n")
+        assert cli.main([str(tmp_path), "--check"]) == 1
+        assert "selection_version" in (tmp_path / "project" / "selected-modules.yaml").read_text()
+        assert cli.main([str(tmp_path)]) == 0
+        assert (tmp_path / "project" / "selected-modules.yaml").read_text() == fixture("selection-without-selection-version", "after")
+        assert (tmp_path / ".venv" / "module.yaml").read_text() == "manifest_version: 1\n"
+        assert cli.main([str(tmp_path), "--check"]) == 0

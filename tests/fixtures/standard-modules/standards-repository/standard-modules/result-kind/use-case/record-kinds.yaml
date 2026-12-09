@@ -1,0 +1,42 @@
+# The use-case kind, as data, in the kernel's declaration format (the kernel's Decision "Engines and modules extend the
+# record kinds by declaration, and one engine-lint loads their checks"). The kernel's baseline lint checks a use case's
+# header against this declaration once it loads module declarations; the parts and checks are in definition.md.
+kinds:
+  - name: use_case
+    cited_as: use-case
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["use-cases/{slug}.md"]
+    slug_form: words
+    template: templates/use-case.template.md
+    fields:
+      use_case_uuid: {type: uuid, required: true}
+      use_case_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      written_on: {type: date, required: true}
+      supplied_by_member_uuid: {type: uuid}
+      ratified: {type: mark}
+      supersedes: {type: references}
+      related_records: {type: references}
+    sections:
+      - Goal
+      - Actor
+      - Assumptions
+      - Preconditions
+      - Triggers
+      - Main Flow
+      - Alternative Flows
+      - Error Flows
+      - Acceptance Criteria
+      - Quality Criteria
+      - Constraints
+      - Out of Scope
+      - Open Questions
+      - Sources
+    signed_by: confirm-use-case
+    governed_by:
+      - "decision:2026-12-01-a-use-case-is-a-result-kind"
+      - "definition.md"

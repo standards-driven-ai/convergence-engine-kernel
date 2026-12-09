@@ -1,0 +1,43 @@
+# A review-battery run (docs/review-battery.md § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a23893-da23-7031-bd44-6f1caefaafdb
+ran_at: 2026-12-02T21:05:00Z
+branch: kernel/k2-kinds-as-data
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: privacy-and-forbidden-names, class: violation, note: "engine names in two kernel Decisions (forbidden-string matches) made generic"}
+  - {by: ruling-conformance, class: violation, note: "declaration Decision still listed retired names after former_slugs was removed"}
+  - {by: ratification-backing, class: violation, note: "guardrail checklist still described the role mark; now cites the member's mark"}
+  - {by: standards-conformance, class: violation, note: "privacy guardrail still referred to people and ratifications by role"}
+  - {by: standards-conformance, class: violation, note: "artifact-types intro claimed every kind is data and made by engine-record"}
+  - {by: standards-conformance, class: violation, note: "procedure Decision options lacked their template description"}
+  - {by: reference-integrity, class: violation, note: "procedure step outcomes copied into code; now read from the registry"}
+  - {by: reference-semantics, class: violation, note: "backlog README cited the renamed section Backlog"}
+  - {by: versioning-semantics, class: advisory, note: "standards-packages Decision Consequences misdescribed its citation form"}
+  - {by: intake-completeness, class: violation, note: "description questions listed no owners checked first"}
+  - {by: token-efficiency, class: advisory, note: "ratification checklist recapped the mark's fields; now points to its home"}
+  - {by: standards-conformance, class: advisory, note: "step-outcome vocabulary read once per load; keyword call; precise test assertions"}
+cost:
+  agent_runs: 28
+  approximate_tokens: 36187570
+  fresh_tokens: 2646661
+  cache_read_tokens: 33540909
+  agent_requests: 379
+  wall_seconds: 635

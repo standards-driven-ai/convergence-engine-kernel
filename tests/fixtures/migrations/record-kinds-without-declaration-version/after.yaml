@@ -1,0 +1,41 @@
+# The kernel's record kinds, as data (decision:2026-11-26-record-kinds-are-extended-by-declaration).
+# engine-lint reads this file to check records and checks the file itself against the header rules
+# (EXTENSION_DECLARATION, DATE_FIELD_SUFFIX, FIELD_COLLISION). For people: artifact-types/registry.md.
+#
+# Field types: uuid, slug, text, date, time, scope, slugs, vocabulary, vocabulary_list, reference, references,
+# paths, mark, flag (`true` when present, left out otherwise), structure (a nested mapping or list, its shape defined
+# where the kind's fields are explained and enforced by its check: PROCEDURE, PROCEDURE_RUN, RUN_LOG). A vocabulary
+# type names its registry under `vocabulary`. An event (shape `event`) is time-ordered and never cited by name: it has
+# no slug and no title, its header starts with its UUID, and its home is named by when it happened
+# (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
+# `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
+# ` § Section`. engine-context-retrieval's `governs` reads it as stated governance, so one line serves every record.
+# Only the Markdown kinds are read as records; the YAML kinds' own checks read their fields here.
+# A path that matches several homes belongs to the first kind, and the first home, listed here that it matches.
+kinds:
+  - name: registry
+    cited_as: registry
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["{slug}/registry.md", "registries/{slug}.md"]
+    slug_form: words
+    fields:
+      registry_uuid: {type: uuid, required: true}
+      registry_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-11-26-status-fields-are-named-per-vocabulary"
+
+  - name: decision
+    cited_as: decision
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed

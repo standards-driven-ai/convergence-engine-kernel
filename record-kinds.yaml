@@ -1,0 +1,583 @@
+# The kernel's record kinds, as data (decision:2026-11-26-record-kinds-are-extended-by-declaration).
+# engine-lint reads this file to check records and checks the file itself against the header rules
+# (EXTENSION_DECLARATION, DATE_FIELD_SUFFIX, FIELD_COLLISION). For people: artifact-types/registry.md.
+#
+# Field types: uuid, slug, text, date, time, scope, slugs, vocabulary, vocabulary_list, reference, references,
+# paths, mark, flag (`true` when present, left out otherwise), structure (a nested mapping or list; the field names
+# where its shape is defined, `defined_in`, and the check that enforces it, `checked_by`). A vocabulary
+# type names its registry under `vocabulary`; a reference field may limit the kinds it names under `reference_kinds`. An event (shape `event`) is time-ordered and never cited by name: it has
+# no slug and no title, its header starts with its UUID, and its home is named by when it happened
+# (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
+# `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
+# ` § Section`. engine-context-retrieval's `governs` reads it as stated governance, so one line serves every record.
+# A record's own `governed_by` field (registry, guardrail, procedure) names what governs that record alone, and a
+# guardrail's `enforces` and `mechanism` name the standards it checks and the files that carry it out; each is stated
+# only where the relation is the record's own, never repeating its kind's `governed_by`.
+# `folder_record: true` marks a kind whose record describes the folder it sits in, so every file there inherits it.
+# `read_whole: true` makes engine-context-retrieval's `read` give a record of the kind whole, however long, where a long
+# file otherwise gives its outline first (a Decision's reasons run across all of its sections).
+# Only the Markdown kinds are read as records; the YAML kinds' own checks read their fields here. A standard module or an engine
+# declares Markdown kinds only: its YAML kind would go unread, so it is refused (EXTENSION_DECLARATION).
+# `template` is the path of the kind's template, relative to the declaring repository or standard module; every Markdown kind names
+# one, and lint checks it keys every required field and holds the kind's sections (KIND_TEMPLATE). A home may name a
+# directory after a required slug or vocabulary field, `{field_name}`, and a record sits where its value says (HOME_FIELD).
+# A kind a standard module or an engine declares also meets guideline:record-kind-standard.
+# `record_schema_version` is the kind's current schema version, a whole number from 1, raised with its template and its
+# migration step when the kind's schema changes; every record states the version it was written to under the same name,
+# changed only by migrating that record (guideline:shapes-and-migrations).
+# `repository: workspace` or `group` keeps a kind's records in workspaces: a record of it anywhere else is KIND_REPOSITORY,
+# which no configuration lowers.
+# A path that matches several homes belongs to the first kind, and the first home, listed here that it matches.
+kinds:
+  - name: registry
+    cited_as: registry
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["{slug}/registry.md", "registries/{slug}.md"]
+    slug_form: words
+    template: templates/records/registry.template.md
+    fields:
+      registry_uuid: {type: uuid, required: true}
+      registry_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      governed_by: {type: references}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-11-26-status-fields-are-named-per-vocabulary"
+
+  - name: decision
+    cited_as: decision
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["decisions/{YYYY}/{MM}/{slug}.md"]
+    slug_form: dated-words
+    slug_date_field: decided_on
+    template: templates/records/decision.template.md
+    fields:
+      decision_uuid: {type: uuid, required: true}
+      decision_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      decided_on: {type: date, required: true}
+      concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
+      decision_form: {type: vocabulary, vocabulary: decision-forms}
+      ratified: {type: mark}
+      supersedes: {type: references}
+      revises: {type: references}
+      extends: {type: references}
+      retires: {type: references}
+      carries_forward: {type: references}
+      related_records: {type: references}
+      related_paths: {type: paths}
+      principles: {type: references, reference_kinds: [principle]}
+      principles_set_aside: {type: references, reference_kinds: [principle]}
+      resolves_objections: {type: references, reference_kinds: [objection]}
+    sections: ["Challenge Statement", "Decision", "Rationale", "Options Considered", "Consequences", "Authors and Contributors"]
+    section_markers:
+      Rationale: "**When to revisit:**"
+      Authors and Contributors: "**Authors:**"
+    signed_by: ratify-decision
+    read_whole: true
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-11-26-decision-slugs-are-a-date-and-words"
+      - "decision:2026-11-26-later-records-relate-to-earlier-ones"
+      - "decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant"
+      - "decision:2026-11-26-status-fields-are-named-per-vocabulary"
+
+  - name: change
+    cited_as: change
+    record_schema_version: 1
+    identity_class: time-ordered
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["changes/{YYYY}/{MM}/{DD}/{slug}.md"]
+    slug_form: words
+    template: templates/records/change.template.md
+    fields:
+      change_uuid: {type: uuid, required: true}
+      change_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
+      changed_paths: {type: paths, required: true}
+      covers_records: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_COVERS}
+      ratified: {type: mark}
+      guardrail_passed: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_SIGN_OFF}
+      relies_on_assumptions: {type: references, reference_kinds: [assumption]}
+      resolves_objections: {type: references, reference_kinds: [objection]}
+      related_records: {type: references}
+      related_paths: {type: paths}
+    sections: ["Change", "Rationale", "Governing Standards", "Consequences"]
+    signed_by: ratify-change
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-11-24-a-change-records-one-change-to-one-thing"
+      - "artifact-types/registry.md § Change"
+
+  - name: assumption
+    cited_as: assumption
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["assumptions/{YYYY}/{MM}/{slug}.md"]
+    slug_form: dated-words
+    slug_date_field: assumed_on
+    template: templates/records/assumption.template.md
+    fields:
+      assumption_uuid: {type: uuid, required: true}
+      assumption_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      assumed_on: {type: date, required: true}
+      assumed_by_agent_name: {type: text}
+      assumed_by_member_uuid: {type: uuid}
+      gap_kind: {type: vocabulary, vocabulary: gap-kinds, required: true}
+      answer_owned_by_member_uuid: {type: uuid}
+      permitted_by: {type: references}
+      ratified: {type: mark}
+      related_records: {type: references}
+      related_paths: {type: paths}
+    required_one_of:
+      - [assumed_by_agent_name, assumed_by_member_uuid]
+    sections: ["Gap", "Assumption", "Alternatives", "Why Reversible and Contained"]
+    signed_by: accept-assumption
+    governed_by:
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-12-08-an-assumption-records-a-gap-filled-without-its-owner"
+      - "guideline:assumptions-objections-and-waivers § Assumptions"
+
+  - name: objection
+    cited_as: objection
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["objections/{YYYY}/{MM}/{slug}.md"]
+    slug_form: dated-words
+    slug_date_field: raised_on
+    template: templates/records/objection.template.md
+    fields:
+      objection_uuid: {type: uuid, required: true}
+      objection_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      raised_on: {type: date, required: true}
+      objects_to: {type: reference, reference_kinds: [change, decision], required: true}
+      urgent: {type: flag}
+      ratified: {type: mark}
+      related_records: {type: references}
+    sections: ["Objection", "Requested Outcome"]
+    signed_by: raise-objection
+    governed_by:
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-12-08-an-objection-asks-for-a-second-look-and-blocks-nothing-else"
+      - "guideline:assumptions-objections-and-waivers § Objections"
+
+  - name: waiver
+    cited_as: waiver
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["waivers/{YYYY}/{MM}/{slug}.md"]
+    slug_form: dated-words
+    slug_date_field: waived_on
+    template: templates/records/waiver.template.md
+    fields:
+      waiver_uuid: {type: uuid, required: true}
+      waiver_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      waived_on: {type: date, required: true}
+      waives_check: {type: text, required: true}
+      applies_to_path: {type: text, required: true}
+      finding_fingerprint: {type: text}
+      content_sha256: {type: text, required: true}
+      expires_on: {type: date}
+      ratified: {type: mark}
+      related_records: {type: references}
+    sections: ["Finding", "Reason"]
+    signed_by: waive-check
+    governed_by:
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-12-08-a-waiver-lets-one-finding-pass"
+      - "guideline:assumptions-objections-and-waivers § Waivers"
+
+  - name: backlog_item
+    cited_as: backlog
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["backlog/{slug}.md"]
+    slug_form: words
+    template: templates/records/backlog.template.md
+    fields:
+      backlog_item_uuid: {type: uuid, required: true}
+      backlog_item_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      backlog_item_status: {type: vocabulary, vocabulary: backlog-item-statuses, required: true}
+      categories: {type: vocabulary_list, vocabulary: backlog-kinds, required: true}
+      discovered_on: {type: date, required: true}
+      discovered_by: {type: text}
+      discovered_by_record: {type: reference}
+      trigger: {type: text, required: true}
+      concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
+      related_records: {type: references, required: true}
+      related_paths: {type: paths}
+    required_one_of:
+      - [discovered_by, discovered_by_record]
+    sections: ["What", "Why It Matters", "Context to Resume"]
+    optional_sections: ["Intended Shape"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-11-26-status-fields-are-named-per-vocabulary"
+
+  - name: guardrail
+    cited_as: guardrail
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["guardrails/{slug}.md"]
+    slug_form: words
+    template: templates/records/guardrail.template.md
+    fields:
+      guardrail_uuid: {type: uuid, required: true}
+      guardrail_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      review_pass: {type: vocabulary, vocabulary: review-passes, required: true}
+      unsigned_changes_only: {type: flag}
+      governed_by: {type: references}
+      enforces: {type: references}
+      mechanism: {type: paths}
+      related_records: {type: references}
+    sections: ["Checklist", "Findings"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-11-27-the-review-battery-is-a-kernel-tool"
+      - "decision:2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned"
+      - "guideline:review-battery"
+
+  - name: guideline
+    cited_as: guideline
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["guidelines/{slug}.md"]
+    slug_form: words
+    template: templates/records/guideline.template.md
+    fields:
+      guideline_uuid: {type: uuid, required: true}
+      guideline_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      related_records: {type: references}
+      principles: {type: references, reference_kinds: [principle]}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them"
+
+  # A pattern is a standard that states one shape to apply; a guideline guides how work is done and how to choose
+  # (decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice). Patterns sit under their type.
+  - name: pattern
+    cited_as: pattern
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["patterns/{pattern_type}/{slug}.md"]
+    slug_form: words
+    template: templates/records/pattern.template.md
+    fields:
+      pattern_uuid: {type: uuid, required: true}
+      pattern_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      pattern_type: {type: vocabulary, vocabulary: pattern-types, required: true}
+      related_records: {type: references}
+      related_paths: {type: paths}
+      principles: {type: references, reference_kinds: [principle]}
+    sections: ["Applies To", "Shape", "Example"]
+    optional_sections: ["Conformance Question"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice"
+      - "guideline:writing-records § Guidelines and Patterns"
+      - "artifact-types/registry.md § Pattern"
+
+  # A principle is a standard: it says what is valued, once, and holds no procedure; other standards and Decisions name
+  # it by reference. The kernel defines the kind; its records live in standard modules, or in an engine whose conduct
+  # alone rests on them (decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them).
+  - name: principle
+    cited_as: principle
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["principles/{slug}.md"]
+    slug_form: words
+    template: templates/records/principle.template.md
+    fields:
+      principle_uuid: {type: uuid, required: true}
+      principle_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      related_records: {type: references}
+    sections: ["Statement", "Reason"]
+    signed_by: null
+
+  # Two principles that can pull against each other, in one record naming both, kept in the narrowest principles
+  # standard module that holds or requires both; which leads, under each state of the posture it turns on.
+    governed_by:
+      - "decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them"
+      - "guideline:writing-records § Principles"
+
+  - name: tension
+    cited_as: tension
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["tensions/{slug}.md"]
+    slug_form: words
+    template: templates/records/tension.template.md
+    fields:
+      tension_uuid: {type: uuid, required: true}
+      tension_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      principles: {type: references, reference_kinds: [principle], required: true}
+      posture_slug: {type: slug}
+      related_records: {type: references}
+    sections: ["Tension", "Which Leads"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them"
+      - "guideline:writing-records § Principles"
+
+  # A consideration: one pass of research on a question, held in a working-paper folder of a workspace. The record
+  # sits in the folder it describes and every file in that folder inherits it (`folder_record`); a later pass names the
+  # pass it follows, so the pass number is counted, never stored. Tools find this kind by `folder_record`, never by its
+  # name, so renaming it changes only this declaration and its template's file name.
+  - name: consideration
+    cited_as: consideration
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: workspace
+    homes: ["working-papers/{slug}/consideration.md"]
+    slug_form: words
+    folder_record: true
+    template: templates/records/consideration.template.md
+    fields:
+      consideration_uuid: {type: uuid, required: true}
+      consideration_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
+      earlier_pass: {type: reference, reference_kinds: [consideration]}
+      prior_work: {type: references}
+      related_records: {type: references}
+    sections: ["Question"]
+    signed_by: null
+
+  # A fact: one stable fact an agent concluded and wrote, citing the sources it rests on, with a point at which it is
+  # rechecked. A source is what a tool saved as received and is never edited; a fact is concluded from sources and kept
+  # current, a changed fact being a new fact that supersedes the old
+  # (decision:2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them). Whether a fact is due for its
+  # recheck is computed from `recheck_on` when it is read, never stored, so no lint result depends on today's date.
+  - name: fact
+    cited_as: fact
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["facts/{slug}.md"]
+    slug_form: words
+    template: templates/records/fact.template.md
+    fields:
+      fact_uuid: {type: uuid, required: true}
+      fact_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      concluded_on: {type: date, required: true}
+      cited_sources: {type: references, required: true}
+      recheck_on: {type: date}
+      recheck_when: {type: text}
+      supersedes: {type: references}
+      related_records: {type: references}
+    required_one_of:
+      - [recheck_on, recheck_when]
+    sections: ["Fact", "Basis"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them"
+      - "guideline:sourcing-and-citation"
+      - "artifact-types/registry.md § Fact"
+
+  - name: member
+    cited_as: member
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: workspace
+    homes: ["members/{slug}.md"]
+    slug_form: words
+    template: templates/records/member.template.md
+    fields:
+      member_uuid: {type: uuid, required: true}
+      member_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      member_status: {type: vocabulary, vocabulary: member-statuses, required: true}
+      left_on: {type: date}
+      signing_keys: {type: structure, defined_in: "artifact-types/registry.md § Member", checked_by: MEMBER_KEYS}
+      related_records: {type: references}
+    sections: ["Member"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant"
+      - "guideline:members-and-grants § Members"
+
+  - name: grant
+    cited_as: grant
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed
+    storage: markdown
+    repository: workspace
+    homes: ["grants/{slug}.md"]
+    slug_form: dated-words
+    slug_date_field: starts_on
+    template: templates/records/grant.template.md
+    fields:
+      grant_uuid: {type: uuid, required: true}
+      grant_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      member_uuid: {type: uuid, required: true}
+      role_slug: {type: slug}
+      basis: {type: vocabulary, vocabulary: grant-bases, required: true}
+      starts_on: {type: date, required: true}
+      expires_on: {type: date}
+      statements: {type: structure, required: true, defined_in: "artifact-types/registry.md § Grant", checked_by: GRANT_STATEMENTS}
+      ratified: {type: mark}
+      supersedes: {type: references}
+      retires: {type: references}
+      related_records: {type: references}
+    sections: ["Grant", "Basis"]
+    signed_by: grant-capability
+    governed_by:
+      - "decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant"
+      - "guideline:members-and-grants § Grants"
+
+  - name: procedure
+    cited_as: procedure
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: yaml
+    repository: engine
+    homes: ["procedures/{slug}.yaml"]
+    slug_form: words
+    fields:
+      procedure_uuid: {type: uuid, required: true}
+      procedure_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      extends_procedure_slug: {type: slug}
+      governed_by: {type: references}
+      step_states: {type: structure, defined_in: "artifact-types/registry.md § Procedure and Procedure Run", checked_by: PROCEDURE}
+      skip_reasons: {type: structure, defined_in: "artifact-types/registry.md § Procedure and Procedure Run", checked_by: PROCEDURE}
+      steps: {type: structure, defined_in: "artifact-types/registry.md § Procedure and Procedure Run", checked_by: PROCEDURE}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them"
+
+  - name: procedure_run
+    cited_as: procedure-run
+    record_schema_version: 1
+    identity_class: time-ordered
+    shape: event
+    storage: yaml
+    repository: engine
+    homes: ["procedure-runs/{YYYY-MM-DD}-{HHMM}-{procedure-slug}-{procedure-run-uuid}.yaml"]
+    fields:
+      procedure_run_uuid: {type: uuid, required: true}
+      procedure_slug: {type: slug, required: true}
+      started_at: {type: time, required: true}
+      started_in_session_id: {type: text, required: true}
+      recorded_steps: {type: structure, required: true, defined_in: "artifact-types/registry.md § Procedure and Procedure Run", checked_by: PROCEDURE_RUN}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them"
+
+  - name: run_log
+    cited_as: run-log
+    record_schema_version: 1
+    identity_class: time-ordered
+    shape: event
+    storage: yaml
+    repository: engine
+    homes: ["guard-log/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml"]
+    fields:
+      run_log_uuid: {type: uuid, required: true}
+      ran_at: {type: time, required: true}
+      branch: {type: text, required: true}
+      mode: {type: vocabulary, vocabulary: battery-modes, required: true}
+      lint: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+      guardrails: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+      catches: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+      cost: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-11-25-record-header-and-identity-fields"
+      - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
+      - "decision:2026-11-27-the-review-battery-is-a-kernel-tool"
+      - "guideline:review-battery § Run Log"

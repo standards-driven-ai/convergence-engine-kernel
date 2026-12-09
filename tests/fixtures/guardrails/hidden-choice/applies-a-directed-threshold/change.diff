@@ -1,0 +1,11 @@
+diff --git a/.engine-review.yaml b/.engine-review.yaml
+index de6d76b..2631605 100644
+--- a/.engine-review.yaml
++++ b/.engine-review.yaml
+@@ -1,5 +1,5 @@
+ closed_questions:
+   model: jev-1.14.0
+   confidence:
+-    default: 0.8
++    default: 0.85
+     by_guardrail: {reference-integrity: 0.9}

@@ -1,0 +1,88 @@
+"""Git effects for the review: the diff under review, file contents at a revision, and the main checkout."""
+
+import subprocess
+from pathlib import Path
+
+from convergence_engine_kernel.errors import InvalidArgument
+
+WORKING_TREE = "WORKTREE"  # a head meaning the files on disk, uncommitted changes included
+
+
+def git(root: Path, *arguments: str) -> str:
+    completed = subprocess.run(["git", "-C", str(root), *arguments], capture_output=True, text=True, check=False)
+    if completed.returncode != 0:
+        raise InvalidArgument(f"git {' '.join(arguments)} failed: {completed.stderr.strip()}")
+    return completed.stdout
+
+
+def repository_root(start: Path) -> Path:
+    return Path(git(start, "rev-parse", "--show-toplevel").strip())
+
+
+def main_checkout(root: Path) -> Path:
+    """The main checkout of the repository `root` belongs to, which is `root` itself unless it is a linked worktree."""
+    common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").strip())
+    return common.parent
+
+
+def merge_base(root: Path, base: str, head: str) -> str:
+    return git(root, "merge-base", base, "HEAD" if head == WORKING_TREE else head).strip()
+
+
+def holds(root: Path, branch: str, head: str) -> bool:
+    """Whether `branch` already contains `head` (HEAD for the working tree), so a diff from their merge base hides its commits."""
+    ancestor = "HEAD" if head == WORKING_TREE else head
+    return (
+        subprocess.run(
+            ["git", "-C", str(root), "merge-base", "--is-ancestor", ancestor, branch], capture_output=True, check=False
+        ).returncode
+        == 0
+    )
+
+
+LOCAL_DEFAULT_BRANCHES = ("main", "master")  # tried, in order, when `init.defaultBranch` names no branch here
+
+
+def default_branch(root: Path) -> str | None:
+    """The repository's default branch: the remote's (`origin/HEAD`), else the local one (`init.defaultBranch`, else `main` or
+    `master`) when it exists; None when none does."""
+    remote = subprocess.run(
+        ["git", "-C", str(root), "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], capture_output=True, text=True, check=False
+    )
+    if remote.returncode == 0 and remote.stdout.strip():
+        return remote.stdout.strip()
+    configured = subprocess.run(
+        ["git", "-C", str(root), "config", "--get", "init.defaultBranch"], capture_output=True, text=True, check=False
+    )
+    candidates = ([configured.stdout.strip()] if configured.stdout.strip() else []) + list(LOCAL_DEFAULT_BRANCHES)
+    return next((name for name in candidates if object_exists(root, f"refs/heads/{name}")), None)
+
+
+def object_exists(root: Path, specification: str) -> bool:
+    """Whether `git cat-file -e` finds the object: a commit (`<sha>^{commit}`) or a file at a revision (`<sha>:<path>`)."""
+    return subprocess.run(["git", "-C", str(root), "cat-file", "-e", specification], capture_output=True, check=False).returncode == 0
+
+
+def diff_text(root: Path, start: str, head: str) -> str:
+    revisions = [start] if head == WORKING_TREE else [start, head]
+    return git(root, "diff", "-U0", "--no-color", "--find-renames", *revisions)
+
+
+def file_at(root: Path, revision: str, path: str) -> str | None:
+    """A file's text at a revision; None when it does not exist there or is not UTF-8 text."""
+    if revision == WORKING_TREE:
+        target = root / path
+        data = target.read_bytes() if target.is_file() else None
+    else:
+        shown = subprocess.run(["git", "-C", str(root), "show", f"{revision}:{path}"], capture_output=True, check=False)
+        data = shown.stdout if shown.returncode == 0 else None
+    try:
+        return data.decode("utf-8") if data is not None else None
+    except UnicodeDecodeError:
+        return None
+
+
+def full_diff_text(root: Path, start: str, head: str, excluded: tuple[str, ...]) -> str:
+    """The reviewed diff with context, as a reader sees it: the paths in `excluded` left out."""
+    revisions = [start] if head == WORKING_TREE else [start, head]
+    return git(root, "diff", "--no-color", "--find-renames", *revisions, "--", ".", *(f":(exclude){path}" for path in excluded))

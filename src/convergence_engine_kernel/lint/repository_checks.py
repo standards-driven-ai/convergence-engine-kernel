@@ -1,0 +1,171 @@
+"""Pure checks across records: identity uniqueness, reference objects, and index registries.
+
+Records come in two sets: the repository's own (`local`) and those installed with it at their pinned versions
+(`installed`: the kernel's records, later each pinned standard module's). A reference resolves in that order and must find its
+UUID in exactly one place.
+"""
+
+import re
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+from convergence_engine_kernel.front_matter import split_front_matter
+from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
+from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.markdown import table_references
+from convergence_engine_kernel.record_kinds import RELATIONSHIP_FIELDS
+
+_DECISION_CITATION = re.compile(r"`decision:[a-z0-9][a-z0-9.-]*`")
+
+
+@dataclass(frozen=True)
+class IndexRegistry:
+    path: str
+    listed: list[tuple[str, str]]
+
+
+def records_by_uuid(local: Iterable[RecordSummary], installed: Iterable[RecordSummary]) -> dict[str, RecordSummary]:
+    """Each UUID's record, the repository's own first, then installed records."""
+    found: dict[str, RecordSummary] = {}
+    for summary in [*local, *installed]:
+        found.setdefault(summary.record_uuid, summary)
+    return found
+
+
+def check_unique_uuids(local: list[RecordSummary], installed: list[RecordSummary]) -> list[Finding]:
+    paths_by_uuid: dict[str, list[str]] = defaultdict(list)
+    for summary in local:
+        paths_by_uuid[summary.record_uuid].append(summary.path)
+    installed_paths = {summary.record_uuid: summary.path for summary in installed}
+    findings = [
+        Finding("UUID_UNIQUE", paths[0], f"the same UUID is used by {', '.join(paths)}")
+        for paths in paths_by_uuid.values()
+        if len(paths) > 1
+    ]
+    findings += [
+        Finding("UUID_UNIQUE", paths[0], f"the UUID is also used by the pinned kernel's {installed_paths[record_uuid]}")
+        for record_uuid, paths in paths_by_uuid.items()
+        if record_uuid in installed_paths
+    ]
+    return findings
+
+
+def check_unique_slugs(local: list[RecordSummary]) -> list[Finding]:
+    """A slug names one record of its kind in the repository."""
+    owners: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for summary in local:
+        owners[(summary.cited_as, summary.slug)].append(summary.path)
+    return [
+        Finding("SLUG_UNIQUE", paths[0], f"{cited_as}:{slug} names more than one record: {', '.join(paths)}")
+        for (cited_as, slug), paths in sorted(owners.items())
+        if len(paths) > 1
+    ]
+
+
+def checked_references(local: Iterable[RecordSummary]) -> list[tuple[RecordSummary, RecordReference]]:
+    """The reference objects `check_references` resolves: not relationships, and not in another workspace."""
+    return [
+        (summary, reference)
+        for summary in local
+        for reference in summary.references
+        if reference.workspace_uuid is None and reference.field not in RELATIONSHIP_FIELDS
+    ]
+
+
+def check_references(
+    local: list[RecordSummary], by_uuid: Mapping[str, RecordSummary], retired_by_uuid: Mapping[str, RecordSummary] | None = None
+) -> list[Finding]:
+    """Each reference object resolves to one record, names its kind and title, and any section is a heading of it.
+    A record retired by deleting its file (`retired`, its kind by UUID) still resolves for its kind.
+
+    A record deleted once its work was done (a backlog item, once resolved) still resolves, from its last text in
+    history (`retired_by_uuid`), so a reference to it is told apart from a wrong one. Relationship fields are checked by
+    the relationship checks; a reference naming another workspace is checked against that workspace, which lint does
+    not read yet.
+    """
+    retired_by_uuid = retired_by_uuid or {}
+    findings: list[Finding] = []
+    for summary, reference in checked_references(local):
+        target = by_uuid.get(reference.record_uuid) or retired_by_uuid.get(reference.record_uuid)
+        if target is None:
+            findings.append(
+                Finding(
+                    "REFERENCE_RESOLVES",
+                    summary.path,
+                    f"{reference.field}: {reference.record_kind} {reference.record_uuid} is in neither this repository, the "
+                    "pinned kernel, nor the repository's history of deleted records; a record in another workspace is named "
+                    "with workspace_uuid",
+                )
+            )
+            continue
+        findings.extend(target_findings(summary, reference.field, reference.record_kind, reference.record_title, reference.section, target))
+    return findings
+
+
+def target_findings(
+    summary: RecordSummary, field: str, record_kind: str, record_title: str, section: str | None, target: RecordSummary
+) -> list[Finding]:
+    if target.kind_name != record_kind:
+        return [
+            Finding(
+                "REFERENCE_OBJECT", summary.path, f"{field}: record_uuid {target.record_uuid} is a {target.kind_name}, not a {record_kind}"
+            )
+        ]
+    findings = []
+    if target.title is not None and target.title != record_title:
+        findings.append(
+            Finding(
+                "REFERENCE_TITLE",
+                summary.path,
+                f"{field}: record_title `{record_title}` must equal the title of {record_kind} {target.record_uuid}, `{target.title}`",
+            )
+        )
+    if section is not None and section not in target.headings:
+        findings.append(
+            Finding("SECTION_RESOLVES", summary.path, f"{field}: § {section} is not a heading of {target.cited_as}:{target.slug}")
+        )
+    return findings
+
+
+def check_index_registry(index: IndexRegistry, kind_name: str, cited_as: str, present_slugs: set[str]) -> list[Finding]:
+    listed = [slug for listed_kind, slug in index.listed if listed_kind == cited_as]
+    findings: list[Finding] = []
+    duplicates = sorted(slug for slug, count in Counter(listed).items() if count > 1)
+    if duplicates:
+        findings.append(Finding("REGISTRY_SYNC", index.path, f"listed more than once: {', '.join(duplicates)}"))
+    unlisted = sorted(present_slugs - set(listed))
+    if unlisted:
+        findings.append(Finding("REGISTRY_SYNC", index.path, f"not listed: {', '.join(f'{cited_as}:{s}' for s in unlisted)}"))
+    missing = sorted(set(listed) - present_slugs)
+    if missing:
+        findings.append(Finding("REGISTRY_SYNC", index.path, f"listed but absent: {', '.join(f'{cited_as}:{s}' for s in missing)}"))
+    return findings
+
+
+def parse_index_registry(path: str, text: str) -> IndexRegistry:
+    return IndexRegistry(path=path, listed=table_references(split_front_matter(text).body))
+
+
+# The kinds whose every record is a standard; a registry is one unless it is an index.
+STANDARD_KINDS = frozenset({"guideline", "pattern"})
+
+
+def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], index_registry_paths: Iterable[str]) -> list[Finding]:
+    """A standard (a guideline, a pattern, or a registry that is not an index) names a Decision that backs it.
+
+    It names one in `related_records` or cites one in its text as `decision:slug`; whether the Decision exists is the
+    reference and citation checks' question.
+    """
+    indexes = set(index_registry_paths)
+    findings: list[Finding] = []
+    for summary in local:
+        is_standard = summary.kind_name in STANDARD_KINDS or (summary.kind_name == "registry" and summary.path not in indexes)
+        if not is_standard:
+            continue
+        names_decision = any(reference.record_kind == "decision" for reference in summary.references)
+        if not names_decision and not _DECISION_CITATION.search(texts.get(summary.path, "")):
+            findings.append(
+                Finding("STANDARD_BACKED", summary.path, f"a {summary.kind_name} is a standard, so it names the Decision that backs it")
+            )
+    return findings

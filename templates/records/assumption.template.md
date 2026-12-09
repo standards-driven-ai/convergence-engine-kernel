@@ -1,0 +1,33 @@
+---
+assumption_uuid: $assumption_uuid
+assumption_slug: $assumption_slug
+title: $title_yaml
+record_schema_version: 1
+scope: repository
+assumed_on: $assumed_on
+$assumed_by_line
+gap_kind: $gap_kind
+# Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
+# answer_owned_by_member_uuid: <member_uuid>   the member who owns the answer, when known
+# permitted_by: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   what lets the gap be filled without asking its owner; needed until the owner accepts it (ASSUMPTION_GATE)
+# ratified: {member_uuid: <the owner's member_uuid>, capability: accept-assumption, grant: {…}, ratified_on: YYYY-MM-DD, stated_at: YYYY-MM-DDTHH:MM:SSZ}   the owner's acceptance, written by `task record -- ratify`; without it, a draft
+# related_records: [{record_kind: change, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+---
+
+# $title
+
+## Gap
+
+{What the standards and the request leave unsettled, where, and who owns the answer.}
+
+## Assumption
+
+{How the gap was filled, stated declaratively.}
+
+## Alternatives
+
+{The other ways two independent agents could reasonably have filled it.}
+
+## Why Reversible and Contained
+
+{What undoing it would take, and what it reaches beyond the change that relies on it.}

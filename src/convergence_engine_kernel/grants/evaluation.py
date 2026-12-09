@@ -1,0 +1,99 @@
+"""Whether a grant holds a capability for a record, and whether one grant's reach contains another's.
+
+Pure. Deny statements are checked first, then allow statements; anything no allow statement covers is refused. Until
+the kernel evaluates conditions, an allow statement that carries conditions covers nothing, and a deny statement that
+carries them denies as if it had none: an unevaluated condition never widens what a grant holds.
+"""
+
+from enum import StrEnum
+
+from convergence_engine_kernel.grants.model import WILDCARD, WITHIN_KEYS, Coverage, Grant, Statement, Within
+
+
+class Outcome(StrEnum):
+    ALLOWED = "allowed"
+    DENIED = "denied"
+    NOT_ALLOWED = "not-allowed"
+
+
+def _scope_class(coverage: Coverage) -> str:
+    return "repository" if coverage.package_uuid is None else "package"
+
+
+def _covers_key(key: str, values: tuple[str, ...], coverage: Coverage) -> bool:
+    if key == "engine_uuids":
+        return coverage.engine_uuid is not None and (WILDCARD in values or coverage.engine_uuid in values)
+    if key == "package_uuids":
+        return coverage.package_uuid is not None and coverage.package_uuid in values
+    if key == "scopes":
+        return _scope_class(coverage) in values
+    if key == "concerns":
+        # A statement limited to some concerns never covers a record that lists none.
+        return bool(coverage.concerns) and (WILDCARD in values or set(coverage.concerns) <= set(values))
+    return coverage.result_kind is not None and (WILDCARD in values or coverage.result_kind in values)
+
+
+def covers(within: Within, coverage: Coverage) -> bool:
+    """A record is covered only when it matches every key the statement narrows by."""
+    return all(_covers_key(key, values, coverage) for key in WITHIN_KEYS if (values := within.values(key)) is not None)
+
+
+def _names(statement: Statement, capability: str, effect: str) -> bool:
+    return statement.effect == effect and capability in statement.capabilities
+
+
+def decide(grant: Grant, capability: str, coverage: Coverage) -> Outcome:
+    if any(_names(statement, capability, "deny") and covers(statement.within, coverage) for statement in grant.statements):
+        return Outcome.DENIED
+    if any(
+        _names(statement, capability, "allow") and not statement.has_conditions and covers(statement.within, coverage)
+        for statement in grant.statements
+    ):
+        return Outcome.ALLOWED
+    return Outcome.NOT_ALLOWED
+
+
+def _implied_scopes(within: Within) -> tuple[str, ...] | None:
+    """A statement limited to packages holds only for package-scoped records, whether or not it says so in `scopes`."""
+    if within.values("scopes") is not None:
+        return within.values("scopes")
+    return ("package",) if within.values("package_uuids") is not None else None
+
+
+def _key_values(within: Within, key: str) -> tuple[str, ...] | None:
+    return _implied_scopes(within) if key == "scopes" else within.values(key)
+
+
+def contains(outer: Within, inner: Within) -> bool:
+    """Every record `inner` covers, `outer` covers too."""
+    for key in WITHIN_KEYS:
+        outer_values, inner_values = _key_values(outer, key), _key_values(inner, key)
+        if outer_values is None or WILDCARD in outer_values:
+            if outer_values is not None and inner_values is None:
+                return False
+            continue
+        if inner_values is None or WILDCARD in inner_values or not set(inner_values) <= set(outer_values):
+            return False
+    return True
+
+
+def overlaps(first: Within, second: Within) -> bool:
+    """Some record could be covered by both."""
+    for key in WITHIN_KEYS:
+        first_values, second_values = _key_values(first, key), _key_values(second, key)
+        if first_values is None or second_values is None or WILDCARD in first_values or WILDCARD in second_values:
+            continue
+        if not set(first_values) & set(second_values):
+            return False
+    return True
+
+
+def holds_within(grant: Grant, capability: str, within: Within) -> bool:
+    """The grant holds the capability wherever `within` covers: an allow statement without conditions contains it, and
+    no deny statement for the capability overlaps it."""
+    if any(_names(statement, capability, "deny") and overlaps(statement.within, within) for statement in grant.statements):
+        return False
+    return any(
+        _names(statement, capability, "allow") and not statement.has_conditions and contains(statement.within, within)
+        for statement in grant.statements
+    )

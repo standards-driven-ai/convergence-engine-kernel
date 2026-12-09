@@ -1,0 +1,136 @@
+"""Computing the standing of sealed records from the records that relate to them.
+
+A sealed record stores no status (decision:2026-11-26-status-fields-are-named-per-vocabulary). Its standing is
+computed here, by one pure function every tool shares. The first rule that matches decides:
+
+1. draft: no `ratified` mark, or not yet on the default branch;
+2. retired: a record that has ever been in force lists it in `retires`;
+3. superseded: a record that has ever been in force lists it in `supersedes`;
+4. expired: `today` is past its `expires_on` (only when `today` is given; lint never gives it);
+5. active: none of the above.
+
+A record has ever been in force when it is marked and on the default branch; marks on sealed records are never
+removed, so ending a successor never revives the record it replaced.
+"""
+
+import datetime
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+
+class Standing(StrEnum):
+    DRAFT = "draft"
+    RETIRED = "retired"
+    SUPERSEDED = "superseded"
+    EXPIRED = "expired"
+    ACTIVE = "active"
+
+
+ENDED_STANDINGS = frozenset({Standing.RETIRED, Standing.SUPERSEDED, Standing.EXPIRED})
+
+
+@dataclass(frozen=True)
+class Relationships:
+    """The UUIDs of the earlier records a sealed record relates to, by relationship."""
+
+    supersedes: tuple[str, ...] = ()
+    revises: tuple[str, ...] = ()
+    extends: tuple[str, ...] = ()
+    retires: tuple[str, ...] = ()
+    carries_forward: tuple[str, ...] = ()
+
+    def targets(self) -> tuple[str, ...]:
+        return self.supersedes + self.revises + self.extends + self.retires + self.carries_forward
+
+
+@dataclass(frozen=True)
+class SealedRecord:
+    record_uuid: str
+    ratified: bool
+    relationships: Relationships = field(default_factory=Relationships)
+    on_default_branch: bool = True
+    expires_on: datetime.date | None = None
+
+    @property
+    def has_been_in_force(self) -> bool:
+        return self.ratified and self.on_default_branch
+
+
+@dataclass(frozen=True)
+class StandingReport:
+    """A record's standing, and the notes shown beside it."""
+
+    standing: Standing
+    ended_by: tuple[str, ...] = ()
+    revised_by: tuple[str, ...] = ()
+    extended_by: tuple[str, ...] = ()
+    chain_head: str | None = None
+    target_superseded: bool = False
+    carried_forward_by: str | None = None
+
+
+def _listers(records: Iterable[SealedRecord], field: str) -> dict[str, list[str]]:
+    """For each target UUID, the records that have been in force and list it under `field`, in UUID order."""
+    found: dict[str, list[str]] = defaultdict(list)
+    for record in records:
+        if record.has_been_in_force:
+            for target in getattr(record.relationships, field):
+                found[target].append(record.record_uuid)
+    return {target: sorted(listers) for target, listers in found.items()}
+
+
+def _chain_head(record_uuid: str, superseded_by: Mapping[str, list[str]]) -> str:
+    """The latest record in the supersession chain that starts here; a cycle stops at the record seen twice."""
+    seen = {record_uuid}
+    current = record_uuid
+    while superseded_by.get(current):
+        successor = superseded_by[current][0]
+        if successor in seen:
+            break
+        seen.add(successor)
+        current = successor
+    return current
+
+
+def _standing_of(record: SealedRecord, retired_by: list[str], superseded_by: list[str], today: datetime.date | None) -> Standing:
+    if not record.has_been_in_force:
+        return Standing.DRAFT
+    if retired_by:
+        return Standing.RETIRED
+    if superseded_by:
+        return Standing.SUPERSEDED
+    if today is not None and record.expires_on is not None and today > record.expires_on:
+        return Standing.EXPIRED
+    return Standing.ACTIVE
+
+
+def compute_standings(records: Iterable[SealedRecord], today: datetime.date | None = None) -> dict[str, StandingReport]:
+    """Every record's standing and notes, keyed by UUID. Pass `today` only when a query asks for expiry."""
+    records = list(records)
+    retired_by = _listers(records, "retires")
+    superseded_by = _listers(records, "supersedes")
+    revised_by = _listers(records, "revises")
+    extended_by = _listers(records, "extends")
+    carried_by = _listers(records, "carries_forward")
+
+    standings = {
+        record.record_uuid: _standing_of(record, retired_by.get(record.record_uuid, []), superseded_by.get(record.record_uuid, []), today)
+        for record in records
+    }
+    reports: dict[str, StandingReport] = {}
+    for record in records:
+        own = record.record_uuid
+        targets = record.relationships.revises + record.relationships.extends
+        carried = carried_by.get(own, [])
+        reports[own] = StandingReport(
+            standing=standings[own],
+            ended_by=tuple(retired_by.get(own, []) + superseded_by.get(own, [])),
+            revised_by=tuple(revised_by.get(own, [])),
+            extended_by=tuple(extended_by.get(own, [])),
+            chain_head=_chain_head(own, superseded_by) if own in superseded_by else None,
+            target_superseded=not carried and any(standings.get(target) is Standing.SUPERSEDED for target in targets),
+            carried_forward_by=carried[0] if carried else None,
+        )
+    return reports

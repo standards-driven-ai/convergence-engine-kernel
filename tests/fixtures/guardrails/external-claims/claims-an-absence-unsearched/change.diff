@@ -1,0 +1,8 @@
+diff --git a/guidelines/limits.md b/guidelines/limits.md
+index 1111111..2222222 100644
+--- a/guidelines/limits.md
++++ b/guidelines/limits.md
+@@ -6,2 +6,3 @@
+ ## Limits
+ 
++There is no published rate limit for the hosting provider's deployment API.

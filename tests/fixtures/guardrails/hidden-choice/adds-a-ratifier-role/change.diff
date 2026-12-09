@@ -1,0 +1,9 @@
+diff --git a/registries/ratifier-roles.md b/registries/ratifier-roles.md
+index 3374b84..b874e4a 100644
+--- a/registries/ratifier-roles.md
++++ b/registries/ratifier-roles.md
+@@ -5,3 +5,4 @@ The roles that sign records into force.
+ | Value | Meaning |
+ | --- | --- |
+ | `standards-maintainer` | Signs changes to a repository's standards and Decisions |
++| `reviewer` | Signs Decisions when the standards-maintainer is unavailable |

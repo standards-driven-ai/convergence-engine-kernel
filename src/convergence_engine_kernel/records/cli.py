@@ -1,0 +1,458 @@
+"""engine-record: create records with minted UUIDs, or mint one for a kind the kernel has no template for yet."""
+
+import argparse
+import datetime
+import sys
+from pathlib import Path
+
+from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
+from convergence_engine_kernel.front_matter import split_front_matter
+from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
+from convergence_engine_kernel.kernel_data import kernel_data_root
+from convergence_engine_kernel.lint.config import CONFIG_FILE, config_from_mapping, read_config
+from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
+from convergence_engine_kernel.lint.runner import kernel_vocabularies, vocabularies_for
+from convergence_engine_kernel.markdown import table_values
+from convergence_engine_kernel.modules.loading import LoadedModules, load_selected_modules, no_modules
+from convergence_engine_kernel.record_kinds import RecordKind, kernel_kinds
+from convergence_engine_kernel.records.create import (
+    create_assumption,
+    create_backlog_item,
+    create_change,
+    create_consideration,
+    create_decision,
+    create_declared,
+    create_fact,
+    create_grant,
+    create_guardrail,
+    create_guideline,
+    create_member,
+    create_objection,
+    create_pattern,
+    create_principle,
+    create_registry,
+    create_tension,
+    create_waiver,
+)
+from convergence_engine_kernel.records.ratify import Ratification, ratify_record
+from convergence_engine_kernel.records.tables import sort_union_tables
+from convergence_engine_kernel.review.battery import members_for_signing
+from convergence_engine_kernel.statements.sign import sign_statement
+
+
+def _date(text: str) -> datetime.date:
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"`{text}` is not a date (YYYY-MM-DD)") from error
+
+
+PATTERN_TYPES = "pattern-types"
+
+
+def pattern_types_at(root: Path) -> frozenset[str]:
+    """The pattern types in force at `root`: the kernel's, the selected standard modules', and the repository's own."""
+    known = vocabularies_for(load_selected_modules(root)).of(PATTERN_TYPES)
+    own = root / "registries" / f"{PATTERN_TYPES}.md"
+    if own.is_file() and own.resolve() != (kernel_data_root() / "registries" / f"{PATTERN_TYPES}.md").resolve():
+        known |= frozenset(table_values(split_front_matter(own.read_text(encoding="utf-8")).body))
+    return known
+
+
+def _root_in(argv: list[str]) -> Path:
+    for position, argument in enumerate(argv):
+        if argument == "--root" and position + 1 < len(argv):
+            return Path(argv[position + 1]).resolve()
+        if argument.startswith("--root="):
+            return Path(argument.removeprefix("--root=")).resolve()
+    return Path(".").resolve()
+
+
+def _declared_kinds_at(root: Path) -> tuple[LoadedModules, list[RecordKind]]:
+    """The standard modules in force at `root` and the kinds `new` creates from their declared templates: every kind with a
+    template and no subcommand of its own. Standard modules that cannot be loaded leave the kernel's kinds alone, with a warning
+    naming why."""
+    try:
+        modules = load_selected_modules(root)
+    except KernelError as error:
+        print(
+            f"engine-record: warning: the kinds in force at {root} cannot be read, so only the kernel's are offered: {error}",
+            file=sys.stderr,
+        )
+        modules = no_modules()
+    declared = [kind for kind in modules.kinds.kinds if kind.template is not None and kind.shape != "event"]
+    return modules, declared
+
+
+def _field_assignment(text: str) -> tuple[str, str]:
+    name, separator, value = text.partition("=")
+    if not separator or not name:
+        raise argparse.ArgumentTypeError(f"`{text}` is not name=value")
+    return name, value
+
+
+def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="engine-record",
+        description="Create records whose UUIDs are minted by the kernel. Never type or invent a UUID.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    new = commands.add_parser("new", help="create a record from the kernel's template for its kind")
+    new.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    kinds = new.add_subparsers(dest="kind", required=True)
+
+    decision = kinds.add_parser("decision", help="a Decision, at decisions/{YYYY}/{MM}/{date}-{slug}.md, listed in decisions/registry.md")
+    decision.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
+    decision.add_argument("--title", required=True, help="the Decision's title; becomes its H1")
+    decision.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
+    decision.add_argument("--date", type=_date, default=None, help="the decision date (default: today)")
+
+    backlog = kinds.add_parser("backlog", help="a backlog item, at backlog/{slug}.md")
+    backlog.add_argument("--slug", required=True, help="the item's words, joined by hyphens; unique in the repository")
+    backlog.add_argument("--title", required=True, help="the item's title; becomes its H1")
+    backlog.add_argument("--trigger", required=True, help="the condition that makes it worth doing, or on-request")
+    backlog.add_argument("--category", action="append", required=True, help="a value from registry:backlog-kinds (repeat for each)")
+    backlog.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
+    backlog.add_argument("--discovered-by", required=True, help="who or what found it, in one line (never a personal name)")
+    backlog.add_argument(
+        "--related-record",
+        action="append",
+        required=True,
+        help="the UUID of a record it relates to; its kind and title are copied (repeat)",
+    )
+    backlog.add_argument("--date", type=_date, default=None, help="the discovery date (default: today)")
+
+    change = kinds.add_parser("change", help="a draft Change, at changes/{YYYY}/{MM}/{DD}/{slug}.md: one change to one thing")
+    change.add_argument("--slug", required=True, help="words joined by hyphens; the folders name the UTC day its UUID is minted")
+    change.add_argument("--title", required=True, help="the Change's title; becomes its H1")
+    change.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
+    change.add_argument("--changed-path", action="append", required=True, help="a repository path the Change changes (repeat for each)")
+
+    assumption = kinds.add_parser(
+        "assumption", help="a draft Assumption, at assumptions/{YYYY}/{MM}/{date}-{slug}.md, beside the Change that relies on it"
+    )
+    assumption.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
+    assumption.add_argument("--title", required=True, help="the Assumption in a few words; becomes its H1")
+    assumption.add_argument("--gap-kind", required=True, help="a value from registry:gap-kinds")
+    assumption.add_argument("--assumed-by-agent-name", default=None, help="the agent that filled the gap (or --assumed-by-member-uuid)")
+    assumption.add_argument("--assumed-by-member-uuid", default=None, help="the member who filled the gap without its owner")
+    assumption.add_argument("--date", type=_date, default=None, help="the day it was assumed (default: today)")
+
+    objection = kinds.add_parser(
+        "objection", help="a draft objection to a Change or a Decision, at objections/{YYYY}/{MM}/{date}-{slug}.md"
+    )
+    objection.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
+    objection.add_argument("--title", required=True, help="the objection in a few words; becomes its H1")
+    objection.add_argument("--objects-to", required=True, help="the UUID of the Change or Decision objected to")
+    objection.add_argument("--date", type=_date, default=None, help="the day it is raised (default: today)")
+
+    waiver = kinds.add_parser("waiver", help="a draft waiver of one check's findings at one path, at waivers/{YYYY}/{MM}/{date}-{slug}.md")
+    waiver.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
+    waiver.add_argument("--title", required=True, help="what is waived, in a few words; becomes its H1")
+    waiver.add_argument("--check", required=True, help="a lint check ID, or guardrail:{slug}")
+    waiver.add_argument("--path", required=True, help="the repository path the finding is reported at")
+    waiver.add_argument("--finding", default=None, help="the finding's message as reported, to waive that one finding alone")
+    waiver.add_argument("--date", type=_date, default=None, help="the day it is written (default: today)")
+
+    registry = kinds.add_parser("registry", help="a vocabulary registry, at registries/{slug}.md, listed in registries/registry.md")
+    registry.add_argument("--slug", required=True, help="the registry's slug")
+    registry.add_argument("--title", required=True, help="the registry's title; becomes its H1")
+
+    guardrail = kinds.add_parser("guardrail", help="a guardrail, at guardrails/{slug}.md, listed in guardrails/registry.md")
+    guardrail.add_argument("--slug", required=True, help="the guardrail's slug")
+    guardrail.add_argument("--title", required=True, help="the guardrail's title; becomes its H1")
+    guardrail.add_argument("--review-pass", required=True, help="a value from registry:review-passes")
+
+    guideline = kinds.add_parser("guideline", help="a guideline, at guidelines/{slug}.md, listed in guidelines/registry.md")
+    guideline.add_argument("--slug", required=True, help="the guideline's slug")
+    guideline.add_argument("--title", required=True, help="the guideline's title; becomes its H1")
+
+    consideration = kinds.add_parser(
+        "consideration", help="the record of one pass of research, at working-papers/{slug}/, which every file in that folder inherits"
+    )
+    consideration.add_argument("--slug", required=True, help="the working-paper folder's name; a later pass ends -2, -3")
+    consideration.add_argument("--title", required=True, help="the question in a few words; becomes its H1")
+    consideration.add_argument("--concern", action="append", default=[], help="a value from registry:concerns (repeat)")
+    consideration.add_argument("--earlier-pass", default=None, help="the UUID of the pass this one follows")
+    consideration.add_argument("--prior-work", action="append", default=[], help="the UUID of earlier work this pass starts from (repeat)")
+
+    member = kinds.add_parser("member", help="a member of the group, at members/{slug}.md, listed in members/registry.md when it exists")
+    member.add_argument("--slug", required=True, help="a handle: never a name, an account or an address")
+    member.add_argument("--title", required=True, help="the member's role in the group, in a few words; becomes its H1")
+
+    grant = kinds.add_parser("grant", help="a draft grant, at grants/{date}-{slug}.md, listed in grants/registry.md when it exists")
+    grant.add_argument("--slug", required=True, help="the words after the date, joined by hyphens; never the member's handle")
+    grant.add_argument("--title", required=True, help="what the grant gives; becomes its H1")
+    grant.add_argument("--member-uuid", required=True, help="the member_uuid of the member who holds it")
+    grant.add_argument("--basis", default="granted", help="a value from registry:grant-bases (default: granted)")
+    grant.add_argument("--role", default=None, help="a value from registry:roles whose capabilities the grant lists in full")
+    grant.add_argument("--capability", action="append", default=[], help="a value from registry:capabilities (repeat)")
+    grant.add_argument("--date", type=_date, default=None, help="the day it starts (default: today)")
+
+    statement = commands.add_parser(
+        "sign-statement", help="write and sign the member's statement covering this request's marks (statements/), in one call"
+    )
+    statement.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    statement.add_argument("--member-uuid", required=True, help="the member_uuid of the member who signs")
+    statement.add_argument("--key", required=True, help="the member's private SSH key file, or the public key of a key held by an agent")
+    statement.add_argument("--base", required=True, help="the branch the request merges into")
+
+    ratify = commands.add_parser("ratify", help="check the member's grant and write the record's ratified mark, in one call")
+    ratify.add_argument("record", help="the record's path, relative to --root")
+    ratify.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    ratify.add_argument("--member-uuid", required=True, help="the member_uuid of the member who signs")
+    ratify.add_argument(
+        "--source",
+        default=None,
+        help="where the member signed: a pull request's URL, a repository path or kind:slug; never a session"
+        " (left out for a stated approval)",
+    )
+    ratify.add_argument("--grant-uuid", default=None, help="the grant the member signs under (left out only before grants are required)")
+    ratify.add_argument(
+        "--grant-workspace-uuid",
+        default=None,
+        help="the workspace holding the grant (default: members_and_grants_workspace_uuid in .engine-lint.yaml, else this repository)",
+    )
+    ratify.add_argument(
+        "--stated-at", default=None, help="for a stated approval: when it was stated, with an offset (ISO 8601); written in UTC"
+    )
+    ratify.add_argument("--date", type=_date, default=None, help="the day it is ratified (default: today)")
+
+    principle = kinds.add_parser("principle", help="a principle, at principles/{slug}.md, listed in principles/registry.md if it exists")
+    principle.add_argument("--slug", required=True, help="the principle's slug")
+    principle.add_argument("--title", required=True, help="the principle's title; becomes its H1")
+    principle.add_argument(
+        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
+    )
+
+    fact = kinds.add_parser(
+        "fact", help="a stable fact concluded from sources, at facts/{slug}.md, listed in facts/registry.md if it exists"
+    )
+    fact.add_argument("--slug", required=True, help="the fact's slug")
+    fact.add_argument("--title", required=True, help="the fact in a few words; becomes its H1")
+    fact.add_argument("--source", action="append", default=[], help="the UUID of a record the fact was concluded from (repeat)")
+    fact.add_argument("--date", type=_date, default=None, help="the day it was concluded (default: today)")
+    fact.add_argument("--recheck-on", type=_date, default=None, help="the day after which it is rechecked")
+    fact.add_argument("--recheck-when", default=None, help="the event that would change it")
+    fact.add_argument(
+        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
+    )
+    pattern = kinds.add_parser(
+        "pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md if it exists"
+    )
+    pattern.add_argument("--slug", required=True, help="the pattern's slug")
+    pattern.add_argument("--title", required=True, help="the pattern's title; becomes its H1")
+    pattern.add_argument(
+        "--pattern-type",
+        required=True,
+        help="a value from registry:pattern-types, or one a selected standard module or this repository adds",
+    )
+    pattern.add_argument(
+        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
+    )
+
+    tension = kinds.add_parser("tension", help="a tension between two principles, at tensions/{slug}.md")
+    tension.add_argument("--slug", required=True, help="the tension's slug")
+    tension.add_argument("--title", required=True, help="the tension's title; becomes its H1")
+    tension.add_argument("--principle", action="append", required=True, help="the UUID of one of the two principles (twice)")
+    tension.add_argument(
+        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
+    )
+
+    # A kind with a subcommand of its own keeps it; every other declared kind is created from its template.
+    for declared_kind in [kind for kind in declared or [] if kind.cited_as not in kinds.choices]:
+        generic = kinds.add_parser(
+            declared_kind.cited_as, help=f"a {declared_kind.name}, at {declared_kind.homes[-1]}, from its declared template"
+        )
+        generic.add_argument("--slug", required=True, help="the record's words, joined by hyphens")
+        generic.add_argument("--title", required=True, help="the record's title; becomes its H1")
+        generic.add_argument(
+            "--field", type=_field_assignment, action="append", default=[], help="name=value for a field the template names (repeat)"
+        )
+        generic.add_argument("--date", type=_date, default=None, help="the record's date, for a dated slug or home (default: today)")
+        generic.add_argument(
+            "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
+        )
+
+    sort = commands.add_parser("sort-tables", help="re-sort every table git merges by union, dropping rows listed twice word for word")
+    sort.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+
+    classes = ", ".join(f"{identity_class} (version {version})" for identity_class, version in UUID_VERSION_OF_CLASS.items())
+    mint = commands.add_parser("mint-uuid", help=f"print one UUID of an identity class: {classes}")
+    mint.add_argument("identity_class", choices=[str(identity_class) for identity_class in IdentityClass], help=classes)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    given = sys.argv[1:] if argv is None else argv
+    modules, declared = _declared_kinds_at(_root_in(given)) if "new" in given else (no_modules(), [])
+    arguments = _parser(declared).parse_args(given)
+    if arguments.command == "mint-uuid":
+        print(MINTER_OF_CLASS[IdentityClass(arguments.identity_class)]())
+        return 0
+
+    root = Path(arguments.root).resolve()
+    if arguments.command == "sort-tables":
+        for relative in sort_union_tables(root):
+            print(f"engine-record: re-sorted {relative}")
+        return 0
+    today = datetime.date.today()
+    if arguments.command == "ratify":
+        return _ratify(root, arguments, today)
+    if arguments.command == "sign-statement":
+        try:
+            path = sign_statement(
+                root,
+                arguments.base,
+                arguments.member_uuid,
+                Path(arguments.key).expanduser(),
+                kernel_kinds(),
+                members_for_signing(root, arguments.base),
+                datetime.datetime.now(datetime.UTC),
+            )
+        except KernelError as error:
+            print(f"engine-record: {error}", file=sys.stderr)
+            return 2
+        print(path.relative_to(root))
+        return 0
+    try:
+        if not root.is_dir():
+            raise InvalidArgument(f"--root {root} is not a directory")
+        if arguments.kind == "member":
+            path = create_member(root, arguments.slug, arguments.title)
+        elif arguments.kind == "grant":
+            path = create_grant(
+                root,
+                arguments.date or today,
+                arguments.slug,
+                arguments.title,
+                arguments.member_uuid,
+                arguments.basis,
+                arguments.role,
+                arguments.capability,
+            )
+        elif arguments.kind == "decision":
+            path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
+        elif arguments.kind == "change":
+            path = create_change(root, arguments.slug, arguments.title, arguments.concern, arguments.changed_path)
+        elif arguments.kind == "assumption":
+            path = create_assumption(
+                root,
+                arguments.date or today,
+                arguments.slug,
+                arguments.title,
+                arguments.gap_kind,
+                arguments.assumed_by_agent_name,
+                arguments.assumed_by_member_uuid,
+            )
+        elif arguments.kind == "objection":
+            path = create_objection(root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to)
+        elif arguments.kind == "waiver":
+            path = create_waiver(
+                root, arguments.date or today, arguments.slug, arguments.title, arguments.check, arguments.path, arguments.finding
+            )
+        elif arguments.kind == "backlog":
+            path = create_backlog_item(
+                root,
+                arguments.slug,
+                arguments.title,
+                arguments.trigger,
+                arguments.category,
+                arguments.concern,
+                arguments.discovered_by,
+                arguments.related_record,
+                arguments.date or today,
+            )
+        elif arguments.kind == "guardrail":
+            path = create_guardrail(root, arguments.slug, arguments.title, arguments.review_pass)
+        elif arguments.kind == "guideline":
+            path = create_guideline(root, arguments.slug, arguments.title)
+        elif arguments.kind == "consideration":
+            path = create_consideration(
+                root, arguments.slug, arguments.title, arguments.concern, arguments.earlier_pass, arguments.prior_work
+            )
+        elif arguments.kind == "fact":
+            path = create_fact(
+                root,
+                arguments.slug,
+                arguments.title,
+                arguments.date or today,
+                arguments.source,
+                arguments.recheck_on,
+                arguments.recheck_when,
+                arguments.scope,
+            )
+        elif arguments.kind == "principle":
+            path = create_principle(root, arguments.slug, arguments.title, arguments.scope)
+        elif arguments.kind == "pattern":
+            path = create_pattern(root, arguments.slug, arguments.title, arguments.pattern_type, pattern_types_at(root), arguments.scope)
+        elif arguments.kind == "tension":
+            path = create_tension(root, arguments.slug, arguments.title, arguments.principle, arguments.scope)
+        elif arguments.kind == "registry":
+            path = create_registry(root, arguments.slug, arguments.title)
+        else:
+            path = _create_declared(root, modules, arguments, today)
+    except KernelError as error:
+        print(f"engine-record: {error}", file=sys.stderr)
+        return 2
+    print(path.relative_to(root))
+    return 0
+
+
+def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:
+    kind = modules.kinds.by_cited_as(arguments.kind)
+    directory = modules.declaring_directory(kind.name) if kind is not None else None
+    if kind is None or kind.template is None or directory is None:
+        raise InvalidArgument(f"no kind in force at {root} is cited as {arguments.kind}")
+    template = directory / kind.template
+    if not template.is_file():
+        raise KernelDataMissing(f"the {kind.name} template {kind.template} is missing ({template})")
+    return create_declared(
+        root,
+        kind,
+        template.read_text(encoding="utf-8"),
+        arguments.slug,
+        arguments.title,
+        arguments.date or today,
+        dict(arguments.field),
+        vocabularies_for(modules, [root]).values,
+        arguments.scope,
+    )
+
+
+def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> int:
+    if (arguments.source is None) == (arguments.stated_at is None):
+        print(
+            "engine-record: give --source where the member signed, or --stated-at for an approval stated to an agent;"
+            " a stated approval records no source and no words of the approval",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        kinds = kernel_kinds()
+        # A workspace not yet linted by the kernel has no .engine-lint.yaml; its defaults apply.
+        config = read_config(root, kinds) if (root / CONFIG_FILE).is_file() else config_from_mapping({}, kinds)
+        workspace_uuid = arguments.grant_workspace_uuid
+        if workspace_uuid is None and arguments.grant_uuid is not None:
+            workspace_uuid = config.members_and_grants_workspace_uuid
+        ratification = Ratification(
+            member_uuid=arguments.member_uuid,
+            ratified_on=arguments.date or today,
+            source=arguments.source,
+            grant_uuid=arguments.grant_uuid,
+            grant_workspace_uuid=workspace_uuid,
+            stated_at=arguments.stated_at,
+        )
+        result = ratify_record(root, arguments.record, ratification, config, kinds, kernel_vocabularies(kinds), machine_workspace_reader())
+    except KernelError as error:
+        print(f"engine-record: {error}", file=sys.stderr)
+        return 2
+    for warning in result.warnings:
+        print(f"engine-record: warning: {warning}", file=sys.stderr)
+    print(result.path.relative_to(root))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

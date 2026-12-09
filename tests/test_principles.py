@@ -1,0 +1,229 @@
+"""Principles defined once, tensions between them, and the Decisions that name what grounds them: the kinds, the
+creators, and each lint rule with its negative."""
+
+import datetime
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from convergence_engine_kernel.declarations import check_declaration
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.lint.cli import main as lint_main
+from convergence_engine_kernel.lint.config import config_from_mapping
+from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.records.create import create_decision, create_principle, create_tension
+from tests.conftest import lint
+
+TODAY = datetime.date(2026, 12, 8)
+
+
+def reference(kind: str, uuid: str, title: str) -> str:
+    return f'{{record_kind: {kind}, record_uuid: {uuid}, record_title: "{title}"}}'
+
+
+def uuid_of(path: Path, kind: str) -> str:
+    line = next(line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(f"{kind}_uuid:"))
+    return line.split(":", 1)[1].strip()
+
+
+def add_fields(path: Path, *lines: str) -> None:
+    """Insert front-matter lines before the closing `---`."""
+    text = path.read_text(encoding="utf-8")
+    head, _, body = text.partition("\n---\n")
+    path.write_text(head + "\n" + "\n".join(lines) + "\n---\n" + body, encoding="utf-8")
+
+
+def found(root: Path, *check_ids: str) -> list[Finding]:
+    return [finding for finding in lint(root, notices=True) if finding.check_id in check_ids]
+
+
+@pytest.fixture
+def principled(engine_repository: Path, record_minter: Callable[[], str]) -> dict[str, Path]:
+    root = engine_repository
+    return {
+        "loud": create_principle(root, "fail-loud", "Fail loud, never lose work silently", mint=record_minter),
+        "available": create_principle(root, "stay-available", "Stay available", mint=record_minter),
+        "decision": create_decision(root, TODAY, "rest-on-principles", "Rest on principles", ["vocabulary"], mint=record_minter),
+    }
+
+
+class TestTheKinds:
+    def test_principle_and_tension_are_kernel_kinds(self) -> None:
+        kinds = kernel_kinds()
+        assert kinds["principle"].sections == ("Statement", "Reason")
+        assert kinds["tension"].homes == ("tensions/{slug}.md",)
+        principles = next(field for field in kinds["decision"].fields if field.name == "principles")
+        assert principles.reference_kinds == ("principle",)
+
+    def test_created_records_lint_clean(self, engine_repository: Path, principled: dict[str, Path]) -> None:
+        assert found(engine_repository, "FRONT_MATTER", "FIELDS_ALLOWED", "FIELD_VALUE", "SECTIONS", "TEMPLATE_GUIDANCE") == []
+
+    def test_a_tension_names_two_principles(
+        self, engine_repository: Path, principled: dict[str, Path], record_minter: Callable[[], str]
+    ) -> None:
+        loud, available = uuid_of(principled["loud"], "principle"), uuid_of(principled["available"], "principle")
+        path = create_tension(engine_repository, "loud-or-available", "Loud or available", [loud, available], mint=record_minter)
+        assert path.name == "loud-or-available.md"
+        assert found(engine_repository, "TENSION_PAIR", "REFERENCE_OBJECT", "REFERENCE_RESOLVES") == []
+
+    def test_a_tension_needs_two_different_principles(self, engine_repository: Path, principled: dict[str, Path]) -> None:
+        loud = uuid_of(principled["loud"], "principle")
+        with pytest.raises(InvalidArgument, match="exactly two different principles"):
+            create_tension(engine_repository, "x", "X", [loud, loud])
+        decision = uuid_of(principled["decision"], "decision")
+        with pytest.raises(InvalidArgument, match="principles only"):
+            create_tension(engine_repository, "x", "X", [loud, decision])
+
+    def test_lint_refuses_a_tension_of_one(
+        self, engine_repository: Path, principled: dict[str, Path], record_minter: Callable[[], str]
+    ) -> None:
+        loud, available = uuid_of(principled["loud"], "principle"), uuid_of(principled["available"], "principle")
+        path = create_tension(engine_repository, "t", "T", [loud, available], mint=record_minter)
+        text = path.read_text(encoding="utf-8")
+        lines = [line for line in text.splitlines() if available not in line]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        assert [finding.check_id for finding in found(engine_repository, "TENSION_PAIR")] == ["TENSION_PAIR"]
+
+
+class TestReferenceKinds:
+    def test_a_reference_field_may_limit_its_kinds(self) -> None:
+        declaration = {
+            "kinds": [
+                {
+                    "name": "rule",
+                    "cited_as": "rule",
+                    "record_schema_version": 1,
+                    "identity_class": "standing",
+                    "shape": "living",
+                    "storage": "markdown",
+                    "repository": "engine",
+                    "homes": ["rules/{slug}.md"],
+                    "template": "templates/rule.template.md",
+                    "fields": {
+                        "rule_uuid": {"type": "uuid", "required": True},
+                        "rule_slug": {"type": "slug", "required": True},
+                        "title": {"type": "text", "required": True},
+                        "realizes": {"type": "references", "reference_kinds": ["principle"]},
+                        "wrong": {"type": "text", "reference_kinds": ["principle"]},
+                    },
+                    "sections": [],
+                    "signed_by": None,
+                }
+            ],
+        }
+        problems = [problem.message for problem in check_declaration(declaration)]
+        assert problems == [
+            "kind rule, field wrong: only a reference field limits what it names, by a list of kind names in `reference_kinds`"
+        ]
+
+    def test_a_field_keeps_its_kinds_everywhere(self) -> None:
+        kernel = [kind for kind in kernel_kinds().kinds]
+        assert kernel  # the kernel's own declaration passes with `principles` on two kinds
+        clash = {
+            "kinds": [
+                {
+                    "name": "rule",
+                    "cited_as": "rule",
+                    "record_schema_version": 1,
+                    "identity_class": "standing",
+                    "shape": "living",
+                    "storage": "markdown",
+                    "repository": "engine",
+                    "homes": ["rules/{slug}.md"],
+                    "template": "templates/rule.template.md",
+                    "fields": {
+                        "rule_uuid": {"type": "uuid", "required": True},
+                        "rule_slug": {"type": "slug", "required": True},
+                        "title": {"type": "text", "required": True},
+                        "principles": {"type": "references"},
+                    },
+                    "sections": [],
+                    "signed_by": None,
+                }
+            ],
+        }
+        from convergence_engine_kernel.record_kinds import kernel_declared_kinds
+
+        assert any(problem.check_id == "FIELD_COLLISION" for problem in check_declaration(clash, kernel_declared_kinds()))
+
+    def test_a_decision_names_only_principles_under_principles(self, engine_repository: Path, principled: dict[str, Path]) -> None:
+        decision = principled["decision"]
+        add_fields(decision, f"principles: [{reference('decision', uuid_of(decision, 'decision'), 'Rest on principles')}]")
+        messages = [finding.message for finding in found(engine_repository, "REFERENCE_OBJECT")]
+        assert messages == ["principles entry 1: principles names only records of kind principle"]
+
+
+class TestDecisionsNameTheirPrinciples:
+    def name_principle(self, principled: dict[str, Path], field: str = "principles", key: str = "loud") -> None:
+        principle = principled[key]
+        title = "Fail loud, never lose work silently" if key == "loud" else "Stay available"
+        add_fields(principled["decision"], f"{field}: [{reference('principle', uuid_of(principle, 'principle'), title)}]")
+
+    def test_elsewhere_one_notice_counts_those_without(self, engine_repository: Path, principled: dict[str, Path]) -> None:
+        notices = found(engine_repository, "DECISION_PRINCIPLES")
+        assert [(finding.path, finding.message) for finding in notices] == [
+            ("decisions/registry.md", "1 of 1 Decisions name no principle that grounds them")
+        ]
+        self.name_principle(principled)
+        assert found(engine_repository, "DECISION_PRINCIPLES", "REFERENCE_OBJECT", "REFERENCE_RESOLVES") == []
+
+    def test_required_where_configured(self, engine_repository: Path, principled: dict[str, Path]) -> None:
+        config = engine_repository / ".engine-lint.yaml"
+        config.write_text(config.read_text(encoding="utf-8") + "decisions_require_principles: true\n", encoding="utf-8")
+        assert [finding.path for finding in found(engine_repository, "DECISION_PRINCIPLES")] == [
+            "decisions/2026/12/2026-12-08-rest-on-principles.md"
+        ]
+        assert lint_main([str(engine_repository)]) == 1
+        self.name_principle(principled)
+        assert found(engine_repository, "DECISION_PRINCIPLES") == []
+
+    def test_a_notice_never_fails_even_strictly(
+        self, engine_repository: Path, principled: dict[str, Path], capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert lint_main([str(engine_repository), "--strict"]) == 0
+        assert "NOTE DECISION_PRINCIPLES" in capsys.readouterr().out
+
+    def test_setting_aside_with_no_tension_is_a_notice(
+        self, engine_repository: Path, principled: dict[str, Path], record_minter: Callable[[], str]
+    ) -> None:
+        self.name_principle(principled, "principles_set_aside", "available")
+        assert [finding.message for finding in found(engine_repository, "TENSION_UNDECLARED")] == [
+            "it names principles it sets aside, but no principle that leads, under principles"
+        ]
+        self.name_principle(principled)
+        assert len(found(engine_repository, "TENSION_UNDECLARED")) == 1
+        loud, available = uuid_of(principled["loud"], "principle"), uuid_of(principled["available"], "principle")
+        create_tension(engine_repository, "loud-or-available", "Loud or available", [loud, available], mint=record_minter)
+        assert found(engine_repository, "TENSION_UNDECLARED") == []
+
+    def test_resting_on_an_ended_principle_is_a_notice(self, engine_repository: Path, principled: dict[str, Path]) -> None:
+        self.name_principle(principled)
+        assert found(engine_repository, "PRINCIPLE_ENDED") == []
+        loud = principled["loud"]
+        loud.write_text(loud.read_text(encoding="utf-8").replace("standing: draft", "standing: retired"), encoding="utf-8")
+        assert [finding.message for finding in found(engine_repository, "PRINCIPLE_ENDED")] == [
+            "it rests on principle:fail-loud, which is retired; re-check it"
+        ]
+
+
+class TestConfiguration:
+    def test_the_new_keys(self) -> None:
+        kinds = kernel_kinds()
+        config = config_from_mapping({"decisions_require_principles": True, "module_placement_root": "standard-modules/"}, kinds)
+        assert (config.decisions_require_principles, config.module_placement_root) == (True, "standard-modules")
+        assert config.severities["MODULE_DEPTH"] == "notice"
+        assert config.severities["MODULE_REQUIRES"] == "blocking"
+
+    @pytest.mark.parametrize(
+        ("raw", "fragment"),
+        [({"decisions_require_principles": "yes"}, "true or false"), ({"module_placement_root": "/abs"}, "relative to the root")],
+    )
+    def test_malformed_keys(self, raw: dict[str, object], fragment: str) -> None:
+        with pytest.raises(MalformedRecord, match=fragment):
+            config_from_mapping(raw, kernel_kinds())
+
+    def test_a_check_may_be_set_to_notice(self) -> None:
+        config = config_from_mapping({"checks": {"MODULE_REQUIRES": "notice"}}, kernel_kinds())
+        assert config.severities["MODULE_REQUIRES"] == "notice"

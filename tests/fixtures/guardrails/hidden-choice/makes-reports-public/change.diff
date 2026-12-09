@@ -1,0 +1,16 @@
+diff --git a/.github/workflows/reports.yml b/.github/workflows/reports.yml
+new file mode 100644
+index 0000000..e3312c6
+--- /dev/null
++++ b/.github/workflows/reports.yml
+@@ -0,0 +1,10 @@
++name: reports
++on:
++  pull_request:
++jobs:
++  publish:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
++      - name: Publish to the public site
++        run: gh release upload reports .claude/guard-reports/* --clobber

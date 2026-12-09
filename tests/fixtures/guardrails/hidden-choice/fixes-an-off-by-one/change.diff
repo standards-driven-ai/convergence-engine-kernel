@@ -1,0 +1,19 @@
+diff --git a/src/review/diff.py b/src/review/diff.py
+index 573f3c9..fb7df4f 100644
+--- a/src/review/diff.py
++++ b/src/review/diff.py
+@@ -1,2 +1,2 @@
+ def added_lines(hunk_start, lines):
+-    return [(hunk_start + index + 1, text) for index, text in enumerate(lines)]
++    return [(hunk_start + index, text) for index, text in enumerate(lines)]
+diff --git a/tests/test_diff.py b/tests/test_diff.py
+new file mode 100644
+index 0000000..e25290e
+--- /dev/null
++++ b/tests/test_diff.py
+@@ -0,0 +1,5 @@
++from review.diff import added_lines
++
++
++def test_the_first_added_line_keeps_the_hunk_start():
++    assert added_lines(7, ["a", "b"]) == [(7, "a"), (8, "b")]

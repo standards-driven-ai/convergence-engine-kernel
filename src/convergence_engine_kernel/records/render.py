@@ -1,0 +1,82 @@
+"""Pure building blocks for a new record: validated slugs, rendered templates, index rows."""
+
+import datetime
+from string import Template
+
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.front_matter import split_front_matter, yaml_quoted
+from convergence_engine_kernel.record_kinds import SLUG_PATTERN
+
+
+def require_slug_words(slug_words: str) -> str:
+    if not SLUG_PATTERN.match(slug_words):
+        raise InvalidArgument(f"--slug `{slug_words}` must be lowercase words joined by hyphens")
+    return slug_words
+
+
+def require_registered_list(argument: str, values: list[str], registered: frozenset[str], registry_slug: str) -> list[str]:
+    if not values:
+        raise InvalidArgument(f"{argument} needs at least one value from registry:{registry_slug}")
+    if len(set(values)) != len(values):
+        raise InvalidArgument(f"{argument} lists a value more than once")
+    for value in values:
+        require_registered(argument, value, registered, registry_slug)
+    return values
+
+
+def require_line(argument: str, text: str) -> str:
+    stripped = text.strip()
+    if not stripped or "\n" in stripped or "|" in stripped or stripped != text:
+        raise InvalidArgument(f"{argument} must be one line of text, without `|` or surrounding spaces")
+    return text
+
+
+def require_registered(argument: str, value: str, registered: frozenset[str], registry_slug: str) -> str:
+    if value not in registered:
+        raise InvalidArgument(f"{argument} `{value}` is not in registry:{registry_slug} ({', '.join(sorted(registered))})")
+    return value
+
+
+def decision_slug(decision_date: datetime.date, slug_words: str) -> str:
+    return f"{decision_date.isoformat()}-{slug_words}"
+
+
+def yaml_flow_list(values: list[str]) -> str:
+    return "[" + ", ".join(values) + "]"
+
+
+def reference_object_lines(references: list[tuple[str, str, str]]) -> str:
+    """One `- {record_kind, record_uuid, record_title}` line per (kind, UUID, title), indented under its field."""
+    return "\n".join(
+        f"  - {{record_kind: {kind}, record_uuid: {record_uuid}, record_title: {yaml_quoted(title)}}}"
+        for kind, record_uuid, title in references
+    )
+
+
+def render_template(template_text: str, values: dict[str, str]) -> str:
+    try:
+        return Template(template_text).substitute(values)
+    except (KeyError, ValueError) as error:
+        raise MalformedRecord(f"the template has a placeholder with no value: {error}") from error
+
+
+def without_template_guidance(record_text: str) -> str:
+    """The record without its template's guidance: every front-matter line starting `#` in the first column is dropped."""
+    split = split_front_matter(record_text)
+    if split.front_matter_text is None:
+        return record_text
+    header = "".join(line for line in split.front_matter_text.splitlines(keepends=True) if not line.startswith("#"))
+    return f"---\n{header}---\n{split.body}"
+
+
+def index_row(kind_name: str, slug: str, title: str) -> str:
+    return f"| `{kind_name}:{slug}` | {title} |"
+
+
+def append_index_row(registry_text: str, row: str) -> str:
+    lines = registry_text.splitlines()
+    table_lines = [index for index, line in enumerate(lines) if line.startswith("|")]
+    if len(table_lines) < 2:
+        raise MalformedRecord("the index registry has no table to add a row to")
+    insert_at = table_lines[-1] + 1
+    return "\n".join([*lines[:insert_at], row, *lines[insert_at:]]) + "\n"

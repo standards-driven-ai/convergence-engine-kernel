@@ -1,0 +1,21 @@
+# The kernel's default model pins (guideline:model-pinning): for each discipline (`default` stands for every discipline
+# not named), each harness's models at each capability grade (registry:capability-grades), most preferred first. A
+# grade may hold several models; the first available is the default and the lead may choose any of them. A grade with
+# none available falls to each more capable grade, then each less capable one (the group's
+# advanced.grade_fallback_order, registry:configuration-keys, may reverse it). `standard_grade` names, per discipline, the grade that is
+# standard for that work. A repository replaces any list or standard grade in its .engine-harness.yaml; a person lists
+# the models their plan or provider lacks in the git-ignored .engine-harness.local.yaml.
+standard_grade:
+  default: advanced
+model_grades:
+  default:
+    claude-code:
+      frontier: [claude-fable-5-2]
+      advanced: [claude-opus-5-5]
+      proficient: [claude-sonnet-5-5]
+      light: [claude-haiku-5-5]
+    opencode:
+      # Kimi K3.1 Pro through the Moonshot AI provider, at the advanced grade until it is graded against the others.
+      # TODO(verify): OpenCode v2.4.4 knows the moonshotai provider and Kimi K3 by name, but this exact ID was not
+      # confirmed locally, and no session has run it.
+      advanced: [moonshotai/kimi-k3.1-pro]

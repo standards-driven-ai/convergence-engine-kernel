@@ -1,0 +1,11 @@
+---
+decision_uuid: 00000000-0000-4000-8000-000000000046
+decision_slug: 2026-11-27-an-example
+title: "An example, whose title
+  runs onto a second line"
+scope: repository
+---
+
+# An example
+
+title: not the header, so never stamped
