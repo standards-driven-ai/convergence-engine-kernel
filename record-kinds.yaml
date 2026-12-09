@@ -28,6 +28,10 @@
 # `repository: workspace` or `group` keeps a kind's records in workspaces: a record of it anywhere else is KIND_REPOSITORY,
 # which no configuration lowers.
 # A path that matches several homes belongs to the first kind, and the first home, listed here that it matches.
+#
+# `retired_names` lists each field name or term the kernel renamed, with its replacement and the date it was retired
+# (guideline:shapes-and-migrations § Retired Names). engine-lint flags any of them in a record (RETIRED_NAME) for 30 days
+# after `retired_on`; a ratified sealed record is history and is not checked. Only the kernel's declaration lists them.
 kinds:
   - name: registry
     cited_as: registry
@@ -581,3 +585,13 @@ kinds:
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-11-27-the-review-battery-is-a-kernel-tool"
       - "guideline:review-battery § Run Log"
+
+retired_names:
+  # decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them; the rename was made in place.
+  - {retired: outweighs, replacement: principles_set_aside, retired_on: 2026-12-08}
+  # A standard names the Decisions that govern it in governed_by, the field a registry, guardrail and procedure declare.
+  - {retired: backed_by_decisions, replacement: governed_by, retired_on: 2026-12-09}
+  # decision:2026-12-02-guardrails-are-rule-based-closed-question-or-model-run-and-posture-replaces-stance
+  - {retired: stance, replacement: posture, retired_on: 2026-12-02}
+  # decision:2026-12-09-facets-make-standard-modules-composable: a manifest's classification by `stack` becomes `ecosystem`.
+  - {retired: stack, replacement: ecosystem, retired_on: 2026-12-09}

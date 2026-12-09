@@ -4,6 +4,7 @@ Pure: takes the parsed YAML and returns the problems found, each tagged with the
 reads a file or raises for a malformed declaration.
 """
 
+import datetime
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -13,6 +14,8 @@ from convergence_engine_kernel.identity import IdentityClass
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
 
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
+# A retired name is a field name or a vocabulary value, so it may hold hyphens as well as underscores.
+RETIRED_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:[_-][a-z0-9]+)*$")
 CITED_AS_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 CAPABILITY_PATTERN = CITED_AS_PATTERN
 
@@ -433,15 +436,43 @@ def _collision_problems(kinds: Iterable[dict[str, Any]]) -> list[DeclarationProb
     return problems
 
 
+def _retired_name_problems(retired_names: Any, kinds: Iterable[dict[str, Any]]) -> list[DeclarationProblem]:
+    """Each retired name is a name, mapped to a different replacement, listed once, and no kind still declares it as a field."""
+    if not isinstance(retired_names, list) or not retired_names:
+        return [_problem("retired_names is a non-empty list of {retired, replacement, retired_on}")]
+    problems: list[DeclarationProblem] = []
+    seen: set[str] = set()
+    declared = {str(field_name) for kind in kinds for field_name in kind.get("fields", {})}
+    for entry in retired_names:
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {"retired", "replacement", "retired_on"}
+            or not all(isinstance(entry[key], str) and RETIRED_NAME_PATTERN.match(entry[key]) for key in ("retired", "replacement"))
+            or entry["retired"] == entry["replacement"]
+            or type(entry["retired_on"]) is not datetime.date
+        ):
+            problems.append(
+                _problem(f"a retired name holds exactly the name, a different replacement and the date it was retired, not {entry!r}")
+            )
+            continue
+        if entry["retired"] in seen:
+            problems.append(_problem(f"retired name `{entry['retired']}` is listed more than once"))
+        if entry["retired"] in declared:
+            problems.append(_problem(f"retired name `{entry['retired']}` is still declared as a field"))
+        seen.add(entry["retired"])
+    return problems
+
+
 def check_declaration(raw: Any, existing_kinds: Iterable[dict[str, Any]] = (), specialized: bool = False) -> list[DeclarationProblem]:
     """Every problem with a declaration. `existing_kinds` are kinds already declared (the kernel's), raw, for collisions;
-    `specialized` holds a standard module's or an engine's declaration to the standard for a specialized kind."""
-    if not isinstance(raw, dict) or set(raw) != {"kinds"}:
+    `specialized` holds a standard module's or an engine's declaration to the standard for a specialized kind. Only the
+    kernel's declaration lists retired names."""
+    allowed = {"kinds"} if specialized else {"kinds", "retired_names"}
+    if not isinstance(raw, dict) or "kinds" not in raw or not set(raw) <= allowed:
         found = ", ".join(sorted(map(str, raw))) if isinstance(raw, dict) else "no mapping"
+        holds = "exactly kinds" if specialized else "kinds, and optionally retired_names"
         return [
-            _problem(
-                f"a declaration holds exactly kinds, not {found}; a file in an older shape is brought up to date by `{MIGRATE_COMMAND}`"
-            )
+            _problem(f"a declaration holds {holds}, not {found}; a file in an older shape is brought up to date by `{MIGRATE_COMMAND}`")
         ]
     kinds = raw["kinds"]
     if not isinstance(kinds, list) or not kinds:
@@ -458,4 +489,6 @@ def check_declaration(raw: Any, existing_kinds: Iterable[dict[str, Any]] = (), s
         repeated = sorted({value for value in values if values.count(value) > 1})
         if repeated:
             problems.append(_problem(f"a kind {label} is declared more than once: {', '.join(repeated)}"))
+    if "retired_names" in raw:
+        problems += _retired_name_problems(raw["retired_names"], [*existing, *kinds])
     return problems + _collision_problems([*existing, *kinds])
