@@ -28,7 +28,7 @@ Each repository selects the guardrails that apply to it in `.engine-review.yaml`
 
 ## When the Battery Runs
 
-The battery is expensive, so it runs once, when the work is ready for review: after every requested item is done, or after the ratifier has agreed to defer the rest. It does not run on each commit. It runs again only when its findings send work back, and then only the guardrails whose surfaces the resulting changes touch. Lint is cheap and runs on every commit, through the pre-commit hook, and again in CI on every pull request (`.github/workflows/pre-commit.yml`, which runs `task pre-commit`).
+The battery is expensive, so it runs once, when the work is ready to merge: after every requested item is done (or the ratifier has agreed to defer the rest) and committed, and after any ratification or sign-off the change needs is given, so the reviewers read the final change. A draft pull request may be open long before. It does not run on each commit. It runs again only when its findings send work back, and then only the guardrails whose surfaces the resulting changes touch. Lint is cheap and runs on every commit, through the pre-commit hook, and again in CI on every pull request (`.github/workflows/pre-commit.yml`, which runs `task pre-commit`).
 
 ## The Review Battery
 
@@ -38,7 +38,7 @@ The `review-battery` skill runs it. Each run:
 2. **Drafts the description**, so the guardrails that read it can run.
 3. **Scopes once.** `engine-review scope` selects the guardrails; `engine-review write-context` writes the review context: the diff command, the changed files with their surfaces and changed sections, the generated files and the version-bump-only files left out (a file whose every changed line is a `version` line in YAML or TOML; it still selects the guardrails over its surfaces, so versioning checks it), the guardrails selected, forbidden-string matches, the lint output, and what the change touches: what governs each changed file, what each newly cited record is, and what cites each changed record, answered whole by `engine-context-retrieval`. Every reviewer reads it first, reads only the hunks its checklist needs, and asks `engine-context-retrieval` before searching for anything else.
 4. **Runs the reviewers** of each selected guardrail, in parallel, each seeing only the inputs its review pass permits (`registry:review-passes`).
-5. **Gates**: findings are fixed or waived (§ Findings) before the pull request opens.
+5. **Gates**: findings are fixed or waived (§ Findings) before the pull request is marked ready or merged.
 6. **Reports** once, in `.claude/guard-reports/` (git-ignored), summarized in the description.
 7. **Logs** the run (§ Run Log).
 
