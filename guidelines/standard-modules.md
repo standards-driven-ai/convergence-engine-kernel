@@ -8,7 +8,7 @@ related_records:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
   - {record_kind: decision, record_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d, record_title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"}
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
-  - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's signing capability bare where the module is selected, and qualified by its slug anywhere"}
+  - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
 ---
 
 # Standard modules
@@ -51,7 +51,7 @@ How a standard module (a released, versioned set of standards an engine or works
 
 - A sealed kind a standard module declares names the capability that signs it in its `signed_by`, and that declaration registers it: the kernel's `registry:capabilities` does not list it.
 - How a grant names it, bare where the module is selected and as `{module_slug}/{capability}` anywhere: `guideline:members-and-grants` § Grants.
-- `engine-record ratify`, `sign-statement` and `engine-review gate` read the selected standard modules' kinds (`guideline:members-and-grants` § Ratifying a Record, § Signed Statements), so they need the selected modules synced (`engine-module sync`). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
+- `engine-record ratify`, `sign-statement` and `engine-review gate` read the selected standard modules' kinds, so they need the selected modules synced (`engine-module sync`; `artifact-types/registry.md` § Standard Module Selection and Lock). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
 
 ## What a Selecting Repository May Change
 

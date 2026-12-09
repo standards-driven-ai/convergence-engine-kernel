@@ -11,7 +11,7 @@ governed_by:
 
 # Capabilities
 
-The capabilities a member may be granted, each a verb on an object, named in a mark's `capability`, a kind's `signed_by` and a grant statement's `capabilities` (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`; how a grant is checked: `guideline:members-and-grants`). An engine or standard module registers its own in its declaration; a standard module's kinds name theirs in `signed_by`, known where the module is selected (`guideline:standard-modules` § Signing a Standard Module's Kinds).
+The capabilities a member may be granted, each a verb on an object, named in a mark's `capability`, a kind's `signed_by` and a grant statement's `capabilities` (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`; how a grant is checked: `guideline:members-and-grants`). An engine or standard module registers its own in its declaration; a standard module's kinds name theirs in `signed_by`, known where the module is selected (`guideline:standard-modules` § Signing a Standard Module's Kinds; why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`).
 
 | Value | Meaning |
 | --- | --- |

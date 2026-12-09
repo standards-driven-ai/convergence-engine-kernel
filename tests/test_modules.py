@@ -36,6 +36,7 @@ from convergence_engine_kernel.procedures.operations import open_runs, procedure
 from convergence_engine_kernel.procedures.store import load_procedure_set
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
+from convergence_engine_kernel.review.battery import gate_merge
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.statements.coverage import requirements
 from tests.conftest import fixed_uuid
@@ -52,6 +53,7 @@ from tests.test_grants import (
     WORKSPACE,
     WORKSPACE_IDENTITY,
     committed,
+    git,
     grant_text,
     member_text,
     write,
@@ -1185,7 +1187,7 @@ class TestSigningAModuleKind:
         write(root, f"grants/{DELEGATED_SLUG}.md", delegated)
         return committed(root)
 
-    def selecting(self, root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, group: Path) -> Path:
+    def with_group_grants_and_a_use_case(self, root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, group: Path) -> Path:
         """`root` with the group's workspace named as the one holding its grants, and found through this machine's directory."""
         (root / ".engine-lint.yaml").write_text(WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n", encoding="utf-8")
         (root / self.USE_CASE_PATH).write_text(example("conforming"), encoding="utf-8")
@@ -1208,18 +1210,33 @@ class TestSigningAModuleKind:
     def test_a_use_case_is_ratified_under_a_qualified_grant_in_the_group_workspace(
         self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        root = self.selecting(selected, tmp_path, monkeypatch, self.group(tmp_path))
+        root = self.with_group_grants_and_a_use_case(selected, tmp_path, monkeypatch, self.group(tmp_path))
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 0
         mark = (root / self.USE_CASE_PATH).read_text(encoding="utf-8").split("ratified: ", 1)[1].splitlines()[0]
         assert f"capability: confirm-use-case, grant: {{record_kind: grant, record_uuid: {DELEGATED_GRANT}" in mark
         assert f"workspace_uuid: {WORKSPACE}" in mark
+        assert "module_slug: use-case" in mark
         assert lint_with_modules(root) == []
+
+    def test_a_mark_whose_coverage_omits_the_declaring_module_is_found_once_the_record_changes(
+        self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The declaring module is a fact the mark keeps, checked against the record like its other facts."""
+        root = self.with_group_grants_and_a_use_case(selected, tmp_path, monkeypatch, self.group(tmp_path))
+        assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 0
+        path = root / self.USE_CASE_PATH
+        path.write_text(path.read_text(encoding="utf-8").replace(", module_slug: use-case", ""), encoding="utf-8")
+        findings = lint_with_modules(root)
+        assert any(finding.check_id == "GRANT_CHAIN" and "does not allow confirm-use-case" in finding.message for finding in findings)
+        assert any(
+            finding.check_id == "GRANT_CHAIN" and "covered_as must be the record's own facts" in finding.message for finding in findings
+        )
 
     @pytest.mark.parametrize("capability", ["other-module/confirm-use-case", "use-case/confirm-everything"])
     def test_a_qualified_name_the_module_does_not_sign_with_is_refused(
         self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], capability: str
     ) -> None:
-        root = self.selecting(selected, tmp_path, monkeypatch, self.group(tmp_path, capability))
+        root = self.with_group_grants_and_a_use_case(selected, tmp_path, monkeypatch, self.group(tmp_path, capability))
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 2
         assert "does not allow confirm-use-case" in capsys.readouterr().err
         assert "ratified:" not in (root / self.USE_CASE_PATH).read_text(encoding="utf-8")
@@ -1227,7 +1244,7 @@ class TestSigningAModuleKind:
     def test_a_use_case_is_refused_where_the_module_is_not_selected(
         self, workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        root = self.selecting(workspace, tmp_path, monkeypatch, self.group(tmp_path))
+        root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 2
         assert "is not a record in this repository" in capsys.readouterr().err
 
@@ -1274,7 +1291,7 @@ class TestSigningAModuleKind:
         """Ratify reads the kinds in force where the record sits, as lint does: a project's own selection inside the project."""
         (workspace / "products").mkdir()
         add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url, project="products")
-        root = self.selecting(workspace, tmp_path, monkeypatch, self.group(tmp_path))
+        root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
         (root / self.USE_CASE_PATH).unlink()
         record = f"products/{self.USE_CASE_PATH}"
         (root / record).parent.mkdir(parents=True)
@@ -1289,3 +1306,52 @@ class TestSigningAModuleKind:
         """They decide the kinds whose marks need a statement, so a request cannot drop a requirement unsigned."""
         needed, _ = requirements([path], lambda _path: b"before", lambda _path: b"after", kernel_kinds(), frozenset({ROOT_HOLDER}))
         assert [(requirement.path, requirement.acceptable) for requirement in needed] == [(path, frozenset({ROOT_HOLDER}))]
+
+    @pytest.mark.parametrize("project_names_the_group", [True, False])
+    def test_ratify_in_a_project_reads_the_projects_own_lint_configuration(
+        self, workspace: Path, standards: SourceRepository, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, project_names_the_group: bool
+    ) -> None:
+        """Only the project's own .engine-lint.yaml names where its grants are held here, so ratify finds the grant through it."""
+        (workspace / "products").mkdir()
+        add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url, project="products")
+        root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
+        (root / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+        if project_names_the_group:
+            (root / "products/.engine-lint.yaml").write_text(
+                WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n", encoding="utf-8"
+            )
+        record = f"products/{self.USE_CASE_PATH}"
+        (root / record).parent.mkdir(parents=True)
+        (root / self.USE_CASE_PATH).rename(root / record)
+        assert (self.ratify(root, DELEGATE, DELEGATED_GRANT, record) == 0) is project_names_the_group
+        assert ("ratified:" in (root / record).read_text(encoding="utf-8")) is project_names_the_group
+
+    def test_sign_statement_stops_where_the_selected_modules_are_not_synced(
+        self, selected: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        shutil.rmtree(selected / CACHE_DIRECTORY)
+        arguments = ["sign-statement", "--root", str(selected), "--member-uuid", DELEGATE, "--key", str(tmp_path / "key")]
+        assert record_main([*arguments, "--base", "main"]) == 2
+        assert "engine-module sync" in capsys.readouterr().err
+        assert not (selected / "statements").exists()
+
+    def committed_ignoring_the_cache(self, root: Path) -> None:
+        (root / ".gitignore").write_text(f"{CACHE_DIRECTORY}/\n", encoding="utf-8")
+        committed(root)
+
+    def test_the_gate_stops_where_the_selected_modules_are_not_synced(self, selected: Path) -> None:
+        self.committed_ignoring_the_cache(selected)
+        shutil.rmtree(selected / CACHE_DIRECTORY)
+        with pytest.raises(ModulesNotSynced):
+            gate_merge(selected, "main", "HEAD", lambda _uuid: pytest.fail("no workspace is named"))
+
+    def test_the_gate_needs_a_statement_for_a_mark_on_a_use_case(self, selected: Path) -> None:
+        path = selected / self.USE_CASE_PATH
+        path.write_text(example("conforming"), encoding="utf-8")
+        self.committed_ignoring_the_cache(selected)
+        git(selected, "checkout", "-q", "-b", "request")
+        mark = f'ratified: {{member_uuid: {DELEGATE}, capability: confirm-use-case, ratified_on: 2026-12-08, source: "{SOURCE}"}}\n'
+        path.write_text(path.read_text(encoding="utf-8").replace("---\n", "---\n" + mark, 1), encoding="utf-8")
+        git(selected, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-am", "a mark")
+        problems = gate_merge(selected, "main", "HEAD", lambda _uuid: pytest.fail("no workspace is named"))
+        assert any(self.USE_CASE_PATH in problem for problem in problems)

@@ -254,6 +254,9 @@ class TestStatementShape:
             ({"concerns": [], "engine_uuid": "x"}, ["covered_as.engine_uuid"]),
             ({"concerns": ["Not A Slug"]}, ["covered_as.concerns"]),
             ({"concerns": [], "result_kind": 3}, ["covered_as.result_kind"]),
+            ({"concerns": [], "module_slug": "use-case"}, []),
+            ({"concerns": [], "module_slug": "use-case/confirm-use-case"}, ["covered_as.module_slug"]),
+            ({"concerns": [], "module_slug": ""}, ["covered_as.module_slug"]),
         ],
     )
     def test_covered_as(self, raw: object, expected: list[str]) -> None:
@@ -304,24 +307,25 @@ class TestModuleCapabilities:
         root = grant(ROOT_GRANT, ROOT_HOLDER, statements, mark(ROOT_HOLDER, "grant-capability", None), basis="bootstrap")
         return grant_records([root], MEMBERS)
 
-    def confirmation(self) -> Mark:
-        return mark(ROOT_HOLDER, "confirm-use-case", ROOT_GRANT, covered=self.USE_CASE)
+    def confirmation(self, module_slug: str | None = "use-case") -> Mark:
+        """A mark confirming a use case, its coverage recording the standard module that declares the kind."""
+        return mark(ROOT_HOLDER, "confirm-use-case", ROOT_GRANT, covered=replace(self.USE_CASE, module_slug=module_slug))
 
     def test_a_qualified_grant_entitles_a_mark_on_its_modules_kind(self) -> None:
-        assert chain_problems(self.confirmation(), self.records(allow(self.QUALIFIED)), "use-case") == []
+        assert chain_problems(self.confirmation(), self.records(allow(self.QUALIFIED))) == []
 
     def test_a_qualified_grant_entitles_nothing_on_another_modules_kind_or_a_kind_no_module_declares(self) -> None:
         records = self.records(allow(self.QUALIFIED))
-        assert any("does not allow" in problem for problem in chain_problems(self.confirmation(), records, "other-module"))
-        assert any("does not allow" in problem for problem in chain_problems(self.confirmation(), records, None))
+        assert any("does not allow" in problem for problem in chain_problems(self.confirmation("other-module"), records))
+        assert any("does not allow" in problem for problem in chain_problems(self.confirmation(None), records))
 
     def test_a_bare_grant_entitles_a_mark_on_a_selected_modules_kind(self) -> None:
-        assert chain_problems(self.confirmation(), self.records(allow("confirm-use-case")), "use-case") == []
+        assert chain_problems(self.confirmation(), self.records(allow("confirm-use-case"))) == []
 
     def test_a_deny_under_either_name_refuses(self) -> None:
         for denied in (self.QUALIFIED, "confirm-use-case"):
             records = self.records(allow("confirm-use-case", self.QUALIFIED), deny(denied))
-            assert any("denies" in problem for problem in chain_problems(self.confirmation(), records, "use-case"))
+            assert any("denies" in problem for problem in chain_problems(self.confirmation(), records))
 
     @pytest.mark.parametrize(
         "first, second, expected",
@@ -508,16 +512,21 @@ class TestChain:
 
 class TestCoverage:
     def test_a_repository_record_is_covered_as_its_own_facts(self) -> None:
-        assert record_coverage("decision", {"scope": "repository", "concerns": ["vocabulary"]}, ENGINE_A, "ratify-decision") == Coverage(
-            ENGINE_A, None, ("vocabulary",)
-        )
+        fields = {"scope": "repository", "concerns": ["vocabulary"]}
+        assert record_coverage("decision", fields, ENGINE_A, "ratify-decision", None) == Coverage(ENGINE_A, None, ("vocabulary",))
 
     def test_a_result_is_covered_as_its_kind(self) -> None:
-        assert record_coverage("use_case", {}, None, "ratify-result") == Coverage(None, None, (), "use_case")
+        assert record_coverage("use_case", {}, None, "ratify-result", None) == Coverage(None, None, (), "use_case")
+
+    def test_a_standard_modules_kind_is_covered_as_that_modules(self) -> None:
+        """The declaring module is a fact the mark keeps, so a qualified grant is checked against it, not the record's place."""
+        coverage = record_coverage("use-case", {}, None, "confirm-use-case", "use-case")
+        assert coverage == Coverage(None, None, (), None, "use-case")
+        assert isinstance(coverage, Coverage) and coverage.as_mapping() == {"concerns": [], "module_slug": "use-case"}
 
     @pytest.mark.parametrize("fields", [{"scope": "writing"}, {"concerns": "vocabulary"}])
     def test_what_cannot_be_covered_is_named(self, fields: dict[str, object]) -> None:
-        assert isinstance(record_coverage("decision", fields, None, "ratify-decision"), str)
+        assert isinstance(record_coverage("decision", fields, None, "ratify-decision", None), str)
 
 
 # A workspace holding members and grants, written as files.

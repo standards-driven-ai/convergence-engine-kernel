@@ -116,10 +116,11 @@ def _mark_findings(
     records = locations.of(mark.grant_workspace_uuid)
     if isinstance(records, str):
         return [*findings, Finding("GRANT_UNRESOLVED", summary.path, f"grants not checkable here: {records}")]
-    problems = chain_problems(mark, records, module_slug_by_signed_kind.get(kind.name))
+    problems = chain_problems(mark, records)
     findings += [Finding("GRANT_CHAIN", summary.path, f"ratified: {problem}") for problem in problems]
     if check_coverage and mark.covered_as is not None:
-        coverage = record_coverage(kind.name, fields_of(texts(summary.path)) or {}, engine_uuid, mark.capability)
+        fields = fields_of(texts(summary.path)) or {}
+        coverage = record_coverage(kind.name, fields, engine_uuid, mark.capability, module_slug_by_signed_kind.get(kind.name))
         if isinstance(coverage, str):
             findings.append(Finding("GRANT_CHAIN", summary.path, f"ratified: {coverage}"))
         elif coverage != mark.covered_as:
@@ -141,8 +142,8 @@ def check_members_and_grants(
     module_slug_by_signed_kind: Mapping[str, str],
 ) -> list[Finding]:
     """Every member and grant record's shape, every grant's chain, one root per domain, and every mark's grant.
-    `module_slug_by_signed_kind` maps each signed kind a selected standard module declares to that module's slug, for grants
-    naming the module's capability qualified by it."""
+    `module_slug_by_signed_kind` maps each signed kind a selected standard module declares to that module's slug, a fact a
+    changed record's mark must record in its coverage."""
     grant_vocabularies = GrantVocabularies.of(vocabularies)
     held = [summary for summary in local if summary.kind_name in (GRANT_KIND, MEMBER_KIND)]
     grants, members = read_members_and_grants(((summary.path, texts(summary.path)) for summary in held), kinds, grant_vocabularies)

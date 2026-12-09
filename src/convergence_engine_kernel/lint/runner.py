@@ -700,7 +700,7 @@ def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> lis
 def _check_signing_capabilities(kinds: RecordKinds, vocabularies: Vocabularies) -> list[Finding]:
     """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kind names, in its
     `signed_by`, the capability it registers, which the kernel's registry does not list."""
-    capabilities = vocabularies.of("capabilities")
+    capabilities = vocabularies.of(CAPABILITIES_VOCABULARY)
     kernel_declared = {raw["name"] for raw in kernel_declared_kinds()}
     return [
         Finding(

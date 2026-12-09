@@ -177,7 +177,7 @@ def ratify_record(
     """Check the grant and write the mark; InvalidArgument, naming every problem, when the mark cannot be written. `kinds` and
     `vocabularies` are those in force where the record sits, the selected standard modules' included: in `project` when it sits
     in one, else at `root`. `module_slug_by_signed_kind` maps each signed kind a selected standard module declares to that
-    module's slug, so a grant may name the module's capability qualified by it."""
+    module's slug, which the mark records in its coverage so a grant may name the module's capability qualified by it."""
     path = root / record_path
     located = _locate_record(root, PurePosixPath(record_path), kinds, project)
     if located is None or not path.is_file():
@@ -234,11 +234,13 @@ def ratify_record(
             coverage = UNNARROWED_COVERAGE
             problems = _signing_a_grant_problems(record_path, fields, replace(mark, covered_as=coverage), records, grant_vocabularies)
         else:
-            computed = record_coverage(kind.name, fields, _engine_uuid(root, config), kind.signed_by)
+            computed = record_coverage(
+                kind.name, fields, _engine_uuid(root, config), kind.signed_by, module_slug_by_signed_kind.get(kind.name)
+            )
             if isinstance(computed, str):
                 raise InvalidArgument(f"the grant cannot be checked: {computed}")
             coverage = computed
-            problems = chain_problems(replace(mark, covered_as=coverage), records, module_slug_by_signed_kind.get(kind.name))
+            problems = chain_problems(replace(mark, covered_as=coverage), records)
         if problems:
             raise InvalidArgument("the grant does not entitle this mark: " + "; ".join(problems))
 
