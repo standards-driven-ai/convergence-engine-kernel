@@ -379,8 +379,9 @@ def reviewed_engine(engine_repository: Path) -> Path:
     )
     (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(config))
     shutil.rmtree(engine_repository / ".agent-definitions")  # start without the scaffold's reviewer files
-    (engine_repository / "guardrails").mkdir(exist_ok=True)
     (engine_repository / "guardrails" / "own-check.md").write_text(OWN_GUARDRAIL)
+    index = engine_repository / "guardrails" / "registry.md"  # the scaffold's guardrail index lists each guardrail
+    index.write_text(index.read_text() + "| `guardrail:own-check` | Own Check |\n")
     (engine_repository / "uv.lock").write_text("lock\n")
     git(engine_repository, "init", "-q", "-b", "main")
     git(engine_repository, "add", "-A")
