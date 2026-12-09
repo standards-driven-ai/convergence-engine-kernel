@@ -1349,6 +1349,8 @@ class TestSigningAModuleKind:
         committed(root)
 
     def test_the_gate_stops_where_the_selected_modules_are_not_synced(self, selected: Path) -> None:
+        # The gate applies only where members and grants govern: here, a workspace.
+        write(selected, "workspace.yaml", WORKSPACE_IDENTITY)
         self.committed_ignoring_the_cache(selected)
         shutil.rmtree(selected / CACHE_DIRECTORY)
         with pytest.raises(ModulesNotSynced):
@@ -1357,6 +1359,7 @@ class TestSigningAModuleKind:
     def test_the_gate_needs_a_statement_for_a_mark_on_a_use_case(self, selected: Path) -> None:
         path = selected / self.USE_CASE_PATH
         path.write_text(example("conforming"), encoding="utf-8")
+        write(selected, "workspace.yaml", WORKSPACE_IDENTITY)
         self.committed_ignoring_the_cache(selected)
         git(selected, "checkout", "-q", "-b", "request")
         mark = f'ratified: {{member_uuid: {DELEGATE}, capability: confirm-use-case, ratified_on: 2026-12-08, source: "{SOURCE}"}}\n'
