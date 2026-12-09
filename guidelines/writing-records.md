@@ -51,7 +51,7 @@ Both are standards, each backed by a Decision; they are used differently, so eac
 
 ## Choosing a Record's Kind
 
-Prefer what is applied to what is weighed: content a reader applies as stated is a pattern, a checklist or a registry, and a guideline keeps only what needs judgement, citing them. Not everything is a guideline or a pattern (why: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`).
+Prefer what is applied to what is weighed: content a reader applies as stated is a pattern, a checklist or a registry, and a guideline keeps only what needs judgement, citing them (why: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`).
 
 Which kind a piece of content is written as; consult it before creating a record, and before keeping or splitting a section of a guideline.
 
@@ -67,13 +67,13 @@ Which kind a piece of content is written as; consult it before creating a record
 | Actions carried out in order without weighing options, whose runs are not tracked | a `pattern` of type `repeatable-procedure` | `registry:pattern-types`; rule 3 |
 | An interview: questions put to a person to draw out information | a `pattern` of type `question-set` | `registry:pattern-types`; rule 2 |
 | Steps whose runs a program tracks | a `procedure`, applying its `repeatable-procedure` pattern where one exists | rule 3 |
-| Closed questions asked together of one subject other than a change in review, at one named point, with a fixed outcome when one fails | a `checklist` | rule 5 |
+| Closed questions asked together of one subject other than a change in review, at one named point, with the fixed outcome when one is answered no | a `checklist` | rule 5 |
 | One narrow question the review battery asks of a change | a `guardrail` | `guideline:review-battery` § What Qualifies as a Guardrail |
 | A table of values, each with its own data, that other records or fields cite | a `registry` | rule 6 |
 | What is valued, or two principles in tension | a `principle`, or a `tension` | § Principles |
 | A conclusion drawn from sources, to be used without opening them | a `fact` | `artifact-types/registry.md` § Fact |
 | An idea, gap or debt to resume later | a `backlog_item` | § What Gets Recorded |
-| A change made, an exception to settled work, a member, a grant, a pass of research or a run, which a tool creates | the kind `artifact-types/registry.md` names for it, created with `engine-record new` or the tool that records it | `artifact-types/registry.md` § Kinds |
+| A change made, a gap filled without its owner, an objection to a change or Decision, an exception to settled work, a member, a grant, a pass of research or a run, which a tool creates | the kind `artifact-types/registry.md` names for it, created with `engine-record new` or the tool that records it | `artifact-types/registry.md` § Kinds |
 | Any other case | a backlog item until such content recurs; then a kind is declared for it | `guideline:record-kind-standard` § When a New Kind Is Warranted |
 
 1. **Split by kind.** A guideline section that meets another row moves to a record of that kind, and the guideline cites it where the reader needs it; what is left in the guideline is the judgement. A guideline left with no judgement is superseded by the records it split into (`registry:standings`), and what cited it cites them.
@@ -81,7 +81,7 @@ Which kind a piece of content is written as; consult it before creating a record
 3. **A procedure record applies a `repeatable-procedure` pattern, or is ad hoc.** Write the steps as a pattern (its test: `registry:pattern-types`); add a `procedure` record only where a program must track its runs. How the record relates to the pattern: `artifact-types/registry.md` § Procedure and Procedure Run. A step that weighs options is guidance, in a guideline the pattern cites.
 4. **A `project-layout` cites the `data-shape` of each file whose content needs stating**, and never restates it (the two types' tests: `registry:pattern-types`).
 5. **Write a checklist for a subject, a guardrail for a change.** Several closed questions asked together of one subject (an input received, a piece of work before it is handed on, a release) at one named point are a checklist; checks the review battery runs over a change are guardrails, one narrow question each. An item a tool can decide alone is that tool's check, which the checklist names rather than asks; an item asking whether the subject holds its required content cites that content's `data-shape` rather than restating its fields. A checklist holds no actions (a `repeatable-procedure`, which may ask the checklist at a step), no questions to a person (a `question-set`) and no weighing (a guideline). Its form: `artifact-types/registry.md` § Checklist; create one with `engine-record new checklist`.
-6. **A table of values with per-value data is a registry.** A table whose first column is a closed set of values that other records, fields or citations use, each row holding that value's own data (a meaning, what it may and never does), is a `registry`, not a section of a guideline or a pattern. Before adding one, look for a registry that already holds those values (`task context -- topic …` reads the repository, the pinned kernel and the standard modules in force): a second table of the same values is a duplicate; add rows or per-value columns to the existing registry, or cite it. A decision table (conditions to a choice) and an index of records are not per-value tables.
+6. **A table of values with per-value data is a registry.** A table whose first column is a closed set of values that other records, fields or citations use, each row holding that value's own data (a meaning, what it may and never does), is a `registry`, not a section of a guideline or a pattern. Before adding one, look for a registry that already holds those values: search with `task context -- topic …` (what it reads: `guideline:finding-context` § What the Tool Reads), and read the `registries/` of any selected standard module the tool does not index: a second table of the same values is a duplicate; add rows or per-value columns to the existing registry, or cite it. A decision table (conditions to a choice) and an index of records are not per-value tables.
 
 ## Decision Tables
 

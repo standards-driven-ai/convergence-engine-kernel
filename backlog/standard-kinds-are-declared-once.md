@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-Which kinds are standards is listed in four places in the code, and they differ: `STANDARD_KINDS` (`src/convergence_engine_kernel/lint/repository_checks.py`), `STANDARD_DIRECTORIES` (`src/convergence_engine_kernel/discovery/manifest.py`), `STANDARD_HOMES` (`src/convergence_engine_kernel/measures/sources.py`) and `GOVERNING_KINDS` (`src/convergence_engine_kernel/context_retrieval/relations.py`). The last two also copy each kind's home directory and slug field, which `record-kinds.yaml` already declares.
+Which kinds are standards is listed in four places in the code, and they differ: `STANDARD_KINDS` (`src/convergence_engine_kernel/lint/repository_checks.py`), `STANDARD_DIRECTORIES` (`src/convergence_engine_kernel/discovery/manifest.py`), `STANDARD_HOMES` (`src/convergence_engine_kernel/measures/sources.py`) and `GOVERNING_KINDS` (`src/convergence_engine_kernel/context_retrieval/relations.py`). `STANDARD_DIRECTORIES` also copies each kind's directory and slug field, and `STANDARD_HOMES` each kind's directory and index, which `record-kinds.yaml` already declares; `GOVERNING_KINDS` is the wider set of governing kinds, the standard kinds among them.
 
 ## Why It Matters
 
@@ -30,4 +30,4 @@ Found reviewing `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. 
 
 ## Intended Shape
 
-A declared attribute on each kind in `record-kinds.yaml` (for example `standard: true`), checked by `EXTENSION_DECLARATION`; the four lists derived from the kinds in force, with each kind's directory and slug field read from its declaration; `guideline:record-kind-standard` and `artifact-types/registry.md` saying which kinds are standards by that attribute.
+A declared attribute on each kind in `record-kinds.yaml` (for example `standard: true`), checked by `EXTENSION_DECLARATION`; `STANDARD_KINDS`, `STANDARD_DIRECTORIES` and `STANDARD_HOMES` derived from the kinds in force, with each kind's directory and slug field read from its declaration, and `GOVERNING_KINDS` taking its standard kinds from the attribute and keeping its other governing kinds; `guideline:record-kind-standard` and `artifact-types/registry.md` saying which kinds are standards by that attribute.

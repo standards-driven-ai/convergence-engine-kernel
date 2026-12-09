@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-The kernel's own guidelines have not been read against every row of `guideline:writing-records` § Choosing a Record's Kind. Step lists that carry no weighing may be `repeatable-procedure` patterns (`guideline:consideration` § The Steps, which `procedure:consideration` now names in `governed_by`, is the first to read, though some of its steps weigh); lists of checks asked at one point may be checklists; choices settled by conditions may want the decision-table form. The per-value tables are a separate item (`backlog:kernel-per-value-tables-to-registries`).
+The kernel's own guidelines have not been read against every row of `guideline:writing-records` § Choosing a Record's Kind. Step lists that carry no weighing may be `repeatable-procedure` patterns (`guideline:consideration` § The Steps, whose guideline `procedure:consideration` names in `governed_by`, is the first to read, though some of its steps weigh); lists of checks asked at one point may be checklists; choices settled by conditions may want the decision-table form. The per-value tables are a separate item (`backlog:kernel-per-value-tables-to-registries`).
 
 ## Why It Matters
 
