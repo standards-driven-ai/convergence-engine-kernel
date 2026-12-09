@@ -6,7 +6,7 @@ record_schema_version: 1
 standing: active
 review_pass: blind-reading
 governed_by:
-  - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on Haiku and Sonnet, and may run headless"}
+  - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on two different pinned models, and may run headless"}
 mechanism: [src/convergence_engine_kernel/review/explain_back.py, templates/review-agents/blind-reader.md.tmpl]
 ---
 
