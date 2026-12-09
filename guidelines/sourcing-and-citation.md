@@ -38,7 +38,7 @@ The owning source is the party that controls the fact: a vendor's own documentat
 
 ## Citation Form
 
-A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, or a member's statement. A date alone is never a citation.
+A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, or a member's statement.
 
 ## Unknowns Are Marked, Never Filled
 

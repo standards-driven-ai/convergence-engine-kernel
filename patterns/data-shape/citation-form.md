@@ -15,7 +15,7 @@ related_records:
 
 ## Applies To
 
-The citation a statement carries for its source, wherever a session writes one: a record, a guideline, a README, a configuration comment, or an answer to a member. Which statements need a citation and whose source counts: `guideline:sourcing-and-citation`. How a citation is dated: `artifact-types/registry.md` § Citing Sources. Why this shape is a pattern: `decision:2026-12-09-citation-forms-are-a-data-shape-pattern`.
+The citation a statement carries for its source, wherever `guideline:sourcing-and-citation` requires one; that guideline also says whose source counts. How a citation is dated: `artifact-types/registry.md` § Citing Sources. Why this shape is a pattern: `decision:2026-12-09-citation-forms-are-a-data-shape-pattern`.
 
 ## Shape
 
@@ -23,7 +23,7 @@ A citation takes one of four forms, chosen by what its source is. A date alone (
 
 ### A web source
 
-Its title, the organization that owns it, the URL, and the date read where the source may change.
+Its title, the organization that owns it, the URL, and the date read where the source may change (`artifact-types/registry.md` § Citing Sources).
 
 ### A surface no link reaches
 
@@ -41,8 +41,9 @@ The record that holds it. A statement held only in a conversation is recorded be
 
 ```markdown
 The example service allows 30 seconds per request (Service Quotas, Example Organization, https://example.org/docs/quotas, read 2026-12-09).
-The repository's default branch is protected (repository settings, Branches, "Require a pull request before merging", read 2026-12-09 by `d34b098e-07cd-4331-9010-6bf509f0f0dc`).
+The example service's request timeout is raised to 60 seconds (Example Organization console, Service Quotas, "Request timeout", read 2026-12-09, attested by `<member_uuid>`).
 Citations are dated only where the source may change (`decision:2026-12-03-a-citation-is-dated-only-where-its-source-may-change`).
+The citation forms are a data-shape pattern (`decision:2026-12-09-citation-forms-are-a-data-shape-pattern`, which holds the member's stated approval).
 ```
 
 ## Conformance Question

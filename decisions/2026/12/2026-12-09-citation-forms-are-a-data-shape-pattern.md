@@ -19,7 +19,7 @@ related_records:
 
 ## Challenge Statement
 
-`decision:2026-12-08-statements-about-the-outside-world-are-cited-to-their-owner` § Decision item 1 placed the citation forms in `guideline:sourcing-and-citation`. `decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice`, ruled the same day, puts a shape to apply in a pattern and the guidance on choosing in a guideline (`guideline:writing-records` § Guidelines and Patterns). The four citation forms are a shape: each says what parts a citation for one kind of source holds. Reviewers found the two rulings in conflict when the guideline was set active, and the guideline could not be put in force while its placement was unsettled.
+`decision:2026-12-08-statements-about-the-outside-world-are-cited-to-their-owner` § Decision item 1 placed the citation forms in `guideline:sourcing-and-citation`. `decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice`, ruled the same day, puts a shape to apply in a pattern and the guidance on choosing in a guideline (`guideline:writing-records` § Guidelines and Patterns). The four citation forms are a shape: each says what parts a citation for one kind of source holds. While the two rulings conflict, the guideline cannot follow both, and it cannot be put in force while the placement is unsettled.
 
 ## Decision
 
@@ -42,6 +42,7 @@ The perspective that decided this is that one test should place every text, with
 **Advantages**
 
 - One test places every text, so no reader has to know that this shape is an exception.
+- Which form applies follows from the kind of source with no weighing, so the forms are a shape by that test, not guidance.
 - The forms gain a conformance question a check can ask of each citation.
 - The guideline holds only guidance, which keeps it shorter to read before writing.
 
@@ -56,7 +57,9 @@ The sourcing Decision's placement stands, and the guideline keeps the forms.
 
 **Advantages**
 
-- Nothing moves, and the guideline stays self-contained.
+- It costs nothing now: no record moves, and no writer reads a new record.
+- The guideline stays self-contained, so a writer learns what needs a citation and how to write it in one place.
+- The ratified sourcing Decision stands unrevised.
 
 **Disadvantages**
 
