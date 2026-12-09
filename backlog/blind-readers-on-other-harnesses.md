@@ -1,34 +1,38 @@
 ---
 backlog_item_uuid: b0a2d6a9-f94d-46ee-8d01-fe99d36b94ab
 backlog_item_slug: blind-readers-on-other-harnesses
-title: "Decide how blind readers run headless on harnesses other than Claude Code"
+title: "Run the blind readers headless on their pinned OpenCode models, and on harnesses added later"
 record_schema_version: 1
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
 discovered_by: "Planning, 2026-12-08"
-trigger: "Before the battery is first run through OpenCode, or when another harness is added"
+trigger: "A provider for the readers' pinned OpenCode models is configured, or another harness is added"
 concerns: [guardrails]
 related_records:
   - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on Haiku and Sonnet, and may run headless"}
 ---
 
-# Decide how blind readers run headless on harnesses other than Claude Code
+# Run the blind readers headless on their pinned OpenCode models, and on harnesses added later
 
 ## What
 
-`decision:2026-11-27-the-blind-readers-run-on-haiku-and-sonnet` lets a session run each blind reader headless, given only its task file. In Claude Code that is `claude -p` with the reader's pinned model. How a reader runs headless on OpenCode (`opencode run` or its server API), and on any harness added later, is not settled: which command, how the reader's pinned model is passed, how its answer is saved where the launch line says, and what the reader can read besides its task file.
+The OpenCode command is settled and verified live on stand-in models (`guideline:harness-support` note 13), and `engine-review explain-back` prints it as a `headless` line. Left open:
+
+- Run it on the readers' pinned OpenCode models (`moonshotai/kimi-k3.1-pro` for reader A, `zhipuai/glm-5.4` for reader B), once a provider for each is configured (`backlog:model-and-harness-support` § Context to Resume).
+- Keep a member's global `~/.config/opencode/AGENTS.md` from the reader: `OPENCODE_DISABLE_PROJECT_CONFIG` keeps it, so it would reach the reader. Test whether `OPENCODE_CONFIG_CONTENT` or another documented switch drops it.
+- The command for each harness added later (Gemini CLI, Codex).
 
 ## Why It Matters
 
-Until it is settled, a session on another harness runs the readers as subagents, whose blindness rests on what that harness hands a subagent rather than on what the reader is given.
+A reader is blind only if nothing but its task reaches it; a member's global instructions would break that, and the stand-in models say nothing about how the pinned ones read a diff.
 
 ## Context to Resume
 
-- `guideline:review-battery` § Session Agents states the exception; `guideline:harness-support` notes 12 and 13 state it per harness.
-- A headless reader must still be blind: no repository instructions file, no session history, only the diff and its one line of instruction.
+- `guideline:review-battery` § Session Agents; `guideline:harness-support` notes 12 and 13.
+- The test that showed what reaches a reader: a canary instruction ("begin every answer with the word …") in each instruction file, and a synthetic diff in `.claude/guard-reports/`, so nothing of the repository goes to a model.
 
 ## Intended Shape
 
-Per harness, the command and options that run a reader headless on its pinned model with only its task file, verified live, recorded in `guideline:harness-support`; and, if useful, a launch line from `engine-review explain-back` that names the command.
+Note 13's gaps closed and the OpenCode cell `supported`; a note and a `headless` line per further harness.

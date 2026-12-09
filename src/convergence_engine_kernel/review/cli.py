@@ -47,7 +47,7 @@ from convergence_engine_kernel.review.module_checks import (
     module_check_lines,
     owed_brief,
 )
-from convergence_engine_kernel.review.session_agents import AgentTask, launch_line
+from convergence_engine_kernel.review.session_agents import AgentTask, launch_line, opencode_headless_line
 from convergence_engine_kernel.review.sign_off import sign_off_line
 from convergence_engine_kernel.tool_commands import runnable
 
@@ -131,7 +131,11 @@ def _explain_back(root: Path, base: str | None, head: str, guardrail_slug: str) 
     task_path = report_path(root, today, f"{guardrail_slug}.diff.md")
     task_path.write_text(reading.task, encoding="utf-8")
     for name in reading.reader_names:
-        print(launch_line(AgentTask(name, task_path, report_path(root, today, f"{name.removeprefix('guard-')}.md"))))
+        task = AgentTask(name, task_path, report_path(root, today, f"{name.removeprefix('guard-')}.md"))
+        print(launch_line(task))
+        headless = opencode_headless_line(root, task)
+        if headless is not None:
+            print(headless)
     return 0
 
 

@@ -3,6 +3,7 @@ launched with."""
 
 import datetime
 import json
+import shlex
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, ClassVar
@@ -17,7 +18,13 @@ from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.config import config_from_mappings
 from convergence_engine_kernel.review.explain_back import PROMPT, reader_task
 from convergence_engine_kernel.review.reviewers import AGENTS_DIRECTORY
-from convergence_engine_kernel.review.session_agents import AgentTask, launch_line, launch_prompt, require_agent_definitions
+from convergence_engine_kernel.review.session_agents import (
+    AgentTask,
+    launch_line,
+    launch_prompt,
+    opencode_headless_line,
+    require_agent_definitions,
+)
 from tests.conftest import fixed_uuid
 from tests.test_review import HAIKU, OPUS, base_config, begin_change, git
 
@@ -252,6 +259,41 @@ class TestExplainBack:
         assert task.read_text().startswith(PROMPT) and "+A new section." in task.read_text()
         assert task.parent.name == "guard-reports" and task.name.endswith(".explain-back.diff.md")
         assert Path(lines[0][3]).name.endswith(".explain-back-reader-a.md") and Path(lines[1][3]).name.endswith(".explain-back-reader-b.md")
+
+    def test_a_reader_rendered_for_opencode_also_gets_its_headless_command(
+        self, blind_engine: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        rendered = blind_engine / ".opencode" / "agents"
+        rendered.mkdir(parents=True)
+        (rendered / "guard-explain-back-reader-a.md").write_text("---\nmode: subagent\nmodel: provider/reader-model\n---\n\nExplain.\n")
+        assert review_main(["--root", str(blind_engine), "explain-back"]) == 0
+        lines = [line.split("\t") for line in capsys.readouterr().out.splitlines()]
+        assert [line[:2] for line in lines] == [
+            ["launch", "guard-explain-back-reader-a"],
+            ["headless", "guard-explain-back-reader-a"],
+            ["launch", "guard-explain-back-reader-b"],
+        ]
+        harness, command = lines[1][2:]
+        words = shlex.split(command)
+        assert harness == "opencode"
+        assert words[:3] == ["cd", str(blind_engine), "&&"]
+        assert {
+            "OPENCODE_DISABLE_PROJECT_CONFIG=1",
+            "OPENCODE_DISABLE_CLAUDE_CODE=1",
+            f"OPENCODE_CONFIG_DIR={blind_engine / '.opencode'}",
+        } <= set(words)
+        run = words[words.index("opencode") :]
+        assert run[:4] == ["opencode", "run", "--standalone", "--archived"]
+        assert run[run.index("--agent") + 1] == "guard-explain-back-reader-a" and run[run.index("--model") + 1] == "provider/reader-model"
+        assert run[-3:] == [lines[0][2], ">", lines[0][3]]
+
+    def test_an_opencode_definition_without_a_model_gets_no_headless_command(self, blind_engine: Path) -> None:
+        rendered = blind_engine / ".opencode" / "agents"
+        rendered.mkdir(parents=True)
+        (rendered / "guard-explain-back-reader-a.md").write_text("---\nmode: subagent\n---\n\nExplain.\n")
+        task = AgentTask("guard-explain-back-reader-a", blind_engine / "task.md", blind_engine / "answer.md")
+        assert opencode_headless_line(blind_engine, task) is None
+        assert opencode_headless_line(blind_engine, AgentTask("guard-explain-back-reader-b", task.task_path, task.answer_path)) is None
 
     def test_a_configuration_still_naming_headless_is_refused(self, blind_engine: Path) -> None:
         config = blind_engine / ".engine-review.yaml"
