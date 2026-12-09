@@ -16,9 +16,9 @@ from pathlib import Path, PurePosixPath
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
 from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, records_at
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, records_at
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds
-from convergence_engine_kernel.review.git import WORKING_TREE, git
+from convergence_engine_kernel.review.git import WORKING_TREE, git, object_exists
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
 from convergence_engine_kernel.statements.model import (
     SIGNATURE_SUFFIX,
@@ -92,12 +92,29 @@ def members_from(records: WorkspaceRecords, kinds: RecordKinds) -> Members:
     return Members(keys, frozenset(roots))
 
 
+def holds_its_own_members(root: Path, start: str) -> bool:
+    """Whether the repository was a workspace at the merge base (it held `workspace.yaml`), so, naming no other workspace,
+    it holds its own members and grants; the configuration reader's rule, read where the request cannot change it."""
+    return object_exists(root, f"{start}:{WORKSPACE_IDENTITY_FILE}")
+
+
 def members_before(
-    root: Path, start: str, workspace_uuid: str | None, read_workspace: Callable[[str], WorkspaceRecords], kinds: RecordKinds
+    root: Path,
+    start: str,
+    workspace_uuid: str | None,
+    read_workspace: Callable[[str], WorkspaceRecords],
+    read_group_workspace: Callable[[], WorkspaceRecords],
+    kinds: RecordKinds,
 ) -> Members:
-    """The members as they stood before the request: this repository's at the merge base, or the default branch of the
-    workspace that holds them, which a request here cannot change."""
-    records = read_workspace(workspace_uuid) if workspace_uuid else records_at(root, start, "the merge base")
+    """The members as they stood before the request, read where a request here cannot change them: the default branch of
+    the workspace the repository names; else the repository itself at the merge base, when it holds its own; else the
+    default branch of the group workspace this machine acts for, which is where an official repository's members are."""
+    if workspace_uuid:
+        records = read_workspace(workspace_uuid)
+    elif holds_its_own_members(root, start):
+        records = records_at(root, start, "the merge base")
+    else:
+        records = read_group_workspace()
     if records.unresolved is not None:
         raise InvalidArgument(f"the members' keys cannot be read: {records.unresolved}")
     return members_from(records, kinds)

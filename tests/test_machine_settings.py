@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.grants.workspaces import read_workspace_directory, register_workspace, workspace_uuid_at
+from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, read_workspace_directory, register_workspace, workspace_uuid_at
 from convergence_engine_kernel.group_configuration.cli import main as config_main
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
 from convergence_engine_kernel.group_configuration.reading import is_its_own_group_workspace, locate_group_workspace, read_group_settings
@@ -19,6 +19,7 @@ from convergence_engine_kernel.machine_settings import (
     MachineSettings,
     host_uuid,
     locate_machine_group_workspace,
+    machine_group_records,
     machine_group_workspace,
     machine_settings_file,
     mint_host_uuid,
@@ -128,8 +129,37 @@ class TestTheGroupWorkspace:
         listed(tmp_path, GROUP)
         set_group_workspace(GROUP)
         machine_settings_file().with_name("workspaces.yaml").write_text("workspaces: []\n")
-        with pytest.raises(MachineSettingMissing, match="not in this machine's workspace directory"):
+        with pytest.raises(
+            MachineSettingMissing, match=r"not in this machine's workspace directory.*engine-config machine set-group-workspace"
+        ):
             machine_group_workspace()
+
+    def test_its_member_and_grant_files_are_read_from_its_default_branch(self, tmp_path: Path) -> None:
+        root = listed(tmp_path, GROUP)
+        (root / "members").mkdir()
+        (root / "members/founder.md").write_text("committed\n")
+        git(root, "add", "-A")
+        git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "a member")
+        (root / "members/founder.md").write_text("on disk only\n")
+        set_group_workspace(GROUP)
+        assert machine_group_records() == WorkspaceRecords(texts=(("members/founder.md", "committed\n"),))
+
+    def test_its_records_are_unresolved_naming_the_command_when_none_is_named(self) -> None:
+        records = machine_group_records()
+        assert records.texts == ()
+        assert records.unresolved is not None and "names no group workspace" in records.unresolved
+        assert "engine-config machine set-group-workspace" in records.unresolved
+
+    def test_its_records_are_unresolved_naming_the_command_when_git_cannot_read_them(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        listed(tmp_path, GROUP)
+        set_group_workspace(GROUP)
+        unreadable = WorkspaceRecords(unresolved="git ls-tree failed")
+        monkeypatch.setattr("convergence_engine_kernel.machine_settings.records_at", lambda _root, _revision, _label: unreadable)
+        records = machine_group_records()
+        assert records.unresolved is not None and records.unresolved.startswith("git ls-tree failed: ")
+        assert "engine-config machine set-group-workspace" in records.unresolved
 
     def test_naming_another_keeps_the_host_uuid(self, tmp_path: Path) -> None:
         listed(tmp_path, GROUP)

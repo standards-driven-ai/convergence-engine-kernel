@@ -28,6 +28,7 @@ from convergence_engine_kernel.lint.checks import RatificationMark
 from convergence_engine_kernel.lint.config import read_config as read_lint_config
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
+from convergence_engine_kernel.machine_settings import machine_group_records
 from convergence_engine_kernel.markdown import section_text
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.config import (
@@ -210,7 +211,9 @@ def gate_merge(root: Path, base: str | None, head: str, read_workspace: Workspac
     kinds = kernel_kinds()
     start = merge_base(root, target_branch(root, base), head)
     config = read_lint_config(root, kinds)
-    members = members_before(root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), kinds)
+    members = members_before(
+        root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), machine_group_records, kinds
+    )
     return gate_request(root, start, head, kinds, members)
 
 
@@ -219,7 +222,9 @@ def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader |
     kinds = kernel_kinds()
     start = merge_base(root, base, WORKING_TREE)
     config = read_lint_config(root, kinds)
-    return members_before(root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), kinds)
+    return members_before(
+        root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), machine_group_records, kinds
+    )
 
 
 def lint_lines(root: Path, since: str) -> list[str]:

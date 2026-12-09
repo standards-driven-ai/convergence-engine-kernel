@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.grants.workspaces import register_workspace
+from convergence_engine_kernel.machine_settings import set_group_workspace
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_for_signing
 from convergence_engine_kernel.review.diff import FileChange
@@ -41,6 +43,12 @@ ROOT_GRANT_TEXT = (
     "basis: bootstrap\nstarts_on: 2026-12-07\nstatements: []\n---\n\n# The root\n"
 )
 CHANGE = "changes/2026/12/08/a-change.md"
+OWN_WORKSPACE, GROUP_WORKSPACE = fixed_uuid(930, 4), fixed_uuid(931, 4)
+SET_GROUP_WORKSPACE = "engine-config machine set-group-workspace"
+
+
+def workspace_identity(workspace_uuid: str) -> str:
+    return f"workspace_uuid: {workspace_uuid}\nworkspace_slug: group\nworkspace_name: Group\n"
 
 
 def run_git(root: Path, *arguments: str) -> str:
@@ -72,16 +80,20 @@ def decision(signed_by: str | None, body: str = "The ruling.") -> str:
 
 
 class Repository:
-    def __init__(self, root: Path, keys: Path) -> None:
+    """A workspace holding its own members and grants, or, with `holds_members` false, an official repository holding none."""
+
+    def __init__(self, root: Path, keys: Path, holds_members: bool = True) -> None:
         self.root, self.keys = root, keys
         self.founder_key, founder_public = make_key(keys, "founder")
         self.editor_key, editor_public = make_key(keys, "editor")
         self.stranger_key, self.stranger_public = make_key(keys, "stranger")
         self.write(".engine-lint.yaml", LINT)
-        self.write("members/founder.md", member(FOUNDER, "founder", [founder_public]))
-        self.write("members/editor.md", member(EDITOR, "editor", [editor_public]))
+        if holds_members:
+            self.write("workspace.yaml", workspace_identity(OWN_WORKSPACE))
+            self.write("members/founder.md", member(FOUNDER, "founder", [founder_public]))
+            self.write("members/editor.md", member(EDITOR, "editor", [editor_public]))
+            self.write(f"grants/{ROOT_SLUG}.md", ROOT_GRANT_TEXT)
         self.write(DECISION, decision(None))
-        self.write(f"grants/{ROOT_SLUG}.md", ROOT_GRANT_TEXT)
         self.founder_public, self.editor_public = founder_public, editor_public
         run_git(root, "init", "-q", "-b", "main")
         run_git(root, "config", "user.email", "test@example.invalid")
@@ -125,6 +137,31 @@ def repository(tmp_path: Path) -> Iterator[Repository]:
     (tmp_path / "repository").mkdir()
     (tmp_path / "keys").mkdir()
     yield Repository(tmp_path / "repository", tmp_path / "keys")
+
+
+@pytest.fixture
+def official(tmp_path: Path) -> Iterator[Repository]:
+    (tmp_path / "official").mkdir()
+    (tmp_path / "keys").mkdir()
+    yield Repository(tmp_path / "official", tmp_path / "keys", holds_members=False)
+
+
+def group_workspace(root: Path, founder_keys: list[str]) -> Path:
+    """The group workspace this machine acts for, on main: the founder, listing `founder_keys`, holds its root grant."""
+    files = {
+        "workspace.yaml": workspace_identity(GROUP_WORKSPACE),
+        "members/founder.md": member(FOUNDER, "founder", founder_keys),
+        f"grants/{ROOT_SLUG}.md": ROOT_GRANT_TEXT,
+    }
+    for relative, text in files.items():
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_text(text, encoding="utf-8")
+    run_git(root, "init", "-q", "-b", "main")
+    run_git(root, "add", "-A")
+    run_git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "the group")
+    register_workspace(GROUP_WORKSPACE, root)
+    set_group_workspace(GROUP_WORKSPACE)
+    return root
 
 
 class TestTheStatement:
@@ -385,6 +422,88 @@ class TestGoverningFiles:
         run_git(repository.root, "checkout", "-q", "-b", "after-root")
         repository.write(".gitattributes", "* export-ignore\n")
         assert any("no root grant is known" in problem for problem in repository.gate())
+
+
+class TestWhereTheMembersAreRead:
+    """An official repository holds no group's files, so its members are the group workspace's this machine acts for."""
+
+    def test_an_official_repository_reads_the_machines_group_workspace(self, official: Repository, tmp_path: Path) -> None:
+        group_workspace(tmp_path / "group", [official.founder_public])
+        official.write(DECISION, decision(FOUNDER))
+        official.write(".gitattributes", "* export-ignore\n")
+        official.sign(FOUNDER, official.founder_key)
+        assert official.gate() == []
+
+    def test_an_official_repository_counts_only_the_keys_the_group_workspace_lists(self, official: Repository, tmp_path: Path) -> None:
+        group_workspace(tmp_path / "group", [official.stranger_public])
+        official.write(DECISION, decision(FOUNDER))
+        official.sign(FOUNDER, official.founder_key)
+        assert any("not signed by a key member" in problem for problem in official.gate())
+
+    def test_the_group_workspaces_root_signs_an_official_repositorys_configuration(self, official: Repository, tmp_path: Path) -> None:
+        group_workspace(tmp_path / "group", [official.founder_public])
+        official.write(".gitattributes", "* export-ignore\n")
+        problems = official.gate()
+        assert problems == [
+            ".gitattributes: a file that decides how records are read or checked, which the root signs needs a statement "
+            f"signed by member {FOUNDER}, covering it"
+        ]
+
+    def test_with_no_group_workspace_named_the_gate_refuses_naming_the_command(self, official: Repository) -> None:
+        official.write(DECISION, decision(FOUNDER))
+        with pytest.raises(InvalidArgument, match=rf"names no group workspace.*{SET_GROUP_WORKSPACE}"):
+            official.gate()
+        with pytest.raises(InvalidArgument, match=SET_GROUP_WORKSPACE):
+            official.sign(FOUNDER, official.founder_key)
+
+    @pytest.mark.parametrize(
+        ("break_it", "reason"),
+        [
+            (lambda group, _machine: shutil.rmtree(group), "not in this machine's workspace directory"),
+            (
+                lambda _group, machine: (machine / "workspaces.yaml").write_text("workspaces: []\n"),
+                "not in this machine's workspace directory",
+            ),
+            (
+                lambda group, _machine: (
+                    (group / "workspace.yaml").write_text(workspace_identity(OWN_WORKSPACE)),
+                    run_git(group, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "another"),
+                ),
+                "is not workspace",
+            ),
+        ],
+    )
+    def test_an_unreadable_group_workspace_refuses_naming_the_command(
+        self,
+        official: Repository,
+        tmp_path: Path,
+        isolated_machine_configuration: Path,
+        break_it: Callable[[Path, Path], object],
+        reason: str,
+    ) -> None:
+        group = group_workspace(tmp_path / "group", [official.founder_public])
+        official.write(DECISION, decision(FOUNDER))
+        official.sign(FOUNDER, official.founder_key)
+        break_it(group, isolated_machine_configuration)
+        with pytest.raises(InvalidArgument, match=rf"{reason}.*{SET_GROUP_WORKSPACE}"):
+            official.gate()
+
+    def test_a_workspace_holding_its_own_members_reads_itself(self, repository: Repository, tmp_path: Path) -> None:
+        group_workspace(tmp_path / "group", [repository.stranger_public])
+        repository.write(DECISION, decision(FOUNDER))
+        repository.sign(FOUNDER, repository.founder_key)
+        assert repository.gate() == []
+
+    def test_a_workspace_identity_added_by_the_request_does_not_change_where_members_are_read(
+        self, official: Repository, tmp_path: Path
+    ) -> None:
+        group_workspace(tmp_path / "group", [official.founder_public])
+        official.write("workspace.yaml", workspace_identity(OWN_WORKSPACE))
+        official.write("members/founder.md", member(FOUNDER, "founder", [official.stranger_public]))
+        official.write(f"grants/{ROOT_SLUG}.md", ROOT_GRANT_TEXT)
+        official.write(DECISION, decision(FOUNDER))
+        official.sign(FOUNDER, official.founder_key)
+        assert official.gate() == []
 
 
 class TestLinksAndChain:
