@@ -6,6 +6,7 @@ record_schema_version: 1
 scope: repository
 decided_on: 2026-12-09
 concerns: [standards-packages, vocabulary]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T09:00:00Z"}
 related_records:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
   - {record_kind: decision, record_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d, record_title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"}
@@ -61,6 +62,38 @@ Replacing core statements was proposed and is deferred: no current module needs 
 - Text a module's records held as one file is split across the record and its conditional parts; a reader of the repository sees the core without its parts unless they read through the tools.
 - A part that needs a module asserting its facet must name it in `cites_modules`, and the selector adds that module by hand until closure is automatic.
 - Every key is new, so a repository pinning an older kernel refuses a manifest, bundle, selection or lock that uses facets.
+
+**The critique's points (consideration step `critique`, 2026-12-09), as ruled**
+
+- Adopted:
+  - a facet's definer asserts nothing, so supporting a facet never puts it in force (1);
+  - facets are rows of `registries/facets.md`, as slots are, with no record kind (2);
+  - one mechanism, the conditional part keyed to a facet (3);
+  - flat keys `asserts_facets`, `requires_facets` and `conditional_parts`, never reusing `variant_slug` or a bare `requires` (4, 15, 16);
+  - no `dimension` and no exclusivity, deferred with a trigger (6, 13);
+  - an ecosystem is distinct from a facet, and the ecosystem membership test reads the core alone (8, 9, 10);
+  - a stack is a bundle that may list facets (12);
+  - "conditional part", never a bare "part" (14);
+  - a part is a section of one record at `conditional-parts/{facet_slug}/{record path}`, with no front matter (17);
+  - the cache stays whole and is filtered at read time (18);
+  - a citation into a part not applied is refused at lock time (19);
+  - a part names the modules it cites in `cites_modules`, checked in force (20);
+  - definers assert nothing, so no asserts chain arises (21);
+  - an engine's own records take the same tree with no second declaration (22);
+  - parts only add, and `replaces` is deferred (23);
+  - identifiers survive a move between core and part (24);
+  - a facet is never renamed or reused (25);
+  - the lock records facet provenance, not each module's parts;
+  - the placement test (31);
+  - "a core stands alone" as a guideline rule, with a `guardrail:standard-form` checklist item (30);
+  - the split between what tools enforce and what review judges (29).
+- Deferred with triggers: conjunctions (26), facet-conditional Conformance Questions and guardrails (27), facet retirement tooling (25), and the lock's report of statements moving between core and parts (24).
+- Declined:
+  - folding handling variants into exclusive dimensions (5, 6), because a module's choice of handling is not a condition of the work and the maintainer asked for the choice;
+  - dropping shared-rule facets (7), because a shared rule switched on per project is a selectable face of the work as much as a condition is;
+  - renaming `facet` (13);
+  - the minimal scope for one evening (32), because the maintainer ruled the full build, handling variants and bundle `facets` included.
+- Noted: the rename is mostly data (11); new keys refuse older kernel pins, and the lock gains a migration step (28).
 
 ### A facet record kind, defined in the module that owns the facet, with a nested `facets:` manifest block (the first proposal)
 

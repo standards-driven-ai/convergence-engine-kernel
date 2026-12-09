@@ -3,7 +3,7 @@ registry_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef
 registry_slug: artifact-types
 title: "Record Kinds and the Record Header"
 record_schema_version: 1
-standing: draft
+standing: active
 ---
 
 # Record Kinds and the Record Header
@@ -304,9 +304,9 @@ Why: `decision:2026-12-09-facets-make-standard-modules-composable`; how to write
 - **A facet registry** is a registry at `registries/facets.md`, in a standard module or in the selecting repository, as slots are. Each row: the facet in backticks (a slug, never renamed or reused), a definition, and a test of membership (`FACET_REGISTRY` where it is written). A standard module whose registry defines a facet asserts none. A facet is defined once among everything in force.
 - **A standard module names facets** in `asserts_facets`, `requires_facets` and `conditional_parts`; each is defined in its own facet registry or in that of a standard module it requires directly (`FACET_MANIFEST`).
 - **A conditional part** is text of one record of its standard module, applied only while its facet is in force: `conditional-parts/{facet_slug}/{record path}`, where the record path is the extended record's path in the standard module; a handling variant's at `conditional-parts/{facet_slug}/handling-variants/{handling_variant_slug}/{record path}`. It is never a record: no front matter, and it starts with a level-2 heading naming its condition. It adds statements and replaces none. The tree and `conditional_parts` agree both ways, and every part extends a record that exists (`FACET_MANIFEST`).
-- **Citations.** A core cites only core statements. A conditional part cites core statements, statements of conditional parts for its facet, and statements of the standard modules its entry names in `cites_modules` (`STATEMENT_CITATION`). When the lock is written, a citation from applied text to text not applied is refused.
+- **Citations.** A core cites only core statements. A conditional part cites core statements, statements of conditional parts for its facet, and statements of the standard modules its entry names in `cites_modules` (`STATEMENT_CITATION`). When the lock is written, a core citing a statement defined only in a conditional part is refused whatever is in force, and so is a citation from applied text to text not applied.
 - **Handling variants** are alternative conditional parts for one facet. A selection chooses one per facet (`handling_variant_slug`); a standard module that does not offer the choice is refused; without a choice, each standard module's default applies.
-- **Reading.** The cache keeps every standard module whole. The loader and `engine-context-retrieval` hand a session each record's core with its applied conditional parts appended, and nothing else of a part (`src/convergence_engine_kernel/modules/facets.py`).
+- **Reading.** The cache keeps every standard module whole. The loader and `engine-context-retrieval read` hand a session each record's core with its applied conditional parts appended, each under a line naming its facet; the context index of a standard module leaves `conditional-parts/` out, so no part is ever found on its own (`src/convergence_engine_kernel/modules/facets.py`).
 - **A repository's own records** take conditional parts the same way, in a `conditional-parts/{facet_slug}/{record path}` tree at the root or a project's root, applied by the facets of the lock in force there (`FACET_MANIFEST`). Handling variants are offered only in standard modules.
 
 ## Bundles
