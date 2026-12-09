@@ -201,14 +201,14 @@ class TestNewRunLog:
     ) -> None:
         git(logged_engine, "commit", "-q", "-am", "the change")
         reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
-        assert review_main(["--root", str(logged_engine), "new-run-log", "--since", reviewed_head]) == 0
+        assert review_main(["--root", str(logged_engine), "new-run-log", "--since-reviewed-head", reviewed_head]) == 0
         written = yaml.safe_load((logged_engine / capsys.readouterr().out.strip()).read_text())
         assert written["reviewed_since"] == reviewed_head
         git(logged_engine, "checkout", "-q", "-b", "elsewhere", "main")
         git(logged_engine, "commit", "-q", "--allow-empty", "-m", "beside")
         elsewhere = git(logged_engine, "rev-parse", "HEAD").strip()
         git(logged_engine, "checkout", "-q", "change")
-        assert review_main(["--root", str(logged_engine), "new-run-log", "--since", elsewhere]) == 2
+        assert review_main(["--root", str(logged_engine), "new-run-log", "--since-reviewed-head", elsewhere]) == 2
         assert f"({elsewhere[:12]}) is not an ancestor of HEAD" in capsys.readouterr().err
 
     def test_an_unknown_mode_or_a_minted_uuid_already_named_is_refused(self, logged_engine: Path) -> None:

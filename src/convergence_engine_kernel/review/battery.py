@@ -161,16 +161,16 @@ def reviewed_since(root: Path, since: str, start: str, head: str) -> str:
     ancestor of the head under review and holds the change's merge base, so the diff holds only the change's own later work."""
     commit = commit_of(root, since)
     if commit is None:
-        raise InvalidArgument(f"--since {since} names no commit in this repository")
+        raise InvalidArgument(f"--since-reviewed-head {since} names no commit in this repository")
     later = "HEAD" if head == WORKING_TREE else head
     if not is_ancestor(root, commit, head):
         raise InvalidArgument(
-            f"--since {since} ({commit[:12]}) is not an ancestor of {later}; pass the head the battery last reviewed on this branch "
-            "(`reviewed_head` in its run log)"
+            f"--since-reviewed-head {since} ({commit[:12]}) is not an ancestor of {later}; "
+            "pass the head the battery last reviewed on this branch (`reviewed_head` in its run log)"
         )
     if not is_ancestor(root, start, commit):
         raise InvalidArgument(
-            f"--since {since} ({commit[:12]}) does not hold the change's merge base {start[:12]}; "
+            f"--since-reviewed-head {since} ({commit[:12]}) does not hold the change's merge base {start[:12]}; "
             "a re-run starts from a commit of the change"
         )
     return commit
@@ -607,7 +607,7 @@ def write_run_log(
     since: str | None = None,
 ) -> Path:
     """A new run log for the battery just run; its guardrails come from the scope, not from memory, and it records the head
-    reviewed, from which the next re-run's `--since` starts."""
+    reviewed, from which the next re-run's `--since-reviewed-head` starts."""
     scope = scope_change(root, base, head, today=now.date(), since=since)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):

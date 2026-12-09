@@ -225,7 +225,9 @@ def _slugs(text: str | None) -> frozenset[str] | None:
 
 def _run_hybrid(root: Path, arguments: argparse.Namespace) -> int:
     description = Path(arguments.description).read_text(encoding="utf-8") if arguments.description else None
-    review = run_hybrid_review(root, arguments.base, arguments.head, description, _slugs(arguments.guardrails), since=arguments.since)
+    review = run_hybrid_review(
+        root, arguments.base, arguments.head, description, _slugs(arguments.guardrails), since=arguments.since_reviewed_head
+    )
     change_set, price = review.scope.change_set, review.closed_questions.input_price_per_million_tokens
     today = datetime.date.today()
     extra: dict[str, object] = {"base": change_set.base, "head": change_set.head, "version_bump_only": list(change_set.version_bump_only)}
@@ -343,7 +345,9 @@ def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
             return 2
     findings = dict(arguments.lint_finding)
     now = datetime.datetime.now(datetime.UTC)
-    path = write_run_log(root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since=arguments.since)
+    path = write_run_log(
+        root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since=arguments.since_reviewed_head
+    )
     print(path.relative_to(root))
     return 0
 
@@ -354,7 +358,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     scope = commands.add_parser("scope", help="list the changed files and the guardrails they select")
     _range_arguments(scope)
-    _since_argument(scope)
+    _since_reviewed_head_argument(scope)
     context = commands.add_parser(
         "write-context",
         help="ask the standard module closed-question guardrails of the changed records, then write the review context "
@@ -362,7 +366,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     context.add_argument("--session-id", help="record what is owed to a review agent as a run this session owes")
     _range_arguments(context)
-    _since_argument(context)
+    _since_reviewed_head_argument(context)
     _range_arguments(commands.add_parser("gate", help="before a merge: refuse any mark not covered by a statement its member signed"))
     reviewers = commands.add_parser("write-reviewers", help="write the selected guardrails' agent definitions and the review-battery skill")
     reviewers.add_argument("--check", action="store_true", help="write nothing; fail if any file is out of date or stale")
@@ -371,12 +375,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     blind.add_argument("--guardrail", default="explain-back", help="the blind-reading guardrail (default: explain-back)")
     _range_arguments(blind)
-    _since_argument(blind)
+    _since_reviewed_head_argument(blind)
     hybrid = commands.add_parser("run-hybrid", help="run the hybrid guardrails of the selected guardrails and write their report")
     hybrid.add_argument("--description", help="the draft pull request description's path, for guardrails that read it")
     hybrid.add_argument("--guardrails", help="comma-separated guardrail slugs (default: every selected one with a hybrid guardrail)")
     _range_arguments(hybrid)
-    _since_argument(hybrid)
+    _since_reviewed_head_argument(hybrid)
     questions = commands.add_parser(
         "closed-questions",
         help="run a standard module's closed-question guardrails on records: the service where permitted, review agents otherwise",
@@ -414,7 +418,7 @@ def _parser() -> argparse.ArgumentParser:
     log.add_argument("--lint-finding", type=lint_count, action="append", default=[], help="CHECK_ID=COUNT found before fixes; repeat")
     log.add_argument("--cost", help="a YAML file holding the `cost` block report-costs printed, when the run was measured")
     log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
-    _since_argument(log)
+    _since_reviewed_head_argument(log)
     cost = commands.add_parser("report-costs", help="tokens and time of a session's review agents, from the harness's transcripts")
     cost.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
     cost.add_argument("--session", help="the session ID (default: the most recent)")
@@ -443,9 +447,9 @@ def _range_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--head", default=WORKING_TREE, help=f"the revision to review, or {WORKING_TREE} (default) for the files on disk")
 
 
-def _since_argument(command: argparse.ArgumentParser) -> None:
+def _since_reviewed_head_argument(command: argparse.ArgumentParser) -> None:
     command.add_argument(
-        "--since",
+        "--since-reviewed-head",
         help="on a re-run after fixes: the head the battery last reviewed (`reviewed_head` in its run log); "
         "review only what changed after it",
     )
@@ -458,13 +462,13 @@ def main(argv: list[str] | None = None) -> int:
             return _cost_trends(arguments)
         root = repository_root(Path(arguments.root))
         if arguments.command == "scope":
-            return _print_scope(root, arguments.base, arguments.head, arguments.since)
+            return _print_scope(root, arguments.base, arguments.head, arguments.since_reviewed_head)
         if arguments.command == "write-context":
-            return _write_context(root, arguments.base, arguments.head, arguments.session_id, arguments.since)
+            return _write_context(root, arguments.base, arguments.head, arguments.session_id, arguments.since_reviewed_head)
         if arguments.command == "gate":
             return _gate(root, arguments.base, arguments.head)
         if arguments.command == "explain-back":
-            return _explain_back(root, arguments.base, arguments.head, arguments.guardrail, arguments.since)
+            return _explain_back(root, arguments.base, arguments.head, arguments.guardrail, arguments.since_reviewed_head)
         if arguments.command == "report-costs":
             return _report_costs(root, arguments)
         if arguments.command == "run-hybrid":

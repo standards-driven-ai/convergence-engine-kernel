@@ -20,8 +20,8 @@ The review battery is expensive (`guideline:review-battery` § When the Battery 
 ## Decision
 
 1. **A re-run reviews only what the fixes changed**, never the whole change again: the diff from the head the battery last reviewed to the head under review. The guardrails selected are those whose surfaces that diff touches, and each reads only that diff.
-2. **`--since <commit>`** on `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` names the head last reviewed. It must be an ancestor of the head under review and hold the change's merge base; otherwise the tool refuses, naming the commit.
-3. **The run log records the head reviewed** (`reviewed_head`, and `reviewed_since` on a re-run), written by `new-run-log`, so the next re-run passes it as `--since`.
+2. **`--since-reviewed-head <commit>`** on `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` names the head last reviewed. It must be an ancestor of the head under review and hold the change's merge base; otherwise the tool refuses, naming the commit.
+3. **The run log records the head reviewed** (`reviewed_head`, and `reviewed_since` on a re-run), written by `new-run-log`, so the next re-run passes it as `--since-reviewed-head`.
 4. **What belongs to the request stays the request's.** The Change records and the sign-off a request's paths require are still read from the whole change, and the base's configuration from the merge base, so a re-run never weakens what the first run checked.
 
 How to run it: `guideline:review-battery` § When the Battery Runs and § Run Log.
@@ -32,7 +32,7 @@ The perspective that decided it is that review effort should follow what is new.
 
 The refusal guards the one way a narrowed diff could hide work. A commit that is not an ancestor of the head (a sibling branch, or a head rewritten by a rebase) would produce a diff that leaves out or adds changes nobody reviewed, and a commit before the merge base would pull the base branch's own history into the review; both are refused, naming the commit, so the session either finds the right head or runs the battery whole. Request-level facts are kept whole because they answer a different question, whether the request as a whole is signed, not what a reviewer reads.
 
-**When to revisit:** the first time a defect is found in text a re-run left out because an earlier run passed it while a fix changed its meaning elsewhere; or when rebasing a branch between runs becomes common enough that `--since` is routinely refused.
+**When to revisit:** the first time a defect is found in text a re-run left out because an earlier run passed it while a fix changed its meaning elsewhere; or when rebasing a branch between runs becomes common enough that `--since-reviewed-head` is routinely refused.
 
 ## Options Considered
 
@@ -71,9 +71,9 @@ The refusal guards the one way a narrowed diff could hide work. A commit that is
 
 ## Consequences
 
-- `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` take `--since`; the review context names the commit it re-reviews from.
+- `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` take `--since-reviewed-head`; the review context names the commit it re-reviews from.
 - The run log kind gains the optional fields `reviewed_head` and `reviewed_since`, each a full commit hash (`RUN_LOG`); logs written before stay valid.
-- The `review-battery` skill passes the last run log's `reviewed_head` as `--since` on a re-run.
+- The `review-battery` skill passes the last run log's `reviewed_head` as `--since-reviewed-head` on a re-run.
 
 ## Authors and Contributors
 

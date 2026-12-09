@@ -517,14 +517,14 @@ class TestReRun:
         git(reviewed_engine, "commit", "-q", "--allow-empty", "-m", "beside the change")
         elsewhere = git(reviewed_engine, "rev-parse", "HEAD").strip()
         git(reviewed_engine, "checkout", "-q", "change")
-        with pytest.raises(InvalidArgument, match=f"--since {elsewhere} \\({elsewhere[:12]}\\) is not an ancestor of HEAD"):
+        with pytest.raises(InvalidArgument, match=f"--since-reviewed-head {elsewhere} \\({elsewhere[:12]}\\) is not an ancestor of HEAD"):
             scope_change(reviewed_engine, None, since=elsewhere)
         with pytest.raises(InvalidArgument, match="is not an ancestor of HEAD"):
             scope_change(reviewed_engine, None, "HEAD", since="elsewhere")
 
     def test_a_name_that_is_no_commit_is_refused(self, reviewed_engine: Path) -> None:
         commit_review_then_fix(reviewed_engine)
-        with pytest.raises(InvalidArgument, match="--since no-such-commit names no commit"):
+        with pytest.raises(InvalidArgument, match="--since-reviewed-head no-such-commit names no commit"):
             scope_change(reviewed_engine, None, since="no-such-commit")
 
     def test_a_commit_before_the_merge_base_is_refused(self, reviewed_engine: Path) -> None:
@@ -542,12 +542,12 @@ class TestReRun:
     def test_scope_write_context_and_explain_back_take_since(self, reviewed_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
         reviewed_head = commit_review_then_fix(reviewed_engine)
         root = ["--root", str(reviewed_engine)]
-        assert review_main([*root, "scope", "--since", reviewed_head]) == 0
+        assert review_main([*root, "scope", "--since-reviewed-head", reviewed_head]) == 0
         out = capsys.readouterr().out
         assert f"Re-run: only what changed since {reviewed_head[:12]}" in out and "run\ttoken-efficiency" not in out
         for command in ("scope", "write-context", "explain-back"):
-            assert review_main([*root, command, "--since", "no-such-commit"]) == 2
-            assert "--since no-such-commit names no commit" in capsys.readouterr().err
+            assert review_main([*root, command, "--since-reviewed-head", "no-such-commit"]) == 2
+            assert "--since-reviewed-head no-such-commit names no commit" in capsys.readouterr().err
 
 
 def set_working_tree_base(engine: Path, base: str) -> None:

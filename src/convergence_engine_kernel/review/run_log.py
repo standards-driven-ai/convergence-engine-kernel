@@ -29,7 +29,7 @@ class RunLog:
     not_blocking: tuple[str, ...] = ()  # among ran: beside a signed Change during a signing trial, its findings recorded, never blocking
     catches: tuple[dict[str, str], ...] = ()
     cost: dict[str, Any] | None = field(default=None)
-    reviewed_head: str | None = None  # the commit reviewed; the next re-run passes it as --since
+    reviewed_head: str | None = None  # the commit reviewed; the next re-run passes it as --since-reviewed-head
     reviewed_since: str | None = None  # on a re-run, the commit its diff started from
 
 

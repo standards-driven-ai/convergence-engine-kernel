@@ -680,7 +680,7 @@ class TestHybridReRun:
 
     def test_the_command_takes_since(self, hybrid_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
         self.commit_the_reviewed_change(hybrid_engine)
-        assert cli.main(["--root", str(hybrid_engine), "run-hybrid", "--since", "no-such"]) == 2
+        assert cli.main(["--root", str(hybrid_engine), "run-hybrid", "--since-reviewed-head", "no-such"]) == 2
         assert "names no commit" in capsys.readouterr().err
 
 
