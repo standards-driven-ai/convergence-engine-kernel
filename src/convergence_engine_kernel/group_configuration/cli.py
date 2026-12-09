@@ -1,7 +1,10 @@
-"""engine-config: read the group's settings, list its options, and set up the group workspace's configuration.
+"""engine-config: read the group's settings, list its options, set up the group workspace's configuration, and keep
+this machine's own settings.
 
 `get` and `list` read the group workspace as merged on its default branch; `setup` writes `group-configuration.yaml` in
 the group workspace's working tree, as a change like any other (`guideline:configuration` § Group Configuration).
+`machine` names the group workspace this machine acts for and mints its host UUID, in `machine.yaml` beside the
+machine's workspace directory, never in a repository (`guideline:configuration` § This Machine's Settings).
 """
 
 import argparse
@@ -12,10 +15,11 @@ import yaml
 
 from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
+from convergence_engine_kernel.grants.workspaces import register_workspace, workspace_uuid_at
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE, OptionValue, describe_value
 from convergence_engine_kernel.group_configuration.reading import (
     committed_reader,
-    holds_its_own_members_and_grants,
+    is_its_own_group_workspace,
     kernel_options,
     personal_data_permitted,
     read_group_settings,
@@ -23,6 +27,13 @@ from convergence_engine_kernel.group_configuration.reading import (
 from convergence_engine_kernel.group_configuration.settings import group_configuration_problems, within_repository_limits
 from convergence_engine_kernel.group_configuration.setup import first_tier, parse_answer, parse_assignment, question, with_answers
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.machine_settings import (
+    locate_machine_group_workspace,
+    machine_settings_file,
+    mint_host_uuid,
+    read_machine_settings,
+    set_group_workspace,
+)
 from convergence_engine_kernel.review.git import WORKING_TREE
 
 FILE_HEADER = (
@@ -57,8 +68,10 @@ def _list(root: Path, member_uuid: str | None) -> int:
 
 
 def _setup(root: Path, member_uuid: str | None, assignments: list[str]) -> int:
-    if not holds_its_own_members_and_grants(root):
-        raise InvalidArgument(f"{root} keeps its members and grants in another workspace; run setup in that workspace")
+    if not is_its_own_group_workspace(root):
+        raise InvalidArgument(
+            f"{root} is not the group workspace (a workspace holding workspace.yaml and naming no other); run setup there"
+        )
     options = kernel_options()
     answers: dict[str, OptionValue] = dict(parse_assignment(options, assignment) for assignment in assignments)
     unanswered = [option for option in first_tier(options, for_member=member_uuid is not None) if option.key not in answers]
@@ -85,6 +98,41 @@ def _setup(root: Path, member_uuid: str | None, assignments: list[str]) -> int:
     return 0
 
 
+def _set_group_workspace(target: str) -> int:
+    """Name the group workspace by its workspace_uuid, or by its checkout, which is listed in the workspace directory."""
+    if uuid_version(target) == 4:
+        workspace_uuid = target
+    else:
+        checkout = Path(target).expanduser().resolve()
+        if not checkout.is_dir():
+            raise InvalidArgument(f"`{target}` is neither a workspace_uuid nor a workspace's checkout")
+        workspace_uuid = workspace_uuid_at(checkout)
+        if register_workspace(workspace_uuid, checkout):
+            print(f"listed workspace {workspace_uuid} at {checkout} in this machine's workspace directory")
+    settings = set_group_workspace(workspace_uuid)
+    print(f"{machine_settings_file()}: group_workspace_uuid {settings.group_workspace_uuid}, host_uuid {settings.host_uuid}")
+    return 0
+
+
+def _show_machine() -> int:
+    settings = read_machine_settings()
+    located = locate_machine_group_workspace()
+    print(f"settings\t{machine_settings_file()}")
+    where = str(located.root) if located.root is not None else f"not found: {located.unresolved}"
+    print(f"group_workspace_uuid\t{settings.group_workspace_uuid or 'not set'}\t{where}")
+    print(f"host_uuid\t{settings.host_uuid or 'not set'}")
+    return 0
+
+
+def _machine(arguments: argparse.Namespace) -> int:
+    if arguments.machine_command == "set-group-workspace":
+        return _set_group_workspace(arguments.target)
+    if arguments.machine_command == "mint-host-uuid":
+        print(mint_host_uuid())
+        return 0
+    return _show_machine()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="engine-config", description="Read and set up the group's configuration.")
     parser.add_argument("--root", default=".", help="the repository root (default: the current directory)")
@@ -98,9 +146,19 @@ def main(argv: list[str] | None = None) -> int:
     setup = commands.add_parser("setup", help="ask the first tier and write group-configuration.yaml in the group workspace")
     setup.add_argument("--member-uuid", help="write the answers as this member's own settings (default: the group's)")
     setup.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="an answer, given instead of asked (repeat)")
+    machine = commands.add_parser("machine", help="this machine's own settings: the group workspace it acts for, and its host UUID")
+    machine_commands = machine.add_subparsers(dest="machine_command", required=True)
+    set_group = machine_commands.add_parser(
+        "set-group-workspace", help="name the group workspace this machine acts for (mints the host UUID when there is none)"
+    )
+    set_group.add_argument("target", help="the workspace's workspace_uuid, or its checkout (listed in the workspace directory if absent)")
+    machine_commands.add_parser("mint-host-uuid", help="print this machine's host UUID, minting it the first time")
+    machine_commands.add_parser("show", help="print this machine's settings and where the group workspace was found")
     arguments = parser.parse_args(argv)
     root = Path(arguments.root).resolve()
     try:
+        if arguments.command == "machine":
+            return _machine(arguments)
         member_uuid = _member(arguments.member_uuid)
         if arguments.command == "get":
             return _get(root, arguments.key, member_uuid, arguments.path)

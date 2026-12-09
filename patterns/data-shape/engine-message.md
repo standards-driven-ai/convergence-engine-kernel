@@ -23,12 +23,11 @@ Every message carries these fields. The tools write the header; a session suppli
 
 | Field | Holds |
 | --- | --- |
-| `message_uuid` | A version 7 UUID, minted by the tool |
+| `message_uuid` | A version 7 UUID, minted by the tool when it sends the message; it names the message's file (§ Where It Is Kept) |
 | `request` | The request's identifier |
 | `ask` | The ask's identifier, when the message concerns one ask |
 | `engine` | The engine's slug |
 | `direction` | `to-steward` or `to-engine` |
-| `sequence` | The sender's count within this stream, starting at 1, with no gaps |
 | `kind` | A value from `registry:message-kinds` |
 | `reply_to` | The `message_uuid` this message answers, when it answers one |
 | `holder_epoch` | In every message the steward sends: the request's holder epoch. An engine refuses a message whose epoch is older than the newest it has seen for the request |
@@ -80,6 +79,17 @@ A message an engine sends gives every fixed field of its kind, each saying what 
 - **A member's words**, except words received in an `origin`, passed back unchanged with that origin.
 - **Personal details** beyond the identifiers the request record already holds.
 
+### Where It Is Kept
+
+A queue holds one directory per stream, one request's messages to or from one engine in one direction. The outbox has the same layout.
+
+| File | Written by |
+| --- | --- |
+| `{request}/{engine}/{direction}/messages/{message_uuid}.md` | the sender |
+| `{request}/{engine}/{direction}/acknowledgements/{message_uuid}-{acknowledgement_uuid}.yaml` | the receiver |
+
+Every file is named by a version 7 UUID minted for it, so no path is ever written twice and a stream sorts by its messages' UUIDs. The earlier layout named a message `{sequence, six digits}-{message_uuid}.md` and an acknowledgement `{message_uuid}.yaml`.
+
 ## Example
 
 A `need`, as `engine-signal send` writes it:
@@ -90,7 +100,6 @@ message_uuid: 01a24c3e-7b10-7d42-9c6e-5f1a2b3c4d5e
 request: 01a24c20-1d00-7a11-8b22-334455667788
 engine: example-engine
 direction: to-steward
-sequence: 3
 kind: need
 authentication: ''
 framing_check: passed

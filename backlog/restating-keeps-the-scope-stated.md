@@ -33,7 +33,8 @@ Every engine restates its members: rulings into Decisions, facts into records, d
 ## Context to Resume
 
 - Source: reasons given for three edits correcting an over-broad paraphrase, an over-summarized claim and prose expanded from brief remarks.
+- Further evidence, 2026-12-09: in "Route asks: steward-route, two ratified routing rules, status claims removed" (`steward-convergence-engine` pull request #1, owned by the standards-driven-ai organization, https://github.com/standards-driven-ai/steward-convergence-engine/pull/1, read 2026-12-09), an agent turned a rule the maintainer stated into a ratified Decision whose meaning the maintainer did not intend (TODO(verify): record the maintainer's statement that the meaning was not intended, and cite it here). Under `state-to-an-agent` the statement counts as the ratification (`guideline:members-and-grants` § Ratifying a Record), so the mark was written without the process requiring the member to read the restated text.
 
 ## Intended Shape
 
-Statements in the kernel's guidance on how records and results are written: keep the scope stated; accuracy outranks format; research before expanding, ask before inventing. A guardrail that compares a restatement with its source could check the first.
+Statements in the kernel's guidance on how records and results are written: keep the scope stated; accuracy outranks format; research before expanding, ask before inventing. A guardrail that compares a restatement with its source could check the first. For a stated ratification: before the mark is written, the agent reads the drafted rule back to the member (the Decision's Decision section, or the record's text where it has none) and writes the mark only once the member confirms that the text says what they meant; `engine-record ratify --stated-at` could ask for that confirmation's time.

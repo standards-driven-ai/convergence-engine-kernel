@@ -94,4 +94,6 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-09-citation-forms-are-a-data-shape-pattern` | The citation forms are a data-shape pattern, which the sourcing guideline cites |
 | `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug` | A grant names a standard module's capability qualified by its slug |
 | `decision:2026-12-09-each-relationship-is-a-typed-header-field` | Each relationship a record states is a typed header field of its own |
+| `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting` | The kernel finds the group workspace from a machine setting, and group files are never written into engine repositories |
+| `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict` | Each message-queue file is named by a UUID minted for it and written once, so merges never conflict |
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |

@@ -25,7 +25,6 @@ from convergence_engine_kernel.kernel_data import (
 )
 from convergence_engine_kernel.lint.change_checks import CHANGE_KIND
 from convergence_engine_kernel.lint.checks import RatificationMark
-from convergence_engine_kernel.lint.config import read_config as read_lint_config
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.markdown import section_text
@@ -86,7 +85,13 @@ from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, S
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_requirement
 from convergence_engine_kernel.review.surfaces import matches_any
-from convergence_engine_kernel.statements.gate import Members, gate_request, members_before
+from convergence_engine_kernel.statements.gate import (
+    OFFICIAL_REPOSITORY_GOVERNANCE,
+    Members,
+    gate_request,
+    members_and_grants_govern_at,
+    members_before,
+)
 
 
 def _load_yaml(path: Path) -> object:
@@ -262,21 +267,31 @@ def scope_change(
 
 def gate_merge(root: Path, base: str | None, head: str, read_workspace: WorkspaceReader | None = None) -> list[str]:
     """The pre-merge gate: every mark the request adds, changes or removes, and every record changed under a mark, is
-    covered by a statement its member signed with a key listed before the request (statements/gate.py). The marks are those of
-    every kind in force at each path, the selected standard modules' included, read at `root` as lint reads them."""
+    covered by a statement its member signed with a key listed before the request (statements/gate.py). Where members
+    and grants do not govern, an official repository, nothing is checked and no workspace is read. The marks
+    are those of every kind in force at each path, the selected standard modules' included, read at `root` as lint reads them."""
     kinds = kernel_kinds()
     start = merge_base(root, target_branch(root, base), head)
-    config = read_lint_config(root, kinds)
-    members = members_before(root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), kinds)
+    if not members_and_grants_govern_at(root, start):
+        return []
+    members = members_before(root, start, read_workspace or machine_workspace_reader(), kinds)
     return gate_request(root, start, head, kinds_in_force(root), members)
 
 
+def members_and_grants_govern(root: Path, base: str | None, head: str) -> bool:
+    """Whether members and grants govern the request from the merge base with `base` to `head`; in an official repository
+    they do not, and GitHub permissions and signed commits govern there for now."""
+    return members_and_grants_govern_at(root, merge_base(root, target_branch(root, base), head))
+
+
 def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader | None = None) -> Members:
-    """The members as they stand before the working tree's request, for `engine-record sign-statement`."""
+    """The members as they stand before the working tree's request, for `engine-record sign-statement`; refused in an
+    official repository, which takes no signed statements."""
     kinds = kernel_kinds()
     start = merge_base(root, base, WORKING_TREE)
-    config = read_lint_config(root, kinds)
-    return members_before(root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), kinds)
+    if not members_and_grants_govern_at(root, start):
+        raise InvalidArgument(OFFICIAL_REPOSITORY_GOVERNANCE)
+    return members_before(root, start, read_workspace or machine_workspace_reader(), kinds)
 
 
 def lint_lines(root: Path, since: str) -> list[str]:
