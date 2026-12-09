@@ -61,6 +61,11 @@ class LintConfig:
         None  # where the classified standard modules sit; checks their values and places (MODULE_CLASSIFICATION)
     )
 
+    @property
+    def is_workspace(self) -> bool:
+        """A workspace names its identity file; the kernel, the standards repository, an engine and the steward do not."""
+        return self.workspace_identity_file is not None
+
 
 def _string_list(raw: dict[str, Any], key: str) -> tuple[str, ...]:
     value = raw.get(key, [])
