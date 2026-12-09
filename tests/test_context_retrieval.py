@@ -27,6 +27,7 @@ C_UUID = "33333333-3333-4333-8333-333333333333"
 D_UUID = "44444444-4444-4444-8444-444444444444"
 G_UUID = "55555555-5555-4555-8555-555555555555"
 R_UUID = "66666666-6666-4666-8666-666666666666"
+P_UUID = "88888888-8888-4888-8888-888888888888"
 
 RULE_KIND = """kinds:
   - name: rule
@@ -636,6 +637,29 @@ def test_reviewers_get_governance_new_citations_and_citing_files(repository: Pat
     assert "decision:2026-09-09-nowhere names no record here" in text
     assert "decision:2026-01-01-alpha is" not in text  # an ID in code is not a citation
     assert "rule:keep-it-short is cited by:" in text
+
+
+def test_one_file_governing_a_section_of_one_change_and_all_of_another_is_listed_both_ways(repository: Path) -> None:
+    whole_contract_kind = (
+        RULE_KIND.replace("name: rule", "name: memo")
+        .replace("cited_as: rule", "cited_as: memo")
+        .replace("rules/{slug}.md", "memos/{slug}.md")
+        .replace("rule_", "memo_")
+        .replace('"docs/contract.md § Rules"', '"docs/contract.md"')
+    )
+    write(repository, "record-kinds.yaml", RULE_KIND + whole_contract_kind.removeprefix("kinds:\n"))
+    write(
+        repository,
+        "memos/be-plain.md",
+        f"---\nmemo_uuid: {P_UUID}\nmemo_slug: be-plain\ntitle: Be plain\nrecord_schema_version: 1\nstanding: active\n---\n\n"
+        "# Be plain\n\n## Rule\n\nPlain.\n",
+    )
+    commit(repository, "a memo kind governed by the whole contract")
+    changed = [ChangedPath(path, None, False, (), ()) for path in ("rules/keep-it-short.md", "memos/be-plain.md")]
+    text = "\n".join(reviewer_context_lines(repository, changed))
+    assert "- `docs/contract.md` governs `memos/be-plain.md`" in text
+    assert "- `docs/contract.md` § Rules governs `rules/keep-it-short.md`" in text
+    assert text.index("- `docs/contract.md` governs") < text.index("- `docs/contract.md` § Rules governs")
 
 
 # ---------- pure parts ----------
