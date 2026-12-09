@@ -10,8 +10,8 @@
 # (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
 # `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
 # ` § Section`. engine-context-retrieval's `governs` reads it as stated governance, so one line serves every record.
-# A record's own `governed_by` field (registry, guardrail, procedure) names what governs that record alone, and a
-# guardrail's `enforces` and `mechanism` name the standards it checks and the files that carry it out; each is stated
+# A record's own `governed_by` field (registry, guardrail, procedure) names what governs that record alone, a
+# guardrail's or a checklist's `enforces` the standards it checks, and a guardrail's `mechanism` the files that carry it out; each is stated
 # only where the relation is the record's own, never repeating its kind's `governed_by`.
 # `folder_record: true` marks a kind whose record describes the folder it sits in, so every file there inherits it.
 # `read_whole: true` makes engine-context-retrieval's `read` give a record of the kind whole, however long, where a long
@@ -338,6 +338,35 @@ kinds:
       - "decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice"
       - "guideline:writing-records § Guidelines and Patterns"
       - "artifact-types/registry.md § Pattern"
+
+  # A checklist is a standard: closed questions asked of one subject at one named point, outside the review of a change,
+  # with a fixed outcome when one fails (decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test).
+  - name: checklist
+    cited_as: checklist
+    purpose: "Closed questions asked together of one subject other than a change in review, at one named point, with the fixed outcome when one is answered no"
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: ["checklists/{slug}.md"]
+    slug_form: words
+    template: templates/records/checklist.template.md
+    fields:
+      checklist_uuid: {type: uuid, required: true}
+      checklist_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      standing: {type: vocabulary, vocabulary: standings, required: true}
+      enforces: {type: references}
+      related_records: {type: references}
+      principles: {type: references, reference_kinds: [principle]}
+    sections: ["Applies To", "Items", "When an Item Fails"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test"
+      - "guideline:writing-records § Choosing a Record's Kind"
+      - "artifact-types/registry.md § Checklist"
 
   # A principle is a standard: it says what is valued, once, and holds no procedure; other standards and Decisions name
   # it by reference. The kernel defines the kind; its records live in standard modules, or in an engine whose conduct

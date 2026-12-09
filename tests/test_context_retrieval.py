@@ -20,6 +20,7 @@ from convergence_engine_kernel.declarations import check_declaration
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.record_kinds import DECLARATION_FILE
 from convergence_engine_kernel.yaml_loading import load_yaml
+from tests.conftest import fixed_uuid
 
 A_UUID = "11111111-1111-4111-8111-111111111111"
 B_UUID = "22222222-2222-4222-8222-222222222222"
@@ -163,6 +164,26 @@ def test_governs_states_typed_and_declared_governance_and_follows_later_records(
     assert found[relations.BY_KIND] == {"record-kinds.yaml", "artifact-types/registry.md § Rule", "templates/records/rule.template.md"}
     assert found[relations.NAMES_IT] == {"decisions/2026/04/2026-04-01-delta.md"}
     assert any("Unresolved record citations in the subject: 1 (decision:2026-09-09-nowhere)" in line for line in answer.coverage)
+    conn.close()
+
+
+def test_a_checklist_that_cites_a_record_governs_it_and_a_backlog_item_does_not(repository: Path) -> None:
+    write(
+        repository,
+        "checklists/rule-intake.md",
+        f"---\nchecklist_uuid: {fixed_uuid(903, 4)}\nchecklist_slug: rule-intake\ntitle: Rule Intake\nrecord_schema_version: 1\n"
+        "scope: repository\nstanding: active\n---\n\n# Rule Intake\n\n## Items\n\n1. Does it follow `rule:keep-it-short`?\n",
+    )
+    write(
+        repository,
+        "backlog/shorter-rules.md",
+        f"---\nbacklog_item_uuid: {fixed_uuid(904, 4)}\nbacklog_item_slug: shorter-rules\ntitle: Shorter rules\nrecord_schema_version: 1\n"
+        "---\n\n# Shorter rules\n\n## What\n\nRevisit `rule:keep-it-short`.\n",
+    )
+    reader, conn = reader_for(repository)
+    found = tiers(relations.governs(reader, subject(reader, "rule:keep-it-short")))
+    assert "checklists/rule-intake.md" in found[relations.NAMES_IT]
+    assert "backlog/shorter-rules.md" not in found[relations.NAMES_IT]
     conn.close()
 
 
@@ -581,6 +602,27 @@ def test_reviewers_get_governance_new_citations_and_citing_files(repository: Pat
     assert "decision:2026-09-09-nowhere names no record here" in text
     assert "decision:2026-01-01-alpha is" not in text  # an ID in code is not a citation
     assert "rule:keep-it-short is cited by:" in text
+
+
+def rule_governed_by(slug: str, rule_uuid: str, governor: str) -> str:
+    return (
+        f"---\nrule_uuid: {rule_uuid}\nrule_slug: {slug}\ntitle: {slug}\nrecord_schema_version: 1\nstanding: active\ngoverned_by:\n"
+        + governor
+        + f"---\n\n# {slug}\n\n## Rule\n\nShort.\n"
+    )
+
+
+def test_a_record_governing_one_changed_file_whole_and_another_at_a_section_is_listed_both_ways(repository: Path) -> None:
+    """Comparing a section with none, for one governing path, used to stop the review context."""
+    at_a_section_rule = rule_governed_by("at-a-section", fixed_uuid(901, 4), reference("decision", D_UUID, "Delta", "Decision"))
+    write(repository, "rules/at-a-section.md", at_a_section_rule)
+    write(repository, "rules/whole.md", rule_governed_by("whole", fixed_uuid(902, 4), reference("decision", D_UUID, "Delta")))
+    changed = [ChangedPath(path, None, False, ("Short.",), ()) for path in ("rules/at-a-section.md", "rules/whole.md")]
+    text = "\n".join(reviewer_context_lines(repository, changed))
+    whole = "- `decisions/2026/04/2026-04-01-delta.md` governs `rules/whole.md`"
+    at_section = "- `decisions/2026/04/2026-04-01-delta.md` § Decision governs `rules/at-a-section.md`"
+    assert whole in text and at_section in text
+    assert text.index(whole) < text.index(at_section)
 
 
 def test_a_file_governed_whole_for_one_change_and_by_section_for_another_is_listed_both_ways(repository: Path) -> None:

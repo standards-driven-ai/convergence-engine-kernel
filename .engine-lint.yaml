@@ -5,6 +5,7 @@ governed_dirs:
   - assumptions
   - backlog
   - changes
+  - checklists
   - decisions
   - guardrails
   - guidelines

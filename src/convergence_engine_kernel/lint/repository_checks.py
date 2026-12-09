@@ -148,11 +148,11 @@ def parse_index_registry(path: str, text: str) -> IndexRegistry:
 
 
 # The kinds whose every record is a standard; a registry is one unless it is an index.
-STANDARD_KINDS = frozenset({"guideline", "pattern"})
+STANDARD_KINDS = frozenset({"guideline", "pattern", "checklist"})
 
 
 def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], index_registry_paths: Iterable[str]) -> list[Finding]:
-    """A standard (a guideline, a pattern, or a registry that is not an index) names a Decision that backs it.
+    """A standard (a guideline, a pattern, a checklist, or a registry that is not an index) names a Decision that backs it.
 
     It names one in `related_records` or cites one in its text as `decision:slug`; whether the Decision exists is the
     reference and citation checks' question.

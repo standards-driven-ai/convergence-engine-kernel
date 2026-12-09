@@ -10,11 +10,12 @@ related_records:
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
   - {record_kind: decision, record_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, record_title: "Every record carries its own kind's identity fields"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
+  - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"}
 ---
 
 # Writing Records
 
-How the content of a record is written: what a Decision holds and how a member's reasoning reaches it, whether a standard is a guideline or a pattern, what backs a standard, and what every record leaves out. Read it before writing or editing a Decision, a guideline, a pattern, a principle, a registry or a backlog item. Each kind's fields and sections: `artifact-types/registry.md`. Why records are written this way: `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave` and `decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them`.
+How the content of a record is written: what a Decision holds and how a member's reasoning reaches it, which kind a piece of content is (a guideline, a pattern, a checklist, a registry or another), what backs a standard, and what every record leaves out. Read it before writing or editing a Decision, a guideline, a pattern, a checklist, a principle, a registry or a backlog item. Each kind's fields and sections: `artifact-types/registry.md`. Why records are written this way: `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave` and `decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them`.
 
 ## Decisions
 
@@ -34,7 +35,7 @@ How the content of a record is written: what a Decision holds and how a member's
 
 Both are standards, each backed by a Decision; they are used differently, so each is its own kind (why: `decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice`).
 
-1. **A guideline guides how work is done and how to choose.** It walks the reader through the work: the criteria that matter and how they rank, the trade-offs, the forms the result can take and how to select among them, and what to do when they conflict (how to organize a store's item schemas, say).
+1. **A guideline guides how work is done and how to choose.** It walks the reader through the work: the criteria that matter and how they rank, the trade-offs, the forms the result can take and how to select among them, and what to do when they conflict (how to organize a store's item schemas, say). A choice the conditions settle without weighing is stated in it as a decision table (§ Decision Tables).
 2. **A pattern states one shape to apply.** The fields of a message or an event and what each holds, a file's format, a response's structure, how the names of one kind of thing are formed, a function's signature. It is applied as stated, so it holds the complete shape, one example, and, where a check can ask it, a closed conformance question. Create one with `engine-record new pattern`, under its type (`registry:pattern-types`).
 3. **Split a standard that holds both.** A guideline section that is a shape (a table of fields with what each holds, a format, a schema) moves to a pattern, and the guideline cites it where the shape is needed; a pattern section that weighs options or sets criteria moves to a guideline. Naming a shape in passing, or a short example of the work, stays in the guideline. `guardrail:standard-form` checks each changed guideline and pattern against this test.
 4. **A shape that varies by discipline is typed by that discipline**, with a pattern type declared in its standard module or engine (`guideline:record-kind-standard` § Pattern Types); the kernel lists only types every discipline shares.
@@ -49,10 +50,53 @@ Both are standards, each backed by a Decision; they are used differently, so eac
 5. **Before adding a principle, ask of each existing one:** is this the same value in other words? If so, reference that one. Can following this ever require breaking that? If so, write a tension (`engine-record new tension`), naming exactly the two (`TENSION_PAIR`), in the narrowest principles standard module that holds or requires both, saying which leads under each state of the posture it turns on, or that it is unsettled.
 6. **A record resting on a principle that has ended is re-checked** (`PRINCIPLE_ENDED`, a notice).
 
+## Choosing a Record's Kind
+
+Prefer what is applied to what is weighed: content a reader applies as stated is a pattern, a checklist or a registry, and a guideline keeps only what needs judgement, citing them (why: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`).
+
+Which kind a piece of content is written as; consult it before creating a record, and before keeping or splitting a section of a guideline.
+
+| When the content is | Write it as | Why |
+| --- | --- | --- |
+| A ruling among courses, with its reasons | a `decision` | § Decisions |
+| How a kind of work is done where options are weighed: the criteria, their rank, the trade-offs | a `guideline` | § Guidelines and Patterns |
+| A choice the conditions settle without weighing | a decision table, a section of the guideline for that work | § Decision Tables |
+| The internal content of one file or message: its fields, format, schema | a `pattern` of type `data-shape` | `registry:pattern-types` |
+| Which files and directories a project holds, what each holds and how they connect | a `pattern` of type `project-layout` | `registry:pattern-types`; rule 4 |
+| A signature and contract one party implements and another calls | a `pattern` of type `interface` | `registry:pattern-types` |
+| How the names of one kind of thing are formed | a `pattern` of type `naming-format` | `registry:pattern-types` |
+| Actions carried out in order without weighing options, whose runs are not tracked | a `pattern` of type `repeatable-procedure` | `registry:pattern-types`; rule 3 |
+| An interview: questions put to a person to draw out information | a `pattern` of type `question-set` | `registry:pattern-types`; rule 2 |
+| Steps whose runs a program tracks | a `procedure`, applying its `repeatable-procedure` pattern where one exists | rule 3 |
+| Closed questions asked together of one subject other than a change in review, at one named point, with the fixed outcome when one is answered no | a `checklist` | rule 5 |
+| One narrow question the review battery asks of a change | a `guardrail` | `guideline:review-battery` § What Qualifies as a Guardrail |
+| A table of values, each with its own data, that other records or fields cite | a `registry` | rule 6 |
+| What is valued, or two principles in tension | a `principle`, or a `tension` | § Principles |
+| A conclusion drawn from sources, to be used without opening them | a `fact` | `artifact-types/registry.md` § Fact |
+| An idea, gap or debt to resume later | a `backlog_item` | § What Gets Recorded |
+| A change made, a gap filled without its owner, an objection to a change or Decision, an exception to settled work, a member, a grant, a pass of research or a run, which a tool creates | the kind `artifact-types/registry.md` names for it, created with `engine-record new` or the tool that records it | `artifact-types/registry.md` § Kinds |
+| Any other case | a backlog item until such content recurs; then a kind is declared for it | `guideline:record-kind-standard` § When a New Kind Is Warranted |
+
+1. **Split by kind.** A guideline section that meets another row moves to a record of that kind, and the guideline cites it where the reader needs it; what is left in the guideline is the judgement. A guideline left with no judgement is superseded by the records it split into (`registry:standings`), and what cited it cites them.
+2. **A procedure and a question set are distinct by intent.** A procedure is actions carried out; a question set is an interview, questions asked of a person. A procedure that asks at one of its steps cites the question set there. Two records are combined only when the same change would always drive both (one intent that changes together); otherwise each stays its own record, however close they sit in the work.
+3. **A procedure record applies a `repeatable-procedure` pattern, or is ad hoc.** Write the steps as a pattern (its test: `registry:pattern-types`); add a `procedure` record only where a program must track its runs. How the record relates to the pattern: `artifact-types/registry.md` § Procedure and Procedure Run. A step that weighs options is guidance, in a guideline the pattern cites.
+4. **A `project-layout` cites the `data-shape` of each file whose content needs stating**, and never restates it (the two types' tests: `registry:pattern-types`).
+5. **Write a checklist for a subject, a guardrail for a change.** Several closed questions asked together of one subject (an input received, a piece of work before it is handed on, a release) at one named point are a checklist; checks the review battery runs over a change are guardrails, one narrow question each. An item a tool can decide alone is that tool's check, which the checklist names rather than asks; an item asking whether the subject holds its required content cites that content's `data-shape` rather than restating its fields. A checklist holds no actions (a `repeatable-procedure`, which may ask the checklist at a step), no questions to a person (a `question-set`) and no weighing (a guideline). Its form: `artifact-types/registry.md` § Checklist; create one with `engine-record new checklist`.
+6. **A table of values with per-value data is a registry.** A table whose first column is a closed set of values that other records, fields or citations use, each row holding that value's own data (a meaning, what it may and never does), is a `registry`, not a section of a guideline or a pattern. Before adding one, look for a registry that already holds those values: search with `task context -- topic …` (what it reads: `guideline:finding-context` § What the Tool Reads), and read the `registries/` of any selected standard module the tool does not index: a second table of the same values is a duplicate; add rows or per-value columns to the existing registry, or cite it. A decision table (conditions to a choice) and an index of records are not per-value tables.
+
+## Decision Tables
+
+A decision table states a choice the conditions settle: given these conditions, choose this. It is a section form of a guideline, never a pattern or a registry, because it states a choice; its template is the guideline template's § {A Choice, as a Decision Table}. (It is unrelated to a Decision record.)
+
+1. **Use one where a choice needs no weighing.** When each case is settled by conditions a reader can observe, state the choice as a table rather than prose. Where some cases need weighing, the table settles the others and its last row names the section where the rest are weighed.
+2. **The columns:** the conditions first, then the choice, then why or the standard that rules it. One sentence before the table names the choice it settles and when it is consulted.
+3. **Rows do not overlap, and the table is complete.** A case matches one row; the last row is `Any other case`, giving the default or naming where the case is weighed.
+4. **A choice is decided in one table.** Another guideline that needs the same choice cites that table's section rather than restating it in prose or in a second table.
+
 ## What Gets Recorded
 
-- **What should be recorded is recorded, in the kind it belongs to:** a ruling as a Decision, a standard in a guideline, a pattern or a registry, an idea or gap as a backlog item. Nothing from a session is stored as a record because it might prove useful later; a session's transcript is read directly if a past statement is ever needed.
-- **Every standard names the Decision that backs it.** A guideline or a pattern does so in `related_records` or by citing it; a registry that is not an index cites it in its opening sentence. Lint flags a standard that names none (`STANDARD_BACKED`).
+- **What should be recorded is recorded, in the kind it belongs to:** a ruling as a Decision, a standard in a guideline, a pattern, a checklist or a registry (§ Choosing a Record's Kind), an idea or gap as a backlog item. Nothing from a session is stored as a record because it might prove useful later; a session's transcript is read directly if a past statement is ever needed.
+- **Every standard names the Decision that backs it.** A guideline, a pattern or a checklist does so in `related_records` or by citing it; a registry that is not an index cites it in its opening sentence. Lint flags a standard that names none (`STANDARD_BACKED`).
 - **Decisions are ratified; standards are not.** A standard is governed by the Decisions that back it, and comes into force with them.
 
 ## Addressing the Reader

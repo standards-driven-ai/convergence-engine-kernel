@@ -13,10 +13,11 @@ from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 DECISIONS_DIRECTORY = "decisions"
-# Standards are guidelines, patterns and registries; each kind's index lists its records without citing them.
+# Standards are guidelines, patterns, checklists and registries; each kind's index lists its records without citing them.
 STANDARD_HOMES = {
     "guideline": ("guidelines", "guidelines/registry.md"),
     "pattern": ("patterns", "patterns/registry.md"),
+    "checklist": ("checklists", "checklists/registry.md"),
     "registry": ("registries", "registries/registry.md"),
 }
 CITING_SUFFIXES = frozenset({".md", ".yaml", ".yml", ".py", ".tmpl", ".toml"})

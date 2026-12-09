@@ -1,6 +1,8 @@
 procedure_uuid: 9440a648-32f0-47dc-b4b9-c22159da1583
 procedure_slug: consideration
 title: "Consideration"
+governed_by:
+  - {record_kind: guideline, record_uuid: 6762184e-f919-4d75-93be-675d8ab99b40, record_title: "Consideration"}
 step_states:
   completed: done
   completed-on-fallback-model: done
