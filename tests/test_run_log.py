@@ -113,8 +113,8 @@ class TestLint:
                 },
                 "whole numbers",
             ),
-            ({"reviewed_head": "abc123"}, "reviewed_head is a full lowercase commit hash"),
-            ({"reviewed_since": "A" * 40}, "reviewed_since is a full lowercase commit hash"),
+            ({"reviewed_head": "abc123"}, "reviewed_head must be a full, lowercase commit hash"),
+            ({"reviewed_since": "A" * 40}, "reviewed_since must be a full, lowercase commit hash"),
             ({"colour": "blue"}, "allow-list"),
         ],
     )

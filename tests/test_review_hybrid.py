@@ -647,6 +647,43 @@ def fake_factory(client: FakeClient) -> battery.ClientFactory:
 CHECKS = {"token-efficiency": FileCheck("token-efficiency")}
 
 
+class TestHybridReRun:
+    """A re-run's hybrid guardrails are selected by, and read, only what changed since the head last reviewed."""
+
+    def commit_the_reviewed_change(self, engine: Path) -> str:
+        git(engine, "commit", "-q", "-am", "the change")
+        return git_output(engine, "rev-parse", "HEAD")
+
+    def test_a_fix_off_every_surface_runs_no_hybrid_guardrail(self, hybrid_engine: Path) -> None:
+        reviewed_head = self.commit_the_reviewed_change(hybrid_engine)
+        (hybrid_engine / "notes.txt").write_text("a fix\n")
+        git(hybrid_engine, "add", "-A")
+        client = FakeClient()
+        whole = battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()))
+        rerun = battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client), since=reviewed_head)
+        assert whole.run.guardrails == ["token-efficiency"]
+        assert rerun.run.guardrails == [] and rerun.scope.change_set.paths == ["notes.txt"] and client.requests == []
+
+    def test_a_fix_on_a_surface_is_reviewed_alone(self, hybrid_engine: Path) -> None:
+        reviewed_head = self.commit_the_reviewed_change(hybrid_engine)
+        readme = hybrid_engine / "README.md"
+        readme.write_text(readme.read_text() + "\nA fix.\n")
+        review = battery.run_hybrid_review(
+            hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()), since=reviewed_head
+        )
+        assert review.run.guardrails == ["token-efficiency"] and review.scope.change_set.since == reviewed_head
+
+    def test_a_since_that_names_no_commit_is_refused(self, hybrid_engine: Path) -> None:
+        self.commit_the_reviewed_change(hybrid_engine)
+        with pytest.raises(InvalidArgument, match="names no commit"):
+            battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()), since="no-such")
+
+    def test_the_command_takes_since(self, hybrid_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        self.commit_the_reviewed_change(hybrid_engine)
+        assert cli.main(["--root", str(hybrid_engine), "run-hybrid", "--since", "no-such"]) == 2
+        assert "names no commit" in capsys.readouterr().err
+
+
 class TestHybridReview:
     def test_only_selected_guardrails_with_a_check_run(self, hybrid_engine: Path) -> None:
         client = FakeClient()

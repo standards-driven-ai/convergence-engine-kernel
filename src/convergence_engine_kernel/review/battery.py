@@ -532,9 +532,11 @@ def run_hybrid_review(
     wanted: frozenset[str] | None = None,
     guardrails: Mapping[str, HybridGuardrail] | None = None,
     client_factory: ClientFactory = closed_question_client,
+    since: str | None = None,
 ) -> HybridReview:
-    """The hybrid guardrails of every selected, applicable guardrail that has one (or only those `wanted`)."""
-    scope = scope_change(root, base, head)
+    """The hybrid guardrails of every selected, applicable guardrail that has one (or only those `wanted`); on a re-run, over
+    what changed `since` the head last reviewed."""
+    scope = scope_change(root, base, head, since=since)
     guardrails = guardrails if guardrails is not None else hybrid_guardrails_in_force(root, scope.config.engine_guardrails)
     gate = disclosure_gate(root, scope.change_set.start, scope.config, scope.change_set.head)
     closed_questions = _closed_question_settings(scope.config, gate)

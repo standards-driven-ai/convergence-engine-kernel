@@ -692,11 +692,8 @@ def _slug_list(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) and SLUG_PATTERN.match(item) for item in value)
 
 
-_COMMIT_HASH = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
-
-
 def _run_log_commit_problem(name: str, value: Any) -> str | None:
-    return None if isinstance(value, str) and _COMMIT_HASH.match(value) else f"{name} is a full lowercase commit hash"
+    return None if is_full_commit(value) else f"{name} must be a full, lowercase commit hash"
 
 
 def _run_log_lint_problem(lint: Any) -> str | None:

@@ -225,7 +225,7 @@ def _slugs(text: str | None) -> frozenset[str] | None:
 
 def _run_hybrid(root: Path, arguments: argparse.Namespace) -> int:
     description = Path(arguments.description).read_text(encoding="utf-8") if arguments.description else None
-    review = run_hybrid_review(root, arguments.base, arguments.head, description, _slugs(arguments.guardrails))
+    review = run_hybrid_review(root, arguments.base, arguments.head, description, _slugs(arguments.guardrails), since=arguments.since)
     change_set, price = review.scope.change_set, review.closed_questions.input_price_per_million_tokens
     today = datetime.date.today()
     extra: dict[str, object] = {"base": change_set.base, "head": change_set.head, "version_bump_only": list(change_set.version_bump_only)}
@@ -376,6 +376,7 @@ def _parser() -> argparse.ArgumentParser:
     hybrid.add_argument("--description", help="the draft pull request description's path, for guardrails that read it")
     hybrid.add_argument("--guardrails", help="comma-separated guardrail slugs (default: every selected one with a hybrid guardrail)")
     _range_arguments(hybrid)
+    _since_argument(hybrid)
     questions = commands.add_parser(
         "closed-questions",
         help="run a standard module's closed-question guardrails on records: the service where permitted, review agents otherwise",

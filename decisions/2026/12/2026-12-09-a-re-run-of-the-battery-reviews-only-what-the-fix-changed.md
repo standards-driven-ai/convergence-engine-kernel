@@ -15,12 +15,12 @@ related_records:
 
 ## Challenge Statement
 
-The review battery is the most expensive step of a change: one reviewer per selected guardrail, each reading the review context and the hunks its checklist needs (`guideline:review-battery` § When the Battery Runs). When its findings send work back, the battery runs again. Until now `engine-review scope`, `write-context` and `explain-back` could only diff from the change's merge base, so a re-run read the whole change again: every reviewer re-reviewed text it had already passed, every guardrail whose surfaces the original change touched was selected again, and a one-line fix to a registry cost as much as the first run. The guideline already said a re-run ran only the guardrails whose surfaces the fixes touch, but nothing let the tools find what the fixes touched, and no record kept the head the battery last reviewed.
+The review battery is expensive (`guideline:review-battery` § When the Battery Runs): one reviewer per selected guardrail, each reading the review context and the hunks its checklist needs (§ The Review Battery). When its findings send work back, the battery runs again. Until now `engine-review scope`, `write-context` and `explain-back` could only diff from the change's merge base, so a re-run read the whole change again: every reviewer re-reviewed text it had already passed, every guardrail whose surfaces the original change touched was selected again, and a one-line fix to a registry cost as much as the first run. The guideline already said a re-run ran only the guardrails whose surfaces the fixes touch, but nothing let the tools find what the fixes touched, and no record kept the head the battery last reviewed.
 
 ## Decision
 
 1. **A re-run reviews only what the fixes changed**, never the whole change again: the diff from the head the battery last reviewed to the head under review. The guardrails selected are those whose surfaces that diff touches, and each reads only that diff.
-2. **`--since <commit>`** on `engine-review scope`, `write-context`, `explain-back` and `new-run-log` names the head last reviewed. It must be an ancestor of the head under review and hold the change's merge base; otherwise the tool refuses, naming the commit.
+2. **`--since <commit>`** on `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` names the head last reviewed. It must be an ancestor of the head under review and hold the change's merge base; otherwise the tool refuses, naming the commit.
 3. **The run log records the head reviewed** (`reviewed_head`, and `reviewed_since` on a re-run), written by `new-run-log`, so the next re-run passes it as `--since`.
 4. **What belongs to the request stays the request's.** The Change records and the sign-off a request's paths require are still read from the whole change, and the base's configuration from the merge base, so a re-run never weakens what the first run checked.
 
@@ -71,7 +71,7 @@ The refusal guards the one way a narrowed diff could hide work. A commit that is
 
 ## Consequences
 
-- `engine-review scope`, `write-context`, `explain-back` and `new-run-log` take `--since`; the review context names the commit it re-reviews from.
+- `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` take `--since`; the review context names the commit it re-reviews from.
 - The run log kind gains the optional fields `reviewed_head` and `reviewed_since`, each a full commit hash (`RUN_LOG`); logs written before stay valid.
 - The `review-battery` skill passes the last run log's `reviewed_head` as `--since` on a re-run.
 
