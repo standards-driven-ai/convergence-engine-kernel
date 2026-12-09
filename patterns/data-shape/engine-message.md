@@ -23,12 +23,11 @@ Every message carries these fields. The tools write the header; a session suppli
 
 | Field | Holds |
 | --- | --- |
-| `message_uuid` | A version 7 UUID, minted by the tool |
+| `message_uuid` | A version 7 UUID, minted by the tool when it sends the message; it names the message's file, and a stream is read in the order of these UUIDs |
 | `request` | The request's identifier |
 | `ask` | The ask's identifier, when the message concerns one ask |
 | `engine` | The engine's slug |
 | `direction` | `to-steward` or `to-engine` |
-| `sequence` | The sender's count within this stream, starting at 1, with no gaps |
 | `kind` | A value from `registry:message-kinds` |
 | `reply_to` | The `message_uuid` this message answers, when it answers one |
 | `holder_epoch` | In every message the steward sends: the request's holder epoch. An engine refuses a message whose epoch is older than the newest it has seen for the request |
@@ -90,7 +89,6 @@ message_uuid: 01a24c3e-7b10-7d42-9c6e-5f1a2b3c4d5e
 request: 01a24c20-1d00-7a11-8b22-334455667788
 engine: example-engine
 direction: to-steward
-sequence: 3
 kind: need
 authentication: ''
 framing_check: passed
