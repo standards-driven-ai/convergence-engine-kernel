@@ -28,6 +28,8 @@ The official repositories are linked to no workspace, so their marks name no gra
 
 `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant` § Decision, Checking a grant, and its ruling on where signing keys are published: members who contribute to public repositories publish their public keys in public repositories; for private repositories, keys may be published somewhere private the members can reach. `guideline:members-and-grants` says how lint and the ratify tool read the workspace. A member's UUID is never derived from a key.
 
+Meanwhile the pre-merge gate reads an official repository's members and root grant from the group workspace the merging machine acts for (`guideline:members-and-grants` § Where Members and Grants Are Read, 5), so a clone outside the group cannot run it; a named public home would replace that source.
+
 ## Intended Shape
 
 A public repository holding the public member records and grants, named as the members-and-grants home of the public repositories (or a second, public home beside the private one), with lint and the gate reading it from a clone outside the group.

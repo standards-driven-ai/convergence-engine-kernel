@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-The review battery saves the pull request description to `.claude/guard-reports/{date}-{branch}.description.md` (`guideline:review-battery`), but a checklist reviewer's shell is limited to read-only git commands and `engine-context-retrieval` (`templates/review-agents/checklist-reviewer.md.tmpl`), and `engine-context-retrieval` indexes only files that are tracked or untracked and not ignored. `.claude/guard-reports/` is git-ignored, so the description is not in its index, and a guardrail reviewer that needs it cannot read it within its allowed commands.
+The review battery drafts the pull request description (`guideline:review-battery` § The Review Battery) and saves it to `.claude/guard-reports/{date}-{branch}.description.md` (`.agent-definitions/skills/review-battery.md` § Steps, 3), but a checklist reviewer's shell is limited to read-only git commands and `engine-context-retrieval` (`templates/review-agents/checklist-reviewer.md.tmpl`), and `engine-context-retrieval` indexes only files that are tracked or untracked and not ignored (`src/convergence_engine_kernel/context_retrieval/git_state.py`). `.claude/guard-reports/` is git-ignored, so the description is not in its index, and a guardrail reviewer that needs it cannot read it within its allowed commands.
 
 ## Why It Matters
 

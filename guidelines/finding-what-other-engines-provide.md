@@ -37,6 +37,8 @@ How a session learns that a tool, a standard or a result kind it is about to bui
 
 ## Bounds and Overlap
 
+Why: `decision:2026-12-09-the-engine-manifest-states-its-bounds`.
+
 1. **An engine states what it will not do in its identity's `bounds`**: each a short statement under a stable `bound_slug`, so a misroute can name the bound it crossed (`artifact-types/registry.md` § Engine Identity). The catalog copies them, under the engine's entry, only for an engine that states any.
 2. **Engines of one list overlap when two produce the same result kind.** The check runs before a list's catalog is published (`generate`, above), and a steward runs the same check when it installs an engine. The check compares what manifests state checkably: the result kinds produced. Bounds are statements for routing and are not compared.
 3. **Read an engine's result kinds and bounds from the cache through the kernel**, never through its tables or by searching with no words: `convergence_engine_kernel.discovery.cache.engine_scope(conn, engine)` for one cached engine, `latest_engine_scopes(conn)` for each engine from its newest source, each an `EngineScope` (`engine_uuid`, `engine_slug`, `produced_result_kinds`, `bounds`); `convergence_engine_kernel.engine_bounds.result_kind_overlaps(scopes)` for the overlap check; a hit's provided kinds are the cache's `PROVIDED_RESULT_KIND`, `PROVIDED_STANDARD` and `PROVIDED_TOOL`.

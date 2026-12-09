@@ -23,7 +23,7 @@ Every message carries these fields. The tools write the header; a session suppli
 
 | Field | Holds |
 | --- | --- |
-| `message_uuid` | A version 7 UUID, minted by the tool when it sends the message; it names the message's file, and a stream is read in the order of these UUIDs |
+| `message_uuid` | A version 7 UUID, minted by the tool when it sends the message; it names the message's file (§ Where It Is Kept) |
 | `request` | The request's identifier |
 | `ask` | The ask's identifier, when the message concerns one ask |
 | `engine` | The engine's slug |
@@ -78,6 +78,17 @@ A message an engine sends gives every fixed field of its kind, each saying what 
 - **Diffs, tool output and logs.** Reference the commit or the file instead.
 - **A member's words**, except words received in an `origin`, passed back unchanged with that origin.
 - **Personal details** beyond the identifiers the request record already holds.
+
+### Where It Is Kept
+
+A queue holds one directory per stream, one request's messages to or from one engine in one direction. The outbox has the same layout.
+
+| File | Written by |
+| --- | --- |
+| `{request}/{engine}/{direction}/messages/{message_uuid}.md` | the sender |
+| `{request}/{engine}/{direction}/acknowledgements/{message_uuid}-{acknowledgement_uuid}.yaml` | the receiver |
+
+Every file is named by a version 7 UUID minted for it, so no path is ever written twice and a stream sorts by its messages' UUIDs. The earlier layout named a message `{sequence, six digits}-{message_uuid}.md` and an acknowledgement `{message_uuid}.yaml`.
 
 ## Example
 

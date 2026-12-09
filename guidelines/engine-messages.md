@@ -6,7 +6,7 @@ record_schema_version: 1
 standing: draft
 related_records:
   - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
-  - {record_kind: decision, record_uuid: b77250e1-c145-459d-893b-31612bd6e675, record_title: "Each request-log and queue file is named by a UUID minted for it and written once, so merges never conflict"}
+  - {record_kind: decision, record_uuid: b77250e1-c145-459d-893b-31612bd6e675, record_title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"}
 ---
 
 # Messages between an engine and its steward
@@ -48,20 +48,13 @@ Passing on a member's words in an `origin` is not yet supported by the tool (`ba
 
 ## Where Messages Are Kept
 
-The queue is where the steward's address names (§ Using engine-signal), and the outbox has the same layout. Only the kernel's transport (`convergence_engine_kernel.messages.transport`) knows that layout; no session names a path. Each stream, one request's messages to or from one engine in one direction, holds two directories:
+The queue is where the steward's address names (§ Using engine-signal), and the outbox has the same layout: `pattern:engine-message` § Where It Is Kept. Only the kernel's transport (`convergence_engine_kernel.messages.transport`) knows that layout; no session names a path. Why: `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict`.
 
-| File | Written by |
-| --- | --- |
-| `{request}/{engine}/{direction}/messages/{message_uuid}.md` | the sender |
-| `{request}/{engine}/{direction}/acknowledgements/{message_uuid}-{acknowledgement_uuid}.yaml` | the receiver |
-
-Why: `decision:2026-12-09-request-log-files-are-named-by-their-own-uuid-so-merges-never-conflict`.
-
-1. **Every file is named by a time-ordered UUID minted for it**, so no path is ever written twice: when the queue is committed, as the steward's request log is, two hosts each committing on their own branch merge into the default branch without a conflict. Nobody moves or edits a file another wrote.
+1. **No path is ever written twice**, so when the queue is committed, two hosts each committing on their own branch merge into the default branch without a conflict. Nobody moves or edits a file another wrote.
 2. **A stream is read in the order of its messages' UUIDs**, the sender's time order; nothing counts the messages. A message that arrives by a later merge with an earlier UUID is listed in its place among the unread, and nothing waits for it: no reader can tell that a message is still to be merged (`backlog:queue-detects-a-message-still-to-arrive`).
 3. **A message is acknowledged once.** On one machine a second acknowledgement is refused; acknowledgements made on two hosts both merge, and the message counts as acknowledged.
 4. **The transport returns the path it wrote**, from `append_message` and `add_acknowledgement`, so a caller that commits what it wrote never rebuilds the layout.
-5. **A file named in the earlier layout**, by the stream's count (`000001-{message_uuid}.md`) or by the message alone (`{message_uuid}.yaml`), is refused rather than skipped; none was kept, so no migration exists.
+5. **A file named in the earlier layout** (`pattern:engine-message` § Where It Is Kept) **is refused** rather than skipped; no migration exists (`decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict` § Consequences).
 
 ## Enforcement
 

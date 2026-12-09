@@ -13,7 +13,7 @@ import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, register_workspace
-from convergence_engine_kernel.lint.config import members_workspace_uuid_in
+from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.machine_settings import set_group_workspace
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_for_signing
@@ -429,17 +429,17 @@ class TestGoverningFiles:
     ("text", "expected"),
     [(None, None), ("", None), (LINT, None), (f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n", GROUP_WORKSPACE)],
 )
-def test_the_members_workspace_a_lint_configuration_names(text: str | None, expected: str | None) -> None:
-    assert members_workspace_uuid_in(text, "at the merge base") == expected
+def test_the_members_and_grants_workspace_a_lint_configuration_names(text: str | None, expected: str | None) -> None:
+    assert members_and_grants_workspace_uuid_in(text, "at the merge base") == expected
 
 
 @pytest.mark.parametrize(
     ("text", "message"),
     [("- a list\n", "must be a mapping"), ("members_and_grants_workspace_uuid: group\n", "version 4 UUID")],
 )
-def test_a_members_workspace_setting_that_is_not_one_is_refused(text: str, message: str) -> None:
+def test_a_members_and_grants_workspace_setting_that_is_not_one_is_refused(text: str, message: str) -> None:
     with pytest.raises(MalformedRecord, match=message):
-        members_workspace_uuid_in(text, "at the merge base")
+        members_and_grants_workspace_uuid_in(text, "at the merge base")
 
 
 class TestWhereTheMembersAreRead:
@@ -506,7 +506,7 @@ class TestWhereTheMembersAreRead:
         with pytest.raises(InvalidArgument, match=rf"{reason}.*{SET_GROUP_WORKSPACE}"):
             official.gate()
 
-    def test_a_request_naming_a_members_workspace_does_not_move_where_its_signatures_are_checked(
+    def test_a_request_naming_a_members_and_grants_workspace_does_not_move_where_its_signatures_are_checked(
         self, repository: Repository, tmp_path: Path
     ) -> None:
         group_workspace(tmp_path / "group", [repository.stranger_public])
@@ -516,9 +516,9 @@ class TestWhereTheMembersAreRead:
         problems = repository.gate()  # its reader of a named workspace fails the test if it is called
         assert any("not signed by a key member" in problem for problem in problems)
 
-    def test_a_request_removing_the_named_members_workspace_is_still_checked_against_it(self, official: Repository) -> None:
+    def test_a_request_removing_the_named_members_and_grants_workspace_is_still_checked_against_it(self, official: Repository) -> None:
         official.write(".engine-lint.yaml", LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
-        official.commit("name the members workspace")
+        official.commit("name the members-and-grants workspace")
         official.merge()
         official.write(".engine-lint.yaml", LINT)
         official.commit("the request")

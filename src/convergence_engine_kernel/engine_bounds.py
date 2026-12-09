@@ -1,8 +1,8 @@
 """An engine's bounds, the optional `bounds` field of its identity file: what the engine will not do, each a short statement
 under a stable slug, so a misroute can name the bound it crossed. And the overlap check over a published list's engines.
 
-Pure. Why: `decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards` § Consequences and
-`decision:2026-12-09-the-engine-manifest-states-its-bounds`.
+Pure. Why: `decision:2026-12-09-the-engine-manifest-states-its-bounds`, which revises
+`decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards` § Consequences.
 """
 
 from collections.abc import Iterable, Mapping

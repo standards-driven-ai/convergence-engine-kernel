@@ -18,7 +18,7 @@ from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, records_at
 from convergence_engine_kernel.lint.config import CONFIG_FILE as LINT_CONFIG_FILE
-from convergence_engine_kernel.lint.config import members_workspace_uuid_in
+from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds
 from convergence_engine_kernel.review.git import WORKING_TREE, git, object_exists
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
@@ -94,17 +94,17 @@ def members_from(records: WorkspaceRecords, kinds: RecordKinds) -> Members:
     return Members(keys, frozenset(roots))
 
 
-def holds_its_own_members(root: Path, start: str) -> bool:
-    """Whether the repository was a workspace at the merge base (it held `workspace.yaml`), so, naming no other workspace,
-    it holds its own members and grants; the configuration reader's rule, read where the request cannot change it."""
+def was_a_workspace_at(root: Path, start: str) -> bool:
+    """Whether the repository was a workspace at the merge base (it held `workspace.yaml`), read where the request cannot
+    change it; naming no other, it is then its own group workspace (`group_configuration.reading.is_its_own_group_workspace`)."""
     return object_exists(root, f"{start}:{WORKSPACE_IDENTITY_FILE}")
 
 
-def members_workspace_named(root: Path, start: str) -> str | None:
-    """The members workspace `.engine-lint.yaml` named at the merge base, so a request that changes it cannot move where
+def members_and_grants_workspace_named(root: Path, start: str) -> str | None:
+    """The members-and-grants workspace `.engine-lint.yaml` named at the merge base, so a request that changes it cannot move where
     its own signatures are checked."""
     data = bytes_at(root, start, LINT_CONFIG_FILE)
-    return members_workspace_uuid_in(data.decode("utf-8", errors="replace") if data is not None else None, "at the merge base")
+    return members_and_grants_workspace_uuid_in(data.decode("utf-8", errors="replace") if data is not None else None, "at the merge base")
 
 
 def members_before(
@@ -117,10 +117,10 @@ def members_before(
     """The members as they stood before the request, each source decided at the merge base, so a request here cannot move
     it: the default branch of the workspace the repository named; else the repository itself, when it held its own; else
     the default branch of the group workspace this machine acts for, which is where an official repository's members are."""
-    workspace_uuid = members_workspace_named(root, start)
+    workspace_uuid = members_and_grants_workspace_named(root, start)
     if workspace_uuid:
         records = read_workspace(workspace_uuid)
-    elif holds_its_own_members(root, start):
+    elif was_a_workspace_at(root, start):
         records = records_at(root, start, "the merge base")
     else:
         records = read_group_workspace()

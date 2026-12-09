@@ -178,7 +178,7 @@ def _grant_settings(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def members_workspace_uuid_in(text: str | None, source: str) -> str | None:
+def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str | None:
     """The members_and_grants_workspace_uuid a `.engine-lint.yaml`'s text names; None when the file is absent or names
     none. MalformedRecord, naming `source`, when it does not parse or the value is not a workspace's UUID."""
     if text is None:

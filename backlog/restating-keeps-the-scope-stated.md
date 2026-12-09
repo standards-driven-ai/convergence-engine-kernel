@@ -33,7 +33,7 @@ Every engine restates its members: rulings into Decisions, facts into records, d
 ## Context to Resume
 
 - Source: reasons given for three edits correcting an over-broad paraphrase, an over-summarized claim and prose expanded from brief remarks.
-- Further evidence, 2026-12-09: in a steward pull request, an agent turned a rule the maintainer stated into a ratified Decision whose meaning the maintainer did not intend. Under `state-to-an-agent` the statement counts as the ratification (`guideline:members-and-grants` § Ratifying a Record), so the restated text was sealed with no reading of it by the member.
+- Further evidence, 2026-12-09: in "Route asks: steward-route, two ratified routing rules, status claims removed" (`steward-convergence-engine` pull request #1, https://github.com/standards-driven-ai/steward-convergence-engine/pull/1, read 2026-12-09), an agent turned a rule the maintainer stated into a ratified Decision whose meaning the maintainer did not intend (TODO(verify): record the maintainer's statement that the meaning was not intended, and cite it here). Under `state-to-an-agent` the statement counts as the ratification (`guideline:members-and-grants` § Ratifying a Record), so the restated text was sealed with no reading of it by the member.
 
 ## Intended Shape
 

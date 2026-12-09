@@ -11,7 +11,7 @@ discovered_by: "Naming queue files by their own UUID, which dropped the stream's
 trigger: "When a receiver needs to know that a message in its stream has not arrived yet"
 concerns: [repository-structure]
 related_records:
-  - {record_kind: decision, record_uuid: b77250e1-c145-459d-893b-31612bd6e675, record_title: "Each request-log and queue file is named by a UUID minted for it and written once, so merges never conflict"}
+  - {record_kind: decision, record_uuid: b77250e1-c145-459d-893b-31612bd6e675, record_title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"}
 ---
 
 # The message queue tells a receiver that a message has not arrived yet
@@ -22,13 +22,13 @@ A receiver reading a stream of the message queue can tell that a message its sen
 
 ## Why It Matters
 
-Since each queue file is named by its own UUID (`decision:2026-12-09-request-log-files-are-named-by-their-own-uuid-so-merges-never-conflict`), nothing counts a stream: a message that arrives by a later merge is listed in its place among the unread, and a receiver may act on a later message first without knowing an earlier one is still to come.
+Since each queue file is named by its own UUID (`decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict`), nothing counts a stream: a message that arrives by a later merge is listed in its place among the unread, and a receiver may act on a later message first without knowing an earlier one is still to come.
 
 ## Context to Resume
 
-- The count was dropped because two hosts writing one stream wrote the same sequence, and the merge conflicted; whatever replaces it must still never write a path another write could choose (`guideline:engine-messages` § Where Messages Are Kept).
+- The count was dropped because two hosts writing one stream could write the same sequence, and the merge would conflict (`decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict`); whatever replaces it must still never write a path another write could choose (`guideline:engine-messages` § Where Messages Are Kept).
 - An option already named: each message names the `message_uuid` of the message before it in its stream, so a message whose predecessor is absent marks a gap. Open question: two hosts writing one stream each name the same predecessor, so the chain forks; the receiver must accept a fork and still find a missing link.
-- The holder epoch already refuses messages from a replaced steward session, which narrows when two writers share a stream.
+- An engine already refuses a message whose holder epoch is older than the newest it has seen for the request (`pattern:engine-message` § The Header, `holder_epoch`), which narrows when two writers share a stream.
 
 ## Intended Shape
 
