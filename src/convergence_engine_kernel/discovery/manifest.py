@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.engine_bounds import Bound, EngineScope, bounds_of
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
@@ -42,6 +43,11 @@ class EngineManifest:
     produced_result_kinds: tuple[str, ...]
     standards: tuple[ProvidedStandard, ...]
     tools: tuple[str, ...]
+    bounds: tuple[Bound, ...] = ()  # what the engine will not do; none when its identity states none
+
+    @property
+    def scope(self) -> EngineScope:
+        return EngineScope(self.engine_uuid, self.engine_slug, self.produced_result_kinds, self.bounds)
 
 
 def _identity(text: str) -> dict[str, Any]:
@@ -108,6 +114,7 @@ def engine_manifest(
         produced_result_kinds=tuple(identity.get("produced_result_kinds") or ()),
         standards=standards,
         tools=tuple(tools),
+        bounds=bounds_of(identity, "engine.yaml"),
     )
 
 

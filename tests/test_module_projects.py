@@ -374,7 +374,7 @@ class TestEngineIdentityWithSlots:
     def test_slots_come_last(self) -> None:
         identity = {"standards_slots": [{"slot_slug": "a"}], **ENGINE_IDENTITY}
         messages = [finding.message for finding in check_engine_identity("engine.yaml", identity)]
-        assert any("then optionally standards_slots" in message for message in messages)
+        assert any("then optionally bounds, standards_slots" in message for message in messages)
 
     def test_a_malformed_default_names_each_problem(self) -> None:
         default = {"module_slug": "X", "module_uuid": "nope", "source_slug": "S", "url": "ext::x", "rev": "a..b"}

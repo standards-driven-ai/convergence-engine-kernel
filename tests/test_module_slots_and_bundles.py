@@ -383,7 +383,7 @@ class TestEngineDefaultBundle:
         assert check_engine_identity("engine.yaml", raw) == []
         reordered = {key: raw[key] for key in [*list(raw)[:-2], "standards_default_bundle", "standards_slots"]}
         messages = [finding.message for finding in check_engine_identity("engine.yaml", reordered)]
-        assert any("then optionally standards_slots, standards_default_bundle" in message for message in messages)
+        assert any("then optionally bounds, standards_slots, standards_default_bundle" in message for message in messages)
         raw["standards_slots"][0]["required"] = False
         raw["standards_default_bundle"] = {"bundle_slug": "x"}
         messages = [finding.message for finding in check_engine_identity("engine.yaml", raw)]
