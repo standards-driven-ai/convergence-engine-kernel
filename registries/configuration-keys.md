@@ -125,6 +125,7 @@ The standard modules a repository selects, at its root or in a project (`artifac
 | `sources` | List of `{source_slug, url}` | Required | Where standard modules are fetched from: each source's slug and its repository URL (`https://`, `ssh://`, `user@host:path` or `file:///`). A project may name the root's sources instead |
 | `modules` | List of `{module_slug, module_uuid, source_slug, rev}` | Required | The standard modules selected here, each pinned by its own release tag (`{module_slug}-{MAJOR.MINOR.PATCH}`) or a full commit, never a branch |
 | `bundles` | List of `{bundle_slug, bundle_uuid, source_slug, rev}` | Not set | Published selections whose standard modules join this one, each pinned by a tag or a full commit |
+| `facets` | List of `{facet_slug, handling_variant_slug?}` | Not set | The facets in force here beside those the standard modules in force assert, each with an optional choice of handling variant (`artifact-types/registry.md` § Facets and Conditional Parts). A project adds to the root's, and may choose another handling variant |
 | `without` | List of `{module_uuid, module_slug}` | Not set | Standard modules left out: a bundle's member, or, in a project, a standard module the root selects |
 | `engines` | List of `{engine_slug, engine_uuid, required_slots}` | Not set | The engines that work here and the slots each requires, written by `engine-module defaults`; the slot rules check them |
 
