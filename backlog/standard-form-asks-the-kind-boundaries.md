@@ -26,7 +26,7 @@ Without the question in review, a guideline split by § Choosing a Record's Kind
 
 ## Context to Resume
 
-The boundaries: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. The kernel/facets branch also changes `guardrails/standard-form.md` (a question about facets in a standard module's core), so this waits for it to merge to avoid a conflicting edit. The hybrid form (`src/convergence_engine_kernel/review/hybrid/standard_form.py`) asks one closed question per changed guideline and pattern; checklists would need a question of their own.
+The boundaries: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. Another open change edits `guardrails/standard-form.md` too, so this waits for it to merge rather than make a conflicting edit. The hybrid form (`src/convergence_engine_kernel/review/hybrid/standard_form.py`) asks one closed question per changed guideline and pattern; checklists would need a question of their own.
 
 ## Intended Shape
 
