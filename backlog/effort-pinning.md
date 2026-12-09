@@ -19,11 +19,11 @@ related_records:
 
 ## What
 
-Pin the reasoning effort each agent runs at, beside the model it runs on. The proposed first rule: Opus 5.5 (`claude-opus-5-5`) is pinned at medium effort. The rule is pending the maintainer's ruling and is not in force.
+Pin the reasoning effort each agent runs at, beside the model it runs on. The proposed first rule, pending the maintainer's ruling: Opus 5.5 (`claude-opus-5-5`) is pinned at medium effort.
 
 ## Why It Matters
 
-Model pins say which model runs a role, but not how hard it reasons, so the same pinned model can run at different cost and depth from one session to the next. A pinned effort makes runs comparable and their cost predictable.
+Model pins say which model runs a role, but nothing in the kernel says the effort it runs at, so a run's effort is whatever its session sets. A pinned effort, where a harness can set one, makes runs comparable.
 
 ## Context to Resume
 

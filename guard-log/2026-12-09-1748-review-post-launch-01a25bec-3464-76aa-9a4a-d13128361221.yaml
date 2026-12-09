@@ -1,0 +1,37 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25bec-3464-76aa-9a4a-d13128361221
+ran_at: 2026-12-09T17:48:00Z
+branch: review/post-launch
+mode: agentic
+reviewed_head: 420bb61c7d254c754c432432a6328ec77c33004e
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: external-claims, class: violation, note: "effort-pinning claimed effort varies by session uncited; reworded to what the kernel says"}
+  - {by: external-claims, class: violation, note: "owned-files backlog claimed the standards module declares the field uncited; module cited"}
+  - {by: external-claims, class: violation, note: "unreleased-module absence claim named no search; the manifest and tag search stated"}
+  - {by: token-efficiency, class: advisory, note: "redundant sentences in both new backlog items; trimmed"}
+  - {by: reference-integrity, class: advisory, note: "DECISION_GOVERNED_STANDARD_KINDS missing from backlog:standard-kinds-are-declared-once; added"}
+  - {by: reference-semantics, class: violation, note: "owned-files backlog dropped the Decision condition under another field name; restored"}
+  - {by: reference-semantics, class: advisory, note: "external_claims comment claimed the full web-source form; now a dated subset"}
+  - {by: ruling-conformance, class: advisory, note: "shapes-and-migrations cited the re-run Decision without governed_by; added"}
+  - {by: ruling-conformance, class: violation, note: "checklist question already answered by existing owners; closed in the description"}
+  - {by: intake-completeness, class: violation, note: "description marked run logs, push and pull request done before they were; corrected"}

@@ -1,7 +1,8 @@
 """The hybrid guardrail for `guardrail:external-claims`: code finds each added sentence of prose and each added comment of a
 YAML or TOML file, and settles whether it carries a citation or a marker; one closed question per remaining item asks
 what kind of statement it is, whether a cited source owns the fact, and whether it claims an absence. The questions
-restate `guideline:sourcing-and-citation`, which stays their owner; the citation forms code recognizes are `pattern:citation-form`'s."""
+restate `guideline:sourcing-and-citation`, which stays their owner; code recognizes a dated subset of
+`pattern:citation-form` § A web source and the sourcing guideline's markers."""
 
 import re
 from collections.abc import Sequence
@@ -19,8 +20,8 @@ MAXIMUM_STATE_CHARACTERS = 6_000
 PROSE_SUFFIXES = (".md",)
 COMMENTED_SUFFIXES = (".yaml", ".yml", ".toml")
 
-# A web source cited in the form `pattern:citation-form` § A web source gives (a link or bare URL with its date read), a marker,
-# or a reference to a record (which carries its own citation).
+# A web source cited with a link or bare URL and its date read (a dated subset of `pattern:citation-form` § A web source), a
+# `guideline:sourcing-and-citation` marker, or a reference to a record (which carries its own citation).
 CITED = re.compile(
     r"(?:\]\(https?://[^)]+\)|https?://\S+|\bsame source\b)[^.]*?\bread\s+\d{4}-\d{2}-\d{2}|TODO\(verify\)|TODO\(owner:",
     re.IGNORECASE,

@@ -1,0 +1,29 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25be7-687a-76c3-92cf-e910df254f5d
+ran_at: 2026-12-09T17:43:00Z
+branch: review/post-launch
+mode: agentic
+reviewed_head: 7034ca9fcb00d320e76cd0e6fce28e2c115985c4
+reviewed_since: 063f909a9de3b1f78f204d1539601319ff83efe3
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ruling-conformance
+  - standards-conformance
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - standard-form
+  - token-efficiency
+catches:
+  - {by: decision-retrospective, class: advisory, note: "standard-modules did not say the gate reads synced modules only where members and grants govern; added"}

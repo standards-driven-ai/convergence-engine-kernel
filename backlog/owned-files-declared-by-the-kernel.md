@@ -19,11 +19,11 @@ related_records:
 
 ## What
 
-The kernel declares the `owned_files` field itself, as a field any record kind may take, so that a record can own specialty files beside it. Today the standards repository's `technical-design` kind declares the field, and kernel lint reads it by name (`src/convergence_engine_kernel/lint/owned_file_checks.py`, `src/convergence_engine_kernel/lint/runner.py`). Several records in one directory may each own specific files there: each lists its own, and a file listed by two records is a finding.
+The kernel declares the `owned_files` field itself, as a field any record kind may take, so that a record can own specialty files beside it. Today the standards repository's `technical-design` kind declares the field (its standard module `{module_slug: technical-design, module_uuid: c5767379-2e85-435b-a0b2-f6f5c51d4e15}`, `record-kinds.yaml`, read on its default branch 2026-12-09), and kernel lint reads it by name (`src/convergence_engine_kernel/lint/owned_file_checks.py`, `src/convergence_engine_kernel/lint/runner.py`). Several records in one directory may each own specific files there: each lists its own, and a file listed by two records is a finding.
 
 ## Why It Matters
 
-Many engines may own specialty files beside their records; technical designs are the first. While the field belongs to one module and the kernel reads it by name, kernel lint gives meaning beyond shape to a field it does not declare, which `decision:2026-11-26-record-kinds-are-extended-by-declaration` leaves to the declaring engine's own checks. The post-merge review battery over kernel #12 reported this as a violation of that Decision, and `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace` names a declared ownership property as the better shape once a second kind owns files. Until then, each new owning kind either reuses the name by convention or cannot own files, and a home with several records in one folder has no rule for which record owns which file.
+Many engines may own specialty files beside their records; technical designs are the first. While the field belongs to one module and the kernel reads it by name, kernel lint gives meaning beyond shape to a field it does not declare, which `decision:2026-11-26-record-kinds-are-extended-by-declaration` leaves to the declaring engine's own checks. `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace` names a declared ownership property as the better shape once a second kind owns files under another field name. Until then, each new owning kind either reuses the name by convention or cannot own files, and a home with several records in one folder has no rule for which record owns which file.
 
 ## Context to Resume
 

@@ -1,0 +1,30 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25be7-aa99-70be-9efe-af0bafe1ca62
+ran_at: 2026-12-09T17:43:00Z
+branch: review/post-launch
+mode: agentic
+# K5: the guardrails reviewed the remerge-diffs (git show --remerge-diff) of d7dbf0d, b89998d and 063f909 with a
+# hand-built context; this log's scope is the proxy range c261de8..063f909.
+reviewed_head: 063f909a9de3b1f78f204d1539601319ff83efe3
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "STANDARD_KINDS in checks.py held only Decision-governed kinds; renamed DECISION_GOVERNED_STANDARD_KINDS"}

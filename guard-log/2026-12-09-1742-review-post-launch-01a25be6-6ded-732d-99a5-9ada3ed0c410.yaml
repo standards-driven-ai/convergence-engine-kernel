@@ -1,0 +1,29 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25be6-6ded-732d-99a5-9ada3ed0c410
+ran_at: 2026-12-09T17:42:00Z
+branch: review/post-launch
+mode: agentic
+reviewed_head: 5f85ddbba5671aa31832d617cc72a5fa5da67d61
+reviewed_since: dc6d7c67074cda9dfa8f38e8420cbb24d1ba0462
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: advisory, note: "pattern:citation-form pointed to § Citing Sources twice; second pointer dropped"}
