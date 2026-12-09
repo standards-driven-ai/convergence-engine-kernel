@@ -18,15 +18,16 @@ related_records:
 
 ## What
 
-The `run_log` kind declares `record_schema_version: 1` in `record-kinds.yaml`, but a run log states no version, and the kind has no template and no migration step. Give run logs `record_schema_version` (written by `engine-review new-run-log`), a template stating it, and a migration step, as `guideline:shapes-and-migrations` § Changing a Shape 3 and 4 set out for every kind.
+The `run_log` kind declares `record_schema_version: 1` in `record-kinds.yaml`, but a run log states no version, the kind has no template, and its one migration step (`run-log-guardrails-phase`) renames a key without stating a version. Give run logs `record_schema_version` (written by `engine-review new-run-log`, as `guideline:shapes-and-migrations` § Changing a Shape 4 sets out for every record), a template stating it (the first for a YAML kind), and a migration step that stamps it.
 
 ## Why It Matters
 
-Adding the optional `reviewed_head` and `reviewed_since` fields left the kind at version 1: a kind whose records state no version and have nothing to migrate has nothing a raised version would change. The maintainer ruled not to raise it (stated approval of 2026-12-09T13:13:18Z). Until this is done, a kernel pinned before a shape change refuses a newer run log by its unknown key, not by its version.
+Until this is done, a kernel pinned before a shape change refuses a newer run log by its unknown key, not by its version.
 
 ## Context to Resume
 
 - The question came from `guardrail:versioning-semantics` and `guardrail:ruling-conformance` on the battery's re-run over `decision:2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed`.
+- Why the kind stayed at version 1 when it gained `reviewed_head` and `reviewed_since`: `decision:2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed` § Consequences.
 - What holds meanwhile: `guideline:shapes-and-migrations` § Changing a Shape 1 (a new type or meaning is a new key name), so a run log's shape is told from its keys.
 
 ## Intended Shape

@@ -73,6 +73,7 @@ The refusal guards the one way a narrowed diff could hide work. A commit that is
 
 - `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` take `--since-reviewed-head`; the review context names the commit it re-reviews from.
 - The run log kind gains the optional fields `reviewed_head` and `reviewed_since`, each a full commit hash (`RUN_LOG`); logs written before stay valid.
+- The run log kind stays at `record_schema_version: 1`: a run log states no version, and the kind has no template and no migration step that states or raises one, so a raised version would change nothing. Giving run logs a stated version is `backlog:run-log-schema-version`.
 - The `review-battery` skill passes the last run log's `reviewed_head` as `--since-reviewed-head` on a re-run.
 
 ## Authors and Contributors

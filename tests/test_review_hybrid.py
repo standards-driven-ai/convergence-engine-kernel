@@ -660,7 +660,9 @@ class TestHybridReRun:
         git(hybrid_engine, "add", "-A")
         client = FakeClient()
         whole = battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()))
-        rerun = battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client), since=reviewed_head)
+        rerun = battery.run_hybrid_review(
+            hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client), since_reviewed_head=reviewed_head
+        )
         assert whole.run.guardrails == ["token-efficiency"]
         assert rerun.run.guardrails == [] and rerun.scope.change_set.paths == ["notes.txt"] and client.requests == []
 
@@ -669,16 +671,18 @@ class TestHybridReRun:
         readme = hybrid_engine / "README.md"
         readme.write_text(readme.read_text() + "\nA fix.\n")
         review = battery.run_hybrid_review(
-            hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()), since=reviewed_head
+            hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()), since_reviewed_head=reviewed_head
         )
-        assert review.run.guardrails == ["token-efficiency"] and review.scope.change_set.since == reviewed_head
+        assert review.run.guardrails == ["token-efficiency"] and review.scope.change_set.since_reviewed_head == reviewed_head
 
-    def test_a_since_that_names_no_commit_is_refused(self, hybrid_engine: Path) -> None:
+    def test_a_since_reviewed_head_that_names_no_commit_is_refused(self, hybrid_engine: Path) -> None:
         self.commit_the_reviewed_change(hybrid_engine)
         with pytest.raises(InvalidArgument, match="names no commit"):
-            battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()), since="no-such")
+            battery.run_hybrid_review(
+                hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()), since_reviewed_head="no-such"
+            )
 
-    def test_the_command_takes_since(self, hybrid_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_the_command_takes_since_reviewed_head(self, hybrid_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
         self.commit_the_reviewed_change(hybrid_engine)
         assert cli.main(["--root", str(hybrid_engine), "run-hybrid", "--since-reviewed-head", "no-such"]) == 2
         assert "names no commit" in capsys.readouterr().err

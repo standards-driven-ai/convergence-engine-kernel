@@ -156,30 +156,32 @@ def _changed_files(root: Path, start: str, head: str, generated_files: tuple[str
     return _ChangedFiles(files, generated, version_bump_only, touched)
 
 
-def reviewed_since(root: Path, since: str, start: str, head: str) -> str:
-    """The commit a re-run's diff starts from: `since`, the head the battery last reviewed, resolved. Refused unless it is an
+def reviewed_since(root: Path, since_reviewed_head: str, start: str, head: str) -> str:
+    """The commit a re-run's diff starts from: `since_reviewed_head`, the head the battery last reviewed, resolved. Refused unless it is an
     ancestor of the head under review and holds the change's merge base, so the diff holds only the change's own later work."""
-    commit = commit_of(root, since)
+    commit = commit_of(root, since_reviewed_head)
     if commit is None:
-        raise InvalidArgument(f"--since-reviewed-head {since} names no commit in this repository")
+        raise InvalidArgument(f"--since-reviewed-head {since_reviewed_head} names no commit in this repository")
     later = "HEAD" if head == WORKING_TREE else head
     if not is_ancestor(root, commit, head):
         raise InvalidArgument(
-            f"--since-reviewed-head {since} ({commit[:12]}) is not an ancestor of {later}; "
+            f"--since-reviewed-head {since_reviewed_head} ({commit[:12]}) is not an ancestor of {later}; "
             "pass the head the battery last reviewed on this branch (`reviewed_head` in its run log)"
         )
     if not is_ancestor(root, start, commit):
         raise InvalidArgument(
-            f"--since-reviewed-head {since} ({commit[:12]}) does not hold the change's merge base {start[:12]}; "
+            f"--since-reviewed-head {since_reviewed_head} ({commit[:12]}) does not hold the change's merge base {start[:12]}; "
             "a re-run starts from a commit of the change"
         )
     return commit
 
 
-def load_change_set(root: Path, base: str, head: str, generated_files: tuple[str, ...], since: str | None = None) -> ChangeSet:
+def load_change_set(
+    root: Path, base: str, head: str, generated_files: tuple[str, ...], since_reviewed_head: str | None = None
+) -> ChangeSet:
     """The change from its merge base with `base` to `head`; refused when `base` already holds `head`, as the diff would then be
-    empty or hide the change's own commits. With `since`, a re-run after fixes: the files reviewed are those changed from
-    `since` to `head`, while the request's own facts (its Change records, the sign-off its paths require) still come from the
+    empty or hide the change's own commits. With `since_reviewed_head`, a re-run after fixes: the files reviewed are those changed from
+    `since_reviewed_head` to `head`, while the request's own facts (its Change records, the sign-off its paths require) still come from the
     whole change."""
     if holds(root, base, head):
         raise InvalidArgument(
@@ -188,7 +190,7 @@ def load_change_set(root: Path, base: str, head: str, generated_files: tuple[str
         )
     start = merge_base(root, base, head)
     request = _changed_files(root, start, head, generated_files)
-    since_commit = None if since is None else reviewed_since(root, since, start, head)
+    since_commit = None if since_reviewed_head is None else reviewed_since(root, since_reviewed_head, start, head)
     reviewed = request if since_commit is None else _changed_files(root, since_commit, head, generated_files)
     records, signed = change_records_signed(request.files)
     return ChangeSet(
@@ -247,11 +249,11 @@ class Scope:
 
 
 def scope_change(
-    root: Path, base: str | None, head: str = WORKING_TREE, today: datetime.date | None = None, since: str | None = None
+    root: Path, base: str | None, head: str = WORKING_TREE, today: datetime.date | None = None, since_reviewed_head: str | None = None
 ) -> Scope:
-    """What is reviewed and which guardrails it selects; with `since`, only what changed after the head last reviewed."""
+    """What is reviewed and which guardrails it selects; with `since_reviewed_head`, only what changed after the head last reviewed."""
     config = read_review_config(root)
-    change_set = load_change_set(root, target_branch(root, base), head, config.generated_files, since)
+    change_set = load_change_set(root, target_branch(root, base), head, config.generated_files, since_reviewed_head)
     available = available_guardrails(root, kernel_data_root())
     selection = select_guardrails(change_set, config, available, today=today or datetime.date.today())
     return Scope(config, change_set, selection)
@@ -400,9 +402,9 @@ class BlindReading:
     reader_names: tuple[str, ...]
 
 
-def explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since: str | None = None) -> BlindReading:
+def explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since_reviewed_head: str | None = None) -> BlindReading:
     """A selected blind-reading guardrail's readers and the one task they share: only the reviewed diff."""
-    scope = scope_change(root, base, head, since=since)
+    scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     if guardrail_slug not in scope.selection.selected:
         raise MalformedRecord(f"guardrail:{guardrail_slug} is not selected or no changed path is on its surfaces")
     guardrail = scope.selection.selected[guardrail_slug][0]
@@ -532,11 +534,11 @@ def run_hybrid_review(
     wanted: frozenset[str] | None = None,
     guardrails: Mapping[str, HybridGuardrail] | None = None,
     client_factory: ClientFactory = closed_question_client,
-    since: str | None = None,
+    since_reviewed_head: str | None = None,
 ) -> HybridReview:
     """The hybrid guardrails of every selected, applicable guardrail that has one (or only those `wanted`); on a re-run, over
-    what changed `since` the head last reviewed."""
-    scope = scope_change(root, base, head, since=since)
+    what changed `since_reviewed_head` the head last reviewed."""
+    scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     guardrails = guardrails if guardrails is not None else hybrid_guardrails_in_force(root, scope.config.engine_guardrails)
     gate = disclosure_gate(root, scope.change_set.start, scope.config, scope.change_set.head)
     closed_questions = _closed_question_settings(scope.config, gate)
@@ -604,11 +606,11 @@ def write_run_log(
     now: datetime.datetime,
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
     head: str = WORKING_TREE,
-    since: str | None = None,
+    since_reviewed_head: str | None = None,
 ) -> Path:
     """A new run log for the battery just run; its guardrails come from the scope, not from memory, and it records the head
     reviewed, from which the next re-run's `--since-reviewed-head` starts."""
-    scope = scope_change(root, base, head, today=now.date(), since=since)
+    scope = scope_change(root, base, head, today=now.date(), since_reviewed_head=since_reviewed_head)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
@@ -623,7 +625,7 @@ def write_run_log(
         not_blocking=scope.selection.not_blocking,
         cost=cost,
         reviewed_head=git(root, "rev-parse", "--verify", "HEAD" if head == WORKING_TREE else f"{head}^{{commit}}").strip(),
-        reviewed_since=scope.change_set.since,
+        reviewed_since=scope.change_set.since_reviewed_head,
     )
     path = root / run_log_path(log)
     try:

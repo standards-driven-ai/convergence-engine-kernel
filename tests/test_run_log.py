@@ -189,7 +189,7 @@ class TestNewRunLog:
         git(logged_engine, "add", "-A")
         git(logged_engine, "commit", "-q", "-m", "the fix")
         fixed_head = git(logged_engine, "rev-parse", "HEAD").strip()
-        written = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT, since=reviewed_head).read_text())
+        written = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT, since_reviewed_head=reviewed_head).read_text())
         assert (written["reviewed_head"], written["reviewed_since"]) == (fixed_head, reviewed_head)
         assert written["guardrails"] == {"ran": ["standards-conformance", "token-efficiency"], "not_applicable": []}
         readme_only = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT, head="HEAD~1").read_text())

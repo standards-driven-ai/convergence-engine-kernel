@@ -66,11 +66,11 @@ def context_path(root: Path, today: datetime.date) -> Path:
     return report_path(root, today, "context.md")
 
 
-def _print_scope(root: Path, base: str | None, head: str, since: str | None) -> int:
-    scope = scope_change(root, base, head, since=since)
+def _print_scope(root: Path, base: str | None, head: str, since_reviewed_head: str | None) -> int:
+    scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     change_set = scope.change_set
-    if change_set.since:
-        print(f"Re-run: only what changed since {change_set.since[:12]}")
+    if change_set.since_reviewed_head:
+        print(f"Re-run: only what changed since {change_set.since_reviewed_head[:12]}")
     print(
         f"Changed: {len(change_set.files)} file(s) to review; {len(change_set.generated)} generated; "
         f"{len(change_set.version_bump_only)} version bump only"
@@ -99,9 +99,9 @@ def _gate(root: Path, base: str | None, head: str) -> int:
     return 1 if problems else 0
 
 
-def _write_context(root: Path, base: str | None, head: str, session_id: str | None, since: str | None) -> int:
+def _write_context(root: Path, base: str | None, head: str, session_id: str | None, since_reviewed_head: str | None) -> int:
     """The review context, after asking the standard module closed-question guardrails of the change's records (every mode)."""
-    scope = scope_change(root, base, head, since=since)
+    scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     today = datetime.date.today()
     reports = check_changed_records(root, scope.change_set, session_id)
     briefs = {}
@@ -127,8 +127,8 @@ def _write_reviewers(root: Path, check: bool) -> int:
     return 0
 
 
-def _explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since: str | None) -> int:
-    reading = explain_back(root, base, head, guardrail_slug, since)
+def _explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since_reviewed_head: str | None) -> int:
+    reading = explain_back(root, base, head, guardrail_slug, since_reviewed_head)
     today = datetime.date.today()
     task_path = report_path(root, today, f"{guardrail_slug}.diff.md")
     task_path.write_text(reading.task, encoding="utf-8")
@@ -226,7 +226,7 @@ def _slugs(text: str | None) -> frozenset[str] | None:
 def _run_hybrid(root: Path, arguments: argparse.Namespace) -> int:
     description = Path(arguments.description).read_text(encoding="utf-8") if arguments.description else None
     review = run_hybrid_review(
-        root, arguments.base, arguments.head, description, _slugs(arguments.guardrails), since=arguments.since_reviewed_head
+        root, arguments.base, arguments.head, description, _slugs(arguments.guardrails), since_reviewed_head=arguments.since_reviewed_head
     )
     change_set, price = review.scope.change_set, review.closed_questions.input_price_per_million_tokens
     today = datetime.date.today()
@@ -346,7 +346,7 @@ def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
     findings = dict(arguments.lint_finding)
     now = datetime.datetime.now(datetime.UTC)
     path = write_run_log(
-        root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since=arguments.since_reviewed_head
+        root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since_reviewed_head=arguments.since_reviewed_head
     )
     print(path.relative_to(root))
     return 0

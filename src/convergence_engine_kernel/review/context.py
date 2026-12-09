@@ -81,7 +81,11 @@ def review_context(
         "# Review context",
         "",
         f"Base `{change_set.base}` (merge base `{change_set.start[:12]}`), head {head}"
-        + (f", re-reviewed since `{change_set.since[:12]}`: only what changed after it. " if change_set.since else ". ")
+        + (
+            f", re-reviewed since `{change_set.since_reviewed_head[:12]}`: only what changed after it. "
+            if change_set.since_reviewed_head
+            else ". "
+        )
         + "Written by `engine-review write-context`; read it before anything else, then only the hunks your checklist needs.",
         "",
         "## Diff",
