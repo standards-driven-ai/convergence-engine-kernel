@@ -242,7 +242,9 @@ class TestLock:
 
     def test_source_url_changed_since_the_lock(self) -> None:
         raw = a_selection()
-        raw["sources"][0]["url"] = "https://github.com/standards-driven-ai/convergence-engine-standards.git"
+        moved_url = "https://github.com/another-group/convergence-engine-standards.git"
+        assert moved_url != URL
+        raw["sources"][0]["url"] = moved_url
         assert len(lock_staleness(parse_selection(raw), a_lock(a_lock_entry()), DIGEST)) == 1
 
 
