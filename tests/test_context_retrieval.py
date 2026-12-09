@@ -625,6 +625,32 @@ def test_a_record_governing_one_changed_file_whole_and_another_at_a_section_is_l
     assert text.index(whole) < text.index(at_section)
 
 
+def test_a_file_governed_whole_for_one_change_and_by_section_for_another_is_listed_both_ways(repository: Path) -> None:
+    # Root cause of a TypeError in write-context: governance is keyed by (path, section), and a section of None for one
+    # changed file beside a named section for another could not be sorted.
+    memo_kind = (
+        RULE_KIND.removeprefix("kinds:\n")
+        .replace("rule", "memo")
+        .replace("rules/", "memos/")
+        .replace('"docs/contract.md § Rules"', '"docs/contract.md"')
+        .replace('sections: ["Rule"]', 'sections: ["Memo"]')
+    )
+    write(repository, "record-kinds.yaml", RULE_KIND + memo_kind)
+    memo = (
+        f"---\nmemo_uuid: {C_UUID.replace('3333-4333', '3333-4334')}\nmemo_slug: note\ntitle: Note\nrecord_schema_version: 1\n"
+        "standing: active\n---\n\n# Note\n\n## Memo\n\nA note.\n"
+    )
+    write(repository, "memos/note.md", memo)
+    commit(repository)
+    changed = [ChangedPath(path, None, False, (), ()) for path in ("rules/keep-it-short.md", "memos/note.md")]
+    lines = reviewer_context_lines(repository, changed)
+    contract = [line for line in lines if line.startswith("- `docs/contract.md`")]
+    assert contract == [
+        "- `docs/contract.md` governs `memos/note.md` (stated: declared for every record of its kind (record-kinds.yaml))",
+        "- `docs/contract.md` § Rules governs `rules/keep-it-short.md` (stated: declared for every record of its kind (record-kinds.yaml))",
+    ]
+
+
 # ---------- pure parts ----------
 
 

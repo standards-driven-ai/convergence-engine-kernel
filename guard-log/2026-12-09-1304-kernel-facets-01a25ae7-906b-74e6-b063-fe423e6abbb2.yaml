@@ -1,0 +1,39 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25ae7-906b-74e6-b063-fe423e6abbb2
+ran_at: 2026-12-09T13:04:00Z
+branch: kernel/facets
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: reference-integrity, class: violation, note: "terms.md facet rows restated shape rules; now point to artifact-types § Facets and Conditional Parts"}
+  - {by: intake-completeness, class: violation, note: "description lacked a Requested ledger and the key rename map; added"}
+  - {by: intake-completeness, class: violation, note: "deferrals named no backlog item; backlog:facets-deferrals added"}
+  - {by: standards-conformance, class: violation, note: "_own_facets renamed _own_facet_instances"}
+  - {by: standards-conformance, class: violation, note: "FacetType renamed FacetTypeDefinition"}
+  - {by: standards-conformance, class: violation, note: "counted and _twice renamed for what they hold"}
+  - {by: ruling-conformance, class: advisory, note: "a facet instance defined by two definers was not refused; the lock refuses it"}
+  - {by: standard-form, class: advisory, note: "guideline restated the facet registry layout; now cites its owner"}
+  - {by: token-efficiency, class: advisory, note: "non-exclusivity and shared-rule text repeated in three places; trimmed"}
+  - {by: decision-retrospective, class: advisory, note: "from_bundle order unstated; stated in artifact-types"}
+  - {by: standards-conformance, class: violation, note: "fix re-check: _facet_provenance renamed _facet_instance_provenance"}
+  - {by: reference-integrity, class: violation, note: "fix re-check: backlog known gaps restated rules; owners named"}
+  - {by: intake-completeness, class: advisory, note: "fix re-check: ledger lists the fixes, the log and the open questions"}

@@ -33,6 +33,7 @@ REVIEWER_FILES = [
     ".agent-definitions/agents/guard-reference-integrity.md",
     ".agent-definitions/agents/guard-reference-semantics.md",
     ".agent-definitions/agents/guard-ruling-conformance.md",
+    ".agent-definitions/agents/guard-standard-form.md",
     ".agent-definitions/agents/guard-standards-conformance.md",
     ".agent-definitions/agents/guard-token-efficiency.md",
     ".agent-definitions/agents/guard-versioning-semantics.md",
@@ -56,6 +57,7 @@ EXPECTED_FILES = sorted(
         "backlog/README.md",
         "guardrails/bookkeeping_guardrails/__init__.py",
         "guardrails/bookkeeping_guardrails/hybrid.py",
+        "guardrails/registry.md",
         "decisions/registry.md",
         "engine.yaml",
         "guidelines/registry.md",
@@ -182,6 +184,20 @@ class TestGeneratedRepository:
             if path.is_file():
                 assert "${" not in path.read_text(), path
                 assert not path.name.endswith(".tmpl") and not path.name.startswith("dot-")
+
+    def test_patterns_are_records_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        raw = yaml.safe_load((tmp_path / ".engine-review.yaml").read_text(encoding="utf-8"))
+        assert "patterns/**" in raw["surfaces"]["records"] and "guidelines/**" in raw["surfaces"]["guidance"]
+        assert raw["guardrails"]["standard-form"] == ["records", "guidance"]
+
+    def test_guardrails_are_governed_and_indexed_like_every_record_home(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        config = yaml.safe_load((tmp_path / ".engine-lint.yaml").read_text(encoding="utf-8"))
+        assert "guardrails" in config["governed_dirs"]
+        assert config["index_registries"]["guardrails/registry.md"] == "guardrail"
+        index = (tmp_path / "guardrails" / "registry.md").read_text(encoding="utf-8")
+        assert "registry_slug: guardrails\n" in index and index.rstrip().endswith("| --- | --- |")
 
     def test_the_review_battery_is_configured_and_its_reviewer_files_current(self, tmp_path: Path) -> None:
         create(tmp_path)

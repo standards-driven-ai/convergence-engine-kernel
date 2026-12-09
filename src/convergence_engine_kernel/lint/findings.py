@@ -16,6 +16,8 @@ CHECK_IDS = (
     "MODULE_DEPTH",
     "MODULE_CLASSIFICATION",
     "STATEMENT_CITATION",
+    "FACET_REGISTRY",
+    "FACET_MANIFEST",
     # One record
     "FRONT_MATTER",
     "UNRECOGNIZED_RECORD",
@@ -48,6 +50,7 @@ CHECK_IDS = (
     "SECTION_RESOLVES",
     "REGISTRY_SYNC",
     "STANDARD_BACKED",
+    "DRAFT_AFTER_RATIFICATION",
     "RELATION_TARGET",
     "RELATION_ORDER",
     "RELATION_ACYCLIC",
@@ -124,6 +127,9 @@ DEFAULT_SEVERITIES = {
     # About four in ten sentences it flags state no relation a field should carry, so it advises
     # (decision:2026-12-06-the-context-tool-answers-record-questions-whole).
     "RELATION_IN_PROSE": "warning",
+    # A standard left draft after the Decisions behind it are ratified; a warning a waiver may override, never a block
+    # (decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records).
+    "DRAFT_AFTER_RATIFICATION": "warning",
 }
 
 # A notice is reported and never fails, even under --strict: something to see, not something wrong.

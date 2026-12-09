@@ -36,6 +36,9 @@ _OPTIONAL_KEYS = (
     "requires",
     "retired_statements",
     "provides",
+    "asserts_facet_instances",
+    "requires_facet_instances",
+    "conditional_parts",
 )
 # `classifications` holds the standard module's domains (lines of work) under this key; every other key is the
 # sub-classification of one of those domains, named as the publisher's domain registry names it.
@@ -46,6 +49,8 @@ _OPTIONAL_FULFILMENT_KEYS = frozenset({"variant_slug"})
 # A standard module is released at the tag `{module_slug}-{MAJOR.MINOR.PATCH}`; the version is read from the tag, never a file.
 RELEASE_TAG_PATTERN = re.compile(r"^(?P<module_slug>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<version>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$")
 _REFERENCE_KEYS = frozenset({"module_uuid", "module_slug"})
+_CONDITIONAL_PART_KEYS = frozenset({"facet_instance_slug"})
+_OPTIONAL_CONDITIONAL_PART_KEYS = frozenset({"cites_modules"})
 _PROVIDES_KEYS = frozenset({"record_kinds", "templates", "check_providers", "closed_question_providers", "guardrails", "procedures"})
 _PROVIDER_KEYS = frozenset({"provider_slug", "provider_api_version", "python_path", "entry_point", "check_ids"})
 _CLOSED_QUESTION_PROVIDER_KEYS = frozenset(
@@ -130,6 +135,15 @@ class TypeFulfilment:
 
 
 @dataclass(frozen=True)
+class ConditionalParts:
+    """A facet instance the standard module has conditional parts for (`artifact-types/registry.md` § Facets and
+    Conditional Parts), and the standard modules its parts cite, which must be in force with it."""
+
+    facet_instance_slug: str
+    cites_modules: tuple[ModuleReference, ...] = ()
+
+
+@dataclass(frozen=True)
 class ModuleManifest:
     module_uuid: str
     module_slug: str
@@ -150,6 +164,22 @@ class ModuleManifest:
     retired_statements: tuple[str, ...] = ()  # statement identifiers' words, retired and never reused
     closed_question_providers: tuple[ClosedQuestionProviderDeclaration, ...] = ()
     procedures: tuple[str, ...] = ()  # module-relative paths of the procedures it ships, each `{procedure_slug}.yaml`
+    asserts_facet_instances: tuple[str, ...] = ()  # facet instances that selecting it puts in force
+    requires_facet_instances: tuple[str, ...] = ()  # facet instances that must be in force wherever it is
+    conditional_parts: tuple[ConditionalParts, ...] = ()
+
+    @property
+    def named_facet_instances(self) -> tuple[str, ...]:
+        """Every facet instance the manifest names, each once, in the order written."""
+        named = [
+            *self.asserts_facet_instances,
+            *self.requires_facet_instances,
+            *(entry.facet_instance_slug for entry in self.conditional_parts),
+        ]
+        return tuple(dict.fromkeys(named))
+
+    def conditional_parts_for(self, facet_instance_slug: str) -> ConditionalParts | None:
+        return next((entry for entry in self.conditional_parts if entry.facet_instance_slug == facet_instance_slug), None)
 
     @property
     def check_ids(self) -> tuple[str, ...]:
@@ -169,7 +199,7 @@ class ModuleManifest:
 
     @property
     def variants(self) -> frozenset[str]:
-        """Every value of its domains' sub-classifications (its stacks, say); none when it is general within them."""
+        """Every value of its domains' sub-classifications (its ecosystems, say); none when it is general within them."""
         return frozenset(value for key, values in self.classifications if key != DOMAIN_KEY for value in values)
 
     def provided_paths(self) -> tuple[str, ...]:
@@ -366,6 +396,56 @@ def _fulfilment_problems(value: Any, variants: frozenset[str]) -> list[str]:
     return problems if len(set(keys)) == len(keys) else [*problems, "fulfils_types names each type, engine and variant once"]
 
 
+def _facet_instance_list_problems(value: Any, key: str) -> list[str]:
+    return [] if _distinct_slugs(value) else [f"{key} is a non-empty list of distinct facet instance slugs"]
+
+
+def _conditional_part_problems(value: Any, module_uuid: Any) -> list[str]:
+    if not isinstance(value, list) or not value:
+        return ["conditional_parts is a non-empty list of {facet_instance_slug, cites_modules}, the last optional"]
+    problems = []
+    for position, entry in enumerate(value, start=1):
+        where = f"conditional_parts entry {position}"
+        keys = set(entry) if isinstance(entry, dict) else set()
+        if not isinstance(entry, dict) or not _CONDITIONAL_PART_KEYS <= keys <= _CONDITIONAL_PART_KEYS | _OPTIONAL_CONDITIONAL_PART_KEYS:
+            problems.append(f"{where} holds facet_instance_slug, and optionally cites_modules")
+            continue
+        if not _is_slug(entry["facet_instance_slug"]):
+            problems.append(f"{where}: facet_instance_slug is a slug")
+        if "cites_modules" in entry:
+            cited = entry["cites_modules"]
+            if not isinstance(cited, list) or not cited:
+                problems.append(f"{where}: cites_modules is a non-empty list of standard modules, each by module_uuid and module_slug")
+            else:
+                problems += [
+                    f"{where}: cites_modules entry {number} {found}"
+                    for number, item in enumerate(cited, 1)
+                    if (found := reference_problem(item))
+                ]
+                uuids = [item.get("module_uuid") for item in cited if isinstance(item, dict)]
+                if module_uuid in uuids:
+                    problems.append(f"{where}: a conditional part cites its own standard module without naming it in cites_modules")
+                if len(set(uuids)) != len(uuids):
+                    problems.append(f"{where}: cites_modules names each standard module once")
+    instances = [entry.get("facet_instance_slug") for entry in value if isinstance(entry, dict)]
+    return problems if len(set(instances)) == len(instances) else [*problems, "conditional_parts names each facet instance once"]
+
+
+def _facet_problems(raw: dict[str, Any]) -> list[str]:
+    problems = []
+    for key in ("asserts_facet_instances", "requires_facet_instances"):
+        if key in raw:
+            problems.extend(_facet_instance_list_problems(raw[key], key))
+    if "conditional_parts" in raw:
+        problems.extend(_conditional_part_problems(raw["conditional_parts"], raw.get("module_uuid")))
+    asserted, required = raw.get("asserts_facet_instances", []), raw.get("requires_facet_instances", [])
+    if isinstance(asserted, list) and isinstance(required, list):
+        both = sorted(set(map(str, asserted)) & set(map(str, required)))
+        if both:
+            problems.append(f"a standard module that asserts a facet instance does not also require it ({', '.join(both)})")
+    return problems
+
+
 def manifest_problems(raw: Any, standings: frozenset[str]) -> list[str]:
     """Every problem with a parsed `module.yaml`; `standings` is registry:standings."""
     if not isinstance(raw, dict):
@@ -412,6 +492,7 @@ def manifest_problems(raw: Any, standings: frozenset[str]) -> list[str]:
             problems.append("requires names each standard module once")
     if "provides" in raw:
         problems.extend(_provides_problems(raw["provides"]))
+    problems.extend(_facet_problems(raw))
     return problems
 
 
@@ -465,6 +546,15 @@ def parse_manifest(raw: dict[str, Any]) -> ModuleManifest:
         ),
         retired_statements=tuple(raw.get("retired_statements", [])),
         procedures=tuple(provides.get("procedures", [])),
+        asserts_facet_instances=tuple(raw.get("asserts_facet_instances", [])),
+        requires_facet_instances=tuple(raw.get("requires_facet_instances", [])),
+        conditional_parts=tuple(
+            ConditionalParts(
+                facet_instance_slug=entry["facet_instance_slug"],
+                cites_modules=tuple(_reference(item) for item in entry.get("cites_modules", [])),
+            )
+            for entry in raw.get("conditional_parts", [])
+        ),
     )
 
 

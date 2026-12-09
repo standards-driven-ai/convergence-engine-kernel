@@ -28,7 +28,7 @@ Each repository selects the guardrails that apply to it in `.engine-review.yaml`
 
 ## When the Battery Runs
 
-The battery is expensive, so it runs once, when the work is ready for review: after every requested item is done, or after the ratifier has agreed to defer the rest. It does not run on each commit. It runs again only when its findings send work back, and then only the guardrails whose surfaces the resulting changes touch. Lint is cheap and runs on every commit, through the pre-commit hook, and again in CI on every pull request (`.github/workflows/pre-commit.yml`, which runs `task pre-commit`).
+The battery is expensive, so it runs once, when the work is ready to merge: after every requested item is done (or the ratifier has agreed to defer the rest) and committed, and after any ratification or sign-off the change needs is given, so the reviewers read the final change. A draft pull request may be open long before. It does not run on each commit. It runs again only when its findings send work back, and then it reviews only what the fixes changed, never the whole change again: pass `--since-reviewed-head` the head the battery last reviewed to `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log`, so the diff runs from that head and only the guardrails whose surfaces it touches are selected. That head is the one noted when the run being fixed began, or, from a later session, the `reviewed_head` of the branch's last run log; without either, the battery runs whole. `--since-reviewed-head` narrows only the reviewed diff and the selection: the Change records and the sign-off the request's paths require are still read from the whole change, and the configuration from the merge base. It must be an ancestor of the head under review and hold the change's merge base, or the tools refuse it; a branch rebased since the last run is reviewed whole (`decision:2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed`). Lint is cheap and runs on every commit, through the pre-commit hook, and again in CI on every pull request (`.github/workflows/pre-commit.yml`, which runs `task pre-commit`).
 
 ## The Review Battery
 
@@ -38,7 +38,7 @@ The `review-battery` skill runs it. Each run:
 2. **Drafts the description**, so the guardrails that read it can run.
 3. **Scopes once.** `engine-review scope` selects the guardrails; `engine-review write-context` writes the review context: the diff command, the changed files with their surfaces and changed sections, the generated files and the version-bump-only files left out (a file whose every changed line is a `version` line in YAML or TOML; it still selects the guardrails over its surfaces, so versioning checks it), the guardrails selected, forbidden-string matches, the lint output, and what the change touches: what governs each changed file, what each newly cited record is, and what cites each changed record, answered whole by `engine-context-retrieval`. Every reviewer reads it first, reads only the hunks its checklist needs, and asks `engine-context-retrieval` before searching for anything else.
 4. **Runs the reviewers** of each selected guardrail, in parallel, each seeing only the inputs its review pass permits (`registry:review-passes`).
-5. **Gates**: findings are fixed or waived (§ Findings) before the pull request opens.
+5. **Gates**: findings are fixed or waived (§ Findings) before the pull request is marked ready or merged.
 6. **Reports** once, in `.claude/guard-reports/` (git-ignored), summarized in the description.
 7. **Logs** the run (§ Run Log).
 
@@ -92,13 +92,15 @@ A guardrail's fixtures (`pattern:guardrail-fixture`) are changes whose right ans
 
 ## Run Log
 
-A brief, committed record of every battery run, so the value of each guardrail and lint check can be judged against its cost over time: the `run_log` record kind (`artifact-types/registry.md` § Run Log), at `guard-log/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml` in the repository changed (the time is `ran_at` in UTC, then the run's own UUID, so two runs on one branch in the same minute never collide), one file per run, never edited once committed, so parallel sessions never conflict. `engine-review new-run-log` writes it with a minted time-ordered UUID, the branch, the mode and the guardrails from the scope; pass the lint findings seen before fixes (`--lint-finding CHECK_ID=COUNT`) and, when the run was measured, the `cost` block `report-costs` printed (`--cost`), then add each catch before committing. `engine-lint` checks every run log.
+A brief, committed record of every battery run, so the value of each guardrail and lint check can be judged against its cost over time: the `run_log` record kind (`artifact-types/registry.md` § Run Log), at `guard-log/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml` in the repository changed (the time is `ran_at` in UTC, then the run's own UUID, so two runs on one branch in the same minute never collide), one file per run, never edited once committed, so parallel sessions never conflict. `engine-review new-run-log` writes it with a minted time-ordered UUID, the branch, the mode, the head reviewed (`reviewed_head`, with `--head` when it is not HEAD; on a re-run also `reviewed_since`, from `--since-reviewed-head`; each a full, lowercase commit hash, checked by `RUN_LOG`) and the guardrails from the scope; pass the lint findings seen before fixes (`--lint-finding CHECK_ID=COUNT`) and, when the run was measured, the `cost` block `report-costs` printed (`--cost`), then add each catch before committing. `engine-lint` checks every run log.
 
 ```yaml
 run_log_uuid: 01a21fa3-e2dd-73f4-a26b-381ae0ac8b37
 ran_at: 2026-11-27T17:40:00Z                 # with run_log_uuid, names the file: guard-log/2026-11-27-1740-kernel-example-01a21fa3-e2dd-73f4-a26b-381ae0ac8b37.yaml
 branch: kernel/example
 mode: agentic
+reviewed_head: 4f1c2a9e0b7d3c5a8e6f1b2d4c7a9e0f3b5d8c1a   # the commit reviewed; the next re-run passes it as --since-reviewed-head
+# reviewed_since: 9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b   # on a re-run: the commit its diff started from
 lint:
   findings: {REGISTRY_SYNC: 1}           # by check ID, before fixes
 guardrails:

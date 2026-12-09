@@ -1,7 +1,7 @@
 """Type values that cross between engines' standards: provided by one standard module, fulfilled for each engine that acts on them.
 
 Pure. A standard module that defines a type value says so in `provides_types`, naming the engines that must act on it; a standard module
-that says how to build a value for one engine says so in `fulfils_types`, with the variant (a stack, say) where two
+that says how to build a value for one engine says so in `fulfils_types`, with the variant (an ecosystem, say) where two
 fulfilments could differ. The rule has the shape of "one per slot", with a type value as the slot: for every value the
 standard modules in force provide, and every engine working there that must act on it, exactly one standard module in force fulfils it
 (one per variant where fulfilments name one). A design may use only values the standard modules in force provide. Nothing is
