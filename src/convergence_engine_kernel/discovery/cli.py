@@ -16,7 +16,7 @@ from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.discovery import cache, operations, sources
 from convergence_engine_kernel.discovery.catalog import ListedEngine, parse_engine_list, render_catalog
 from convergence_engine_kernel.discovery.manifest import EngineManifest
-from convergence_engine_kernel.engine_bounds import result_kind_overlaps
+from convergence_engine_kernel.discovery.overlap import result_kind_overlaps
 from convergence_engine_kernel.errors import KernelError
 
 EXIT_NOT_FOUND = 1

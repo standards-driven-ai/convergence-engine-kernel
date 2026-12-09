@@ -13,9 +13,9 @@ from pathlib import Path
 
 from convergence_engine_kernel.discovery.catalog import Catalog
 from convergence_engine_kernel.discovery.manifest import EngineManifest, StandardsRepository
-from convergence_engine_kernel.engine_bounds import Bound, EngineScope
+from convergence_engine_kernel.discovery.overlap import EngineScope
 
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "2"
 CACHE_DIRECTORY_NAME = "convergence-engine"
 CACHE_FILE = "catalogs.sqlite"
 DIRECT_SOURCE_PREFIX = "direct:"  # the source of a repository read directly, not through a catalog
@@ -50,14 +50,6 @@ CREATE TABLE provided (
     provided_kind TEXT NOT NULL,    -- result-kind, standard or tool
     name TEXT NOT NULL,
     title TEXT NOT NULL,
-    FOREIGN KEY (source, engine_uuid) REFERENCES engines(source, engine_uuid) ON DELETE CASCADE
-);
-CREATE TABLE bounds (
-    source TEXT NOT NULL,
-    engine_uuid TEXT NOT NULL,
-    position INTEGER NOT NULL,      -- the order the engine lists them in
-    bound_slug TEXT NOT NULL,
-    statement TEXT NOT NULL,
     FOREIGN KEY (source, engine_uuid) REFERENCES engines(source, engine_uuid) ON DELETE CASCADE
 );
 CREATE TABLE standard_modules (
@@ -164,10 +156,6 @@ def _insert_engine(conn: sqlite3.Connection, source: str, engine: EngineManifest
         ),
     )
     conn.executemany("INSERT INTO provided VALUES (?, ?, ?, ?, ?)", [(source, engine.engine_uuid, *row) for row in _provided_rows(engine)])
-    conn.executemany(
-        "INSERT INTO bounds VALUES (?, ?, ?, ?, ?)",
-        [(source, engine.engine_uuid, position, bound.bound_slug, bound.statement) for position, bound in enumerate(engine.bounds)],
-    )
 
 
 def _insert_standards_repository(conn: sqlite3.Connection, source: str, repository: StandardsRepository) -> None:
@@ -273,18 +261,12 @@ def latest_engines(conn: sqlite3.Connection) -> list[CachedEngine]:
 
 
 def engine_scope(conn: sqlite3.Connection, engine: CachedEngine) -> EngineScope:
-    """The result kinds a cached engine produces and the bounds it states, from the source it was cached from."""
+    """The result kinds a cached engine produces, from the source it was cached from."""
     key = (engine.source, engine.engine_uuid)
     kinds = conn.execute(
         "SELECT name FROM provided WHERE source = ? AND engine_uuid = ? AND provided_kind = ? ORDER BY name", (*key, PROVIDED_RESULT_KIND)
     )
-    bounds = conn.execute("SELECT bound_slug, statement FROM bounds WHERE source = ? AND engine_uuid = ? ORDER BY position", key)
-    return EngineScope(
-        engine.engine_uuid,
-        engine.engine_slug,
-        tuple(kind for (kind,) in kinds),
-        tuple(Bound(slug, statement) for slug, statement in bounds),
-    )
+    return EngineScope(engine.engine_uuid, engine.engine_slug, tuple(kind for (kind,) in kinds))
 
 
 def latest_engine_scopes(conn: sqlite3.Connection) -> list[EngineScope]:

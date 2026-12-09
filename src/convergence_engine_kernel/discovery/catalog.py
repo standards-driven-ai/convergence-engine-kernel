@@ -13,7 +13,6 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.discovery.manifest import EngineManifest, ProvidedStandard, StandardModule, StandardsRepository
-from convergence_engine_kernel.engine_bounds import BOUNDS_FIELD, bounds_mapping, bounds_of
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -26,7 +25,7 @@ _LIST_ENTRY_KEYS = frozenset({"repository", "ref"})
 _CATALOG_KEYS = frozenset({"catalog_version", "list_name", "generated_at", "engines", "unreadable", "standards_repositories"})
 _STANDARDS_REPOSITORY_KEYS = frozenset({"repository", "commit", "standard_modules"})
 _STANDARD_MODULE_KEYS = frozenset({"module_uuid", "module_slug", "module_name", "module_purpose", "standards"})
-_ENGINE_REQUIRED_KEYS = frozenset(
+_ENGINE_KEYS = frozenset(
     {
         "repository",
         "commit",
@@ -40,8 +39,6 @@ _ENGINE_REQUIRED_KEYS = frozenset(
         "tools",
     }
 )
-# Written only for an engine that states bounds, so a catalog of engines stating none reads as before.
-_ENGINE_KEYS = _ENGINE_REQUIRED_KEYS | {BOUNDS_FIELD}
 
 
 @dataclass(frozen=True)
@@ -103,7 +100,7 @@ def parse_engine_list(text: str, label: str) -> EngineList:
 
 
 def _engine_mapping(engine: EngineManifest) -> dict[str, Any]:
-    mapping: dict[str, Any] = {
+    return {
         "repository": engine.repository,
         "commit": engine.commit,
         "engine_uuid": engine.engine_uuid,
@@ -115,9 +112,6 @@ def _engine_mapping(engine: EngineManifest) -> dict[str, Any]:
         "standards": _standards_mapping(engine.standards),
         "tools": list(engine.tools),
     }
-    if engine.bounds:
-        mapping[BOUNDS_FIELD] = bounds_mapping(engine.bounds)
-    return mapping
 
 
 def _standards_mapping(standards: tuple[ProvidedStandard, ...]) -> list[dict[str, str]]:
@@ -180,8 +174,8 @@ def _standards(value: Any, label: str) -> tuple[ProvidedStandard, ...]:
 
 
 def _engine(raw: Any, label: str) -> EngineManifest:
-    if not isinstance(raw, dict) or not _ENGINE_REQUIRED_KEYS <= set(raw) <= _ENGINE_KEYS:
-        raise MalformedRecord(f"{label} holds exactly {', '.join(sorted(_ENGINE_REQUIRED_KEYS))}, and {BOUNDS_FIELD} optionally")
+    if not isinstance(raw, dict) or set(raw) != _ENGINE_KEYS:
+        raise MalformedRecord(f"{label} holds exactly {', '.join(sorted(_ENGINE_KEYS))}")
     if not isinstance(raw["engine_uuid"], str) or not _UUID.match(raw["engine_uuid"]):
         raise MalformedRecord(f"{label}: engine_uuid is a lowercase UUID")
     if not isinstance(raw["engine_slug"], str) or not _SLUG.match(raw["engine_slug"]):
@@ -198,7 +192,6 @@ def _engine(raw: Any, label: str) -> EngineManifest:
         produced_result_kinds=_string_list(raw["produced_result_kinds"], f"{label}: produced_result_kinds"),
         standards=_standards(raw["standards"], f"{label}: standards"),
         tools=_string_list(raw["tools"], f"{label}: tools"),
-        bounds=bounds_of(raw, label),
     )
 
 

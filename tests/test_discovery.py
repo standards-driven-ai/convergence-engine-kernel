@@ -29,7 +29,7 @@ from convergence_engine_kernel.discovery.manifest import (
     standards_repository_manifest,
     tools_of,
 )
-from convergence_engine_kernel.engine_bounds import Bound, EngineScope, ResultKindOverlap, result_kind_overlaps
+from convergence_engine_kernel.discovery.overlap import EngineScope, ResultKindOverlap, result_kind_overlaps
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, SourceUnreachable
 from tests.conftest import fixed_uuid
 
@@ -502,67 +502,12 @@ class TestCommandLine:
         assert "unreadable:" in (tmp_path / "c.yaml").read_text()
 
 
-BOUNDS = (Bound("technical-design", "Technical design and feasibility"), Bound("rollout", "Rollout and running experiments"))
-BOUNDS_YAML = (
-    "bounds:\n"
-    "  - {bound_slug: technical-design, statement: Technical design and feasibility}\n"
-    "  - {bound_slug: rollout, statement: Rollout and running experiments}\n"
-)
-
-
-def bounded(slug: str = "software-product", number: int = 8, kinds: tuple[str, ...] = ("use-case",)) -> EngineManifest:
-    return dataclasses.replace(manifest(slug, number), produced_result_kinds=kinds, bounds=BOUNDS)
+def producing(slug: str = "software-product", number: int = 8, kinds: tuple[str, ...] = ("use-case",)) -> EngineManifest:
+    return dataclasses.replace(manifest(slug, number), produced_result_kinds=kinds)
 
 
 def scope(slug: str, number: int, kinds: tuple[str, ...]) -> EngineScope:
-    return EngineScope(fixed_uuid(number, 4), slug, kinds, ())
-
-
-class TestBounds:
-    def test_the_manifest_reads_the_engines_bounds_in_order(self) -> None:
-        found = engine_manifest("repo", "c" * 40, IDENTITY + BOUNDS_YAML, {}, {})
-        assert found.bounds == BOUNDS
-        assert found.scope == EngineScope(fixed_uuid(7, 4), "software-design", ("system-design",), BOUNDS)
-
-    def test_an_engine_stating_none_has_none(self) -> None:
-        assert engine_manifest("repo", "c" * 40, IDENTITY, {}, {}).bounds == ()
-
-    @pytest.mark.parametrize(
-        ("text", "message"),
-        [
-            ("bounds: []\n", "non-empty list"),
-            ("bounds:\n", "non-empty list"),
-            ("bounds:\n  - {bound_slug: Roll Out, statement: x}\n", "bound_slug is lowercase words"),
-            ("bounds:\n  - {bound_slug: rollout}\n", "holds exactly bound_slug and statement"),
-        ],
-    )
-    def test_malformed_bounds_are_refused(self, text: str, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
-            engine_manifest("repo", "c" * 40, IDENTITY + text, {}, {})
-
-    def test_bounds_render_and_parse_back(self) -> None:
-        catalog = Catalog("Official", NOW, (bounded(), manifest("a-engine", 1)))
-        text = render_catalog(catalog)
-        assert parse_catalog(text, "c") == Catalog("Official", NOW, (manifest("a-engine", 1), bounded()))
-        assert text.count("bounds:") == 1  # an engine stating none is written as before, so older readers still read it
-
-    @pytest.mark.parametrize(
-        ("change", "message"),
-        [
-            (("bound_slug: rollout", "bound_slug: Roll Out"), "bound_slug is lowercase words"),
-            (("statement: Rollout and running experiments", "statement: ''"), "statement is one line"),
-        ],
-    )
-    def test_bounds_in_a_catalog_are_parsed_strictly(self, change: tuple[str, str], message: str) -> None:
-        text = render_catalog(Catalog("Official", NOW, (bounded(),)))
-        assert change[0] in text
-        with pytest.raises(MalformedRecord, match=message):
-            parse_catalog(text.replace(*change), "c")
-
-    def test_explicit_empty_bounds_in_a_catalog_are_refused(self) -> None:
-        text = render_catalog(Catalog("Official", NOW, (manifest("a-engine", 1),))).replace("  tools:", "  bounds: null\n  tools:")
-        with pytest.raises(MalformedRecord, match="non-empty list"):
-            parse_catalog(text, "c")
+    return EngineScope(fixed_uuid(number, 4), slug, kinds)
 
 
 class TestOverlap:
@@ -586,30 +531,25 @@ class TestOverlap:
 
 
 class TestCachedScope:
-    def test_a_cached_engine_gives_its_result_kinds_and_bounds(self, tmp_path: Path) -> None:
+    def test_a_cached_engine_gives_its_result_kinds(self, tmp_path: Path) -> None:
         conn = cache.open_cache(tmp_path / "c.sqlite")
-        cache.store_catalog(conn, "s", Catalog("L", NOW, (bounded(kinds=("use-case", "price")), manifest("writing", 2))), NOW)
+        cache.store_catalog(conn, "s", Catalog("L", NOW, (producing(kinds=("use-case", "price")), manifest("writing", 2))), NOW)
         assert cache.latest_engine_scopes(conn) == [
-            EngineScope(fixed_uuid(8, 4), "software-product", ("price", "use-case"), BOUNDS),
-            EngineScope(fixed_uuid(2, 4), "writing", ("writing-result",), ()),
+            EngineScope(fixed_uuid(8, 4), "software-product", ("price", "use-case")),
+            EngineScope(fixed_uuid(2, 4), "writing", ("writing-result",)),
         ]
 
     def test_the_scope_comes_from_the_engines_newest_source(self, tmp_path: Path) -> None:
         conn = cache.open_cache(tmp_path / "c.sqlite")
-        cache.store_catalog(conn, "s", Catalog("L", NOW, (bounded(),)), NOW)
-        cache.store_direct_read(conn, dataclasses.replace(bounded(), bounds=(), produced_result_kinds=()), NOW + datetime.timedelta(days=1))
+        cache.store_catalog(conn, "s", Catalog("L", NOW, (producing(),)), NOW)
+        cache.store_direct_read(conn, dataclasses.replace(producing(), produced_result_kinds=()), NOW + datetime.timedelta(days=1))
         (engine,) = cache.latest_engines(conn)
-        assert cache.engine_scope(conn, engine) == EngineScope(fixed_uuid(8, 4), "software-product", (), ())
+        assert cache.engine_scope(conn, engine) == EngineScope(fixed_uuid(8, 4), "software-product", ())
 
     def test_result_kind_hits_carry_the_public_kind_name(self, tmp_path: Path) -> None:
         conn = cache.open_cache(tmp_path / "c.sqlite")
-        cache.store_catalog(conn, "s", Catalog("L", NOW, (bounded(),)), NOW)
+        cache.store_catalog(conn, "s", Catalog("L", NOW, (producing(),)), NOW)
         assert [(hit.provided_kind, hit.name) for hit in cache.find(conn, ["use-case"])] == [(cache.PROVIDED_RESULT_KIND, "use-case")]
-
-    def test_bounds_are_not_offered_as_provided(self, tmp_path: Path) -> None:
-        conn = cache.open_cache(tmp_path / "c.sqlite")
-        cache.store_catalog(conn, "s", Catalog("L", NOW, (bounded(),)), NOW)
-        assert cache.find(conn, ["rollout"]) == []
 
 
 class TestGenerateRefusesOverlap:

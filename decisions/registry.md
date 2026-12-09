@@ -90,6 +90,5 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-08-a-waiver-lets-one-finding-pass` | A waiver lets one lint or guardrail finding pass, signed, with an optional expiry |
 | `decision:2026-12-08-clearance-and-personal-data-are-kernel-kinds-held-only-in-workspaces` | Clearance and personal data are kernel kinds, held only in workspaces |
 | `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting` | The kernel finds the group workspace from a machine setting, and group files are never written into engine repositories |
-| `decision:2026-12-09-the-engine-manifest-states-its-bounds` | The engine manifest states its bounds, each under a stable slug |
 | `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict` | Each message-queue file is named by a UUID minted for it and written once, so merges never conflict |
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |

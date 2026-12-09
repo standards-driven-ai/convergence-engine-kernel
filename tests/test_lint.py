@@ -3,7 +3,7 @@
 import datetime
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from typing import Any, ClassVar
+from typing import Any
 
 import pytest
 
@@ -578,42 +578,6 @@ class TestEngineIdentity:
 
     def test_a_non_mapping_is_found(self) -> None:
         assert len(check_engine_identity("engine.yaml", ["x"])) == 1
-
-    BOUNDS: ClassVar[list[dict[str, str]]] = [
-        {"bound_slug": "technical-design", "statement": "Technical design and feasibility"},
-        {"bound_slug": "rollout", "statement": "Rollout, feature flags and running experiments"},
-    ]
-
-    def test_bounds_follow_the_result_kinds_and_precede_the_slots(self) -> None:
-        assert check_engine_identity("engine.yaml", self.identity(bounds=self.BOUNDS)) == []
-        slots = [{"slot_slug": "naming"}]
-        assert check_engine_identity("engine.yaml", self.identity(bounds=self.BOUNDS, standards_slots=slots)) == []
-        out_of_order = {**self.identity(standards_slots=slots), "bounds": self.BOUNDS}
-        messages = [finding.message for finding in check_engine_identity("engine.yaml", out_of_order)]
-        assert messages == [
-            "fields, in this order: engine_uuid, engine_slug, engine_name, engine_purpose, engine_version, produced_result_kinds, "
-            "then optionally bounds, standards_slots, standards_default_bundle"
-        ]
-
-    @pytest.mark.parametrize(
-        ("bounds", "message"),
-        [
-            ([], "bounds is a non-empty list of {bound_slug, statement}; leave it out when the engine states none"),
-            (None, "bounds is a non-empty list of {bound_slug, statement}; leave it out when the engine states none"),
-            (["technical design"], "bounds entry 1 holds exactly bound_slug and statement"),
-            ([{"bound_slug": "rollout"}], "bounds entry 1 holds exactly bound_slug and statement"),
-            ([{"bound_slug": "rollout", "statement": "x", "engines": []}], "bounds entry 1 holds exactly bound_slug and statement"),
-            ([{"bound_slug": "Roll Out", "statement": "Rollout"}], "bounds entry 1: bound_slug is lowercase words joined by hyphens"),
-            ([{"bound_slug": "rollout", "statement": "two\nlines"}], "bounds entry 1: statement is one line of text"),
-            ([{"bound_slug": "rollout", "statement": ""}], "bounds entry 1: statement is one line of text"),
-            (
-                [{"bound_slug": "rollout", "statement": "a"}, {"bound_slug": "rollout", "statement": "b"}],
-                "bounds names each bound_slug once",
-            ),
-        ],
-    )
-    def test_each_bounds_breach_is_named(self, bounds: Any, message: str) -> None:
-        assert [finding.message for finding in check_engine_identity("engine.yaml", self.identity(bounds=bounds))] == [message]
 
 
 class TestConfig:

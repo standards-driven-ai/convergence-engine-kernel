@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_schema_version
-from convergence_engine_kernel.engine_bounds import BOUNDS_FIELD, bounds_problems
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
@@ -656,7 +655,7 @@ def check_engine_identity(path: str, identity: Any) -> list[Finding]:
     if not isinstance(identity, dict):
         return [Finding("ENGINE_IDENTITY", path, "the engine identity file is a YAML mapping")]
     findings: list[Finding] = []
-    optional = (BOUNDS_FIELD, STANDARDS_SLOTS_FIELD, STANDARDS_DEFAULT_BUNDLE_FIELD)
+    optional = (STANDARDS_SLOTS_FIELD, STANDARDS_DEFAULT_BUNDLE_FIELD)
     fields = list(identity)
     trailing = [field for field in fields if field in optional]
     if (
@@ -667,8 +666,6 @@ def check_engine_identity(path: str, identity: Any) -> list[Finding]:
         findings.append(
             Finding("ENGINE_IDENTITY", path, f"fields, in this order: {', '.join(ENGINE_FIELDS)}, then optionally {', '.join(optional)}")
         )
-    if BOUNDS_FIELD in identity:
-        findings.extend(Finding("ENGINE_IDENTITY", path, problem) for problem in bounds_problems(identity[BOUNDS_FIELD]))
     if STANDARDS_SLOTS_FIELD in identity:
         findings.extend(Finding("ENGINE_IDENTITY", path, problem) for problem in standards_slot_problems(identity[STANDARDS_SLOTS_FIELD]))
     if STANDARDS_DEFAULT_BUNDLE_FIELD in identity:
