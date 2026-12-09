@@ -1,0 +1,30 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b3c-96a2-71cb-89f6-3a09ece01077
+ran_at: 2026-12-09T14:37:00Z
+branch: records/standing-active
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ruling-conformance
+  - standards-conformance
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - standard-form
+  - token-efficiency
+catches:
+  - {by: reference-integrity, class: violation, note: "scaffold engine.yaml comment went beyond its owner; now cites artifact-types/registry.md § Engine Identity (full run, 0a7d81a)"}
+  - {by: decision-retrospective, class: violation, note: "same scaffold comment claimed unruled routing behaviour; fixed by the same citation (full run, 0a7d81a)"}
+  - {by: intake-completeness, class: violation, note: "description listed no requested asks or ratifier questions; ledger added (full run, 0a7d81a)"}
+  - {by: intake-completeness, class: advisory, note: "open ratifier question now cites two more owners checked"}

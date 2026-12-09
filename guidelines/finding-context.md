@@ -3,7 +3,7 @@ guideline_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de
 guideline_slug: finding-context
 title: "Finding Context"
 record_schema_version: 1
-standing: draft
+standing: active
 related_records:
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
 ---
