@@ -169,7 +169,7 @@ class ModuleManifest:
 
     @property
     def variants(self) -> frozenset[str]:
-        """Every value of its domains' sub-classifications (its stacks, say); none when it is general within them."""
+        """Every value of its domains' sub-classifications (its ecosystems, say); none when it is general within them."""
         return frozenset(value for key, values in self.classifications if key != DOMAIN_KEY for value in values)
 
     def provided_paths(self) -> tuple[str, ...]:
