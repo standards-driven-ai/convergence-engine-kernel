@@ -17,7 +17,7 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, records_at
-from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds
+from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds, RecordLocator
 from convergence_engine_kernel.review.git import WORKING_TREE, git
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
 from convergence_engine_kernel.statements.model import (
@@ -199,7 +199,7 @@ def _shown_by_run_log(data: bytes | None, named: set[str], passed_at: object) ->
     return bool(named) and named <= gating and str(log.get("ran_at")) == str(passed_at)
 
 
-def _guardrail_pass_problems(gate: GateInput, kinds: RecordKinds) -> list[str]:
+def _guardrail_pass_problems(gate: GateInput, kinds: RecordLocator) -> list[str]:
     """A Change's `guardrail_passed` names a run log added in this request that ran each named guardrail, at that time."""
     added = {change.path for change in gate.changes if change.status == "A"}
     problems = []
@@ -236,7 +236,7 @@ def _coverage_problems(path: str, statement: Statement, gate: GateInput, accepta
     return outcome
 
 
-def gate_problems(gate: GateInput, kinds: RecordKinds) -> list[str]:
+def gate_problems(gate: GateInput, kinds: RecordLocator) -> list[str]:
     """Everything that stops the request merging, each as one line; empty when every requirement is met."""
     problems = _link_problems(gate)
     statements = _new_statements(gate, problems)
@@ -260,7 +260,7 @@ def gate_problems(gate: GateInput, kinds: RecordKinds) -> list[str]:
     return problems + _guardrail_pass_problems(gate, kinds)
 
 
-def gate_request(root: Path, start: str, head: str, kinds: RecordKinds, members: Members) -> list[str]:
+def gate_request(root: Path, start: str, head: str, kinds: RecordLocator, members: Members) -> list[str]:
     """The gate over the request from `start` (the merge base) to `head`."""
     gate = GateInput(
         tuple(changed_paths(root, start, head)),

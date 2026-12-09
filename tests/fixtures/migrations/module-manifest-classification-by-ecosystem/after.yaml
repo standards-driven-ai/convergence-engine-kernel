@@ -1,0 +1,9 @@
+module_uuid: 9cc429e9-882f-4792-b73c-06b4232fbf3f
+module_slug: python-mechanics
+module_name: "Python mechanics"
+module_purpose: "How code in Python is written; a stack: is not a key here."
+standing: draft
+fills_slots: [language-mechanics]
+classifications: {domain: [technology], ecosystem: [python]}
+fulfils_types:
+  - {type_slug: form, engine_slug: design, variant_slug: python}

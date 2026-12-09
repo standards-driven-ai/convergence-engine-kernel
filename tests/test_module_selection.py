@@ -176,12 +176,12 @@ class TestLock:
     def test_malformed_shape(self) -> None:
         with pytest.raises(MalformedRecord, match="engine-migrate"):
             parse_lock({"lock_version": 3, "selection_sha256": DIGEST, "bundles": [], "modules": []})
-        with pytest.raises(MalformedRecord, match="holds selection_sha256, bundles and standard modules"):
+        with pytest.raises(MalformedRecord, match="holds selection_sha256, bundles, facet instances and standard modules"):
             parse_lock({"selection_sha256": DIGEST, "modules": []})
         with pytest.raises(MalformedRecord, match="selection_sha256 is malformed"):
-            parse_lock({"selection_sha256": "abc", "bundles": [], "modules": []})
-        with pytest.raises(MalformedRecord, match="bundles and standard modules are lists"):
-            parse_lock({"selection_sha256": DIGEST, "bundles": [], "modules": {}})
+            parse_lock({"selection_sha256": "abc", "bundles": [], "facet_instances": [], "modules": []})
+        with pytest.raises(MalformedRecord, match="bundles, facet instances and standard modules are lists"):
+            parse_lock({"selection_sha256": DIGEST, "bundles": [], "facet_instances": [], "modules": {}})
 
     def test_an_entry_says_which_module_required_it(self) -> None:
         required = a_lock_entry(module_slug="layered-functions", rev="layered-functions-0.1.0", required_by=USE_CASE_UUID)

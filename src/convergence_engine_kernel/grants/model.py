@@ -4,12 +4,13 @@ Pure: every function takes parsed fields and returns values or problems; nothing
 """
 
 import datetime
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
+from convergence_engine_kernel.record_kinds import SLUG_PATTERN, SLUG_WORD
 
 WILDCARD = "*"
 GRANT_CAPABILITY = "grant-capability"
@@ -22,7 +23,44 @@ WITHIN_KEYS = ("engine_uuids", "package_uuids", "scopes", "concerns", "result_ki
 WILDCARD_KEYS = frozenset({"engine_uuids", "concerns", "result_kinds"})
 UUID_KEYS = frozenset({"engine_uuids", "package_uuids"})
 # What a mark records about the record it signs, so the grant is checked against facts that never move.
-COVERED_AS_KEYS = frozenset({"engine_uuid", "package_uuid", "concerns", "result_kind"})
+COVERED_AS_KEYS = frozenset({"engine_uuid", "package_uuid", "concerns", "result_kind", "module_slug"})
+# A capability a standard module's kind is signed by, qualified by that module's slug: `{module_slug}/{capability}`. A grant
+# may name one wherever it is held, selected there or not; it entitles only a mark on a kind that module declares.
+QUALIFIED_CAPABILITY_SEPARATOR = "/"
+_QUALIFIED_CAPABILITY = re.compile(rf"^{SLUG_WORD}{QUALIFIED_CAPABILITY_SEPARATOR}{SLUG_WORD}$")
+_MODULE_SLUG = re.compile(rf"^{SLUG_WORD}$")
+
+
+def qualified_capability(module_slug: str, capability: str) -> str:
+    return f"{module_slug}{QUALIFIED_CAPABILITY_SEPARATOR}{capability}"
+
+
+def is_qualified_capability(name: str) -> bool:
+    """Whether a capability a grant names is qualified by a standard module's slug; whether that module declares it is
+    checked when the grant is relied on, where the module is selected."""
+    return bool(_QUALIFIED_CAPABILITY.match(name))
+
+
+def _unqualified(name: str) -> str:
+    return name.rsplit(QUALIFIED_CAPABILITY_SEPARATOR, 1)[-1]
+
+
+def names_may_denote_one_capability(first: str, second: str) -> bool:
+    """Whether two names a grant lists may stand for one capability: the same name, or a bare name and that capability qualified
+    by any module's slug. Two qualified names stand for one only when they are the same, since each names its module."""
+    if first == second:
+        return True
+    if is_qualified_capability(first) and is_qualified_capability(second):
+        return False
+    return _unqualified(first) == _unqualified(second)
+
+
+def capability_names(capability: str, module_slug: str | None) -> tuple[str, ...]:
+    """The names a grant statement may list to cover a mark made under `capability`: the capability itself, and, for a kind a
+    standard module declares (`module_slug`, as the mark's coverage records it), the capability qualified by that module's slug."""
+    if module_slug is None:
+        return (capability,)
+    return (capability, qualified_capability(module_slug, capability))
 
 
 @dataclass(frozen=True)
@@ -51,12 +89,14 @@ class Statement:
 @dataclass(frozen=True)
 class Coverage:
     """The facts of a signed record a grant is checked against: its engine, its package (None at the repository's own
-    home), its concerns, and its kind when the capability ratifies a result."""
+    home), its concerns, its kind when the capability ratifies a result, and the slug of the selected standard module that
+    declares its kind (None for a kind the kernel or the repository declares)."""
 
     engine_uuid: str | None
     package_uuid: str | None
     concerns: tuple[str, ...]
     result_kind: str | None = None
+    module_slug: str | None = None
 
     def as_mapping(self) -> dict[str, Any]:
         mapping: dict[str, Any] = {}
@@ -67,6 +107,8 @@ class Coverage:
         mapping["concerns"] = list(self.concerns)
         if self.result_kind is not None:
             mapping["result_kind"] = self.result_kind
+        if self.module_slug is not None:
+            mapping["module_slug"] = self.module_slug
         return mapping
 
 
@@ -165,9 +207,12 @@ def statement_problems(raw: Any, capabilities: frozenset[str], effects: frozense
         if not _is_name_list(named) or not named:
             problems.append(f"{where}: capabilities is a non-empty list of distinct capabilities")
         else:
-            unknown = [name for name in named if name not in capabilities]
+            unknown = [name for name in named if name not in capabilities and not is_qualified_capability(name)]
             if unknown:
-                problems.append(f"{where}: capabilities not granted by registry:capabilities: {', '.join(unknown)}")
+                problems.append(
+                    f"{where}: capabilities neither in registry:capabilities, signing a selected standard module's kind, nor"
+                    f" named as {{module_slug}}{QUALIFIED_CAPABILITY_SEPARATOR}{{capability}}: {', '.join(unknown)}"
+                )
         if "within" in statement:
             problems.extend(_within_problems(statement["within"], where, scopes))
         if "conditions" in statement:
@@ -200,6 +245,8 @@ def covered_as_problems(raw: Any) -> list[str]:
         problems.append("covered_as.concerns lists the record's concerns, or is empty")
     if "result_kind" in raw and not (isinstance(raw["result_kind"], str) and raw["result_kind"]):
         problems.append("covered_as.result_kind names the result's kind")
+    if "module_slug" in raw and not (isinstance(raw["module_slug"], str) and _MODULE_SLUG.match(raw["module_slug"])):
+        problems.append("covered_as.module_slug names the standard module that declares the record's kind")
     return problems
 
 
@@ -210,6 +257,7 @@ def coverage_from_mapping(raw: Mapping[str, Any]) -> Coverage:
         package_uuid=raw.get("package_uuid"),
         concerns=tuple(raw["concerns"]),
         result_kind=raw.get("result_kind"),
+        module_slug=raw.get("module_slug"),
     )
 
 

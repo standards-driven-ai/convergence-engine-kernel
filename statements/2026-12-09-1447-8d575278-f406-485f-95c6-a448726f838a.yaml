@@ -1,0 +1,5 @@
+statement_uuid: 8d575278-f406-485f-95c6-a448726f838a
+member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc
+made_at: 2026-12-09T14:47:32Z
+covers:
+  - {path: "decisions/2026/12/2026-12-09-facets-make-standard-modules-composable.md", before_sha256: null, after_sha256: 1f4e0f78fd1d50bf994fd918c974567336f2d0062ae1fcc0419dde87465cf957, previous_statement_uuid: null}

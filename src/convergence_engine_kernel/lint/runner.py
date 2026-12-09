@@ -47,6 +47,9 @@ from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, check_m
 from convergence_engine_kernel.lint.module_checks import (
     check_bundles,
     check_classifications,
+    check_conditional_part_files,
+    check_facet_registry,
+    check_held_facets,
     check_held_requirements,
     check_held_statements,
     check_module,
@@ -95,6 +98,12 @@ from convergence_engine_kernel.lint.text_checks import (
 from convergence_engine_kernel.markdown import all_headings, table_values
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, migrated_paths, pending_steps
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
+from convergence_engine_kernel.modules.facets import (
+    CONDITIONAL_PARTS_DIRECTORY,
+    FACET_REGISTRY,
+    facet_registry_problems,
+    part_location,
+)
 from convergence_engine_kernel.modules.held import held_check_ids, held_procedures, held_providers, manifest_paths_in
 from convergence_engine_kernel.modules.loading import LoadedModule, LoadedModules, load_selected_modules, module_standings, no_modules
 from convergence_engine_kernel.modules.manifest import (
@@ -138,7 +147,8 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
 
 
 # Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
-UNDECLARED_VOCABULARIES = ("battery-modes", "capabilities", "grant-effects", "grant-scopes")
+CAPABILITIES_VOCABULARY = "capabilities"
+UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
 
 
 def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
@@ -194,17 +204,27 @@ def _own_vocabulary(slug: str, paths: list[Path]) -> frozenset[str]:
     return frozenset(values)
 
 
+def known_capabilities(modules: LoadedModules) -> frozenset[str]:
+    """The capabilities a grant may name bare where `modules` are selected: the kernel's (registry:capabilities) and those the
+    selected standard modules' kinds are signed by."""
+    return read_vocabulary(CAPABILITIES_VOCABULARY) | modules.signing_capabilities
+
+
 def vocabularies_for(modules: LoadedModules, own_roots: Sequence[Path] = ()) -> Vocabularies:
     """Every vocabulary the kinds name: the kernel's own, then a selected standard module's `registries/{slug}.md`, then the
     repository's own (`own_roots`, nearest first), so a repository's own kind can use a vocabulary it holds. A
     vocabulary has one declarer: the repository's own registry of a slug the kernel or a standard module declares stops lint.
     For an extensible vocabulary, the kernel's values and every selected standard module's together (the repository's own
-    additions are read by lint with its records)."""
+    additions are read by lint with its records). The capabilities are the kernel's and those the selected standard modules'
+    kinds are signed by (`signed_by`), so a grant here may name them bare (guideline:members-and-grants § Grants)."""
     slugs = {field.vocabulary for kind in modules.kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
     found: dict[str, frozenset[str]] = {}
     for slug in sorted(slugs):
         if slug in EXTENSIBLE_VOCABULARIES:
             found[slug] = _extended_by_modules(slug, modules)
+            continue
+        if slug == CAPABILITIES_VOCABULARY:
+            found[slug] = known_capabilities(modules)
             continue
         own = _own_vocabulary_paths(slug, own_roots)
         try:
@@ -347,6 +367,7 @@ def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: Reco
             or is_claude_code_file(path)
             or any(part.startswith(".") for part in path.parts[:-1])
             or module_root_of(relative, roots) is not None
+            or path.parts[0] == CONDITIONAL_PARTS_DIRECTORY
             or relative in config.content_exempt_paths
             or _in_dirs(relative, config.content_exempt_paths)
             or kinds.locate(path) is not None
@@ -494,6 +515,41 @@ def _held_module_standings(files: RepositoryFiles) -> list[tuple[str, str, str]]
     return found
 
 
+def _own_facet_instances(files: RepositoryFiles) -> tuple[frozenset[str], list[Finding]]:
+    """The facet instances this repository's own `registries/facets.md` defines, and the findings on it (FACET_REGISTRY)."""
+    if FACET_REGISTRY not in files.paths:
+        return frozenset(), []
+    registry, findings = check_facet_registry(FACET_REGISTRY, files.text(FACET_REGISTRY))
+    return frozenset(instance.facet_instance_slug for instance in registry.facet_instances), findings
+
+
+def _check_own_conditional_parts(files: RepositoryFiles, modules: LoadedModules) -> list[Finding]:
+    """The repository's own facet registry, and the conditional parts of its own records: each extends a record here and
+    is keyed to a facet instance a standard module in force or the repository's own registry defines (FACET_MANIFEST)."""
+    own, findings = _own_facet_instances(files)
+    findings += check_conditional_part_files("", files.paths, files.text, None)
+    defined = set(own) | {instance for module in modules.modules for instance in _module_facet_instances(module)}
+    for path in sorted(path for path in files.paths if path.startswith(f"{CONDITIONAL_PARTS_DIRECTORY}/")):
+        location = part_location(path)
+        if location is not None and location.facet_instance_slug not in defined:
+            findings.append(
+                Finding(
+                    "FACET_MANIFEST",
+                    path,
+                    f"is keyed to the facet instance {location.facet_instance_slug}, which no standard module in force nor this "
+                    f"repository's {FACET_REGISTRY} defines",
+                )
+            )
+    return findings
+
+
+def _module_facet_instances(module: LoadedModule) -> list[str]:
+    registry = module.file(FACET_REGISTRY)
+    if not registry.is_file():
+        return []
+    return [row.facet_instance_slug for row in facet_registry_problems(registry.read_text(encoding="utf-8"))[0].facet_instances]
+
+
 def _check_modules_held(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
     """Every standard module this repository holds, alone and together (MODULE_MANIFEST)."""
     roots = module_roots(files.paths)
@@ -518,6 +574,7 @@ def _check_modules_held(files: RepositoryFiles, config: LintConfig) -> list[Find
     findings += check_modules_together(identities, roots)
     findings += check_held_requirements(held)
     findings += check_held_statements(held, markdown)
+    findings += check_held_facets(held, files.text, files.paths, _own_facet_instances(files)[0])
     if config.module_placement_root is not None:
         findings += check_classifications(held, config.module_placement_root, files.text, files.paths)
     return findings
@@ -703,9 +760,9 @@ def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> lis
 
 
 def _check_signing_capabilities(kinds: RecordKinds, vocabularies: Vocabularies) -> list[Finding]:
-    """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kinds name capabilities
-    its own declaration registers (registry:capabilities), which the kernel's registry does not list."""
-    capabilities = vocabularies.of("capabilities")
+    """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kind names, in its
+    `signed_by`, the capability it registers, which the kernel's registry does not list."""
+    capabilities = vocabularies.of(CAPABILITIES_VOCABULARY)
     kernel_declared = {raw["name"] for raw in kernel_declared_kinds()}
     return [
         Finding(
@@ -1097,6 +1154,7 @@ def lint_scope(
     findings.extend(_check_content_kinds(files, config, kinds))
     findings.extend(_check_declaration(files, modules, frozenset(config.severities)))
     findings.extend(_check_modules_held(files, config))
+    findings.extend(_check_own_conditional_parts(files, modules))
     findings.extend(check_bundles(files.paths, files.text, module_standings()))
     findings.extend(check_unique_uuids(local, installed))
     findings.extend(check_unique_slugs(local))
@@ -1124,6 +1182,7 @@ def lint_scope(
             _engine_uuid(files, config),
             changed,
             read_workspace or machine_workspace_reader(),
+            modules.module_slug_by_signed_kind,
         )
     )
     findings.extend(

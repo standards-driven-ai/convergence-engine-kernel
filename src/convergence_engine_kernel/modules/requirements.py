@@ -1,6 +1,7 @@
 """What standard modules require of one another: unmet requirements, rings, and how deep and wide each standard module's closure is.
 
-Pure. `requires` has one meaning: the standard module cites statements of the one it requires, or keys a conditional part to it.
+Pure. `requires` has one meaning: the standard module's core cites statements or records of the one it requires, or names a
+facet that module's registry defines. A conditional part's citations name their modules in `cites_modules` instead.
 A requirement names a standard module by UUID and slug, never a version, because the selecting repository's lock pins both. The
 lock is closed over `requires` when it is written, so nothing reads `requires` at use time; a ring is refused wherever
 it is found, and depth and closure size are reported, never capped.

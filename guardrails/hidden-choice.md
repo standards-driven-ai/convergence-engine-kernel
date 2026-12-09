@@ -3,7 +3,7 @@ guardrail_uuid: 858a7878-9979-4474-927f-dd6ae620d901
 guardrail_slug: hidden-choice
 title: "Hidden Choice"
 record_schema_version: 1
-standing: draft
+standing: active
 review_pass: checklist
 unsigned_changes_only: true
 mechanism: [src/convergence_engine_kernel/review/hybrid/hidden_choice.py]

@@ -6,7 +6,7 @@ Pure. The slot rules and unmet requirements are checked beside these (`slots`, `
 """
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -25,8 +25,9 @@ class InForce:
 
     manifest: ModuleManifest
     state: str
-    markdown: Mapping[str, str]
+    markdown: Mapping[str, str]  # as a session is handed it: the core, with the conditional parts that apply appended
     declaration: Any = None  # its parsed record-kinds declaration, None when it declares no kinds
+    unapplied: Mapping[str, str] = field(default_factory=dict)  # statement words defined only in parts not applied -> facet instance
 
 
 @dataclass(frozen=True)
@@ -89,7 +90,10 @@ def closed_lock_check(modules: Sequence[InForce], working_engines: Iterable[str]
     manifests = [module.manifest for module in modules]
     statements = [
         LockedStatements(
-            read_statements(module.manifest.module_slug, module.markdown), frozenset(module.manifest.retired_statements), module.state
+            read_statements(module.manifest.module_slug, module.markdown),
+            frozenset(module.manifest.retired_statements),
+            module.state,
+            module.unapplied,
         )
         for module in modules
     ]

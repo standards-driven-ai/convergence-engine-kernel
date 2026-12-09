@@ -2,7 +2,7 @@
 
 A slot registry (`registries/slots.md`, in a standard module in force or in the selecting repository) gives each slot its
 cardinality (`registry:slot-cardinalities`), a definition and a test of membership. A slot that takes one standard module per
-variant holds one standard module for each value of its fillers' sub-classifications (each stack, say) and one general one.
+variant holds one standard module for each value of its fillers' sub-classifications (each ecosystem, say) and one general one.
 The values themselves are registered and checked where the standard module is published (`MODULE_CLASSIFICATION`).
 `slot_problems` is pure: given the manifests in force, the slots defined there, and the slots the engines working
 there require, it names every broken rule.
