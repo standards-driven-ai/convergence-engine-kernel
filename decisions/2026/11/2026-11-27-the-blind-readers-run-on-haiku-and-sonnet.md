@@ -1,7 +1,7 @@
 ---
 decision_uuid: b499ba2b-011d-4832-8c2a-deb83085e136
 decision_slug: 2026-11-27-the-blind-readers-run-on-haiku-and-sonnet
-title: "The two blind readers run on Haiku and Sonnet, and may run headless"
+title: "The two blind readers run on two different pinned models, and may run headless"
 record_schema_version: 1
 scope: repository
 decided_on: 2026-11-27
@@ -12,7 +12,7 @@ related_records:
 related_paths: [.engine-review.yaml]
 ---
 
-# The two blind readers run on Haiku and Sonnet, and may run headless
+# The two blind readers run on two different pinned models, and may run headless
 
 ## Challenge Statement
 

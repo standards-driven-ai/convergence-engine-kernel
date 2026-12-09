@@ -11,7 +11,7 @@ discovered_by: "Planning, 2026-12-08"
 trigger: "A provider for the readers' pinned OpenCode models is configured, or another harness is added"
 concerns: [guardrails]
 related_records:
-  - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on Haiku and Sonnet, and may run headless"}
+  - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on two different pinned models, and may run headless"}
 ---
 
 # Run the blind readers headless on their pinned OpenCode models, and on harnesses added later

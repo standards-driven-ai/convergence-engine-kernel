@@ -47,7 +47,7 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-11-27-the-review-battery-is-a-kernel-tool` | The review battery is a kernel tool, and each repository selects its guardrails |
 | `decision:2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates` | Hybrid guardrails ask closed questions, behind two gates on what may be sent |
 | `decision:2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned` | A guardrail may run only where nobody signs each Change |
-| `decision:2026-11-27-the-blind-readers-run-on-haiku-and-sonnet` | The two blind readers run on Haiku and Sonnet, and may run headless |
+| `decision:2026-11-27-the-blind-readers-run-on-haiku-and-sonnet` | The two blind readers run on two different pinned models, and may run headless |
 | `decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records` | A draft at merge is a warning; the record migration runs once, before release, with no exception to edit sealed records |
 | `decision:2026-11-27-a-document-addresses-its-reader-by-what-it-is-for` | A README speaks to a general reader impersonally, guidance addresses the reader as you, and engines are named only when needed |
 | `decision:2026-11-27-a-chain-of-engines-may-cycle-only-optionally` | A chain of engines may cycle only optionally; a chain that must cycle is refused |
