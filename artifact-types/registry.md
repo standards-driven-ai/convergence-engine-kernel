@@ -205,6 +205,7 @@ Every piece of content is a record of a registered kind, written from that kind'
 
 - **What is not content:** a navigation `README.md`, a template (`*.template.md`), Claude Code's own files, anything under a directory whose name starts with a dot, and the files of a standard module, which its own manifest governs.
 - **Checked:** in the governed directories, a Markdown file at no kind's home is `UNRECOGNIZED_RECORD`; anywhere else, a Markdown file that is none of the above and no record is `CONTENT_OUTSIDE_KINDS`. `content_exempt_paths` in `.engine-lint.yaml` lists files and directories whose Markdown is not content (test fixtures) or is waiting for its kind, each with its reason.
+- **Files a record owns:** only in a workspace, a file a record lists in its `owned_files` field, inside the record's folder, is part of that record and is not content; a listed file outside the folder is `OWNED_FILE_IN_FOLDER` (`decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace`).
 - **Where a kind's records may sit:** a kind declared with `repository: workspace` or `group` has records only in a workspace, a repository whose `.engine-lint.yaml` names its `workspace_identity_file`. Anywhere else a file at that kind's home, in or out of the governed directories and inside a standard module too, is `KIND_REPOSITORY`, which fails closed: `.engine-lint.yaml` cannot set it below blocking.
 
 ## Consideration
