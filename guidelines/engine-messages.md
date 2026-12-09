@@ -3,7 +3,7 @@ guideline_uuid: 59c08b9a-2dde-4691-9640-8fae2ef86ca3
 guideline_slug: engine-messages
 title: "Messages between an engine and its steward"
 record_schema_version: 1
-standing: draft
+standing: active
 related_records:
   - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
 ---

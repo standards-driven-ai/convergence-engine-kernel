@@ -3,7 +3,7 @@ registry_uuid: d72cd0b8-476a-4c99-9c5f-0a11d27ce85c
 registry_slug: message-kinds
 title: "Message Kinds"
 record_schema_version: 1
-standing: draft
+standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
   - {record_kind: guideline, record_uuid: 59c08b9a-2dde-4691-9640-8fae2ef86ca3, record_title: "Messages between an engine and its steward"}

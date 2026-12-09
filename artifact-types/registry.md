@@ -3,7 +3,7 @@ registry_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef
 registry_slug: artifact-types
 title: "Record Kinds and the Record Header"
 record_schema_version: 1
-standing: draft
+standing: active
 ---
 
 # Record Kinds and the Record Header

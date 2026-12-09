@@ -82,7 +82,8 @@ def engine_identity_yaml(identity: EngineIdentity) -> str:
         f"engine_name: {yaml_quoted(identity.engine_name)}\n"
         f"engine_purpose: {yaml_quoted(identity.engine_purpose)}\n"
         'engine_version: "0.1.0"\n'
-        "# The result kinds this engine rules; empty until it rules one, so a steward routes nothing here yet.\n"
+        "# The result kinds this engine rules, filled when a Decision names its first one.\n"
+        "# A steward routes an ask here only for a kind listed.\n"
         "produced_result_kinds: []\n"
     )
 
