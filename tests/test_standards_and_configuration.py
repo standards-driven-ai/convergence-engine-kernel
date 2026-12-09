@@ -13,12 +13,14 @@ from convergence_engine_kernel.lint.configuration_checks import (
     check_registry_descriptions,
     parse_key_descriptions,
 )
-from convergence_engine_kernel.lint.repository_checks import check_standards_backed
+from convergence_engine_kernel.lint.repository_checks import BACKING_FIELD, STANDARD_KINDS, check_standards_backed
 from convergence_engine_kernel.modules import selection
+from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review import config as review_config
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 
-DECISION_REFERENCE = RecordReference("related_records", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
+DECISION_REFERENCE = RecordReference("backed_by_decisions", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
+RELATED_DECISION = RecordReference("related_records", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
 
 
 def summary(path: str, kind_name: str, references: tuple[RecordReference, ...] = ()) -> RecordSummary:
@@ -33,10 +35,23 @@ class TestStandardsBacked:
     @pytest.mark.parametrize(
         ("references", "text"),
         [((DECISION_REFERENCE,), "# G\n"), ((), "# G\n\nWhy: `decision:2026-12-06-a-ruling`.\n")],
-        ids=["related_records", "cited in the text"],
+        ids=["backed_by_decisions", "cited in the text"],
     )
     def test_a_guideline_naming_a_decision_passes(self, references: tuple[RecordReference, ...], text: str) -> None:
         assert check_standards_backed([summary("guidelines/g.md", "guideline", references)], {"guidelines/g.md": text}, []) == []
+
+    def test_a_decision_only_in_related_records_no_longer_backs_it_and_the_finding_names_the_migration(self) -> None:
+        findings = check_standards_backed([summary("patterns/p.md", "pattern", (RELATED_DECISION,))], {"patterns/p.md": "# P\n"}, [])
+        assert [finding.check_id for finding in findings] == ["STANDARD_BACKED"]
+        assert "`related_records`" in findings[0].message and "engine-migrate" in findings[0].message
+        unrelated = check_standards_backed([summary("patterns/p.md", "pattern")], {"patterns/p.md": "# P\n"}, [])
+        assert "engine-migrate" not in unrelated[0].message
+
+    def test_every_standard_kind_declares_the_backing_field_for_decisions_only(self) -> None:
+        kinds = kernel_kinds()
+        for name in (*STANDARD_KINDS, "registry"):
+            backing = next(field for field in kinds[name].fields if field.name == BACKING_FIELD)
+            assert (backing.field_type, backing.reference_kinds, backing.required) == ("references", ("decision",), False)
 
     def test_a_vocabulary_registry_is_a_standard_and_an_index_is_not(self) -> None:
         local = [summary("registries/v.md", "registry"), summary("registries/registry.md", "registry")]

@@ -2,7 +2,7 @@
 registry_uuid: 63b6ec39-8c01-49d3-9ae1-ed0d6c559f5d
 registry_slug: slot-cardinalities
 title: "Slot Cardinalities"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}

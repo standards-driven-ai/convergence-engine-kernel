@@ -2,9 +2,9 @@
 guideline_uuid: 3e81f040-7705-4ef7-bfac-20cf26673242
 guideline_slug: record-kind-standard
 title: "The Standard for a Record Kind"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+backed_by_decisions:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
   - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Each relationship a record states is a typed header field of its own, never a References section"}

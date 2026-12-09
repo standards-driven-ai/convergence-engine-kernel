@@ -2,7 +2,7 @@
 registry_uuid: 2c9dcde9-6a61-49d3-b1f3-4598c4181cad
 registry_slug: roles
 title: "Roles"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}

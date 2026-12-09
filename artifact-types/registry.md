@@ -2,7 +2,7 @@
 registry_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef
 registry_slug: artifact-types
 title: "Record Kinds and the Record Header"
-record_schema_version: 1
+record_schema_version: 2
 standing: draft
 ---
 
@@ -52,7 +52,7 @@ The YAML front matter of every Markdown record.
 8. **`scope`** is `repository` for a record at the repository's own home, and the standard module's slug for a record inside a standard module, which sits at its kind's home relative to the standard module's directory (§ Standard Module Manifest). `repository` is reserved and is never a standard module slug.
 9. **A record carries only the fields it uses, and no comment lines.** Each template lists its optional fields as `#` guidance lines in the front matter; `engine-record` drops them when it makes the record, and lint flags any front-matter line starting `#` (`TEMPLATE_GUIDANCE`; `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`).
 10. **An actor field names a member**: the `ratified` mark, or a field ending `_by_member_uuid`. An agent is never a member; where an agent acted, the field ends `_by_agent_name`.
-11. **Each relationship is a field of its own**, never a section. A record names each relationship it states with another record in a header field named for that relationship (an endpoint specification's `serves_screens`, `realizes_acceptance_criteria`, `reads_item_schemas`, `writes_item_schemas`): a `reference` or `references` field holding the reference objects of rule 6, which lint also checks against the field's `reference_kinds`. The record that states the relationship holds it, and between sealed records the later one (`decision:2026-11-26-later-records-relate-to-earlier-ones`); the other end reads it with `engine-context-retrieval cited-by`. A relationship its kind declares a field for goes in that field, not in `related_records`. A record holds no References, See also or Related section listing other records (`RELATION_SECTION`); a Sources section a kind declares for citing sources outside the records is not such a list. Declaring such a field: `guideline:record-kind-standard` § What Every Kind Meets, 7; following one: `trace --follow` (`guideline:finding-context`). Why: `decision:2026-12-09-each-relationship-is-a-typed-header-field`.
+11. **Each relationship is a field of its own**, never a section. A record names each relationship it states with another record in a header field named for that relationship (a standard's `backed_by_decisions`; an endpoint specification's `serves_screens`, `realizes_acceptance_criteria`, `reads_item_schemas`, `writes_item_schemas`): a `reference` or `references` field holding the reference objects of rule 6, which lint also checks against the field's `reference_kinds`. The record that states the relationship holds it, and between sealed records the later one (`decision:2026-11-26-later-records-relate-to-earlier-ones`); the other end reads it with `engine-context-retrieval cited-by`. A relationship its kind declares a field for goes in that field, not in `related_records`. A record holds no References, See also or Related section listing other records (`RELATION_SECTION`); a Sources section a kind declares for citing sources outside the records is not such a list. Declaring such a field: `guideline:record-kind-standard` § What Every Kind Meets, 7; following one: `trace --follow` (`guideline:finding-context`). Why: `decision:2026-12-09-each-relationship-is-a-typed-header-field`.
 
 Claude Code's own files (`CLAUDE.md`, `CLAUDE.local.md`, anything under `.claude/`) keep Claude Code's formats. None of these rules applies to them, and `engine-lint` never reads them as records.
 
@@ -120,7 +120,7 @@ An idea, improvement, gap or debt, kept so it can be resumed without re-deriving
 A closed vocabulary (`registries/{slug}.md`) or an index of a tree (`{tree}/registry.md`).
 
 - **Fields:** `record-kinds.yaml`, kind `registry`. `governed_by` names, as reference objects, the Decision and guideline that govern this registry alone; what governs every registry is the kind's `governed_by` in `record-kinds.yaml` and is never repeated here (`guideline:finding-context` § Rules).
-- **Body:** one sentence on what it holds, then a table whose first column holds each value in backticks. A vocabulary is a standard, so its sentence cites the Decision that backs it (`STANDARD_BACKED`). An index lists each record as `kind:slug`; `engine-lint` checks that it lists exactly the records in its directory (`REGISTRY_SYNC`).
+- **Body:** one sentence on what it holds, then a table whose first column holds each value in backticks. A vocabulary is a standard, so it names the Decision that backs it in `backed_by_decisions` or cites it in that sentence (`STANDARD_BACKED`). An index lists each record as `kind:slug`; `engine-lint` checks that it lists exactly the records in its directory (`REGISTRY_SYNC`).
 - **A table that only gains rows is merged by union**: its path is listed with `merge=union` in `.gitattributes` (the kernel's and every scaffolded engine's list `decisions/registry.md`), so two pull requests that each add a row never conflict. Union keeps both sides of an edit and brings a deleted row back, so `engine-lint` checks every such table after the merge: no first-column value twice, and rows in order of the date their slug begins with, else of the whole first cell (`TABLE_ORDER`). `engine-record sort-tables` re-sorts them and drops rows listed twice word for word. A table whose rows are edited or deleted often is never merged by union. Git applies the attribute in a local merge; where a host reports a conflict between two requests that each added a row, merge the default branch into the request locally and union resolves it (`decision:2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages`).
 
 ## Guardrail
@@ -135,14 +135,14 @@ One narrow question the review battery answers about a change, with the checklis
 
 A standard: how a kind of work is done and how to decide within it, complete enough to follow without opening a Decision (`decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them`). Binding statements are written in it as such, each naming the lint check or guardrail that enforces it when one does.
 
-- **Fields:** `record-kinds.yaml`, kind `guideline`. `related_records` names the Decisions that back and explain it; a guideline names at least one there or in its text (`STANDARD_BACKED`).
+- **Fields:** `record-kinds.yaml`, kind `guideline`. `backed_by_decisions` names the Decisions that back and explain it; a guideline names at least one there or cites one in its text (`STANDARD_BACKED`).
 - **Body:** the work it governs, as the first paragraph; then sections named for what they hold. A Decision may explain a guideline, but never holds a standard the guideline lacks.
 
 ## Pattern
 
 A standard that states one shape to apply: the fields of a message or a file and what each holds, a format, a schema, how a name is formed, a function's signature. A guideline guides how work is done and how to choose; a pattern is applied as stated, and a guideline that needs a shape cites the pattern (`guideline:writing-records` § Guidelines and Patterns; why: `decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice`).
 
-- **Fields:** `record-kinds.yaml`, kind `pattern`: `scope`, `standing`, `pattern_type` (a value of `registry:pattern-types`, which standard modules and engines extend: `guideline:record-kind-standard` § Pattern Types), and optionally `related_records` (the Decisions that back it; `STANDARD_BACKED`), `related_paths` (the code that reads or writes the shape) and `principles`.
+- **Fields:** `record-kinds.yaml`, kind `pattern`: `scope`, `standing`, `pattern_type` (a value of `registry:pattern-types`, which standard modules and engines extend: `guideline:record-kind-standard` § Pattern Types), and optionally `backed_by_decisions` (the Decisions that back it; `STANDARD_BACKED`), `related_records`, `related_paths` (the code that reads or writes the shape) and `principles`.
 - **Home:** `patterns/{pattern_type}/{slug}.md`; a pattern sits in the directory its type names (`HOME_FIELD`). Created with `task record -- new pattern --slug … --title … --pattern-type …`.
 - **Sections:** Applies To (what the shape is of, who writes and reads it), Shape (complete; a shape with several parts gives each a `###` heading), Example (one conforming instance), and optionally Conformance Question: one closed question, quoted, that a check asks of an instance.
 

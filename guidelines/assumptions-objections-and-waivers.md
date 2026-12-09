@@ -2,9 +2,9 @@
 guideline_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c
 guideline_slug: assumptions-objections-and-waivers
 title: "Assumptions, Objections and Waivers"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+backed_by_decisions:
   - {record_kind: decision, record_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91, record_title: "An Assumption records a gap filled without its owner, and its standing is computed"}
   - {record_kind: decision, record_uuid: 3fdda03b-f1e6-4f60-b232-80eb294b71c6, record_title: "An objection asks for a second look at a Change or a Decision, and blocks nothing else"}
   - {record_kind: decision, record_uuid: 1a37cb35-0951-4b92-ad35-0e31bcabe26e, record_title: "A waiver lets one lint or guardrail finding pass, signed, with an optional expiry"}

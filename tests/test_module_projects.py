@@ -78,7 +78,7 @@ SLOT_REGISTRY_TEXT = f"""---
 registry_uuid: {fixed_uuid(790, 4)}
 registry_slug: slots
 title: "Slots"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

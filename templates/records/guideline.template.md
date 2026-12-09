@@ -2,10 +2,11 @@
 guideline_uuid: $guideline_uuid
 guideline_slug: $guideline_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 standing: draft
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the Decisions that back it and explain why (at least one, here or cited in the text: STANDARD_BACKED); the guideline never needs them to be followed
+# backed_by_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the Decisions that back it and explain why (at least one, here or cited in the text: STANDARD_BACKED); the guideline never needs them to be followed
+# related_records: [{record_kind: <kind>, record_uuid: <…>, record_title: "<…>"}]   records it cites that no field of its own names
 ---
 
 # $title

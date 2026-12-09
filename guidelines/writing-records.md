@@ -2,9 +2,9 @@
 guideline_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5
 guideline_slug: writing-records
 title: "Writing Records"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+backed_by_decisions:
   - {record_kind: decision, record_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, record_title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"}
   - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them"}
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
@@ -51,7 +51,7 @@ Both are standards, each backed by a Decision; they are used differently, so eac
 ## What Gets Recorded
 
 - **What should be recorded is recorded, in the kind it belongs to:** a ruling as a Decision, a standard in a guideline, a pattern or a registry, an idea or gap as a backlog item. Nothing from a session is stored as a record because it might prove useful later; a session's transcript is read directly if a past statement is ever needed.
-- **Every standard names the Decision that backs it.** A guideline or a pattern does so in `related_records` or by citing it; a registry that is not an index cites it in its opening sentence. Lint flags a standard that names none (`STANDARD_BACKED`).
+- **Every standard names the Decision that backs it.** A guideline, a pattern or a registry that is not an index does so in `backed_by_decisions` or by citing it (a registry in its opening sentence). Lint flags a standard that names none (`STANDARD_BACKED`).
 - **Decisions are ratified; standards are not.** A standard is governed by the Decisions that back it, and comes into force with them.
 
 ## Addressing the Reader

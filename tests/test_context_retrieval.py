@@ -325,6 +325,18 @@ def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path)
     conn.close()
 
 
+def test_a_standards_backing_decisions_are_followed_by_their_field() -> None:
+    reader, conn = reader_for(kernel_data_root())
+    assert "backed_by_decisions" in reader.catalog.followable_fields
+    guideline = subject(reader, "guideline:finding-context")
+    answer = relations.trace(reader, guideline, 1, (), follow=("backed_by_decisions",))
+    assert set(answer.paths) == {
+        "decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md",
+        "decisions/2026/12/2026-12-09-each-relationship-is-a-typed-header-field.md",
+    }
+    conn.close()
+
+
 def test_trace_refuses_a_field_no_kind_declares_as_a_link(repository: Path) -> None:
     reader, conn = reader_for(repository)
     rule = subject(reader, "rule:keep-it-short")

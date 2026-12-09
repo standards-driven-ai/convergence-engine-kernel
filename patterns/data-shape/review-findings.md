@@ -2,7 +2,7 @@
 pattern_uuid: e0ac8f35-7ad8-4b03-8067-49ae1f62913c
 pattern_slug: review-findings
 title: "Review Findings"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape

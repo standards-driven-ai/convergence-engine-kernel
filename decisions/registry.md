@@ -2,7 +2,7 @@
 registry_uuid: e0d340cb-7e0e-4c18-820e-cd3e8d7fb3ad
 registry_slug: decisions
 title: "Decision Registry"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

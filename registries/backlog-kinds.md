@@ -2,7 +2,7 @@
 registry_uuid: 25d8d160-d367-41da-9706-ad407e8ff954
 registry_slug: backlog-kinds
 title: "Backlog Kinds"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

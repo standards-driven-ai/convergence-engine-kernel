@@ -2,7 +2,7 @@
 registry_uuid: 76d2f658-c518-4b57-8410-d73baadd9b59
 registry_slug: grant-effects
 title: "Grant Statement Effects"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}

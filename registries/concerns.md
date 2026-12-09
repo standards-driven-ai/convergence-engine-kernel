@@ -2,7 +2,7 @@
 registry_uuid: c9f0b19c-0748-4ba5-a8d2-5876e015040f
 registry_slug: concerns
 title: "Concerns"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

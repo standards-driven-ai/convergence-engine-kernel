@@ -2,12 +2,13 @@
 pattern_uuid: $pattern_uuid
 pattern_slug: $pattern_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: $scope
 standing: draft
 pattern_type: $pattern_type
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the Decisions that back it and explain why this shape (at least one, here or cited in the text: STANDARD_BACKED)
+# backed_by_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the Decisions that back it and explain why this shape (at least one, here or cited in the text: STANDARD_BACKED)
+# related_records: [{record_kind: <kind>, record_uuid: <…>, record_title: "<…>"}]   records it cites that no field of its own names
 # related_paths: [<path>]   the code that reads or writes the shape, when a tool does
 # principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles the shape realizes
 ---

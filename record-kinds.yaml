@@ -32,7 +32,7 @@
 kinds:
   - name: registry
     cited_as: registry
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -45,6 +45,7 @@ kinds:
       registry_slug: {type: slug, required: true}
       title: {type: text, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
+      backed_by_decisions: {type: references, reference_kinds: [decision]}
       governed_by: {type: references}
     sections: []
     signed_by: null
@@ -52,6 +53,7 @@ kinds:
       - "decision:2026-11-25-record-header-and-identity-fields"
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-11-26-status-fields-are-named-per-vocabulary"
+      - "decision:2026-12-09-each-relationship-is-a-typed-header-field"
 
   - name: decision
     cited_as: decision
@@ -288,7 +290,7 @@ kinds:
 
   - name: guideline
     cited_as: guideline
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -301,6 +303,7 @@ kinds:
       guideline_slug: {type: slug, required: true}
       title: {type: text, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
+      backed_by_decisions: {type: references, reference_kinds: [decision]}
       related_records: {type: references}
       principles: {type: references, reference_kinds: [principle]}
     sections: []
@@ -309,12 +312,13 @@ kinds:
       - "decision:2026-11-25-record-header-and-identity-fields"
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them"
+      - "decision:2026-12-09-each-relationship-is-a-typed-header-field"
 
   # A pattern is a standard that states one shape to apply; a guideline guides how work is done and how to choose
   # (decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice). Patterns sit under their type.
   - name: pattern
     cited_as: pattern
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -329,6 +333,7 @@ kinds:
       scope: {type: scope, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
       pattern_type: {type: vocabulary, vocabulary: pattern-types, required: true}
+      backed_by_decisions: {type: references, reference_kinds: [decision]}
       related_records: {type: references}
       related_paths: {type: paths}
       principles: {type: references, reference_kinds: [principle]}
@@ -339,6 +344,7 @@ kinds:
       - "decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice"
       - "guideline:writing-records § Guidelines and Patterns"
       - "artifact-types/registry.md § Pattern"
+      - "decision:2026-12-09-each-relationship-is-a-typed-header-field"
 
   # A principle is a standard: it says what is valued, once, and holds no procedure; other standards and Decisions name
   # it by reference. The kernel defines the kind; its records live in standard modules, or in an engine whose conduct

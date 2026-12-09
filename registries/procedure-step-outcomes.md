@@ -2,7 +2,7 @@
 registry_uuid: b102df7a-97e0-4394-89be-f449f9c0061e
 registry_slug: procedure-step-outcomes
 title: "Procedure Step Outcomes"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc, record_title: "A procedure declares its steps, and a run records each one"}

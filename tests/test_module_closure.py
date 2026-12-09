@@ -310,7 +310,7 @@ class TestHoldingRepository:
         (module / "registries").mkdir(exist_ok=True)
         (module / "registries/pattern-types.md").write_text(
             f'---\nregistry_uuid: {fixed_uuid(904, 4)}\nregistry_slug: pattern-types\ntitle: "Pattern Types"\n'
-            "record_schema_version: 1\nstanding: draft\n---\n\n# Pattern Types\n\nThis standard module's own.\n\n"
+            "record_schema_version: 2\nstanding: draft\n---\n\n# Pattern Types\n\nThis standard module's own.\n\n"
             "| Value | Meaning |\n| --- | --- |\n| `http-response` | An HTTP response's shape |\n",
             encoding="utf-8",
         )

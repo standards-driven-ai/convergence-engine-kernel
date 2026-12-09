@@ -11,6 +11,8 @@ extends:
   - {record_kind: decision, record_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, record_title: "Every record carries its own kind's identity fields"}
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
+  - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them"}
+  - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
 related_records:
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
   - {record_kind: backlog_item, record_uuid: d89a9553-4017-476c-b866-d9a3f66a183f, record_title: "Field extensions and declared ancestors for record kinds"}
@@ -34,6 +36,7 @@ A search on 2026-12-09 of the default branches of the kernel (c3365e4), the stan
 - **The kind's declarer declares the field**, or, once a declaration's `field_extensions` is read (`decision:2026-11-26-record-kinds-are-extended-by-declaration`; `backlog:field-extensions-and-declared-ancestors`), the repository or standard module that needs it.
 - **No record lists related records in a section.** A heading below the title naming such a list (References, See also, Related and their variants, as `RELATION_LIST_HEADINGS` in `declarations.py` lists them) is reported (`RELATION_SECTION`, blocking), and a kind that declares such a section is refused (`EXTENSION_DECLARATION`). An entry that states a relationship moves to its field; one that a field, `related_records` or the record's text already names is dropped. A Sources section a kind declares for citing sources outside the records is not such a list.
 - **A relationship its kind declares a field for goes in that field**, not in `related_records`, which keeps what it held: the records a record cites without such a field.
+- **A standard's backing Decisions are a relationship of their own.** A guideline, a pattern or a registry names the Decisions that back it in `backed_by_decisions` (`reference_kinds: [decision]`), which `STANDARD_BACKED` reads beside a Decision cited in the text; a Decision in `related_records` no longer backs a standard. The kernel migration step `standards-with-backed-by-decisions` moves each `related_records` entry of kind decision on those kinds into the field and raises the record to its kind's schema version 2.
 - **The context tool follows a relationship by name**: `trace <subject> --follow <field>` (repeatable) follows only those fields, to their end or to `--depth`, and refuses a field the index does not read as a link.
 - The rules are `artifact-types/registry.md` § The Record Header, rule 11; `guideline:record-kind-standard` § What Every Kind Meets, 7; and `guideline:finding-context`.
 
@@ -44,6 +47,8 @@ The perspective that decided this is that a relationship is data, and data has a
 Each other option fails on one of those three. A generic `references` field makes every entry followable but says nothing of what it is, so a reader still opens each record to learn why it is there, and the context tool can follow only all of them at once. Prose citations in a References section are resolved by lint and indexed by the tool, but as citations in a section, with no relation and no kind limit, and the section drifts from the header that `related_records` already holds.
 
 The check is added before the 2026-12-09 search found a section to remove because the sections are ruled out everywhere, ahead of the standards still to be brought into the engines from other documents; a blocking check stops one being added unnoticed. It is a list of heading names, so it misses a list under a heading it does not know, which review catches, and it would flag a content section legitimately headed with one of those words, for which a waiver is the remedy (`decision:2026-12-08-a-waiver-lets-one-finding-pass`).
+
+Backing is the one relationship every standard states, and `STANDARD_BACKED` found it among whatever else `related_records` held. A field of its own lets lint refuse a backing entry that is not a Decision, and lets the context tool follow a standard to its Decisions alone. The text citation still counts, because a registry's opening sentence already names its Decision and moving it into the header would say it twice.
 
 **When to revisit:** when a relationship needs more than a reference object carries (an ordering, a weight, a note per entry); when a kind needs a relationship whose target kinds cannot be listed in advance; when `field_extensions` is read; or when the heading check flags content sections often enough that waivers become routine.
 
@@ -100,6 +105,7 @@ A record keeps a References section, and each entry is a backticked `kind:slug` 
 - Kernel tools: lint gains `RELATION_SECTION`, and `EXTENSION_DECLARATION` refuses a kind declaring such a section; `engine-context-retrieval trace` gains `--follow`. An engine, the standards repository and a workspace receive both with their next kernel pin.
 - A kind that needs a relationship declares a field for it in the same change as the first record that uses it; a design kind such as an endpoint specification declares its relationship fields when it is admitted.
 - `field_extensions` is ruled but not yet read, so until it is, a relationship one engine needs on a kernel kind waits in `related_records` (`backlog:field-extensions-and-declared-ancestors`).
+- The kernel's own guidelines, patterns and registries are migrated in this change. The standards repository's and each engine's are migrated by `engine-migrate` when they move their kernel pin; until they run it, a standard backed only in `related_records` fails `STANDARD_BACKED`, whose finding names the command.
 - Work not yet merged that carries a References section moves each entry to a field or drops it before it merges.
 
 ## Authors and Contributors

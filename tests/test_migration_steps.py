@@ -71,6 +71,47 @@ class TestMatching:
         assert pending_steps("selected-modules.lock", text) == []
 
 
+class TestBackingField:
+    """A standard's backing Decisions move from `related_records` to `backed_by_decisions`, and nothing else does."""
+
+    STEP = STEP_BY_SLUG["standards-with-backed-by-decisions"]
+    RULING = '  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, record_title: "A ruling"}\n'
+    ITEM = '  - {record_kind: backlog_item, record_uuid: 00000000-0000-4000-8000-000000000072, record_title: "An item"}\n'
+
+    def header(self, identity: str, version: int, fields: str) -> str:
+        return f'---\n{identity}: 00000000-0000-4000-8000-000000000070\ntitle: "T"\nrecord_schema_version: {version}\n{fields}---\n\n# T\n'
+
+    def test_a_list_of_only_decisions_becomes_the_backing_field(self) -> None:
+        before = self.header("pattern_uuid", 1, f"related_records:\n{self.RULING}related_paths: [src/a.py]\n")
+        assert migrated("patterns/p.md", before) == self.header(
+            "pattern_uuid", 2, f"backed_by_decisions:\n{self.RULING}related_paths: [src/a.py]\n"
+        )
+
+    def test_a_standard_with_no_backing_entry_is_only_raised(self) -> None:
+        before = self.header("registry_uuid", 1, f"governed_by:\n{self.RULING}")
+        assert migrated("registries/r.md", before) == self.header("registry_uuid", 2, f"governed_by:\n{self.RULING}")
+        only_items = self.header("guideline_uuid", 1, f"related_records:\n{self.ITEM}")
+        assert migrated("guidelines/g.md", only_items) == self.header("guideline_uuid", 2, f"related_records:\n{self.ITEM}")
+
+    def test_entries_join_a_backing_field_already_written(self) -> None:
+        before = self.header(
+            "guideline_uuid", 1, f"backed_by_decisions:\n{self.RULING}related_records:\n{self.ITEM}{self.RULING.replace('71', '73')}"
+        )
+        assert migrated("guidelines/g.md", before) == self.header(
+            "guideline_uuid", 2, f"backed_by_decisions:\n{self.RULING}{self.RULING.replace('71', '73')}related_records:\n{self.ITEM}"
+        )
+
+    @pytest.mark.parametrize(
+        ("identity", "version"),
+        [("decision_uuid", 1), ("backlog_item_uuid", 1), ("guideline_uuid", 2)],
+        ids=["decision", "backlog item", "migrated"],
+    )
+    def test_other_kinds_and_migrated_standards_are_left_alone(self, identity: str, version: int) -> None:
+        before = self.header(identity, version, f"related_records:\n{self.RULING}")
+        assert not self.STEP.in_old_shape(before)
+        assert migrated("records/r.md", before) == before
+
+
 class TestCommand:
     def test_check_reports_without_changing_and_a_run_migrates_every_file(self, tmp_path: Path) -> None:
         (tmp_path / "project").mkdir()

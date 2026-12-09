@@ -2,7 +2,7 @@
 registry_uuid: f7723539-8f23-4af6-bb83-c591abc54a7a
 registry_slug: discipline-test-outcomes
 title: "Discipline Test Outcomes"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}

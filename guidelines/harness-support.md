@@ -2,7 +2,7 @@
 guideline_uuid: 7670a294-7ca8-4258-8759-7f0dbcb3c809
 guideline_slug: harness-support
 title: "Harness Support"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

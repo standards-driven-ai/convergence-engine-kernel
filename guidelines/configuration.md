@@ -2,9 +2,9 @@
 guideline_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5
 guideline_slug: configuration
 title: "Configuration"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+backed_by_decisions:
   - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
   - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}

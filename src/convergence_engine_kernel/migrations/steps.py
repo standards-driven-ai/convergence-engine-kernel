@@ -225,6 +225,66 @@ RECORDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
     file_suffixes=(".md",),
 )
 
+# A standard names the Decisions that back it in `backed_by_decisions` (once in `related_records`, among what it cites):
+# each `related_records` entry of kind decision on a guideline, a pattern or a registry moves there, `related_records`
+# goes when nothing is left in it, and the record is raised to its kind's schema version 2. Entries are one-line flow
+# mappings in a block list, as `engine-record` writes them.
+_STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?:guideline|pattern|registry)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
+_SCHEMA_VERSION_1 = re.compile(r"^record_schema_version: 1[ \t]*$", re.MULTILINE)
+_DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
+
+
+def _standard_at_version_1(text: str) -> bool:
+    header = _STANDARD_HEADER.match(text)
+    return header is not None and bool(_SCHEMA_VERSION_1.search(header["header"]))
+
+
+def _block(lines: list[str], key: str) -> tuple[int, int] | None:
+    """Where a top-level block key and its indented lines sit in a header: (the key's line, the line after its last)."""
+    for start, line in enumerate(lines):
+        if line == f"{key}:":
+            end = start + 1
+            while end < len(lines) and lines[end][:1] in (" ", "\t"):
+                end += 1
+            return start, end
+    return None
+
+
+def _with_backing_moved(header: str) -> str:
+    lines = header.split("\n")
+    related = _block(lines, "related_records")
+    if related is not None:
+        start, end = related
+        entries = lines[start + 1 : end]
+        backing = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
+        kept = [entry for entry in entries if not _DECISION_ENTRY.match(entry)]
+        if backing:
+            existing = _block(lines, "backed_by_decisions")
+            if existing is not None:
+                lines[existing[1] : existing[1]] = backing
+                related = _block(lines, "related_records")
+                assert related is not None
+                start, end = related
+                lines[start:end] = [lines[start], *kept] if kept else []
+            else:
+                lines[start:end] = ["backed_by_decisions:", *backing, *(["related_records:", *kept] if kept else [])]
+    return _SCHEMA_VERSION_1.sub("record_schema_version: 2", "\n".join(lines), count=1)
+
+
+def _standard_with_backing_field(text: str) -> str:
+    header = _STANDARD_HEADER.match(text)
+    assert header is not None  # in_old_shape held
+    return text[: header.start("header")] + _with_backing_moved(header["header"]) + text[header.end("header") :]
+
+
+STANDARDS_WITH_BACKED_BY_DECISIONS = MigrationStep(
+    step_slug="standards-with-backed-by-decisions",
+    file_names=(),
+    in_old_shape=_standard_at_version_1,
+    migrate=_standard_with_backing_field,
+    file_suffixes=(".md",),
+)
+
 # A run log's cost phases named the review phase `checks`; it is `guardrails`, the one name for a review unit. Only a
 # `checks` key nested under `phases:` is renamed, so a `checks` key anywhere else is left as it was.
 _PHASES_LINE = re.compile(r"^(?P<indent>[ \t]*)phases:[ \t]*$")
@@ -292,6 +352,7 @@ STEPS = (
     RUN_LOG_GUARDRAILS_PHASE,
     KINDS_WITH_RECORD_SCHEMA_VERSION,
     RECORDS_WITH_RECORD_SCHEMA_VERSION,
+    STANDARDS_WITH_BACKED_BY_DECISIONS,
 )
 
 
