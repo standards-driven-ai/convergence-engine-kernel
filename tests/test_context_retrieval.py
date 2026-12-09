@@ -294,6 +294,31 @@ def test_trace_stops_at_the_depth_and_stays_within(repository: Path) -> None:
     conn.close()
 
 
+def test_trace_follows_only_the_named_fields_to_their_end(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    rule = subject(reader, "rule:keep-it-short")
+    governed = relations.trace(reader, rule, None, (), follow=("governed_by",))
+    assert governed.paths == ["decisions/2026/02/2026-02-01-beta.md"]  # not its enforced_by, its paths or its prose
+    assert any("following only governed_by" in line for line in governed.coverage)
+    chained = relations.trace(reader, rule, None, (), follow=("governed_by", "revises"))
+    assert set(chained.paths) == {"decisions/2026/02/2026-02-01-beta.md", "decisions/2026/01/2026-01-01-alpha.md"}
+    enforced = relations.trace(reader, rule, None, (), follow=("enforced_by",))
+    assert enforced.paths == ["guardrails/checks-alpha.md"]
+    shallow = relations.trace(reader, rule, 1, (), follow=("governed_by", "revises"))
+    assert shallow.paths == ["decisions/2026/02/2026-02-01-beta.md"]  # the depth still stops it
+    conn.close()
+
+
+def test_trace_refuses_a_field_no_kind_declares_as_a_link(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    rule = subject(reader, "rule:keep-it-short")
+    with pytest.raises(relations.UnknownLinkField, match="serves_screens"):
+        relations.trace(reader, rule, None, (), follow=("governed_by", "serves_screens"))
+    with pytest.raises(relations.UnknownLinkField, match="title"):
+        relations.trace(reader, rule, None, (), follow=("title",))  # declared, but not a link
+    conn.close()
+
+
 def test_trace_lists_index_files_without_following_them(repository: Path) -> None:
     reader, conn = reader_for(repository)
     readme = subject(reader, "README.md")
@@ -533,6 +558,8 @@ def test_change_impact_lists_without_contents(repository: Path, capsys: pytest.C
         (["reach", R_UUID], 0),
         (["trace", "rule:keep-it-short", "--depth", "1"], 0),
         (["trace", "rule:keep-it-short"], cli.EXIT_ERROR),
+        (["trace", "rule:keep-it-short", "--follow", "governed_by"], 0),
+        (["trace", "rule:keep-it-short", "--follow", "serves_screens"], cli.EXIT_ERROR),
         (["show", "rule:keep-it-short"], 0),
         (["read", "docs/contract.md", "--section", "Rules"], 0),
         (["read", "docs/contract.md", "--section", "Missing"], cli.EXIT_NOT_FOUND),

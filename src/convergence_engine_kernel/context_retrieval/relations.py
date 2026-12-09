@@ -77,6 +77,10 @@ class StoppingRuleMissing(ValueError):
     """`trace` follows citations only as far as the caller says."""
 
 
+class UnknownLinkField(ValueError):
+    """`trace --follow` names a field no kind in force declares as a link."""
+
+
 @dataclass
 class Reader:
     """One open index and what every answer derives from it."""
@@ -400,10 +404,22 @@ def reach(reader: Reader, document: store.Document) -> Answer:
 # ---------- trace ----------
 
 
-def trace(reader: Reader, document: store.Document, depth: int | None, within: tuple[str, ...], through_indexes: bool = False) -> Answer:
-    """Every file reachable by following citations outward, as far as the caller's stopping rule allows."""
-    if depth is None and not within:
-        raise StoppingRuleMissing("trace needs a stopping rule: --depth N, --within GLOB, or both")
+def trace(
+    reader: Reader,
+    document: store.Document,
+    depth: int | None,
+    within: tuple[str, ...],
+    through_indexes: bool = False,
+    follow: tuple[str, ...] = (),
+) -> Answer:
+    """Every file reachable by following citations outward, as far as the caller's stopping rule allows. `follow` keeps
+    only the links held in those typed fields, such as an endpoint specification's `serves_screens`, followed to their end."""
+    if depth is None and not within and not follow:
+        raise StoppingRuleMissing("trace needs a stopping rule: --depth N, --within GLOB, --follow FIELD, or a combination")
+    unknown = sorted(set(follow) - reader.catalog.link_fields)
+    if unknown:
+        names = ", ".join(unknown)
+        raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")
     conn = reader.conn
     seen = {document.file_id}
     frontier = [document]
@@ -418,7 +434,11 @@ def trace(reader: Reader, document: store.Document, depth: int | None, within: t
             if current is not document and not through_indexes and basename(current.path) in INDEX_FILE_NAMES:
                 held.append(current.path)
                 continue
-            edges = [edge for edge in store.outbound(conn, current.file_id) if edge.target is not None and edge.target not in seen]
+            edges = [
+                edge
+                for edge in store.outbound(conn, current.file_id)
+                if edge.target is not None and edge.target not in seen and (not follow or edge.relation in follow)
+            ]
             targets = reader.documents(edge.target for edge in edges if edge.target is not None)
             for edge in edges:
                 if edge.target is None or edge.target in seen:
@@ -432,8 +452,18 @@ def trace(reader: Reader, document: store.Document, depth: int | None, within: t
                 following.append(target)
         frontier = following
     tiers = tuple((f"depth {n}", f"Depth {n}") for n in range(1, level + 1))
-    answer = Answer(f"Reachable from {label(document)} ({document.path}) by following citations outward", tiers, members)
-    rule = " and ".join(filter(None, [f"depth {depth}" if depth is not None else "", f"within {', '.join(within)}" if within else ""]))
+    followed = f"its {', '.join(follow)} links" if follow else "citations"
+    answer = Answer(f"Reachable from {label(document)} ({document.path}) by following {followed} outward", tiers, members)
+    rule = " and ".join(
+        filter(
+            None,
+            [
+                f"depth {depth}" if depth is not None else "",
+                f"within {', '.join(within)}" if within else "",
+                f"following only {', '.join(follow)}" if follow else "",
+            ],
+        )
+    )
     answer.coverage = [f"Complete within the stopping rule ({rule}): {len(members)} file(s)."]
     if frontier and depth is not None:
         answer.coverage.append(f"Stopped at depth {depth} with {len(frontier)} file(s) not followed further; raise --depth to follow them.")

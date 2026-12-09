@@ -39,6 +39,7 @@ CHECK_IDS = (
     "TEMPLATE_GUIDANCE",
     "TITLE_MATCHES_H1",
     "SECTIONS",
+    "RELATION_SECTION",
     "DECISION_FORM",
     # Records together
     "UUID_UNIQUE",

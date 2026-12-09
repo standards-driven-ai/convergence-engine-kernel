@@ -51,6 +51,11 @@ class KindCatalog:
         """How the kinds whose records describe their folder are cited: the kind is found by its declaration, never its name."""
         return frozenset(kind.cited_as for kind in self.kinds if kind.folder_record)
 
+    @property
+    def link_fields(self) -> frozenset[str]:
+        """Every field some kind in force declares as a link: a reference, references or paths field."""
+        return frozenset(name for kind in self.kinds for name in kind.reference_fields | kind.path_fields)
+
     def by_name(self, name: str) -> KindEntry | None:
         return next((kind for kind in self.kinds if kind.name == name), None)
 

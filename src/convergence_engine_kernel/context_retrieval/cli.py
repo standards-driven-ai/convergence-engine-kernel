@@ -93,7 +93,11 @@ def run_reach(index: OpenIndex, args: argparse.Namespace) -> int:
 
 def run_trace(index: OpenIndex, args: argparse.Namespace) -> int:
     return _answer_command(
-        index, args, lambda reader, document: relations.trace(reader, document, args.depth, tuple(args.within), args.through_indexes)
+        index,
+        args,
+        lambda reader, document: relations.trace(
+            reader, document, args.depth, tuple(args.within), args.through_indexes, tuple(dict.fromkeys(args.follow))
+        ),
     )
 
 
@@ -212,6 +216,13 @@ def parser() -> argparse.ArgumentParser:
     trace.add_argument("--depth", type=int, help="how many citation steps to follow")
     trace.add_argument("--within", action="append", default=[], help="follow only into paths matching this glob (repeatable)")
     trace.add_argument("--through-indexes", action="store_true", help="also follow registry, README and CLAUDE files")
+    trace.add_argument(
+        "--follow",
+        action="append",
+        default=[],
+        metavar="FIELD",
+        help="follow only the links held in this typed field, such as serves_screens, to their end (repeatable)",
+    )
     gather = sub.add_parser("gather", help="one bundle of what a kind of work needs (see `recipes`)")
     gather.add_argument("recipe")
     gather.add_argument("subject", help=subject_help)

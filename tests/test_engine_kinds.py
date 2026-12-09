@@ -153,6 +153,78 @@ def test_the_context_tool_indexes_the_engine_kinds(engine_with_postures: Path) -
     assert catalog.by_cited_as("decision") is not None
 
 
+BOLD_UUID = fixed_uuid(702, 4)
+
+
+class TestRelationshipFields:
+    """A kind names each relationship its records state in a typed field of its own, limited to the kinds it may point to;
+    lint resolves every reference object and refuses one of another kind, and no record lists related records in a section."""
+
+    def related_kind(self, **overrides: object) -> dict[str, Any]:
+        kind = posture_kind(**overrides)
+        kind["fields"] = {
+            **kind["fields"],
+            "tempers_postures": {"type": "references", "reference_kinds": ["posture"]},
+            "refines_posture": {"type": "reference", "reference_kinds": ["posture"]},
+        }
+        return kind
+
+    def careful(self, title: str = "Careful", record_uuid: str = POSTURE_UUID, kind: str = "posture") -> str:
+        return f'{{record_kind: {kind}, record_uuid: {record_uuid}, record_title: "{title}"}}'
+
+    def write_bold(self, root: Path, relations: str, body: str = "## Posture\n\nShip boldly.\n") -> None:
+        (root / "postures" / "bold.md").write_text(
+            f'---\nposture_uuid: {BOLD_UUID}\nposture_slug: bold\ntitle: "Bold"\nrecord_schema_version: 1\nstanding: active\n'
+            f"{relations}---\n\n# Bold\n\n{body}"
+        )
+
+    def check_ids_for(self, root: Path, relations: str, body: str = "## Posture\n\nShip boldly.\n") -> list[str]:
+        declare(root, self.related_kind())
+        self.write_bold(root, relations, body)
+        return sorted(finding.check_id for finding in findings(root))
+
+    def test_typed_relationships_that_resolve_lint_clean(self, engine_with_postures: Path) -> None:
+        relations = f"tempers_postures:\n  - {self.careful()}\nrefines_posture: {self.careful()}\n"
+        assert self.check_ids_for(engine_with_postures, relations) == []
+
+    @pytest.mark.parametrize(
+        ("relations", "expected"),
+        [
+            (
+                f"tempers_postures:\n  - {{record_kind: decision, record_uuid: {fixed_uuid(703, 4)}, record_title: X}}\n",
+                ["REFERENCE_OBJECT"],
+            ),
+            (
+                f"tempers_postures:\n  - {{record_kind: posture, record_uuid: {fixed_uuid(704, 4)}, record_title: X}}\n",
+                ["REFERENCE_RESOLVES"],
+            ),
+            (f"tempers_postures:\n  - {{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Wrong}}\n", ["REFERENCE_TITLE"]),
+            (f"refines_posture: [{{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Careful}}]\n", ["REFERENCE_OBJECT"]),
+            ("tempers_postures: []\n", ["REFERENCE_OBJECT"]),
+        ],
+        ids=["a kind it may not point to", "a record that is not there", "a stale title", "a list where one is declared", "an empty list"],
+    )
+    def test_each_broken_relationship_is_reported(self, engine_with_postures: Path, relations: str, expected: list[str]) -> None:
+        assert self.check_ids_for(engine_with_postures, relations) == expected
+
+    @pytest.mark.parametrize("heading", ["## References", "## See also", "### Related records", "## Further reading:", "#### LINKS"])
+    def test_a_section_listing_related_records_is_reported(self, engine_with_postures: Path, heading: str) -> None:
+        body = f"## Posture\n\nShip boldly.\n\n{heading}\n\n- `posture:careful`\n"
+        assert self.check_ids_for(engine_with_postures, "", body) == ["RELATION_SECTION"]
+
+    @pytest.mark.parametrize(
+        "heading", ["### References to the pinned kernel (chosen)", "## Sources", "## Related work in other engines", "## Relatedness"]
+    )
+    def test_a_heading_that_only_starts_like_one_is_not(self, engine_with_postures: Path, heading: str) -> None:
+        body = f"## Posture\n\nShip boldly.\n\n{heading}\n\nText.\n\n```markdown\n## References\n```\n"
+        assert self.check_ids_for(engine_with_postures, "", body) == []
+
+    @pytest.mark.parametrize("sections", [{"sections": ["Posture", "References"]}, {"optional_sections": ["See Also"]}])
+    def test_a_kind_declaring_such_a_section_is_refused(self, sections: dict[str, list[str]]) -> None:
+        messages = [problem.message for problem in check_declaration({"kinds": [posture_kind(**sections)]}, kernel_declared_kinds())]
+        assert any("no section lists related records" in message for message in messages)
+
+
 class TestStructureFields:
     def structured(self, **spec: object) -> dict[str, Any]:
         kind = posture_kind()

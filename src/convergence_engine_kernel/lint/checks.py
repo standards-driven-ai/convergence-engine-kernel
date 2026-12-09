@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_schema_version
+from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_relation_list_heading, is_schema_version
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
@@ -525,6 +525,19 @@ def _check_sections(context: _RecordContext, body: str) -> None:
             context.report("SECTIONS", f"the {section} section holds a `{marker}` line")
 
 
+def _check_relation_lists(context: _RecordContext, body: str) -> None:
+    """A record names each relationship in a typed header field, never in a References, See also or Related section."""
+    for level in range(2, 7):
+        for heading in headings(body, level):
+            if is_relation_list_heading(heading):
+                context.report(
+                    "RELATION_SECTION",
+                    f"the `{heading}` section lists related records in prose: name each relationship in a typed header field "
+                    "its kind declares, or drop an entry related_records or the text already names "
+                    "(artifact-types/registry.md § The Record Header)",
+                )
+
+
 DECISION_KIND = "decision"
 DECISION_FORM_FIELD = "decision_form"
 OPTIONS_SECTION = "Options Considered"
@@ -647,6 +660,7 @@ def check_record(
     if check_title:
         _check_title(context, fields, split.body)
     _check_sections(context, split.body)
+    _check_relation_lists(context, split.body)
     _check_decision_form(context, fields, split.body)
     return RecordCheckResult(context.findings, _summary(context, fields, split.body))
 
