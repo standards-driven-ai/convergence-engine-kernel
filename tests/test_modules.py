@@ -1326,6 +1326,15 @@ class TestSigningAModuleKind:
         assert (self.ratify(root, DELEGATE, DELEGATED_GRANT, record) == 0) is project_names_the_group
         assert ("ratified:" in (root / record).read_text(encoding="utf-8")) is project_names_the_group
 
+    def test_ratify_stops_where_the_selected_modules_are_not_synced(
+        self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        root = self.with_group_grants_and_a_use_case(selected, tmp_path, monkeypatch, self.group(tmp_path))
+        shutil.rmtree(root / CACHE_DIRECTORY)
+        assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 2
+        assert "engine-module sync" in capsys.readouterr().err
+        assert "ratified:" not in (root / self.USE_CASE_PATH).read_text(encoding="utf-8")
+
     def test_sign_statement_stops_where_the_selected_modules_are_not_synced(
         self, selected: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:

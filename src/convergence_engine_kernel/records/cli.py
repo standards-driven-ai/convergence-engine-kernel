@@ -70,12 +70,11 @@ def _root_in(argv: list[str]) -> Path:
     return Path(".").resolve()
 
 
-def _modules_at(root: Path, project: str | None = None) -> LoadedModules:
-    """The standard modules in force at `root`, or in `project`, with the repository's own kinds. Standard modules that cannot be
-    loaded leave the kernel's kinds alone, with a warning naming why; a record of one of their kinds is then not a record
-    here, so nothing is created or signed under it."""
+def _modules_at(root: Path) -> LoadedModules:
+    """The standard modules in force at `root`, with the repository's own kinds, for the kinds `new` offers. Standard modules
+    that cannot be loaded leave the kernel's kinds alone, with a warning naming why, so nothing is created under theirs."""
     try:
-        return load_selected_modules(root, project)
+        return load_selected_modules(root)
     except KernelError as error:
         print(
             f"engine-record: warning: the kinds in force at {root} cannot be read, so only the kernel's are used: {error}",
@@ -192,7 +191,15 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     grant.add_argument("--member-uuid", required=True, help="the member_uuid of the member who holds it")
     grant.add_argument("--basis", default="granted", help="a value from registry:grant-bases (default: granted)")
     grant.add_argument("--role", default=None, help="a value from registry:roles whose capabilities the grant lists in full")
-    grant.add_argument("--capability", action="append", default=[], help="a value from registry:capabilities (repeat)")
+    grant.add_argument(
+        "--capability",
+        action="append",
+        default=[],
+        help=(
+            "a capability to give, each once: from registry:capabilities, one a selected standard module's kind is signed by,"
+            " or {module_slug}/{capability} (repeat)"
+        ),
+    )
     grant.add_argument("--date", type=_date, default=None, help="the day it starts (default: today)")
 
     statement = commands.add_parser(
@@ -438,9 +445,9 @@ def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> 
         return 2
     try:
         # The kinds in force where the record sits, read as lint reads them: a project's own inside a project, configured by
-        # its own .engine-lint.yaml when it has one.
+        # its own .engine-lint.yaml when it has one. Standard modules that cannot be loaded stop it, as they stop lint.
         project = project_of(arguments.record, project_directories(root))
-        modules = _modules_at(root, project)
+        modules = load_selected_modules(root, project)
         kinds = modules.kinds
         project_root = root / project if project is not None else root
         own_roots = [project_root, root] if project is not None else [root]

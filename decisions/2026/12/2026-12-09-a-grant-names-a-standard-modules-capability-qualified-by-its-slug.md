@@ -28,13 +28,13 @@ A standard module that declares a sealed kind names the capability that signs it
 - A deny statement refuses under either name, in a mark and in delegation. A member gives a capability only under the name they hold it by.
 - `engine-record ratify`, `engine-record sign-statement` and `engine-review gate` read the kinds in force where each record sits (the root's, or its project's), the selected standard modules' included, as lint reads them.
 - `selected-modules.yaml` and `selected-modules.lock`, at the root or in a project, now decide which marks need a statement, so a change to them is signed by the root, like the other files that decide how records are checked.
-- The rules are `guideline:members-and-grants` § Grants and `guideline:standard-modules` § Signing a Standard Module's Kinds.
+- The rules are `guideline:members-and-grants` § Grants, § Roots and Delegation, § Ratifying a Record and § Signed Statements, `guideline:standard-modules` § Signing a Standard Module's Kinds, and `artifact-types/registry.md` § Decision (`covered_as`) and § Standard Module Selection and Lock (what the tools load).
 
 ## Rationale
 
-A module's kind already registers its capability by naming it in `signed_by`, so where the module is selected nothing more is needed than to read that declaration. The gap is the workspace that holds the grants and selects nothing: it cannot know what a module declares, and making it select every module whose records its members sign would tie the group's authority records to every member workspace's selections. Qualifying the name by the module's slug lets the grant say exactly which module's capability it gives without the holding workspace loading that module, and defers the only check that needs the module, whether it declares that capability, to the place where the mark is made and the module is loaded. That keeps the check closed: a name that resolves to nothing entitles nothing, and a mistyped module slug fails at the first ratify rather than widening anything. The slug, not the UUID, is used because a selection already refuses two modules of one slug, and a grant is read and signed by people. The module's slug is recorded in the mark's `covered_as` because a grant is checked against facts the mark keeps, never against where the record sits today (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`).
+A module's kind already registers its capability by naming it in `signed_by`, so where the module is selected nothing more is needed than to read that declaration. The gap is the workspace that holds the grants and selects nothing: it cannot know what a module declares, and making it select every module whose records its members sign would tie the group's authority records to every member workspace's selections. Qualifying the name by the module's slug lets the grant say exactly which module's capability it gives without the holding workspace loading that module, and defers the only check that needs the module, whether it declares that capability, to the place where the mark is made and the module is loaded. That keeps the check closed: a name that resolves to nothing entitles nothing, and a mistyped module slug fails at the first ratify rather than widening anything. The slug, not the UUID, is used because a selection already refuses two modules of one slug, and a grant is read and signed by people. The module's slug is recorded in the mark's `covered_as` because a grant is checked against facts the mark keeps, never against where the record sits today (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`). The selection and its lock are signed by the root because, once the gate reads the selected modules' kinds, they decide which marks need a statement: a request dropping a module would otherwise drop the statements its marks need, unsigned.
 
-**When to revisit:** if two selected modules ever need to share a slug; if grants must be checked against a module's declaration where they are written; if an engine's own kinds or capabilities (such as an engine's `prioritize-requests` or `ratify-ruling`) need to be granted, since the known capabilities are the kernel's and the selected modules' `signed_by` alone and an engine's are not yet read; or if a module's kind is signed under a name the kernel or another module also uses, which widens bare grants (below). The open gaps: `backlog:declared-capabilities-reach-the-grant-checks`.
+**When to revisit:** if two selected modules ever need to share a slug, or groups take modules of one slug from different publishers; if grants must be checked against a module's declaration where they are written; if an engine's own kinds or capabilities (such as an engine's `prioritize-requests` or `ratify-ruling`) need to be granted, since the known capabilities are the kernel's and the selected modules' `signed_by` alone and an engine's are not yet read; or if a module's kind is signed under a name the kernel or another module also uses, which widens bare grants (below). The open gaps: `backlog:declared-capabilities-reach-the-grant-checks`.
 
 ## Options Considered
 
@@ -51,6 +51,7 @@ A selected module's `signed_by` joins the known capabilities; any grant may also
 **Disadvantages**
 
 - A misspelt qualified name is accepted where it is written and found only when relied on.
+- A selection refuses two modules of one slug, but only within itself: a qualified grant held in the group's workspace reaches whichever module of that slug a member workspace selects, another publisher's included.
 - Two names for one capability. A deny under either name refuses, in a mark and in delegation; an allow is given only under the name it is held by.
 - A bare name covers every kind signed under it where it is known: selecting a module whose kind is signed under a name a grant already lists widens that grant. A grant meant for one module's kind names it qualified.
 
@@ -123,6 +124,16 @@ Like `registry:pattern-types`, a module's `registries/capabilities.md` would add
 
 - It is a `kind:slug` citation wherever the module's kind is in force: a result-kind module shares its slug with its kind's citation name (`use-case`), so lint reads the use-case module's capability, written that way in backticks in prose, as a citation of a use case named `confirm-use-case` that does not exist, and a reader cannot tell a capability from a record.
 
+### Qualified with `#`, `{module_slug}#{capability}`
+
+**Advantages**
+
+- The form a standard module's statement identifiers already take (`guideline:standard-modules` § Statements and Citations).
+
+**Disadvantages**
+
+- A statement identifier names one of the module's statements, a record's content; a capability is a permission, and reading `use-case#confirm-use-case` as a statement of the use-case module would mislead. `#` also starts a comment in YAML wherever it follows a space.
+
 ### Qualified by the module's UUID
 
 **Advantages**
@@ -135,6 +146,7 @@ Like `registry:pattern-types`, a module's `registries/capabilities.md` would add
 
 ## Consequences
 
+- Every change to a selection or its lock, a module's new release included, needs the root's signed statement, at the root and in every project.
 - A group can grant `use-case/confirm-use-case` in its members-and-grants workspace, and a member can confirm a use case in a workspace that selects the use-case module.
 - A mark on a module's kind now needs a signed statement before merge, like every other mark, and `engine-record sign-statement` and `engine-review gate` need the selected modules synced, as lint already does.
 - The capabilities an engine declares for its own kinds are still not known to `engine-record` and lint's grant checks; that gap predates this Decision and stays open (`backlog:declared-capabilities-reach-the-grant-checks`).
