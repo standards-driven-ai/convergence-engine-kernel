@@ -35,6 +35,7 @@ from convergence_engine_kernel.context_retrieval.files import (
 from convergence_engine_kernel.declarations import home_field_names
 from convergence_engine_kernel.kernel_data import kernel_data_root, packaged_kernel_data
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
+from convergence_engine_kernel.modules.facets import CONDITIONAL_PARTS_DIRECTORY
 from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.modules.projects import project_of
 from convergence_engine_kernel.modules.selection import SELECTION_FILE
@@ -135,11 +136,13 @@ def _discard(database: Path) -> None:
         Path(f"{database}{suffix}").unlink(missing_ok=True)
 
 
-def _walk(root: Path) -> set[str]:
+def _walk(root: Path, skipped_top: tuple[str, ...] = ()) -> set[str]:
+    """Every file under `root`; `skipped_top` names directories directly under it that are left out."""
     found: set[str] = set()
     for directory, subdirectories, names in os.walk(root):
         # The standard module cache is never the repository's own content; each selected standard module is indexed apart.
-        subdirectories[:] = [name for name in subdirectories if name not in (".git", INDEX_DIRECTORY, CACHE_DIRECTORY)]
+        skipped = (".git", INDEX_DIRECTORY, CACHE_DIRECTORY, *(skipped_top if directory == str(root) else ()))
+        subdirectories[:] = [name for name in subdirectories if name not in skipped]
         prefix = os.path.relpath(directory, root).replace(os.sep, "/")
         found.update(name if prefix == "." else f"{prefix}/{name}" for name in names)
     return found
@@ -160,9 +163,16 @@ def _blobs_of(root: Path, paths: list[str]) -> dict[str, str]:
     return blobs
 
 
-def _plan(conn: sqlite3.Connection, root: Path, stored: dict[str, store.StoredFile], head: str | None, use_git: bool) -> _Plan:
+def _plan(
+    conn: sqlite3.Connection,
+    root: Path,
+    stored: dict[str, store.StoredFile],
+    head: str | None,
+    use_git: bool,
+    skipped_top: tuple[str, ...] = (),
+) -> _Plan:
     if not use_git or not git_state.is_repository(root):
-        listed = _walk(root)
+        listed = _walk(root, skipped_top)
         return _Plan(listed, {}, set(stored) - listed, True)
     dirty = git_state.dirty_paths(root) or set()
     indexed = store.meta(conn, INDEXED_COMMIT)
@@ -191,9 +201,11 @@ def _reindex(conn: sqlite3.Connection, root: Path, catalogs: ScopedCatalogs, pat
     return True
 
 
-def _apply(conn: sqlite3.Connection, root: Path, catalogs: ScopedCatalogs, head: str | None, use_git: bool) -> RefreshReport:
+def _apply(
+    conn: sqlite3.Connection, root: Path, catalogs: ScopedCatalogs, head: str | None, use_git: bool, skipped_top: tuple[str, ...] = ()
+) -> RefreshReport:
     stored = store.stored_files(conn)
-    plan = _plan(conn, root, stored, head, use_git)
+    plan = _plan(conn, root, stored, head, use_git, skipped_top)
     reindexed = removed = 0
     for path in sorted(plan.gone):
         store.delete_file(conn, stored[path].file_id)
@@ -249,11 +261,14 @@ def _record_renames(conn: sqlite3.Connection, root: Path, catalog: KindCatalog, 
             store.replace_former_id(conn, old_id, old_path, new_path)
 
 
-def refresh(root: Path, catalogs: ScopedCatalogs, database: Path | None = None, use_git: bool = True) -> RefreshReport:
+def refresh(
+    root: Path, catalogs: ScopedCatalogs, database: Path | None = None, use_git: bool = True, skipped_top: tuple[str, ...] = ()
+) -> RefreshReport:
     """Re-read what changed, in one write transaction; a second session waits, then finds nothing left to do.
 
     `database` is the repository's own index unless given; `use_git` False compares every file under `root` by time and
-    size, as for the installed kernel's files, which sit in a directory git does not track."""
+    size, as for the installed kernel's files, which sit in a directory git does not track; `skipped_top` names
+    directories directly under `root` left out of a walk (a standard module's conditional parts)."""
     store.check_sqlite_version()
     database = database or index_directory(root) / INDEX_FILE
     key = catalogs.key
@@ -267,7 +282,7 @@ def refresh(root: Path, catalogs: ScopedCatalogs, database: Path | None = None, 
         if not store.has_tables(conn):
             store.create_tables(conn)
             store.set_meta(conn, CATALOG_KEY, key)
-        report = _apply(conn, root, catalogs, git_state.head_commit(root) if use_git else None, use_git)
+        report = _apply(conn, root, catalogs, git_state.head_commit(root) if use_git else None, use_git, skipped_top)
         conn.execute("COMMIT")
     except BaseException:
         if conn.in_transaction:
@@ -332,8 +347,13 @@ def _selected_module_indexes(root: Path, already_attached: int) -> tuple[list[st
     for number, module in enumerate(declaring):
         catalog = load_catalog([*kernel, module.declaration])
         database = index_directory(root) / f"module-{module.locked.module_uuid}-{module.locked.commit}.sqlite"
+        # A conditional part is never a file of its own to a session: `read` hands it appended to its record, when in force.
         refresh(
-            module.directory, ScopedCatalogs({None: catalog}, catalog, catalog_key([*kernel, module.declaration])), database, use_git=False
+            module.directory,
+            ScopedCatalogs({None: catalog}, catalog, catalog_key([*kernel, module.declaration])),
+            database,
+            use_git=False,
+            skipped_top=(CONDITIONAL_PARTS_DIRECTORY,),
         )
         prefix = Path(os.path.relpath(module.directory.resolve(), root.resolve())).as_posix()
         indexes.append(store.AttachedIndex(MODULE_SCHEMA_PREFIX + chr(ord("a") + number), database, prefix))

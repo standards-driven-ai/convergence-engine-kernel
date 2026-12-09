@@ -2,7 +2,7 @@
 default bundle, and when a lock is out of date.
 
 A source repository built here holds a vocabulary standard module (the slot registry), language mechanics standard modules for two
-stacks, coverage standard modules for a slot that takes many, and two bundles; it is reached by
+ecosystems, coverage standard modules for a slot that takes many, and two bundles; it is reached by
 `file://`, never the network."""
 
 import subprocess
@@ -57,8 +57,8 @@ def selected(slug: str, module_uuid: str, rev: str | None = None) -> dict[str, s
     return {"module_slug": slug, "module_uuid": module_uuid, "source_slug": "standards", "rev": rev or f"{slug}-0.1.0"}
 
 
-def on_stack(stack: str) -> dict[str, list[str]]:
-    return {"domain": ["technology"], "stack": [stack]}
+def in_ecosystem(ecosystem: str) -> dict[str, list[str]]:
+    return {"domain": ["technology"], "ecosystem": [ecosystem]}
 
 
 def bundle(slug: str, bundle_uuid: str, url: str, modules: list[dict[str, str]], **extra: Any) -> str:
@@ -92,18 +92,18 @@ def pristine_source(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "python-mechanics",
             PYTHON_UUID,
             fills_slots=["language-mechanics"],
-            classifications=on_stack("python"),
+            classifications=in_ecosystem("python"),
             requires=needs_vocabulary,
         ),
         "standard-modules/technology/python/python-mechanics-strict": manifest(
             "python-mechanics-strict",
             PYTHON_2_UUID,
             fills_slots=["language-mechanics"],
-            classifications=on_stack("python"),
+            classifications=in_ecosystem("python"),
             requires=needs_vocabulary,
         ),
         "standard-modules/technology/rust/rust-mechanics": manifest(
-            "rust-mechanics", RUST_UUID, fills_slots=["language-mechanics"], classifications=on_stack("rust"), requires=needs_vocabulary
+            "rust-mechanics", RUST_UUID, fills_slots=["language-mechanics"], classifications=in_ecosystem("rust"), requires=needs_vocabulary
         ),
         "standard-modules/general/general-mechanics": manifest(
             "general-mechanics", GENERAL_UUID, fills_slots=["language-mechanics"], requires=needs_vocabulary
