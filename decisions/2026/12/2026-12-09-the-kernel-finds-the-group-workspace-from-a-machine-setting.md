@@ -10,9 +10,9 @@ decision_form: weighed
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:30:15Z"}
 revises:
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order", section: Decision}
+  - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability", section: Decision}
 related_records:
   - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification"}
-  - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
 ---
 
 # The kernel finds the group workspace from a machine setting, and group files are never written into engine repositories
@@ -30,12 +30,13 @@ An engine acting for a group, such as the steward, needs that group's `group-con
 - **The same machine setting keeps a `host_uuid`**, minted once per machine by a kernel tool as a random version 4 UUID, so that records an engine writes can name the host that wrote them. A public reader returns it.
 - **Every key is described** in the registry `guideline:configuration` § Every Key Is Described requires.
 - **The kernel setting is the one place a machine names its group workspace**, under a kernel-owned name; an engine keeps no setting of its own for it.
+- **Official repositories never depend on a workspace.** The kernel, the standards repository, the engines and the steward work with no workspace present and never point to one; the setting is for engines and the steward to find the group workspace they act for. Members and grants govern the work done in workspaces. In an official repository the members-and-grants gate does not apply, `sign-statement` refuses, and GitHub permissions and signed commits govern for now; lint, ratify and the gate there never read members or grants from any workspace. An official repository is one that, at the merge base, neither held `workspace.yaml` nor named in `.engine-lint.yaml` the workspace holding its members and grants, so a request cannot move a repository into or out of the gate.
 
 The rules in full: `guideline:configuration` § This Machine's Settings and § Group Configuration.
 
 ## Rationale
 
-Finding the group workspace is work every engine acting for a group needs unchanged, so the kernel owns it, once, and no engine repeats the lookup. The setting is the machine's, beside the workspace directory, so official repositories stay linked to no workspace and no group's files are written into them; naming the workspace by its UUID leaves its path to the workspace directory alone. The host UUID exists so that records an engine writes can name the host that wrote them.
+Finding the group workspace is work every engine acting for a group needs unchanged, so the kernel owns it, once, and no engine repeats the lookup. The setting is the machine's, beside the workspace directory, so official repositories stay linked to no workspace and no group's files are written into them; naming the workspace by its UUID leaves its path to the workspace directory alone. The host UUID exists so that records an engine writes can name the host that wrote them. An official repository that read members from the machine's group workspace would depend on whichever workspace the merging machine acts for, and would pass or fail by that machine's setting; the maintainer ruled that official repositories depend on no workspace, so until a public home for members and grants exists (`backlog:public-member-keys-and-grants`) their merges are governed by GitHub permissions and signed commits.
 
 **When to revisit:** when one machine must act for more than one group at once.
 
@@ -90,7 +91,7 @@ Finding the group workspace is work every engine acting for a group needs unchan
 
 - The configuration reader finds the group workspace in order: the one a workspace's `.engine-lint.yaml` names; the repository itself, when it is a workspace naming no other; else the one this machine acts for. Setup writes `group-configuration.yaml` only in a workspace.
 - An engine acting for a group drops any lookup of its own and reads the group workspace and the host UUID through the kernel.
-- Official repositories never depend on a workspace: the kernel, the standards repository, the engines and the steward work with none present. The setting is for engines and the steward to find the group workspace they act for; the pre-merge gate, lint and ratify never read members or grants from it. In an official repository the members-and-grants gate does not apply, and GitHub permissions and signed commits govern for now (`guideline:members-and-grants` § Where Members and Grants Are Read, 1).
+- `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant` § Decision, "a mark counts only when a statement its member signed covers it", now holds where members and grants govern; in an official repository `engine-review gate` says it does not apply and passes (`guideline:members-and-grants` § Where Members and Grants Are Read, 1 and 5).
 
 ## Authors and Contributors
 

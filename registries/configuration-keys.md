@@ -160,7 +160,7 @@ The kernel's default model pins, at the kernel's root (`guideline:model-pinning`
 
 ## workspaces.yaml
 
-This machine's workspace directory, in its machine configuration directory (`~/.config/convergence-engine/`, or the directory of the file `ENGINE_WORKSPACE_DIRECTORY` names), never in a repository (`guideline:members-and-grants` § Where Members and Grants Are Read). `engine-config machine set-group-workspace`, given a checkout, adds an entry.
+This machine's workspace directory: the file `ENGINE_WORKSPACE_DIRECTORY` names, else `~/.config/convergence-engine/workspaces.yaml`, never in a repository (`guideline:members-and-grants` § Where Members and Grants Are Read). `engine-config machine set-group-workspace`, given a checkout, adds an entry.
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
@@ -172,5 +172,5 @@ This machine's kernel settings, beside `workspaces.yaml` and never in a reposito
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
-| `group_workspace_uuid` | A workspace's version 4 UUID | Not set: a repository that is not a workspace takes the registry's defaults, and a tool that needs the group refuses, naming the command to run | The group workspace this machine acts for, by its `workspace_uuid`, found through `workspaces.yaml`. An engine or the steward acting for the group reads that group's `group-configuration.yaml` through it, wherever it runs; a workspace reads its own, or the one its `.engine-lint.yaml` names. An official repository depends on no workspace: with this not set, its settings are the defaults, and the members-and-grants gate never reads it. Set it with `engine-config machine set-group-workspace` |
+| `group_workspace_uuid` | A workspace's version 4 UUID | Not set: a repository that is not a workspace takes the registry's defaults, and a tool that needs the group refuses, naming the command to run | The group workspace this machine acts for, by its `workspace_uuid`, found through `workspaces.yaml`. Engines and the steward find the group they act for through it (`guideline:configuration` § This Machine's Settings). Set it with `engine-config machine set-group-workspace` |
 | `host_uuid` | A version 4 UUID | Not set until minted | This machine's identifier, random so it says nothing about the machine or its owner, for records an engine writes that name the host that wrote them. Minted once by `engine-config machine mint-host-uuid`, or by `set-group-workspace` when there is none, and never changed |
