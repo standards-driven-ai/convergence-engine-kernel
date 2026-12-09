@@ -54,7 +54,7 @@ How a standard module (a released, versioned set of standards an engine or works
 
 - A sealed kind a standard module declares names the capability that signs it in its `signed_by`, and that declaration registers it: the kernel's `registry:capabilities` does not list it.
 - How a grant names it, bare where the module is selected and as `{module_slug}/{capability}` anywhere: `guideline:members-and-grants` § Grants.
-- `engine-record ratify`, `sign-statement` and `engine-review gate` read the selected standard modules' kinds, so they need the selected modules synced (`engine-module sync`; `artifact-types/registry.md` § Standard Module Selection and Lock). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
+- `engine-record ratify`, `sign-statement` and `engine-review gate` read the selected standard modules' kinds, so they need the selected modules synced (`engine-module sync`; `artifact-types/registry.md` § Standard Module Selection and Lock); the gate reads them only where members and grants govern (`guideline:members-and-grants` § Where Members and Grants Are Read). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
 
 ## What a Selecting Repository May Change
 
