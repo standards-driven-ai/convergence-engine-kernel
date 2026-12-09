@@ -85,11 +85,27 @@ class TestCreate:
 
     def test_a_guardrail_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
         index = engine_repository / "guardrails" / "registry.md"
-        index.parent.mkdir(exist_ok=True)  # the scaffold already made guardrails/ for the engine's own guardrail code
-        index.write_text("# Guardrails\n\n| Guardrail | Title |\n| --- | --- |\n")
+        assert index.is_file()  # the scaffold writes the guardrail index registry
         create_guardrail(engine_repository, "privacy", "Privacy", "checklist", record_minter)
         assert "| `guardrail:privacy` | Privacy |" in index.read_text()
-        assert [finding for finding in lint(engine_repository) if finding.path.startswith("guardrails/privacy")] == []
+        assert lint_clean(engine_repository)
+
+    def test_a_missing_guardrail_registry_is_created_and_lists_the_guardrail(
+        self, engine_repository: Path, record_minter: Callable[[], str]
+    ) -> None:
+        index = engine_repository / "guardrails" / "registry.md"
+        index.unlink()
+        create_guardrail(engine_repository, "privacy", "Privacy", "checklist", record_minter)
+        text = index.read_text()
+        assert text.startswith("---\nregistry_uuid: ") and "registry_slug: guardrails\n" in text
+        assert text.rstrip().endswith("| `guardrail:privacy` | Privacy |")
+        assert lint_clean(engine_repository)
+
+    def test_an_existing_guardrail_registry_is_kept(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
+        index = engine_repository / "guardrails" / "registry.md"
+        before = index.read_text()
+        create_guardrail(engine_repository, "privacy", "Privacy", "checklist", record_minter)
+        assert index.read_text() == before.rstrip("\n") + "\n| `guardrail:privacy` | Privacy |\n"
 
     def test_a_guideline_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
         path = create_guideline(engine_repository, "review-routing", "Review Routing", record_minter)

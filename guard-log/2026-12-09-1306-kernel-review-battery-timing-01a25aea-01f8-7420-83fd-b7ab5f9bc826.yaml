@@ -1,0 +1,37 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25aea-01f8-7420-83fd-b7ab5f9bc826
+ran_at: 2026-12-09T13:06:00Z
+branch: kernel/review-battery-timing
+mode: agentic
+reviewed_head: bb72590562c26e77ccbf93bcd13a81287f18a737
+reviewed_since: 8f4e438e861bd61a501f9b285755d5ab05bba470
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: reference-semantics, class: violation, note: "Challenge Statement cited the wrong section and claimed the most expensive step; cites both sections, says expensive"}
+  - {by: intake-completeness, class: violation, note: "ledger item 8 said logged before the log existed; logged in this change"}
+  - {by: reference-integrity, class: violation, note: "skill step 9 restated the re-run rule without its owner; now cites the guideline"}
+  - {by: ruling-conformance, class: violation, note: "request-level facts staying whole was only in the Decision; stated in the guideline"}
+  - {by: ruling-conformance, class: violation, note: "run log hash rule unstated in the guideline; stated with RUN_LOG"}
+  - {by: ruling-conformance, class: violation, note: "skill's same-session --since source unbacked; guideline names both sources"}
+  - {by: standards-conformance, class: violation, note: "run-hybrid lacked --since; added, with tests, in the Decision, guideline and skill"}
+  - {by: decision-retrospective, class: violation, note: "run-hybrid left whole unrecorded; same fix"}
+  - {by: decision-retrospective, class: advisory, note: "hash check duplicated is_full_commit; reused"}

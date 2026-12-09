@@ -570,6 +570,8 @@ kinds:
       ran_at: {type: time, required: true}
       branch: {type: text, required: true}
       mode: {type: vocabulary, vocabulary: battery-modes, required: true}
+      reviewed_head: {type: text}
+      reviewed_since: {type: text}
       lint: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       guardrails: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       catches: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
