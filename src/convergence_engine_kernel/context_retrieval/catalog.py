@@ -11,6 +11,7 @@ from typing import Any
 
 LINK_FIELD_TYPES = frozenset({"reference", "references"})
 PATH_FIELD_TYPES = frozenset({"paths"})
+SLUG_FIELD_TYPES = frozenset({"slug", "slugs"})
 STANDING_FIELD = "standing"
 STATUS_FIELD_SUFFIX = "_status"
 
@@ -23,6 +24,7 @@ class KindEntry:
     homes: tuple[str, ...]
     reference_fields: frozenset[str]
     path_fields: frozenset[str]
+    slug_fields: frozenset[str]  # declared slug or slugs fields other than its own slug, which may name another kind's records
     status_field: str | None
     governed_by: tuple[str, ...]  # what governs every record of this kind: record IDs or repository paths
     folder_record: bool = False  # a record of this kind describes the folder it sits in (a consideration)
@@ -53,8 +55,18 @@ class KindCatalog:
 
     @property
     def link_fields(self) -> frozenset[str]:
-        """Every field some kind in force declares as a link: a reference, references or paths field."""
-        return frozenset(name for kind in self.kinds for name in kind.reference_fields | kind.path_fields)
+        """Every field the index reads as a link under its own name: a reference, references or paths field some kind in
+        force declares, and a slug field named for a kind (`extends_procedure_slug`)."""
+        named = frozenset(name for kind in self.kinds for name in kind.slug_fields if self.kind_named_by(name) is not None)
+        return frozenset(name for kind in self.kinds for name in kind.reference_fields | kind.path_fields) | named
+
+    def kind_named_by(self, field_name: str) -> KindEntry | None:
+        """`procedure_slug` or `extends_procedure_slug` names a procedure: the longest kind name the field ends with."""
+        stem = field_name.removesuffix("_slugs").removesuffix("_slug")
+        if stem == field_name:
+            return None
+        named = [kind for kind in self.kinds if stem == kind.name or stem.endswith("_" + kind.name)]
+        return max(named, key=lambda kind: len(kind.name)) if named else None
 
     def by_name(self, name: str) -> KindEntry | None:
         return next((kind for kind in self.kinds if kind.name == name), None)
@@ -86,6 +98,9 @@ def _entry(raw: Mapping[str, Any]) -> KindEntry:
         homes=tuple(str(home) for home in raw.get("homes") or []),
         reference_fields=frozenset(name for name, field_type in typed.items() if field_type in LINK_FIELD_TYPES),
         path_fields=frozenset(name for name, field_type in typed.items() if field_type in PATH_FIELD_TYPES),
+        slug_fields=frozenset(
+            name for name, field_type in typed.items() if field_type in SLUG_FIELD_TYPES and name != f"{raw['name']}_slug"
+        ),
         status_field=_status_field(fields),
         governed_by=tuple(str(item) for item in governed_by if isinstance(item, str)),
         folder_record=raw.get("folder_record") is True,

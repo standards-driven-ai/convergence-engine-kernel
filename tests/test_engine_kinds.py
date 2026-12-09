@@ -169,7 +169,7 @@ class TestRelationshipFields:
         }
         return kind
 
-    def careful(self, title: str = "Careful", record_uuid: str = POSTURE_UUID, kind: str = "posture") -> str:
+    def careful_reference(self, title: str = "Careful", record_uuid: str = POSTURE_UUID, kind: str = "posture") -> str:
         return f'{{record_kind: {kind}, record_uuid: {record_uuid}, record_title: "{title}"}}'
 
     def write_bold(self, root: Path, relations: str, body: str = "## Posture\n\nShip boldly.\n") -> None:
@@ -184,7 +184,7 @@ class TestRelationshipFields:
         return sorted(finding.check_id for finding in findings(root))
 
     def test_typed_relationships_that_resolve_lint_clean(self, engine_with_postures: Path) -> None:
-        relations = f"tempers_postures:\n  - {self.careful()}\nrefines_posture: {self.careful()}\n"
+        relations = f"tempers_postures:\n  - {self.careful_reference()}\nrefines_posture: {self.careful_reference()}\n"
         assert self.check_ids_for(engine_with_postures, relations) == []
 
     @pytest.mark.parametrize(

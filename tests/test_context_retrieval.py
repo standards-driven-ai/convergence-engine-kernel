@@ -309,6 +309,22 @@ def test_trace_follows_only_the_named_fields_to_their_end(repository: Path) -> N
     conn.close()
 
 
+def test_trace_follows_a_paths_field(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("related_paths",))
+    assert answer.paths == ["src/tool.py"]
+    conn.close()
+
+
+def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    links = reader.catalog.link_fields
+    assert {"governed_by", "enforced_by", "related_paths", "extends_procedure_slug", "procedure_slug"} <= links
+    # a record's own slug, a slug field that names no kind (a tension's posture) and plain fields are not links
+    assert not {"title", "rule_slug", "decision_slug", "posture_slug", "standing"} & links
+    conn.close()
+
+
 def test_trace_refuses_a_field_no_kind_declares_as_a_link(repository: Path) -> None:
     reader, conn = reader_for(repository)
     rule = subject(reader, "rule:keep-it-short")

@@ -9,9 +9,11 @@ concerns: [vocabulary, documentation, sourcing]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T09:00:00Z"}
 extends:
   - {record_kind: decision, record_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, record_title: "Every record carries its own kind's identity fields"}
+  - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
 related_records:
-  - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
+  - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
+  - {record_kind: backlog_item, record_uuid: d89a9553-4017-476c-b866-d9a3f66a183f, record_title: "Field extensions and declared ancestors for record kinds"}
 related_paths: [src/convergence_engine_kernel/declarations.py, src/convergence_engine_kernel/lint/checks.py, src/convergence_engine_kernel/context_retrieval/relations.py]
 ---
 
@@ -19,31 +21,31 @@ related_paths: [src/convergence_engine_kernel/declarations.py, src/convergence_e
 
 ## Challenge Statement
 
-Standards brought into the engines from earlier documents ended in a References section: a list of other documents, sometimes by name, sometimes by link, saying nothing of how each relates to the record. A design record states many relationships of different meanings. An endpoint specification serves screens, realizes acceptance criteria, and reads and writes item schemas; a reader, a reviewer or an agent needs to follow one of those, not all of them at once. A name in a list cannot be followed by a tool, and a link says only that something is related.
+A document commonly ends in a References section: a list of other documents, by name or by link, that says nothing of how each relates to it. A design record states many relationships of different meanings. An endpoint specification serves screens, realizes acceptance criteria, and reads and writes item schemas; a reader, a reviewer or an agent needs to follow one of those, not all of them at once. A name in a list cannot be followed by a tool, and a link says only that something is related. The maintainer ruled that References sections are removed from records everywhere and replaced by typed relationship fields the context tool can follow, never a generic field.
 
-The kernel already reads typed links. A kind declares a `reference` or `references` field, optionally limited by `reference_kinds`, holding reference objects (`decision:2026-11-25-record-header-and-identity-fields`); lint checks each entry's kind, UUID, title and section; and `engine-context-retrieval` indexes every such field as a link under the field's name (`decision:2026-12-06-the-context-tool-answers-record-questions-whole`). What was missing was the rule that every relationship takes this form, a check that keeps the prose form out, and a way to follow one named relationship rather than every citation. `trace` followed every link out of a record to a depth or within a glob, so a question such as "which screens does this endpoint serve, and what do they realize" had no direct answer.
+The kernel already reads typed links. A kind declares a `reference` or `references` field holding reference objects (`decision:2026-11-25-record-header-and-identity-fields`), optionally limited by `reference_kinds` (`decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them`); lint checks each entry's kind, UUID, title and section; and `engine-context-retrieval` indexes every such field as a link under the field's name (`decision:2026-12-06-the-context-tool-answers-record-questions-whole`). What was missing was the rule that every relationship takes this form, a check that keeps the section form out, and a way to follow one named relationship rather than every citation: `trace` followed every link out of a record to a depth or within a glob.
 
-A sweep of the kernel, the standards repository and the four engines at their default branches on 2026-12-09 found no References, See also or Related section in any record, so the rule can take effect before such sections are written.
+A search on 2026-12-09 of the default branches of `convergence-engine-kernel` (c3365e4), `convergence-engine-standards` (5b447af), `software-product-convergence-engine` (3770c08), `software-design-convergence-engine` (b002061), `software-implementation-convergence-engine` (2132391) and `steward-convergence-engine` (cac2af2), for Markdown headings of any level matching References, See also, Related, Further reading, Links or Cross-references, and for the same words in bold, found no record listing related records under such a heading; the one match, a bold **References** in `decision:2026-11-25-record-header-and-identity-fields`, heads that Decision's rules about reference fields. The new check, run from this change against each of those commits, reported nothing.
 
 ## Decision
 
-- **Each relationship is a field of its own.** A kind declares one header field for each relationship its records state with other records, named for what the relationship is (`serves_screens`, `realizes_acceptance_criteria`, `reads_item_schemas`, `writes_item_schemas`), never a generic name. It is a `reference` field for one record or `references` for several, holding reference objects `{record_kind, record_uuid, record_title}` with an optional `section`, and names the kinds it may point to in `reference_kinds`.
-- **The kind's declarer declares the field**: the kernel for a kernel kind; a standard module or an engine, in its own `record-kinds.yaml`, for the kind it declares.
-- **Lint checks every entry**: the kind is allowed, the record resolves, the title matches and a section is a heading of it (`REFERENCE_OBJECT`, `REFERENCE_RESOLVES`, `REFERENCE_TITLE`, `SECTION_RESOLVES`, as before).
-- **No record lists related records in a section.** A heading below the title named References, See also, Related (alone or with records, decisions, standards, guidelines, documents, reading, work or links), Further reading, Links or Cross-references is reported (`RELATION_SECTION`, blocking), and a kind that declares such a section is refused (`EXTENSION_DECLARATION`). An entry that states a relationship moves to its field; one that a field, `related_records` or the record's text already names is dropped.
+- **Each relationship is a field of its own.** A kind declares one header field for each relationship its records state with other records, named for the relationship as the holding record states it (`serves_screens`, `realizes_acceptance_criteria`, `reads_item_schemas`, `writes_item_schemas`), never a generic name. It is a `reference` field for one record or `references` for several, holding reference objects `{record_kind, record_uuid, record_title}` with an optional `section`, limited by `reference_kinds` where it may name only some kinds, and checked by the existing reference checks.
+- **One end states it.** The record that states the relationship holds the field; the other end reads it with `cited-by`, which names the field.
+- **The kind's declarer declares the field**, or, once a declaration's `field_extensions` is read (`decision:2026-11-26-record-kinds-are-extended-by-declaration`; `backlog:field-extensions-and-declared-ancestors`), the repository or standard module that needs it.
+- **No record lists related records in a section.** A heading below the title naming such a list (References, See also, Related and their variants, as `RELATION_LIST_HEADINGS` in `declarations.py` lists them) is reported (`RELATION_SECTION`, blocking), and a kind that declares such a section is refused (`EXTENSION_DECLARATION`). An entry that states a relationship moves to its field; one that a field, `related_records` or the record's text already names is dropped. A source outside the records is cited where its statement is made (`guideline:sourcing-and-citation`); a Sources section a kind keeps for that is not such a list.
 - **`related_records` keeps only records cited without a relationship of their own.**
-- **The context tool follows a relationship by name**: `trace <subject> --follow <field>` (repeatable) follows only those fields, to their end or to `--depth`, and refuses a field no kind in force declares as a link.
+- **The context tool follows a relationship by name**: `trace <subject> --follow <field>` (repeatable) follows only those fields, to their end or to `--depth`, and refuses a field the index does not read as a link.
 - The rules are `artifact-types/registry.md` § The Record Header, rule 11; `guideline:record-kind-standard` § What Every Kind Meets, 7; and `guideline:finding-context` § Rules, 5.
 
 ## Rationale
 
-The perspective that decided this is that a relationship is data, and data has a name that says what it holds (`decision:2026-11-25-record-header-and-identity-fields`). A reference object in a field named for the relationship tells a reader, a check and a query three things a list entry cannot: which record, which kind, and what the record is to it. Once the relationship has a name, lint can refuse an entry of the wrong kind, the context tool can follow just that relationship, and a change to a screen can be traced to every endpoint that serves it by asking `cited-by` and reading the relation name.
+The perspective that decided this is that a relationship is data, and data has a name that says what it holds (`decision:2026-11-25-record-header-and-identity-fields`). A reference object in a field named for the relationship tells a reader, a check and a query three things a list entry cannot: which record, which kind, and what the record is to it. Once the relationship has a name, lint can refuse an entry of the wrong kind, the context tool can follow just that relationship, and a change to a screen can be traced to every endpoint that serves it by asking `cited-by` and reading the relation name. Stating it on one end keeps one fact in one place.
 
-Each other option fails on one of those three. A generic `references` field makes every entry followable but says nothing of what it is, so a reader still opens each record to learn why it is there, and the context tool can follow only all of them at once. Prose citations in a References section are resolved by lint and indexed by the tool, but as citations in a section, with no relation and no kind limit, and the section drifts from the header that `related_records` already holds. Requiring the field before the content arrives costs nothing now: no record in the six repositories holds such a section, and a blocking check stops one being added unnoticed.
+Each other option fails on one of those three. A generic `references` field makes every entry followable but says nothing of what it is, so a reader still opens each record to learn why it is there, and the context tool can follow only all of them at once. Prose citations in a References section are resolved by lint and indexed by the tool, but as citations in a section, with no relation and no kind limit, and the section drifts from the header that `related_records` already holds.
 
-The heading check is a list of names, which a deny-list always is; a heading that only starts like one (`### References to the pinned kernel (chosen)`, `## Sources`) passes, so the check misses a list under a heading it does not know, and a review catches it.
+The check is added before the 2026-12-09 search found a section to remove because the maintainer ruled the sections out everywhere, ahead of the standards still to be brought into the engines from other documents; a blocking check stops one being added unnoticed. It is a list of heading names, so it misses a list under a heading it does not know, which review catches, and it would flag a content section legitimately headed with one of those words, for which a waiver is the remedy (`decision:2026-12-08-a-waiver-lets-one-finding-pass`).
 
-**When to revisit:** when a relationship needs more than a reference object carries (an ordering, a weight, a note per entry), or when a kind needs a relationship whose target kinds cannot be listed in advance; or when an engine needs a relationship field on a kind it does not declare.
+**When to revisit:** when a relationship needs more than a reference object carries (an ordering, a weight, a note per entry); when a kind needs a relationship whose target kinds cannot be listed in advance; when `field_extensions` is read; or when the heading check flags content sections often enough that waivers become routine.
 
 ## Options Considered
 
@@ -61,7 +63,7 @@ Every relationship is a `reference` or `references` field named for it, limited 
 **Disadvantages**
 
 - A kind gains a field for each relationship, so its declaration and template grow, and each new relationship needs a declaration change before a record can use it.
-- The heading check is a list of names, and misses a list under a heading it does not know.
+- The heading check works from a list of names.
 
 ### A generic `references` field on every kind
 
@@ -97,8 +99,8 @@ A record keeps a References section, and each entry is a backticked `kind:slug` 
 
 - Kernel tools: lint gains `RELATION_SECTION`, and `EXTENSION_DECLARATION` refuses a kind declaring such a section; `engine-context-retrieval trace` gains `--follow`. An engine, the standards repository and a workspace receive both with their next kernel pin.
 - A kind that needs a relationship declares a field for it in the same change as the first record that uses it; a design kind such as an endpoint specification declares its relationship fields when it is admitted.
-- A declaration adds kinds and never fields to a kind another declares, so an engine cannot yet give a kernel kind a relationship field only it uses; that waits on `backlog:a-relationship-field-on-a-kind-another-declares`.
-- Records that carry References sections, in work not yet merged, move each entry to a field or drop it before they merge.
+- `field_extensions` is ruled but not yet read, so until it is, a relationship field one engine needs on a kernel kind is declared in the kernel or waits in `related_records` (`backlog:field-extensions-and-declared-ancestors`).
+- Work not yet merged that carries a References section moves each entry to a field or drops it before it merges.
 
 ## Authors and Contributors
 

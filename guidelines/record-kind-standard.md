@@ -7,6 +7,7 @@ standing: active
 related_records:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
+  - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Each relationship a record states is a typed header field of its own, never a References section"}
 ---
 
 # The Standard for a Record Kind
@@ -54,7 +55,7 @@ Each rule names the check that refuses a kind that breaks it. A standard module'
 4. **Governance.** `governed_by` names the Decision that admitted the kind and the standard that says how its records are written (`EXTENSION_DECLARATION`, for every specialized kind). The context tool reads it as what governs every record of the kind. A kind with a status names its field for its vocabulary (`standing`, or `{kind}_status`); a sealed kind stores none, and names the capability that signs it into force in `signed_by`, registered in `registry:capabilities`.
 5. **Where its records sit.** Each home holds `{slug}`, unless the kind is an event; a home may name a directory after a required slug or vocabulary field, `{field_name}`, and each record sits where that field says (`EXTENSION_DECLARATION`, `HOME_FIELD`). A kind name and a citation prefix are declared once across the kernel and everything in force (`EXTENSION_DECLARATION`).
 6. **Indexed.** A kind whose records a reader browses has an index registry listing every record, kept in step by lint (`REGISTRY_SYNC`); the context tool indexes every record of every kind from its declared link fields, status and `governed_by`, and the version index counts the Changes that cover it by UUID.
-7. **One field per relationship.** Each relationship the kind's records state with other records is a `reference` or `references` field of its own, named for what the relationship is (`serves_screens`, never `references` or `links`), with `reference_kinds` naming the kinds it may point to, so lint can refuse an entry of another kind and the context tool can follow it by name (`artifact-types/registry.md` § The Record Header, rule 11). The kind declares no section that lists related records, such as References, See also or Related (`EXTENSION_DECLARATION`; on a record, `RELATION_SECTION`).
+7. **One field per relationship.** A kind declares a `reference` or `references` field for each relationship its records state (`artifact-types/registry.md` § The Record Header, rule 11), named for the relationship as the holding record states it, a verb and the kind it points to (`serves_screens`, plural for `references`, singular for `reference`), never generically (`references`, `links`), and limited by `reference_kinds` where it may name only some kinds; review checks the name. The kind's declarer declares it, or, once a declaration's `field_extensions` is read, the repository or standard module that needs it (`backlog:field-extensions-and-declared-ancestors`). A kind declares no section that lists related records, such as References, See also or Related (`EXTENSION_DECLARATION`).
 
 ## Reading Declarations
 

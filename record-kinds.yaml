@@ -6,8 +6,7 @@
 # paths, mark, flag (`true` when present, left out otherwise), structure (a nested mapping or list; the field names
 # where its shape is defined, `defined_in`, and the check that enforces it, `checked_by`). A vocabulary
 # type names its registry under `vocabulary`; a reference field may limit the kinds it names under `reference_kinds`. Each
-# relationship a kind's records state is a reference field of its own, named for the relationship, never a section listing
-# related records (artifact-types/registry.md § The Record Header, rule 11). An event (shape `event`) is time-ordered and never cited by name: it has
+# relationship is a reference field of its own (artifact-types/registry.md § The Record Header, rule 11). An event (shape `event`) is time-ordered and never cited by name: it has
 # no slug and no title, its header starts with its UUID, and its home is named by when it happened
 # (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
 # `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
