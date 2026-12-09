@@ -12,11 +12,6 @@ from tests.conftest import check_ids, lint
 BACKING_DECISION = "decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice"
 
 
-def governing_checklists(root: Path) -> None:
-    config = root / ".engine-lint.yaml"
-    config.write_text(config.read_text(encoding="utf-8").replace("governed_dirs:\n", "governed_dirs:\n  - checklists\n", 1))
-
-
 def new_checklist(root: Path, *arguments: str) -> int:
     return record_main(["new", "--root", str(root), "checklist", "--slug", "design-intake", "--title", "Design Intake", *arguments])
 
@@ -39,6 +34,9 @@ class TestChecklistKind:
 
 
 class TestChecklistRecords:
+    def test_a_scaffolded_engine_governs_its_checklists(self, engine_repository: Path) -> None:
+        assert "  - checklists\n" in (engine_repository / ".engine-lint.yaml").read_text(encoding="utf-8")
+
     def test_a_checklist_is_created_from_its_template_at_its_home(self, engine_repository: Path) -> None:
         assert new_checklist(engine_repository) == 0
         text = (engine_repository / "checklists" / "design-intake.md").read_text(encoding="utf-8")
@@ -47,12 +45,10 @@ class TestChecklistRecords:
         assert "\n#" not in text.split("---")[1]
 
     def test_a_checklist_is_a_standard_so_one_naming_no_decision_is_reported(self, engine_repository: Path) -> None:
-        governing_checklists(engine_repository)
         assert new_checklist(engine_repository) == 0
         assert "STANDARD_BACKED" in checklist_findings(engine_repository)
 
     def test_a_checklist_citing_its_decision_lints_clean(self, engine_repository: Path) -> None:
-        governing_checklists(engine_repository)
         assert new_checklist(engine_repository) == 0
         path = engine_repository / "checklists" / "design-intake.md"
         text = path.read_text(encoding="utf-8")
@@ -60,7 +56,6 @@ class TestChecklistRecords:
         assert checklist_findings(engine_repository) == []
 
     def test_a_checklist_without_its_failure_outcome_is_reported(self, engine_repository: Path) -> None:
-        governing_checklists(engine_repository)
         assert new_checklist(engine_repository) == 0
         path = engine_repository / "checklists" / "design-intake.md"
         text = path.read_text(encoding="utf-8")
