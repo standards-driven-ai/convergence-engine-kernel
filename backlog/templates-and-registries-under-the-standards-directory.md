@@ -1,0 +1,35 @@
+---
+backlog_item_uuid: 7c9213ce-096e-4ea8-b5c3-e647b54e89c9
+backlog_item_slug: templates-and-registries-under-the-standards-directory
+title: "Move templates and registries under the standards directory, as ruled"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [debt]
+discovered_on: 2026-12-08
+discovered_by: "The transition audit, 2026-12-08"
+trigger: "Before a second engine is generated from the scaffold after launch, or when the kernel's standards directory is settled"
+concerns: [repository-structure]
+related_records:
+  - {record_kind: decision, record_uuid: 3cf30094-1be7-4c08-980a-4b55aee061fb, record_title: "Templates and registries are standards, and sit under the standards directory"}
+---
+
+# Move templates and registries under the standards directory, as ruled
+
+## What
+
+`decision:2026-12-05-templates-and-registries-sit-under-the-standards-directory` rules that, in an engine repository, templates and registries live inside the standards directory, and that the scaffold, `engine-record` and `engine-lint` move to the new paths. They are still at the top level: the scaffold generates `templates/` and `registries/` at the root, and the tools read them there.
+
+## Why It Matters
+
+A ratified Decision is not yet carried out, so every engine generated now takes the old layout and will need moving, and a reader of the Decision finds the repositories contradicting it. The move is cheapest while there are few engine repositories.
+
+## Context to Resume
+
+- The Decision's Consequences: the kernel's own layout follows when its standards directory is settled.
+- Paths to change: the `homes` of the `registry` kind in `record-kinds.yaml` (`registries/{slug}.md`), the scaffold's templates under `templates/engine-repository/`, `engine-record`'s template lookup, lint's reading of registries, and the context tool's index.
+- Each existing engine moves once, in its own change, after the kernel release that supports both or only the new paths.
+
+## Intended Shape
+
+The scaffold generates templates and registries under the standards directory; the tools find them there; a test generates an engine and lints it clean; existing engines move in their own changes.

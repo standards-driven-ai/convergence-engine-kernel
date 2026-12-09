@@ -9,7 +9,6 @@ concerns: [decision-records, change-control, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 related_records:
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
-  - {record_kind: backlog_item, record_uuid: 26495ef4-900a-484a-a52f-8437dc65f904, record_title: "Member and grant records, and the grant chain behind every mark"}
 ---
 
 # Ratification is one mark, backed by a member's grant of a capability
@@ -64,7 +63,7 @@ A grant limited to repository-scoped records is expressed with a statement's `sc
 
 **Roots.** One root per authority domain, grounded in control of the repository that holds it: for standards, the location named for the group's members and grants; for a workspace, that workspace, over its owner's own content. A member's authority over their own content never descends from a group grant. Nobody grants themselves a capability, except that a root holder may supersede their own root grant.
 
-**Capabilities.** `registry:capabilities` replaces `registry:ratifier-roles`. Each capability is a verb on an object; a grant's `applies_within` narrows where it holds.
+**Capabilities.** `registry:capabilities` replaces the earlier registry of ratifier roles. Each capability is a verb on an object; a grant's `applies_within` narrows where it holds.
 
 - Kernel: `ratify-decision`, `ratify-standard`, `ratify-result`, `grant-capability`, `raise-objection`, `relocate-members-and-grants`, `accept-assumption` (accept an Assumption) and `waive-check` (waive a lint or guardrail finding).
 - Engines register their own: the steward's request-prioritization capability `prioritize-requests`, with `mark-urgent` and `lift-stall`, held by default as the group's posture sets (below), and grantable to any member; `ratify-ruling`, registered by an engine that records an individual's rulings on their own content.
@@ -520,7 +519,7 @@ An action on a pathed resource, exactly as AWS writes it.
 ## Consequences
 
 - `engine-record ratify` replaces a mark on a record not yet merged to the default branch with a mark, and refuses one that is; `guideline:members-and-grants` § Ratifying a Record and `artifact-types/registry.md` § Decision state when a record is sealed.
-- The grant and member kinds, `registry:capabilities` and `registry:roles` are built in the kernel; `registry:ratifier-roles` goes.
+- The grant and member kinds, `registry:capabilities` and `registry:roles` are built in the kernel; the registry of ratifier roles goes.
 - Lint gains `MEMBER_STATUS`, `GRANT_STATEMENTS`, `GRANT_ROOT`, `GRANT_EXPIRY`, `GRANT_CHAIN`, `GRANT_MISSING`, `GRANT_UNRESOLVED` and `WORKSPACE_IDENTITY`; `engine-record` gains `new member`, `new grant` and `ratify`; the review battery's disclosure gate checks the grant behind a workspace's permission.
 - A package-scoped record cannot be signed under a grant until package scopes resolve to their UUIDs.
 - Official repositories' marks carry no grant and lint there reports nothing about grants; `engine-migrate` drops a `grant: null` left on a mark (`mark-without-null-grant`).
@@ -528,7 +527,7 @@ An action on a pathed resource, exactly as AWS writes it.
 - `quote` is refused on every mark (`RATIFICATION_MARK`).
 - Whether `permit-workspace-content` covers all of a workspace's content, or only what the model called cannot protect, is open.
 - Open, for a kernel backlog item on declaring members: how a host login is bound to a member; how several groups work; who may declare a member; how references to members and grants resolve across repositories.
-- `backlog:members-and-grants` builds the statement shape, deny-first evaluation and the failing-closed check.
+- The statement shape, deny-first evaluation and the failing-closed check are built (`guideline:members-and-grants`).
 - The design of the record kinds for changes, assumptions, objections and waivers already uses these rulings.
 - `src/convergence_engine_kernel/statements/` holds the statement, its signing and the gate; `engine-review gate` and `engine-record sign-statement` use them, and the member kind gains `signing_keys` (`MEMBER_KEYS`). Marks merged before a member records keys are not re-checked: the gate checks what each request changes. The gate is run by the tool that merges, from its own pinned copy; a check run from the request itself could be rewritten by it.
 

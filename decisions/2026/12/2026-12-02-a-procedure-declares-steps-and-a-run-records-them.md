@@ -13,7 +13,7 @@ ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify
 
 ## Challenge Statement
 
-A stop guard is needed soon (`backlog:stop-guard-as-a-kernel-tool`): a hook that keeps a session from ending while it still owes work, and names that work. Its first condition is a started procedure with steps left. A release runbook already shows the shape: its steps carry a state (`pending`, `live`, `failed`, `not-attempted`), a skip reason from a closed list, and an `after:` order, and a Stop hook blocks on any started release, whichever session started it. Other engines will need the same guarantee for work that is not a release, and running a sequence of steps (in order, in parallel, on a schedule) is a capability many engines need. Without a kernel notion of a procedure, a guard would either know only releases or invent procedures inside itself, and each engine that runs steps would define its own.
+A stop guard is needed soon (`decision:2026-12-02-a-stop-guard-blocks-a-session-that-still-owes-work`): a hook that keeps a session from ending while it still owes work, and names that work. Its first condition is a started procedure with steps left. A release runbook already shows the shape: its steps carry a state (`pending`, `live`, `failed`, `not-attempted`), a skip reason from a closed list, and an `after:` order, and a Stop hook blocks on any started release, whichever session started it. Other engines will need the same guarantee for work that is not a release, and running a sequence of steps (in order, in parallel, on a schedule) is a capability many engines need. Without a kernel notion of a procedure, a guard would either know only releases or invent procedures inside itself, and each engine that runs steps would define its own.
 
 ## Decision
 
@@ -187,7 +187,7 @@ The kernel's guard checks releases only, as an engine's release guard does.
 
 ## Consequences
 
-- `backlog:stop-guard-as-a-kernel-tool` builds its first condition on `open --session-id`'s query: the runs a session started that still owe a step, a branch, items or a repetition, the open steps of items it appended to other runs, and every run file that cannot be read; each obligation names the step's path and the command that closes it.
+- The stop guard (`decision:2026-12-02-a-stop-guard-blocks-a-session-that-still-owes-work`) builds its first condition on `open --session-id`'s query: the runs a session started that still owe a step, a branch, items or a repetition, the open steps of items it appended to other runs, and every run file that cannot be read; each obligation names the step's path and the command that closes it.
 - An engine with a release runbook moves it onto a procedure and its runs when it adopts the kernel's guard; its release step forms stay its own.
 - The kernel declares no procedure of its own yet. When one is shared by every engine, it goes in the kernel's `procedures/` and the wheel carries it.
 

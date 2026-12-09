@@ -225,7 +225,7 @@ A citation is dated only where nothing else says which state of its source was r
 | Field | Holds |
 | --- | --- |
 | `engine_uuid` | Version 4, minted at generation; never changes. A fork mints a new one |
-| `engine_slug` | The handle, cited as `engine:{slug}`; the repository is `{slug}_convergence-engine` |
+| `engine_slug` | The handle, cited as `engine:{slug}`; the repository is `{slug}-convergence-engine` |
 | `engine_name` | The readable name |
 | `engine_purpose` | The discipline in one sentence |
 | `engine_version` | `MAJOR.MINOR.PATCH`, quoted |

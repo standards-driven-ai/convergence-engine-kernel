@@ -18,7 +18,7 @@ The ruling behind this section and the next two: `decision:2026-11-25-a-change-g
 | --- | --- | --- |
 | `convergence-engine-kernel` | The record kinds and the record header, the shared definitions (`registries/`: the terms every engine shares and the vocabularies every engine reads), the `engine-` tools and the scaffold that creates engine repositories | One discipline's content; personal data |
 | `convergence-engine-standards` (**planned**: the maintainer plans it as an open-source repository; not yet created as of 2026-11-25) | The official standards shared between engines | One engine's own standards; personal data |
-| `{engine-slug}_convergence-engine` (an engine's own repository) | That engine's own standards, Decisions, registries and backlog, and its own tools, named with its slug | Anything every engine needs unchanged; another discipline's content; personal data |
+| `{engine-slug}-convergence-engine` (an engine's own repository) | That engine's own standards, Decisions, registries and backlog, and its own tools, named with its slug | Anything every engine needs unchanged; another discipline's content; personal data |
 | A steward engine, if one is used | Routing: which engine a request goes to, and which repository a change request goes to | Any engine's standards; personal data |
 | A workspace (a person's or a group's own repository) | That person's or group's own content, personal data included | Standards or tools meant for others |
 

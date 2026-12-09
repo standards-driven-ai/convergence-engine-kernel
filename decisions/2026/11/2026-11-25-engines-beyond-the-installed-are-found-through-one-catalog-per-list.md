@@ -15,7 +15,7 @@ related_records:
 
 ## Challenge Statement
 
-A session in one engine needs to learn that a tool or standard it is about to build already exists in another engine, so that it can be extracted and shared rather than built twice (`backlog:cross-engine-discovery`). `engine-context-retrieval` indexes and searches, in SQLite, only the engines installed on the machine, so finding engines that are not installed is new behaviour. Groups may pass their stewards lists of engines and standards, official and unofficial, and a list may name many engines: a thousand repositories is a plausible size.
+A session in one engine needs to learn that a tool or standard it is about to build already exists in another engine, so that it can be extracted and shared rather than built twice. `engine-context-retrieval` indexes and searches, in SQLite, only the engines installed on the machine, so finding engines that are not installed is new behaviour. Groups may pass their stewards lists of engines and standards, official and unofficial, and a list may name many engines: a thousand repositories is a plausible size.
 
 This Decision rules one generated catalog per list, a steward's cache in SQLite and a direct query of one engine as the fallback, to be used while engines are built in parallel. Building them needs answers the ruling leaves open: what a catalog entry holds beyond the identity, where an engine says what tools and standards it provides, where the cache lives before any steward exists, and when an entry "looks stale" enough to read the engine directly. The backlog item proposed a new `provides` list in `engine.yaml` for the second question, which every engine would have to keep in step with its own files.
 
@@ -149,8 +149,7 @@ Every part follows one principle: the catalog is a copy, and the engine stays th
 
 ## Consequences
 
-- The catalog generator, the steward's cache and the fallback query are built under `backlog:cross-engine-discovery`, now rather than later, so that they serve while the engines are built in parallel.
-- `backlog:cross-engine-discovery` is resolved: the generator, the cache and the fallback exist, and the guideline tells a session to search before building.
+- The catalog generator, the steward's cache and the fallback query are built now rather than later, so that they serve while the engines are built in parallel; `guideline:finding-what-other-engines-provide` tells a session to search before building.
 - Engines become findable as soon as a list's publisher generates a catalog; engines whose `engine.yaml` predates the kernel's identity fields are reported unreadable until migrated.
 
 ## Authors and Contributors

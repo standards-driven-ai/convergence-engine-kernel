@@ -79,7 +79,7 @@ The check closes the one gap the bare slug opened, at the cost of a skip list bu
 
 - `engine-lint` gains `BARE_SLUG`; the kernel's prose has none.
 - New engines carry `BARE_SLUG: warning` in `.engine-lint.yaml`.
-- Reading an engine's own vocabularies, under `backlog:engine-kinds-and-package-procedures`, removes most of the remaining false flags.
+- Reading an engine's own vocabularies (`guideline:engine-extensions`) removes most of the remaining false flags.
 
 ## Authors and Contributors
 

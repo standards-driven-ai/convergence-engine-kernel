@@ -80,7 +80,7 @@ A guardrail's cost is only meaningful beside what the work cost without it, and 
 
 ## Consequences
 
-- `backlog:check-token-costs-across-runs` is resolved; figures appear as measured runs with phases are logged.
+- Figures appear as measured runs with phases are logged.
 - The review battery skill asks for phases when a run is measured.
 - Engines that log runs with `--phases` join the per-domain report as soon as their repositories are passed to `cost-trends`.
 

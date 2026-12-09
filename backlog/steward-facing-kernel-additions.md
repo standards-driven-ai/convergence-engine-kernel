@@ -30,8 +30,8 @@ Each is needed before the steward serves more than one member through more than 
 
 ## Context to Resume
 
-- Assurance levels wait for member, grant and capability records (`backlog:members-and-grants`).
-- The context tool is being built; cross-engine reading joins `backlog:cross-engine-discovery`.
+- Member, grant and capability records, which assurance levels need, exist (`guideline:members-and-grants`).
+- The context tool is being built; cross-engine reading uses the engine catalog (`guideline:finding-what-other-engines-provide`).
 - The member-facing standard is a guideline once the standards repository's layout settles.
 
 ## Intended Shape
