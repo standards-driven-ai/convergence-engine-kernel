@@ -30,10 +30,20 @@ from convergence_engine_kernel.modules.engine_slots import (
     parse_default_bundle,
     parse_standards_slots,
 )
+from convergence_engine_kernel.modules.facets import (
+    FacetInForce,
+    SelectedFacet,
+    applied_markdown,
+    core_citation_problems,
+    facets_in_force,
+    handling_choices,
+    unapplied_statements,
+)
 from convergence_engine_kernel.modules.git_source import GitSource
 from convergence_engine_kernel.modules.loading import (
     load_selected_modules,
     module_standings,
+    read_facet_definitions,
     read_lock,
     read_selection,
     read_slot_vocabulary,
@@ -111,6 +121,7 @@ class ScopePlan:
     bundles: tuple[ResolvedBundle, ...]  # every bundle in force there: the root's, then the project's
     vocabulary: SlotVocabulary
     notices: tuple[str, ...] = ()  # reported when the lock is written, never stopping it
+    facets: tuple[FacetInForce, ...] = ()  # every facet in force there, with what put it there
 
     @property
     def filled_slots(self) -> frozenset[str]:
@@ -195,21 +206,65 @@ def _declaration_of(module: ResolvedModule) -> Any:
         return None
 
 
+@dataclass(frozen=True)
+class FacetSelections:
+    """The facets listed where a lock is written: the root's selection and bundles, then a project's own."""
+
+    root_selected: tuple[SelectedFacet, ...] = ()
+    root_bundled: tuple[tuple[str, str, tuple[SelectedFacet, ...]], ...] = ()
+    project_selected: tuple[SelectedFacet, ...] = ()
+    project_bundled: tuple[tuple[str, str, tuple[SelectedFacet, ...]], ...] = ()
+
+
+def _bundled_facets(bundles: Iterable[ResolvedBundle]) -> tuple[tuple[str, str, tuple[SelectedFacet, ...]], ...]:
+    return tuple(
+        (bundle.locked.bundle_uuid, bundle.locked.bundle_slug, bundle.manifest.contents.facets)
+        for bundle in bundles
+        if bundle.manifest.contents.facets
+    )
+
+
 def _check_in_force(
-    project: Scope, modules: Iterable[ResolvedModule], vocabulary: SlotVocabulary, engines: list[WorkingEngine]
-) -> tuple[str, ...]:
-    """Every rule the closed lock keeps there, stopping on the first broken; the notices it gives otherwise."""
+    root: Path,
+    project: Scope,
+    modules: Iterable[ResolvedModule],
+    vocabulary: SlotVocabulary,
+    engines: list[WorkingEngine],
+    listed: FacetSelections,
+) -> tuple[tuple[str, ...], tuple[FacetInForce, ...]]:
+    """Every rule the closed lock keeps there, stopping on the first broken; the notices it gives otherwise, and the
+    facets in force there. Citations are checked over the text that applies with those facets."""
     modules = list(modules)
     manifests = [module.manifest for module in modules]
-    closed = closed_lock_check(
-        [InForce(module.manifest, module.locked.rev, markdown_texts(module.files), _declaration_of(module)) for module in modules],
-        (engine.engine_slug for engine in engines),
-    )
-    problems = requirement_problems(manifests) + slot_problems(manifests, vocabulary, required_slots(engines)) + list(closed.problems)
     where = f"in the project {project}" if project else "at the root"
+    definitions = read_facet_definitions(root, ((module.manifest.module_uuid, _module_reader(module)) for module in modules))
+    facets = facets_in_force(
+        manifests, definitions, listed.root_selected, listed.root_bundled, listed.project_selected, listed.project_bundled
+    )
+    choices = handling_choices(facets.facets)
+    in_force = []
+    texts_of = [(module.manifest, markdown_texts(module.files)) for module in modules]
+    for module, (_, texts) in zip(modules, texts_of, strict=True):
+        in_force.append(
+            InForce(
+                module.manifest,
+                module.locked.rev,
+                applied_markdown(module.manifest, texts, choices),
+                _declaration_of(module),
+                unapplied_statements(module.manifest, texts, choices),
+            )
+        )
+    closed = closed_lock_check(in_force, (engine.engine_slug for engine in engines))
+    problems = (
+        requirement_problems(manifests)
+        + slot_problems(manifests, vocabulary, required_slots(engines))
+        + list(facets.problems)
+        + core_citation_problems(texts_of)
+        + list(closed.problems)
+    )
     if problems:
         raise ModuleResolutionFailed(f"{where}: " + "; ".join(problems))
-    return tuple(f"{where}: {notice}" for notice in closed.notices)
+    return tuple(f"{where}: {notice}" for notice in (*closed.notices, *facets.notices)), facets.facets
 
 
 def _close(
@@ -337,6 +392,7 @@ def _plan(
     root_in_force: tuple[ResolvedModule, ...] = ()
     root_bundles: tuple[ResolvedBundle, ...] = ()
     root_engines: list[WorkingEngine] = []
+    root_listed = FacetSelections()
     for scope in scopes:
         selection = selections[scope]
         if selection is None:
@@ -355,12 +411,16 @@ def _plan(
         modules = _close(root, with_sources, modules, previous_locks[scope], update, left_out, open_source, sources)
         vocabulary = _vocabulary(root, modules)
         engines = [*root_engines, *selection.engines] if scope is not None else list(selection.engines)
-        notices = _check_in_force(scope, modules, vocabulary, engines) if check else ()
         if scope is None:
-            root_in_force, root_bundles, root_engines = modules, bundles, list(selection.engines)
+            listed = FacetSelections(root_selected=selection.facets, root_bundled=_bundled_facets(bundles))
+        else:
+            listed = replace(root_listed, project_selected=selection.facets, project_bundled=_bundled_facets(bundles))
+        notices, facets = _check_in_force(root, scope, modules, vocabulary, engines, listed) if check else ((), ())
+        if scope is None:
+            root_in_force, root_bundles, root_engines, root_listed = modules, bundles, list(selection.engines), listed
         text = render_selection(selection) if scope in pending else selection_text(root, scope) or ""
         in_force_bundles = bundles if scope is None else (*root_bundles, *bundles)
-        plans.append(ScopePlan(scope, text, modules, in_force_bundles, vocabulary, notices))
+        plans.append(ScopePlan(scope, text, modules, in_force_bundles, vocabulary, notices, facets))
     return plans
 
 
@@ -381,6 +441,7 @@ def _commit(root: Path, plans: list[ScopePlan], written: Iterable[Scope]) -> dic
             selection_sha256=digest,
             modules=tuple(module.locked for module in plan.in_force),
             bundles=tuple(bundle.locked for bundle in plan.bundles),
+            facets=plan.facets,
         )
         lock_path(root, plan.project).write_text(render_lock(lock), encoding="utf-8")
         locks[plan.project] = lock
@@ -693,6 +754,17 @@ def list_modules(root: Path, project: str | None = None) -> list[ModuleListing]:
             manifest = checked_manifest(raw, entry.module_slug, standings)
         listings.append(ModuleListing(locked=entry, synced=synced, manifest=manifest))
     return listings
+
+
+def list_facets(root: Path, project: str | None = None) -> tuple[tuple[FacetInForce, ...], dict[str, str]]:
+    """The facets in force at the root or in `project`, as its lock records them, with what put each there; and the slug
+    of each bundle and standard module the lock names, by uuid, to show them by."""
+    lock = read_lock(root, _project_scope(root, project))
+    if lock is None:
+        return (), {}
+    slugs = {entry.module_uuid: entry.module_slug for entry in lock.modules}
+    slugs |= {bundle.bundle_uuid: bundle.bundle_slug for bundle in lock.bundles}
+    return lock.facets, slugs
 
 
 def governing_lock(root: Path, path: Path) -> Path:

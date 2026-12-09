@@ -117,10 +117,13 @@ def render_show(reader: Reader, document: store.Document) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_read(root: Path, reader: Reader, document: store.Document, section: str | None, whole_limit: int) -> tuple[str, bool]:
+def render_read(
+    root: Path, reader: Reader, document: store.Document, section: str | None, whole_limit: int, session_text: str | None = None
+) -> tuple[str, bool]:
     """The text, or one section; a file over the limit gives its outline, unless its kind is read whole (a Decision).
-    Returns (text, whether it was found)."""
-    text = (root / document.path).read_text(encoding="utf-8")
+    `session_text` is the record with its conditional parts in force appended, when any applies: read in place of the
+    file, so a part's statements bind beside the core's. Returns (text, whether it was found)."""
+    text = session_text if session_text is not None else (root / document.path).read_text(encoding="utf-8")
     identity = document.record_id or document.kind or "-"
     head = f"{document.path} | {document.title} | {identity} | {reader.standing(document) or '-'} | {len(text)} characters\n"
     sections = store.sections_of(reader.conn, document.file_id)
@@ -138,4 +141,6 @@ def render_read(root: Path, reader: Reader, document: store.Document, section: s
     if len(text) <= whole_limit or not sections or (kind is not None and kind.read_whole):
         return head + text, True
     outline = [f"{'  ' * (s.level - 1)}{s.heading} (lines {s.start_line} to {s.end_line - 1})" for s in sections]
+    if session_text is not None:
+        outline.append("Conditional parts in force follow the last section; read the last one to see them.")
     return head + f"Over {whole_limit:,} characters: the outline. Ask for a section with --section.\n" + "\n".join(outline) + "\n", True

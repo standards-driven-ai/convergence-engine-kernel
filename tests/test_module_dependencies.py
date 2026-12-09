@@ -202,7 +202,7 @@ class TestHeldModules:
             ("MODULE_DEPTH", "standard-modules/a/module.yaml", "depth 1, bringing in 1 standard module(s)")
         ]
 
-    def test_a_part_cites_only_its_own_module_or_one_it_requires_directly(self) -> None:
+    def test_a_module_cites_only_itself_or_one_it_requires_directly(self) -> None:
         held = {"standard-modules/a": a_module("a", "b"), "standard-modules/b": a_module("b", "c"), "standard-modules/c": a_module("c")}
         markdown = {
             "standard-modules/a": {"s.md": "- `a#one` Uses `b#two` and `c#three`.\n"},
@@ -210,7 +210,8 @@ class TestHeldModules:
             "standard-modules/c": {"s.md": "- `c#three` Three.\n"},
         }
         assert [finding.message for finding in check_held_statements(held, markdown)] == [
-            "cites c#three; a part cites only its own standard module or one it requires directly"
+            "cites c#three; a standard module cites only itself or one it requires directly, and a conditional part also "
+            "the modules its facet's entry names in cites_modules"
         ]
 
     def test_a_held_citation_resolves_and_is_not_retired(self) -> None:
