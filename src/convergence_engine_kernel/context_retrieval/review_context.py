@@ -53,7 +53,8 @@ def _governing(reader: relations.Reader, changed: Iterable[ChangedPath]) -> list
                 why, files = governed_by.setdefault((member.path, member.section), (f"{member.tier}: {reason}", []))
                 files.append(change.path)
     lines = []
-    for (path, section), (why, files) in sorted(governed_by.items()):
+    # A governing path may be named whole for one changed file and at a section for another: whole sorts first.
+    for (path, section), (why, files) in sorted(governed_by.items(), key=lambda item: (item[0][0], item[0][1] or "")):
         where = _short(path) + (f" § {section}" if section else "")
         listed = ", ".join(_short(f) for f in files) if len(files) <= 3 else f"{len(files)} changed files"
         lines.append(f"- {where} governs {listed} ({why})")
