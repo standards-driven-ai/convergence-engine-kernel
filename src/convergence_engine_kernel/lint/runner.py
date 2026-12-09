@@ -340,11 +340,11 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Re
     return findings
 
 
-def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, owned: frozenset[str]) -> list[Finding]:
+def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, owned_paths: frozenset[str]) -> list[Finding]:
     """Content is recorded in a registered record kind, from its template (CONTENT_OUTSIDE_KINDS). Every Markdown file
     outside the governed directories (where UNRECOGNIZED_RECORD applies) is a record at its kind's home, a navigation
     `README.md`, a template (`*.template.md`), part of a standard module, Claude Code's own, under a directory whose name starts
-    with a dot, listed in `content_exempt_paths`, or a file a record owns (`owned`); anything else is free-form content."""
+    with a dot, listed in `content_exempt_paths`, or a file a record owns (`owned_paths`); anything else is free-form content."""
     roots = module_roots(files.paths)
     findings = []
     for relative in sorted(path for path in files.paths if path.endswith(".md")):
@@ -358,7 +358,7 @@ def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: Reco
             or module_root_of(relative, roots) is not None
             or path.parts[0] == CONDITIONAL_PARTS_DIRECTORY
             or relative in config.content_exempt_paths
-            or relative in owned
+            or relative in owned_paths
             or _in_dirs(relative, config.content_exempt_paths)
             or kinds.locate(path) is not None
         ):
@@ -1122,15 +1122,16 @@ def lint_scope(
 
     findings, local = _check_records(files, texts, config, kinds, vocabularies, changed)
     # Only a workspace reads the files a record lists in owned_files as the record's; elsewhere they are content as before.
-    owned = owned_file_paths(local) if config.is_workspace else frozenset()
-    findings = [finding for finding in findings if not (finding.check_id == "UNRECOGNIZED_RECORD" and finding.path in owned)]
-    findings.extend(check_owned_files_in_folder(local))
+    owned_paths = owned_file_paths(local) if config.is_workspace else frozenset()
+    findings = [finding for finding in findings if not (finding.check_id == "UNRECOGNIZED_RECORD" and finding.path in owned_paths)]
+    if config.is_workspace:
+        findings.extend(check_owned_files_in_folder(local))
     findings.extend(declaration_findings)
     installed = [*_installed_records(root, modules, vocabularies), *known_records]
     by_uuid = records_by_uuid(local, installed)
     deleted = deleted_files(root)
     findings.extend(_check_kind_repository(files, config, kinds))
-    findings.extend(_check_content_kinds(files, config, kinds, owned))
+    findings.extend(_check_content_kinds(files, config, kinds, owned_paths))
     findings.extend(_check_declaration(files, modules, frozenset(config.severities)))
     findings.extend(_check_modules_held(files, config))
     findings.extend(_check_own_conditional_parts(files, modules))

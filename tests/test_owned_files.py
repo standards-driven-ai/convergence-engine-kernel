@@ -130,6 +130,15 @@ class TestInAnOfficialRepository:
         write_design(repository, [f"{FOLDER}/test-specifications/unit-loans.md"])
         assert content_findings(repository) == [("UNRECOGNIZED_RECORD", f"{FOLDER}/test-specifications/unit-loans.md")]
 
+    def test_a_listed_file_outside_the_folder_is_reported_only_as_content(self, repository: Path) -> None:
+        write(repository, "docs/loans.md")
+        write_design(repository, ["docs/loans.md"])
+        assert content_findings(repository) == [("CONTENT_OUTSIDE_KINDS", "docs/loans.md")]
+
+    def test_a_listed_file_that_does_not_exist_is_still_a_finding(self, repository: Path) -> None:
+        write_design(repository, [f"{FOLDER}/missing.md"])
+        assert content_findings(repository) == [("REF_RESOLVES", RECORD)]
+
 
 def summary(path: str, owned: list[str], field_name: str = "owned_files") -> RecordSummary:
     return RecordSummary(
