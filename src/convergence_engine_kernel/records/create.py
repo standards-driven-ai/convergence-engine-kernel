@@ -4,12 +4,19 @@ import datetime
 import re
 from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
+from string import Template
 
 from convergence_engine_kernel.declarations import home_field_names
 from convergence_engine_kernel.errors import InvalidArgument, RecordExists
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, minted_on, uuid_version
-from convergence_engine_kernel.kernel_data import kernel_data_root, read_role_capabilities, read_template, read_vocabulary
+from convergence_engine_kernel.kernel_data import (
+    ENGINE_REPOSITORY_TEMPLATES,
+    kernel_data_root,
+    read_role_capabilities,
+    read_template,
+    read_vocabulary,
+)
 from convergence_engine_kernel.lint.exception_checks import content_sha256, finding_fingerprint
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKind, folder_record_kind, home_path, kernel_kinds
 from convergence_engine_kernel.records.render import (
@@ -27,6 +34,7 @@ from convergence_engine_kernel.records.render import (
 )
 
 UuidMinter = Callable[[], str]
+GUARDRAIL_REGISTRY = "guardrails/registry.md"
 
 
 def _minted_uuid(kind: RecordKind, mint: UuidMinter | None) -> str:
@@ -229,7 +237,18 @@ def create_guardrail(root: Path, slug_words: str, title: str, review_pass: str, 
             },
         )
     )
-    return _write_record(root, kind, slug, title, text, "guardrails/registry.md")
+    _ensure_guardrail_registry(root, mint)
+    return _write_record(root, kind, slug, title, text, GUARDRAIL_REGISTRY)
+
+
+def _ensure_guardrail_registry(root: Path, mint: UuidMinter | None) -> None:
+    """Write the engine's guardrail index registry, as the scaffold does, when it is missing, so the new guardrail is listed."""
+    path = root / GUARDRAIL_REGISTRY
+    if path.is_file():
+        return
+    template = (kernel_data_root() / ENGINE_REPOSITORY_TEMPLATES / f"{GUARDRAIL_REGISTRY}.tmpl").read_text(encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(Template(template).substitute(registry_uuid=_minted_uuid(kernel_kinds()["registry"], mint)), encoding="utf-8")
 
 
 def create_guideline(root: Path, slug_words: str, title: str, mint: UuidMinter | None = None) -> Path:

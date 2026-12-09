@@ -56,6 +56,7 @@ EXPECTED_FILES = sorted(
         "backlog/README.md",
         "guardrails/bookkeeping_guardrails/__init__.py",
         "guardrails/bookkeeping_guardrails/hybrid.py",
+        "guardrails/registry.md",
         "decisions/registry.md",
         "engine.yaml",
         "guidelines/registry.md",
@@ -181,6 +182,14 @@ class TestGeneratedRepository:
             if path.is_file():
                 assert "${" not in path.read_text(), path
                 assert not path.name.endswith(".tmpl") and not path.name.startswith("dot-")
+
+    def test_guardrails_are_governed_and_indexed_like_every_record_home(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        config = yaml.safe_load((tmp_path / ".engine-lint.yaml").read_text(encoding="utf-8"))
+        assert "guardrails" in config["governed_dirs"]
+        assert config["index_registries"]["guardrails/registry.md"] == "guardrail"
+        index = (tmp_path / "guardrails" / "registry.md").read_text(encoding="utf-8")
+        assert "registry_slug: guardrails\n" in index and index.rstrip().endswith("| --- | --- |")
 
     def test_the_review_battery_is_configured_and_its_reviewer_files_current(self, tmp_path: Path) -> None:
         create(tmp_path)
