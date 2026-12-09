@@ -8,7 +8,7 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
 discovered_by: "Planning, 2026-12-08"
-trigger: "Before a second member joins a group, or once the measurement and citation conflicts below are ruled"
+trigger: "Before a second member joins a group"
 concerns: [repository-structure, session-conduct]
 related_records:
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
@@ -27,14 +27,15 @@ Until it is built, one member can change for everyone how records are written (f
 
 ## Context to Resume
 
-- Not built in the launch round because two settings conflict with ratified rulings and need the maintainer's call first:
-  - The `advanced.measurement.*` switches are per member by `decision:2026-11-26-measurement-is-an-advanced-opt-in` ("switched per member"), yet a measure records information, which the rule makes a group setting.
-  - `other.decision_citation` is a member's own choice by the configuration Decision, yet it decides how records cite people, which affects every reader.
-- Proposed classes: `set_at_initialization.ratification` personal; `set_at_initialization.posture`, `other.decision_citation`, `advanced.grade_fallback_order` and `advanced.measurement.battery_costs` group; the other measurement switches as ruled above.
+- **Ruled 2026-12-08** (the conflicts that held this back in the launch round):
+  - **Measurement switches are group settings.** The `advanced.measurement.*` switches record information, so a member cannot set them. This departs from `decision:2026-11-26-measurement-is-an-advanced-opt-in` ("switched per member"), which is merged, so building it needs a Decision that revises it.
+  - **How a member is cited in Decisions is a group setting, and the group may delegate it to members.** `other.decision_citation` is the group's value unless the group says members may choose; then a member's own value applies. This changes `decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`, also merged, so it needs a revising Decision too. Its cascade by directory (`decision:2026-12-07-configuration-cascades-by-directory`) stays.
+  - **Personalization settings are group defaults a member's own value overrides.** Settings about how agents engage with one member (presentation format, how the member ratifies) take the group's value unless the member sets one.
+- Classes, by these rulings: `set_at_initialization.ratification` personal; `set_at_initialization.posture`, `advanced.grade_fallback_order` and every `advanced.measurement.*` switch group; `other.decision_citation` group, delegable.
 - Engines describe their options in their own registries in the same table, so a new column must be read as optional there, defaulting to group (fail closed).
 
 ## Intended Shape
 
-- A `Class` column (`group` or `personal`) in every `group-configuration.yaml` table of `registry:configuration-keys`, read by `group_configuration/options.py`.
-- `engine-config` and lint refuse a member's value for a group setting (`GROUP_CONFIGURATION`), and resolve a member's value only for a personal one; the guideline's resolution order and the configuration Decision say so, edited in place while unmerged.
-- Tests for both classes, at the root, per member and in a subdirectory.
+- A `Class` column (`group`, `personal`, or `group, delegable`) in every `group-configuration.yaml` table of `registry:configuration-keys`, read by `group_configuration/options.py`, and a group setting that says whether a delegable key is delegated.
+- `engine-config` and lint refuse a member's value for a group setting (`GROUP_CONFIGURATION`), and resolve a member's value only for a personal one or a delegated one; the guideline's resolution order says so, and the revising Decisions above record the rulings.
+- Tests for each class, delegated and not, at the root, per member and in a subdirectory.

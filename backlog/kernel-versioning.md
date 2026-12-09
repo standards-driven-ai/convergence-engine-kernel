@@ -32,4 +32,4 @@ Today each engine pins the kernel at one commit (`registry:terms`, `kernel`), wh
 
 ## Intended Shape
 
-Each kernel release carries a semantic version and release notes that name breaking changes. The scaffold pins a release, and `engine-lint` or the pin-update tool reports when a pinned release is behind.
+Each kernel release carries a semantic version, as a git tag (`v{MAJOR}.{MINOR}.{PATCH}`) made when the kernel is open-sourced and on every release after, and release notes that name breaking changes. The scaffold pins a release, and `engine-lint` or the pin-update tool reports when a pinned release is behind.
