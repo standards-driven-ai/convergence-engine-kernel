@@ -15,5 +15,5 @@ How many standard modules in force may fill one slot, at a repository's root or 
 | Value | Meaning |
 | --- | --- |
 | `one` | One standard module fills the slot |
-| `one-per-variant` | At most one general standard module (no value of its domains' sub-classifications, such as a stack), and at most one for each value; a standard module with several values counts for each |
+| `one-per-variant` | At most one general standard module (no value of its domains' sub-classifications, such as an ecosystem), and at most one for each value; a standard module with several values counts for each |
 | `many` | Any number of standard modules fill the slot together |

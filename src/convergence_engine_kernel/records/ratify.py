@@ -8,7 +8,7 @@ sealed and a new mark is refused.
 
 import datetime
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -151,8 +151,11 @@ def _local_records(root: Path, kinds: RecordKinds, vocabularies: GrantVocabulari
     return grant_records(*read_members_and_grants(texts, kinds, vocabularies))
 
 
-def _locate_record(root: Path, record_path: PurePosixPath, kinds: RecordKinds) -> LocatedRecord | None:
-    """The record at a path, read relative to the standard module it sits in, when it sits in one under `standard-modules/`."""
+def _locate_record(root: Path, record_path: PurePosixPath, kinds: RecordKinds, project: str | None) -> LocatedRecord | None:
+    """The record at a path: read relative to its project when it sits in one, else relative to the standard module it sits in,
+    when it sits in one under `standard-modules/`."""
+    if project is not None:
+        return kinds.locate(record_path.relative_to(project))
     if record_path.parts[:1] == (STANDARD_MODULES_DIRECTORY,):
         module_root = next((parent for parent in record_path.parents if (root / parent / MANIFEST_FILE).is_file()), None)
         if module_root is not None and module_root != PurePosixPath("."):
@@ -168,10 +171,15 @@ def ratify_record(
     kinds: RecordKinds,
     vocabularies: Vocabularies,
     read_workspace: Callable[[str], WorkspaceRecords],
+    module_slug_by_signed_kind: Mapping[str, str],
+    project: str | None,
 ) -> RatifyResult:
-    """Check the grant and write the mark; InvalidArgument, naming every problem, when the mark cannot be written."""
+    """Check the grant and write the mark; InvalidArgument, naming every problem, when the mark cannot be written. `kinds` and
+    `vocabularies` are those in force where the record sits, the selected standard modules' included: in `project` when it sits
+    in one, else at `root`. `module_slug_by_signed_kind` maps each signed kind a selected standard module declares to that
+    module's slug, which the mark records in its coverage so a grant may name the module's capability qualified by it."""
     path = root / record_path
-    located = _locate_record(root, PurePosixPath(record_path), kinds)
+    located = _locate_record(root, PurePosixPath(record_path), kinds, project)
     if located is None or not path.is_file():
         raise InvalidArgument(f"{record_path} is not a record in this repository")
     kind = located.kind
@@ -187,7 +195,7 @@ def ratify_record(
         text = without_mark(text)
     grant_vocabularies = GrantVocabularies.of(vocabularies)
     if kind.signed_by not in grant_vocabularies.capabilities:
-        raise InvalidArgument(f"`{kind.signed_by}` is not in registry:capabilities")
+        raise InvalidArgument(f"`{kind.signed_by}` is not in registry:capabilities, nor signs a kind of a standard module selected here")
     is_root = kind.name == GRANT_KIND and fields.get("basis") == BOOTSTRAP_BASIS
 
     warnings: list[str] = []
@@ -226,7 +234,9 @@ def ratify_record(
             coverage = UNNARROWED_COVERAGE
             problems = _signing_a_grant_problems(record_path, fields, replace(mark, covered_as=coverage), records, grant_vocabularies)
         else:
-            computed = record_coverage(kind.name, fields, _engine_uuid(root, config), kind.signed_by)
+            computed = record_coverage(
+                kind.name, fields, _engine_uuid(root, config), kind.signed_by, module_slug_by_signed_kind.get(kind.name)
+            )
             if isinstance(computed, str):
                 raise InvalidArgument(f"the grant cannot be checked: {computed}")
             coverage = computed

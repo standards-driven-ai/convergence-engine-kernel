@@ -83,3 +83,18 @@ class TestCommand:
         assert (tmp_path / "project" / "selected-modules.yaml").read_text() == fixture("selection-without-selection-version", "after")
         assert (tmp_path / ".venv" / "module.yaml").read_text() == "manifest_version: 1\n"
         assert cli.main([str(tmp_path), "--check"]) == 0
+
+
+class TestClassificationByEcosystem:
+    STEP = STEP_BY_SLUG["module-manifest-classification-by-ecosystem"]
+
+    def test_a_block_classification_is_renamed(self) -> None:
+        before = "module_slug: m\nclassifications:\n  domain: [technology]\n  stack: [python, rust]\nrequires: []\n"
+        after = "module_slug: m\nclassifications:\n  domain: [technology]\n  ecosystem: [python, rust]\nrequires: []\n"
+        assert self.STEP.migrate(before) == after
+        assert not self.STEP.in_old_shape(after)
+
+    def test_a_stack_key_outside_classifications_is_left_alone(self) -> None:
+        text = "module_slug: m\nprovides:\n  stack: [python]\nclassifications: {domain: [technology]}\n"
+        assert not self.STEP.in_old_shape(text)
+        assert self.STEP.migrate(text) == text

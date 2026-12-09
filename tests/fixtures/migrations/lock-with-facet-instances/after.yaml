@@ -1,0 +1,15 @@
+selection_sha256: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+bundles: []
+facet_instances: []
+modules:
+- module_slug: python-mechanics
+  module_uuid: 9cc429e9-882f-4792-b73c-06b4232fbf3f
+  source_slug: standards
+  url: https://example.com/standards.git
+  rev: python-mechanics-0.1.0
+  commit: 0123456789abcdef0123456789abcdef01234567
+  path: standard-modules/technology/python/python-mechanics
+  tree: 0123456789abcdef0123456789abcdef01234567
+  content_sha256: 4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945
+  from_bundle: null
+  required_by: null

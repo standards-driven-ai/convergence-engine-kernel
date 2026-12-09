@@ -5,11 +5,13 @@ import sys
 from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
+from convergence_engine_kernel.modules.facets import FacetInstanceInForce
 from convergence_engine_kernel.modules.operations import (
     LockReport,
     add_modules,
     apply_engine_defaults,
     governing_lock,
+    list_facet_instances,
     list_modules,
     lock_report,
     sync_modules,
@@ -122,6 +124,9 @@ def _list(arguments: argparse.Namespace) -> int:
             ("guardrails", manifest.guardrails),
             ("requires", tuple(required.module_slug for required in manifest.requires)),
             ("classifications", tuple(f"{key} {', '.join(values)}" for key, values in manifest.classifications)),
+            ("asserts facet instances", manifest.asserts_facet_instances),
+            ("requires facet instances", manifest.requires_facet_instances),
+            ("conditional parts for", tuple(entry.facet_instance_slug for entry in manifest.conditional_parts)),
             ("provides types", tuple(provided.type_slug for provided in manifest.provides_types)),
         ]
         for label, values in provided:
@@ -129,7 +134,20 @@ def _list(arguments: argparse.Namespace) -> int:
                 print(f"  {label}: {', '.join(values)}")
     if not listings:
         print(f"engine-module: nothing locked (no {LOCK_FILE})")
+    facet_instances, slugs = list_facet_instances(arguments.root, arguments.project)
+    for instance in facet_instances:
+        print(f"facet instance {instance.facet_instance_slug} (facet type {instance.facet_type_slug})")
+        print(f"  {_facet_instance_provenance(instance, slugs)}")
     return 0
+
+
+def _facet_instance_provenance(instance: FacetInstanceInForce, slugs: dict[str, str]) -> str:
+    """Where a facet instance is defined and what put it in force, as `engine-module list` shows it."""
+    reasons = ["selected"] if instance.selected else []
+    reasons += [f"listed by the bundle {slugs.get(instance.from_bundle, instance.from_bundle)}"] if instance.from_bundle else []
+    reasons += [f"asserted by {', '.join(slugs.get(uuid, uuid) for uuid in instance.asserted_by)}"] if instance.asserted_by else []
+    defined = slugs.get(instance.defined_by, instance.defined_by) if instance.defined_by else "this repository"
+    return f"defined by {defined}; in force: {'; '.join(reasons)}"
 
 
 def main(argv: list[str] | None = None) -> int:

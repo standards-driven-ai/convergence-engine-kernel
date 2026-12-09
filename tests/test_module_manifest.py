@@ -142,7 +142,7 @@ class TestSlots:
 
     @pytest.mark.parametrize(
         ("value", "expected"),
-        [([], "non-empty list"), ("stack", "non-empty list"), (["Stack"], "non-empty list"), (["a", "a"], "each slot once")],
+        [([], "non-empty list"), ("ecosystem", "non-empty list"), (["Ecosystem"], "non-empty list"), (["a", "a"], "each slot once")],
     )
     def test_malformed_slots(self, value: Any, expected: str) -> None:
         assert any(expected in problem for problem in problems_with(fills_slots=value))
@@ -235,7 +235,7 @@ class TestReleaseTags:
 
 class TestClassifications:
     def test_a_domain_and_its_sub_classification(self) -> None:
-        raw = {**use_case_raw(), "classifications": {"domain": ["technology"], "stack": ["python", "typescript"]}}
+        raw = {**use_case_raw(), "classifications": {"domain": ["technology"], "ecosystem": ["python", "typescript"]}}
         assert manifest_problems(raw, STANDINGS) == []
         manifest = parse_manifest(raw)
         assert manifest.domains == ("technology",)
@@ -256,7 +256,7 @@ class TestClassifications:
             ({"domain": []}, "non-empty list of distinct slugs"),
             ({"domain": ["technology", "technology"]}, "non-empty list of distinct slugs"),
             ({"domain": ["Technology"]}, "non-empty list of distinct slugs"),
-            ({"stack": ["python"]}, "only beside the `domain`"),
+            ({"ecosystem": ["python"]}, "only beside the `domain`"),
             ({"Domain": ["technology"]}, "classifications maps"),
         ],
     )
@@ -269,7 +269,7 @@ class TestTypes:
     def test_provided_and_fulfilled_types(self) -> None:
         raw = {
             **use_case_raw(),
-            "classifications": {"domain": ["technology"], "stack": ["react"]},
+            "classifications": {"domain": ["technology"], "ecosystem": ["react"]},
             "provides_types": [{"type_slug": "form", "acting_engine_slugs": ["design", "implementation"]}],
             "fulfils_types": [
                 {"type_slug": "form", "engine_slug": "implementation", "variant_slug": "react"},
@@ -300,7 +300,7 @@ class TestTypes:
         [
             ([], "non-empty list"),
             ([{"type_slug": "form"}], "holds type_slug and engine_slug"),
-            ([{"type_slug": "form", "engine_slug": "design", "stack": "react"}], "holds type_slug and engine_slug"),
+            ([{"type_slug": "form", "engine_slug": "design", "ecosystem": "react"}], "holds type_slug and engine_slug"),
             ([{"type_slug": "form", "engine_slug": "Design"}], "are slugs"),
             ([{"type_slug": "form", "engine_slug": "design", "variant_slug": "react"}], "not one of the standard module's own"),
             ([{"type_slug": "form", "engine_slug": "design"}] * 2, "each type, engine and variant once"),

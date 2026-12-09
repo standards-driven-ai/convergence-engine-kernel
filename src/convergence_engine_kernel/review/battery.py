@@ -29,6 +29,7 @@ from convergence_engine_kernel.lint.config import read_config as read_lint_confi
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.markdown import section_text
+from convergence_engine_kernel.modules.loading import kinds_in_force
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.config import (
     CONFIG_FILE,
@@ -206,12 +207,13 @@ def scope_change(root: Path, base: str | None, head: str = WORKING_TREE, today: 
 
 def gate_merge(root: Path, base: str | None, head: str, read_workspace: WorkspaceReader | None = None) -> list[str]:
     """The pre-merge gate: every mark the request adds, changes or removes, and every record changed under a mark, is
-    covered by a statement its member signed with a key listed before the request (statements/gate.py)."""
+    covered by a statement its member signed with a key listed before the request (statements/gate.py). The marks are those of
+    every kind in force at each path, the selected standard modules' included, read at `root` as lint reads them."""
     kinds = kernel_kinds()
     start = merge_base(root, target_branch(root, base), head)
     config = read_lint_config(root, kinds)
     members = members_before(root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), kinds)
-    return gate_request(root, start, head, kinds, members)
+    return gate_request(root, start, head, kinds_in_force(root), members)
 
 
 def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader | None = None) -> Members:

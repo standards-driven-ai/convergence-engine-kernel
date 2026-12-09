@@ -7,7 +7,15 @@ carries them denies as if it had none: an unevaluated condition never widens wha
 
 from enum import StrEnum
 
-from convergence_engine_kernel.grants.model import WILDCARD, WITHIN_KEYS, Coverage, Grant, Statement, Within
+from convergence_engine_kernel.grants.model import (
+    WILDCARD,
+    WITHIN_KEYS,
+    Coverage,
+    Grant,
+    Statement,
+    Within,
+    names_may_denote_one_capability,
+)
 
 
 class Outcome(StrEnum):
@@ -38,15 +46,22 @@ def covers(within: Within, coverage: Coverage) -> bool:
     return all(_covers_key(key, values, coverage) for key in WITHIN_KEYS if (values := within.values(key)) is not None)
 
 
-def _names(statement: Statement, capability: str, effect: str) -> bool:
-    return statement.effect == effect and capability in statement.capabilities
+def _names(statement: Statement, names: tuple[str, ...], effect: str) -> bool:
+    return statement.effect == effect and any(name in statement.capabilities for name in names)
 
 
-def decide(grant: Grant, capability: str, coverage: Coverage) -> Outcome:
-    if any(_names(statement, capability, "deny") and covers(statement.within, coverage) for statement in grant.statements):
+def _denies_a_name_of(statement: Statement, capability: str) -> bool:
+    """A deny statement naming the capability under any name it may have, so a deny is never evaded by delegating the other."""
+    return statement.effect == "deny" and any(names_may_denote_one_capability(name, capability) for name in statement.capabilities)
+
+
+def decide(grant: Grant, capability_names: tuple[str, ...], coverage: Coverage) -> Outcome:
+    """Whether the grant allows a mark for the record; `capability_names` are every name of the mark's capability a statement may
+    list (grants.model.capability_names), so a deny under any of them refuses."""
+    if any(_names(statement, capability_names, "deny") and covers(statement.within, coverage) for statement in grant.statements):
         return Outcome.DENIED
     if any(
-        _names(statement, capability, "allow") and not statement.has_conditions and covers(statement.within, coverage)
+        _names(statement, capability_names, "allow") and not statement.has_conditions and covers(statement.within, coverage)
         for statement in grant.statements
     ):
         return Outcome.ALLOWED
@@ -89,11 +104,11 @@ def overlaps(first: Within, second: Within) -> bool:
 
 
 def holds_within(grant: Grant, capability: str, within: Within) -> bool:
-    """The grant holds the capability wherever `within` covers: an allow statement without conditions contains it, and
-    no deny statement for the capability overlaps it."""
-    if any(_names(statement, capability, "deny") and overlaps(statement.within, within) for statement in grant.statements):
+    """The grant holds the capability wherever `within` covers: an allow statement without conditions contains it by the name
+    as written, and no deny statement for the capability, under any name it may have, overlaps it."""
+    if any(_denies_a_name_of(statement, capability) and overlaps(statement.within, within) for statement in grant.statements):
         return False
     return any(
-        _names(statement, capability, "allow") and not statement.has_conditions and contains(statement.within, within)
+        _names(statement, (capability,), "allow") and not statement.has_conditions and contains(statement.within, within)
         for statement in grant.statements
     )
