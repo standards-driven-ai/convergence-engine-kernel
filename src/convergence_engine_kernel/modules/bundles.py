@@ -19,7 +19,7 @@ from convergence_engine_kernel.modules.selection import (
     SelectedBundle,
     SelectedModule,
     Selection,
-    parse_facet_entries,
+    parse_facet_instance_entries,
     selection_problems,
 )
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
@@ -34,7 +34,7 @@ _REQUIRED_KEYS = (
     "sources",
     "modules",
 )
-_OPTIONAL_KEYS = ("successor_bundle", "facets")
+_OPTIONAL_KEYS = ("successor_bundle", "facet_instances")
 
 
 @dataclass(frozen=True)
@@ -81,7 +81,11 @@ def bundle_problems(raw: Any, standings: frozenset[str]) -> list[str]:
             problems.append("a superseded bundle names its successor_bundle by exactly bundle_uuid and bundle_slug")
     elif successor is not None:
         problems.append("only a superseded bundle names a successor_bundle")
-    contents = {"sources": raw["sources"], "modules": raw["modules"], **({"facets": raw["facets"]} if "facets" in raw else {})}
+    contents = {
+        "sources": raw["sources"],
+        "modules": raw["modules"],
+        **({"facet_instances": raw["facet_instances"]} if "facet_instances" in raw else {}),
+    }
     problems.extend(selection_problems(contents))
     if isinstance(raw["modules"], list) and not raw["modules"]:
         problems.append("a bundle lists at least one standard module")
@@ -101,7 +105,7 @@ def parse_bundle(raw: dict[str, Any]) -> BundleManifest:
         contents=Selection(
             sources=tuple(ModuleSource(entry["source_slug"], entry["url"]) for entry in raw["sources"]),
             modules=tuple(SelectedModule(**entry) for entry in raw["modules"]),
-            facets=parse_facet_entries(raw.get("facets")),
+            facet_instances=parse_facet_instance_entries(raw.get("facet_instances")),
         ),
     )
 

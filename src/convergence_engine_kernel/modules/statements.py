@@ -86,7 +86,7 @@ class LockedStatements:
     statements: ModuleStatements
     retired: frozenset[str]
     state: str  # its rev, or its commit
-    unapplied: Mapping[str, str] = field(default_factory=dict)  # words defined only in conditional parts not applied -> facet
+    unapplied: Mapping[str, str] = field(default_factory=dict)  # words defined only in conditional parts not applied -> facet instance
 
 
 def citation_problems(locked: Iterable[LockedStatements]) -> list[str]:
@@ -107,7 +107,7 @@ def citation_problems(locked: Iterable[LockedStatements]) -> list[str]:
             elif citation.words in cited.unapplied:
                 problems.append(
                     f"{where} cites {citation.identifier}, which {citation.module_slug} at {cited.state} defines only in a conditional "
-                    f"part for the facet {cited.unapplied[citation.words]}, not in force here"
+                    f"part for the facet instance {cited.unapplied[citation.words]}, not in force here"
                 )
             elif citation.words not in cited.statements.defined:
                 problems.append(f"{where} cites {citation.identifier}, which {citation.module_slug} at {cited.state} does not define")

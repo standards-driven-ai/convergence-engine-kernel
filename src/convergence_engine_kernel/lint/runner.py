@@ -489,38 +489,38 @@ def _extend_vocabularies(files: RepositoryFiles, values: dict[str, frozenset[str
 
 
 def _own_facets(files: RepositoryFiles) -> tuple[frozenset[str], list[Finding]]:
-    """The facets this repository's own `registries/facets.md` defines, and the findings on its rows (FACET_REGISTRY)."""
+    """The facet instances this repository's own `registries/facets.md` defines, and the findings on it (FACET_REGISTRY)."""
     if FACET_REGISTRY not in files.paths:
         return frozenset(), []
-    slugs, findings = check_facet_registry(FACET_REGISTRY, files.text(FACET_REGISTRY))
-    return frozenset(slugs), findings
+    registry, findings = check_facet_registry(FACET_REGISTRY, files.text(FACET_REGISTRY))
+    return frozenset(instance.facet_instance_slug for instance in registry.facet_instances), findings
 
 
 def _check_own_conditional_parts(files: RepositoryFiles, modules: LoadedModules) -> list[Finding]:
     """The repository's own facet registry, and the conditional parts of its own records: each extends a record here and
-    is keyed to a facet a standard module in force or the repository's own registry defines (FACET_MANIFEST)."""
+    is keyed to a facet instance a standard module in force or the repository's own registry defines (FACET_MANIFEST)."""
     own, findings = _own_facets(files)
     findings += check_conditional_part_files("", files.paths, files.text, None)
-    defined = set(own) | {facet for module in modules.modules for facet in _module_facets(module)}
+    defined = set(own) | {instance for module in modules.modules for instance in _module_facet_instances(module)}
     for path in sorted(path for path in files.paths if path.startswith(f"{CONDITIONAL_PARTS_DIRECTORY}/")):
         location = part_location(path)
-        if location is not None and location.facet_slug not in defined:
+        if location is not None and location.facet_instance_slug not in defined:
             findings.append(
                 Finding(
                     "FACET_MANIFEST",
                     path,
-                    f"is keyed to the facet {location.facet_slug}, which no standard module in force nor this repository's "
-                    f"{FACET_REGISTRY} defines",
+                    f"is keyed to the facet instance {location.facet_instance_slug}, which no standard module in force nor this "
+                    f"repository's {FACET_REGISTRY} defines",
                 )
             )
     return findings
 
 
-def _module_facets(module: LoadedModule) -> list[str]:
+def _module_facet_instances(module: LoadedModule) -> list[str]:
     registry = module.file(FACET_REGISTRY)
     if not registry.is_file():
         return []
-    return [row.facet_slug for row in facet_registry_problems(registry.read_text(encoding="utf-8"))[0]]
+    return [row.facet_instance_slug for row in facet_registry_problems(registry.read_text(encoding="utf-8"))[0].facet_instances]
 
 
 def _check_modules_held(files: RepositoryFiles, config: LintConfig) -> list[Finding]:

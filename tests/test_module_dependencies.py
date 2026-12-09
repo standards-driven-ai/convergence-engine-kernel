@@ -211,7 +211,7 @@ class TestHeldModules:
         }
         assert [finding.message for finding in check_held_statements(held, markdown)] == [
             "cites c#three; a standard module cites only itself or one it requires directly, and a conditional part also "
-            "the modules its facet's entry names in cites_modules"
+            "the modules its facet instance's entry names in cites_modules"
         ]
 
     def test_a_held_citation_resolves_and_is_not_retired(self) -> None:

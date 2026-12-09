@@ -22,6 +22,7 @@ from convergence_engine_kernel.modules.bundles import BUNDLE_FILE, bundle_proble
 from convergence_engine_kernel.modules.facets import (
     CONDITIONAL_PARTS_DIRECTORY,
     FACET_REGISTRY,
+    FacetRegistry,
     PartLocation,
     facet_registry_problems,
     is_core_path,
@@ -173,10 +174,10 @@ def check_held_requirements(held: Mapping[str, ModuleManifest]) -> list[Finding]
 
 def _citation_scope(manifest: ModuleManifest, citation: Citation) -> tuple[PartLocation | None, frozenset[str]]:
     """Where a citation sits (None for the core, else its conditional part) and the standard modules it may cite from there:
-    its own and those it requires, and from a part also those its facet's entry names in `cites_modules`."""
+    its own and those it requires, and from a part also those its facet instance's entry names in `cites_modules`."""
     location = part_location(citation.path)
     reachable = {manifest.module_slug} | {required.module_slug for required in manifest.requires}
-    entry = manifest.conditional_parts_for(location.facet_slug) if location else None
+    entry = manifest.conditional_parts_for(location.facet_instance_slug) if location else None
     if entry is not None:
         reachable |= {cited.module_slug for cited in entry.cites_modules}
     return location, frozenset(reachable)
@@ -186,28 +187,23 @@ def _visible_statements(
     module_slug: str, markdown: Mapping[str, str], location: PartLocation | None, whole_module: bool
 ) -> ModuleStatements:
     """The statements of a module that a citation from `location` may resolve to: its core, and, from a part, the parts for
-    the same facet (its own handling variant's and the facet's common ones); or every statement, when `whole_module`."""
+    the same facet instance; or every statement, when `whole_module`."""
 
     def visible(path: str) -> bool:
         if whole_module or is_core_path(path):
             return True
         found = part_location(path)
-        return (
-            location is not None
-            and found is not None
-            and found.facet_slug == location.facet_slug
-            and found.handling_variant_slug in (None, location.handling_variant_slug)
-        )
+        return location is not None and found is not None and found.facet_instance_slug == location.facet_instance_slug
 
     return read_statements(module_slug, {path: text for path, text in markdown.items() if visible(path)})
 
 
 def check_held_statements(held: Mapping[str, ModuleManifest], markdown: Mapping[str, Mapping[str, str]]) -> list[Finding]:
     """Each standard module the repository holds cites statements only of itself or of a standard module it requires directly,
-    and a conditional part also of the modules its facet's entry names in `cites_modules`; a cited statement of a standard
-    module held here is defined and not retired, and a core cites only core statements, a part only the core and the parts
-    for its own facet (or anything in a module it names in `cites_modules`); no statement is defined twice, and none both
-    defined and retired (STATEMENT_CITATION)."""
+    and a conditional part also of the modules its facet instance's entry names in `cites_modules`; a cited statement of a
+    standard module held here is defined and not retired, and a core cites only core statements, a part only the core and
+    the parts for its own facet instance (or anything in a module it names in `cites_modules`); no statement is defined
+    twice, and none both defined and retired (STATEMENT_CITATION)."""
     statements = {root: read_statements(manifest.module_slug, markdown.get(root, {})) for root, manifest in held.items()}
     by_slug = {manifest.module_slug: root for root, manifest in held.items()}
     findings: list[Finding] = []
@@ -231,14 +227,14 @@ def check_held_statements(held: Mapping[str, ModuleManifest], markdown: Mapping[
                         "STATEMENT_CITATION",
                         path,
                         f"cites {citation.identifier}; a standard module cites only itself or one it requires directly, and a "
-                        "conditional part also the modules its facet's entry names in cites_modules",
+                        "conditional part also the modules its facet instance's entry names in cites_modules",
                     )
                 )
                 continue
             cited_root = by_slug.get(citation.module_slug)
             if cited_root is None:
                 continue  # a standard module published elsewhere: the lock that selects both checks it
-            entry = manifest.conditional_parts_for(location.facet_slug) if location else None
+            entry = manifest.conditional_parts_for(location.facet_instance_slug) if location else None
             through_parts = entry is not None and citation.module_slug in {cited.module_slug for cited in entry.cites_modules}
             from_part = location if citation.module_slug == manifest.module_slug else None
             visible = _visible_statements(citation.module_slug, markdown.get(cited_root, {}), from_part, through_parts)
@@ -247,13 +243,14 @@ def check_held_statements(held: Mapping[str, ModuleManifest], markdown: Mapping[
             elif citation.words in visible.defined:
                 continue
             elif citation.words in statements[cited_root].defined:
-                where = "the core" if location is None else f"a conditional part for the facet {location.facet_slug}"
+                where = "the core" if location is None else f"a conditional part for the facet instance {location.facet_instance_slug}"
                 findings.append(
                     Finding(
                         "STATEMENT_CITATION",
                         path,
                         f"cites {citation.identifier} from {where}, but it is defined in a conditional part that does not always "
-                        "apply with it; a core cites only core statements, and a part only the core and the parts for its facet",
+                        "apply with it; a core cites only core statements, and a part only the core and the parts for its "
+                        "facet instance",
                     )
                 )
             else:
@@ -263,10 +260,10 @@ def check_held_statements(held: Mapping[str, ModuleManifest], markdown: Mapping[
     return findings
 
 
-def check_facet_registry(path: str, text: str) -> tuple[list[str], list[Finding]]:
-    """A facet registry's rows (FACET_REGISTRY): the facet slugs it defines, and the findings on its rows."""
-    rows, problems = facet_registry_problems(text)
-    return [row.facet_slug for row in rows], [Finding("FACET_REGISTRY", path, problem) for problem in problems]
+def check_facet_registry(path: str, text: str) -> tuple[FacetRegistry, list[Finding]]:
+    """A facet registry (FACET_REGISTRY): the facet types and instances it defines, and the findings on it."""
+    registry, problems = facet_registry_problems(text)
+    return registry, [Finding("FACET_REGISTRY", path, problem) for problem in problems]
 
 
 def _part_text_problems(text: str) -> list[str]:
@@ -280,94 +277,100 @@ def check_conditional_part_files(
     prefix: str, paths: frozenset[str], read_text: Callable[[str], str], manifest: ModuleManifest | None
 ) -> list[Finding]:
     """The `conditional-parts/` tree under `prefix` (a standard module's directory, or a repository's or project's root,
-    `""`): each file sits at `{facet}/{record path}` (or `{facet}/handling-variants/{slug}/{record path}`) of a record that
-    exists, has no front matter and starts with a level-2 heading; for a module, the tree and `conditional_parts` agree
-    both ways (FACET_MANIFEST). A repository's own records take no handling variants."""
+    `""`): each file sits at `{facet_instance_slug}/{record path}` of a record that exists, has no front matter and starts
+    with a level-2 heading; for a module, the tree and `conditional_parts` agree both ways (FACET_MANIFEST)."""
     base = f"{prefix}/" if prefix else ""
     tree = f"{base}{CONDITIONAL_PARTS_DIRECTORY}/"
     findings: list[Finding] = []
-    seen: set[tuple[str, str | None]] = set()
+    seen: set[str] = set()
     for path in sorted(path for path in paths if path.startswith(tree)):
         relative = path.removeprefix(base)
         location = part_location(relative)
         if location is None or not relative.endswith(".md"):
             findings.append(
                 Finding(
-                    "FACET_MANIFEST", path, f"a file under {CONDITIONAL_PARTS_DIRECTORY}/ is a Markdown part at {{facet}}/{{record path}}"
+                    "FACET_MANIFEST",
+                    path,
+                    f"a file under {CONDITIONAL_PARTS_DIRECTORY}/ is a Markdown part at {{facet_instance_slug}}/{{record path}}",
                 )
             )
             continue
-        seen.add((location.facet_slug, location.handling_variant_slug))
+        seen.add(location.facet_instance_slug)
         if f"{base}{location.record_path}" not in paths or not is_core_path(location.record_path):
             findings.append(Finding("FACET_MANIFEST", path, f"extends {location.record_path}, which is not a record here"))
         findings += [Finding("FACET_MANIFEST", path, problem) for problem in _part_text_problems(read_text(path))]
-        if manifest is None:
-            if location.handling_variant_slug is not None:
-                findings.append(Finding("FACET_MANIFEST", path, "handling variants are offered only in a standard module"))
-            continue
-        entry = manifest.conditional_parts_for(location.facet_slug)
-        if entry is None:
-            findings.append(Finding("FACET_MANIFEST", path, f"conditional_parts names no entry for the facet {location.facet_slug}"))
-        elif location.handling_variant_slug is not None and location.handling_variant_slug not in entry.handling_variant_slugs:
+        if manifest is not None and manifest.conditional_parts_for(location.facet_instance_slug) is None:
             findings.append(
-                Finding(
-                    "FACET_MANIFEST", path, f"the facet {location.facet_slug} lists no handling variant {location.handling_variant_slug}"
-                )
+                Finding("FACET_MANIFEST", path, f"conditional_parts names no entry for the facet instance {location.facet_instance_slug}")
             )
     if manifest is not None:
-        where = f"{base}{MANIFEST_FILE}"
-        for entry in manifest.conditional_parts:
-            if not any(facet == entry.facet_slug for facet, _ in seen):
-                findings.append(
-                    Finding("FACET_MANIFEST", where, f"conditional_parts names {entry.facet_slug}, which has no part under {tree}")
-                )
-            findings += [
-                Finding("FACET_MANIFEST", where, f"the handling variant {variant} of {entry.facet_slug} has no part")
-                for variant in entry.handling_variant_slugs
-                if (entry.facet_slug, variant) not in seen
-            ]
+        findings += [
+            Finding(
+                "FACET_MANIFEST",
+                f"{base}{MANIFEST_FILE}",
+                f"conditional_parts names {entry.facet_instance_slug}, which has no part under {tree}",
+            )
+            for entry in manifest.conditional_parts
+            if entry.facet_instance_slug not in seen
+        ]
     return findings
 
 
-def check_held_facets(
-    held: Mapping[str, ModuleManifest], read_text: Callable[[str], str], paths: frozenset[str], own_facets: frozenset[str] = frozenset()
-) -> list[Finding]:
-    """The facets of the standard modules a repository holds: each facet registry's rows and no facet defined by two
-    (FACET_REGISTRY); a module that defines facets asserts none; every facet a manifest names is defined in its own registry
-    or a directly required module's, when that module is held here; and each module's conditional parts (FACET_MANIFEST).
-    `own_facets` are those the repository's own registry defines, which its modules may also name."""
-    findings: list[Finding] = []
-    defined: dict[str, list[str]] = {}
-    for root, manifest in sorted(held.items()):
-        registry = f"{root}/{FACET_REGISTRY}"
-        if registry not in paths:
-            continue
-        slugs, found = check_facet_registry(registry, read_text(registry))
-        findings += found
-        for slug in slugs:
-            defined.setdefault(slug, []).append(root)
-        if manifest.asserts_facets:
-            findings.append(
-                Finding("FACET_MANIFEST", f"{root}/{MANIFEST_FILE}", "a standard module that defines facets asserts none (asserts_facets)")
-            )
-    findings += [
-        Finding("FACET_REGISTRY", f"{roots[0]}/{FACET_REGISTRY}", f"the facet {slug} is also defined in {', '.join(roots[1:])}")
+def _defined_elsewhere(defined: Mapping[str, list[str]], what: str) -> list[Finding]:
+    return [
+        Finding("FACET_REGISTRY", f"{roots[0]}/{FACET_REGISTRY}", f"the {what} {slug} is also defined in {', '.join(roots[1:])}")
         for slug, roots in sorted(defined.items())
         if len(roots) > 1
     ]
+
+
+def check_held_facets(
+    held: Mapping[str, ModuleManifest],
+    read_text: Callable[[str], str],
+    paths: frozenset[str],
+    own_facet_instances: frozenset[str] = frozenset(),
+) -> list[Finding]:
+    """The facets of the standard modules a repository holds: each facet registry, and no facet type or instance defined
+    by two (FACET_REGISTRY); a module that defines facets asserts no facet instance; every facet instance a manifest names
+    is defined in its own registry or a directly required module's, when that module is held here; and each module's
+    conditional parts (FACET_MANIFEST). `own_facet_instances` are those the repository's own registry defines, which its
+    modules may also name."""
+    findings: list[Finding] = []
+    defined_types: dict[str, list[str]] = {}
+    defined_instances: dict[str, list[str]] = {}
+    for root, manifest in sorted(held.items()):
+        registry_path = f"{root}/{FACET_REGISTRY}"
+        if registry_path not in paths:
+            continue
+        registry, found = check_facet_registry(registry_path, read_text(registry_path))
+        findings += found
+        for facet_type in registry.facet_types:
+            defined_types.setdefault(facet_type.facet_type_slug, []).append(root)
+        for defined in registry.facet_instances:
+            defined_instances.setdefault(defined.facet_instance_slug, []).append(root)
+        if manifest.asserts_facet_instances:
+            findings.append(
+                Finding(
+                    "FACET_MANIFEST",
+                    f"{root}/{MANIFEST_FILE}",
+                    "a standard module that defines facets asserts no facet instance (asserts_facet_instances)",
+                )
+            )
+    findings += _defined_elsewhere(defined_types, "facet type") + _defined_elsewhere(defined_instances, "facet instance")
     root_of = {manifest.module_uuid: root for root, manifest in held.items()}
     for root, manifest in sorted(held.items()):
         definers = [root, *(root_of[required.module_uuid] for required in manifest.requires if required.module_uuid in root_of)]
         unheld = [required for required in manifest.requires if required.module_uuid not in root_of]
-        visible = {slug for slug, roots in defined.items() if any(definer in roots for definer in definers)} | own_facets
-        for facet in manifest.named_facets:
-            if facet not in visible and not unheld:
+        visible = {slug for slug, roots in defined_instances.items() if any(definer in roots for definer in definers)}
+        visible |= own_facet_instances
+        for instance in manifest.named_facet_instances:
+            if instance not in visible and not unheld:
                 findings.append(
                     Finding(
                         "FACET_MANIFEST",
                         f"{root}/{MANIFEST_FILE}",
-                        f"names the facet {facet}, which neither its own {FACET_REGISTRY} nor that of a standard module it "
-                        "requires defines",
+                        f"names the facet instance {instance}, which neither its own {FACET_REGISTRY} nor that of a standard "
+                        "module it requires defines",
                     )
                 )
         findings += check_conditional_part_files(root, paths, read_text, manifest)

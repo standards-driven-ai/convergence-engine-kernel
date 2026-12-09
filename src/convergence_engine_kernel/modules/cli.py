@@ -5,13 +5,13 @@ import sys
 from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
-from convergence_engine_kernel.modules.facets import FacetInForce
+from convergence_engine_kernel.modules.facets import FacetInstanceInForce
 from convergence_engine_kernel.modules.operations import (
     LockReport,
     add_modules,
     apply_engine_defaults,
     governing_lock,
-    list_facets,
+    list_facet_instances,
     list_modules,
     lock_report,
     sync_modules,
@@ -124,9 +124,9 @@ def _list(arguments: argparse.Namespace) -> int:
             ("guardrails", manifest.guardrails),
             ("requires", tuple(required.module_slug for required in manifest.requires)),
             ("classifications", tuple(f"{key} {', '.join(values)}" for key, values in manifest.classifications)),
-            ("asserts facets", manifest.asserts_facets),
-            ("requires facets", manifest.requires_facets),
-            ("conditional parts for", tuple(entry.facet_slug for entry in manifest.conditional_parts)),
+            ("asserts facet instances", manifest.asserts_facet_instances),
+            ("requires facet instances", manifest.requires_facet_instances),
+            ("conditional parts for", tuple(entry.facet_instance_slug for entry in manifest.conditional_parts)),
             ("provides types", tuple(provided.type_slug for provided in manifest.provides_types)),
         ]
         for label, values in provided:
@@ -134,15 +134,15 @@ def _list(arguments: argparse.Namespace) -> int:
                 print(f"  {label}: {', '.join(values)}")
     if not listings:
         print(f"engine-module: nothing locked (no {LOCK_FILE})")
-    facets, slugs = list_facets(arguments.root, arguments.project)
-    for facet in facets:
-        print(f"facet {facet.facet_slug}" + (f", handling variant {facet.handling_variant_slug}" if facet.handling_variant_slug else ""))
-        print(f"  {_facet_provenance(facet, slugs)}")
+    facet_instances, slugs = list_facet_instances(arguments.root, arguments.project)
+    for instance in facet_instances:
+        print(f"facet instance {instance.facet_instance_slug} (facet type {instance.facet_type_slug})")
+        print(f"  {_facet_provenance(instance, slugs)}")
     return 0
 
 
-def _facet_provenance(facet: FacetInForce, slugs: dict[str, str]) -> str:
-    """Where a facet is defined and what put it in force, as `engine-module list` shows it."""
+def _facet_provenance(facet: FacetInstanceInForce, slugs: dict[str, str]) -> str:
+    """Where a facet instance is defined and what put it in force, as `engine-module list` shows it."""
     reasons = ["selected"] if facet.selected else []
     reasons += [f"listed by the bundle {slugs.get(facet.from_bundle, facet.from_bundle)}"] if facet.from_bundle else []
     reasons += [f"asserted by {', '.join(slugs.get(uuid, uuid) for uuid in facet.asserted_by)}"] if facet.asserted_by else []

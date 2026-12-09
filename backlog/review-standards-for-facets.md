@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-Review every standard written before facets existed for conditions its core silently assumes: every standard module in the standards repository, and every engine-held guideline and pattern in each engine repository (software design, software implementation, software product, steward, writing, content release, correspondence, career development, video production, visual identity). For each, move what holds only under a condition into a conditional part keyed to a facet, define the facets it needs in a facet registry held by a module that asserts none, add `asserts_facets` where selecting the module means the condition occurs, and reclassify by the core alone.
+Review every standard written before facets existed for conditions its core silently assumes: every standard module in the standards repository, and every engine-held guideline and pattern in each engine repository (software design, software implementation, software product, steward, writing, content release, correspondence, career development, video production, visual identity). For each, move what holds only for one facet instance into a conditional part keyed to it, define the facet types and instances it needs in a facet registry held by a module that asserts none, add `asserts_facet_instances` where selecting the module means the instance occurs, and reclassify by the core alone. Alternatives a module offers (cursor or offset paging) become instances of one facet type.
 
 ## Why It Matters
 
@@ -26,15 +26,15 @@ Until each is reviewed, a module selected for one project hands that project rul
 
 ## Context to Resume
 
-- What a facet, a conditional part and a handling variant are, and how to write them: `guideline:standard-modules` § Facets; the shapes: `artifact-types/registry.md` § Facets and Conditional Parts; why: `decision:2026-12-09-facets-make-standard-modules-composable`.
+- What a facet type, a facet instance and a conditional part are, and how to write them: `guideline:standard-modules` § Facets; the shapes: `artifact-types/registry.md` § Facets and Conditional Parts; why: `decision:2026-12-09-facets-make-standard-modules-composable`.
 - Where to look first: every `## When …` section of a guideline or pattern (each is a conditional part already in all but form), every example given "in JSON" or for one product, and every statement naming a product its module is not about.
-- The test for where a statement belongs: would it still bind if this module were not selected and the facet were in force? Then it belongs to the module that governs the facet's product.
+- The test for where a statement belongs: would it still bind if this module were not selected and the facet instance were in force? Then it belongs to the module that governs the instance's product.
 - Known starting set: the http-apis, events-and-messaging and dynamodb-item-design modules being restructured alongside this framework hold 7 `## When …` sections under 4 conditions (JSON payloads, AWS Lambda handlers, a DynamoDB consumer store, EventBridge transport).
-- `guardrail:standard-form` asks of each changed record in a module whether its core assumes a facet; this review covers the records no change has touched.
+- `guardrail:standard-form` asks of each changed record in a module whether its core assumes a facet instance; this review covers the records no change has touched.
 
 ## Intended Shape
 
-One pull request per repository, each listing every record reviewed with its outcome (core already stands alone; parts split out to which facets; statements moved to another module, with that module's backlog item). Done when every module and engine-held standard in the list above has been reviewed once, and the facet registries in force define every facet a part is keyed to.
+One pull request per repository, each listing every record reviewed with its outcome (core already stands alone; parts split out to which facet instances; statements moved to another module, with that module's backlog item). Done when every module and engine-held standard in the list above has been reviewed once, and the facet registries in force define every facet instance a part is keyed to.
 
 - **Target:** the review above, complete across the standards repository and every engine repository.
 - **Trigger:** this framework merging into the kernel, then each repository moving its kernel pin to a commit that has it.

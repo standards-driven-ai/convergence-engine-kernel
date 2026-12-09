@@ -1153,19 +1153,31 @@ standing: active
 
 # Facets
 
-The technology facets a standard module may assert, require or write conditional parts for.
+The facet types a standard module may name instances of, and their facet instances.
 
-| Facet | Definition | Membership test |
-|---|---|---|
-| `handler-host-aws-lambda` | A handler runs on AWS Lambda. | Does a handler run on Lambda? |
-| `api-front-door-aws-api-gateway` | An API is fronted by API Gateway. | Does API Gateway front an API? |
+## `handler-host`
+
+Where a handler's code runs.
+
+| Facet instance | Definition | Membership test |
+| --- | --- | --- |
+| `handler-host-aws-lambda` | A handler runs on AWS Lambda. | Does this handler run on Lambda? |
+
+## `paging-style`
+
+How a list endpoint hands out its pages.
+
+| Facet instance | Definition | Membership test |
+| --- | --- | --- |
+| `paging-style-cursor` | Pages are reached by an opaque cursor. | Does this endpoint page by cursor? |
+| `paging-style-offset` | Pages are reached by offset and limit. | Does this endpoint page by offset? |
 """
 LAMBDA_PART = "## When a Handler Runs on Lambda\n\n- `http-apis#lambda-timeout` The handler's timeout is below the gateway's.\n"
 
 
 class TestFacets:
-    """A facet defined in one standard module, conditional parts in another: what the lock records, refuses and notices,
-    what a session is handed, what `list` shows and what lint finds in the repository that holds them."""
+    """Facet types and instances defined in one standard module, conditional parts in another: what the lock records,
+    refuses and notices, what a session is handed, what `list` shows and what lint finds in the repository that holds them."""
 
     @pytest.fixture
     def facet_standards(self, standards: SourceRepository) -> SourceRepository:
@@ -1177,83 +1189,73 @@ class TestFacets:
             HTTP_MODULE_UUID,
             requires=requires,
             conditional_parts=[
-                {"facet_slug": "handler-host-aws-lambda"},
-                {
-                    "facet_slug": "api-front-door-aws-api-gateway",
-                    "handling_variants": [
-                        {"handling_variant_slug": "rest-api", "default": True},
-                        {"handling_variant_slug": "http-api", "default": False},
-                    ],
-                },
+                {"facet_instance_slug": "handler-host-aws-lambda"},
+                {"facet_instance_slug": "paging-style-cursor"},
+                {"facet_instance_slug": "paging-style-offset"},
             ],
         )
         base = "standard-modules/general/http-apis"
         standards.write(f"{base}/module.yaml", http)
         standards.write(f"{base}/standard.md", "# HTTP APIs\n\n- `http-apis#versioned-paths` Every path carries its version.\n")
         standards.write(f"{base}/conditional-parts/handler-host-aws-lambda/standard.md", LAMBDA_PART)
-        gateway = f"{base}/conditional-parts/api-front-door-aws-api-gateway/handling-variants"
-        standards.write(f"{gateway}/rest-api/standard.md", "## Behind a REST API\n\n- `http-apis#rest-stage` Name the stage.\n")
-        standards.write(f"{gateway}/http-api/standard.md", "## Behind an HTTP API\n\n- `http-apis#http-route` Name the route.\n")
+        standards.write(
+            f"{base}/conditional-parts/paging-style-cursor/standard.md", "## Paging by Cursor\n\n- `http-apis#opaque-cursor` Opaque.\n"
+        )
+        standards.write(
+            f"{base}/conditional-parts/paging-style-offset/standard.md", "## Paging by Offset\n\n- `http-apis#offset-limit` Limit.\n"
+        )
         standards.commit("Facets and conditional parts")
         for slug in ("technology-facets", "http-apis"):
             standards.git("tag", f"{slug}-0.1.0")
         return standards
 
-    def select_facets(self, workspace: Path, *facets: dict[str, str]) -> None:
+    def select_facet_instances(self, workspace: Path, *instances: str) -> None:
         path = workspace / SELECTION_FILE
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-        raw["facets"] = list(facets)
+        raw["facet_instances"] = [{"facet_instance_slug": instance} for instance in instances]
         path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
 
-    def test_without_a_facet_the_session_is_handed_the_core_alone(self, workspace: Path, facet_standards: SourceRepository) -> None:
+    def test_without_a_facet_instance_the_session_is_handed_the_core_alone(
+        self, workspace: Path, facet_standards: SourceRepository
+    ) -> None:
         select(workspace, facet_standards, "http-apis")
-        lock = lock_modules(workspace)[None]
-        assert lock.facets == ()
+        assert lock_modules(workspace)[None].facet_instances == ()
         handed = load_selected_modules(workspace).session_records("http-apis")
         assert list(handed) == ["standard.md"]
         assert "lambda-timeout" not in handed["standard.md"]
 
-    def test_a_selected_facet_is_locked_with_its_provenance_and_its_parts_are_handed(
+    def test_a_selected_instance_is_locked_with_its_type_and_provenance_and_its_parts_are_handed(
         self, workspace: Path, facet_standards: SourceRepository
     ) -> None:
         select(workspace, facet_standards, "http-apis")
-        self.select_facets(workspace, {"facet_slug": "handler-host-aws-lambda"})
-        (facet,) = lock_modules(workspace)[None].facets
-        assert (facet.facet_slug, facet.defined_by, facet.selected, facet.asserted_by) == (
+        self.select_facet_instances(workspace, "handler-host-aws-lambda")
+        (instance,) = lock_modules(workspace)[None].facet_instances
+        assert (instance.facet_instance_slug, instance.facet_type_slug, instance.defined_by, instance.selected) == (
             "handler-host-aws-lambda",
+            "handler-host",
             FACETS_MODULE_UUID,
             True,
-            (),
         )
         handed = load_selected_modules(workspace).session_records("http-apis")["standard.md"]
-        assert "*Conditional part, in force while the facet `handler-host-aws-lambda` is.*" in handed
-        assert "http-apis#lambda-timeout" in handed and "rest-stage" not in handed
+        assert "*Conditional part, in force while the facet instance `handler-host-aws-lambda` is.*" in handed
+        assert "http-apis#lambda-timeout" in handed and "opaque-cursor" not in handed
 
-    def test_a_handling_variant_is_chosen_per_facet(self, workspace: Path, facet_standards: SourceRepository) -> None:
+    def test_two_instances_of_one_facet_type_apply_together(self, workspace: Path, facet_standards: SourceRepository) -> None:
         select(workspace, facet_standards, "http-apis")
-        self.select_facets(workspace, {"facet_slug": "api-front-door-aws-api-gateway"})
-        lock_modules(workspace)
-        assert "http-apis#rest-stage" in load_selected_modules(workspace).session_records("http-apis")["standard.md"]
-        self.select_facets(workspace, {"facet_slug": "api-front-door-aws-api-gateway", "handling_variant_slug": "http-api"})
+        self.select_facet_instances(workspace, "paging-style-cursor", "paging-style-offset")
         lock_modules(workspace)
         handed = load_selected_modules(workspace).session_records("http-apis")["standard.md"]
-        assert "http-apis#http-route" in handed and "rest-stage" not in handed
+        assert "http-apis#opaque-cursor" in handed and "http-apis#offset-limit" in handed
 
-    def test_a_handling_variant_not_offered_is_refused(self, workspace: Path, facet_standards: SourceRepository) -> None:
+    def test_an_undefined_instance_is_refused(self, workspace: Path, facet_standards: SourceRepository) -> None:
         select(workspace, facet_standards, "http-apis")
-        self.select_facets(workspace, {"facet_slug": "api-front-door-aws-api-gateway", "handling_variant_slug": "grpc"})
+        self.select_facet_instances(workspace, "edge-network-cdn")
         with pytest.raises(
-            ModuleResolutionFailed, match="the handling variant grpc is chosen for the facet api-front-door-aws-api-gateway"
+            ModuleResolutionFailed, match="the selection lists the facet instance edge-network-cdn, which no facet registry"
         ):
             lock_modules(workspace)
 
-    def test_an_undefined_facet_is_refused(self, workspace: Path, facet_standards: SourceRepository) -> None:
-        select(workspace, facet_standards, "http-apis")
-        self.select_facets(workspace, {"facet_slug": "edge-network"})
-        with pytest.raises(ModuleResolutionFailed, match="the selection lists the facet edge-network, which no facet registry"):
-            lock_modules(workspace)
-
-    def test_a_citation_of_a_part_not_in_force_is_refused(self, workspace: Path, facet_standards: SourceRepository) -> None:
+    def test_a_core_citing_a_part_is_refused(self, workspace: Path, facet_standards: SourceRepository) -> None:
         requires = [{"module_uuid": HTTP_MODULE_UUID, "module_slug": "http-apis"}]
         facet_standards.write("standard-modules/general/handlers/module.yaml", manifest("handlers", fixed_uuid(623, 4), requires=requires))
         facet_standards.write("standard-modules/general/handlers/standard.md", "# Handlers\n\nSee `http-apis#lambda-timeout`.\n")
@@ -1262,17 +1264,17 @@ class TestFacets:
         with pytest.raises(ModuleResolutionFailed, match="handlers's core cites http-apis#lambda-timeout"):
             select(workspace, facet_standards, "handlers")
 
-    def test_list_shows_each_facet_and_what_put_it_in_force(
+    def test_list_shows_each_instance_and_what_put_it_in_force(
         self, workspace: Path, facet_standards: SourceRepository, capsys: pytest.CaptureFixture[str]
     ) -> None:
         select(workspace, facet_standards, "http-apis")
-        self.select_facets(workspace, {"facet_slug": "api-front-door-aws-api-gateway", "handling_variant_slug": "http-api"})
+        self.select_facet_instances(workspace, "paging-style-cursor")
         lock_modules(workspace)
         capsys.readouterr()
         assert module_main(["--root", str(workspace), "list"]) == 0
         out = capsys.readouterr().out
-        assert "  conditional parts for: handler-host-aws-lambda, api-front-door-aws-api-gateway\n" in out
-        assert "facet api-front-door-aws-api-gateway, handling variant http-api\n" in out
+        assert "  conditional parts for: handler-host-aws-lambda, paging-style-cursor, paging-style-offset\n" in out
+        assert "facet instance paging-style-cursor (facet type paging-style)\n" in out
         assert "  defined by technology-facets; in force: selected\n" in out
 
     def test_read_hands_a_record_with_its_parts_in_force(self, workspace: Path, facet_standards: SourceRepository) -> None:
@@ -1281,7 +1283,7 @@ class TestFacets:
         (workspace / "conditional-parts/handler-host-aws-lambda/use-cases").mkdir(parents=True)
         (workspace / "conditional-parts/handler-host-aws-lambda/use-cases/renew.md").write_text("## On Lambda\n\nCold starts.\n")
         assert session_text(workspace, "use-cases/renew.md") is None
-        self.select_facets(workspace, {"facet_slug": "handler-host-aws-lambda"})
+        self.select_facet_instances(workspace, "handler-host-aws-lambda")
         lock_modules(workspace)
         own = session_text(workspace, "use-cases/renew.md")
         assert own is not None and own.startswith("# Renew\n\nCore.\n\n## On Lambda\n\n*Conditional part")
@@ -1297,7 +1299,8 @@ class TestFacets:
         )
         # The facet registry is a standard like any vocabulary, so it names its Decision; that rule is not the subject here.
         assert [finding for finding in lint_with_modules(held) if finding.check_id != "STANDARD_BACKED"] == []
-        (held / "standard-modules/general/http-apis/conditional-parts/edge-network/standard.md").parent.mkdir(parents=True)
-        (held / "standard-modules/general/http-apis/conditional-parts/edge-network/standard.md").write_text("## At the edge\n")
+        stray = held / "standard-modules/general/http-apis/conditional-parts/edge-network-cdn/standard.md"
+        stray.parent.mkdir(parents=True)
+        stray.write_text("## At the edge\n")
         found = [(finding.check_id, finding.message) for finding in lint_with_modules(held)]
-        assert ("FACET_MANIFEST", "conditional_parts names no entry for the facet edge-network") in found
+        assert ("FACET_MANIFEST", "conditional_parts names no entry for the facet instance edge-network-cdn") in found

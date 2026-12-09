@@ -21,13 +21,13 @@ from convergence_engine_kernel.modules.facets import (
     CONDITIONAL_PARTS_DIRECTORY,
     FACET_REGISTRY,
     REPOSITORY_DEFINER,
-    FacetDefinition,
-    FacetInForce,
+    FacetInstanceInForce,
+    FacetRegistry,
     PartLocation,
     applied_markdown,
     applied_part_paths,
     applied_paths,
-    handling_choices,
+    instance_slugs,
     parse_facet_registry,
     part_location,
     record_with_parts,
@@ -90,14 +90,14 @@ class LoadedModule:
             if path.is_file()
         }
 
-    def session_paths(self, facets: Iterable[FacetInForce]) -> tuple[str, ...]:
-        """The module-relative Markdown paths a session may be handed while `facets` are in force: the core, then the
-        conditional parts that apply. The rest stay in the cache, never handed to a session."""
-        return applied_paths(self.manifest, self.markdown_files(), handling_choices(facets))
+    def session_paths(self, facet_instances: Iterable[FacetInstanceInForce]) -> tuple[str, ...]:
+        """The module-relative Markdown paths a session may be handed while `facet_instances` are in force: the core, then
+        the conditional parts that apply. The rest stay in the cache, never handed to a session."""
+        return applied_paths(self.markdown_files(), instance_slugs(facet_instances))
 
-    def session_records(self, facets: Iterable[FacetInForce]) -> dict[str, str]:
+    def session_records(self, facet_instances: Iterable[FacetInstanceInForce]) -> dict[str, str]:
         """Each core Markdown file as a session is handed it: its text, with the conditional parts that apply appended."""
-        return applied_markdown(self.manifest, self.markdown_files(), handling_choices(facets))
+        return applied_markdown(self.markdown_files(), instance_slugs(facet_instances))
 
     @property
     def kind_names(self) -> frozenset[str]:
@@ -113,7 +113,7 @@ class LoadedModules:
     modules: tuple[LoadedModule, ...]
     kinds: RecordKinds  # the kernel's kinds, then each standard module's, then the repository's own
     declarations: tuple[ExtensionDeclaration, ...] = ()  # every declaration read beside the kernel's, in that order
-    facets: tuple[FacetInForce, ...] = ()  # the facets in force there, as the lock records them
+    facet_instances: tuple[FacetInstanceInForce, ...] = ()  # the facet instances in force there, as the lock records them
 
     def module(self, module_slug: str) -> LoadedModule | None:
         return next((module for module in self.modules if module.manifest.module_slug == module_slug), None)
@@ -123,7 +123,7 @@ class LoadedModules:
         module = self.module(module_slug)
         if module is None:
             raise ModuleResolutionFailed(f"no standard module {module_slug} is in force here")
-        return module.session_records(self.facets)
+        return module.session_records(self.facet_instances)
 
     def declared_kinds_besides(self, path: Path) -> list[dict[str, Any]]:
         """The kinds every declaration but the file at `path` states, raw: what that file is checked against."""
@@ -222,10 +222,10 @@ def read_slot_vocabulary(root: Path, modules: Iterable[tuple[str, FileReader]]) 
     return slot_vocabulary(found)
 
 
-def read_facet_definitions(root: Path, modules: Iterable[tuple[str, FileReader]]) -> dict[str, list[FacetDefinition]]:
-    """The facets defined in force, by definer: each standard module's facet registry (by module_uuid), then the
+def read_facet_definitions(root: Path, modules: Iterable[tuple[str, FileReader]]) -> dict[str, FacetRegistry]:
+    """The facet types and instances defined in force, by definer: each standard module's facet registry (by module_uuid), then the
     repository's own (`REPOSITORY_DEFINER`). A malformed registry stops the tool, naming it."""
-    found: dict[str, list[FacetDefinition]] = {}
+    found: dict[str, FacetRegistry] = {}
     own = root / FACET_REGISTRY
     readers: list[tuple[str, str, FileReader]] = [
         *((module_uuid, f"{FACET_REGISTRY} in standard module {module_uuid}", reader) for module_uuid, reader in modules),
@@ -238,13 +238,13 @@ def read_facet_definitions(root: Path, modules: Iterable[tuple[str, FileReader]]
     return found
 
 
-def _repository_parts(root: Path, record_path: str, in_force: dict[str, str | None]) -> list[tuple[PartLocation, str]]:
+def _repository_parts(root: Path, record_path: str, in_force: frozenset[str]) -> list[tuple[PartLocation, str]]:
     """The repository's own conditional parts for one of its records that apply while `in_force`."""
-    candidates = [f"{CONDITIONAL_PARTS_DIRECTORY}/{facet}/{record_path}" for facet in in_force]
+    candidates = [f"{CONDITIONAL_PARTS_DIRECTORY}/{instance}/{record_path}" for instance in in_force]
     present = [path for path in candidates if (root / path).is_file()]
     return [
         (location, (root / path).read_text(encoding="utf-8"))
-        for path in applied_part_paths(None, present, in_force)
+        for path in applied_part_paths(present, in_force)
         if (location := part_location(path)) is not None
     ]
 
@@ -254,7 +254,7 @@ def session_text(root: Path, relative: str, projects: Sequence[str] = ()) -> str
     standard module in the cache or one of the repository's own; None for any other file, or one with no part applied."""
     project = project_of(relative, projects)
     loaded = load_selected_modules(root, project)
-    in_force = handling_choices(loaded.facets)
+    in_force = instance_slugs(loaded.facet_instances)
     if not in_force or not relative.endswith(".md"):
         return None
     path = root / relative
@@ -262,7 +262,7 @@ def session_text(root: Path, relative: str, projects: Sequence[str] = ()) -> str
         directory = module.directory.resolve()
         if path.resolve().is_relative_to(directory):
             module_relative = path.resolve().relative_to(directory).as_posix()
-            text = module.session_records(loaded.facets).get(module_relative)
+            text = module.session_records(loaded.facet_instances).get(module_relative)
             return text if text is not None and text != module.file(module_relative).read_text(encoding="utf-8") else None
     if part_location(relative) is not None or not path.is_file():
         return None
@@ -379,7 +379,7 @@ def load_modules(
         modules=modules,
         kinds=kinds_with_extensions(declarations),
         declarations=tuple(ExtensionDeclaration(label=label, raw=raw) for label, raw in declarations),
-        facets=lock.facets,
+        facet_instances=lock.facet_instances,
     )
 
 
@@ -392,7 +392,7 @@ def with_own_kinds(loaded: LoadedModules, root: Path, project: str | None = None
         own.append(repository_declaration(root / project, f"{project}/{DECLARATION_FILE}"))
     module_declarations = [declaration for declaration in loaded.declarations if declaration.path is None]
     kinds, taken = accepted_declarations(module_declarations, [declaration for declaration in own if declaration is not None])
-    return LoadedModules(modules=loaded.modules, kinds=kinds, declarations=taken, facets=loaded.facets)
+    return LoadedModules(modules=loaded.modules, kinds=kinds, declarations=taken, facet_instances=loaded.facet_instances)
 
 
 def load_selected_modules(root: Path, project: str | None = None) -> LoadedModules:

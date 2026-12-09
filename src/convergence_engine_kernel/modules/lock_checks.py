@@ -27,7 +27,7 @@ class InForce:
     state: str
     markdown: Mapping[str, str]  # as a session is handed it: the core, with the conditional parts that apply appended
     declaration: Any = None  # its parsed record-kinds declaration, None when it declares no kinds
-    unapplied: Mapping[str, str] = field(default_factory=dict)  # statement words defined only in parts not applied -> facet
+    unapplied: Mapping[str, str] = field(default_factory=dict)  # statement words defined only in parts not applied -> facet instance
 
 
 @dataclass(frozen=True)

@@ -284,15 +284,16 @@ RUN_LOG_GUARDRAILS_PHASE = MigrationStep(
     file_suffixes=(".yaml", ".yml"),
 )
 
-# A lock lists the facets in force (decision:2026-12-09-facets-make-standard-modules-composable); one written before lists none.
-_LOCK_FACETS_LINE = re.compile(r"^facets:", re.MULTILINE)
+# A lock lists the facet instances in force (decision:2026-12-09-facets-make-standard-modules-composable); one written
+# before lists none.
+_LOCK_FACET_INSTANCES_LINE = re.compile(r"^facet_instances:", re.MULTILINE)
 _LOCK_MODULES_LINE = re.compile(r"^modules:", re.MULTILINE)
 
-LOCK_WITH_FACETS = MigrationStep(
-    step_slug="lock-with-facets",
+LOCK_WITH_FACET_INSTANCES = MigrationStep(
+    step_slug="lock-with-facet-instances",
     file_names=("selected-modules.lock",),
-    in_old_shape=lambda text: bool(_LOCK_MODULES_LINE.search(text)) and not _LOCK_FACETS_LINE.search(text),
-    migrate=lambda text: _LOCK_MODULES_LINE.sub("facets: []\nmodules:", text, count=1),
+    in_old_shape=lambda text: bool(_LOCK_MODULES_LINE.search(text)) and not _LOCK_FACET_INSTANCES_LINE.search(text),
+    migrate=lambda text: _LOCK_MODULES_LINE.sub("facet_instances: []\nmodules:", text, count=1),
 )
 
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
@@ -318,7 +319,7 @@ STEPS = (
     KINDS_WITH_RECORD_SCHEMA_VERSION,
     RECORDS_WITH_RECORD_SCHEMA_VERSION,
     CLASSIFICATION_BY_ECOSYSTEM,
-    LOCK_WITH_FACETS,
+    LOCK_WITH_FACET_INSTANCES,
 )
 
 
