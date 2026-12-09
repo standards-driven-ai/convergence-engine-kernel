@@ -31,4 +31,4 @@ Two engines that own the same record kind, or take the same action kind, while p
 
 ## Intended Shape
 
-Manifest fields for owned record kinds and action kinds where the record kinds an engine declares do not already give them, compared by the same check, with its tests; prose bounds only if routing needs what typed facts cannot give.
+The manifest's `bounds` field as the earlier Decision names it, stating owned record kinds and action kinds checkably beside `produced_result_kinds`, compared by the same check, with its tests (a different field shape would need a revision of that Decision); prose statements only if routing needs what typed facts cannot give.
