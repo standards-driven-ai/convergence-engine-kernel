@@ -1,10 +1,12 @@
 """Reading the group's configuration for a repository: the kernel's options, and the group workspace's files as merged
 on its default branch.
 
-Effects: reads the kernel's registries, the repository's lint configuration, this machine's workspace directory, and
-the group workspace through git. The group workspace is the one that holds the repository's members and grants: the one
-`.engine-lint.yaml` names in `members_and_grants_workspace_uuid`, else the repository itself. A workspace that cannot be
-found is reported, never guessed at, and its settings are then the registry's defaults.
+Effects: reads the kernel's registries, the repository's lint configuration, this machine's settings and workspace
+directory, and the group workspace through git. The group workspace is, in order: the one `.engine-lint.yaml` names in
+`members_and_grants_workspace_uuid`; the repository itself, when it is a workspace that names no other (it holds
+`workspace.yaml`); else the one this machine acts for (`machine.yaml`), which is how an official repository, naming no
+workspace, reads its group's settings. A workspace that cannot be found is reported, never guessed at, and its settings
+are then the registry's defaults.
 """
 
 from collections.abc import Mapping
@@ -15,6 +17,7 @@ from typing import Any
 from convergence_engine_kernel.configuration_cascade import ReadConfiguration
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.grants.workspaces import (
+    WORKSPACE_IDENTITY_FILE,
     LocatedWorkspace,
     locate_workspace,
     read_workspace_directory,
@@ -25,6 +28,7 @@ from convergence_engine_kernel.group_configuration.settings import GroupConfigur
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.config import CONFIG_FILE
 from convergence_engine_kernel.lint.configuration_checks import CONFIGURATION_KEYS_REGISTRY
+from convergence_engine_kernel.machine_settings import locate_machine_group_workspace
 from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -53,20 +57,23 @@ def personal_data_permitted(root: Path) -> bool:
     return _lint_settings(root).get("personal_data_permitted") is True
 
 
-def holds_its_own_members_and_grants(root: Path) -> bool:
-    """Whether the repository is its own group workspace: its lint configuration names no other."""
-    return _lint_settings(root).get("members_and_grants_workspace_uuid") is None
+def is_its_own_group_workspace(root: Path) -> bool:
+    """Whether the repository is its own group workspace: a workspace (it holds `workspace.yaml`) naming no other."""
+    return (root / WORKSPACE_IDENTITY_FILE).is_file() and _lint_settings(root).get("members_and_grants_workspace_uuid") is None
 
 
 def locate_group_workspace(root: Path) -> LocatedWorkspace:
-    """The workspace holding the repository's members and grants, on its default branch."""
+    """The workspace holding the group's members, grants and configuration for this repository, on its default branch:
+    the one its lint configuration names, else itself when it is a workspace, else the one this machine acts for."""
     workspace_uuid = _lint_settings(root).get("members_and_grants_workspace_uuid")
-    if workspace_uuid is None:
-        branch = default_branch(root)
-        if branch is None:
-            return LocatedWorkspace(unresolved=f"{root} holds its own members and grants but has no default branch")
-        return LocatedWorkspace(root=root, branch=branch)
-    return locate_workspace(str(workspace_uuid), read_workspace_directory(workspace_directory_file()))
+    if workspace_uuid is not None:
+        return locate_workspace(str(workspace_uuid), read_workspace_directory(workspace_directory_file()))
+    if not is_its_own_group_workspace(root):
+        return locate_machine_group_workspace()
+    branch = default_branch(root)
+    if branch is None:
+        return LocatedWorkspace(unresolved=f"{root} holds its own members and grants but has no default branch")
+    return LocatedWorkspace(root=root, branch=branch)
 
 
 def committed_reader(root: Path, revision: str) -> ReadConfiguration:

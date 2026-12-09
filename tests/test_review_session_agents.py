@@ -305,6 +305,8 @@ def opted_in(repository: Path) -> None:
     """A repository holding its own members and grants, whose group opted in to the battery's cost report."""
     git(repository, "init", "-q", "-b", "main")
     (repository / "group-configuration.yaml").write_text("advanced:\n  measurement:\n    battery_costs: true\n")
+    identity = "workspace_uuid: 00000000-0000-4000-8000-000000000077\nworkspace_slug: group\nworkspace_name: Group\n"
+    (repository / "workspace.yaml").write_text(identity)
     git(repository, "add", "-A")
     git(repository, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "opt in")
 

@@ -209,7 +209,10 @@ def repository(tmp_path: Path) -> Path:
     (root / "group-configuration.yaml").write_text(
         yaml.safe_dump({"members": {MEMBER: {"advanced": {"measurement": every_measure}}}}, sort_keys=False)
     )
-    git(root, "add", "guidelines", "registries", "decisions", "guard-log", "notes.md", "group-configuration.yaml")
+    (root / "workspace.yaml").write_text(
+        "workspace_uuid: 00000000-0000-4000-8000-000000000077\nworkspace_slug: group\nworkspace_name: Group\n"
+    )
+    git(root, "add", "guidelines", "registries", "decisions", "guard-log", "notes.md", "group-configuration.yaml", "workspace.yaml")
     git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
     return root
 
