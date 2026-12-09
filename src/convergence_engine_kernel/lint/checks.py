@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_relation_list_heading, is_schema_version
+from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_schema_version
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
@@ -525,20 +525,37 @@ def _check_sections(context: _RecordContext, body: str) -> None:
             context.report("SECTIONS", f"the {section} section holds a `{marker}` line")
 
 
-def _check_relation_lists(context: _RecordContext, body: str) -> None:
-    """A record names each relationship in a typed header field, never in a References, See also or Related section."""
-    for level in range(2, 7):
-        for heading in headings(body, level):
-            if is_relation_list_heading(heading):
-                context.report(
-                    "RELATION_SECTION",
-                    f"the `{heading}` section lists related records in prose: name each relationship in a typed header field "
-                    "its kind declares, or drop an entry related_records or the text already names "
-                    "(artifact-types/registry.md § The Record Header)",
-                )
-
-
 DECISION_KIND = "decision"
+# The kinds whose every record is a standard; a registry is one unless it is an index.
+STANDARD_KINDS = frozenset({"guideline", "pattern"})
+GOVERNED_BY_FIELD = "governed_by"
+RELATED_RECORDS_FIELD = "related_records"
+
+
+def _check_standard_governance(context: _RecordContext, fields: dict[str, Any]) -> None:
+    """A guideline's or a pattern's `governed_by` names only Decisions, and once the record is at its kind's current
+    schema it names every Decision it holds in its header there, not in `related_records`
+    (decision:2026-12-09-each-relationship-is-a-typed-header-field). A record still to be migrated is left to
+    RECORD_SCHEMA_BEHIND, since the migration moves its Decisions."""
+    if context.kind.name not in STANDARD_KINDS:
+        return
+    at_current_schema = fields.get(RECORD_SCHEMA_VERSION_FIELD) == context.kind.record_schema_version
+    for reference in context.references:
+        if reference.field == GOVERNED_BY_FIELD and reference.record_kind != DECISION_KIND:
+            context.report(
+                "STANDARD_GOVERNED_BY_KIND",
+                f"governed_by names {reference.record_kind} `{reference.record_title}`: a {context.kind.name}'s governed_by "
+                "names only Decisions (artifact-types/registry.md § Guideline, § Pattern)",
+            )
+        elif reference.field == RELATED_RECORDS_FIELD and reference.record_kind == DECISION_KIND and at_current_schema:
+            context.report(
+                "STANDARD_DECISION_FIELD",
+                f"related_records names Decision `{reference.record_title}`: a {context.kind.name} names the Decisions that "
+                "govern it in governed_by, and only cites in its text one its kind's governed_by already names "
+                "(artifact-types/registry.md § Guideline, § Pattern)",
+            )
+
+
 DECISION_FORM_FIELD = "decision_form"
 OPTIONS_SECTION = "Options Considered"
 DIRECTIVE_FORM = "directive"
@@ -654,13 +671,13 @@ def check_record(
         if declared.name in fields and declared.field_type not in ("uuid", "slug"):
             _check_field(context, declared, fields[declared.name])
     _check_bare_values(context, fields)
+    _check_standard_governance(context, fields)
     for where in times_not_in_utc(fields):
         context.report("TIME_IN_UTC", not_in_utc_message(where))
     _check_no_template_guidance(context, split.front_matter_text)
     if check_title:
         _check_title(context, fields, split.body)
     _check_sections(context, split.body)
-    _check_relation_lists(context, split.body)
     _check_decision_form(context, fields, split.body)
     return RecordCheckResult(context.findings, _summary(context, fields, split.body))
 

@@ -18,6 +18,8 @@ concerns: $concerns_yaml
 # carries_forward: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   keeps a reviser or extender of a superseded record in force
 # resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this Decision resolves, upheld or dismissed, with why in its Rationale
 # related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles that ground it (artifact-types/registry.md § Decision)
+# principles_set_aside: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles it sets aside, each pair with the leading one declared in a tension
 # related_paths: [docs/some-file.md]   repository paths
 ---
 

@@ -26,7 +26,7 @@ Without it a discipline that needs one more field on a shared kind must declare 
 
 ## Context to Resume
 
-`decision:2026-11-26-record-kinds-are-extended-by-declaration` names `field_extensions` in a declaration, but nothing reads it. A pattern type adds no fields to a pattern, so a question's fields stay prose until a program needs them. Open: whether an extended field is checked where the extension is declared or where the record sits, and how two extensions of one field are refused. A relationship field one engine needs on a kernel kind is a further case: every relationship is a typed field of its own (`decision:2026-12-09-each-relationship-is-a-typed-header-field`), so until extensions are read such a relationship waits in `related_records`.
+`decision:2026-11-26-record-kinds-are-extended-by-declaration` names `field_extensions` in a declaration, but nothing reads it. A pattern type adds no fields to a pattern, so a question's fields stay prose until a program needs them. Open: whether an extended field is checked where the extension is declared or where the record sits, and how two extensions of one field are refused. A relationship field one engine needs on a kernel kind is a further case: every relationship is a typed field of its own (`decision:2026-12-09-each-relationship-is-a-typed-header-field`), so until extensions are read such a relationship has no field on that kind.
 
 ## Intended Shape
 

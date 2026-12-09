@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.context_retrieval.index import declarations_in_force, load_catalog
-from convergence_engine_kernel.declarations import check_declaration
+from convergence_engine_kernel.declarations import check_declaration, template_problems
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.runner import lint_every_scope
 from convergence_engine_kernel.modules.loading import load_selected_modules
@@ -48,8 +48,14 @@ def posture_kind(**overrides: object) -> dict[str, Any]:
 
 
 def template_for(kind: dict[str, Any]) -> str:
-    """A template that matches the kind: every required field keyed, its sections as headings."""
+    """A template that matches the kind: every required field keyed, every optional reference field as a guidance line,
+    its sections as headings."""
     keys = "".join(f"{name}: ${name}\n" for name, spec in kind["fields"].items() if spec.get("required"))
+    keys += "".join(
+        f"# {name}: [{{record_kind: <kind>, record_uuid: <…>, record_title: <…>}}]\n"
+        for name, spec in kind["fields"].items()
+        if spec.get("type") in ("reference", "references") and not spec.get("required")
+    )
     keys += f"record_schema_version: {kind.get('record_schema_version')}\n"
     headings = "".join(f"## {section}\n\n{{…}}\n\n" for section in kind["sections"])
     return f"---\n{keys}---\n\n# $title\n\n{headings}"
@@ -158,7 +164,7 @@ BOLD_UUID = fixed_uuid(702, 4)
 
 class TestRelationshipFields:
     """A kind names each relationship its records state in a typed field of its own, limited to the kinds it may point to;
-    lint resolves every reference object and refuses one of another kind, and no record lists related records in a section."""
+    lint resolves every reference object and refuses one of another kind."""
 
     def related_kind(self, **overrides: object) -> dict[str, Any]:
         kind = posture_kind(**overrides)
@@ -207,22 +213,21 @@ class TestRelationshipFields:
     def test_each_broken_relationship_is_reported(self, engine_with_postures: Path, relations: str, expected: list[str]) -> None:
         assert self.check_ids_for(engine_with_postures, relations) == expected
 
-    @pytest.mark.parametrize("heading", ["## References", "## See also", "### Related records", "## Further reading:", "#### LINKS"])
-    def test_a_section_listing_related_records_is_reported(self, engine_with_postures: Path, heading: str) -> None:
-        body = f"## Posture\n\nShip boldly.\n\n{heading}\n\n- `posture:careful`\n"
-        assert self.check_ids_for(engine_with_postures, "", body) == ["RELATION_SECTION"]
+    def test_a_template_stating_each_relationship_passes(self) -> None:
+        kind = self.related_kind()
+        assert template_problems(kind, template_for(kind)) == []
 
-    @pytest.mark.parametrize(
-        "heading", ["### References to the pinned kernel (chosen)", "## Sources", "## Related work in other engines", "## Relatedness"]
-    )
-    def test_a_heading_that_only_starts_like_one_is_not(self, engine_with_postures: Path, heading: str) -> None:
-        body = f"## Posture\n\nShip boldly.\n\n{heading}\n\nText.\n\n```markdown\n## References\n```\n"
-        assert self.check_ids_for(engine_with_postures, "", body) == []
+    @pytest.mark.parametrize("left_out", ["tempers_postures", "refines_posture"])
+    def test_a_template_leaving_out_a_relationship_is_refused(self, left_out: str) -> None:
+        kind = self.related_kind()
+        template = "".join(line for line in template_for(kind).splitlines(keepends=True) if not line.startswith(f"# {left_out}:"))
+        (problem,) = template_problems(kind, template)
+        assert "does not state the reference fields" in problem and left_out in problem
 
-    @pytest.mark.parametrize("sections", [{"sections": ["Posture", "References"]}, {"optional_sections": ["See Also"]}])
-    def test_a_kind_declaring_such_a_section_is_refused(self, sections: dict[str, list[str]]) -> None:
-        messages = [problem.message for problem in check_declaration({"kinds": [posture_kind(**sections)]}, kernel_declared_kinds())]
-        assert any("no section lists related records" in message for message in messages)
+    def test_a_relationship_keyed_in_the_template_passes(self) -> None:
+        kind = self.related_kind()
+        template = template_for(kind).replace("# refines_posture:", "refines_posture:")
+        assert template_problems(kind, template) == []
 
 
 class TestStructureFields:

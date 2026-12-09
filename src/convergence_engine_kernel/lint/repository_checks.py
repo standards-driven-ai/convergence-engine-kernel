@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from convergence_engine_kernel.front_matter import split_front_matter
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
+from convergence_engine_kernel.lint.checks import STANDARD_KINDS, RecordReference, RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import table_references
 from convergence_engine_kernel.record_kinds import RELATIONSHIP_FIELDS
@@ -145,10 +145,6 @@ def check_index_registry(index: IndexRegistry, kind_name: str, cited_as: str, pr
 
 def parse_index_registry(path: str, text: str) -> IndexRegistry:
     return IndexRegistry(path=path, listed=table_references(split_front_matter(text).body))
-
-
-# The kinds whose every record is a standard; a registry is one unless it is an index.
-STANDARD_KINDS = frozenset({"guideline", "pattern"})
 
 
 def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], index_registry_paths: Iterable[str]) -> list[Finding]:

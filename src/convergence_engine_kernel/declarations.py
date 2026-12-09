@@ -105,34 +105,6 @@ _GUIDANCE_FIELD = re.compile(r"^#\s*([a-z][a-z0-9]*(?:_[a-z0-9]+)*):")
 _TOP_LEVEL_KEY = re.compile(r"^([a-z][a-z0-9]*(?:_[a-z0-9]+)*):")
 
 
-# A section headed one of these lists related records in prose, where no tool can follow them: each relationship is
-# named instead by a typed header field of its own (artifact-types/registry.md § The Record Header), compared lowercase.
-RELATION_LIST_HEADINGS = frozenset(
-    {
-        "references",
-        "see also",
-        "related",
-        "related records",
-        "related decisions",
-        "related standards",
-        "related guidelines",
-        "related documents",
-        "related reading",
-        "related work",
-        "related links",
-        "further reading",
-        "links",
-        "cross-references",
-        "cross references",
-    }
-)
-
-
-def is_relation_list_heading(heading: str) -> bool:
-    """Whether a heading names a section that lists related records rather than holding content of its own."""
-    return " ".join(heading.strip().rstrip(":").split()).lower() in RELATION_LIST_HEADINGS
-
-
 @dataclass(frozen=True)
 class DeclarationProblem:
     check_id: str
@@ -303,12 +275,6 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         problems.append(_problem(f"kind {label}: purpose is one sentence saying what the kind's records hold"))
     if "read_whole" in kind and kind["read_whole"] is not True:
         problems.append(_problem(f"kind {label}: read_whole is `true` when present, left out otherwise"))
-    declared_sections = [section for key in ("sections", "optional_sections") if _is_text_list(kind.get(key)) for section in kind[key]]
-    listing = [section for section in declared_sections if is_relation_list_heading(section)]
-    if listing:
-        problems.append(
-            _problem(f"kind {label}: no section lists related records ({', '.join(listing)}); declare a typed field per relationship")
-        )
     markers = kind.get("section_markers", {})
     if not isinstance(markers, dict) or not all(isinstance(text, str) and section in kind["sections"] for section, text in markers.items()):
         problems.append(_problem(f"kind {label}: section_markers maps a declared section to the text it must hold"))
@@ -398,9 +364,10 @@ _TEMPLATE_SCHEMA_VERSION = re.compile(rf"^{RECORD_SCHEMA_VERSION_FIELD}: *(\S*) 
 
 
 def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
-    """How a Markdown kind's template departs from its declaration: its front matter keys every required field and
-    names only declared fields (an optional one as a `# field:` guidance line), and its `##` headings are the kind's
-    sections in order, with only its optional sections besides. A kind with no sections leaves its headings free."""
+    """How a Markdown kind's template departs from its declaration: its front matter keys every required field, states
+    every reference field the kind declares (an optional one as a `# field:` guidance line), so a writer sees each
+    relationship the kind's records can state, and names only declared fields; its `##` headings are the kind's sections
+    in order, with only its optional sections besides. A kind with no sections leaves its headings free."""
     named = template_text.replace("$uuid_field", f"{kind['name']}_uuid").replace("$slug_field", f"{kind['name']}_slug")
     lines = [_without_line_placeholders(line) for line in named.splitlines()]
     if not lines or lines[0].strip() != "---" or "---" not in (line.strip() for line in lines[1:]):
@@ -413,6 +380,9 @@ def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
     missing = [name for name, spec in fields.items() if spec.get("required") and name not in keyed]
     if missing:
         problems.append(f"the template's front matter lacks the required fields {', '.join(missing)}")
+    unstated = [name for name, spec in fields.items() if spec.get("type") in ("reference", "references") and name not in [*keyed, *guided]]
+    if unstated:
+        problems.append(f"the template's front matter does not state the reference fields {', '.join(unstated)}")
     stated = _TEMPLATE_SCHEMA_VERSION.search("\n".join(lines[1:end]))
     if stated is None or stated.group(1) != str(kind["record_schema_version"]):
         version = kind["record_schema_version"]
