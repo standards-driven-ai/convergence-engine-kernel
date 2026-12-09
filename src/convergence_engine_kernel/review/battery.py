@@ -25,7 +25,6 @@ from convergence_engine_kernel.kernel_data import (
 )
 from convergence_engine_kernel.lint.change_checks import CHANGE_KIND
 from convergence_engine_kernel.lint.checks import RatificationMark
-from convergence_engine_kernel.lint.config import read_config as read_lint_config
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.machine_settings import machine_group_records
@@ -210,10 +209,7 @@ def gate_merge(root: Path, base: str | None, head: str, read_workspace: Workspac
     covered by a statement its member signed with a key listed before the request (statements/gate.py)."""
     kinds = kernel_kinds()
     start = merge_base(root, target_branch(root, base), head)
-    config = read_lint_config(root, kinds)
-    members = members_before(
-        root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), machine_group_records, kinds
-    )
+    members = members_before(root, start, read_workspace or machine_workspace_reader(), machine_group_records, kinds)
     return gate_request(root, start, head, kinds, members)
 
 
@@ -221,10 +217,7 @@ def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader |
     """The members as they stand before the working tree's request, for `engine-record sign-statement`."""
     kinds = kernel_kinds()
     start = merge_base(root, base, WORKING_TREE)
-    config = read_lint_config(root, kinds)
-    return members_before(
-        root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), machine_group_records, kinds
-    )
+    return members_before(root, start, read_workspace or machine_workspace_reader(), machine_group_records, kinds)
 
 
 def lint_lines(root: Path, since: str) -> list[str]:

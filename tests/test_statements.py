@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.grants.workspaces import register_workspace
+from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, register_workspace
+from convergence_engine_kernel.lint.config import members_workspace_uuid_in
 from convergence_engine_kernel.machine_settings import set_group_workspace
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_for_signing
@@ -424,6 +425,23 @@ class TestGoverningFiles:
         assert any("no root grant is known" in problem for problem in repository.gate())
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [(None, None), ("", None), (LINT, None), (f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n", GROUP_WORKSPACE)],
+)
+def test_the_members_workspace_a_lint_configuration_names(text: str | None, expected: str | None) -> None:
+    assert members_workspace_uuid_in(text, "at the merge base") == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [("- a list\n", "must be a mapping"), ("members_and_grants_workspace_uuid: group\n", "version 4 UUID")],
+)
+def test_a_members_workspace_setting_that_is_not_one_is_refused(text: str, message: str) -> None:
+    with pytest.raises(MalformedRecord, match=message):
+        members_workspace_uuid_in(text, "at the merge base")
+
+
 class TestWhereTheMembersAreRead:
     """An official repository holds no group's files, so its members are the group workspace's this machine acts for."""
 
@@ -487,6 +505,41 @@ class TestWhereTheMembersAreRead:
         break_it(group, isolated_machine_configuration)
         with pytest.raises(InvalidArgument, match=rf"{reason}.*{SET_GROUP_WORKSPACE}"):
             official.gate()
+
+    def test_a_request_naming_a_members_workspace_does_not_move_where_its_signatures_are_checked(
+        self, repository: Repository, tmp_path: Path
+    ) -> None:
+        group_workspace(tmp_path / "group", [repository.stranger_public])
+        repository.write(".engine-lint.yaml", LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
+        repository.write(DECISION, decision(FOUNDER))
+        repository.sign(FOUNDER, repository.stranger_key)
+        problems = repository.gate()  # its reader of a named workspace fails the test if it is called
+        assert any("not signed by a key member" in problem for problem in problems)
+
+    def test_a_request_removing_the_named_members_workspace_is_still_checked_against_it(self, official: Repository) -> None:
+        official.write(".engine-lint.yaml", LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
+        official.commit("name the members workspace")
+        official.merge()
+        official.write(".engine-lint.yaml", LINT)
+        official.commit("the request")
+        asked: list[str] = []
+
+        def read_workspace(workspace_uuid: str) -> WorkspaceRecords:
+            asked.append(workspace_uuid)
+            return WorkspaceRecords(unresolved="the named workspace is not on this machine")
+
+        with pytest.raises(InvalidArgument, match="the named workspace is not on this machine"):
+            gate_merge(official.root, "main", "HEAD", read_workspace)
+        assert asked == [GROUP_WORKSPACE]
+
+    def test_a_merge_base_lint_configuration_that_does_not_parse_refuses(self, official: Repository) -> None:
+        official.write(".engine-lint.yaml", "governed_dirs: [unclosed\n")
+        official.commit("a broken configuration")
+        official.merge()
+        official.write(".engine-lint.yaml", LINT)
+        official.commit("the request")
+        with pytest.raises(MalformedRecord, match="at the merge base does not parse"):
+            gate_merge(official.root, "main", "HEAD", lambda _uuid: pytest.fail("no workspace is named"))
 
     def test_a_workspace_holding_its_own_members_reads_itself(self, repository: Repository, tmp_path: Path) -> None:
         group_workspace(tmp_path / "group", [repository.stranger_public])
