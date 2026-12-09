@@ -212,6 +212,7 @@ def ratify(root: Path, record: str, ratification: Ratification) -> list[str]:
         kernel_vocabularies(kinds),
         lambda _uuid: WorkspaceRecords(unresolved="none"),
         {},
+        None,
     )
     return list(result.warnings)
 

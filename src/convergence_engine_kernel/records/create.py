@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from convergence_engine_kernel.declarations import home_field_names
 from convergence_engine_kernel.errors import InvalidArgument, RecordExists
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
-from convergence_engine_kernel.grants.model import MODULE_CAPABILITY_SEPARATOR, is_module_capability
+from convergence_engine_kernel.grants.model import QUALIFIED_CAPABILITY_SEPARATOR, is_qualified_capability
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, minted_on, uuid_version
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_role_capabilities, read_template, read_vocabulary
 from convergence_engine_kernel.lint.exception_checks import content_sha256, finding_fingerprint
@@ -275,11 +275,11 @@ def grant_capabilities(role: str | None, capabilities: list[str], known_capabili
     if len(set(capabilities)) != len(capabilities):
         raise InvalidArgument("--capability lists a value more than once")
     for capability in capabilities:
-        if capability not in known_capabilities and not is_module_capability(capability):
+        if capability not in known_capabilities and not is_qualified_capability(capability):
             raise InvalidArgument(
                 f"--capability `{capability}` is not in registry:capabilities, and no standard module selected here signs a kind"
                 f" with it ({', '.join(sorted(known_capabilities))}); name a standard module's capability as"
-                f" {{module_slug}}{MODULE_CAPABILITY_SEPARATOR}{{capability}}"
+                f" {{module_slug}}{QUALIFIED_CAPABILITY_SEPARATOR}{{capability}}"
             )
     return list(dict.fromkeys([*bundled, *capabilities]))
 

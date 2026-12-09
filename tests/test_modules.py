@@ -4,7 +4,7 @@ standard module) plus small standard modules written here; it is reached by `fil
 
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
@@ -28,7 +28,7 @@ from convergence_engine_kernel.lint.runner import lint_repository, vocabularies_
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY, module_directory
 from convergence_engine_kernel.modules.cli import main as module_main
 from convergence_engine_kernel.modules.git_source import GitSource
-from convergence_engine_kernel.modules.loading import load_selected_modules, module_standings
+from convergence_engine_kernel.modules.loading import kinds_in_force, load_selected_modules, module_standings
 from convergence_engine_kernel.modules.manifest import manifest_problems
 from convergence_engine_kernel.modules.operations import add_module, add_modules, list_modules, lock_modules, sync_modules
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE, selection_digest
@@ -36,7 +36,6 @@ from convergence_engine_kernel.procedures.operations import open_runs, procedure
 from convergence_engine_kernel.procedures.store import load_procedure_set
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.review.battery import kinds_in_force
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.statements.coverage import requirements
 from tests.conftest import fixed_uuid
@@ -1195,8 +1194,8 @@ class TestSigningAModuleKind:
         monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
         return root
 
-    def ratify(self, root: Path, member_uuid: str, grant_uuid: str) -> int:
-        arguments = ["ratify", self.USE_CASE_PATH, "--root", str(root), "--member-uuid", member_uuid, "--source", SOURCE]
+    def ratify(self, root: Path, member_uuid: str, grant_uuid: str, record: str = USE_CASE_PATH) -> int:
+        arguments = ["ratify", record, "--root", str(root), "--member-uuid", member_uuid, "--source", SOURCE]
         return record_main([*arguments, "--grant-uuid", grant_uuid, "--date", "2026-12-08"])
 
     def new_grant(self, root: Path, capability: str) -> int:
@@ -1216,10 +1215,11 @@ class TestSigningAModuleKind:
         assert f"workspace_uuid: {WORKSPACE}" in mark
         assert lint_with_modules(root) == []
 
-    def test_a_grant_qualified_by_another_module_is_refused(
-        self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    @pytest.mark.parametrize("capability", ["other-module/confirm-use-case", "use-case/confirm-everything"])
+    def test_a_qualified_name_the_module_does_not_sign_with_is_refused(
+        self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], capability: str
     ) -> None:
-        root = self.selecting(selected, tmp_path, monkeypatch, self.group(tmp_path, "other-module/confirm-use-case"))
+        root = self.selecting(selected, tmp_path, monkeypatch, self.group(tmp_path, capability))
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 2
         assert "does not allow confirm-use-case" in capsys.readouterr().err
         assert "ratified:" not in (root / self.USE_CASE_PATH).read_text(encoding="utf-8")
@@ -1231,7 +1231,7 @@ class TestSigningAModuleKind:
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 2
         assert "is not a record in this repository" in capsys.readouterr().err
 
-    def test_a_bare_grant_where_the_module_is_selected(self, selected: Path) -> None:
+    def test_a_bare_grant_entitles_a_mark_where_the_module_is_selected(self, selected: Path) -> None:
         lint_configuration = WORKSPACE_LINT.replace("[use-cases]", "[use-cases, members, grants]")
         (selected / ".engine-lint.yaml").write_text(lint_configuration + "workspace_identity_file: workspace.yaml\n", encoding="utf-8")
         write(selected, "workspace.yaml", WORKSPACE_IDENTITY)
@@ -1267,3 +1267,25 @@ class TestSigningAModuleKind:
         )
         assert [(requirement.path, requirement.acceptable) for requirement in needed] == [(self.USE_CASE_PATH, frozenset({DELEGATE}))]
         assert requirements([self.USE_CASE_PATH], lambda _path: None, lambda _path: marked.encode(), kernel_kinds(), frozenset())[0] == []
+
+    def test_a_use_case_in_a_project_that_selects_the_module_is_ratified(
+        self, workspace: Path, standards: SourceRepository, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Ratify reads the kinds in force where the record sits, as lint does: a project's own selection inside the project."""
+        (workspace / "products").mkdir()
+        add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url, project="products")
+        root = self.selecting(workspace, tmp_path, monkeypatch, self.group(tmp_path))
+        (root / self.USE_CASE_PATH).unlink()
+        record = f"products/{self.USE_CASE_PATH}"
+        (root / record).parent.mkdir(parents=True)
+        (root / record).write_text(example("conforming"), encoding="utf-8")
+        assert self.ratify(root, DELEGATE, DELEGATED_GRANT, record) == 0
+        assert "capability: confirm-use-case" in (root / record).read_text(encoding="utf-8")
+        assert kinds_in_force(root).locate(PurePosixPath(record)) is not None
+        assert kinds_in_force(root).locate(PurePosixPath(self.USE_CASE_PATH)) is None
+
+    @pytest.mark.parametrize("path", [SELECTION_FILE, LOCK_FILE, f"products/{SELECTION_FILE}", f"products/{LOCK_FILE}"])
+    def test_a_change_to_a_selection_or_its_lock_is_signed_by_the_root(self, path: str) -> None:
+        """They decide the kinds whose marks need a statement, so a request cannot drop a requirement unsigned."""
+        needed, _ = requirements([path], lambda _path: b"before", lambda _path: b"after", kernel_kinds(), frozenset({ROOT_HOLDER}))
+        assert [(requirement.path, requirement.acceptable) for requirement in needed] == [(path, frozenset({ROOT_HOLDER}))]

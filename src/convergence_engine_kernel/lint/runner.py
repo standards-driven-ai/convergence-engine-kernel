@@ -1118,7 +1118,7 @@ def lint_scope(
             _engine_uuid(files, config),
             changed,
             read_workspace or machine_workspace_reader(),
-            modules.signing_modules,
+            modules.module_slug_by_signed_kind,
         )
     )
     findings.extend(

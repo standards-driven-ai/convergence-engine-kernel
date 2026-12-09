@@ -14,7 +14,8 @@ from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
 from convergence_engine_kernel.lint.runner import known_capabilities, vocabularies_for
 from convergence_engine_kernel.markdown import table_values
 from convergence_engine_kernel.modules.held import held_check_ids
-from convergence_engine_kernel.modules.loading import LoadedModules, load_selected_modules, module_standings, no_modules
+from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
+from convergence_engine_kernel.modules.projects import project_directories, project_of
 from convergence_engine_kernel.record_kinds import RecordKind
 from convergence_engine_kernel.records.create import (
     create_assumption,
@@ -37,7 +38,7 @@ from convergence_engine_kernel.records.create import (
 )
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.tables import sort_union_tables
-from convergence_engine_kernel.review.battery import kinds_in_force, members_for_signing
+from convergence_engine_kernel.review.battery import members_for_signing
 from convergence_engine_kernel.statements.sign import sign_statement
 
 
@@ -69,16 +70,12 @@ def _root_in(argv: list[str]) -> Path:
     return Path(".").resolve()
 
 
-# The subcommands that read the kinds in force at --root: the selected standard modules' and the repository's own.
-_READING_KINDS_IN_FORCE = frozenset({"new", "ratify"})
-
-
-def _modules_at(root: Path) -> LoadedModules:
-    """The standard modules in force at `root`, with the repository's own kinds. Standard modules that cannot be loaded leave
-    the kernel's kinds alone, with a warning naming why; a record of one of their kinds is then not a record here, so
-    nothing is created or signed under it."""
+def _modules_at(root: Path, project: str | None = None) -> LoadedModules:
+    """The standard modules in force at `root`, or in `project`, with the repository's own kinds. Standard modules that cannot be
+    loaded leave the kernel's kinds alone, with a warning naming why; a record of one of their kinds is then not a record
+    here, so nothing is created or signed under it."""
     try:
-        return load_selected_modules(root)
+        return load_selected_modules(root, project)
     except KernelError as error:
         print(
             f"engine-record: warning: the kinds in force at {root} cannot be read, so only the kernel's are used: {error}",
@@ -294,8 +291,9 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
 
 def main(argv: list[str] | None = None) -> int:
     given = sys.argv[1:] if argv is None else argv
-    modules = _modules_at(_root_in(given)) if given[:1] and given[0] in _READING_KINDS_IN_FORCE else no_modules()
-    arguments = _parser(_declared_kinds(modules) if given[:1] == ["new"] else []).parse_args(given)
+    # `new` offers the kinds in force at --root; `ratify` and `sign-statement` read the kinds in force at each path themselves.
+    modules = _modules_at(_root_in(given)) if given[:1] == ["new"] else no_modules()
+    arguments = _parser(_declared_kinds(modules)).parse_args(given)
     if arguments.command == "mint-uuid":
         print(MINTER_OF_CLASS[IdentityClass(arguments.identity_class)]())
         return 0
@@ -307,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     today = datetime.date.today()
     if arguments.command == "ratify":
-        return _ratify(root, modules, arguments, today)
+        return _ratify(root, arguments, today)
     if arguments.command == "sign-statement":
         try:
             path = sign_statement(
@@ -430,7 +428,7 @@ def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Nam
     )
 
 
-def _ratify(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> int:
+def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> int:
     if (arguments.source is None) == (arguments.stated_at is None):
         print(
             "engine-record: give --source where the member signed, or --stated-at for an approval stated to an agent;"
@@ -439,12 +437,19 @@ def _ratify(root: Path, modules: LoadedModules, arguments: argparse.Namespace, t
         )
         return 2
     try:
+        # The kinds in force where the record sits, read as lint reads them: a project's own inside a project, configured by
+        # its own .engine-lint.yaml when it has one.
+        project = project_of(arguments.record, project_directories(root))
+        modules = _modules_at(root, project)
         kinds = modules.kinds
-        provider_check_ids = modules.check_ids | held_check_ids(root, module_standings())
+        project_root = root / project if project is not None else root
+        own_roots = [project_root, root] if project is not None else [root]
+        configured_at = project_root if (project_root / CONFIG_FILE).is_file() else root
+        provider_check_ids = modules.check_ids | held_check_ids(project_root, module_standings())
         # A workspace not yet linted by the kernel has no .engine-lint.yaml; its defaults apply.
         config = (
-            read_config(root, kinds, provider_check_ids)
-            if (root / CONFIG_FILE).is_file()
+            read_config(configured_at, kinds, provider_check_ids)
+            if (configured_at / CONFIG_FILE).is_file()
             else config_from_mapping({}, kinds, provider_check_ids)
         )
         workspace_uuid = arguments.grant_workspace_uuid
@@ -464,9 +469,10 @@ def _ratify(root: Path, modules: LoadedModules, arguments: argparse.Namespace, t
             ratification,
             config,
             kinds,
-            vocabularies_for(modules, [root]),
+            vocabularies_for(modules, own_roots),
             machine_workspace_reader(),
-            modules.signing_modules,
+            modules.module_slug_by_signed_kind,
+            project,
         )
     except KernelError as error:
         print(f"engine-record: {error}", file=sys.stderr)

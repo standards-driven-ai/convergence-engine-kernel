@@ -102,8 +102,8 @@ def _issuance_problems(grant: Grant, relied_on: datetime.date, records: GrantRec
     return problems + _issuance_problems(issuer, relied_on, records, visited)
 
 
-def chain_problems(mark: Mark, records: GrantRecords, signing_module_slug: str | None = None) -> list[str]:
-    """Everything wrong with the grant a mark names and the chain behind it (GRANT_CHAIN). `signing_module_slug` is the selected
+def chain_problems(mark: Mark, records: GrantRecords, declaring_module_slug: str | None = None) -> list[str]:
+    """Everything wrong with the grant a mark names and the chain behind it (GRANT_CHAIN). `declaring_module_slug` is the selected
     standard module that declares the signed record's kind, None for a kind the kernel or the repository declares: a grant may
     then name the capability qualified by that module's slug."""
     if mark.grant_uuid is None:
@@ -120,7 +120,7 @@ def chain_problems(mark: Mark, records: GrantRecords, signing_module_slug: str |
     if mark.covered_as is None:
         problems.append("a mark naming a grant records what it was covered as (covered_as)")
     else:
-        outcome = decide(grant, capability_names(mark.capability, signing_module_slug), mark.covered_as)
+        outcome = decide(grant, capability_names(mark.capability, declaring_module_slug), mark.covered_as)
         if outcome is Outcome.DENIED:
             problems.append(f"grant:{grant.slug} denies {mark.capability} for this record")
         elif outcome is Outcome.NOT_ALLOWED:

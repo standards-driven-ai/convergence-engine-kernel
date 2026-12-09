@@ -29,8 +29,8 @@ from convergence_engine_kernel.lint.config import read_config as read_lint_confi
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.markdown import section_text
-from convergence_engine_kernel.modules.loading import load_selected_modules
-from convergence_engine_kernel.record_kinds import RecordKinds, kernel_kinds
+from convergence_engine_kernel.modules.loading import kinds_in_force
+from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.config import (
     CONFIG_FILE,
     LOCAL_CONFIG_FILE,
@@ -205,16 +205,10 @@ def scope_change(root: Path, base: str | None, head: str = WORKING_TREE, today: 
     return Scope(config, change_set, selection)
 
 
-def kinds_in_force(root: Path) -> RecordKinds:
-    """The kinds whose marks need a statement at `root`: the kernel's, the selected standard modules' and the repository's own,
-    read as lint reads them. Standard modules that cannot be loaded stop the tool, so no mark of theirs goes uncovered."""
-    return load_selected_modules(root).kinds
-
-
 def gate_merge(root: Path, base: str | None, head: str, read_workspace: WorkspaceReader | None = None) -> list[str]:
     """The pre-merge gate: every mark the request adds, changes or removes, and every record changed under a mark, is
     covered by a statement its member signed with a key listed before the request (statements/gate.py). The marks are those of
-    every kind in force at `root`, the selected standard modules' included."""
+    every kind in force at each path, the selected standard modules' included, read at `root` as lint reads them."""
     kinds = kernel_kinds()
     start = merge_base(root, target_branch(root, base), head)
     config = read_lint_config(root, kinds)

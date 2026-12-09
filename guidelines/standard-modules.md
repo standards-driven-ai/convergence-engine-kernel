@@ -49,9 +49,9 @@ How a standard module (a released, versioned set of standards an engine or works
 
 ## Signing a Standard Module's Kinds
 
-- A sealed kind a standard module declares names the capability that signs it in its `signed_by`, and that is the capability's only registration: the module keeps no capabilities registry of its own, and the kernel's `registry:capabilities` never lists it. Name a capability for the act on the kind (`confirm-use-case`), so a group can grant it without granting the kernel's broader ones.
-- Where the module is selected, its capability is known like the kernel's: a grant there names it bare, and lint and `engine-record` accept it. A grant held where the module is not selected, the group's members-and-grants workspace among them, names it as `{module_slug}/{capability}`, which entitles a mark only on that module's kind where the module is selected (`guideline:members-and-grants` § Grants).
-- `engine-record ratify` and `sign-statement` and `engine-review gate` read the kinds in force at the repository's root, the selected standard modules' included, as lint does, so they need the selected modules synced (`engine-module sync`). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
+- A sealed kind a standard module declares names the capability that signs it in its `signed_by`, and that declaration registers it: the kernel's `registry:capabilities` does not list it.
+- How a grant names it, bare where the module is selected and as `{module_slug}/{capability}` anywhere: `guideline:members-and-grants` § Grants.
+- `engine-record ratify`, `sign-statement` and `engine-review gate` read the selected standard modules' kinds (`guideline:members-and-grants` § Ratifying a Record, § Signed Statements), so they need the selected modules synced (`engine-module sync`). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
 
 ## What a Selecting Repository May Change
 

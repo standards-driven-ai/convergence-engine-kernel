@@ -28,7 +28,8 @@ from convergence_engine_kernel.grants.model import (
     Within,
     capability_names,
     covered_as_problems,
-    is_module_capability,
+    is_qualified_capability,
+    names_may_denote_one_capability,
     statement_problems,
 )
 from convergence_engine_kernel.grants.workspaces import (
@@ -283,7 +284,7 @@ class TestModuleCapabilities:
         ],
     )
     def test_a_qualified_name_is_a_module_slug_and_a_capability(self, name: str, expected: bool) -> None:
-        assert is_module_capability(name) is expected
+        assert is_qualified_capability(name) is expected
 
     def test_a_module_kinds_capability_has_its_qualified_name_too(self) -> None:
         assert capability_names("confirm-use-case", "use-case") == ("confirm-use-case", self.QUALIFIED)
@@ -321,6 +322,36 @@ class TestModuleCapabilities:
         for denied in (self.QUALIFIED, "confirm-use-case"):
             records = self.records(allow("confirm-use-case", self.QUALIFIED), deny(denied))
             assert any("denies" in problem for problem in chain_problems(self.confirmation(), records, "use-case"))
+
+    @pytest.mark.parametrize(
+        "first, second, expected",
+        [
+            ("confirm-use-case", "confirm-use-case", True),
+            ("confirm-use-case", "use-case/confirm-use-case", True),
+            ("other-module/confirm-use-case", "confirm-use-case", True),
+            ("use-case/confirm-use-case", "other-module/confirm-use-case", False),
+            ("confirm-use-case", "use-case/confirm-everything", False),
+            ("ratify-decision", "raise-objection", False),
+        ],
+    )
+    def test_which_names_may_denote_one_capability(self, first: str, second: str, expected: bool) -> None:
+        assert names_may_denote_one_capability(first, second) is expected
+        assert names_may_denote_one_capability(second, first) is expected
+
+    @pytest.mark.parametrize(
+        "denied, given",
+        [("confirm-use-case", "use-case/confirm-use-case"), ("use-case/confirm-use-case", "confirm-use-case")],
+    )
+    def test_a_signers_deny_under_either_name_stops_giving_the_other(self, denied: str, given: str) -> None:
+        signer = self.records(allow("confirm-use-case", self.QUALIFIED, "grant-capability"), deny(denied))
+        granted = delegated(allow(given))
+        problems = grant_problems(granted, grant_records([*signer.grants.values(), granted], MEMBERS))
+        assert any("beyond what" in problem for problem in problems)
+
+    def test_a_deny_of_another_modules_capability_leaves_this_modules(self) -> None:
+        signer = self.records(allow(self.QUALIFIED, "grant-capability"), deny("other-module/confirm-use-case"))
+        granted = delegated(allow(self.QUALIFIED))
+        assert grant_problems(granted, grant_records([*signer.grants.values(), granted], MEMBERS)) == []
 
     def test_a_qualified_capability_is_given_only_by_a_member_who_holds_it(self) -> None:
         holding = self.records(allow(self.QUALIFIED, "grant-capability"))
@@ -797,6 +828,7 @@ class TestRatify:
             kernel_vocabularies(kinds),
             lambda _uuid: WorkspaceRecords(unresolved="none"),
             {},
+            None,
         )
         return list(result.warnings)
 
@@ -1003,7 +1035,7 @@ class TestCreate:
 
     @pytest.mark.parametrize(
         "role, capabilities",
-        [(None, []), ("owner", []), (None, ["rule-everything"]), (None, ["waive-checks"])],
+        [(None, []), ("owner", []), (None, ["rule-everything"]), (None, ["waive-checks"]), (None, ["waive-check", "waive-check"])],
     )
     def test_a_grant_needs_registered_capabilities(self, role: str | None, capabilities: list[str]) -> None:
         with pytest.raises(InvalidArgument):
