@@ -60,7 +60,7 @@ A claim that something does not exist, is not published or is not supported rest
 
 ## Verify Before Stating
 
-These rules cover everything an agent states, not only what it commits: a report, a hand-back to the agent or session that called it, a pull request description, a merge summary, and an answer or a question to a member.
+These rules cover everything an agent states, not only what it commits: a report, a hand-back to the agent or session that called it, a pull request description, a merge summary, and an answer or a question to a member. `guardrail:external-claims` checks the pull request description; a report, a hand-back or an answer has no check and rests on these rules alone.
 
 1. **Verify, then state.** Before stating a claim about the outside world, a vendor's claim included, check it against its owning source (§ The Owning Source) and cite that source in the form § Citation Form gives. Memory, another session's notes and a secondhand page find a claim; they never verify one.
 2. **Verify first; mark only what cannot be verified.** A claim that cannot be verified is never stated as fact: say that it is unverified, what would verify it (the source to read, the test to run, the owner to ask), and that nothing may rest on it until then. In a committed text the marker is `TODO(verify)` (§ Unknowns Are Marked, Never Filled).

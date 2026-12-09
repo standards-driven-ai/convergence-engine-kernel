@@ -26,7 +26,7 @@ related_records:
 2. **Verify, then state.** An agent checks a claim about the outside world, a vendor's claim included, against its owning source before stating it, and cites that source.
 3. **What cannot be verified is never stated as fact.** The agent verifies first; if it cannot, it says the point is unverified, what would verify it, and that nothing may rest on it. A question to a member carries no unverified premise as fact.
 4. **Claims about the repository are verified too**: a check reported as passing was run, and a file reported as saying something was read, in the session that reports it.
-5. **It holds in every engine through the kernel.** `guideline:session-conduct` § Memory and Reporting points to it; the scaffold's `CLAUDE.md` and the kernel's carry it as a working agreement; the reviewer and blind-reader templates carry it as a rule; and `guardrail:external-claims` reads the pull request description beside the diff.
+5. **It holds in every engine through the kernel.** `guideline:session-conduct` § Memory and Reporting points to it; the scaffold's `CLAUDE.md` and the kernel's carry it as a working agreement; the checklist-reviewer template and `guardrail:explain-back`'s reader instructions carry it as a rule; and `guardrail:external-claims` reads the pull request description beside the diff.
 
 ## Rationale
 
@@ -85,7 +85,7 @@ No new rule; the existing guideline governs records only.
 
 - `guideline:sourcing-and-citation` gains § Verify Before Stating, and its opening names reports, pull request descriptions and questions to a member.
 - `guardrail:external-claims` reviews the pull request description as well as the diff; the review-battery skill template gives its reviewer the description's path. Its hybrid form still reads the diff only.
-- `guideline:session-conduct`, the kernel's `CLAUDE.md`, the scaffold's `CLAUDE.md` template, and the checklist-reviewer and blind-reader templates each carry one line pointing to the rule; `engine-review write-reviewers` regenerates the reviewers.
+- `guideline:session-conduct`, the kernel's `CLAUDE.md`, the scaffold's `CLAUDE.md` template, the checklist-reviewer template and `guardrail:explain-back` § Reader Instructions each carry one line pointing to the rule; `engine-review write-reviewers` regenerates the reviewers.
 - An engine receives the template and guideline changes when it moves its kernel pin; its own `CLAUDE.md`, written by the scaffold before this change, gains the line by hand or at its next regeneration.
 
 ## Authors and Contributors
