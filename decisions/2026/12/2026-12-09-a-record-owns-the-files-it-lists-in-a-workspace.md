@@ -14,7 +14,7 @@ revises: [{record_kind: decision, record_uuid: b57eace6-1658-4e20-b0eb-e26d6fd14
 
 ## Challenge Statement
 
-The standards repository's `technical-design` result kind (the standards repository's `standard-modules/result-kind/technical-design/definition.md` § Home and Owned Files, read at its pull request #6 branch commit f9b84581a1d10cdfd03509b469dfe49deede48eb) gives each design a folder and companion files that are not records: OpenAPI contracts, semantics, events, item schemas and test specifications. The design lists them in its header field `owned_files`. The kernel rules that every piece of content is a record of a registered kind (`decision:2026-12-06-content-uses-the-registered-record-kinds`), and its lint checks Markdown: a companion Markdown file is `UNRECOGNIZED_RECORD` inside a governed directory, where no exemption reaches it, and `CONTENT_OUTSIDE_KINDS` outside one. A workspace that holds a design with Markdown companions, such as test specifications or an event catalogue, cannot pass lint. Building the result kind found 26 such findings on one full design in a scratch workspace (the standards repository's `backlog/kernel-lint-treats-a-records-folder-as-the-records.md` § Context to Resume, at the same commit).
+The standards repository's `technical-design` result kind (the standards repository's `standard-modules/result-kind/technical-design/definition.md` § Home and Owned Files, read at its pull request #6 branch commit f9b84581a1d10cdfd03509b469dfe49deede48eb) gives each design a folder and companion files that are not records: contracts in OpenAPI (event contracts among them), item schemas and test specifications. The design lists them in its header field `owned_files`. The kernel rules that every piece of content is a record of a registered kind (`decision:2026-12-06-content-uses-the-registered-record-kinds`), and its lint checks Markdown: a companion Markdown file is `UNRECOGNIZED_RECORD` inside a governed directory, where no exemption reaches it, and `CONTENT_OUTSIDE_KINDS` outside one. A workspace that holds a design with Markdown companions, such as test specifications or an event catalogue, cannot pass lint. Building the result kind found 26 such findings on one full design in a scratch workspace (the standards repository's `backlog/kernel-lint-treats-a-records-folder-as-the-records.md` § Context to Resume, at the same commit).
 
 ## Decision
 
@@ -65,7 +65,7 @@ Declare kinds for contracts, semantics, events, item schemas and test specificat
 **Disadvantages**
 
 - A header does not fit an OpenAPI document or an item schema, whose own standards give their form.
-- Five or more kinds, each with a Decision, template and home, for content whose shape the result kind owns; `guideline:record-kind-standard` § When a New Kind Is Warranted admits a kind only where no existing one fits, and here the design already holds them.
+- Five or more kinds, each with a Decision, template and home, for content whose shape the result kind owns; `guideline:record-kind-standard` § When a New Kind Is Warranted admits a kind only where no existing one fits, and the existing `technical-design` kind already holds them in its records' folders.
 - Every companion would need its own identity and links back to its design, duplicating what the design's list says.
 
 ### A declared ownership property on a field
