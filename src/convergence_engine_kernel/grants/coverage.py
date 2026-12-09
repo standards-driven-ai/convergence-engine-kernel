@@ -13,8 +13,11 @@ from convergence_engine_kernel.record_kinds import REPOSITORY_SCOPE
 RATIFY_RESULT = "ratify-result"
 
 
-def record_coverage(kind_name: str, fields: Mapping[str, Any], engine_uuid: str | None, capability: str) -> Coverage | str:
-    """The record's coverage, or why it cannot be computed."""
+def record_coverage(
+    kind_name: str, fields: Mapping[str, Any], engine_uuid: str | None, capability: str, module_slug: str | None
+) -> Coverage | str:
+    """The record's coverage, or why it cannot be computed. `module_slug` is the selected standard module that declares the
+    record's kind, None for a kind the kernel or the repository declares."""
     scope = fields.get("scope", REPOSITORY_SCOPE)
     if scope != REPOSITORY_SCOPE:
         return f"scope `{scope}` names a package the kernel cannot resolve to its UUID, so no grant can be checked for it"
@@ -26,4 +29,5 @@ def record_coverage(kind_name: str, fields: Mapping[str, Any], engine_uuid: str 
         package_uuid=None,
         concerns=tuple(concerns),
         result_kind=kind_name if capability == RATIFY_RESULT else None,
+        module_slug=module_slug,
     )

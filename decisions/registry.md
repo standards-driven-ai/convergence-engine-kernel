@@ -89,4 +89,5 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-08-an-objection-asks-for-a-second-look-and-blocks-nothing-else` | An objection asks for a second look at a Change or a Decision, and blocks nothing else |
 | `decision:2026-12-08-a-waiver-lets-one-finding-pass` | A waiver lets one lint or guardrail finding pass, signed, with an optional expiry |
 | `decision:2026-12-08-clearance-and-personal-data-are-kernel-kinds-held-only-in-workspaces` | Clearance and personal data are kernel kinds, held only in workspaces |
+| `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug` | A grant names a standard module's capability qualified by its slug |
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |

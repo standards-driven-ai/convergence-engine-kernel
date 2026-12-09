@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from convergence_engine_kernel.declarations import home_field_names
 from convergence_engine_kernel.errors import InvalidArgument, RecordExists
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
+from convergence_engine_kernel.grants.model import QUALIFIED_CAPABILITY_SEPARATOR, is_qualified_capability
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, minted_on, uuid_version
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_role_capabilities, read_template, read_vocabulary
 from convergence_engine_kernel.lint.exception_checks import content_sha256, finding_fingerprint
@@ -260,8 +261,10 @@ def create_member(root: Path, slug_words: str, title: str, mint: UuidMinter | No
     return _write_record(root, kind, slug, title, text, "members/registry.md")
 
 
-def grant_capabilities(role: str | None, capabilities: list[str]) -> list[str]:
-    """The capabilities a new grant lists in full: the role's bundle, then any named beside it, each once."""
+def grant_capabilities(role: str | None, capabilities: list[str], known_capabilities: frozenset[str]) -> list[str]:
+    """The capabilities a new grant lists in full: the role's bundle, then any named beside it, each once. Each named one is
+    known here (`known_capabilities`: the kernel's, and those the selected standard modules' kinds are signed by) or names a
+    standard module's capability qualified by its slug, which is checked where the grant is relied on."""
     if role is None and not capabilities:
         raise InvalidArgument("--role or --capability is needed: a grant lists the capabilities it gives")
     bundled: list[str] = []
@@ -269,8 +272,15 @@ def grant_capabilities(role: str | None, capabilities: list[str]) -> list[str]:
         roles = read_role_capabilities()
         require_registered("--role", role, frozenset(roles), "roles")
         bundled = list(roles[role])
-    if capabilities:
-        require_registered_list("--capability", capabilities, read_vocabulary("capabilities"), "capabilities")
+    if len(set(capabilities)) != len(capabilities):
+        raise InvalidArgument("--capability lists a value more than once")
+    for capability in capabilities:
+        if capability not in known_capabilities and not is_qualified_capability(capability):
+            raise InvalidArgument(
+                f"--capability `{capability}` is not in registry:capabilities, and no standard module selected here signs a kind"
+                f" with it ({', '.join(sorted(known_capabilities))}); name a standard module's capability as"
+                f" {{module_slug}}{QUALIFIED_CAPABILITY_SEPARATOR}{{capability}}"
+            )
     return list(dict.fromkeys([*bundled, *capabilities]))
 
 
@@ -283,6 +293,7 @@ def create_grant(
     basis: str,
     role: str | None,
     capabilities: list[str],
+    known_capabilities: frozenset[str],
     mint: UuidMinter | None = None,
 ) -> Path:
     """A draft grant of one allow statement; narrowing it with `within` and signing it come after."""
@@ -292,7 +303,7 @@ def create_grant(
     if uuid_version(member_uuid) != 4:
         raise InvalidArgument("--member-uuid must be the member's lowercase version 4 UUID")
     require_registered("--basis", basis, read_vocabulary("grant-bases"), "grant-bases")
-    given = grant_capabilities(role, capabilities)
+    given = grant_capabilities(role, capabilities, known_capabilities)
     _record_path(root, kind, slug)
     text = without_template_guidance(
         render_template(
