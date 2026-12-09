@@ -7,11 +7,12 @@ standing: draft
 related_records:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
   - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
+  - {record_kind: decision, record_uuid: 3bc03dca-5a54-426f-ac12-1745e4bc9712, record_title: "Agents verify every claim before stating it, in everything they say, and mark what they cannot verify"}
 ---
 
 # Sourcing and Citation
 
-Which statements need a citation, whose source counts, and what a statement says when its source is missing. Read it before writing anything that states a fact about the world outside the repository: a record, a guideline, a README, a configuration comment, or an answer to a member. How a citation is dated: `artifact-types/registry.md` § Citing Sources. `guardrail:external-claims` checks this guideline on every change.
+Which statements need a citation, whose source counts, and what a statement says when its source is missing. Read it before writing anything that states a fact about the world outside the repository: a record, a guideline, a README, a configuration comment, a report, a pull request description, or an answer or question to a member. How a citation is dated: `artifact-types/registry.md` § Citing Sources. `guardrail:external-claims` checks this guideline on every change.
 
 ## What Needs a Citation
 
@@ -56,3 +57,12 @@ A marker is an open item; an unmarked guess is invented data. When a source, the
 ## Absence Claims Need a Cited Search
 
 A claim that something does not exist, is not published or is not supported rests on a search, not a single page. State what was searched, where and when, and state the claim at that strength: "the models page states no rate limit (read 2026-12-08)", never "no rate limit exists".
+
+## Verify Before Stating
+
+These rules cover everything an agent states, not only what it commits: a report, a hand-back to the agent or session that called it, a pull request description, a merge summary, and an answer or a question to a member. An unverified claim acted on costs a round of rework, so the agent verifies before it states.
+
+1. **Verify, then state.** Before stating a claim about the outside world, a vendor's claim included, check it against its owning source (§ The Owning Source) and cite that source in the form § Citation Form gives. Memory, another session's notes and a secondhand page find a claim; they never verify one.
+2. **Verify first; mark only what cannot be verified.** When the owning source can be reached, read it before stating the claim. A claim that still cannot be verified is never stated as fact: say that it is unverified, what would verify it (the source to read, the test to run, the owner to ask), and that nothing may rest on it until then. In a committed text the marker is `TODO(verify)` (§ Unknowns Are Marked, Never Filled).
+3. **A question carries no unverified premise.** A question put to a member states as fact only what has been verified; any premise that has not been is marked as in item 2, so the answer does not inherit it.
+4. **Claims about the repository are verified too.** That a check passed, a file says something, or a tool behaves a certain way is stated only after running the check, reading the file or running the tool in this session, and the report names what was run or read.

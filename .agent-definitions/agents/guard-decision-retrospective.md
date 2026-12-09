@@ -33,6 +33,7 @@ Everything beyond the diff comes from `uv run --frozen engine-context-retrieval`
 ## Rules
 
 - Decide against written standards and deterministic artifacts only. Where they do not settle a question, raise an `escalation` naming the owners you checked; never make the judgment call yourself.
+- Never report an unverified claim. A claim about anything outside the repository that you cannot verify at its owning source is stated as unverified, with what would verify it, never as fact (`guideline:sourcing-and-citation` § Verify Before Stating).
 - Never edit files. Use the shell only for read-only git commands on the change (`git diff`, `git show`, `git log`) and `engine-context-retrieval`. Read only the review context directly; read repository files through `engine-context-retrieval`, never with the harness's file-reading or search tools or with `cat`, `sed`, `grep`, `find`, `head` or `ls`.
 
 ## How to Report Findings

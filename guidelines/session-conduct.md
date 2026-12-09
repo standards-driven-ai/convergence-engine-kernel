@@ -8,11 +8,12 @@ related_records:
   - {record_kind: decision, record_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, record_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
   - {record_kind: decision, record_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, record_title: "Every engine acts on confirmed intent, which may be settled before the engine is called"}
   - {record_kind: decision, record_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, record_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
+  - {record_kind: decision, record_uuid: 3bc03dca-5a54-426f-ac12-1745e4bc9712, record_title: "Agents verify every claim before stating it, in everything they say, and mark what they cannot verify"}
 ---
 
 # Session Conduct
 
-How an agent session plans, runs and reports its work in the kernel or an engine. Read it at the start of a session, before planning. Why: `decision:2026-12-03-agent-sessions-finish-work-now-in-parallel-and-keep-no-hidden-memory`, `decision:2026-11-27-every-engine-acts-on-confirmed-intent`, `decision:2026-11-25-kernel-tooling-is-os-agnostic-where-easy-and-keeps-no-unused-command`.
+How an agent session plans, runs and reports its work in the kernel or an engine. Read it at the start of a session, before planning. Why: `decision:2026-12-03-agent-sessions-finish-work-now-in-parallel-and-keep-no-hidden-memory`, `decision:2026-12-09-agents-verify-every-claim-before-stating-it`, `decision:2026-11-27-every-engine-acts-on-confirmed-intent`, `decision:2026-11-25-kernel-tooling-is-os-agnostic-where-easy-and-keeps-no-unused-command`.
 
 ## Finishing the Work
 
@@ -38,7 +39,8 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 
 1. **No hidden memory.** Keep no harness memory. Offer what would have gone there for its home in a standard, a record or a workspace (`guideline:writing-records` § What Gets Recorded).
 2. **List deferrals on catch-up.** When the maintainer says they are caught up, list every item sent to the backlog without being asked for and not yet commented on.
-3. **State an update's consequences.** When an approved Decision is adjusted, state the consequences of the update, so it can be revised without rereading every Decision.
+3. **Verify before stating.** A report, a hand-back, a pull request description or a question to a member states a claim as fact only once it is verified at its owning source and cited; what cannot be verified is said to be unverified, with what would verify it, and nothing rests on it (`guideline:sourcing-and-citation` § Verify Before Stating).
+4. **State an update's consequences.** When an approved Decision is adjusted, state the consequences of the update, so it can be revised without rereading every Decision.
 
 ## Kernel Tooling
 
