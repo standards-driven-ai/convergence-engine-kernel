@@ -228,13 +228,32 @@ RECORDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
 )
 
 # A guideline or a pattern names the Decisions that govern it in `governed_by`, as a registry does (once in
-# `related_records`, among what it cites): each `related_records` entry of kind decision moves there, `related_records`
-# goes when nothing is left in it, and the record is raised to its kind's schema version 2. Entries are one-line flow
+# `related_records`, among what it cites): each `related_records` entry of kind decision moves there, except a Decision
+# its kind's own `governed_by` names, which stays (a relation is never in both: guideline:finding-context § Rules, 5);
+# `related_records` goes when nothing is left in it, and the record is raised to its kind's schema version 2. Entries are one-line flow
 # mappings in a block list, as `engine-record` writes them; a flow list (`related_records: [{...}]`) is first written as
 # a block list, and a header whose list cannot be read is left as it was, so the step stays pending and lint reports it.
-_STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?:guideline|pattern)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
+_STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?P<kind>guideline|pattern)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
 _SCHEMA_VERSION_1 = re.compile(r"^record_schema_version: 1[ \t]*$", re.MULTILINE)
 _DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
+_ENTRY_UUID = re.compile(r"\brecord_uuid:[ \t]*(?P<uuid>[0-9a-f-]+)")
+# The Decisions each kind's `governed_by` named when this step was written, frozen with it.
+_KIND_GOVERNING_DECISIONS = {
+    "guideline": frozenset(
+        {
+            "4d7229b9-2472-443f-993e-95e54033cedc",  # decision:2026-11-25-record-header-and-identity-fields
+            "f380b5b6-3310-4dea-a305-a71944883c33",  # decision:2026-11-26-the-kernel-record-kinds-and-their-fields
+            "c20daaaf-f59e-4e03-af0f-afad49ad8acf",  # decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them
+            "9cd67ee4-b9e5-4616-8160-1bb713aa11de",  # decision:2026-12-09-each-relationship-is-a-typed-header-field
+        }
+    ),
+    "pattern": frozenset(
+        {
+            "e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f",  # decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice
+            "9cd67ee4-b9e5-4616-8160-1bb713aa11de",  # decision:2026-12-09-each-relationship-is-a-typed-header-field
+        }
+    ),
+}
 
 
 def _standard_at_version_1(text: str) -> bool:
@@ -254,18 +273,21 @@ def _top_level_block_span(lines: list[str], key: str) -> tuple[int, int] | None:
 
 
 _FLOW_LIST_LINE = re.compile(r"^(?P<key>related_records|governed_by):[ \t]*(?P<value>\[.*\])[ \t]*$")
-_REFERENCE_KEYS = ("record_kind", "record_uuid", "record_title", "section", "part", "workspace_uuid")
+_PLAIN_SCALAR = re.compile(r"[0-9A-Za-z][0-9A-Za-z_.-]*")
+
+
+def _as_scalar(value: object) -> str:
+    text = str(value)
+    return text if isinstance(value, int | float) or _PLAIN_SCALAR.fullmatch(text) else json.dumps(text, ensure_ascii=False)
 
 
 def _as_block_entry(entry: object) -> str | None:
-    if not isinstance(entry, dict) or not set(entry) <= set(_REFERENCE_KEYS) or "record_kind" not in entry:
+    """One reference entry as a block-list line, its keys kept in their order: which keys it may hold is lint's question."""
+    if not isinstance(entry, dict) or "record_kind" not in entry:
         return None
-    pairs = [
-        f"{key}: {json.dumps(str(entry[key]), ensure_ascii=False) if key in ('record_title', 'section', 'part') else entry[key]}"
-        for key in _REFERENCE_KEYS
-        if key in entry
-    ]
-    return "  - {" + ", ".join(pairs) + "}"
+    if not all(isinstance(value, str | int | float) and not isinstance(value, bool) for value in entry.values()):
+        return None
+    return "  - {" + ", ".join(f"{key}: {_as_scalar(value)}" for key, value in entry.items()) + "}"
 
 
 def _with_block_lists(lines: list[str]) -> list[str] | None:
@@ -287,7 +309,12 @@ def _with_block_lists(lines: list[str]) -> list[str] | None:
     return written
 
 
-def _with_governing_moved(header: str) -> str | None:
+def _moves_to_governed_by(entry: str, kind: str) -> bool:
+    uuid = _ENTRY_UUID.search(entry)
+    return bool(_DECISION_ENTRY.match(entry)) and (uuid is None or uuid["uuid"] not in _KIND_GOVERNING_DECISIONS[kind])
+
+
+def _with_governing_moved(header: str, kind: str) -> str | None:
     lines = _with_block_lists(header.split("\n"))
     if lines is None:
         return None
@@ -295,8 +322,8 @@ def _with_governing_moved(header: str) -> str | None:
     if related is not None:
         start, end = related
         entries = lines[start + 1 : end]
-        governing = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
-        kept = [entry for entry in entries if not _DECISION_ENTRY.match(entry)]
+        governing = [entry for entry in entries if _moves_to_governed_by(entry, kind)]
+        kept = [entry for entry in entries if not _moves_to_governed_by(entry, kind)]
         if governing:
             existing = _top_level_block_span(lines, "governed_by")
             if existing is not None:
@@ -313,7 +340,7 @@ def _with_governing_moved(header: str) -> str | None:
 def _standard_with_governed_by(text: str) -> str:
     header = _STANDARD_HEADER.match(text)
     assert header is not None  # in_old_shape held
-    moved = _with_governing_moved(header["header"])
+    moved = _with_governing_moved(header["header"], header["kind"])
     return text if moved is None else text[: header.start("header")] + moved + text[header.end("header") :]
 
 

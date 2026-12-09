@@ -11,7 +11,7 @@
 # (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
 # `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
 # ` § Section`. engine-context-retrieval's `governs` reads it as stated governance, so one line serves every record.
-# A record's own `governed_by` field (registry, guardrail, procedure) names what governs that record alone, and a
+# A record's own `governed_by` field (registry, guardrail, procedure, guideline, pattern) names what governs that record alone, and a
 # guardrail's `enforces` and `mechanism` name the standards it checks and the files that carry it out; each is stated
 # only where the relation is the record's own, never repeating its kind's `governed_by`.
 # `folder_record: true` marks a kind whose record describes the folder it sits in, so every file there inherits it.

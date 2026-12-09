@@ -135,14 +135,14 @@ One narrow question the review battery answers about a change, with the checklis
 
 A standard: how a kind of work is done and how to decide within it, complete enough to follow without opening a Decision (`decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them`). Binding statements are written in it as such, each naming the lint check or guardrail that enforces it when one does.
 
-- **Fields:** `record-kinds.yaml`, kind `guideline`. `governed_by` names the Decisions that govern and explain it; a guideline names at least one there or in its text (`STANDARD_BACKED`).
+- **Fields:** `record-kinds.yaml`, kind `guideline`. `governed_by` names the Decisions that govern and explain this guideline alone, never what its kind's `governed_by` names (`guideline:finding-context` § Rules); a guideline names at least one there or in its text (`STANDARD_BACKED`).
 - **Body:** the work it governs, as the first paragraph; then sections named for what they hold. A Decision may explain a guideline, but never holds a standard the guideline lacks.
 
 ## Pattern
 
 A standard that states one shape to apply: the fields of a message or a file and what each holds, a format, a schema, how a name is formed, a function's signature. A guideline guides how work is done and how to choose; a pattern is applied as stated, and a guideline that needs a shape cites the pattern (`guideline:writing-records` § Guidelines and Patterns; why: `decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice`).
 
-- **Fields:** `record-kinds.yaml`, kind `pattern`: `scope`, `standing`, `pattern_type` (a value of `registry:pattern-types`, which standard modules and engines extend: `guideline:record-kind-standard` § Pattern Types), and optionally `governed_by` (the Decisions that govern it; `STANDARD_BACKED`), `related_records`, `related_paths` (the code that reads or writes the shape) and `principles`.
+- **Fields:** `record-kinds.yaml`, kind `pattern`: `scope`, `standing`, `pattern_type` (a value of `registry:pattern-types`, which standard modules and engines extend: `guideline:record-kind-standard` § Pattern Types), and optionally `governed_by` (the Decisions that govern this pattern alone, never its kind's; a pattern names at least one there or in its text: `STANDARD_BACKED`), `related_records`, `related_paths` (the code that reads or writes the shape) and `principles`.
 - **Home:** `patterns/{pattern_type}/{slug}.md`; a pattern sits in the directory its type names (`HOME_FIELD`). Created with `task record -- new pattern --slug … --title … --pattern-type …`.
 - **Sections:** Applies To (what the shape is of, who writes and reads it), Shape (complete; a shape with several parts gives each a `###` heading), Example (one conforming instance), and optionally Conformance Question: one closed question, quoted, that a check asks of an instance.
 

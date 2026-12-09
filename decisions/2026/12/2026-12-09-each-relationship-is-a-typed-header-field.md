@@ -36,7 +36,7 @@ A search on 2026-12-09 of the default branches of the kernel (c3365e4), the stan
 - **The kind's declarer declares the field**, or, once a declaration's `field_extensions` is read (`decision:2026-11-26-record-kinds-are-extended-by-declaration`; `backlog:field-extensions-and-declared-ancestors`), the repository or standard module that needs it.
 - **No record lists related records in a section.** A heading below the title naming such a list (References, See also, Related and their variants, as `RELATION_LIST_HEADINGS` in `declarations.py` lists them) is reported (`RELATION_SECTION`, blocking), and a kind that declares such a section is refused (`EXTENSION_DECLARATION`). An entry that states a relationship moves to its field; one that a field, `related_records` or the record's text already names is dropped. A Sources section a kind declares for citing sources outside the records is not such a list.
 - **A relationship its kind declares a field for goes in that field**, not in `related_records`, which keeps what it held: the records a record cites without such a field.
-- **A guideline or a pattern names its governing Decisions in `governed_by`**, the field a registry, a guardrail and a procedure already use; no new field is added. The kernel migration step `standards-with-governed-by` moves each `related_records` entry of kind decision on a guideline or a pattern into `governed_by` and raises the record to its kind's schema version 2. `STANDARD_BACKED` is unchanged: a Decision named in any header field or cited in the text backs a standard, so a record not yet migrated keeps passing.
+- **A guideline or a pattern names its governing Decisions in `governed_by`**, the field a registry, a guardrail and a procedure already use; no new field is added. The kernel migration step `standards-with-governed-by` moves each `related_records` entry of kind decision on a guideline or a pattern into `governed_by` and raises the record to its kind's schema version 2; a Decision the kind's own `governed_by` names stays in `related_records`, since a relation that holds for every record of a kind is stated on the kind and never on the record as well (`guideline:finding-context` § Rules, 5). `STANDARD_BACKED` is unchanged: a Decision named in any header field or cited in the text backs a standard, so a record not yet migrated keeps passing.
 - **The context tool follows a relationship by name**: `trace <subject> --follow <field>` (repeatable) follows only those fields, to their end or to `--depth`, and refuses a field the index does not read as a link.
 - The rules are `artifact-types/registry.md` § The Record Header, rule 11, and § Guideline and § Pattern for `governed_by`; `guideline:record-kind-standard` § What Every Kind Meets, 7; and `guideline:finding-context`.
 
@@ -47,6 +47,8 @@ The perspective that decided this is that a relationship is data, and data has a
 Each other option fails on one of those three. A generic `references` field makes every entry followable but says nothing of what it is, so a reader still opens each record to learn why it is there, and the context tool can follow only all of them at once. Prose citations in a References section are resolved by lint and indexed by the tool, but as citations in a section, with no relation and no kind limit, and the section drifts from the header that `related_records` already holds.
 
 The check is added before the 2026-12-09 search found a section to remove because the sections are ruled out everywhere, ahead of the standards still to be brought into the engines from other documents; a blocking check stops one being added unnoticed. It is a list of heading names, so it misses a list under a heading it does not know, which review catches, and it would flag a content section legitimately headed with one of those words, for which a waiver is the remedy (`decision:2026-12-08-a-waiver-lets-one-finding-pass`).
+
+A new field's name is a verb phrase and the plural of the kind it points to because it then reads, from the holding record, as the sentence it states (an endpoint serves screens) and says in its name which kinds it holds; `governed_by` predates the form and every repository already reads it, so it is kept rather than renamed.
 
 Governance is the one relationship every standard states, and `governed_by` already names it on a registry, so a guideline and a pattern take the same field rather than a second name for one relationship. Moving the entries out of `related_records` lets the context tool follow a standard to its Decisions alone. `STANDARD_BACKED` keeps reading every header field, because rule 4 of `decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them` asks only that a standard name a Decision, and failing a record before it is migrated would change that rule without adding to the typed relationship, which the migration already writes.
 
@@ -69,6 +71,20 @@ Every relationship is a `reference` or `references` field named for it, limited 
 
 - A kind gains a field for each relationship, so its declaration and template grow, and each new relationship needs a declaration change before a record can use it.
 - The heading check works from a list of names.
+- `governed_by` on a guideline or a pattern carries no `reference_kinds`: one field name holds one set across every kind (`FIELD_COLLISION`), and a registry's `governed_by` names guidelines too, so lint does not refuse an entry there that is not a Decision.
+
+### A new field, limited to Decisions, for a standard's governing Decisions
+
+A guideline and a pattern name their governing Decisions in a field of their own, declared with `reference_kinds: [decision]`.
+
+**Advantages**
+
+- Lint refuses an entry that is not a Decision.
+
+**Disadvantages**
+
+- A second name for the relationship `governed_by` already names on a registry, a guardrail and a procedure, which every reader and query then learns twice.
+- Every repository's standards move to a field no other kind uses.
 
 ### A generic `references` field on every kind
 
@@ -106,6 +122,7 @@ A record keeps a References section, and each entry is a backticked `kind:slug` 
 - A kind that needs a relationship declares a field for it in the same change as the first record that uses it; a design kind such as an endpoint specification declares its relationship fields when it is admitted.
 - `field_extensions` is ruled but not yet read, so until it is, a relationship one engine needs on a kernel kind waits in `related_records` (`backlog:field-extensions-and-declared-ancestors`).
 - The kernel's own guidelines and patterns are migrated in this change. The standards repository's and each engine's are migrated by `engine-migrate` when they move their kernel pin; until then their governing Decisions stay in `related_records` and still pass `STANDARD_BACKED`.
+- Two gaps are left to review until a check covers them: an entry in a guideline's or a pattern's `governed_by` that is not a Decision passes lint, and so does a migrated standard that names a Decision governing it alone in `related_records` rather than `governed_by`.
 - Work not yet merged that carries a References section moves each entry to a field or drops it before it merges.
 
 ## Authors and Contributors
