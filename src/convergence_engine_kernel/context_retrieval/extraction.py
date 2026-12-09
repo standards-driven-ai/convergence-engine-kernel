@@ -203,14 +203,6 @@ class _LinkReader:
             if re.fullmatch(SLUG, text)
         ]
 
-    def kind_named_by(self, field_name: str) -> KindEntry | None:
-        """`procedure_slug` or `extends_procedure_slug` names a procedure: the longest kind name the field ends with."""
-        stem = field_name.removesuffix("_slugs").removesuffix("_slug")
-        if stem == field_name:
-            return None
-        named = [kind for kind in self.catalog.kinds if stem == kind.name or stem.endswith("_" + kind.name)]
-        return max(named, key=lambda kind: len(kind.name)) if named else None
-
     def front_matter(self, fields: Mapping[str, Any], kind: KindEntry | None) -> list[LinkRow]:
         links: list[LinkRow] = []
         own_fields = {kind.uuid_field, kind.slug_field, "title"} if kind else {"title"}
@@ -219,7 +211,7 @@ class _LinkReader:
                 continue
             if kind is not None and name in kind.path_fields:
                 links += self.path_values(name, value)
-            elif (named := self.kind_named_by(name)) is not None:
+            elif (named := self.catalog.kind_named_by(name)) is not None:
                 links += self.slug_values(name, named, value)
             else:  # a declared reference field, or a field the declaration does not type: read what names a record
                 links += self.walk(name, value)

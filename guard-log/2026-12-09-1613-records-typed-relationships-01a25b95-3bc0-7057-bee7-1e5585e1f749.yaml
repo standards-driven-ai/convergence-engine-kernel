@@ -1,0 +1,24 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b95-3bc0-7057-bee7-1e5585e1f749
+ran_at: 2026-12-09T16:13:00Z
+branch: records/typed-relationships
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - intake-completeness
+  - reference-integrity
+  - reference-semantics
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: reference-integrity, class: violation, note: "lint restated the schema version the migration step raises standards to; the step now owns it"}
+  - {by: standards-conformance, class: advisory, note: "STANDARD_DECISION_FIELD ran from version 2 while the ratified Decision says the kind's current schema; the check follows the Decision again"}
+  - {by: standards-conformance, class: advisory, note: "a test name said only the kind's own Decisions where the list also held another record"}
+  - {by: intake-completeness, class: advisory, note: "the asks table mixed a done state with a deferral note, and a question left out the owner pointing the other way"}

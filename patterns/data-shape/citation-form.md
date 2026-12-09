@@ -2,12 +2,13 @@
 pattern_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8
 pattern_slug: citation-form
 title: "A Citation"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
+related_records:
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
 ---
 

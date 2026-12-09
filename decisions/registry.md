@@ -93,4 +93,5 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed` | A re-run of the review battery after fixes reviews only what the fixes changed |
 | `decision:2026-12-09-citation-forms-are-a-data-shape-pattern` | The citation forms are a data-shape pattern, which the sourcing guideline cites |
 | `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug` | A grant names a standard module's capability qualified by its slug |
+| `decision:2026-12-09-each-relationship-is-a-typed-header-field` | Each relationship a record states is a typed header field of its own |
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |

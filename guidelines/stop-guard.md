@@ -2,7 +2,7 @@
 guideline_uuid: 0041f62a-cb11-4c82-9264-885655a2f7d8
 guideline_slug: stop-guard
 title: "Stop Guard"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

@@ -5,12 +5,13 @@
 # Field types: uuid, slug, text, date, time, scope, slugs, vocabulary, vocabulary_list, reference, references,
 # paths, mark, flag (`true` when present, left out otherwise), structure (a nested mapping or list; the field names
 # where its shape is defined, `defined_in`, and the check that enforces it, `checked_by`). A vocabulary
-# type names its registry under `vocabulary`; a reference field may limit the kinds it names under `reference_kinds`. An event (shape `event`) is time-ordered and never cited by name: it has
+# type names its registry under `vocabulary`; a reference field may limit the kinds it names under `reference_kinds`. Each
+# relationship is a reference field of its own (artifact-types/registry.md § The Record Header, rule 11). An event (shape `event`) is time-ordered and never cited by name: it has
 # no slug and no title, its header starts with its UUID, and its home is named by when it happened
 # (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
 # `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
 # ` § Section`. engine-context-retrieval's `governs` reads it as stated governance, so one line serves every record.
-# A record's own `governed_by` field (registry, guardrail, procedure) names what governs that record alone, a
+# A record's own `governed_by` field (registry, guardrail, procedure, guideline, pattern) names what governs that record alone, a
 # guardrail's or a checklist's `enforces` the standards it checks, and a guardrail's `mechanism` the files that carry it out; each is stated
 # only where the relation is the record's own, never repeating its kind's `governed_by`.
 # `folder_record: true` marks a kind whose record describes the folder it sits in, so every file there inherits it.
@@ -287,7 +288,7 @@ kinds:
 
   - name: guideline
     cited_as: guideline
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -300,20 +301,23 @@ kinds:
       guideline_slug: {type: slug, required: true}
       title: {type: text, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
+      governed_by: {type: references}
       related_records: {type: references}
       principles: {type: references, reference_kinds: [principle]}
     sections: []
     signed_by: null
+    # The migration step standards-with-governed-by holds a frozen copy of this list's Decisions (migrations/steps.py).
     governed_by:
       - "decision:2026-11-25-record-header-and-identity-fields"
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them"
+      - "decision:2026-12-09-each-relationship-is-a-typed-header-field"
 
   # A pattern is a standard that states one shape to apply; a guideline guides how work is done and how to choose
   # (decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice). Patterns sit under their type.
   - name: pattern
     cited_as: pattern
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -328,16 +332,19 @@ kinds:
       scope: {type: scope, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
       pattern_type: {type: vocabulary, vocabulary: pattern-types, required: true}
+      governed_by: {type: references}
       related_records: {type: references}
       related_paths: {type: paths}
       principles: {type: references, reference_kinds: [principle]}
     sections: ["Applies To", "Shape", "Example"]
     optional_sections: ["Conformance Question"]
     signed_by: null
+    # The migration step standards-with-governed-by holds a frozen copy of this list's Decisions (migrations/steps.py).
     governed_by:
       - "decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice"
       - "guideline:writing-records § Guidelines and Patterns"
       - "artifact-types/registry.md § Pattern"
+      - "decision:2026-12-09-each-relationship-is-a-typed-header-field"
 
   # A checklist is a standard: closed questions asked of one subject at one named point, outside the review of a change,
   # with a fixed outcome when one fails (decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test).

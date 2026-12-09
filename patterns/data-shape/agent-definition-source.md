@@ -2,7 +2,7 @@
 pattern_uuid: d9bb34fd-2dbb-40c7-b2c5-23b3ea669408
 pattern_slug: agent-definition-source
 title: "An Agent or Skill Definition Source"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape

@@ -2,9 +2,9 @@
 guideline_uuid: 88e96158-457b-49cf-9154-030eb3237b34
 guideline_slug: members-and-grants
 title: "Members, Grants and Ratification"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
-related_records:
+governed_by:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
 ---

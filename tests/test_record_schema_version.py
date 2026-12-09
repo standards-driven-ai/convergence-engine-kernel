@@ -26,8 +26,9 @@ def schema_findings(root: Path) -> list[tuple[str, str]]:
 
 
 def test_every_kernel_kind_states_a_schema_version() -> None:
-    assert all(kind["record_schema_version"] == 1 for kind in kernel_declared_kinds())
-    assert {kind.record_schema_version for kind in kernel_kinds().kinds} == {1}
+    raised = {"guideline": 2, "pattern": 2}  # their governed_by field
+    assert all(kind["record_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
+    assert {kind.name: kind.record_schema_version for kind in kernel_kinds().kinds if kind.record_schema_version != 1} == raised
 
 
 def test_a_record_at_its_kinds_version_passes(engine_with_postures: Path) -> None:
