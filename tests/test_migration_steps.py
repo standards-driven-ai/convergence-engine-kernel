@@ -140,7 +140,7 @@ class TestGovernedBy:
 
     @pytest.mark.parametrize("kind", ["guideline", "pattern"])
     @pytest.mark.parametrize("beside", ["", ITEM], ids=["alone", "beside another record"])
-    def test_a_list_holding_only_the_kinds_own_decisions_loses_them(self, kind: str, beside: str) -> None:
+    def test_a_list_whose_only_decisions_are_the_kinds_own_loses_them(self, kind: str, beside: str) -> None:
         kinds_own = '  - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Typed"}\n'
         before = self.header(f"{kind}_uuid", 1, f"related_records:\n{kinds_own}{beside}related_paths: [src/a.py]\n")
         remaining = f"related_records:\n{beside}" if beside else ""

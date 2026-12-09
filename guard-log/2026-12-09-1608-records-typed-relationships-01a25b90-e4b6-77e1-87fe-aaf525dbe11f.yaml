@@ -1,0 +1,36 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b90-e4b6-77e1-87fe-aaf525dbe11f
+ran_at: 2026-12-09T16:08:00Z
+branch: records/typed-relationships
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "the migration step kept a kind's own Decisions when no other Decision moved, so the record failed STANDARD_DECISION_FIELD; fixed and tested"}
+  - {by: reference-integrity, class: violation, note: "the registry and the standard templates credited a finding-context rule to STANDARD_GOVERNED_BY_KIND"}
+  - {by: reference-integrity, class: violation, note: "finding-context listed the kinds holding governed_by, stale after guideline and pattern gained it"}
+  - {by: reference-integrity, class: violation, note: "the principles_set_aside guidance restated a rule without its owner"}
+  - {by: intake-completeness, class: violation, note: "the description gave no state for the request's own asks and named no owners checked under its questions"}
+  - {by: intake-completeness, class: advisory, note: "RELATION_IN_PROSE still pointed writers at related_records"}
+  - {by: decision-retrospective, class: advisory, note: "STANDARD_DECISION_FIELD ran only at the kind's current schema; it now runs from version 2"}
+  - {by: token-efficiency, class: advisory, note: "the Guideline and Pattern fields and the governed_by guidance lines repeated a rule and nested clauses"}
+  - {by: reference-semantics, class: advisory, note: "rule 7 said standards-conformance checks the naming form, which its checklist does not state"}

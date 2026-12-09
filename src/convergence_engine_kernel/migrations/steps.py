@@ -249,7 +249,9 @@ RECORDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
 # mappings in a block list, as `engine-record` writes them; a flow list (`related_records: [{...}]`) is first written as
 # a block list, and a header whose list cannot be read is left as it was, so the step stays pending and lint reports it.
 _STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?P<kind>guideline|pattern)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
-_SCHEMA_VERSION_1 = re.compile(r"^record_schema_version: 1[ \t]*$", re.MULTILINE)
+# The guideline and pattern schema version this step raises a standard to.
+STANDARDS_GOVERNED_BY_SCHEMA_VERSION = 2
+_SCHEMA_VERSION_1 = re.compile(rf"^record_schema_version: {STANDARDS_GOVERNED_BY_SCHEMA_VERSION - 1}[ \t]*$", re.MULTILINE)
 _DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
 _ENTRY_UUID = re.compile(r"\brecord_uuid:[ \t]*(?P<uuid>[0-9a-f-]+)")
 # The Decisions each kind's `governed_by` in record-kinds.yaml named when this step was written, copied because a step is a
@@ -354,7 +356,7 @@ def _with_governing_moved(header: str, kind: str) -> str | None:
         if decisions:
             remaining = ["related_records:", *kept] if kept else []
             lines[start:end] = ["governed_by:", *governing, *remaining] if governing and existing is None else remaining
-    return _SCHEMA_VERSION_1.sub("record_schema_version: 2", "\n".join(lines), count=1)
+    return _SCHEMA_VERSION_1.sub(f"record_schema_version: {STANDARDS_GOVERNED_BY_SCHEMA_VERSION}", "\n".join(lines), count=1)
 
 
 def _standard_with_governed_by(text: str) -> str:
