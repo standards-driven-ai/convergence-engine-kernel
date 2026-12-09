@@ -306,6 +306,7 @@ kinds:
       principles: {type: references, reference_kinds: [principle]}
     sections: []
     signed_by: null
+    # The migration step standards-with-governed-by holds a frozen copy of this list's Decisions (migrations/steps.py).
     governed_by:
       - "decision:2026-11-25-record-header-and-identity-fields"
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
@@ -338,6 +339,7 @@ kinds:
     sections: ["Applies To", "Shape", "Example"]
     optional_sections: ["Conformance Question"]
     signed_by: null
+    # The migration step standards-with-governed-by holds a frozen copy of this list's Decisions (migrations/steps.py).
     governed_by:
       - "decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice"
       - "guideline:writing-records § Guidelines and Patterns"

@@ -154,7 +154,7 @@ STANDARD_KINDS = frozenset({"guideline", "pattern"})
 def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], index_registry_paths: Iterable[str]) -> list[Finding]:
     """A standard (a guideline, a pattern, or a registry that is not an index) names a Decision that backs it.
 
-    It names one in a header field (`governed_by`, or `related_records` in a record not yet migrated) or cites one in its
+    It names one in any header field (`governed_by` by its kind's section, though any field counts) or cites one in its
     text as `decision:slug`; whether the Decision exists is the reference and citation checks' question.
     """
     indexes = set(index_registry_paths)

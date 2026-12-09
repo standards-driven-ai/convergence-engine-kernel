@@ -229,7 +229,8 @@ RECORDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
 
 # A guideline or a pattern names the Decisions that govern it in `governed_by`, as a registry does (once in
 # `related_records`, among what it cites): each `related_records` entry of kind decision moves there, except a Decision
-# its kind's own `governed_by` names, which stays (a relation is never in both: guideline:finding-context § Rules, 5);
+# its kind's own `governed_by` names, which is dropped, since that relation is stated in the kind's `governed_by` and never
+# in the record's as well (guideline:finding-context § Rules, 5; a citation of it in the text stays and resolves);
 # `related_records` goes when nothing is left in it, and the record is raised to its kind's schema version 2. Entries are one-line flow
 # mappings in a block list, as `engine-record` writes them; a flow list (`related_records: [{...}]`) is first written as
 # a block list, and a header whose list cannot be read is left as it was, so the step stays pending and lint reports it.
@@ -237,7 +238,9 @@ _STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?P<kind>guideline|pattern)_(?
 _SCHEMA_VERSION_1 = re.compile(r"^record_schema_version: 1[ \t]*$", re.MULTILINE)
 _DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
 _ENTRY_UUID = re.compile(r"\brecord_uuid:[ \t]*(?P<uuid>[0-9a-f-]+)")
-# The Decisions each kind's `governed_by` named when this step was written, frozen with it.
+# The Decisions each kind's `governed_by` in record-kinds.yaml named when this step was written, copied because a step is a
+# pure function of a file's text (guideline:shapes-and-migrations § Migrating, 1) and frozen with it, as a released step's
+# output never changes; a later change to a kind's `governed_by` that records must follow is a new step's work.
 _KIND_GOVERNING_DECISIONS = {
     "guideline": frozenset(
         {
@@ -276,9 +279,11 @@ _FLOW_LIST_LINE = re.compile(r"^(?P<key>related_records|governed_by):[ \t]*(?P<v
 _PLAIN_SCALAR = re.compile(r"[0-9A-Za-z][0-9A-Za-z_.-]*")
 
 
-def _as_scalar(value: object) -> str:
-    text = str(value)
-    return text if isinstance(value, int | float) or _PLAIN_SCALAR.fullmatch(text) else json.dumps(text, ensure_ascii=False)
+def _as_scalar(value: str | int | float) -> str:
+    """The value as YAML reads it back: a number bare, a string bare only when YAML would read it as that same string."""
+    if not isinstance(value, str):
+        return str(value)
+    return value if _PLAIN_SCALAR.fullmatch(value) and load_yaml(value) == value else json.dumps(value, ensure_ascii=False)
 
 
 def _as_block_entry(entry: object) -> str | None:
@@ -309,9 +314,9 @@ def _with_block_lists(lines: list[str]) -> list[str] | None:
     return written
 
 
-def _moves_to_governed_by(entry: str, kind: str) -> bool:
+def _names_a_decision_of(kinds_own: frozenset[str], entry: str) -> bool:
     uuid = _ENTRY_UUID.search(entry)
-    return bool(_DECISION_ENTRY.match(entry)) and (uuid is None or uuid["uuid"] not in _KIND_GOVERNING_DECISIONS[kind])
+    return uuid is not None and uuid["uuid"] in kinds_own
 
 
 def _with_governing_moved(header: str, kind: str) -> str | None:
@@ -322,8 +327,10 @@ def _with_governing_moved(header: str, kind: str) -> str | None:
     if related is not None:
         start, end = related
         entries = lines[start + 1 : end]
-        governing = [entry for entry in entries if _moves_to_governed_by(entry, kind)]
-        kept = [entry for entry in entries if not _moves_to_governed_by(entry, kind)]
+        kinds_own = _KIND_GOVERNING_DECISIONS[kind]
+        decisions = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
+        governing = [entry for entry in decisions if not _names_a_decision_of(kinds_own, entry)]
+        kept = [entry for entry in entries if not _DECISION_ENTRY.match(entry)]
         if governing:
             existing = _top_level_block_span(lines, "governed_by")
             if existing is not None:
