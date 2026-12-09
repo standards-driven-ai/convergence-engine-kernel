@@ -4,7 +4,7 @@ guideline_slug: finding-context
 title: "Finding Context"
 record_schema_version: 2
 standing: draft
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
   - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Each relationship a record states is a typed header field of its own, never a References section"}
 ---

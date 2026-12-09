@@ -4,7 +4,7 @@ guideline_slug: an-example
 title: "An example"
 record_schema_version: 2
 standing: draft
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000062, record_title: "The ruling behind it"}
   - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000064, record_title: "A second ruling", section: "Decision"}
 related_records:

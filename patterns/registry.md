@@ -2,7 +2,7 @@
 registry_uuid: 0656e6e6-bb93-4a83-aaec-d763e09ef6b3
 registry_slug: patterns
 title: "Pattern Registry"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 ---
 

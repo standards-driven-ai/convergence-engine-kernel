@@ -2,7 +2,7 @@
 registry_uuid: ae34c0f7-3af0-4c9c-a1be-b271cc45b826
 registry_slug: measures
 title: "Measures"
-record_schema_version: 2
+record_schema_version: 1
 standing: draft
 governed_by:
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}

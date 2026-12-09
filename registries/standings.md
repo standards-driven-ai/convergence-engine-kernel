@@ -2,7 +2,7 @@
 registry_uuid: 1ffb8b3b-ce20-415f-a8eb-3a0b0f2fcab1
 registry_slug: standings
 title: "Standings"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 ---
 

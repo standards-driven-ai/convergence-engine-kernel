@@ -2,7 +2,7 @@
 registry_uuid: f08474f1-bad5-4b1c-a301-064b09226542
 registry_slug: registries
 title: "Vocabulary Registry Index"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 ---
 

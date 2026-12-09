@@ -4,7 +4,7 @@ guideline_slug: shapes-and-migrations
 title: "Shapes and Migrations"
 record_schema_version: 2
 standing: active
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
 ---
 

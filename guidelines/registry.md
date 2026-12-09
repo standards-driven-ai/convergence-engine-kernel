@@ -2,7 +2,7 @@
 registry_uuid: 5193f9f6-b8b0-4d64-bd7a-c37d8f675f9d
 registry_slug: guidelines
 title: "Guideline Registry"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 ---
 

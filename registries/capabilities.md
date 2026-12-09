@@ -2,7 +2,7 @@
 registry_uuid: b14073cc-d642-4cb3-a193-5e6118c97477
 registry_slug: capabilities
 title: "Capabilities"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}

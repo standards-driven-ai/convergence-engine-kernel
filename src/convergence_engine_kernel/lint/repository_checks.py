@@ -14,7 +14,6 @@ from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import table_references
-from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
 from convergence_engine_kernel.record_kinds import RELATIONSHIP_FIELDS
 
 _DECISION_CITATION = re.compile(r"`decision:[a-z0-9][a-z0-9.-]*`")
@@ -148,17 +147,15 @@ def parse_index_registry(path: str, text: str) -> IndexRegistry:
     return IndexRegistry(path=path, listed=table_references(split_front_matter(text).body))
 
 
-# The kinds whose every record is a standard; a registry is one unless it is an index. Each declares the backing field.
+# The kinds whose every record is a standard; a registry is one unless it is an index.
 STANDARD_KINDS = frozenset({"guideline", "pattern"})
-BACKED_BY_DECISIONS_FIELD = "backed_by_decisions"
 
 
 def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], index_registry_paths: Iterable[str]) -> list[Finding]:
     """A standard (a guideline, a pattern, or a registry that is not an index) names a Decision that backs it.
 
-    It names one in `backed_by_decisions` or cites one in its text as `decision:slug`; whether the Decision exists is the
-    reference and citation checks' question. A Decision left in `related_records` is named in the finding, with the
-    migration that moves it for a record written before the field.
+    It names one in a header field (`governed_by`, or `related_records` in a record not yet migrated) or cites one in its
+    text as `decision:slug`; whether the Decision exists is the reference and citation checks' question.
     """
     indexes = set(index_registry_paths)
     findings: list[Finding] = []
@@ -166,16 +163,9 @@ def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], in
         is_standard = summary.kind_name in STANDARD_KINDS or (summary.kind_name == "registry" and summary.path not in indexes)
         if not is_standard:
             continue
-        names_decision = any(reference.field == BACKED_BY_DECISIONS_FIELD for reference in summary.references)
+        names_decision = any(reference.record_kind == "decision" for reference in summary.references)
         if not names_decision and not _DECISION_CITATION.search(texts.get(summary.path, "")):
-            message = (
-                f"a {summary.kind_name} is a standard, so it names the Decision that backs it in `{BACKED_BY_DECISIONS_FIELD}`"
-                " or cites it as `decision:{slug}`"
+            findings.append(
+                Finding("STANDARD_BACKED", summary.path, f"a {summary.kind_name} is a standard, so it names the Decision that backs it")
             )
-            if any(reference.field == "related_records" and reference.record_kind == "decision" for reference in summary.references):
-                message += (
-                    f"; its Decision in `related_records` moves to `{BACKED_BY_DECISIONS_FIELD}`,"
-                    f" which `{MIGRATE_COMMAND}` does for a record still at schema version 1"
-                )
-            findings.append(Finding("STANDARD_BACKED", summary.path, message))
     return findings

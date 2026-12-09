@@ -2,7 +2,7 @@
 registry_uuid: 423a5a7a-9e59-4f69-81bb-058f8205ff48
 registry_slug: terms
 title: "Kernel Terms"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}

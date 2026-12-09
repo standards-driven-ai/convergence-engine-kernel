@@ -4,7 +4,7 @@ guideline_slug: engine-extensions
 title: "Extending the Kernel in an Engine"
 record_schema_version: 2
 standing: draft
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
 ---
 

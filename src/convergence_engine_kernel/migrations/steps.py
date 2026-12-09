@@ -227,12 +227,12 @@ RECORDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
     file_suffixes=(".md",),
 )
 
-# A standard names the Decisions that back it in `backed_by_decisions` (once in `related_records`, among what it cites):
-# each `related_records` entry of kind decision on a guideline, a pattern or a registry moves there, `related_records`
+# A guideline or a pattern names the Decisions that govern it in `governed_by`, as a registry does (once in
+# `related_records`, among what it cites): each `related_records` entry of kind decision moves there, `related_records`
 # goes when nothing is left in it, and the record is raised to its kind's schema version 2. Entries are one-line flow
 # mappings in a block list, as `engine-record` writes them; a flow list (`related_records: [{...}]`) is first written as
 # a block list, and a header whose list cannot be read is left as it was, so the step stays pending and lint reports it.
-_STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?:guideline|pattern|registry)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
+_STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?:guideline|pattern)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
 _SCHEMA_VERSION_1 = re.compile(r"^record_schema_version: 1[ \t]*$", re.MULTILINE)
 _DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
 
@@ -253,7 +253,7 @@ def _top_level_block_span(lines: list[str], key: str) -> tuple[int, int] | None:
     return None
 
 
-_FLOW_LIST_LINE = re.compile(r"^(?P<key>related_records|backed_by_decisions):[ \t]*(?P<value>\[.*\])[ \t]*$")
+_FLOW_LIST_LINE = re.compile(r"^(?P<key>related_records|governed_by):[ \t]*(?P<value>\[.*\])[ \t]*$")
 _REFERENCE_KEYS = ("record_kind", "record_uuid", "record_title", "section", "part", "workspace_uuid")
 
 
@@ -287,7 +287,7 @@ def _with_block_lists(lines: list[str]) -> list[str] | None:
     return written
 
 
-def _with_backing_moved(header: str) -> str | None:
+def _with_governing_moved(header: str) -> str | None:
     lines = _with_block_lists(header.split("\n"))
     if lines is None:
         return None
@@ -295,33 +295,33 @@ def _with_backing_moved(header: str) -> str | None:
     if related is not None:
         start, end = related
         entries = lines[start + 1 : end]
-        backing = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
+        governing = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
         kept = [entry for entry in entries if not _DECISION_ENTRY.match(entry)]
-        if backing:
-            existing = _top_level_block_span(lines, "backed_by_decisions")
+        if governing:
+            existing = _top_level_block_span(lines, "governed_by")
             if existing is not None:
-                lines[existing[1] : existing[1]] = backing
+                lines[existing[1] : existing[1]] = governing
                 related = _top_level_block_span(lines, "related_records")
                 assert related is not None
                 start, end = related
                 lines[start:end] = [lines[start], *kept] if kept else []
             else:
-                lines[start:end] = ["backed_by_decisions:", *backing, *(["related_records:", *kept] if kept else [])]
+                lines[start:end] = ["governed_by:", *governing, *(["related_records:", *kept] if kept else [])]
     return _SCHEMA_VERSION_1.sub("record_schema_version: 2", "\n".join(lines), count=1)
 
 
-def _standard_with_backing_field(text: str) -> str:
+def _standard_with_governed_by(text: str) -> str:
     header = _STANDARD_HEADER.match(text)
     assert header is not None  # in_old_shape held
-    moved = _with_backing_moved(header["header"])
+    moved = _with_governing_moved(header["header"])
     return text if moved is None else text[: header.start("header")] + moved + text[header.end("header") :]
 
 
-STANDARDS_WITH_BACKED_BY_DECISIONS = MigrationStep(
-    step_slug="standards-with-backed-by-decisions",
+STANDARDS_WITH_GOVERNED_BY = MigrationStep(
+    step_slug="standards-with-governed-by",
     file_names=(),
     in_old_shape=_standard_at_version_1,
-    migrate=_standard_with_backing_field,
+    migrate=_standard_with_governed_by,
     file_suffixes=(".md",),
 )
 
@@ -392,7 +392,7 @@ STEPS = (
     RUN_LOG_GUARDRAILS_PHASE,
     KINDS_WITH_RECORD_SCHEMA_VERSION,
     RECORDS_WITH_RECORD_SCHEMA_VERSION,
-    STANDARDS_WITH_BACKED_BY_DECISIONS,
+    STANDARDS_WITH_GOVERNED_BY,
 )
 
 

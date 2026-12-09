@@ -4,7 +4,7 @@ guideline_slug: postures
 title: "Postures"
 record_schema_version: 2
 standing: active
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608, record_title: "Guardrails are rule-based, closed-question or model-run, never the drafter's own; posture replaces stance"}
 ---
 

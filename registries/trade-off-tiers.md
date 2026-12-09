@@ -2,7 +2,7 @@
 registry_uuid: abf27040-c66c-4b82-bbc9-d06336e47fc9
 registry_slug: trade-off-tiers
 title: "Trade-off Tiers"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 446435f8-0437-4134-a537-ff2619464daf, record_title: "Trade-off criteria fall in three tiers: Fixed Guarantees, Firm Qualities, Flexible Refinements"}

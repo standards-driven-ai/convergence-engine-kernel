@@ -71,34 +71,32 @@ class TestMatching:
         assert pending_steps("selected-modules.lock", text) == []
 
 
-class TestBackingField:
-    """A standard's backing Decisions move from `related_records` to `backed_by_decisions`, and nothing else does."""
+class TestGovernedBy:
+    """A guideline's or a pattern's governing Decisions move from `related_records` to `governed_by`, and nothing else does."""
 
-    STEP = STEP_BY_SLUG["standards-with-backed-by-decisions"]
+    STEP = STEP_BY_SLUG["standards-with-governed-by"]
     RULING = '  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, record_title: "A ruling"}\n'
     ITEM = '  - {record_kind: backlog_item, record_uuid: 00000000-0000-4000-8000-000000000072, record_title: "An item"}\n'
 
     def header(self, identity: str, version: int, fields: str) -> str:
         return f'---\n{identity}: 00000000-0000-4000-8000-000000000070\ntitle: "T"\nrecord_schema_version: {version}\n{fields}---\n\n# T\n'
 
-    def test_a_list_of_only_decisions_becomes_the_backing_field(self) -> None:
+    def test_a_list_of_only_decisions_becomes_governed_by(self) -> None:
         before = self.header("pattern_uuid", 1, f"related_records:\n{self.RULING}related_paths: [src/a.py]\n")
         assert migrated("patterns/p.md", before) == self.header(
-            "pattern_uuid", 2, f"backed_by_decisions:\n{self.RULING}related_paths: [src/a.py]\n"
+            "pattern_uuid", 2, f"governed_by:\n{self.RULING}related_paths: [src/a.py]\n"
         )
 
-    def test_a_standard_with_no_backing_entry_is_only_raised(self) -> None:
-        before = self.header("registry_uuid", 1, f"governed_by:\n{self.RULING}")
-        assert migrated("registries/r.md", before) == self.header("registry_uuid", 2, f"governed_by:\n{self.RULING}")
+    def test_a_standard_with_no_decision_entry_is_only_raised(self) -> None:
         only_items = self.header("guideline_uuid", 1, f"related_records:\n{self.ITEM}")
         assert migrated("guidelines/g.md", only_items) == self.header("guideline_uuid", 2, f"related_records:\n{self.ITEM}")
 
-    def test_entries_join_a_backing_field_already_written(self) -> None:
+    def test_entries_join_a_governed_by_already_written(self) -> None:
         before = self.header(
-            "guideline_uuid", 1, f"backed_by_decisions:\n{self.RULING}related_records:\n{self.ITEM}{self.RULING.replace('71', '73')}"
+            "guideline_uuid", 1, f"governed_by:\n{self.RULING}related_records:\n{self.ITEM}{self.RULING.replace('71', '73')}"
         )
         assert migrated("guidelines/g.md", before) == self.header(
-            "guideline_uuid", 2, f"backed_by_decisions:\n{self.RULING}{self.RULING.replace('71', '73')}related_records:\n{self.ITEM}"
+            "guideline_uuid", 2, f"governed_by:\n{self.RULING}{self.RULING.replace('71', '73')}related_records:\n{self.ITEM}"
         )
 
     def test_a_one_line_list_is_written_as_a_block_list_and_moved(self) -> None:
@@ -107,18 +105,18 @@ class TestBackingField:
             '{record_kind: backlog_item, record_uuid: 00000000-0000-4000-8000-000000000072, record_title: "An item"}]\n'
         )
         assert migrated("guidelines/g.md", self.header("guideline_uuid", 1, flow)) == self.header(
-            "guideline_uuid", 2, f"backed_by_decisions:\n{self.RULING}related_records:\n{self.ITEM}"
+            "guideline_uuid", 2, f"governed_by:\n{self.RULING}related_records:\n{self.ITEM}"
         )
 
     def test_a_list_that_cannot_be_read_is_left_for_lint_to_report(self) -> None:
         unreadable = self.header("guideline_uuid", 1, "related_records: [{record_kind: decision, oops}]\n")
         assert migrated("guidelines/g.md", unreadable) == unreadable
-        assert pending_steps("guidelines/g.md", unreadable) == ["standards-with-backed-by-decisions"]
+        assert pending_steps("guidelines/g.md", unreadable) == ["standards-with-governed-by"]
 
     @pytest.mark.parametrize(
         ("identity", "version"),
-        [("decision_uuid", 1), ("backlog_item_uuid", 1), ("guideline_uuid", 2)],
-        ids=["decision", "backlog item", "migrated"],
+        [("decision_uuid", 1), ("backlog_item_uuid", 1), ("registry_uuid", 1), ("guideline_uuid", 2)],
+        ids=["decision", "backlog item", "registry", "migrated"],
     )
     def test_other_kinds_and_migrated_standards_are_left_alone(self, identity: str, version: int) -> None:
         before = self.header(identity, version, f"related_records:\n{self.RULING}")

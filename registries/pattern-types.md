@@ -2,7 +2,7 @@
 registry_uuid: 724d21f5-d09e-4033-a985-b8a2205b1e4e
 registry_slug: pattern-types
 title: "Pattern Types"
-record_schema_version: 2
+record_schema_version: 1
 standing: draft
 ---
 

@@ -4,7 +4,7 @@ guideline_slug: engine-messages
 title: "Messages between an engine and its steward"
 record_schema_version: 2
 standing: draft
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
 ---
 

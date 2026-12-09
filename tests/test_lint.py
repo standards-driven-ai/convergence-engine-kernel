@@ -272,7 +272,7 @@ class TestCheckRecord:
 
     def test_a_standing_must_be_registered(self) -> None:
         def registry(standing: str) -> list[str]:
-            text = f"---\nregistry_uuid: {fixed_uuid(3, 4)}\nregistry_slug: terms\ntitle: T\nrecord_schema_version: 2\nstanding: {standing}\n---\n# T\n"  # noqa: E501
+            text = f"---\nregistry_uuid: {fixed_uuid(3, 4)}\nregistry_slug: terms\ntitle: T\nrecord_schema_version: 1\nstanding: {standing}\n---\n# T\n"  # noqa: E501
             located = LocatedRecord(kind=REGISTRY, expected_slug="terms")
             return check_ids(check_record("r.md", located, text, VOCABULARIES, VERSIONS).findings)
 
@@ -465,7 +465,7 @@ class TestReferences:
 
     def test_a_kind_without_reference_fields_refuses_them(self) -> None:
         text = (
-            f"---\nregistry_uuid: {fixed_uuid(3, 4)}\nregistry_slug: terms\ntitle: T\nrecord_schema_version: 2\nstanding: active\n"
+            f"---\nregistry_uuid: {fixed_uuid(3, 4)}\nregistry_slug: terms\ntitle: T\nrecord_schema_version: 1\nstanding: active\n"
             f"related_records: [{self.REFERENCE}]\n---\n# T\n"
         )
         located = LocatedRecord(kind=REGISTRY, expected_slug="terms")

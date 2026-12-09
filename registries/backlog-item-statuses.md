@@ -2,7 +2,7 @@
 registry_uuid: b4c2b164-26a9-4cbf-b5aa-51960573a275
 registry_slug: backlog-item-statuses
 title: "Backlog Item Statuses"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 ---
 

@@ -4,7 +4,7 @@ guideline_slug: members-and-grants
 title: "Members, Grants and Ratification"
 record_schema_version: 2
 standing: draft
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
 ---
 

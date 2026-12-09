@@ -4,7 +4,7 @@ guideline_slug: writing-records
 title: "Writing Records"
 record_schema_version: 2
 standing: active
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, record_title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"}
   - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them"}
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}

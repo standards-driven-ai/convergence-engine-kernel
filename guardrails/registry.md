@@ -2,7 +2,7 @@
 registry_uuid: 90c00c50-75b6-4632-8346-9b1acfd22fc3
 registry_slug: guardrails
 title: "Guardrail Registry"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 ---
 

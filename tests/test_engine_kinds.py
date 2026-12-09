@@ -281,7 +281,7 @@ class TestOwnVocabularies:
         rows = "".join(f"| `{value}` | A strictness |\n" for value in values)
         (root / "registries" / f"{slug}.md").write_text(
             f'---\nregistry_uuid: {fixed_uuid(702, 4)}\nregistry_slug: {slug}\ntitle: "Posture Strictness"\n'
-            f"record_schema_version: 2\nstanding: active\n---\n\n# Posture Strictness\n\n| Value | Meaning |\n| --- | --- |\n{rows}"
+            f"record_schema_version: 1\nstanding: active\n---\n\n# Posture Strictness\n\n| Value | Meaning |\n| --- | --- |\n{rows}"
         )
         index = root / "registries" / "registry.md"
         index.write_text(index.read_text(encoding="utf-8") + f"| `registry:{slug}` | Posture Strictness |\n")

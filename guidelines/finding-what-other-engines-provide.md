@@ -4,7 +4,7 @@ guideline_slug: finding-what-other-engines-provide
 title: "Finding What Other Engines Provide"
 record_schema_version: 2
 standing: draft
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 265e38b6-4662-48c6-94b9-e971e5246be7, record_title: "Engines beyond those installed are found through one generated catalog per list"}
 ---
 

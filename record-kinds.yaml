@@ -32,7 +32,7 @@
 kinds:
   - name: registry
     cited_as: registry
-    record_schema_version: 2
+    record_schema_version: 1
     identity_class: standing
     shape: living
     storage: markdown
@@ -45,7 +45,6 @@ kinds:
       registry_slug: {type: slug, required: true}
       title: {type: text, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
-      backed_by_decisions: {type: references, reference_kinds: [decision]}
       governed_by: {type: references}
     sections: []
     signed_by: null
@@ -53,7 +52,6 @@ kinds:
       - "decision:2026-11-25-record-header-and-identity-fields"
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-11-26-status-fields-are-named-per-vocabulary"
-      - "decision:2026-12-09-each-relationship-is-a-typed-header-field"
 
   - name: decision
     cited_as: decision
@@ -303,7 +301,7 @@ kinds:
       guideline_slug: {type: slug, required: true}
       title: {type: text, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
-      backed_by_decisions: {type: references, reference_kinds: [decision]}
+      governed_by: {type: references}
       related_records: {type: references}
       principles: {type: references, reference_kinds: [principle]}
     sections: []
@@ -333,7 +331,7 @@ kinds:
       scope: {type: scope, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
       pattern_type: {type: vocabulary, vocabulary: pattern-types, required: true}
-      backed_by_decisions: {type: references, reference_kinds: [decision]}
+      governed_by: {type: references}
       related_records: {type: references}
       related_paths: {type: paths}
       principles: {type: references, reference_kinds: [principle]}

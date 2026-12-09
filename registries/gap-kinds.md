@@ -2,7 +2,7 @@
 registry_uuid: 258b9842-d6e4-4540-8610-adb8f3aa18d6
 registry_slug: gap-kinds
 title: "Gap Kinds"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 ---
 

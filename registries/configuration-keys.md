@@ -2,7 +2,7 @@
 registry_uuid: 19bc8e43-66df-4e1a-b870-5a64572d3074
 registry_slug: configuration-keys
 title: "Configuration Keys"
-record_schema_version: 2
+record_schema_version: 1
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}

@@ -4,7 +4,7 @@ guideline_slug: versioning
 title: "Versioning"
 record_schema_version: 2
 standing: active
-backed_by_decisions:
+governed_by:
   - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
 ---
 
