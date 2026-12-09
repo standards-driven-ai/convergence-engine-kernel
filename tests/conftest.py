@@ -19,6 +19,14 @@ KERNEL_REV = "0123456789abcdef0123456789abcdef01234567"
 collect_ignore_glob = ["fixtures/standard-modules/*"]
 
 
+@pytest.fixture(autouse=True)
+def isolated_machine_configuration(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Every test reads an empty machine configuration directory of its own, never the machine's real settings."""
+    directory = tmp_path_factory.mktemp("machine-configuration")
+    monkeypatch.setenv("ENGINE_WORKSPACE_DIRECTORY", str(directory / "workspaces.yaml"))
+    return directory
+
+
 def fixed_uuid(number: int, version: int) -> str:
     return str(uuid.UUID(int=number, version=version))
 

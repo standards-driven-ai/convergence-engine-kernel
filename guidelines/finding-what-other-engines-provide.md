@@ -31,7 +31,15 @@ How a session learns that a tool, a standard or a result kind it is about to bui
 
 1. Write the list, in the shape `pattern:engine-list`.
 2. Run `engine-catalog generate --list <list> --out <catalog>`. For each engine it reads, from git objects at the head of `ref`: `engine.yaml` (identity and `produced_result_kinds`), every guideline in `guidelines/` and pattern in `patterns/` (its citation and title), and the commands each `pyproject.toml` at the root or one level down installs. A listed repository without `engine.yaml` is read as a standards repository: each standard module's `module.yaml` below its standard modules directory (`module_uuid`, `module_slug`, `module_name`, `module_purpose`) and the guidelines and patterns in that standard module's own `guidelines/` and `patterns/`, listed under `standards_repositories`. Nothing read is run.
-3. A repository that cannot be read (neither an engine nor a standards repository) is named under `unreadable` with the reason, and `generate` exits with status 2; the catalog still holds everything that was read. Fix or remove the entry, then generate again.
-4. Publish the catalog file where its readers fetch it, over https. Never edit it by hand; generate it again whenever a listed repository changes what it provides.
+3. Two engines of the list that produce the same result kind overlap: `generate` names each such result kind and its engines, writes no catalog and exits with status 2 (§ Overlap).
+4. A repository that cannot be read (neither an engine nor a standards repository) is named under `unreadable` with the reason, and `generate` exits with status 2; the catalog still holds everything that was read. Fix or remove the entry, then generate again.
+5. Publish the catalog file where its readers fetch it, over https. Never edit it by hand; generate it again whenever a listed repository changes what it provides.
+
+## Overlap
+
+Why: `decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards`, whose bounds are typed facts, the result kinds an engine produces among them.
+
+1. **Engines of one list overlap when two produce the same result kind.** The check runs before a list's catalog is published (`generate`, above), and a steward runs the same check when it installs an engine. Only produced result kinds are compared so far; the Decision's other bounds, owned record kinds and action kinds, are not yet declared or compared (`backlog:engine-bounds-return-if-a-need-arises`).
+2. **Read an engine's result kinds from the cache through the kernel**, never through its tables or by searching with no words: `convergence_engine_kernel.discovery.cache.engine_scope(conn, engine)` for one cached engine, `latest_engine_scopes(conn)` for each engine from its newest source, each an `EngineScope` (`engine_uuid`, `engine_slug`, `produced_result_kinds`); `convergence_engine_kernel.discovery.overlap.result_kind_overlaps(scopes)` for the overlap check; a hit's provided kinds are the cache's `PROVIDED_RESULT_KIND`, `PROVIDED_STANDARD` and `PROVIDED_TOOL`.
 
 An engine declares what it provides only through its own files: its identity, its guidelines and patterns, and its installed commands; a standards repository through its standard modules' manifests and the guidelines and patterns they hold. A tool another engine should find is installed under `[project.scripts]`; a standard is a guideline or pattern record.

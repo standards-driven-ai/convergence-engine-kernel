@@ -178,6 +178,23 @@ def _grant_settings(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str | None:
+    """The members_and_grants_workspace_uuid a `.engine-lint.yaml`'s text names; None when the file is absent or names
+    none. MalformedRecord, naming `source`, when it does not parse or the value is not a workspace's UUID."""
+    if text is None:
+        return None
+    try:
+        raw = load_yaml(text)
+    except YAMLError as error:
+        raise MalformedRecord(f"{CONFIG_FILE} {source} does not parse: {str(error).splitlines()[0]}") from error
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise MalformedRecord(f"{CONFIG_FILE} {source} must be a mapping")
+    workspace_uuid: str | None = _grant_settings(raw)["members_and_grants_workspace_uuid"]
+    return workspace_uuid
+
+
 def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[str] = frozenset()) -> LintConfig:
     path = root / CONFIG_FILE
     if not path.is_file():

@@ -1,0 +1,45 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b94-8f81-702c-a89a-589475bacd1d
+ran_at: 2026-12-09T16:13:00Z
+branch: kernel/machine-group-and-bounds
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: decision-retrospective, class: violation, note: "the official-repository gate ruling changed the ratification Decision with no revises; the machine-setting Decision now revises its Decision section and states the ruling and the official-repository test"}
+  - {by: ruling-conformance, class: violation, note: "the same departure; the ruling moved from Consequences into the Decision section and the guideline's Why points there"}
+  - {by: versioning-semantics, class: violation, note: "the ratification Decision was cited as related while changed; now revises"}
+  - {by: decision-retrospective, class: violation, note: "overlap over produced result kinds was stated as the whole of the earlier Decision's bounds; the guideline says only result kinds are compared so far and the backlog item records the typed bounds not yet compared"}
+  - {by: standards-conformance, class: violation, note: "the same overlap scope; resolved as above, since the prose field was this branch's own and never merged"}
+  - {by: ruling-conformance, class: escalation, note: "whether dropping prose bounds withdrew the earlier Decision's typed bounds; read as not, recorded in the backlog item"}
+  - {by: external-claims, class: violation, note: "a backlog item claimed a ruling it did not cite; now states only the repository fact"}
+  - {by: ratification-backing, class: violation, note: "the same sentence named no ruling; removed"}
+  - {by: external-claims, class: violation, note: "a backlog item said the member did not read restated text; stated at the mechanism's strength, source owner named"}
+  - {by: intake-completeness, class: violation, note: "the Requests table missed five asks; rows added"}
+  - {by: intake-completeness, class: escalation, note: "group settings read in an official repository through the machine setting; put to the maintainer"}
+  - {by: token-efficiency, class: advisory, note: "two restatements of the official-repository rule cut to cross-references"}
+  - {by: reference-integrity, class: advisory, note: "a citation narrowed to the item it supports"}
+  - {by: reference-semantics, class: advisory, note: "the workspace directory's location restated as its owner states it"}
+  - {by: intake-completeness, class: violation, note: "re-run: a ratifier question named no owners checked; owners named"}
+  - {by: ruling-conformance, class: advisory, note: "re-run: the bounds backlog item's intended shape now keeps the earlier Decision's single bounds field"}
+  - {by: standards-conformance, class: violation, note: "re-run: the mark at 15:30:15Z sits on text edited after it; the Decision bullet trimmed to the ruling's content, the read-back put to the maintainer (open)"}
+  - {by: decision-retrospective, class: advisory, note: "re-run: the official-repository test left the Decision for the guideline; the overlap definition put to the maintainer"}

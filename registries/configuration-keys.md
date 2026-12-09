@@ -157,3 +157,20 @@ The kernel's default model pins, at the kernel's root (`guideline:model-pinning`
 | --- | --- | --- | --- |
 | `standard_grade` | Mapping of a discipline (or `default`) to a capability grade | Required | Which capability grade (`registry:capability-grades`) counts as standard for each kind of work; `default` stands for every discipline not named. A role that asks for `standard` gets the models of this grade |
 | `model_grades` | Mapping of a discipline (or `default`) to a harness to a capability grade to a list of models | Required | Which models hold each capability grade for each kind of work in each harness, most preferred first; the first available is the default, and a grade with none available falls to another grade, in the order `advanced.grade_fallback_order` in `group-configuration.yaml` sets |
+
+## workspaces.yaml
+
+This machine's workspace directory: the file `ENGINE_WORKSPACE_DIRECTORY` names, else `~/.config/convergence-engine/workspaces.yaml`, never in a repository (`guideline:members-and-grants` § Where Members and Grants Are Read). `engine-config machine set-group-workspace`, given a checkout, adds an entry.
+
+| Key | Values | Default | Description |
+| --- | --- | --- | --- |
+| `workspaces` | List of `{workspace_uuid, path}` | Not set: this machine knows no workspace | Each workspace this machine can reach: its `workspace_uuid` and the absolute path of its checkout. A workspace is found only when its checkout's `workspace.yaml` names the same UUID on its default branch |
+
+## machine.yaml
+
+This machine's kernel settings, beside `workspaces.yaml` and never in a repository, written by `engine-config machine` (`guideline:configuration` § This Machine's Settings).
+
+| Key | Values | Default | Description |
+| --- | --- | --- | --- |
+| `group_workspace_uuid` | A workspace's version 4 UUID | Not set: a repository that is not a workspace takes the registry's defaults, and a tool that needs the group refuses, naming the command to run | The group workspace this machine acts for, by its `workspace_uuid`, found through `workspaces.yaml`. Engines and the steward find the group they act for through it (`guideline:configuration` § This Machine's Settings). Set it with `engine-config machine set-group-workspace` |
+| `host_uuid` | A version 4 UUID | Not set until minted | This machine's identifier, random so it says nothing about the machine or its owner, for records an engine writes that name the host that wrote them. Minted once by `engine-config machine mint-host-uuid`, or by `set-group-workspace` when there is none, and never changed |

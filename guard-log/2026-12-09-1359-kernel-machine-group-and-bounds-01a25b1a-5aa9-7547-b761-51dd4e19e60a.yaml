@@ -1,0 +1,49 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b1a-5aa9-7547-b761-51dd4e19e60a
+ran_at: 2026-12-09T13:59:00Z
+branch: kernel/machine-group-and-bounds
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standard-form, class: violation, note: "the queue's file layout sat in a guideline; moved to pattern:engine-message"}
+  - {by: privacy-and-forbidden-names, class: violation, note: "the bounds Decision named a specific engine twice; made generic"}
+  - {by: external-claims, class: violation, note: "three Decisions stated uncited facts about the steward; made generic"}
+  - {by: external-claims, class: violation, note: "a guideline aside and a configuration line said where the steward keeps its request log; removed"}
+  - {by: external-claims, class: violation, note: "no-migration absence claims cited no search; the search is now stated in the Decision"}
+  - {by: external-claims, class: violation, note: "a backlog item cited a steward pull request with no title, URL or date read; cited, with TODO(verify) for the member's statement"}
+  - {by: external-claims, class: violation, note: "a backlog item said a merge conflict happened; now could, citing the Decision"}
+  - {by: intake-completeness, class: violation, note: "the description restated no requests or states; Requests table added"}
+  - {by: intake-completeness, class: violation, note: "the steward-side work had no state; marked outside this request"}
+  - {by: intake-completeness, class: violation, note: "a ratifier question named no owner checked; registry:decision-forms named"}
+  - {by: ratification-backing, class: violation, note: "a backlog item cited an unnamed steward pull request; named"}
+  - {by: versioning-semantics, class: violation, note: "the bounds Decision redefined an earlier ruling as related; now revises its Decision and Consequences"}
+  - {by: reference-semantics, class: violation, note: "the bounds Decision claimed its field and check were already ruled; restated and revised"}
+  - {by: reference-semantics, class: violation, note: "a backlog item cited the review-battery guideline for a path the skill holds; cites the skill"}
+  - {by: decision-retrospective, class: violation, note: "the gate's member source for official repositories had no record; Consequences bullet, ratifier question, backlog note"}
+  - {by: ruling-conformance, class: violation, note: "the queue Decision ruled on the steward's request-log files; narrowed to the message queue and renamed"}
+  - {by: reference-integrity, class: violation, note: "four restatements named no owner; owners cited"}
+  - {by: reference-integrity, class: violation, note: "a guideline copied the Decision's search evidence; points to the Decision"}
+  - {by: standards-conformance, class: violation, note: "the gate predicate named more than it checked; renamed was_a_workspace_at"}
+  - {by: standards-conformance, class: violation, note: "helpers and tests shortened members-and-grants workspace; full term used"}
+  - {by: decision-retrospective, class: escalation, note: "ENGINE_WORKSPACE_DIRECTORY also locates machine.yaml; put to the ratifier"}
+  - {by: standards-conformance, class: escalation, note: "the bounds Decision's directive form after revising a design; put to the ratifier"}

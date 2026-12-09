@@ -15,6 +15,7 @@ from convergence_engine_kernel.lint.configuration_checks import (
     parse_key_descriptions,
 )
 from convergence_engine_kernel.lint.repository_checks import check_draft_after_ratification, check_standards_backed
+from convergence_engine_kernel.machine_settings import MACHINE_SETTINGS_KEYS
 from convergence_engine_kernel.modules import selection
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.review import config as review_config
@@ -263,6 +264,8 @@ class TestTheKernelRegistry:
             (".engine-harness.local.yaml", ("unavailable_models",)),
             (".engine-review.yaml in a subdirectory", review_config.CASCADING_KEYS),
             ("selected-modules.yaml", tuple(selection._SELECTION_KEYS | selection._OPTIONAL_SELECTION_KEYS)),
+            ("machine.yaml", MACHINE_SETTINGS_KEYS),
+            ("workspaces.yaml", ("workspaces",)),
         ],
     )
     def test_every_key_a_reader_accepts_is_described(self, file_name: str, keys: tuple[str, ...]) -> None:

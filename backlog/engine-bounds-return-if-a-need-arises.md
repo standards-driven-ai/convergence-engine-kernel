@@ -1,0 +1,34 @@
+---
+backlog_item_uuid: a0818489-b55c-40a4-be86-0aaa6850f30c
+backlog_item_slug: engine-bounds-return-if-a-need-arises
+title: "Engine bounds return if a need arises: the typed bounds not yet compared, and prose only if needed"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [idea]
+discovered_on: 2026-12-09
+discovered_by: "Dropping the prose bounds field from the engine identity manifest"
+trigger: "When two engines could own the same record kind or take the same action kind, or routing needs a statement of an engine's bounds that typed facts cannot give"
+concerns: [repository-structure]
+related_records:
+  - {record_kind: decision, record_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, record_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
+---
+
+# Engine bounds return if a need arises: the typed bounds not yet compared, and prose only if needed
+
+## What
+
+An engine's manifest states the rest of its bounds, and the overlap check compares them: `decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards` rules that an engine states its bounds checkably (owned record kinds, result kinds produced, action kinds) and that the overlap check is built over them. Only produced result kinds are declared (`produced_result_kinds`) and compared today. A prose `bounds` field, statements for routing that were never compared, was added on 2026-12-09 and dropped the same day; it returns only on this item's trigger.
+
+## Why It Matters
+
+Two engines that own the same record kind, or take the same action kind, while producing different result kinds, pass the overlap check today.
+
+## Context to Resume
+
+- The overlap check: `guideline:finding-what-other-engines-provide` § Overlap; `convergence_engine_kernel.discovery.overlap.result_kind_overlaps`.
+- The dropped prose shape: an optional `bounds` list of `{bound_slug, statement}` after `produced_result_kinds`, each statement one line, never compared; checked in `ENGINE_IDENTITY`, read by `discovery.manifest`, written to the catalog and cached in a table of its own. Before adding prose back, check whether a typed fact under the earlier Decision would serve instead, since prose cannot be checked.
+
+## Intended Shape
+
+The manifest's `bounds` field as the earlier Decision names it, stating owned record kinds and action kinds checkably beside `produced_result_kinds`, compared by the same check, with its tests (a different field shape would need a revision of that Decision); prose statements only if routing needs what typed facts cannot give.

@@ -239,7 +239,7 @@ A citation is dated only where nothing else says which state of its source was r
 | `engine_name` | The readable name |
 | `engine_purpose` | The discipline in one sentence |
 | `engine_version` | `MAJOR.MINOR.PATCH`, quoted |
-| `produced_result_kinds` | The result kinds the engine rules. Empty until it rules one, so a steward routes nothing to it |
+| `produced_result_kinds` | The result kinds the engine rules. Empty until it rules one, so a steward routes nothing to it. Two engines of one published list that produce the same result kind overlap: `engine-catalog generate` refuses the list, and a steward runs the same check when it installs an engine (`guideline:finding-what-other-engines-provide` § Overlap) |
 | `standards_slots` | Optional, after the fields above. The jobs a standard does for the engine, each `{slot_slug, required, default_module}`, the last two optional: `required: true` when the engine cannot work where nothing fills the slot; `default_module`, when the engine has a default for the slot, pins it exactly: `{module_slug, module_uuid, source_slug, url, rev}`, `rev` its release tag or a full commit |
 | `standards_default_bundle` | Optional, last. A bundle of the engine's defaults, tested together: `{bundle_slug, bundle_uuid, source_slug, url, rev}`. The engine never loads its defaults for itself (§ Standard Module Selection and Lock, Engine Defaults) |
 

@@ -5,6 +5,10 @@ key the member's record listed before the request, whose digests match each cove
 chain names the statement that last covered it. Statements are append only and each UUID counts once; a statement
 covers nothing the request did not need. Symbolic links and submodules are refused. A Change that carries a
 guardrail's pass in place of a signature names the run log, added in the same request, that shows the pass.
+
+It applies only where members and grants govern, a workspace or a repository naming the workspace that holds them. In an
+official repository it does not apply: GitHub permissions and signed commits govern there for now, and the gate reads no
+workspace.
 """
 
 import datetime
@@ -16,9 +20,11 @@ from pathlib import Path, PurePosixPath
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
 from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, records_at
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, records_at
+from convergence_engine_kernel.lint.config import CONFIG_FILE as LINT_CONFIG_FILE
+from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds, RecordLocator
-from convergence_engine_kernel.review.git import WORKING_TREE, git
+from convergence_engine_kernel.review.git import WORKING_TREE, git, object_exists
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
 from convergence_engine_kernel.statements.model import (
     SIGNATURE_SUFFIX,
@@ -34,6 +40,10 @@ from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 ReadBytes = Callable[[str], bytes | None]
 SYMBOLIC_LINK_MODE, SUBMODULE_MODE = "120000", "160000"
 CHANGE_KIND, RUN_LOG_DIRECTORY = "change", "guard-log"
+OFFICIAL_REPOSITORY_GOVERNANCE = (
+    "the members-and-grants gate does not apply in an official repository (one that is no workspace and names none): "
+    "GitHub permissions and signed commits govern it for now"
+)
 
 
 @dataclass(frozen=True)
@@ -92,11 +102,31 @@ def members_from(records: WorkspaceRecords, kinds: RecordKinds) -> Members:
     return Members(keys, frozenset(roots))
 
 
-def members_before(
-    root: Path, start: str, workspace_uuid: str | None, read_workspace: Callable[[str], WorkspaceRecords], kinds: RecordKinds
-) -> Members:
-    """The members as they stood before the request: this repository's at the merge base, or the default branch of the
-    workspace that holds them, which a request here cannot change."""
+def was_a_workspace_at(root: Path, start: str) -> bool:
+    """Whether the repository was a workspace at the merge base (it held `workspace.yaml`), read where the request cannot
+    change it; naming no other, it then holds its own members and grants."""
+    return object_exists(root, f"{start}:{WORKSPACE_IDENTITY_FILE}")
+
+
+def members_and_grants_workspace_named(root: Path, start: str) -> str | None:
+    """The members-and-grants workspace `.engine-lint.yaml` named at the merge base, so a request that changes it cannot move where
+    its own signatures are checked."""
+    data = bytes_at(root, start, LINT_CONFIG_FILE)
+    return members_and_grants_workspace_uuid_in(data.decode("utf-8", errors="replace") if data is not None else None, "at the merge base")
+
+
+def members_and_grants_govern_at(root: Path, start: str) -> bool:
+    """Whether members and grants govern the repository, decided at the merge base so a request cannot change it: they do
+    in a workspace, or a repository naming the workspace that holds them. An official repository is neither, and the
+    members-and-grants gate does not apply there (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
+    return members_and_grants_workspace_named(root, start) is not None or was_a_workspace_at(root, start)
+
+
+def members_before(root: Path, start: str, read_workspace: Callable[[str], WorkspaceRecords], kinds: RecordKinds) -> Members:
+    """The members as they stood before the request, each source decided at the merge base, so a request here cannot move
+    it: the default branch of the workspace the repository named, else the repository's own. Only called where members and
+    grants govern (`members_and_grants_govern_at`); never reads the workspace this machine acts for."""
+    workspace_uuid = members_and_grants_workspace_named(root, start)
     records = read_workspace(workspace_uuid) if workspace_uuid else records_at(root, start, "the merge base")
     if records.unresolved is not None:
         raise InvalidArgument(f"the members' keys cannot be read: {records.unresolved}")
