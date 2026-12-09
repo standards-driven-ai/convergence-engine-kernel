@@ -9,7 +9,7 @@ from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from tests.conftest import check_ids, lint
 
-BACKING_DECISION = "decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice"
+BACKING_DECISION = "decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test"
 
 
 def new_checklist(root: Path, *arguments: str) -> int:

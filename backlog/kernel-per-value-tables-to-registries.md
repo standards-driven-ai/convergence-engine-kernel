@@ -23,7 +23,7 @@ Tables in the kernel's own guidelines whose first column is a closed set of valu
 - `guideline:harness-support`, the table of support statuses (`supported`, `partial`, `unsupported`, `unverified`): a vocabulary with no registry; unique.
 - `guideline:model-pinning` § The Kernel's Defaults (Grade, then a model per harness): its values are exactly `registry:capability-grades`; the models per harness are per-value data that registry lacks.
 - `guideline:consideration` § Roles and Grades (Lead, Critic, Runner, Runner on a named grade, Subject): unique; a different set from `registry:roles`.
-- Harnesses appear as rows or columns of four tables (`guideline:harness-support` § Matrix, `guideline:stop-guard` § Installing, `guideline:model-pinning`, the agent-definition mapping) with no registry of harnesses.
+- Harnesses appear as rows or columns of four tables (`guideline:harness-support` § Matrix, `guideline:stop-guard` § Installing, `guideline:model-pinning`, `guideline:harness-support` § Agent and Skill Definitions) with no registry of harnesses.
 - `guideline:repository-routing` § Where a Change Belongs (repository kinds, what each owns and never holds): borderline; it is read to route a change, so it may stay as a decision table.
 
 ## Why It Matters

@@ -22,7 +22,7 @@ related_records:
 
 ## Why It Matters
 
-Engines are converting their guidelines now. Without the question in review, a converted guideline can keep a checklist or a registry table inside it and nothing reports it, and two engines file the same content differently.
+Without the question in review, a guideline split by § Choosing a Record's Kind can keep a checklist or a registry table inside it and nothing reports it, and two authors file the same content differently.
 
 ## Context to Resume
 

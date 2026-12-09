@@ -167,6 +167,26 @@ def test_governs_states_typed_and_declared_governance_and_follows_later_records(
     conn.close()
 
 
+def test_a_checklist_that_cites_a_record_governs_it_and_a_backlog_item_does_not(repository: Path) -> None:
+    write(
+        repository,
+        "checklists/rule-intake.md",
+        f"---\nchecklist_uuid: {fixed_uuid(903, 4)}\nchecklist_slug: rule-intake\ntitle: Rule Intake\nrecord_schema_version: 1\n"
+        "scope: repository\nstanding: active\n---\n\n# Rule Intake\n\n## Items\n\n1. Does it follow `rule:keep-it-short`?\n",
+    )
+    write(
+        repository,
+        "backlog/shorter-rules.md",
+        f"---\nbacklog_item_uuid: {fixed_uuid(904, 4)}\nbacklog_item_slug: shorter-rules\ntitle: Shorter rules\nrecord_schema_version: 1\n"
+        "---\n\n# Shorter rules\n\n## What\n\nRevisit `rule:keep-it-short`.\n",
+    )
+    reader, conn = reader_for(repository)
+    found = tiers(relations.governs(reader, subject(reader, "rule:keep-it-short")))
+    assert "checklists/rule-intake.md" in found[relations.NAMES_IT]
+    assert "backlog/shorter-rules.md" not in found[relations.NAMES_IT]
+    conn.close()
+
+
 def test_a_section_hint_resolves_to_the_longest_heading_it_starts_with(repository: Path) -> None:
     reader, conn = reader_for(repository)
     alpha = subject(reader, "decision:2026-01-01-alpha")

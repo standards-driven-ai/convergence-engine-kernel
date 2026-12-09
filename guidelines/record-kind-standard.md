@@ -15,7 +15,7 @@ What every record kind meets, the kernel's own and every kind a standard module 
 
 ## When a New Kind Is Warranted
 
-1. **Use a kind that exists first.** A ruling is a Decision, a standard a guideline or a pattern, a vocabulary or an index a registry, an open item a backlog item, a repeatable tracked sequence a procedure. A new kind is warranted only for content that recurs, has fields of its own that a tool or a reader needs, and fits none of these.
+1. **Use a kind that exists first.** A ruling is a Decision, a standard a guideline, a pattern or a checklist (which of them: `guideline:writing-records` § Choosing a Record's Kind; `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`), a vocabulary or an index a registry, an open item a backlog item, a repeatable tracked sequence a procedure. A new kind is warranted only for content that recurs, has fields of its own that a tool or a reader needs, and fits none of these.
 2. **A kind is never added on a whim, or for one record.** One record that fits no kind waits as a backlog item until the content recurs.
 3. **Look in the catalog of kinds first.** The standards repository keeps a catalog of every kind declared anywhere: the kernel's, each standard module's and each engine's, with its purpose sentence and its declarer. A proposed kind is checked against it for overlap before it is admitted; a kind that overlaps one already declared uses that kind, or moves it up to a shared home (§ Where a Kind Lives), rather than declaring a second.
 

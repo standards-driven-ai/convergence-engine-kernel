@@ -136,7 +136,7 @@ One narrow question the review battery answers about a change, with the checklis
 A standard: how a kind of work is done and how to decide within it, complete enough to follow without opening a Decision (`decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them`). Binding statements are written in it as such, each naming the lint check or guardrail that enforces it when one does.
 
 - **Fields:** `record-kinds.yaml`, kind `guideline`. `related_records` names the Decisions that back and explain it; a guideline names at least one there or in its text (`STANDARD_BACKED`).
-- **Body:** the work it governs, as the first paragraph; then sections named for what they hold. A choice the conditions settle without weighing takes the decision table form: conditions, then the choice, then why, with no overlapping rows and a last row for any other case (`guideline:writing-records` § Decision Tables; the template's § {A Choice, as a Decision Table}). A Decision may explain a guideline, but never holds a standard the guideline lacks.
+- **Body:** the work it governs, as the first paragraph; then sections named for what they hold. A choice the conditions settle without weighing takes the decision-table form (`guideline:writing-records` § Decision Tables). A Decision may explain a guideline, but never holds a standard the guideline lacks.
 
 ## Pattern
 
@@ -170,7 +170,7 @@ One review-battery run (`guideline:review-battery` § Run Log): a YAML file, not
 
 ## Procedure and Procedure Run
 
-Ordered steps a session carries out, and one run of them (`decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them`). YAML files, holding data and no prose. A procedure is a run-tracked use of a `repeatable-procedure` pattern, its steps the pattern's steps by slug and the pattern named in `governed_by`, or an ad hoc procedure with no pattern, still written to this form, its `governed_by` naming where its steps' meanings are stated (`guideline:writing-records` § Choosing a Record's Kind, rule 3).
+Ordered steps a session carries out, and one run of them (`decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them`). YAML files, holding data and no prose. A procedure is a run-tracked use of a `repeatable-procedure` pattern, whose steps are the pattern's steps and whose `governed_by` names the pattern; or an ad hoc procedure with no pattern, still written to this form, whose `governed_by` names where its steps' meanings are stated. An extending procedure names its own. When to write a procedure rather than only the pattern: `guideline:writing-records` § Choosing a Record's Kind, rule 3.
 
 - **Fields:** `record-kinds.yaml`, kinds `procedure` and `procedure_run`; the rules below are what lint checks (`PROCEDURE`, `PROCEDURE_RUN`).
 - **A procedure** is `procedures/{slug}.yaml`: `procedure_uuid`, `procedure_slug`, `title`; optionally `extends_procedure_slug`, `governed_by` (reference objects naming what governs this procedure alone), `step_states`, `skip_reasons` and `steps`. `steps` lists the steps in order, each `{step_slug, after}`; `after` names the steps beside it that must be closed first. A step's slug is unique in the whole procedure. `step_states` maps each state the procedure names to an outcome, `done` or `skipped` (`registry:procedure-step-outcomes`); `pending` is every procedure's own state and is never declared. `skip_reasons` maps each reason a step may be skipped for to its meaning; a session's context, budget or wish to stop is never one.

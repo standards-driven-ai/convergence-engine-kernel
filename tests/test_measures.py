@@ -223,6 +223,16 @@ class TestSources:
             ("registry:terms", True, False),
         ]
 
+    def test_a_checklist_is_counted_as_a_standard_and_its_index_is_not(self, repository: Path) -> None:
+        (repository / "checklists").mkdir()
+        (repository / "checklists" / "intake.md").write_text("---\nchecklist_slug: intake\ntitle: Intake\nrecord_schema_version: 1\n---\n")
+        (repository / "checklists" / "registry.md").write_text("---\nregistry_slug: checklists\n---\n| `checklist:intake` | x |\n")
+        (repository / "notes.md").write_text("Asked at intake: `checklist:intake`.\n")
+        git(repository, "add", "checklists", "notes.md")
+        uses = {use.cited_as: use for use in sources.standard_uses(repository, set())}
+        assert uses["checklist:intake"].cited and uses["checklist:intake"].path == "checklists/intake.md"
+        assert "registry:checklists" not in uses and not any(use.path == "checklists/registry.md" for use in uses.values())
+
     def test_decisions_and_run_logs_are_read_from_the_records(self, repository: Path) -> None:
         assert sources.added_decisions(repository) == [AddedDecision(datetime.date(2026, 12, 1), "2026-12-01-a", True)]
         assert sources.run_log_summaries(repository) == [
