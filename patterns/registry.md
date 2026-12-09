@@ -18,3 +18,4 @@ The kernel's patterns: the shapes a session applies when it writes something ano
 | `pattern:agent-definition-source` | An Agent or Skill Definition Source |
 | `pattern:engine-list` | A List of Engines |
 | `pattern:stop-guard-condition` | A Stop-Guard Condition |
+| `pattern:citation-form` | A Citation |

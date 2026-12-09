@@ -89,3 +89,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-08-an-objection-asks-for-a-second-look-and-blocks-nothing-else` | An objection asks for a second look at a Change or a Decision, and blocks nothing else |
 | `decision:2026-12-08-a-waiver-lets-one-finding-pass` | A waiver lets one lint or guardrail finding pass, signed, with an optional expiry |
 | `decision:2026-12-08-clearance-and-personal-data-are-kernel-kinds-held-only-in-workspaces` | Clearance and personal data are kernel kinds, held only in workspaces |
+| `decision:2026-12-09-citation-forms-are-a-data-shape-pattern` | The citation forms are a data-shape pattern, which the sourcing guideline cites |

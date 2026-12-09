@@ -7,6 +7,7 @@ standing: active
 related_records:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
   - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
+  - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
 ---
 
 # Sourcing and Citation
@@ -37,12 +38,7 @@ The owning source is the party that controls the fact: a vendor's own documentat
 
 ## Citation Form
 
-- **A web source:** its title, the organization that owns it, the URL, and the date read where the source may change (`artifact-types/registry.md` § Citing Sources).
-- **A surface no link reaches** (a setting, an account screen): the surface, the element and the date read, attested by whoever read it.
-- **A record:** its reference alone.
-- **A member's statement:** the record that holds it; a statement held only in a conversation is recorded before it is cited.
-
-A date alone ("the Tuesday conversation") is never a citation.
+A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, or a member's statement. A date alone is never a citation.
 
 ## Unknowns Are Marked, Never Filled
 
