@@ -39,6 +39,7 @@ The Decision states triggers for the first six. Its Consequences also say the la
 ## Context to Resume
 
 - Why each one was deferred: `decision:2026-12-09-facets-make-standard-modules-composable` § Rationale and § Consequences.
+- What holds meanwhile: `guideline:standard-modules` § Facets; the shapes and refusals: `artifact-types/registry.md` § Facets and Conditional Parts.
 - The triggers marked "Proposed" are not ruled. The ratifier confirms them, or rules others, the next time the Decision's deferrals are reviewed.
 
 ## Intended Shape

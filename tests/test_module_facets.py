@@ -315,23 +315,23 @@ class TestFacetInstancesInForce:
 
     def test_a_facet_instance_defined_twice_is_refused_though_each_type_is_once(self) -> None:
         # `handler` + `host-aws-lambda` and `handler-host` + `aws-lambda` name one instance from two types
-        one = {
+        module_definitions = {
             "uuid-a": FacetRegistry(
                 (FacetTypeDefinition("handler", "d", "uuid-a"),),
                 (FacetInstanceDefinition("handler-host-aws-lambda", "handler", "d", "t", "uuid-a"),),
             )
         }
-        other = {
+        repository_definitions = {
             REPOSITORY_DEFINER: FacetRegistry(
                 (FacetTypeDefinition("handler-host", "d", REPOSITORY_DEFINER),),
                 (FacetInstanceDefinition("handler-host-aws-lambda", "handler-host", "d", "t", REPOSITORY_DEFINER),),
             )
         }
-        assert facet_instances_in_force([], one | other).problems == (
+        assert facet_instances_in_force([], module_definitions | repository_definitions).problems == (
             "the facet instance handler-host-aws-lambda is defined by the selecting repository and uuid-a; "
             "a facet instance is defined once",
         )
-        assert facet_instances_in_force([], one).problems == ()
+        assert facet_instances_in_force([], module_definitions).problems == ()
 
     def test_a_required_instance_not_in_force_is_refused(self) -> None:
         manifests = [a_module("a", requires_facet_instances=("handler-x",))]

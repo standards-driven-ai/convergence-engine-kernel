@@ -83,14 +83,14 @@ def facet_registry_problems(text: str) -> tuple[FacetRegistry, list[str]]:
     problems: list[str] = []
     current: str | None = None
     definition: list[str] = []
-    instance_rows_by_type: dict[str, int] = {}
+    instance_row_count_by_type: dict[str, int] = {}
 
     def close_type() -> None:
         if current is not None:
             types.append(FacetTypeDefinition(current, " ".join(definition)))
             if not definition:
                 problems.append(f"the facet type {current} has no definition: a paragraph below its heading")
-            if not instance_rows_by_type.get(current):
+            if not instance_row_count_by_type.get(current):
                 problems.append(f"the facet type {current} lists no facet instance")
 
     for line in lines_outside_fences(split_front_matter(text).body):
@@ -109,8 +109,9 @@ def facet_registry_problems(text: str) -> tuple[FacetRegistry, list[str]]:
             if row is not None:
                 instances.append(row)
             if (row is not None or problem) and current is not None:
-                instance_rows_by_type[current] = instance_rows_by_type.get(current, 0) + 1  # a malformed row is reported once, as itself
-        elif current is not None and line.strip() and not instance_rows_by_type.get(current):
+                # a malformed row is reported once, as itself
+                instance_row_count_by_type[current] = instance_row_count_by_type.get(current, 0) + 1
+        elif current is not None and line.strip() and not instance_row_count_by_type.get(current):
             definition.append(line.strip())
     close_type()
     problems += _defined_twice_problems([facet_type.facet_type_slug for facet_type in types], "facet type")

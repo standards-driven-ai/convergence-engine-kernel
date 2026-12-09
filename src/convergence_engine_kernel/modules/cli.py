@@ -137,11 +137,11 @@ def _list(arguments: argparse.Namespace) -> int:
     facet_instances, slugs = list_facet_instances(arguments.root, arguments.project)
     for instance in facet_instances:
         print(f"facet instance {instance.facet_instance_slug} (facet type {instance.facet_type_slug})")
-        print(f"  {_facet_provenance(instance, slugs)}")
+        print(f"  {_facet_instance_provenance(instance, slugs)}")
     return 0
 
 
-def _facet_provenance(instance: FacetInstanceInForce, slugs: dict[str, str]) -> str:
+def _facet_instance_provenance(instance: FacetInstanceInForce, slugs: dict[str, str]) -> str:
     """Where a facet instance is defined and what put it in force, as `engine-module list` shows it."""
     reasons = ["selected"] if instance.selected else []
     reasons += [f"listed by the bundle {slugs.get(instance.from_bundle, instance.from_bundle)}"] if instance.from_bundle else []
