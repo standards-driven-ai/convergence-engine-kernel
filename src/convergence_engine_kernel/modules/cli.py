@@ -141,12 +141,12 @@ def _list(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _facet_provenance(facet: FacetInstanceInForce, slugs: dict[str, str]) -> str:
+def _facet_provenance(instance: FacetInstanceInForce, slugs: dict[str, str]) -> str:
     """Where a facet instance is defined and what put it in force, as `engine-module list` shows it."""
-    reasons = ["selected"] if facet.selected else []
-    reasons += [f"listed by the bundle {slugs.get(facet.from_bundle, facet.from_bundle)}"] if facet.from_bundle else []
-    reasons += [f"asserted by {', '.join(slugs.get(uuid, uuid) for uuid in facet.asserted_by)}"] if facet.asserted_by else []
-    defined = slugs.get(facet.defined_by, facet.defined_by) if facet.defined_by else "this repository"
+    reasons = ["selected"] if instance.selected else []
+    reasons += [f"listed by the bundle {slugs.get(instance.from_bundle, instance.from_bundle)}"] if instance.from_bundle else []
+    reasons += [f"asserted by {', '.join(slugs.get(uuid, uuid) for uuid in instance.asserted_by)}"] if instance.asserted_by else []
+    defined = slugs.get(instance.defined_by, instance.defined_by) if instance.defined_by else "this repository"
     return f"defined by {defined}; in force: {'; '.join(reasons)}"
 
 

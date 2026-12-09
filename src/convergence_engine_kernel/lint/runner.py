@@ -488,7 +488,7 @@ def _extend_vocabularies(files: RepositoryFiles, values: dict[str, frozenset[str
     return findings
 
 
-def _own_facets(files: RepositoryFiles) -> tuple[frozenset[str], list[Finding]]:
+def _own_facet_instances(files: RepositoryFiles) -> tuple[frozenset[str], list[Finding]]:
     """The facet instances this repository's own `registries/facets.md` defines, and the findings on it (FACET_REGISTRY)."""
     if FACET_REGISTRY not in files.paths:
         return frozenset(), []
@@ -499,7 +499,7 @@ def _own_facets(files: RepositoryFiles) -> tuple[frozenset[str], list[Finding]]:
 def _check_own_conditional_parts(files: RepositoryFiles, modules: LoadedModules) -> list[Finding]:
     """The repository's own facet registry, and the conditional parts of its own records: each extends a record here and
     is keyed to a facet instance a standard module in force or the repository's own registry defines (FACET_MANIFEST)."""
-    own, findings = _own_facets(files)
+    own, findings = _own_facet_instances(files)
     findings += check_conditional_part_files("", files.paths, files.text, None)
     defined = set(own) | {instance for module in modules.modules for instance in _module_facet_instances(module)}
     for path in sorted(path for path in files.paths if path.startswith(f"{CONDITIONAL_PARTS_DIRECTORY}/")):
@@ -547,7 +547,7 @@ def _check_modules_held(files: RepositoryFiles, config: LintConfig) -> list[Find
     findings += check_modules_together(identities, roots)
     findings += check_held_requirements(held)
     findings += check_held_statements(held, markdown)
-    findings += check_held_facets(held, files.text, files.paths, _own_facets(files)[0])
+    findings += check_held_facets(held, files.text, files.paths, _own_facet_instances(files)[0])
     if config.module_placement_root is not None:
         findings += check_classifications(held, config.module_placement_root, files.text, files.paths)
     return findings

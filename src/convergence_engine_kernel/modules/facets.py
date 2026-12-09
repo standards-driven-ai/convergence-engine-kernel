@@ -31,7 +31,7 @@ _FACET_TYPE_HEADING = re.compile(r"^## `(?P<slug>[^`]*)`\s*$")
 
 
 @dataclass(frozen=True)
-class FacetType:
+class FacetTypeDefinition:
     facet_type_slug: str
     definition: str
     defined_in: str = ""  # where the registry was read, for messages
@@ -48,7 +48,7 @@ class FacetInstanceDefinition:
 
 @dataclass(frozen=True)
 class FacetRegistry:
-    facet_types: tuple[FacetType, ...] = ()
+    facet_types: tuple[FacetTypeDefinition, ...] = ()
     facet_instances: tuple[FacetInstanceDefinition, ...] = ()
 
 
@@ -70,7 +70,7 @@ def _instance_row(cells: list[str], facet_type: str | None) -> tuple[FacetInstan
     return FacetInstanceDefinition(instance, facet_type, cells[1], cells[2]), None
 
 
-def _twice(slugs: Sequence[str], what: str) -> list[str]:
+def _defined_twice_problems(slugs: Sequence[str], what: str) -> list[str]:
     return [f"the {what} {slug} is defined twice" for slug in sorted({slug for slug in slugs if slugs.count(slug) > 1})]
 
 
@@ -78,19 +78,19 @@ def facet_registry_problems(text: str) -> tuple[FacetRegistry, list[str]]:
     """The facet types and instances a facet registry defines, and every problem with them. Each facet type is a level-2
     heading `` ## `{facet_type_slug}` ``, its definition in the paragraph below, then a table of its instances:
     `| \\`{facet_type_slug}-{value}\\` | definition | membership test |`."""
-    types: list[FacetType] = []
+    types: list[FacetTypeDefinition] = []
     instances: list[FacetInstanceDefinition] = []
     problems: list[str] = []
     current: str | None = None
     definition: list[str] = []
-    counted: dict[str, int] = {}
+    instance_rows_by_type: dict[str, int] = {}
 
     def close_type() -> None:
         if current is not None:
-            types.append(FacetType(current, " ".join(definition)))
+            types.append(FacetTypeDefinition(current, " ".join(definition)))
             if not definition:
                 problems.append(f"the facet type {current} has no definition: a paragraph below its heading")
-            if not counted.get(current):
+            if not instance_rows_by_type.get(current):
                 problems.append(f"the facet type {current} lists no facet instance")
 
     for line in lines_outside_fences(split_front_matter(text).body):
@@ -109,12 +109,12 @@ def facet_registry_problems(text: str) -> tuple[FacetRegistry, list[str]]:
             if row is not None:
                 instances.append(row)
             if (row is not None or problem) and current is not None:
-                counted[current] = counted.get(current, 0) + 1  # a malformed row is reported once, as itself
-        elif current is not None and line.strip() and not counted.get(current):
+                instance_rows_by_type[current] = instance_rows_by_type.get(current, 0) + 1  # a malformed row is reported once, as itself
+        elif current is not None and line.strip() and not instance_rows_by_type.get(current):
             definition.append(line.strip())
     close_type()
-    problems += _twice([facet_type.facet_type_slug for facet_type in types], "facet type")
-    problems += _twice([instance.facet_instance_slug for instance in instances], "facet instance")
+    problems += _defined_twice_problems([facet_type.facet_type_slug for facet_type in types], "facet type")
+    problems += _defined_twice_problems([instance.facet_instance_slug for instance in instances], "facet instance")
     if not types and not problems:
         problems.append("a facet registry defines at least one facet type, with its facet instances")
     return FacetRegistry(tuple(types), tuple(instances)), problems
@@ -125,7 +125,7 @@ def parse_facet_registry(text: str, label: str) -> FacetRegistry:
     if problems:
         raise MalformedRecord(f"{label}: " + "; ".join(problems))
     return FacetRegistry(
-        tuple(FacetType(row.facet_type_slug, row.definition, label) for row in registry.facet_types),
+        tuple(FacetTypeDefinition(row.facet_type_slug, row.definition, label) for row in registry.facet_types),
         tuple(
             FacetInstanceDefinition(row.facet_instance_slug, row.facet_type_slug, row.definition, row.membership_test, label)
             for row in registry.facet_instances
@@ -259,6 +259,12 @@ def facet_instances_in_force(
             problems.append(
                 f"the facet type {facet_type} is defined by {' and '.join(sorted(map(label, type_definer_keys)))}; "
                 "a facet type is defined once"
+            )
+    for instance_slug, instance_definers in sorted(definer_of.items()):
+        if len(instance_definers) > 1:
+            problems.append(
+                f"the facet instance {instance_slug} is defined by "
+                f"{' and '.join(sorted(label(definer_key) for definer_key, _ in instance_definers))}; a facet instance is defined once"
             )
     selected = {instance.facet_instance_slug for instance in (*root_selected, *project_selected)}
     from_bundle: dict[str, str] = {}

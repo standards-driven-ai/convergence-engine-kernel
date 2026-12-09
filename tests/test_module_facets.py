@@ -17,7 +17,7 @@ from convergence_engine_kernel.modules.facets import (
     FacetInstanceDefinition,
     FacetInstanceInForce,
     FacetRegistry,
-    FacetType,
+    FacetTypeDefinition,
     PartLocation,
     SelectedFacetInstance,
     applied_markdown,
@@ -76,7 +76,7 @@ def definitions(*instances: str, definer: str = "uuid-technology-facets") -> dic
     types = dict.fromkeys(instance.split("-")[0] for instance in instances)
     return {
         definer: FacetRegistry(
-            tuple(FacetType(facet_type, "d", definer) for facet_type in types),
+            tuple(FacetTypeDefinition(facet_type, "d", definer) for facet_type in types),
             tuple(FacetInstanceDefinition(instance, instance.split("-")[0], "d", "t", definer) for instance in instances),
         )
     }
@@ -313,6 +313,26 @@ class TestFacetInstancesInForce:
             "the facet type handler is defined by the selecting repository and uuid-technology-facets; a facet type is defined once",
         )
 
+    def test_a_facet_instance_defined_twice_is_refused_though_each_type_is_once(self) -> None:
+        # `handler` + `host-aws-lambda` and `handler-host` + `aws-lambda` name one instance from two types
+        one = {
+            "uuid-a": FacetRegistry(
+                (FacetTypeDefinition("handler", "d", "uuid-a"),),
+                (FacetInstanceDefinition("handler-host-aws-lambda", "handler", "d", "t", "uuid-a"),),
+            )
+        }
+        other = {
+            REPOSITORY_DEFINER: FacetRegistry(
+                (FacetTypeDefinition("handler-host", "d", REPOSITORY_DEFINER),),
+                (FacetInstanceDefinition("handler-host-aws-lambda", "handler-host", "d", "t", REPOSITORY_DEFINER),),
+            )
+        }
+        assert facet_instances_in_force([], one | other).problems == (
+            "the facet instance handler-host-aws-lambda is defined by the selecting repository and uuid-a; "
+            "a facet instance is defined once",
+        )
+        assert facet_instances_in_force([], one).problems == ()
+
     def test_a_required_instance_not_in_force_is_refused(self) -> None:
         manifests = [a_module("a", requires_facet_instances=("handler-x",))]
         assert facet_instances_in_force(manifests, definitions("handler-x")).problems == (
@@ -421,6 +441,11 @@ class TestSelectionAndLockEntries:
     def test_a_malformed_locked_instance_is_refused(self) -> None:
         raw = {"selection_sha256": DIGEST, "bundles": [], "modules": [], "facet_instances": [{"facet_instance_slug": "a"}]}
         with pytest.raises(MalformedRecord, match="facet_instances entry 1 holds exactly"):
+            parse_lock(raw)
+        instance = FacetInstanceInForce("edge-cdn", "edge", None, selected=True)
+        entry = yaml.safe_load(render_lock(Lock(DIGEST, (), facet_instances=(instance,))))["facet_instances"][0]
+        raw["facet_instances"] = [{**entry, "facet_type_slug": None}]
+        with pytest.raises(MalformedRecord, match="facet_type_slug"):
             parse_lock(raw)
 
 

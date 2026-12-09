@@ -207,7 +207,7 @@ def _declaration_of(module: ResolvedModule) -> Any:
 
 
 @dataclass(frozen=True)
-class FacetSelections:
+class FacetInstanceSelections:
     """The facet instances listed where a lock is written: the root's selection and bundles, then a project's own."""
 
     root_selected: tuple[SelectedFacetInstance, ...] = ()
@@ -230,7 +230,7 @@ def _check_in_force(
     modules: Iterable[ResolvedModule],
     vocabulary: SlotVocabulary,
     engines: list[WorkingEngine],
-    listed: FacetSelections,
+    listed: FacetInstanceSelections,
 ) -> tuple[tuple[str, ...], tuple[FacetInstanceInForce, ...]]:
     """Every rule the closed lock keeps there, stopping on the first broken; the notices it gives otherwise, and the
     facet instances in force there. Citations are checked over the text that applies with those facet instances."""
@@ -392,7 +392,7 @@ def _plan(
     root_in_force: tuple[ResolvedModule, ...] = ()
     root_bundles: tuple[ResolvedBundle, ...] = ()
     root_engines: list[WorkingEngine] = []
-    root_listed = FacetSelections()
+    root_listed = FacetInstanceSelections()
     for scope in scopes:
         selection = selections[scope]
         if selection is None:
@@ -412,7 +412,7 @@ def _plan(
         vocabulary = _vocabulary(root, modules)
         engines = [*root_engines, *selection.engines] if scope is not None else list(selection.engines)
         if scope is None:
-            listed = FacetSelections(root_selected=selection.facet_instances, root_bundled=_bundled_facet_instances(bundles))
+            listed = FacetInstanceSelections(root_selected=selection.facet_instances, root_bundled=_bundled_facet_instances(bundles))
         else:
             listed = replace(root_listed, project_selected=selection.facet_instances, project_bundled=_bundled_facet_instances(bundles))
         notices, facet_instances = _check_in_force(root, scope, modules, vocabulary, engines, listed) if check else ((), ())
