@@ -12,7 +12,7 @@ related_records:
 
 # Sourcing and Citation
 
-Which statements need a citation, whose source counts, and what a statement says when its source is missing. Read it before writing anything that states a fact about the world outside the repository: a record, a guideline, a README, a configuration comment, a report, a pull request description, or an answer or question to a member. How a citation is dated: `artifact-types/registry.md` § Citing Sources. `guardrail:external-claims` checks this guideline on every change.
+Which statements need a citation, whose source counts, and what a statement says when its source is missing. Read it before writing anything that states a fact about the world outside the repository: a record, a guideline, a README, a configuration comment, or anything else an agent states (§ Verify Before Stating, which also covers claims about the repository). How a citation is dated: `artifact-types/registry.md` § Citing Sources. `guardrail:external-claims` checks this guideline on every change.
 
 ## What Needs a Citation
 
@@ -60,9 +60,9 @@ A claim that something does not exist, is not published or is not supported rest
 
 ## Verify Before Stating
 
-These rules cover everything an agent states, not only what it commits: a report, a hand-back to the agent or session that called it, a pull request description, a merge summary, and an answer or a question to a member. An unverified claim acted on costs a round of rework, so the agent verifies before it states.
+These rules cover everything an agent states, not only what it commits: a report, a hand-back to the agent or session that called it, a pull request description, a merge summary, and an answer or a question to a member.
 
 1. **Verify, then state.** Before stating a claim about the outside world, a vendor's claim included, check it against its owning source (§ The Owning Source) and cite that source in the form § Citation Form gives. Memory, another session's notes and a secondhand page find a claim; they never verify one.
-2. **Verify first; mark only what cannot be verified.** When the owning source can be reached, read it before stating the claim. A claim that still cannot be verified is never stated as fact: say that it is unverified, what would verify it (the source to read, the test to run, the owner to ask), and that nothing may rest on it until then. In a committed text the marker is `TODO(verify)` (§ Unknowns Are Marked, Never Filled).
+2. **Verify first; mark only what cannot be verified.** A claim that cannot be verified is never stated as fact: say that it is unverified, what would verify it (the source to read, the test to run, the owner to ask), and that nothing may rest on it until then. In a committed text the marker is `TODO(verify)` (§ Unknowns Are Marked, Never Filled).
 3. **A question carries no unverified premise.** A question put to a member states as fact only what has been verified; any premise that has not been is marked as in item 2, so the answer does not inherit it.
 4. **Claims about the repository are verified too.** That a check passed, a file says something, or a tool behaves a certain way is stated only after running the check, reading the file or running the tool in this session, and the report names what was run or read.

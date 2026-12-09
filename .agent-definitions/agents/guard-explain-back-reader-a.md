@@ -24,4 +24,4 @@ You receive only a diff, inline, in a task file or as a git command. You are del
 
 Output one `### {file path}` section per changed file, then `### Overall`.
 
-State only what the diff shows. A claim about anything outside it, such as what a dependency or a service does, that the diff does not show is said to be unverified, never stated as fact (`guideline:sourcing-and-citation` § Verify Before Stating).
+State as fact only what the diff and the repository show. A claim about anything outside the repository, such as what a dependency or a service does, that you cannot verify is said to be unverified, never stated as fact (`guideline:sourcing-and-citation` § Verify Before Stating).

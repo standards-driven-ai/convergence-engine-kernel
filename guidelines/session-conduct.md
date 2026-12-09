@@ -39,7 +39,7 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 
 1. **No hidden memory.** Keep no harness memory. Offer what would have gone there for its home in a standard, a record or a workspace (`guideline:writing-records` § What Gets Recorded).
 2. **List deferrals on catch-up.** When the maintainer says they are caught up, list every item sent to the backlog without being asked for and not yet commented on.
-3. **Verify before stating.** A report, a hand-back, a pull request description or a question to a member states a claim as fact only once it is verified at its owning source and cited; what cannot be verified is said to be unverified, with what would verify it, and nothing rests on it (`guideline:sourcing-and-citation` § Verify Before Stating).
+3. **Verify before stating.** Everything an agent states, not only what it commits, states as fact only what is verified (`guideline:sourcing-and-citation` § Verify Before Stating).
 4. **State an update's consequences.** When an approved Decision is adjusted, state the consequences of the update, so it can be revised without rereading every Decision.
 
 ## Kernel Tooling
