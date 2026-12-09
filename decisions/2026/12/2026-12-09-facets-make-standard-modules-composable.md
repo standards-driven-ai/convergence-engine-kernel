@@ -6,7 +6,7 @@ record_schema_version: 1
 scope: repository
 decided_on: 2026-12-09
 concerns: [standards-packages, vocabulary]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T12:00:46Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T13:13:18Z"}
 related_records:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
   - {record_kind: decision, record_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d, record_title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"}
@@ -45,7 +45,7 @@ Handling variants, alternative parts a module offered for one facet with one cho
 
 Replacing core statements was proposed and is deferred: no current module needs it, a replacing statement needs a new identifier so citers of the old one would cite something out of force, and a core statement that must change under a condition was never core.
 
-**When to revisit:** the first core statement that cannot be split into per-instance parts (replacing); the first pair of facet instances that cannot both occur in one project (exclusivity); the second time a selector must add a part's cited module by hand (automatic closure); the first retired facet type or instance; the first facet instance whose modules must offer alternative parts, exactly one chosen per selection, where the alternatives cannot be separate facet instances (handling variants); the first shared rule that cannot be stated cleanly with a citation, `requires` and a part keyed to one facet instance (an integration-point mechanism: rules that apply where two or more facet instances meet).
+**When to revisit:** the first core statement that cannot be split into per-instance parts (replacing); the first pair of facet instances that cannot both occur in one project (exclusivity); the second time a selector must add a part's cited module by hand (automatic closure); the first retired facet type or instance; the first facet instance whose modules must offer alternative parts, exactly one chosen per selection, where the alternatives cannot be separate facet instances (handling variants); the first shared rule that cannot be stated cleanly with a citation, `requires` and a part keyed to one facet instance (an integration-point mechanism: rules that apply where two or more facet instances meet); the first release that moves a statement between core and a part (the lock's report of such moves); the second `guardrail:standard-form` finding of a core that assumes a facet instance (telltale-word notices); the first guardrail or Conformance Question that is wrong for a project without the facet instance (facet-conditional guardrails and Conformance Questions).
 
 ## Options Considered
 
