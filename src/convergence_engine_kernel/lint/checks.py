@@ -526,8 +526,8 @@ def _check_sections(context: _RecordContext, body: str) -> None:
 
 
 DECISION_KIND = "decision"
-# The kinds whose every record is a standard; a registry is one unless it is an index.
-STANDARD_KINDS = frozenset({"guideline", "pattern"})
+# The standard kinds whose governed_by names only Decisions (STANDARD_GOVERNED_BY_KIND, STANDARD_DECISION_FIELD).
+DECISION_GOVERNED_STANDARD_KINDS = frozenset({"guideline", "pattern"})
 GOVERNED_BY_FIELD = "governed_by"
 RELATED_RECORDS_FIELD = "related_records"
 
@@ -537,7 +537,7 @@ def _check_standard_governance(context: _RecordContext, fields: dict[str, Any]) 
     it names every Decision it holds in its header there, not in `related_records`
     (decision:2026-12-09-each-relationship-is-a-typed-header-field). A record still to be migrated is left to
     RECORD_SCHEMA_BEHIND, since the migration moves its Decisions."""
-    if context.kind.name not in STANDARD_KINDS:
+    if context.kind.name not in DECISION_GOVERNED_STANDARD_KINDS:
         return
     migrated = fields.get(RECORD_SCHEMA_VERSION_FIELD) == context.kind.record_schema_version
     for reference in context.references:

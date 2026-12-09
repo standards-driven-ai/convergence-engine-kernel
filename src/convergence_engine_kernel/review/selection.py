@@ -34,9 +34,8 @@ class ChangeSet:
     sign_off: SignOffRequirement = DEFAULT_SIGN_OFF_REQUIREMENT  # whether its paths require a member's signature, from the base
     signed: bool = False  # whether every Change record in the request carries a member's signature
     change_records: tuple[str, ...] = ()  # the Change records the request adds or changes
-    since_reviewed_head: str | None = (
-        None  # on a re-run, the head the battery last reviewed: the diff runs from it, not from the merge base
-    )
+    # On a re-run, the head the battery last reviewed: the diff runs from it, not from the merge base.
+    since_reviewed_head: str | None = None
 
     @property
     def diff_start(self) -> str:

@@ -1,0 +1,31 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25be6-c6c5-74f9-bb6a-2618c7768929
+ran_at: 2026-12-09T17:42:00Z
+branch: review/post-launch
+mode: agentic
+reviewed_head: 5e69eae1e50c1152d8284a61700c29fe285c48f9
+reviewed_since: d88883ffc1fe075fdd8e8f3765f27276e9d28753
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+  - standard-form
+catches:
+  - {by: ruling-conformance, class: violation, note: "run_log exception ruled by the re-run Decision missing from shapes-and-migrations rule 3; added"}
+  - {by: standards-conformance, class: advisory, note: "garbled run_hybrid_review docstring; reworded"}
+  - {by: standards-conformance, class: advisory, note: "ChangeSet field comment inside its default; moved above"}

@@ -1,7 +1,7 @@
 ---
 pattern_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8
 pattern_slug: citation-form
-title: "A Citation"
+title: "Citation Form"
 record_schema_version: 2
 scope: repository
 standing: active
@@ -12,7 +12,7 @@ related_records:
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
 ---
 
-# A Citation
+# Citation Form
 
 ## Applies To
 
@@ -24,7 +24,7 @@ A citation takes one of four forms, chosen by what its source is. A date alone (
 
 ### A web source
 
-Its title, the organization that owns it, the URL, and the date read where the source may change (`artifact-types/registry.md` § Citing Sources).
+Its title, the organization that owns it, the URL, and the date read where the source may change.
 
 ### A surface no link reaches
 

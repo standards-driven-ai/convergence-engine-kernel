@@ -12,7 +12,7 @@ revises:
 related_records:
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
-  - {record_kind: pattern, record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, record_title: "A Citation"}
+  - {record_kind: pattern, record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, record_title: "Citation Form"}
 ---
 
 # The citation forms are a data-shape pattern, which the sourcing guideline cites

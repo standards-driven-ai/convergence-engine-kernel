@@ -1,0 +1,31 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25be7-c8fa-7169-b6f7-52e0779e9e25
+ran_at: 2026-12-09T17:44:00Z
+branch: review/post-launch
+mode: agentic
+reviewed_head: 7be709b97fe78f0b385b5b45d679690995aa3edc
+reviewed_since: fb1aeaf0b7cddc2499db5c9fad65bed497e51309
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+  - standard-form
+catches:
+  - {by: ruling-conformance, class: violation, note: "Decision cited a branch commit; re-cited the module by slug and UUID"}
+  - {by: ruling-conformance, class: violation, note: "lint reads owned_files by name against the declaration Decision; backlog item added"}
+  - {by: reference-semantics, class: advisory, note: "event contracts claimed beyond the cited section; dropped"}
