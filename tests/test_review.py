@@ -12,6 +12,7 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.review.battery import (
     read_review_config,
+    reviewed_diff,
     reviewer_file_drift,
     scope_change,
     write_review_context,
@@ -469,6 +470,84 @@ class TestBattery:
         ]
         write_reviewer_files(reviewed_engine)
         assert not stale.exists() and (agents / "guard-hand-written.md").read_text() == "mine\n"
+
+
+def commit_review_then_fix(engine: Path) -> str:
+    """Commit the change the battery reviewed and return its head; then a fix to a record, on disk."""
+    git(engine, "commit", "-q", "-am", "the change")
+    reviewed_head = git(engine, "rev-parse", "HEAD").strip()
+    (engine / "registries" / "fixed.md").write_text("# Fixed\n")
+    git(engine, "add", "-A")  # a new file is in the diff once git tracks it
+    return reviewed_head
+
+
+class TestReRun:
+    """A re-run after fixes reviews only what the fix changed: the diff from the head last reviewed."""
+
+    def test_a_re_run_reviews_only_the_fix_and_selects_by_it(self, reviewed_engine: Path) -> None:
+        reviewed_head = commit_review_then_fix(reviewed_engine)
+        whole = scope_change(reviewed_engine, None)
+        rerun = scope_change(reviewed_engine, None, since=reviewed_head)
+        assert set(whole.change_set.paths) == {"README.md", "registries/fixed.md"}
+        assert rerun.change_set.paths == ["registries/fixed.md"]
+        assert rerun.change_set.since == reviewed_head and rerun.change_set.start == whole.change_set.start
+        assert "token-efficiency" in whole.selection.selected and "token-efficiency" not in rerun.selection.selected
+        assert list(rerun.selection.selected) == ["own-check", "standards-conformance"]
+
+    def test_a_committed_fix_is_reviewed_from_the_reviewed_head(self, reviewed_engine: Path) -> None:
+        reviewed_head = commit_review_then_fix(reviewed_engine)
+        git(reviewed_engine, "add", "-A")
+        git(reviewed_engine, "commit", "-q", "-m", "the fix")
+        scope = scope_change(reviewed_engine, None, "HEAD", since=reviewed_head[:12])
+        assert scope.change_set.paths == ["registries/fixed.md"] and scope.change_set.since == reviewed_head
+
+    def test_the_diff_the_reviewers_read_is_the_fixs_alone(self, reviewed_engine: Path) -> None:
+        reviewed_head = commit_review_then_fix(reviewed_engine)
+        git(reviewed_engine, "add", "-A")
+        scope = scope_change(reviewed_engine, None, since=reviewed_head)
+        diff = reviewed_diff(reviewed_engine, scope.change_set)
+        assert "registries/fixed.md" in diff and "README.md" not in diff
+        assert diff_command(scope.change_set).startswith(f"git diff {reviewed_head[:12]} -- .")
+        text = write_review_context(reviewed_engine, scope, reviewed_engine / "out" / "context.md").read_text()
+        assert f"re-reviewed since `{reviewed_head[:12]}`" in text and "| `README.md`" not in text
+
+    def test_a_commit_that_is_not_an_ancestor_of_the_head_is_refused(self, reviewed_engine: Path) -> None:
+        commit_review_then_fix(reviewed_engine)
+        git(reviewed_engine, "checkout", "-q", "-b", "elsewhere", "main")
+        git(reviewed_engine, "commit", "-q", "--allow-empty", "-m", "beside the change")
+        elsewhere = git(reviewed_engine, "rev-parse", "HEAD").strip()
+        git(reviewed_engine, "checkout", "-q", "change")
+        with pytest.raises(InvalidArgument, match=f"--since {elsewhere} \\({elsewhere[:12]}\\) is not an ancestor of HEAD"):
+            scope_change(reviewed_engine, None, since=elsewhere)
+        with pytest.raises(InvalidArgument, match="is not an ancestor of HEAD"):
+            scope_change(reviewed_engine, None, "HEAD", since="elsewhere")
+
+    def test_a_name_that_is_no_commit_is_refused(self, reviewed_engine: Path) -> None:
+        commit_review_then_fix(reviewed_engine)
+        with pytest.raises(InvalidArgument, match="--since no-such-commit names no commit"):
+            scope_change(reviewed_engine, None, since="no-such-commit")
+
+    def test_a_commit_before_the_merge_base_is_refused(self, reviewed_engine: Path) -> None:
+        commit_review_then_fix(reviewed_engine)
+        before = git(reviewed_engine, "rev-parse", "main").strip()
+        git(reviewed_engine, "stash", "-q", "-u")
+        git(reviewed_engine, "checkout", "-q", "main")
+        git(reviewed_engine, "commit", "-q", "--allow-empty", "-m", "main moves on")
+        git(reviewed_engine, "checkout", "-q", "change")
+        git(reviewed_engine, "rebase", "-q", "main")
+        git(reviewed_engine, "stash", "pop", "-q")
+        with pytest.raises(InvalidArgument, match="does not hold the change's merge base"):
+            scope_change(reviewed_engine, None, since=before)
+
+    def test_scope_write_context_and_explain_back_take_since(self, reviewed_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        reviewed_head = commit_review_then_fix(reviewed_engine)
+        root = ["--root", str(reviewed_engine)]
+        assert review_main([*root, "scope", "--since", reviewed_head]) == 0
+        out = capsys.readouterr().out
+        assert f"Re-run: only what changed since {reviewed_head[:12]}" in out and "run\ttoken-efficiency" not in out
+        for command in ("scope", "write-context", "explain-back"):
+            assert review_main([*root, command, "--since", "no-such-commit"]) == 2
+            assert "--since no-such-commit names no commit" in capsys.readouterr().err
 
 
 def set_working_tree_base(engine: Path, base: str) -> None:

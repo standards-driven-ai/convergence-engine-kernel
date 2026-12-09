@@ -45,7 +45,7 @@ def diff_command(change_set: ChangeSet) -> str:
     """The reviewed diff, run from the repository root; generated and version-bump-only files are left out."""
     head = "" if change_set.head == WORKING_TREE else f" {shlex.quote(change_set.head)}"
     excluded = "".join(f" {shlex.quote(f':(exclude){path}')}" for path in change_set.generated + change_set.version_bump_only)
-    return f"git diff {change_set.start[:12]}{head} -- .{excluded}"
+    return f"git diff {change_set.diff_start[:12]}{head} -- .{excluded}"
 
 
 def _cell(text: str) -> str:
@@ -80,8 +80,9 @@ def review_context(
     lines = [
         "# Review context",
         "",
-        f"Base `{change_set.base}` (merge base `{change_set.start[:12]}`), head {head}. "
-        "Written by `engine-review write-context`; read it before anything else, then only the hunks your checklist needs.",
+        f"Base `{change_set.base}` (merge base `{change_set.start[:12]}`), head {head}"
+        + (f", re-reviewed since `{change_set.since[:12]}`: only what changed after it. " if change_set.since else ". ")
+        + "Written by `engine-review write-context`; read it before anything else, then only the hunks your checklist needs.",
         "",
         "## Diff",
         "",

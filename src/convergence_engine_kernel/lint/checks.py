@@ -692,6 +692,13 @@ def _slug_list(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) and SLUG_PATTERN.match(item) for item in value)
 
 
+_COMMIT_HASH = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
+
+
+def _run_log_commit_problem(name: str, value: Any) -> str | None:
+    return None if isinstance(value, str) and _COMMIT_HASH.match(value) else f"{name} is a full lowercase commit hash"
+
+
 def _run_log_lint_problem(lint: Any) -> str | None:
     if not isinstance(lint, dict) or set(lint) != {"findings"} or not isinstance(lint["findings"], dict):
         return "lint holds findings: a mapping of check ID to count (empty when clean)"
@@ -775,6 +782,7 @@ def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Fi
         _run_log_name_problem(path.rsplit("/", 1)[-1], record["ran_at"], record["run_log_uuid"]),
         None if is_text(record["branch"]) else "branch is one line",
         None if record["mode"] in battery_modes else f"mode `{record['mode']}` is not in registry:battery-modes",
+        *(_run_log_commit_problem(name, record[name]) for name in ("reviewed_head", "reviewed_since") if name in record),
         _run_log_lint_problem(record["lint"]),
         _run_log_guardrails_problem(record["guardrails"]),
         None if "cost" not in record else _run_log_cost_problem(record["cost"]),

@@ -66,9 +66,11 @@ def context_path(root: Path, today: datetime.date) -> Path:
     return report_path(root, today, "context.md")
 
 
-def _print_scope(root: Path, base: str | None, head: str) -> int:
-    scope = scope_change(root, base, head)
+def _print_scope(root: Path, base: str | None, head: str, since: str | None) -> int:
+    scope = scope_change(root, base, head, since=since)
     change_set = scope.change_set
+    if change_set.since:
+        print(f"Re-run: only what changed since {change_set.since[:12]}")
     print(
         f"Changed: {len(change_set.files)} file(s) to review; {len(change_set.generated)} generated; "
         f"{len(change_set.version_bump_only)} version bump only"
@@ -97,9 +99,9 @@ def _gate(root: Path, base: str | None, head: str) -> int:
     return 1 if problems else 0
 
 
-def _write_context(root: Path, base: str | None, head: str, session_id: str | None) -> int:
+def _write_context(root: Path, base: str | None, head: str, session_id: str | None, since: str | None) -> int:
     """The review context, after asking the standard module closed-question guardrails of the change's records (every mode)."""
-    scope = scope_change(root, base, head)
+    scope = scope_change(root, base, head, since=since)
     today = datetime.date.today()
     reports = check_changed_records(root, scope.change_set, session_id)
     briefs = {}
@@ -125,8 +127,8 @@ def _write_reviewers(root: Path, check: bool) -> int:
     return 0
 
 
-def _explain_back(root: Path, base: str | None, head: str, guardrail_slug: str) -> int:
-    reading = explain_back(root, base, head, guardrail_slug)
+def _explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since: str | None) -> int:
+    reading = explain_back(root, base, head, guardrail_slug, since)
     today = datetime.date.today()
     task_path = report_path(root, today, f"{guardrail_slug}.diff.md")
     task_path.write_text(reading.task, encoding="utf-8")
@@ -340,7 +342,8 @@ def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
             print("engine-review: --cost names a YAML file holding a `cost` mapping (report-costs prints one)", file=sys.stderr)
             return 2
     findings = dict(arguments.lint_finding)
-    path = write_run_log(root, arguments.base, arguments.mode, findings, cost, datetime.datetime.now(datetime.UTC))
+    now = datetime.datetime.now(datetime.UTC)
+    path = write_run_log(root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since=arguments.since)
     print(path.relative_to(root))
     return 0
 
@@ -349,7 +352,9 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="engine-review", description=__doc__)
     parser.add_argument("--root", default=".", help="the repository to review (default: the one holding the current directory)")
     commands = parser.add_subparsers(dest="command", required=True)
-    _range_arguments(commands.add_parser("scope", help="list the changed files and the guardrails they select"))
+    scope = commands.add_parser("scope", help="list the changed files and the guardrails they select")
+    _range_arguments(scope)
+    _since_argument(scope)
     context = commands.add_parser(
         "write-context",
         help="ask the standard module closed-question guardrails of the changed records, then write the review context "
@@ -357,6 +362,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     context.add_argument("--session-id", help="record what is owed to a review agent as a run this session owes")
     _range_arguments(context)
+    _since_argument(context)
     _range_arguments(commands.add_parser("gate", help="before a merge: refuse any mark not covered by a statement its member signed"))
     reviewers = commands.add_parser("write-reviewers", help="write the selected guardrails' agent definitions and the review-battery skill")
     reviewers.add_argument("--check", action="store_true", help="write nothing; fail if any file is out of date or stale")
@@ -365,6 +371,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     blind.add_argument("--guardrail", default="explain-back", help="the blind-reading guardrail (default: explain-back)")
     _range_arguments(blind)
+    _since_argument(blind)
     hybrid = commands.add_parser("run-hybrid", help="run the hybrid guardrails of the selected guardrails and write their report")
     hybrid.add_argument("--description", help="the draft pull request description's path, for guardrails that read it")
     hybrid.add_argument("--guardrails", help="comma-separated guardrail slugs (default: every selected one with a hybrid guardrail)")
@@ -405,6 +412,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     log.add_argument("--lint-finding", type=lint_count, action="append", default=[], help="CHECK_ID=COUNT found before fixes; repeat")
     log.add_argument("--cost", help="a YAML file holding the `cost` block report-costs printed, when the run was measured")
+    log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
+    _since_argument(log)
     cost = commands.add_parser("report-costs", help="tokens and time of a session's review agents, from the harness's transcripts")
     cost.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
     cost.add_argument("--session", help="the session ID (default: the most recent)")
@@ -433,6 +442,14 @@ def _range_arguments(command: argparse.ArgumentParser) -> None:
     command.add_argument("--head", default=WORKING_TREE, help=f"the revision to review, or {WORKING_TREE} (default) for the files on disk")
 
 
+def _since_argument(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--since",
+        help="on a re-run after fixes: the head the battery last reviewed (`reviewed_head` in its run log); "
+        "review only what changed after it",
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     try:
@@ -440,13 +457,13 @@ def main(argv: list[str] | None = None) -> int:
             return _cost_trends(arguments)
         root = repository_root(Path(arguments.root))
         if arguments.command == "scope":
-            return _print_scope(root, arguments.base, arguments.head)
+            return _print_scope(root, arguments.base, arguments.head, arguments.since)
         if arguments.command == "write-context":
-            return _write_context(root, arguments.base, arguments.head, arguments.session_id)
+            return _write_context(root, arguments.base, arguments.head, arguments.session_id, arguments.since)
         if arguments.command == "gate":
             return _gate(root, arguments.base, arguments.head)
         if arguments.command == "explain-back":
-            return _explain_back(root, arguments.base, arguments.head, arguments.guardrail)
+            return _explain_back(root, arguments.base, arguments.head, arguments.guardrail, arguments.since)
         if arguments.command == "report-costs":
             return _report_costs(root, arguments)
         if arguments.command == "run-hybrid":

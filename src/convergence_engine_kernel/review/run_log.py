@@ -29,6 +29,8 @@ class RunLog:
     not_blocking: tuple[str, ...] = ()  # among ran: beside a signed Change during a signing trial, its findings recorded, never blocking
     catches: tuple[dict[str, str], ...] = ()
     cost: dict[str, Any] | None = field(default=None)
+    reviewed_head: str | None = None  # the commit reviewed; the next re-run passes it as --since
+    reviewed_since: str | None = None  # on a re-run, the commit its diff started from
 
 
 def branch_slug(branch: str) -> str:
@@ -53,6 +55,8 @@ def render_run_log(log: RunLog) -> str:
         "ran_at": log.ran_at,
         "branch": log.branch,
         "mode": log.mode,
+        **({"reviewed_head": log.reviewed_head} if log.reviewed_head else {}),
+        **({"reviewed_since": log.reviewed_since} if log.reviewed_since else {}),
         "lint": {"findings": dict(sorted(log.lint_findings.items()))},
         "guardrails": _guardrails(log),
         "catches": [dict(catch) for catch in log.catches],

@@ -34,6 +34,12 @@ class ChangeSet:
     sign_off: SignOffRequirement = DEFAULT_SIGN_OFF_REQUIREMENT  # whether its paths require a member's signature, from the base
     signed: bool = False  # whether every Change record in the request carries a member's signature
     change_records: tuple[str, ...] = ()  # the Change records the request adds or changes
+    since: str | None = None  # on a re-run, the head the battery last reviewed: the diff runs from it, not from the merge base
+
+    @property
+    def diff_start(self) -> str:
+        """The commit the reviewed diff starts from: the last reviewed head on a re-run, else the merge base."""
+        return self.since or self.start
 
     @property
     def paths(self) -> list[str]:

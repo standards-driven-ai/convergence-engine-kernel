@@ -48,12 +48,14 @@ from convergence_engine_kernel.review.fixtures import FixtureOutcome, GuardrailF
 from convergence_engine_kernel.review.forbidden import forbidden_string_matches
 from convergence_engine_kernel.review.git import (
     WORKING_TREE,
+    commit_of,
     default_branch,
     diff_text,
     file_at,
     full_diff_text,
     git,
     holds,
+    is_ancestor,
     main_checkout,
     merge_base,
     object_exists,
@@ -128,15 +130,15 @@ def target_branch(root: Path, base: str | None) -> str:
         raise MalformedRecord(f"{CONFIG_FILE} on the default branch {default} does not parse: {str(error).splitlines()[0]}") from None
 
 
-def load_change_set(root: Path, base: str, head: str, generated_files: tuple[str, ...]) -> ChangeSet:
-    """The change from its merge base with `base` to `head`; refused when `base` already holds `head`, as the diff would then be
-    empty or hide the change's own commits."""
-    if holds(root, base, head):
-        raise InvalidArgument(
-            f"{base} already holds the change's head, so a diff from their merge base would be empty or hide the change's commits; "
-            "review against the branch the change merges into, with the change committed on its own branch"
-        )
-    start = merge_base(root, base, head)
+@dataclass(frozen=True)
+class _ChangedFiles:
+    files: tuple[ChangedFile, ...]
+    generated: tuple[str, ...]
+    version_bump_only: tuple[str, ...]
+    touched: tuple[str, ...]
+
+
+def _changed_files(root: Path, start: str, head: str, generated_files: tuple[str, ...]) -> _ChangedFiles:
     changes = parse_diff(diff_text(root, start, head))
     generated = tuple(change.path for change in changes if matches_any(generated_files, change.path))
     authored = [change for change in changes if change.path not in generated]
@@ -150,9 +152,57 @@ def load_change_set(root: Path, base: str, head: str, generated_files: tuple[str
         if not change.is_version_bump_only
     )
     version_bump_only = tuple(change.path for change in authored if change.is_version_bump_only)
-    touched = [path for change in changes for path in (change.path, change.old_path) if path]
-    records, signed = change_records_signed(files)
-    return ChangeSet(base, start, head, files, generated, version_bump_only, committed_sign_off(root, start, touched), signed, records)
+    touched = tuple(path for change in changes for path in (change.path, change.old_path) if path)
+    return _ChangedFiles(files, generated, version_bump_only, touched)
+
+
+def reviewed_since(root: Path, since: str, start: str, head: str) -> str:
+    """The commit a re-run's diff starts from: `since`, the head the battery last reviewed, resolved. Refused unless it is an
+    ancestor of the head under review and holds the change's merge base, so the diff holds only the change's own later work."""
+    commit = commit_of(root, since)
+    if commit is None:
+        raise InvalidArgument(f"--since {since} names no commit in this repository")
+    later = "HEAD" if head == WORKING_TREE else head
+    if not is_ancestor(root, commit, head):
+        raise InvalidArgument(
+            f"--since {since} ({commit[:12]}) is not an ancestor of {later}; pass the head the battery last reviewed on this branch "
+            "(`reviewed_head` in its run log)"
+        )
+    if not is_ancestor(root, start, commit):
+        raise InvalidArgument(
+            f"--since {since} ({commit[:12]}) does not hold the change's merge base {start[:12]}; "
+            "a re-run starts from a commit of the change"
+        )
+    return commit
+
+
+def load_change_set(root: Path, base: str, head: str, generated_files: tuple[str, ...], since: str | None = None) -> ChangeSet:
+    """The change from its merge base with `base` to `head`; refused when `base` already holds `head`, as the diff would then be
+    empty or hide the change's own commits. With `since`, a re-run after fixes: the files reviewed are those changed from
+    `since` to `head`, while the request's own facts (its Change records, the sign-off its paths require) still come from the
+    whole change."""
+    if holds(root, base, head):
+        raise InvalidArgument(
+            f"{base} already holds the change's head, so a diff from their merge base would be empty or hide the change's commits; "
+            "review against the branch the change merges into, with the change committed on its own branch"
+        )
+    start = merge_base(root, base, head)
+    request = _changed_files(root, start, head, generated_files)
+    since_commit = None if since is None else reviewed_since(root, since, start, head)
+    reviewed = request if since_commit is None else _changed_files(root, since_commit, head, generated_files)
+    records, signed = change_records_signed(request.files)
+    return ChangeSet(
+        base,
+        start,
+        head,
+        reviewed.files,
+        reviewed.generated,
+        reviewed.version_bump_only,
+        committed_sign_off(root, start, list(request.touched)),
+        signed,
+        records,
+        since_commit,
+    )
 
 
 def change_records_signed(files: tuple[ChangedFile, ...]) -> tuple[tuple[str, ...], bool]:
@@ -196,9 +246,12 @@ class Scope:
     selection: Selection
 
 
-def scope_change(root: Path, base: str | None, head: str = WORKING_TREE, today: datetime.date | None = None) -> Scope:
+def scope_change(
+    root: Path, base: str | None, head: str = WORKING_TREE, today: datetime.date | None = None, since: str | None = None
+) -> Scope:
+    """What is reviewed and which guardrails it selects; with `since`, only what changed after the head last reviewed."""
     config = read_review_config(root)
-    change_set = load_change_set(root, target_branch(root, base), head, config.generated_files)
+    change_set = load_change_set(root, target_branch(root, base), head, config.generated_files, since)
     available = available_guardrails(root, kernel_data_root())
     selection = select_guardrails(change_set, config, available, today=today or datetime.date.today())
     return Scope(config, change_set, selection)
@@ -336,7 +389,7 @@ def write_reviewer_files(root: Path) -> ReviewerFileDrift:
 
 
 def reviewed_diff(root: Path, change_set: ChangeSet) -> str:
-    return full_diff_text(root, change_set.start, change_set.head, change_set.generated + change_set.version_bump_only)
+    return full_diff_text(root, change_set.diff_start, change_set.head, change_set.generated + change_set.version_bump_only)
 
 
 @dataclass(frozen=True)
@@ -347,9 +400,9 @@ class BlindReading:
     reader_names: tuple[str, ...]
 
 
-def explain_back(root: Path, base: str | None, head: str, guardrail_slug: str) -> BlindReading:
+def explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since: str | None = None) -> BlindReading:
     """A selected blind-reading guardrail's readers and the one task they share: only the reviewed diff."""
-    scope = scope_change(root, base, head)
+    scope = scope_change(root, base, head, since=since)
     if guardrail_slug not in scope.selection.selected:
         raise MalformedRecord(f"guardrail:{guardrail_slug} is not selected or no changed path is on its surfaces")
     guardrail = scope.selection.selected[guardrail_slug][0]
@@ -548,9 +601,12 @@ def write_run_log(
     cost: dict[str, Any] | None,
     now: datetime.datetime,
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
+    head: str = WORKING_TREE,
+    since: str | None = None,
 ) -> Path:
-    """A new run log for the battery just run over the files on disk; its guardrails come from the scope, not from memory."""
-    scope = scope_change(root, base, today=now.date())
+    """A new run log for the battery just run; its guardrails come from the scope, not from memory, and it records the head
+    reviewed, from which the next re-run's `--since` starts."""
+    scope = scope_change(root, base, head, today=now.date(), since=since)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
@@ -564,6 +620,8 @@ def write_run_log(
         not_applicable=scope.selection.not_applicable,
         not_blocking=scope.selection.not_blocking,
         cost=cost,
+        reviewed_head=git(root, "rev-parse", "--verify", "HEAD" if head == WORKING_TREE else f"{head}^{{commit}}").strip(),
+        reviewed_since=scope.change_set.since,
     )
     path = root / run_log_path(log)
     try:
