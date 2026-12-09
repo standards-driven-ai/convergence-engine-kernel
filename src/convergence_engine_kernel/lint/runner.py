@@ -68,6 +68,7 @@ from convergence_engine_kernel.lint.read_point_checks import (
 )
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
+    check_draft_after_ratification,
     check_index_registry,
     check_references,
     check_standards_backed,
@@ -476,6 +477,21 @@ def _extend_vocabularies(files: RepositoryFiles, values: dict[str, frozenset[str
         values[slug] = merged
         findings += [Finding("VOCABULARY_EXTENSION", problem.label, problem.message) for problem in problems]
     return findings
+
+
+def _held_module_standings(files: RepositoryFiles) -> list[tuple[str, str, str]]:
+    """Each standard module this repository holds: its directory, its manifest's path and the standing it states; a
+    manifest that does not parse or states no standing is left to MODULE_MANIFEST."""
+    found = []
+    for root in module_roots(files.paths):
+        manifest_path = f"{root}/{MANIFEST_FILE}"
+        try:
+            raw = load_yaml(files.text(manifest_path))
+        except YAMLError:
+            continue
+        if isinstance(raw, dict) and isinstance(raw.get("standing"), str):
+            found.append((root, manifest_path, raw["standing"]))
+    return found
 
 
 def _check_modules_held(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
@@ -1092,6 +1108,7 @@ def lint_scope(
     findings.extend(check_ended_principles(local, by_uuid))
     findings.extend(_check_index_registries(files, config, kinds, local))
     findings.extend(check_standards_backed(local, texts, config.index_registries))
+    findings.extend(check_draft_after_ratification(local, installed, texts, config.index_registries, _held_module_standings(files)))
     findings.extend(_check_configuration_described(files))
     findings.extend(_check_group_configuration(files))
     findings.extend(_check_engine_identity(files, config))

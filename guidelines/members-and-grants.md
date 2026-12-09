@@ -48,6 +48,7 @@ How a member is recorded, how a grant gives a member a capability, and how a rec
 4. **One mark per record.** Until the record is merged to the default branch with a mark, it is not sealed: edit it and ratify it again, and the tool replaces the earlier mark; the final mark holds. Once merged with a mark it is sealed, the tool refuses a new mark, and a later record changes it (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`).
 5. **A mark without a grant** leaves `grant` out; it is never null (`engine-migrate` drops one). In an official repository (the kernel, an engine, the standards) every mark is of this kind. In a workspace it is accepted on a day before the workspace's `grants_required_from_on`; on or after it, it is reported (`GRANT_MISSING`, a warning). A root's mark always names no grant.
 6. **A record in a package** cannot be covered until package scopes resolve to their UUIDs, so signing it under a grant is refused.
+7. **After ratifying a Decision,** in the same change, set the standards it backs from `draft` to `active` and carry out what its Consequences say happens once it is signed; lint warns on a standard still draft once every Decision it names is ratified (`DRAFT_AFTER_RATIFICATION`).
 
 ## Signed Statements
 
