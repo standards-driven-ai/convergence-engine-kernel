@@ -10,6 +10,7 @@ backed_by_decisions:
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
   - {record_kind: decision, record_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, record_title: "Every record carries its own kind's identity fields"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
+  - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Each relationship a record states is a typed header field of its own, never a References section"}
 ---
 
 # Writing Records
@@ -51,7 +52,7 @@ Both are standards, each backed by a Decision; they are used differently, so eac
 ## What Gets Recorded
 
 - **What should be recorded is recorded, in the kind it belongs to:** a ruling as a Decision, a standard in a guideline, a pattern or a registry, an idea or gap as a backlog item. Nothing from a session is stored as a record because it might prove useful later; a session's transcript is read directly if a past statement is ever needed.
-- **Every standard names the Decision that backs it.** A guideline, a pattern or a registry that is not an index does so in `backed_by_decisions` or by citing it (a registry in its opening sentence). Lint flags a standard that names none (`STANDARD_BACKED`).
+- **Every standard names the Decision that backs it.** A guideline, a pattern or a registry that is not an index does so as its kind's section says (`artifact-types/registry.md` § Guideline, § Pattern, § Registry). Lint flags a standard that names none (`STANDARD_BACKED`).
 - **Decisions are ratified; standards are not.** A standard is governed by the Decisions that back it, and comes into force with them.
 
 ## Addressing the Reader

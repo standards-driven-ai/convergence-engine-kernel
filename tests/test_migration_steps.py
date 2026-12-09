@@ -101,6 +101,20 @@ class TestBackingField:
             "guideline_uuid", 2, f"backed_by_decisions:\n{self.RULING}{self.RULING.replace('71', '73')}related_records:\n{self.ITEM}"
         )
 
+    def test_a_one_line_list_is_written_as_a_block_list_and_moved(self) -> None:
+        flow = (
+            'related_records: [{record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, record_title: "A ruling"}, '
+            '{record_kind: backlog_item, record_uuid: 00000000-0000-4000-8000-000000000072, record_title: "An item"}]\n'
+        )
+        assert migrated("guidelines/g.md", self.header("guideline_uuid", 1, flow)) == self.header(
+            "guideline_uuid", 2, f"backed_by_decisions:\n{self.RULING}related_records:\n{self.ITEM}"
+        )
+
+    def test_a_list_that_cannot_be_read_is_left_for_lint_to_report(self) -> None:
+        unreadable = self.header("guideline_uuid", 1, "related_records: [{record_kind: decision, oops}]\n")
+        assert migrated("guidelines/g.md", unreadable) == unreadable
+        assert pending_steps("guidelines/g.md", unreadable) == ["standards-with-backed-by-decisions"]
+
     @pytest.mark.parametrize(
         ("identity", "version"),
         [("decision_uuid", 1), ("backlog_item_uuid", 1), ("guideline_uuid", 2)],

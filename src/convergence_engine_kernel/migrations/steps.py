@@ -8,12 +8,14 @@ Running the chain twice changes nothing: a step leaves a file that is not in its
 Each step has a before and an after fixture in `tests/fixtures/migrations/{step_slug}/`.
 """
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from convergence_engine_kernel.tool_commands import runnable
+from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 MIGRATE_COMMAND = runnable("engine-migrate")
 OLDER_SHAPE_HINT = f" a file in an older shape is brought up to date by `{MIGRATE_COMMAND}`"
@@ -228,7 +230,8 @@ RECORDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
 # A standard names the Decisions that back it in `backed_by_decisions` (once in `related_records`, among what it cites):
 # each `related_records` entry of kind decision on a guideline, a pattern or a registry moves there, `related_records`
 # goes when nothing is left in it, and the record is raised to its kind's schema version 2. Entries are one-line flow
-# mappings in a block list, as `engine-record` writes them.
+# mappings in a block list, as `engine-record` writes them; a flow list (`related_records: [{...}]`) is first written as
+# a block list, and a header whose list cannot be read is left as it was, so the step stays pending and lint reports it.
 _STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?:guideline|pattern|registry)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
 _SCHEMA_VERSION_1 = re.compile(r"^record_schema_version: 1[ \t]*$", re.MULTILINE)
 _DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
@@ -239,7 +242,7 @@ def _standard_at_version_1(text: str) -> bool:
     return header is not None and bool(_SCHEMA_VERSION_1.search(header["header"]))
 
 
-def _block(lines: list[str], key: str) -> tuple[int, int] | None:
+def _top_level_block_span(lines: list[str], key: str) -> tuple[int, int] | None:
     """Where a top-level block key and its indented lines sit in a header: (the key's line, the line after its last)."""
     for start, line in enumerate(lines):
         if line == f"{key}:":
@@ -250,19 +253,55 @@ def _block(lines: list[str], key: str) -> tuple[int, int] | None:
     return None
 
 
-def _with_backing_moved(header: str) -> str:
-    lines = header.split("\n")
-    related = _block(lines, "related_records")
+_FLOW_LIST_LINE = re.compile(r"^(?P<key>related_records|backed_by_decisions):[ \t]*(?P<value>\[.*\])[ \t]*$")
+_REFERENCE_KEYS = ("record_kind", "record_uuid", "record_title", "section", "part", "workspace_uuid")
+
+
+def _as_block_entry(entry: object) -> str | None:
+    if not isinstance(entry, dict) or not set(entry) <= set(_REFERENCE_KEYS) or "record_kind" not in entry:
+        return None
+    pairs = [
+        f"{key}: {json.dumps(str(entry[key]), ensure_ascii=False) if key in ('record_title', 'section', 'part') else entry[key]}"
+        for key in _REFERENCE_KEYS
+        if key in entry
+    ]
+    return "  - {" + ", ".join(pairs) + "}"
+
+
+def _with_block_lists(lines: list[str]) -> list[str] | None:
+    """The header lines with each one-line reference list written as a block list; None when a list cannot be read."""
+    written: list[str] = []
+    for line in lines:
+        flow = _FLOW_LIST_LINE.match(line)
+        if flow is None:
+            written.append(line)
+            continue
+        try:
+            entries = load_yaml(flow["value"])
+        except YAMLError:
+            return None
+        block = [_as_block_entry(entry) for entry in entries] if isinstance(entries, list) else [None]
+        if any(entry is None for entry in block):
+            return None
+        written.extend([f"{flow['key']}:", *(entry for entry in block if entry is not None)] if block else [])
+    return written
+
+
+def _with_backing_moved(header: str) -> str | None:
+    lines = _with_block_lists(header.split("\n"))
+    if lines is None:
+        return None
+    related = _top_level_block_span(lines, "related_records")
     if related is not None:
         start, end = related
         entries = lines[start + 1 : end]
         backing = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
         kept = [entry for entry in entries if not _DECISION_ENTRY.match(entry)]
         if backing:
-            existing = _block(lines, "backed_by_decisions")
+            existing = _top_level_block_span(lines, "backed_by_decisions")
             if existing is not None:
                 lines[existing[1] : existing[1]] = backing
-                related = _block(lines, "related_records")
+                related = _top_level_block_span(lines, "related_records")
                 assert related is not None
                 start, end = related
                 lines[start:end] = [lines[start], *kept] if kept else []
@@ -274,7 +313,8 @@ def _with_backing_moved(header: str) -> str:
 def _standard_with_backing_field(text: str) -> str:
     header = _STANDARD_HEADER.match(text)
     assert header is not None  # in_old_shape held
-    return text[: header.start("header")] + _with_backing_moved(header["header"]) + text[header.end("header") :]
+    moved = _with_backing_moved(header["header"])
+    return text if moved is None else text[: header.start("header")] + moved + text[header.end("header") :]
 
 
 STANDARDS_WITH_BACKED_BY_DECISIONS = MigrationStep(

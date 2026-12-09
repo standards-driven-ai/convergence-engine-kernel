@@ -13,7 +13,7 @@ from convergence_engine_kernel.lint.configuration_checks import (
     check_registry_descriptions,
     parse_key_descriptions,
 )
-from convergence_engine_kernel.lint.repository_checks import BACKING_FIELD, STANDARD_KINDS, check_standards_backed
+from convergence_engine_kernel.lint.repository_checks import BACKED_BY_DECISIONS_FIELD, STANDARD_KINDS, check_standards_backed
 from convergence_engine_kernel.modules import selection
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review import config as review_config
@@ -50,7 +50,7 @@ class TestStandardsBacked:
     def test_every_standard_kind_declares_the_backing_field_for_decisions_only(self) -> None:
         kinds = kernel_kinds()
         for name in (*STANDARD_KINDS, "registry"):
-            backing = next(field for field in kinds[name].fields if field.name == BACKING_FIELD)
+            backing = next(field for field in kinds[name].fields if field.name == BACKED_BY_DECISIONS_FIELD)
             assert (backing.field_type, backing.reference_kinds, backing.required) == ("references", ("decision",), False)
 
     def test_a_vocabulary_registry_is_a_standard_and_an_index_is_not(self) -> None:
