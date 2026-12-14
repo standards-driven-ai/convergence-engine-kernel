@@ -5,8 +5,10 @@ import datetime
 import sys
 from pathlib import Path
 
+from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
 from convergence_engine_kernel.front_matter import split_front_matter
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint.config import CONFIG_FILE, config_from_mapping, read_config
@@ -14,7 +16,14 @@ from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
 from convergence_engine_kernel.lint.runner import known_capabilities, vocabularies_for
 from convergence_engine_kernel.markdown import table_values
 from convergence_engine_kernel.modules.held import held_check_ids
-from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
+from convergence_engine_kernel.modules.loading import (
+    LoadedModules,
+    kinds_in_force,
+    load_selected_modules,
+    module_standings,
+    no_modules,
+    with_declaring_repository_kinds,
+)
 from convergence_engine_kernel.modules.projects import project_directories, project_of
 from convergence_engine_kernel.record_kinds import RecordKind
 from convergence_engine_kernel.records.create import (
@@ -81,6 +90,29 @@ def _modules_at(root: Path) -> LoadedModules:
             file=sys.stderr,
         )
         return no_modules()
+
+
+def _is_workspace(root: Path) -> bool:
+    """Whether the repository at `root` is a workspace: it holds `workspace.yaml`."""
+    return (root / WORKSPACE_IDENTITY_FILE).is_file()
+
+
+def _repository_of(directory: Path) -> Path:
+    """The repository holding `directory`: the nearest directory at or above it with a `.git`, else `directory` itself."""
+    for candidate in (directory, *directory.parents):
+        if (candidate / ".git").exists():
+            return candidate
+    return directory
+
+
+def _modules_for_new(root: Path, working_directory: Path) -> LoadedModules:
+    """The kinds `new` offers for a record written at `root`: those in force there, and, when `root` is a workspace and the
+    tool runs from another repository, the kinds that repository declares for workspaces."""
+    modules = _modules_at(root)
+    declaring_root = _repository_of(working_directory)
+    if _is_workspace(root) and declaring_root != root:
+        return with_declaring_repository_kinds(modules, declaring_root)
+    return modules
 
 
 def _declared_kinds(modules: LoadedModules) -> list[RecordKind]:
@@ -298,8 +330,9 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
 
 def main(argv: list[str] | None = None) -> int:
     given = sys.argv[1:] if argv is None else argv
-    # `new` offers the kinds in force at --root; `ratify` and `sign-statement` read the kinds in force at each path themselves.
-    modules = _modules_at(_root_in(given)) if given[:1] == ["new"] else no_modules()
+    # `new` offers the kinds in force at --root, and in a workspace the kinds the repository it runs from declares for
+    # workspaces; `ratify` and `sign-statement` read the kinds in force at each path themselves.
+    modules = _modules_for_new(_root_in(given), Path.cwd().resolve()) if given[:1] == ["new"] else no_modules()
     arguments = _parser(_declared_kinds(modules)).parse_args(given)
     if arguments.command == "mint-uuid":
         print(MINTER_OF_CLASS[IdentityClass(arguments.identity_class)]())
@@ -419,6 +452,11 @@ def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Nam
     directory = modules.declaring_directory(kind.name) if kind is not None else None
     if kind is None or kind.template is None or directory is None:
         raise InvalidArgument(f"no kind in force at {root} is cited as {arguments.kind}")
+    if kind.repository in WORKSPACE_REPOSITORIES and not _is_workspace(root):
+        raise InvalidArgument(
+            f"a {kind.name} is held only in a workspace (repository: {kind.repository}), and {root} is not one"
+            f" (it holds no {WORKSPACE_IDENTITY_FILE}); give --root the workspace the record belongs in"
+        )
     template = directory / kind.template
     if not template.is_file():
         raise KernelDataMissing(f"the {kind.name} template {kind.template} is missing ({template})")

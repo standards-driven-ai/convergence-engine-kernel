@@ -374,3 +374,78 @@ class TestNewRecordOfADeclaredKind:
         (engine_with_postures / "record-kinds.yaml").unlink()
         with pytest.raises(SystemExit):
             self.new(engine_with_postures, "--field", "standing=active")
+
+
+class TestNewRecordOfAKindHeldInAWorkspace:
+    """`engine-record new` run from an engine writes, at a workspace given as --root, a kind the engine declares for
+    workspaces (`repository: workspace`), from the engine's template; it refuses that kind anywhere but a workspace, and never
+    offers a workspace the engine's other kinds."""
+
+    @pytest.fixture
+    def engine_with_briefs(self, engine_repository: Path) -> Path:
+        declare(engine_repository, posture_kind(), brief_kind())
+        return engine_repository
+
+    @pytest.fixture
+    def workspace(self, tmp_path_factory: pytest.TempPathFactory) -> Path:
+        root = tmp_path_factory.mktemp("workspace")
+        (root / ".git").mkdir()
+        (root / "workspace.yaml").write_text(
+            f"workspace_uuid: {fixed_uuid(703, 4)}\nworkspace_slug: sample-workspace\nworkspace_name: Sample\n"
+        )
+        return root
+
+    def new(self, root: Path, cited_as: str = "brief") -> int:
+        return record_main(["new", "--root", str(root), cited_as, "--slug", "launch", "--title", "Launch", "--field", "standing=draft"])
+
+    def test_creates_the_record_in_the_workspace_from_the_engines_template(
+        self, engine_with_briefs: Path, workspace: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(engine_with_briefs)
+        assert self.new(workspace) == 0
+        created = (workspace / "briefs" / "launch.md").read_text(encoding="utf-8")
+        assert "brief_slug: launch\n" in created and "# Launch\n" in created
+        assert not (engine_with_briefs / "briefs").exists()
+
+    def test_is_refused_outside_a_workspace(
+        self, engine_with_briefs: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        monkeypatch.chdir(engine_with_briefs)
+        assert self.new(engine_with_briefs) == 2
+        assert "is held only in a workspace" in capsys.readouterr().err
+        assert not (engine_with_briefs / "briefs").exists()
+
+    def test_an_engine_held_kind_is_not_offered_in_a_workspace(
+        self, engine_with_briefs: Path, workspace: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(engine_with_briefs)
+        with pytest.raises(SystemExit):
+            self.new(workspace, "posture")
+        assert not (workspace / "postures").exists()
+
+    def test_run_from_the_workspace_itself_the_engines_kind_is_not_offered(
+        self, engine_with_briefs: Path, workspace: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.chdir(workspace)
+        with pytest.raises(SystemExit):
+            self.new(workspace)
+        assert not (workspace / "briefs").exists()
+
+
+def brief_kind() -> dict[str, Any]:
+    """A kind an engine declares whose records a workspace holds."""
+    return posture_kind(
+        name="brief",
+        cited_as="brief",
+        repository="workspace",
+        homes=["briefs/{slug}.md"],
+        fields={
+            "brief_uuid": {"type": "uuid", "required": True},
+            "brief_slug": {"type": "slug", "required": True},
+            "title": {"type": "text", "required": True},
+            "standing": {"type": "vocabulary", "vocabulary": "standings", "required": True},
+        },
+        sections=["Why"],
+        template="templates/brief.template.md",
+        governed_by=["decision:2026-12-08-postures-are-a-kind", "guideline:briefs"],
+    )

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from convergence_engine_kernel.declarations import check_declaration, declared_template_problems
+from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, check_declaration, declared_template_problems
 from convergence_engine_kernel.errors import MalformedRecord, ModuleResolutionFailed, ModulesNotSynced
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.findings import CHECK_IDS
@@ -413,6 +413,25 @@ def with_own_kinds(loaded: LoadedModules, root: Path, project: str | None = None
         own.append(repository_declaration(root / project, f"{project}/{DECLARATION_FILE}"))
     module_declarations = [declaration for declaration in loaded.declarations if declaration.path is None]
     kinds, taken = accepted_declarations(module_declarations, [declaration for declaration in own if declaration is not None])
+    return LoadedModules(modules=loaded.modules, kinds=kinds, declarations=taken, facet_instances=loaded.facet_instances)
+
+
+def with_declaring_repository_kinds(loaded: LoadedModules, declaring_root: Path) -> LoadedModules:
+    """`loaded`, the kinds in force in a workspace, with the kinds the repository at `declaring_root` declares in its own
+    `record-kinds.yaml` for workspaces (`repository: workspace` or `group`), after the workspace's own. Their templates stay
+    relative to the declaring repository. So an engine that declares a kind its records keep in a workspace, such as a
+    brief, can create one there; its other kinds are never offered in a workspace. A declaration that breaks a header rule
+    or collides with a kind already in force is left out, as a repository's own is."""
+    declaration = repository_declaration(declaring_root, f"{declaring_root.name}/{DECLARATION_FILE}")
+    if declaration is None:
+        return loaded
+    held = [kind for kind in declaration.kinds if kind.get("repository") in WORKSPACE_REPOSITORIES]
+    if not held:
+        return loaded
+    workspace_held = ExtensionDeclaration(label=declaration.label, raw={**declaration.raw, "kinds": held}, path=declaration.path)
+    module_declarations = [taken for taken in loaded.declarations if taken.path is None]
+    own_declarations = [taken for taken in loaded.declarations if taken.path is not None]
+    kinds, taken = accepted_declarations(module_declarations, [*own_declarations, workspace_held])
     return LoadedModules(modules=loaded.modules, kinds=kinds, declarations=taken, facet_instances=loaded.facet_instances)
 
 
