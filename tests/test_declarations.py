@@ -285,7 +285,8 @@ class TestDeclarationInARepository:
         assert check_ids(lint(engine_repository)) == ["EXTENSION_DECLARATION"]
 
     def test_a_valid_engine_declaration_is_clean(self, engine_repository: Path) -> None:
-        raw = {"kinds": [copy.deepcopy(a_kind())]}
+        # An engine's own kind; one held in workspaces belongs in a standard module (test_kind_repository).
+        raw = {"kinds": [{**copy.deepcopy(a_kind()), "repository": "engine"}]}
         (engine_repository / DECLARATION_FILE).write_text(yaml.safe_dump(raw, sort_keys=False))
         (engine_repository / "templates").mkdir(exist_ok=True)
         (engine_repository / "templates" / "ruling.template.md").write_text(RULING_TEMPLATE)

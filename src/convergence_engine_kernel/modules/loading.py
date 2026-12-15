@@ -63,6 +63,7 @@ from convergence_engine_kernel.record_kinds import (
     LocatedRecord,
     RecordKinds,
     accepted_declarations,
+    kernel_declared_kinds,
     kernel_kinds,
     kinds_with_extensions,
     read_declaration,
@@ -402,6 +403,23 @@ def load_modules(
         declarations=tuple(ExtensionDeclaration(label=label, raw=raw) for label, raw in declarations),
         facet_instances=lock.facet_instances,
     )
+
+
+def own_declaration_problems(loaded: LoadedModules, root: Path) -> list[str]:
+    """Why the repository's own `record-kinds.yaml` at `root` is not among the declarations `loaded` took: it does not
+    parse, breaks a header rule, or collides with a kind already in force. Empty when there is none, it is the kernel's
+    own, or it was taken. Lint reports the same problems as findings (EXTENSION_DECLARATION, FIELD_COLLISION)."""
+    path = root / DECLARATION_FILE
+    if not path.is_file() or path.resolve() == (kernel_data_root() / DECLARATION_FILE).resolve():
+        return []
+    if any(declaration.path == path.resolve() for declaration in loaded.declarations):
+        return []
+    try:
+        raw = read_declaration(path.read_text(encoding="utf-8"), DECLARATION_FILE)
+    except MalformedRecord as error:
+        return [str(error)]
+    existing = [*kernel_declared_kinds(), *loaded.declared_kinds_besides(path)]
+    return [f"{problem.check_id}: {problem.message}" for problem in check_declaration(raw, existing, specialized=True)]
 
 
 def with_own_kinds(loaded: LoadedModules, root: Path, project: str | None = None) -> LoadedModules:

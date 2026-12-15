@@ -5,7 +5,7 @@ import datetime
 import sys
 from pathlib import Path
 
-from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
+from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
@@ -14,9 +14,16 @@ from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
 from convergence_engine_kernel.lint.runner import known_capabilities, vocabularies_for
 from convergence_engine_kernel.markdown import table_values
 from convergence_engine_kernel.modules.held import held_check_ids
-from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
+from convergence_engine_kernel.modules.loading import (
+    LoadedModules,
+    kinds_in_force,
+    load_selected_modules,
+    module_standings,
+    no_modules,
+    own_declaration_problems,
+)
 from convergence_engine_kernel.modules.projects import project_directories, project_of
-from convergence_engine_kernel.record_kinds import RecordKind
+from convergence_engine_kernel.record_kinds import DECLARATION_FILE, RecordKind
 from convergence_engine_kernel.records.create import (
     create_assumption,
     create_backlog_item,
@@ -71,16 +78,14 @@ def _root_in(argv: list[str]) -> Path:
 
 
 def _modules_at(root: Path) -> LoadedModules:
-    """The standard modules in force at `root`, with the repository's own kinds, for the kinds `new` offers. Standard modules
-    that cannot be loaded leave the kernel's kinds alone, with a warning naming why, so nothing is created under theirs."""
-    try:
-        return load_selected_modules(root)
-    except KernelError as error:
-        print(
-            f"engine-record: warning: the kinds in force at {root} cannot be read, so only the kernel's are used: {error}",
-            file=sys.stderr,
-        )
-        return no_modules()
+    """The standard modules in force at `root`, with the repository's own kinds, for the kinds `new` offers. A selected
+    standard module that cannot be loaded, or the repository's own declaration left out, raises: `new` never creates a
+    record against a partial set of kinds (decision:2026-12-14-kinds-for-workspaces-come-from-what-the-workspace-selects)."""
+    modules = load_selected_modules(root)
+    problems = own_declaration_problems(modules, root)
+    if problems:
+        raise MalformedRecord(f"{DECLARATION_FILE} is left out until it is fixed: " + "; ".join(problems))
+    return modules
 
 
 def _declared_kinds(modules: LoadedModules) -> list[RecordKind]:
@@ -299,7 +304,11 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
 def main(argv: list[str] | None = None) -> int:
     given = sys.argv[1:] if argv is None else argv
     # `new` offers the kinds in force at --root; `ratify` and `sign-statement` read the kinds in force at each path themselves.
-    modules = _modules_at(_root_in(given)) if given[:1] == ["new"] else no_modules()
+    try:
+        modules = _modules_at(_root_in(given)) if given[:1] == ["new"] else no_modules()
+    except KernelError as error:
+        print(f"engine-record: the kinds in force at {_root_in(given)} cannot be read, so no record is created: {error}", file=sys.stderr)
+        return 2
     arguments = _parser(_declared_kinds(modules)).parse_args(given)
     if arguments.command == "mint-uuid":
         print(MINTER_OF_CLASS[IdentityClass(arguments.identity_class)]())
