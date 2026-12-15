@@ -10,6 +10,7 @@ from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.exception_checks import UNWAIVABLE_CHECK_IDS
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from tests.conftest import check_ids, lint
+from tests.test_engine_kinds import declare, posture_kind
 
 A_MEMBER = "---\nmember_uuid: 00000000-0000-4000-8000-000000000001\n---\n\n# Someone\n"
 
@@ -59,3 +60,26 @@ class TestKindRepository:
 
     def test_no_waiver_covers_it(self) -> None:
         assert "KIND_REPOSITORY" in UNWAIVABLE_CHECK_IDS
+
+
+class TestADeclaredKindHeldInWorkspaces:
+    """A kind held in workspaces is declared by the kernel, a workspace, or a standard module a workspace selects; any
+    other repository's own declaration of one is refused, since no workspace reads it
+    (decision:2026-12-14-kinds-for-workspaces-come-from-what-the-workspace-selects)."""
+
+    @pytest.mark.parametrize("held_in", ["workspace", "group"])
+    def test_an_engines_own_declaration_of_one_is_refused(self, engine_repository: Path, held_in: str) -> None:
+        declare(engine_repository, posture_kind(repository=held_in))
+        found = [finding for finding in lint(engine_repository) if finding.check_id == "KIND_REPOSITORY"]
+        assert [finding.path for finding in found] == ["record-kinds.yaml"]
+        assert "posture" in found[0].message and "standard module" in found[0].message
+
+    def test_an_engines_own_kind_is_not_refused(self, engine_repository: Path) -> None:
+        declare(engine_repository, posture_kind())
+        assert "KIND_REPOSITORY" not in check_ids(lint(engine_repository))
+
+    def test_a_workspace_may_declare_one(self, engine_repository: Path) -> None:
+        config = engine_repository / ".engine-lint.yaml"
+        config.write_text(config.read_text(encoding="utf-8") + "workspace_identity_file: workspace.yaml\n", encoding="utf-8")
+        declare(engine_repository, posture_kind(repository="workspace"))
+        assert "KIND_REPOSITORY" not in check_ids(lint(engine_repository))

@@ -374,3 +374,41 @@ class TestNewRecordOfADeclaredKind:
         (engine_with_postures / "record-kinds.yaml").unlink()
         with pytest.raises(SystemExit):
             self.new(engine_with_postures, "--field", "standing=active")
+
+
+class TestNewStopsWhenTheKindsCannotBeRead:
+    """`engine-record new` never creates a record against a partial set of kinds: a selected standard module that cannot
+    be loaded, or the repository's own declaration that lint refuses, stops it with a non-zero exit naming the problem
+    (decision:2026-12-14-kinds-for-workspaces-come-from-what-the-workspace-selects)."""
+
+    def new(self, root: Path, cited_as: str) -> int:
+        return record_main(["new", "--root", str(root), cited_as, "--slug", "bold", "--title", "Bold"])
+
+    def test_a_refused_own_declaration_stops_it(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        declare(engine_repository, posture_kind(governed_by=[]))
+        assert self.new(engine_repository, "posture") == 2
+        error = capsys.readouterr().err
+        assert "no record is created" in error and "record-kinds.yaml is left out" in error and "governed_by" in error
+        assert not (engine_repository / "postures").exists()
+
+    def test_it_stops_even_for_a_kernel_kind(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        declare(engine_repository, posture_kind(governed_by=[]))
+        assert record_main(["new", "--root", str(engine_repository), "guideline", "--slug", "bold", "--title", "Bold"]) == 2
+        assert "record-kinds.yaml is left out" in capsys.readouterr().err
+        assert not (engine_repository / "guidelines" / "bold.md").exists()
+
+    def test_a_selected_module_that_cannot_be_loaded_stops_it(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        (engine_repository / "selected-modules.yaml").write_text("sources: []\nmodules: []\n", encoding="utf-8")
+        assert record_main(["new", "--root", str(engine_repository), "guideline", "--slug", "bold", "--title", "Bold"]) == 2
+        error = capsys.readouterr().err
+        assert "no record is created" in error and "warning" not in error
+        assert not (engine_repository / "guidelines" / "bold.md").exists()
+
+    def test_a_declaration_in_shape_creates_the_record(self, engine_with_postures: Path) -> None:
+        assert (
+            record_main(
+                ["new", "--root", str(engine_with_postures), "posture", "--slug", "bold", "--title", "Bold", "--field", "standing=active"]
+            )
+            == 0
+        )
+        assert (engine_with_postures / "postures" / "bold.md").is_file()
