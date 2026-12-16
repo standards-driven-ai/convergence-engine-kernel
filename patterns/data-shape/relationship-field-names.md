@@ -23,7 +23,7 @@ A relationship field's name has two parts, joined by `_`, in lowercase words joi
 
 | Part | Holds | Always present |
 | --- | --- | --- |
-| Verb phrase | What the holding record does to the records it names, read from the holding record, a verb or its past participle: `cites`, `serves`, `realizes`, `realized`, `reads`, `writes`, `relies_on` | Yes, one word or more |
+| Verb phrase | What the holding record does to the records it names, read from the holding record: `cites`, `serves`, `realizes`, `reads`, `writes`, `relies_on` | Yes, one word or more |
 | Kind | The one kind the field points to, the kind's own name: in the plural for a `references` field, as it is for a `reference` field | Yes |
 
 - **The field names that one kind in `reference_kinds`.** A field that may hold several kinds, or any kind, has no kind to be named for, so it takes no new name.
@@ -38,7 +38,7 @@ A relationship field's name has two parts, joined by `_`, in lowercase words joi
 fields:
   cites_decisions: {type: references, reference_kinds: [decision]}
   serves_screens: {type: references, reference_kinds: [screen]}
-  realized_use_cases: {type: references, reference_kinds: [use_case]}
+  realizes_use_cases: {type: references, reference_kinds: [use_case]}
   answers_question: {type: reference, reference_kinds: [question]}
 ```
 
