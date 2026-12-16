@@ -6,6 +6,7 @@ record_schema_version: 2
 scope: repository
 decided_on: 2026-12-15
 concerns: [change-control]
+decision_form: weighed
 extends:
   - {record_kind: decision, record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, record_title: "One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them"}
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
