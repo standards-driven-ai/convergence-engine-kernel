@@ -19,7 +19,7 @@ How each commit is tied to the Change it belongs to, how merges and squashes kee
 
 - **Every repository requires Changes**, workspaces included, once it is switched on during the rollout (`backlog:changes-required-in-every-repository`); until then its commits are not refused.
 - Two keys in `.engine-lint.yaml` set the merge policy (`registry:configuration-keys`): `changes_required` (every commit names a Change; a scaffolded engine sets it on) and `squash_merge_allowed` (off by default). Who must sign a Change is `change_signer` in `.engine-review.yaml` (`registry:configuration-keys`).
-- Pull requests merge by merge commit or rebase. Squash only where `squash_merge_allowed: true`.
+- Pull requests merge by merge commit or rebase. Squash only where `squash_merge_allowed: true`, which is set to match the host's merge settings when the steward is initialized, and by hand until that step is built (`backlog:changes-required-in-every-repository`).
 - No setting here is read from an environment variable.
 
 ## Which Change a Commit Belongs To
@@ -42,7 +42,7 @@ A worktree may hold many open Changes; a Change may have many commits; a commit 
 
 ## Squash Merging
 
-A squash merge of several commits keeps neither the commits' trailers nor which paths each Change changed (`decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`). Where `squash_merge_allowed: true`:
+A squash merge of several commits keeps neither the commits' trailers nor which paths each Change changed: its message is the host's, by default the pull request's title and a list of its commits (Configuring commit squashing for pull requests, GitHub, https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests, read 2026-12-16), and git reads trailers only from the block that ends a message (git-interpret-trailers Documentation, Git project, https://git-scm.com/docs/git-interpret-trailers, § Description: "The trailer block is by definition at the end of the commit message", read 2026-12-16). Why paths are stored: `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`. Where `squash_merge_allowed: true`:
 
 - Each Change stores `changed_paths` before it merges: every path the commits naming it change, its own record included. `engine-record write-changed-paths --base <branch>` writes them for every open Change named in the range; commit each record on its own, since two Change records in one commit are two Changes.
 - In the pull request, each Change's `changed_paths` equals what its commits change (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).

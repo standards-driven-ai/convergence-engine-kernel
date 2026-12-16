@@ -29,8 +29,10 @@ Until it is on, a commit with no Change is still made, so a repository's history
 
 - The support: `guideline:changes-and-commits`; a scaffolded engine already starts with it on.
 - A repository's commits before the switch carry no trailer and are never rewritten once pushed; `engine-lint commits` reads only the ranges after it.
-- `squash_merge_allowed` is set with each host's merge settings when the steward is initialized (`decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`); until that is built, the rollout sets it by hand.
+- `squash_merge_allowed` is set with each host's merge settings when the steward is initialized (`guideline:changes-and-commits` § Merge Policy; why: `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`); until that is built, the rollout sets it by hand.
 
 ## Intended Shape
 
 For each repository, on its own branch and pull request: move the kernel pin to a commit with this support, run `task install` so git uses `.githooks/commit-msg`, set `changes_required: true` (and `squash_merge_allowed`), and add the `commits` workflow from the scaffold's templates. The kernel's own switch is the last step of the kernel's rollout.
+
+In the steward's repository, on its own pull request: its initialization sets `squash_merge_allowed` in each repository's `.engine-lint.yaml` to match the host's merge settings. Trigger: the steward pins this kernel's support. Until then the rollout sets it by hand.
