@@ -47,7 +47,7 @@ After the shape steps, `engine-migrate` replaces a copy's `#` front-matter lines
 
 **Disadvantages**
 
-- The template bodies (placeholder sections) can still drift; that is left to `backlog:kernel-pin-update`.
+- The template bodies (placeholder sections) can still drift until `backlog:kernel-pin-update` is built. Every standardized kernel update to a template then reaches an engine as a whole copy. Bringing existing records to a new template stays agents' work, done just in time, when a record is next edited, unless someone asks for every record to be migrated.
 - A second mechanism beside the steps, with its own rule that it is not frozen.
 
 ### A migration step per guidance change

@@ -31,4 +31,4 @@ The scaffold copies the kernel's record templates into each engine (`templates/r
 
 ## Intended Shape
 
-An `engine-scaffold` subcommand, or a step in the pin-update process, that rewrites only kernel-owned files and refuses to touch anything an engine has changed. It runs `engine-migrate` after moving the pin, in the same pull request, as one Change marked as a correction (`guideline:shapes-and-migrations` § Migrating).
+An `engine-scaffold` subcommand, or a step in the pin-update process, that rewrites only kernel-owned files and refuses to touch anything an engine has changed. It runs `engine-migrate` after moving the pin, in the same pull request, as one Change marked as a correction (`guideline:shapes-and-migrations` § Migrating). It copies the kernel's record templates whole: every standardized kernel update to a template reaches an engine this way, not through `engine-migrate`. It does not rewrite existing records to a new template. That stays agents' work, done just in time, when a record is next edited, unless someone asks for every record to be migrated.
