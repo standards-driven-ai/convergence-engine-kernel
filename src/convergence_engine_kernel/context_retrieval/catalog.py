@@ -30,6 +30,7 @@ class KindEntry:
     folder_record: bool = False  # a record of this kind describes the folder it sits in (a consideration)
     read_whole: bool = False  # `read` gives a record of this kind whole, however long, never its outline first
     template: str | None = None  # the declared template's path, relative to the declaring repository or standard module
+    living: bool = False  # shape `living`: edited in place, so a citation of it names a version (guideline:versioning § Citations)
 
     @property
     def uuid_field(self) -> str:
@@ -106,6 +107,7 @@ def _entry(raw: Mapping[str, Any]) -> KindEntry:
         folder_record=raw.get("folder_record") is True,
         read_whole=raw.get("read_whole") is True,
         template=str(raw["template"]) if isinstance(raw.get("template"), str) else None,
+        living=raw.get("shape") == "living",
     )
 
 

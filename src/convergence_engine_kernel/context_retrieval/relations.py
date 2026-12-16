@@ -404,6 +404,14 @@ def reach(reader: Reader, document: store.Document) -> Answer:
 # ---------- trace ----------
 
 
+def require_link_fields(reader: Reader, fields: Iterable[str]) -> None:
+    """Refuse a field no kind in force declares as a link."""
+    unknown = sorted(set(fields) - reader.catalog.followable_fields)
+    if unknown:
+        names = ", ".join(unknown)
+        raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")
+
+
 def trace(
     reader: Reader,
     document: store.Document,
@@ -416,10 +424,7 @@ def trace(
     only the links held in those typed fields, such as an endpoint specification's `serves_screens`, followed to their end."""
     if depth is None and not within and not follow:
         raise StoppingRuleMissing("trace needs a stopping rule: --depth N, --within GLOB, --follow FIELD, or a combination")
-    unknown = sorted(set(follow) - reader.catalog.followable_fields)
-    if unknown:
-        names = ", ".join(unknown)
-        raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")
+    require_link_fields(reader, follow)
     conn = reader.conn
     seen = {document.file_id}
     frontier = [document]
@@ -473,8 +478,27 @@ def trace(
         answer.coverage.append(
             f"Index files listed but not followed ({len(held)}): {', '.join(held)}; add --through-indexes to follow them."
         )
+    living = living_members(reader, members) if follow else []
+    if living:
+        answer.coverage.append(
+            f"Living records reached ({len(living)}): their text may have changed since it was cited; "
+            f"`since-cited <record> --field <field>` on the record citing one gives the cited text, the current text, the diff "
+            "and the Changes between."
+        )
     answer.coverage += subject_coverage(reader, document)
     return answer
+
+
+def living_members(reader: Reader, members: list[Member]) -> list[str]:
+    """The paths of the members whose kind is living: edited in place, so a citation of one names a version."""
+    documents = store.documents_by_paths(reader.conn, [member.path for member in members])
+    living = []
+    for member in members:
+        found = documents.get(member.path)
+        kind = reader.catalog.by_cited_as(found.kind) if found and found.kind else None
+        if kind is not None and kind.living:
+            living.append(member.path)
+    return living
 
 
 # ---------- topic and find ----------

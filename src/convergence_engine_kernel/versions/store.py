@@ -161,6 +161,26 @@ def record_versions(conn: sqlite3.Connection, record_uuid: str) -> list[VersionR
     return [VersionRow(int(s), str(c), int(t), str(u), str(e)) for s, c, t, u, e in conn.execute(query, (record_uuid,))]
 
 
+@dataclass(frozen=True)
+class ChangeSinceRow:
+    seq: int
+    commit_id: str
+    committed_at: int
+    change_uuid: str
+    effect: str
+    path: str  # the Change record's path where it reached the line
+
+
+def record_changes_after(conn: sqlite3.Connection, record_uuid: str, after_seq: int) -> list[ChangeSinceRow]:
+    """Every Change covering the record that reached the line after `after_seq`, oldest first, with its record's path."""
+    query = """SELECT covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path FROM covered
+        JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
+        WHERE record_uuid = ? AND covered.seq > ? ORDER BY covered.seq, covered.change_uuid"""
+    return [
+        ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p)) for s, c, t, u, e, p in conn.execute(query, (record_uuid, after_seq))
+    ]
+
+
 def record_is_known(conn: sqlite3.Connection, record_uuid: str) -> bool:
     for table in ("covered", "touches"):
         if conn.execute(f"SELECT 1 FROM {table} WHERE record_uuid = ? LIMIT 1", (record_uuid,)).fetchone():

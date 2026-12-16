@@ -102,3 +102,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on` | A squash commit carries a trailer for each Change, and Changes store their paths only where squash merging is on |
 | `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it` | A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it |
 | `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers` | One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them |
+| `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited` | The context tool shows what changed in a living record since it was cited |

@@ -206,7 +206,8 @@ def fetch_objects(root: Path, remote: str, object_ids: Iterable[str]) -> None:
 
 
 def read_blobs(root: Path, blobs: Iterable[str]) -> dict[str, str]:
-    """Each blob's text, read through one `git cat-file --batch`; a blob that cannot be read is left out."""
+    """Each blob's text, named by its ID or as `commit:path`, read through one `git cat-file --batch`; a blob that
+    cannot be read is left out."""
     wanted = sorted(set(blobs) - {NULL_BLOB})
     if not wanted:
         return {}
