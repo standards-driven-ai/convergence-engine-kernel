@@ -31,16 +31,16 @@ Each deferral leaves a known gap until its trigger fires; listing them in one pl
 
 ## Intended Shape
 
-Each deferral, built when its trigger fires:
+Each deferral, built when its trigger fires. The commit trailers, their checks, squash merging and the new Change fields are built (`guideline:changes-and-commits`); their own deferrals are `backlog:change-and-commit-deferrals`.
 
 1. **A shared lint index keyed by blob ID** waits until the test project holds more than about 20,000 records, or lint takes more than about 10 seconds. Below that, a full scan with the C YAML loader is fast enough.
 2. **A content hash on a Change** waits until non-git content is signed through Changes, or a Change binds on standing authority. Until then, commits on the default branch already fix the content a Change covers.
 3. **A hash of the engine pins on a Change** waits until an engine works on a repository with no committed pin. Until then, the tree of the commit carrying the Change's trailer already holds the pins.
 4. **An expiry date on an Assumption** waits until someone asks to accept an Assumption for a limited time. An expiry would never change an Assumption's standing, so it would do nothing today.
-5. **Full reference objects, with titles, from a group's repositories to requests** wait until the membership kind exists. Until then nobody can check that a group may read a request, and the request's UUID alone links them.
+5. **Full reference objects, with titles, from a group's repositories to requests** wait until the membership kind exists. Until then nobody can check that a group may read a request, and the request's UUID alone links them (`request_uuid`, built: `artifact-types/registry.md` § Change).
 6. **A grant key for the kernel repository** waits until a member who is not a root must ratify kernel Changes or accept kernel Assumptions. Today only the root does, and a grant that names no engine covers kernel records.
 7. **Evaluating a grant statement's conditions** waits for the kernel's 1.0 release. Until then an allow statement carrying conditions covers nothing and a deny carrying them denies as if it had none, so an unevaluated condition never widens a grant. (Explicit deny, deferred with it in the design, is built: grants are checked deny first, `guideline:members-and-grants`.)
-8. **A stored sign-off mode on a Change** waits until a third sign-off mode exists, or a Change's mode cannot be read from the tree that merged it, as in a repository outside the group. Until then the mode is read from `change_signer` in that tree.
+8. **A stored sign-off mode on a Change** waits until a third sign-off mode exists, or a Change's mode cannot be read from the tree that merged it, as in a repository outside the group. Until then the mode is read from `change_signer` in that tree (built: `CHANGE_REVIEWED`, `guideline:changes-and-commits`).
 9. **The review battery reporting a guardrail's waived finding by itself** waits until a guardrail's finding is first waived. Until then the session reports it as waived, naming the waiver (`guideline:assumptions-objections-and-waivers` § Waivers).
 10. **A report of waivers past their `expires_on`** waits until the first waiver carries an expiry. Lint never reads today's date, so until then nothing reports an expired waiver.
 11. **The steward's view of open objections, and routing an urgent one** to a member who may resolve it, wait until the steward reads kernel records. Until then an open objection is found by listing `objections/` against the records' `resolves_objections`.
