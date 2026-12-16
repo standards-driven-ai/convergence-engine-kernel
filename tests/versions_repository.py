@@ -33,7 +33,7 @@ class Covered:
 
 
 def record_text(record_uuid: str, slug: str, body: str, extra_front_matter: str = "") -> str:
-    return f'---\ndecision_uuid: {record_uuid}\ndecision_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 1\n{extra_front_matter}---\n\n# {slug}\n\n{body}\n'  # noqa: E501
+    return f'---\ndecision_uuid: {record_uuid}\ndecision_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 2\n{extra_front_matter}---\n\n# {slug}\n\n{body}\n'  # noqa: E501
 
 
 def change_text(change: str, covered: Sequence[Covered], note: str = "", title: str = "A Change") -> str:
@@ -42,7 +42,7 @@ def change_text(change: str, covered: Sequence[Covered], note: str = "", title: 
         f'record_title: "{item.record_title}", effect: {item.effect}}}\n'
         for item in covered
     )
-    return f'---\nchange_uuid: {change}\nchange_slug: change\ntitle: "{title}"\nrecord_schema_version: 1\ncovers_records:\n{entries}---\n\n# {title}\n\n{note}\n'  # noqa: E501
+    return f'---\nchange_uuid: {change}\nchange_slug: change\ntitle: "{title}"\nrecord_schema_version: 2\ncovers_records:\n{entries}---\n\n# {title}\n\n{note}\n'  # noqa: E501
 
 
 class Repository:

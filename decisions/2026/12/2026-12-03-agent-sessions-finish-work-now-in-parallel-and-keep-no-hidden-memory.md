@@ -2,12 +2,12 @@
 decision_uuid: 0baed048-0768-4321-9a62-e7d455b096ac
 decision_slug: 2026-12-03-agent-sessions-finish-work-now-in-parallel-and-keep-no-hidden-memory
 title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-03
 concerns: [session-conduct, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 related_paths: [guardrails/intake-completeness.md]
 ---

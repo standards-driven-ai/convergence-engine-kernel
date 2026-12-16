@@ -2,7 +2,7 @@
 guideline_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5
 guideline_slug: configuration
 title: "Configuration"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}

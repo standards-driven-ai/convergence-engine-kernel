@@ -2,7 +2,7 @@
 decision_uuid: f45700cb-86da-4e86-9b20-7ada6937c433
 decision_slug: 2026-11-24-a-change-records-one-change-to-one-thing
 title: "A Change records one change to one thing, split by what it concerns"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-24
 concerns: [decision-records, change-control]

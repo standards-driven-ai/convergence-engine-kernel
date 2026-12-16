@@ -2,7 +2,7 @@
 fact_uuid: $fact_uuid
 fact_slug: $fact_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: $scope
 standing: active
 concluded_on: $concluded_on
@@ -13,7 +13,7 @@ $recheck_lines
 # recheck_on: <YYYY-MM-DD>   the day after which the fact is due to be rechecked; give it, recheck_when, or both
 # recheck_when: "<the event that would change the fact, such as a new release of what it describes>"
 # supersedes: [{record_kind: fact, record_uuid: <…>, record_title: "<…>"}]   the fact this one replaces when the fact changed
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the records that rely on it
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the Decisions that rely on it
 ---
 
 # $title

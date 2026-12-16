@@ -2,12 +2,12 @@
 decision_uuid: 679562a6-da2e-41b7-b586-0180ac9bdd22
 decision_slug: 2026-12-07-an-engines-own-guardrails-live-in-its-guardrails-package
 title: "An engine's own guardrails live in its guardrails package, imported from its files and run beside the kernel's"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-07
 concerns: [guardrails, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
 ---

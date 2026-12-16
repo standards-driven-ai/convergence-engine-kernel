@@ -2,7 +2,7 @@
 backlog_item_uuid: 561792f9-0186-47b5-a3b1-a907fc6bce10
 backlog_item_slug: cross-engine-standards-dependencies
 title: "Standards one engine selects that require standards in another"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-03
 discovered_by: "Planning, 2026-12-03"
 trigger: "A standard is found to require another engine's standard to be selected"
 concerns: [standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
 ---
 

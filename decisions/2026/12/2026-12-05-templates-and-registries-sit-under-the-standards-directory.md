@@ -2,12 +2,12 @@
 decision_uuid: 3cf30094-1be7-4c08-980a-4b55aee061fb
 decision_slug: 2026-12-05-templates-and-registries-sit-under-the-standards-directory
 title: "Templates and registries are standards, and sit under the standards directory"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-05
 concerns: [repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel"}
 ---
 

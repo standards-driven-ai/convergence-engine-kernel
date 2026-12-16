@@ -103,3 +103,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it` | A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it |
 | `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers` | One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them |
 | `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited` | The context tool shows what changed in a living record since it was cited |
+| `decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind` | A record cites another in a field named for the cited kind, and no field holds a relationship generically |

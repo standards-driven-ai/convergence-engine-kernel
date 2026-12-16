@@ -2,7 +2,7 @@
 backlog_item_uuid: a2e12579-cb6c-4d1e-878a-6ea61e3b6202
 backlog_item_slug: standard-kinds-are-declared-once
 title: "Which kinds are standards is declared once, in the kind declarations"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "the review of the record-kind boundaries"
 trigger: "a standard module or an engine declares a kind of standard, or a fifth list of standard kinds is needed"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"}
 ---
 

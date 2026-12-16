@@ -2,7 +2,7 @@
 backlog_item_uuid: b0a2d6a9-f94d-46ee-8d01-fe99d36b94ab
 backlog_item_slug: blind-readers-on-other-harnesses
 title: "Run the blind readers headless on their pinned OpenCode models, and on harnesses added later"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Planning, 2026-12-08"
 trigger: "A provider for the readers' pinned OpenCode models is configured, or another harness is added"
 concerns: [guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on two different pinned models, and may run headless"}
 ---
 

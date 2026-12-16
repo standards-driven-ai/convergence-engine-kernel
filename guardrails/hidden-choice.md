@@ -2,7 +2,7 @@
 guardrail_uuid: 858a7878-9979-4474-927f-dd6ae620d901
 guardrail_slug: hidden-choice
 title: "Hidden Choice"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 unsigned_changes_only: true

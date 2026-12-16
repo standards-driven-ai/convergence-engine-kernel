@@ -2,7 +2,7 @@
 backlog_item_uuid: 4442763f-12b1-4a1e-bd0e-0461bc0ab7c8
 backlog_item_slug: verdict-classes-registry
 title: "Register the verdict classes as a closed vocabulary in registries/"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The transition audit, 2026-12-08"
 trigger: "The next change to the review findings' verdict classes, or before an engine declares a guardrail of its own"
 concerns: [vocabulary, guardrails]
-related_records:
+cites_patterns:
   - {record_kind: pattern, record_uuid: e0ac8f35-7ad8-4b03-8067-49ae1f62913c, record_title: "Review Findings"}
 ---
 

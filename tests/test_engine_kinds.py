@@ -151,11 +151,11 @@ def test_the_battery_lints_with_the_engine_kinds(engine_with_postures: Path) -> 
 
 def test_the_context_tool_indexes_the_engine_kinds(engine_with_postures: Path) -> None:
     kind = posture_kind()
-    kind["fields"] = {**kind["fields"], "related_records": {"type": "references"}}
+    kind["fields"] = {**kind["fields"], "cites_decisions": {"type": "references", "reference_kinds": ["decision"]}}
     declare(engine_with_postures, kind)
     catalog = load_catalog(declarations_in_force(engine_with_postures))
     posture = catalog.by_cited_as("posture")
-    assert posture is not None and posture.reference_fields == frozenset({"related_records"})
+    assert posture is not None and posture.reference_fields == frozenset({"cites_decisions"})
     assert catalog.by_cited_as("decision") is not None
 
 

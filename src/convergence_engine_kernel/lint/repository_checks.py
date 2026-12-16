@@ -148,7 +148,7 @@ def parse_index_registry(path: str, text: str) -> IndexRegistry:
 
 
 # The kinds whose every record is a standard; a registry is one unless it is an index. A checklist is a standard too,
-# though its header keeps the Decisions that back it in related_records, so the governed_by checks pass it by.
+# though its header keeps the Decisions that back it in cites_decisions, so the governed_by checks pass it by.
 STANDARD_RECORD_KINDS = STANDARD_KINDS | {"checklist"}
 
 

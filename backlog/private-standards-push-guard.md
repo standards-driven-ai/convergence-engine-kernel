@@ -2,7 +2,7 @@
 backlog_item_uuid: 953aeb6b-f8a0-45b5-af64-d3322edfec57
 backlog_item_slug: private-standards-push-guard
 title: "Private standards push only to approved locations"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-29
 discovered_by: "Planning, 2026-11-29"
 trigger: "The first group keeps private standards"
 concerns: [privacy, change-control]
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 134d61e2-ed4b-40f6-af6c-440a4a7d8f29, record_title: "A check that each repository is still private until its release"}
 ---
 

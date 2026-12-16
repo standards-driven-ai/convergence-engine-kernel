@@ -2,7 +2,7 @@
 backlog_item_uuid: 943e1298-250e-493d-b1a7-1acd80923843
 backlog_item_slug: review-battery-remaining-tools
 title: "The review battery's remaining tools and its adoption by engines"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-27
 discovered_by: "Moving the review battery into the kernel (`decision:2026-11-27-the-review-battery-is-a-kernel-tool`)"
 trigger: "When the first engine built moves its kernel pin to a kernel that holds `engine-review`"
 concerns: [guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails", section: Consequences}
 ---
 

@@ -2,7 +2,7 @@
 backlog_item_uuid: 457af5e9-4046-4486-9287-98ca0b954c32
 backlog_item_slug: restating-keeps-the-scope-stated
 title: "An agent restating a member keeps the scope stated, and accuracy outranks any format"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-07
 discovered_by: "General points harvested from reasons given for writing edits"
 trigger: "The next change to guideline:writing-records or to the kernel's session-conduct guidance"
 concerns: [session-conduct, sourcing]
-related_records:
+cites_guidelines:
   - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records"}
 ---
 

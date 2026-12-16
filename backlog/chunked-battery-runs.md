@@ -2,7 +2,7 @@
 backlog_item_uuid: adc0746f-2a9a-482e-bd87-7c606abec301
 backlog_item_slug: chunked-battery-runs
 title: "Run the review battery in chunks, such as per use case"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-27
 discovered_by: "Planning, 2026-11-27"
 trigger: "After launch, when a chunked run is shown to cost no extra tokens or time"
 concerns: [guardrails, efficiency]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 

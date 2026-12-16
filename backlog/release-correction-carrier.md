@@ -2,7 +2,7 @@
 backlog_item_uuid: 924c2be1-0fe2-49a8-ba31-c85fae2bb544
 backlog_item_slug: release-correction-carrier
 title: "Choose how a release says which of its changes are corrections"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The third standards-organization consideration, on how a consumer learns what a release altered"
 trigger: "The first release of a shared standard that a consumer pins and moves"
 concerns: [standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
 ---
 

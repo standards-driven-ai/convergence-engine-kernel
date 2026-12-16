@@ -2,7 +2,7 @@
 guardrail_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184
 guardrail_slug: explain-back
 title: "Explain-Back"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: blind-reading
 governed_by:

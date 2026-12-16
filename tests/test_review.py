@@ -195,7 +195,7 @@ class TestSurfaces:
 
 class TestGuardrails:
     def test_a_guardrail_record_is_parsed(self) -> None:
-        text = "---\nguardrail_uuid: x\nguardrail_slug: g\ntitle: G\nrecord_schema_version: 1\nstanding: active\nreview_pass: checklist\n---\n\n# G\n\nQ?\n"  # noqa: E501
+        text = "---\nguardrail_uuid: x\nguardrail_slug: g\ntitle: G\nrecord_schema_version: 2\nstanding: active\nreview_pass: checklist\n---\n\n# G\n\nQ?\n"  # noqa: E501
         assert parse_guardrail("g.md", text, "kernel") == Guardrail("g", "G", "checklist", "Q?", "kernel")
 
     def test_a_file_that_is_not_a_guardrail_is_refused(self) -> None:
@@ -364,7 +364,7 @@ def commit_on_main(engine: Path, message: str) -> None:
 
 
 OWN_GUARDRAIL = (
-    "---\nguardrail_uuid: 00000000-0000-4000-8000-000000000001\nguardrail_slug: own-check\ntitle: Own Check\nrecord_schema_version: 1\n"
+    "---\nguardrail_uuid: 00000000-0000-4000-8000-000000000001\nguardrail_slug: own-check\ntitle: Own Check\nrecord_schema_version: 2\n"
     "standing: active\nreview_pass: checklist\n---\n\n# Own Check\n\nIs it ours?\n\n## Checklist\n\n- Ours.\n\n## Findings\n\nViolation.\n"
 )
 

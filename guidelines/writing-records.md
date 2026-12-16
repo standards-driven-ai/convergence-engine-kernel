@@ -2,7 +2,7 @@
 guideline_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5
 guideline_slug: writing-records
 title: "Writing Records"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, record_title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"}

@@ -2,7 +2,7 @@
 guardrail_uuid: bdf356c7-87ce-4866-a136-874bd7d0c22b
 guardrail_slug: reference-semantics
 title: "Reference Semantics"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 ---

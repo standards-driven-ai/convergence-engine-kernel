@@ -2,7 +2,7 @@
 backlog_item_uuid: 1116b820-1b0f-400e-94a6-c09163c64d54
 backlog_item_slug: module-trust
 title: "Trust rules before an outside publisher's standard module is selected"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-02
 discovered_by: "Designing how the kernel declares and loads standard modules"
 trigger: "The first standard module selected from a publisher other than the maintainer's"
 concerns: [standards-packages, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
 ---
 

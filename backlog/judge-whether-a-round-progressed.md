@@ -2,7 +2,7 @@
 backlog_item_uuid: f92939ae-add9-403d-ac80-9f4bc9a407bd
 backlog_item_slug: judge-whether-a-round-progressed
 title: "Judge whether a convergence round progressed, and raise a missed approach as a challenge"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "Planning, 2026-11-25"
 trigger: "Stall detection is built (the stall rule in the spend and fast-mode Decision)"
 concerns: [efficiency, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 63848919-76e6-4434-a8d0-80ab2f5d920d, record_title: "Spend is chosen by the group, fast mode passes only reversible contained assumptions, and a stalled step pauses"}
 ---
 

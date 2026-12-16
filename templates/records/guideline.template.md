@@ -2,11 +2,11 @@
 guideline_uuid: $guideline_uuid
 guideline_slug: $guideline_slug
 title: $title_yaml
-record_schema_version: 2
+record_schema_version: 3
 standing: draft
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
 # governed_by: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   only Decisions (STANDARD_GOVERNED_BY_KIND): those that govern it alone and explain why, none its kind already names (guideline:finding-context § Rules, 5); at least one here or in the text (STANDARD_BACKED)
-# related_records: [{record_kind: <kind>, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them, never a Decision: governed_by holds those (STANDARD_DECISION_FIELD)
+# cites_guidelines: [{record_kind: guideline, record_uuid: <…>, record_title: "<…>"}]   guidelines cited without changing them; a Decision goes in governed_by
 # principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles the guideline realizes
 ---
 

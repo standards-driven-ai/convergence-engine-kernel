@@ -1,0 +1,61 @@
+---
+decision_uuid: b650260b-f840-42f7-b564-26a30f73d99c
+decision_slug: 2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind
+title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically"
+record_schema_version: 2
+scope: repository
+decided_on: 2026-12-15
+concerns: [vocabulary, decision-records]
+decision_form: directive
+revises:
+  - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Each relationship a record states is a typed header field of its own", section: Decision}
+cites_decisions:
+  - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
+  - {record_kind: decision, record_uuid: 559cbc59-43c8-447a-92b3-f8fe5d4b7981, record_title: "Until release, foundation work may edit Decisions and kept evidence to match changed structure and names"}
+---
+
+# A record cites another in a field named for the cited kind, and no field holds a relationship generically
+
+## Challenge Statement
+
+`decision:2026-12-09-each-relationship-is-a-typed-header-field` ruled that every relationship a record states is a typed header field named for that relationship, and that no generic field holds one. Yet sixteen kernel kinds still declared `related_records`, a `references` field that may name a record of any kind, and it was required on a backlog item. It was the field most records used: in the kernel and the repositories that pin it, about five hundred and fifty entries, nearly all on backlog items and Decisions, citing Decisions, backlog items, guidelines, patterns, guardrails and registries. One engine's own kind and two standard modules' kinds declared it too. While it stood, a reader could not follow one meaning of citation apart from another, lint could not limit what each entry names, and new kinds kept copying it from the kernel's templates.
+
+The naming form for a new relationship field (a verb phrase and the plural of the kind it points to) was stated in that Decision and in `guideline:record-kind-standard`, but only a reviewer checked it, under `guardrail:standards-conformance`, so a declaration could break it and pass lint.
+
+## Decision
+
+- **No field holds a relationship generically.** `related_records` is removed from every kind, in the kernel and in every repository that pins it, and is not declared again.
+- **A record cites another without changing it in `cites_{plural of the cited kind}`** (`cites_decisions`, `cites_backlog_items`, `cites_registries`), a `references` field limited by `reference_kinds` to that kind. A kind declares a `cites_` field for each kind its records cite; one more is declared, with the first record that needs it, by the kind's declarer. The kernel's kinds declare the fields their records and their templates' guidance cite today (`record-kinds.yaml`): a Decision cites Decisions, backlog items, guidelines, patterns and guardrails; a backlog item those and registries; a guideline and a pattern cite guidelines, their Decisions being in `governed_by`; an assumption and a waiver cite Changes; a member cites grants; every other kind that held `related_records` cites Decisions.
+- **A backlog item cites at least one record.** A kind's `required_any_of` lists groups of fields of which a record holds at least one, beside `required_one_of`'s exactly one (`FIELDS_ALLOWED`). `engine-record new backlog --cites <UUID>` takes the place of `--related-record`: it writes each record in the `cites_` field of its kind, its kind and title copied, and refuses a record of a kind the backlog item does not cite.
+- **The naming form is a data-shape pattern and lint checks it.** `pattern:relationship-field-names` states it: a new relationship field names the one kind it points to in `reference_kinds`, and is named as a verb phrase and that kind, plural for `references` and singular for `reference`; the names that predate the form are kept, listed there. `RELATIONSHIP_FIELD_NAME`, blocking, refuses any other name in the kernel's, an engine's or a standard module's declaration, and reports rather than drops the declaration, so every tool still reads it.
+- **`STANDARD_DECISION_FIELD` is retired.** A guideline and a pattern declare no `cites_decisions`, so a Decision named in their header outside `governed_by` is refused as an undeclared field (`FIELDS_ALLOWED`); this replaces the part of `decision:2026-12-09-each-relationship-is-a-typed-header-field` § Decision that refused a Decision in a migrated standard's `related_records`.
+- **The kernel migrates every repository.** Two steps, run by `engine-migrate` when a repository moves its kernel pin: `record-kinds-with-typed-relationships` drops `related_records` from each kind a declaration declares it on, and `records-with-typed-relationships` moves each entry of a record's `related_records`, in order, into the `cites_` field of its kind, merged with one already written and without an exact duplicate, and drops a template's guidance line for it. Each kind that declared the field when the steps were written (the kernel's sixteen, and three declared outside it) is raised one schema version, in its declaration, its template and every record of it. The rules are `artifact-types/registry.md` § The Record Header, rule 11, and § Backlog Item; `guideline:record-kind-standard` § What Every Kind Meets, 7; `pattern:relationship-field-names`.
+
+## Rationale
+
+The perspective that decided this is that a citation is a relationship like any other, so the rule already ruled for every relationship applies to it: its name says what the field holds. A field named for the cited kind tells a reader, lint and the context tool which kind each entry is before it is opened, lets lint refuse an entry of another kind, and lets `trace --follow cites_decisions` follow citations of Decisions alone. "Cites" is the verb the templates already used to describe `related_records` ("records cited without changing them"), so the new names say what the old field meant, one kind at a time.
+
+Declaring for each kind only the `cites_` fields its records cite today keeps every declaration and template short: a field per citable kind on every kind would have added well over a hundred fields that no record uses, each stated in a template a writer must read. A field a kind's records come to need is one line in its declaration, added with the first record, as `decision:2026-12-09-each-relationship-is-a-typed-header-field` § Consequences already expects of a new relationship. Until it is added, a record moved into a field its kind does not declare is refused by `FIELDS_ALLOWED`, so the migration loses nothing silently.
+
+A backlog item records a gap in relation to what it concerns, which is why it was required to cite a record. Spread over several fields, that rule needs a group of which at least one is held; `required_one_of` means exactly one, which a backlog item citing a Decision and a guideline would break, so a second group key states the other rule rather than changing the meaning of the first (`decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations`).
+
+The naming form becomes a check because a form a reviewer must remember is applied unevenly, and declarations are written in every engine and standard module. It reports a finding instead of refusing the declaration because a refused declaration stops every tool reading the records of its kinds, which is out of proportion to a name. The names that predate the form are listed in the pattern rather than renamed, since renaming them would move fields in every repository for no gain in what they say.
+
+A migration step is a pure function of one file's text, so it cannot see which kinds a repository's records cite, nor which kind declared a field. The steps therefore drop the field from a declaration and leave the `cites_` fields to its declarer, and they hold a frozen copy of the kinds that declared it. A kind they do not know keeps its version, because raising it would leave every record of it that did not hold the field behind a version no step could raise. The kernel's own sealed Decisions are migrated in place under `decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`, since no release has been made.
+
+**When to revisit:** when a kind needs to cite records of a kind its declarer cannot list in advance; when a kind's name has an irregular plural, which the naming form's regular rule would misname; or when a declaration's `field_extensions` is read, so a repository could declare a `cites_` field on a kernel kind for its own records.
+
+## Options Considered
+
+No alternative was weighed: this Decision records a directive.
+
+## Consequences
+
+- Kernel tools: `engine-lint` gains `RELATIONSHIP_FIELD_NAME` and the `required_any_of` rule of `FIELDS_ALLOWED`, and loses `STANDARD_DECISION_FIELD`; `engine-record new backlog` takes `--cites` in place of `--related-record`; `engine-migrate` gains the two steps. An engine, the standards repository and a workspace receive them when they move their kernel pin, and `engine-migrate` moves their records in the same pull request.
+- Every Decision, backlog item, guideline, pattern and guardrail of the kernel is raised one schema version, and its citations are in `cites_` fields.
+- A repository whose own kinds declared `related_records` declares the `cites_` fields its records need after migrating, where `FIELDS_ALLOWED` names them.
+- A Change cites Decisions in `cites_decisions`; the name of the Change's field for the standards it applies is a separate question, unchanged here.
+
+## Authors and Contributors
+
+- **Authors:** `d34b098e-07cd-4331-9010-6bf509f0f0dc`

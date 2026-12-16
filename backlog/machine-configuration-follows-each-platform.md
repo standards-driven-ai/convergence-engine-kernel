@@ -2,7 +2,7 @@
 backlog_item_uuid: 85cce464-8db3-4c9c-a5b6-147997b1f498
 backlog_item_slug: machine-configuration-follows-each-platform
 title: "The machine's configuration lives in each platform's settings folder"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "Reviewing where the kernel reads a machine's own configuration"
 trigger: "The first user on Linux with XDG_CONFIG_HOME set, or the first user on Windows"
 concerns: [repository-structure]
-related_records:
+cites_guidelines:
   - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification"}
 ---
 

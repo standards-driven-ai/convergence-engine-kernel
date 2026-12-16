@@ -2,7 +2,7 @@
 guideline_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de
 guideline_slug: finding-context
 title: "Finding Context"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
@@ -69,5 +69,5 @@ Without the tool, gather the same by hand; this list is what the tool's answers 
 2. **Trust a complete answer, and say what a partial one covered.** Each answer ends with its coverage. A record answer is complete over what the files state; a topic set never is. Never report that nothing else exists from a topic set.
 3. **Pass a complete answer on whole.** When the tool answers a record question for another agent's work, hand that agent the answer with its tiers; never ask a gathering agent to choose from it.
 4. **A gap gets a fix.** When a session needed something the tool did not give, it adds the recipe step, field or `governed_by` entry in the same change, or records a backlog item. `misses --since <time> --base <commit>` lists the files a change touched that no call gave.
-5. **Write relations where the tool can read them.** A relation stated only in prose is invisible to `governs` and `trace`: put it in the typed field named for that relationship, declaring one on the record's kind when none fits yet (`artifact-types/registry.md` § The Record Header, rule 11). The kernel's own relationship fields are declared in `record-kinds.yaml`, such as `supersedes`, `revises` and `governed_by`, and each kind's template states those it declares; `related_paths` or `mechanism` holds a path. When the relation holds for every record of a kind, it goes in that kind's `governed_by` instead, never in both. Lint warns on a sentence in a record that states such a relation with no field naming the record (`RELATION_IN_PROSE`); a flag that names no relation is reworded or left, since the check advises.
+5. **Write relations where the tool can read them.** A relation stated only in prose is invisible to `governs` and `trace`: put it in the typed field named for that relationship, declaring one on the record's kind when none fits yet (`artifact-types/registry.md` § The Record Header, rule 11). The kernel's own relationship fields are declared in `record-kinds.yaml`, such as `supersedes`, `revises`, `governed_by` and, for a record cited without being changed, `cites_{plural of its kind}` (`cites_decisions`), and each kind's template states those it declares; `related_paths` or `mechanism` holds a path. When the relation holds for every record of a kind, it goes in that kind's `governed_by` instead, never in both. Lint warns on a sentence in a record that states such a relation with no field naming the record (`RELATION_IN_PROSE`); a flag that names no relation is reworded or left, since the check advises.
 6. **Cite a record by its current name.** After a rename, every record citing a former name is updated in the same change (`REF_FORMER_NAME`, blocking); the tool still answers a question asked by a former name, from git's renames.

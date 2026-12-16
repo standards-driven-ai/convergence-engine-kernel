@@ -22,7 +22,7 @@ from convergence_engine_kernel.review import config as review_config
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 from tests.conftest import check_ids, fixed_uuid
 
-DECISION_REFERENCE = RecordReference("related_records", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
+DECISION_REFERENCE = RecordReference("cites_decisions", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
 GOVERNING_REFERENCE = RecordReference("governed_by", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
 
 
@@ -42,7 +42,7 @@ class TestStandardsBacked:
             ((DECISION_REFERENCE,), "# G\n"),
             ((), "# G\n\nWhy: `decision:2026-12-06-a-ruling`.\n"),
         ],
-        ids=["governed_by", "related_records, before the migration", "cited in the text"],
+        ids=["governed_by", "another header field, such as a checklist's cites_decisions", "cited in the text"],
     )
     def test_a_guideline_naming_a_decision_passes(self, references: tuple[RecordReference, ...], text: str) -> None:
         assert check_standards_backed([summary("guidelines/g.md", "guideline", references)], {"guidelines/g.md": text}, []) == []
@@ -83,7 +83,7 @@ def standard(kind_name: str, standing: str, references: tuple[RecordReference, .
 
 
 def naming(record_uuid: str) -> RecordReference:
-    return RecordReference("related_records", "decision", record_uuid, "A ruling")
+    return RecordReference("cites_decisions", "decision", record_uuid, "A ruling")
 
 
 DECISIONS = [decision("2026-12-09-ratified", RATIFIED_UUID, True), decision("2026-12-09-unratified", UNRATIFIED_UUID, False)]
@@ -146,7 +146,7 @@ A_GUIDELINE = f'{{record_kind: guideline, record_uuid: {fixed_uuid(2, 4)}, recor
 A_BACKLOG_ITEM = f'{{record_kind: backlog_item, record_uuid: {fixed_uuid(3, 4)}, record_title: "An item"}}'
 
 
-def standard_findings(kind_name: str, header: str, schema_version: int = 2) -> list[str]:
+def standard_findings(kind_name: str, header: str, schema_version: int = 3) -> list[str]:
     """The findings on a guideline or a pattern whose header ends in `header`."""
     identity = f'{kind_name}_uuid: {fixed_uuid(9, 4)}\n{kind_name}_slug: s\ntitle: "S"\nrecord_schema_version: {schema_version}\n'
     if kind_name == "pattern":
@@ -163,12 +163,13 @@ def standard_findings(kind_name: str, header: str, schema_version: int = 2) -> l
 
 
 class TestStandardGovernance:
-    """A standard's governed_by names only Decisions, and a migrated standard names its Decisions there, never in
-    related_records (decision:2026-12-09-each-relationship-is-a-typed-header-field)."""
+    """A standard's governed_by names only Decisions, and a standard declares no cites_decisions, so a Decision named in
+    its header is in governed_by (decision:2026-12-09-each-relationship-is-a-typed-header-field;
+    decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind)."""
 
     @pytest.mark.parametrize("kind_name", ["guideline", "pattern"])
-    def test_decisions_in_governed_by_and_other_records_in_related_records_pass(self, kind_name: str) -> None:
-        header = f"governed_by:\n  - {A_DECISION}\nrelated_records:\n  - {A_BACKLOG_ITEM}\n"
+    def test_decisions_in_governed_by_and_guidelines_in_cites_guidelines_pass(self, kind_name: str) -> None:
+        header = f"governed_by:\n  - {A_DECISION}\ncites_guidelines:\n  - {A_GUIDELINE}\n"
         assert standard_findings(kind_name, header) == []
 
     @pytest.mark.parametrize("kind_name", ["guideline", "pattern"])
@@ -177,23 +178,21 @@ class TestStandardGovernance:
         assert standard_findings(kind_name, f"governed_by:\n  - {A_DECISION}\n  - {entry}\n") == ["STANDARD_GOVERNED_BY_KIND"]
 
     @pytest.mark.parametrize("kind_name", ["guideline", "pattern"])
-    def test_a_decision_in_related_records_is_refused_once_migrated(self, kind_name: str) -> None:
-        assert standard_findings(kind_name, f"related_records:\n  - {A_DECISION}\n") == ["STANDARD_DECISION_FIELD"]
+    @pytest.mark.parametrize("field", ["cites_decisions", "related_records"])
+    def test_a_decision_outside_governed_by_is_refused(self, kind_name: str, field: str) -> None:
+        assert standard_findings(kind_name, f"{field}:\n  - {A_DECISION}\n") == ["FIELDS_ALLOWED"]
 
-    def test_a_record_still_to_be_migrated_is_left_to_the_migration(self) -> None:
-        assert standard_findings("guideline", f"related_records:\n  - {A_DECISION}\n", schema_version=1) == ["RECORD_SCHEMA_BEHIND"]
-
-    def test_another_kinds_governed_by_and_related_records_are_not_checked(self) -> None:
+    def test_another_kinds_governed_by_is_not_checked(self) -> None:
         registry_header = (
-            f'registry_uuid: {fixed_uuid(9, 4)}\nregistry_slug: s\ntitle: "S"\nrecord_schema_version: 1\nscope: repository\n'
-            f"governed_by:\n  - {A_GUIDELINE}\nrelated_records:\n  - {A_DECISION}\n"
+            f'registry_uuid: {fixed_uuid(9, 4)}\nregistry_slug: s\ntitle: "S"\nrecord_schema_version: 1\nstanding: draft\n'
+            f"governed_by:\n  - {A_GUIDELINE}\n"
         )
         located = LocatedRecord(kind=KINDS["registry"], expected_slug="s")
         text = f"---\n{registry_header}---\n\n# S\n\nText.\n"
         found = check_ids(
             check_record("registries/s.md", located, text, STANDARD_VOCABULARIES, referenceable_uuid_versions(KINDS)).findings
         )
-        assert not {"STANDARD_GOVERNED_BY_KIND", "STANDARD_DECISION_FIELD"} & set(found)
+        assert found == []
 
 
 REGISTRY = """---

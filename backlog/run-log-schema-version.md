@@ -2,7 +2,7 @@
 backlog_item_uuid: 40ed9b92-cf0c-4b23-b16f-4f2f21dd8495
 backlog_item_slug: run-log-schema-version
 title: "Run logs carry a record schema version, with a template and a migration step"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "The review battery's re-run over the re-run scoping change (guardrail:versioning-semantics)"
 trigger: "The first change to the run log's shape that needs a run log to state its version, or that needs committed run logs migrated"
 concerns: [guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 1713ae1b-36f2-4818-a690-679ececbab22, record_title: "A re-run of the review battery after fixes reviews only what the fixes changed"}
 ---
 

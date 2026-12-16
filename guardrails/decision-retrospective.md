@@ -2,7 +2,7 @@
 guardrail_uuid: 2d4ad43e-ec64-4816-b96d-44740f15c02a
 guardrail_slug: decision-retrospective
 title: "Decision Retrospective"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 ---

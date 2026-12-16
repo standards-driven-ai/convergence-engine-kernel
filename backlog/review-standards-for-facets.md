@@ -2,7 +2,7 @@
 backlog_item_uuid: 3eb332d9-8e05-4f7b-9f22-c7d43cb8f89e
 backlog_item_slug: review-standards-for-facets
 title: "Every pre-existing standard is reviewed for facets"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "Adding facets to the kernel"
 trigger: "The facets framework merges into the kernel"
 concerns: [standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 6410e4fe-75a8-4dd3-8e4a-ffab63839199, record_title: "Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force"}
 ---
 

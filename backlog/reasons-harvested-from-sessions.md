@@ -2,7 +2,7 @@
 backlog_item_uuid: 161e381d-8069-4cde-8f13-f77b88a5262a
 backlog_item_slug: reasons-harvested-from-sessions
 title: "Reasons a member gives looking forward outrank corrections harvested from sessions"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-07
 discovered_by: "General points from the reasons given for writing edits, 2026-11-29"
 trigger: "The next change to guideline:writing-records, or the next harvest of rulings or reasons from session transcripts"
 concerns: [decision-records, sourcing]
-related_records:
+cites_guidelines:
   - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records"}
 ---
 

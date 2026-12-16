@@ -2,14 +2,14 @@
 tension_uuid: $tension_uuid
 tension_slug: $tension_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: $scope
 standing: draft
 principles:
 $principle_lines
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
 # posture_slug: <the posture whose state decides which principle leads; a value of the postures registry that a product's posture record names; leave it out when no posture decides it>
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the exceptions or Decisions that settled it
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the exceptions or Decisions that settled it
 ---
 
 # $title

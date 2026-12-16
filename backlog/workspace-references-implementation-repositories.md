@@ -2,7 +2,7 @@
 backlog_item_uuid: 9cbb84e5-4b36-483d-9a0a-0d1146e7d6ed
 backlog_item_slug: workspace-references-implementation-repositories
 title: "A workspace references the repository that holds its implemented code"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-03
 discovered_by: "Planning, 2026-12-03"
 trigger: "A workspace's project is first implemented by an engine"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 10852014-be03-46ea-a24b-6b36679cad0d, record_title: "A record may reference a record in another workspace"}
 ---
 

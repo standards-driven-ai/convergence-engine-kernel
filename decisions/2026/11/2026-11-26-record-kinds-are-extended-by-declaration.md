@@ -2,12 +2,12 @@
 decision_uuid: 4efde055-a859-4d71-87ca-e6e45f574393
 decision_slug: 2026-11-26-record-kinds-are-extended-by-declaration
 title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-26
 concerns: [decision-records, guardrails, standards-packages]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
   - {record_kind: decision, record_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc, record_title: "A procedure declares its steps, and a run records each one"}
 ---

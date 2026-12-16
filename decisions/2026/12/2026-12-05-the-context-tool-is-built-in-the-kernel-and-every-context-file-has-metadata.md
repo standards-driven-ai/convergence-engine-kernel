@@ -2,12 +2,12 @@
 decision_uuid: 9241613d-8b3e-4a41-92e3-679ec4791f24
 decision_slug: 2026-12-05-the-context-tool-is-built-in-the-kernel-and-every-context-file-has-metadata
 title: "The context tool is built in the kernel now, and every kind of file holding context has a template with metadata"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-05
 concerns: [efficiency, documentation]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, record_title: "Source records: a form, a source field, a template per form, and research management"}
 ---
 

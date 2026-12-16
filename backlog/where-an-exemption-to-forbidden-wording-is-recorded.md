@@ -2,7 +2,7 @@
 backlog_item_uuid: 888bd172-8992-452f-b7d0-5be3f1d9f514
 backlog_item_slug: where-an-exemption-to-forbidden-wording-is-recorded
 title: "Where an exemption to forbidden wording is recorded"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The record-type generalization consideration"
 trigger: "A repository needs one output to use a term its forbidden_terms list rules out"
 concerns: [guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e955fc7d-8a0c-4518-9eb7-0a68a63a5535, record_title: "A ruling becomes a Decision in the repository that owns it, carries the options weighed, and merges with its change"}
 ---
 

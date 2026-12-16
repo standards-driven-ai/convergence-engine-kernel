@@ -2,7 +2,7 @@
 decision_uuid: $decision_uuid
 decision_slug: $decision_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: $decided_on
 concerns: $concerns_yaml
@@ -17,7 +17,11 @@ concerns: $concerns_yaml
 # retires: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   ends it with nothing in its place
 # carries_forward: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   keeps a reviser or extender of a superseded record in force
 # resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this Decision resolves, upheld or dismissed, with why in its Rationale
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   Decisions cited without changing them
+# cites_backlog_items: [{record_kind: backlog_item, record_uuid: <…>, record_title: "<…>"}]   backlog items cited, such as the gap it leaves open
+# cites_guidelines: [{record_kind: guideline, record_uuid: <…>, record_title: "<…>"}]   guidelines cited without changing them
+# cites_patterns: [{record_kind: pattern, record_uuid: <…>, record_title: "<…>"}]   patterns cited without changing them
+# cites_guardrails: [{record_kind: guardrail, record_uuid: <…>, record_title: "<…>"}]   guardrails cited without changing them
 # principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles that ground it (artifact-types/registry.md § Decision)
 # principles_set_aside: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles it sets aside (artifact-types/registry.md § Principle and Tension; TENSION_UNDECLARED)
 # related_paths: [docs/some-file.md]   repository paths

@@ -2,7 +2,7 @@
 backlog_item_uuid: f6a2890f-8126-4cef-b2d3-bcd6183d2739
 backlog_item_slug: files-go-to-the-home-their-kind-fits
 title: "Every file goes to the home whose stated definition fits its kind"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-03
 discovered_by: "A review of a group workspace on 2026-12-03, which found a research report filed as a source"
 trigger: "The next file found in a home whose definition does not fit it"
 concerns: [repository-structure, guardrails, session-conduct]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
 ---
 

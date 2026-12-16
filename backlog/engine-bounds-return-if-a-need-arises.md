@@ -2,7 +2,7 @@
 backlog_item_uuid: a0818489-b55c-40a4-be86-0aaa6850f30c
 backlog_item_slug: engine-bounds-return-if-a-need-arises
 title: "Engine bounds return if a need arises: the typed bounds not yet compared, and prose only if needed"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "Dropping the prose bounds field from the engine identity manifest"
 trigger: "When two engines could own the same record kind or take the same action kind, or routing needs a statement of an engine's bounds that typed facts cannot give"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, record_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
 ---
 

@@ -2,7 +2,7 @@
 decision_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e
 decision_slug: 2026-12-06-an-engine-frames-its-messages-and-checks-them-before-sending
 title: "An engine frames its messages to the steward to a standard, and checks them before sending"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-06
 concerns: [session-conduct, efficiency]

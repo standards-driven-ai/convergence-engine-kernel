@@ -2,7 +2,7 @@
 backlog_item_uuid: bc4b2234-bff5-45cf-8537-1f7d94d529a0
 backlog_item_slug: model-and-harness-support
 title: "Engines that state the models they were tested with, and models accepted by sample cases"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "Planning, 2026-11-25"
 trigger: "The first live run of a non-Claude model on OpenCode, or the open-source release"
 concerns: [guardrails, repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 

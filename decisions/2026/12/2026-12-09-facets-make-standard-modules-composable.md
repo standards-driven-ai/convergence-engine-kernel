@@ -2,12 +2,12 @@
 decision_uuid: 6410e4fe-75a8-4dd3-8e4a-ffab63839199
 decision_slug: 2026-12-09-facets-make-standard-modules-composable
 title: "Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-09
 concerns: [standards-packages, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T13:13:18Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
   - {record_kind: decision, record_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d, record_title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"}
 ---

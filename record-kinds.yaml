@@ -6,7 +6,10 @@
 # paths, mark, flag (`true` when present, left out otherwise), structure (a nested mapping or list; the field names
 # where its shape is defined, `defined_in`, and the check that enforces it, `checked_by`). A vocabulary
 # type names its registry under `vocabulary`; a reference field may limit the kinds it names under `reference_kinds`. Each
-# relationship is a reference field of its own (artifact-types/registry.md § The Record Header, rule 11). An event (shape `event`) is time-ordered and never cited by name: it has
+# relationship is a reference field of its own (artifact-types/registry.md § The Record Header, rule 11), named by
+# pattern:relationship-field-names (RELATIONSHIP_FIELD_NAME); a record cites another without changing it in
+# `cites_{plural of the cited kind}`, declared for each kind its records cite. A record holds exactly one field of each
+# `required_one_of` group, and at least one of each `required_any_of` group. An event (shape `event`) is time-ordered and never cited by name: it has
 # no slug and no title, its header starts with its UUID, and its home is named by when it happened
 # (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
 # `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
@@ -55,7 +58,7 @@ kinds:
 
   - name: decision
     cited_as: decision
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -78,7 +81,11 @@ kinds:
       extends: {type: references}
       retires: {type: references}
       carries_forward: {type: references}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
+      cites_backlog_items: {type: references, reference_kinds: [backlog_item]}
+      cites_guidelines: {type: references, reference_kinds: [guideline]}
+      cites_patterns: {type: references, reference_kinds: [pattern]}
+      cites_guardrails: {type: references, reference_kinds: [guardrail]}
       related_paths: {type: paths}
       principles: {type: references, reference_kinds: [principle]}
       principles_set_aside: {type: references, reference_kinds: [principle]}
@@ -99,7 +106,7 @@ kinds:
 
   - name: change
     cited_as: change
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: time-ordered
     shape: sealed
     storage: markdown
@@ -122,7 +129,7 @@ kinds:
       guardrail_passed: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_SIGN_OFF}
       relies_on_assumptions: {type: references, reference_kinds: [assumption]}
       resolves_objections: {type: references, reference_kinds: [objection]}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
       related_paths: {type: paths}
     sections: ["Change", "Rationale", "Governing Standards", "Consequences"]
     signed_by: ratify-change
@@ -134,7 +141,7 @@ kinds:
 
   - name: assumption
     cited_as: assumption
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -155,7 +162,7 @@ kinds:
       answer_owned_by_member_uuid: {type: uuid}
       permitted_by: {type: references}
       ratified: {type: mark}
-      related_records: {type: references}
+      cites_changes: {type: references, reference_kinds: [change]}
       related_paths: {type: paths}
     required_one_of:
       - [assumed_by_agent_name, assumed_by_member_uuid]
@@ -168,7 +175,7 @@ kinds:
 
   - name: objection
     cited_as: objection
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -186,7 +193,7 @@ kinds:
       objects_to: {type: reference, reference_kinds: [change, decision], required: true}
       urgent: {type: flag}
       ratified: {type: mark}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     sections: ["Objection", "Requested Outcome"]
     signed_by: raise-objection
     governed_by:
@@ -196,7 +203,7 @@ kinds:
 
   - name: waiver
     cited_as: waiver
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -217,7 +224,7 @@ kinds:
       content_sha256: {type: text, required: true}
       expires_on: {type: date}
       ratified: {type: mark}
-      related_records: {type: references}
+      cites_changes: {type: references, reference_kinds: [change]}
     sections: ["Finding", "Reason"]
     signed_by: waive-check
     governed_by:
@@ -227,7 +234,7 @@ kinds:
 
   - name: backlog_item
     cited_as: backlog
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -247,10 +254,17 @@ kinds:
       discovered_by_record: {type: reference}
       trigger: {type: text, required: true}
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
-      related_records: {type: references, required: true}
+      cites_decisions: {type: references, reference_kinds: [decision]}
+      cites_backlog_items: {type: references, reference_kinds: [backlog_item]}
+      cites_guidelines: {type: references, reference_kinds: [guideline]}
+      cites_patterns: {type: references, reference_kinds: [pattern]}
+      cites_guardrails: {type: references, reference_kinds: [guardrail]}
+      cites_registries: {type: references, reference_kinds: [registry]}
       related_paths: {type: paths}
     required_one_of:
       - [discovered_by, discovered_by_record]
+    required_any_of:
+      - [cites_decisions, cites_backlog_items, cites_guidelines, cites_patterns, cites_guardrails, cites_registries]
     sections: ["What", "Why It Matters", "Context to Resume"]
     optional_sections: ["Intended Shape"]
     signed_by: null
@@ -261,7 +275,7 @@ kinds:
 
   - name: guardrail
     cited_as: guardrail
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -279,7 +293,7 @@ kinds:
       governed_by: {type: references}
       enforces: {type: references}
       mechanism: {type: paths}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     sections: ["Checklist", "Findings"]
     signed_by: null
     governed_by:
@@ -291,7 +305,7 @@ kinds:
 
   - name: guideline
     cited_as: guideline
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: living
     storage: markdown
@@ -305,7 +319,7 @@ kinds:
       title: {type: text, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
       governed_by: {type: references}
-      related_records: {type: references}
+      cites_guidelines: {type: references, reference_kinds: [guideline]}
       principles: {type: references, reference_kinds: [principle]}
     sections: []
     signed_by: null
@@ -320,7 +334,7 @@ kinds:
   # (decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice). Patterns sit under their type.
   - name: pattern
     cited_as: pattern
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: living
     storage: markdown
@@ -336,7 +350,7 @@ kinds:
       standing: {type: vocabulary, vocabulary: standings, required: true}
       pattern_type: {type: vocabulary, vocabulary: pattern-types, required: true}
       governed_by: {type: references}
-      related_records: {type: references}
+      cites_guidelines: {type: references, reference_kinds: [guideline]}
       related_paths: {type: paths}
       principles: {type: references, reference_kinds: [principle]}
     sections: ["Applies To", "Shape", "Example"]
@@ -354,7 +368,7 @@ kinds:
   - name: checklist
     cited_as: checklist
     purpose: "Closed questions asked together of one subject other than a change in review, at one named point, with the fixed outcome when one is answered no"
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -369,7 +383,7 @@ kinds:
       scope: {type: scope, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
       enforces: {type: references}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
       principles: {type: references, reference_kinds: [principle]}
     sections: ["Applies To", "Items", "When an Item Fails"]
     signed_by: null
@@ -383,7 +397,7 @@ kinds:
   # alone rests on them (decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them).
   - name: principle
     cited_as: principle
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -397,7 +411,7 @@ kinds:
       title: {type: text, required: true}
       scope: {type: scope, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     sections: ["Statement", "Reason"]
     signed_by: null
 
@@ -409,7 +423,7 @@ kinds:
 
   - name: tension
     cited_as: tension
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -425,7 +439,7 @@ kinds:
       standing: {type: vocabulary, vocabulary: standings, required: true}
       principles: {type: references, reference_kinds: [principle], required: true}
       posture_slug: {type: slug}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     sections: ["Tension", "Which Leads"]
     signed_by: null
     governed_by:
@@ -438,7 +452,7 @@ kinds:
   # name, so renaming it changes only this declaration and its template's file name.
   - name: consideration
     cited_as: consideration
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -455,7 +469,7 @@ kinds:
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
       earlier_pass: {type: reference, reference_kinds: [consideration]}
       prior_work: {type: references}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     sections: ["Question"]
     signed_by: null
 
@@ -466,7 +480,7 @@ kinds:
   # recheck is computed from `recheck_on` when it is read, never stored, so no lint result depends on today's date.
   - name: fact
     cited_as: fact
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -485,7 +499,7 @@ kinds:
       recheck_on: {type: date}
       recheck_when: {type: text}
       supersedes: {type: references}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     required_one_of:
       - [recheck_on, recheck_when]
     sections: ["Fact", "Basis"]
@@ -497,7 +511,7 @@ kinds:
 
   - name: member
     cited_as: member
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: living
     storage: markdown
@@ -512,7 +526,7 @@ kinds:
       member_status: {type: vocabulary, vocabulary: member-statuses, required: true}
       left_on: {type: date}
       signing_keys: {type: structure, defined_in: "artifact-types/registry.md § Member", checked_by: MEMBER_KEYS}
-      related_records: {type: references}
+      cites_grants: {type: references, reference_kinds: [grant]}
     sections: ["Member"]
     signed_by: null
     governed_by:
@@ -521,7 +535,7 @@ kinds:
 
   - name: grant
     cited_as: grant
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -543,7 +557,7 @@ kinds:
       ratified: {type: mark}
       supersedes: {type: references}
       retires: {type: references}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     sections: ["Grant", "Basis"]
     signed_by: grant-capability
     governed_by:

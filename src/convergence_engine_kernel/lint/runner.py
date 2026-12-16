@@ -11,7 +11,13 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.change_trailers.history_paths import paths_named_in_history
-from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, check_declaration, declared_template_problems, structure_fields
+from convergence_engine_kernel.declarations import (
+    WORKSPACE_REPOSITORIES,
+    check_declaration,
+    declared_template_problems,
+    relationship_field_name_problems,
+    structure_fields,
+)
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KEYS, STATEMENT_KEYS, WITHIN_KEYS
@@ -655,8 +661,9 @@ def _structure_reference_problems(files: RepositoryFiles, raw: Any, known_check_
 
 
 def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_check_ids: frozenset[str]) -> list[Finding]:
-    """A repository's own `record-kinds.yaml` keeps the header rules and collides with no kernel or standard module field, and
-    each structure field names where its shape is defined and the check that enforces it.
+    """A repository's own `record-kinds.yaml` keeps the header rules and collides with no kernel or standard module field,
+    each structure field names where its shape is defined and the check that enforces it, and each reference field is
+    named by the naming form of a relationship field (RELATIONSHIP_FIELD_NAME).
 
     The kernel's own file is the declaration it reads; any other repository's is checked against the kernel's kinds and
     every other declaration in force here (the selected standard modules', and the root's own for a project)."""
@@ -681,6 +688,7 @@ def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_che
             Finding("KIND_TEMPLATE", DECLARATION_FILE, message)
             for message in declared_template_problems(raw, lambda path: files.text(path) if files.exists(path) else None)
         ]
+        findings += [Finding("RELATIONSHIP_FIELD_NAME", DECLARATION_FILE, message) for message in relationship_field_name_problems(raw)]
     return findings
 
 

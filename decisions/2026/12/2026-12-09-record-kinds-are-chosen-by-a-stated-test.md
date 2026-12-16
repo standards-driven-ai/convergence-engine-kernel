@@ -2,14 +2,14 @@
 decision_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97
 decision_slug: 2026-12-09-record-kinds-are-chosen-by-a-stated-test
 title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-09
 concerns: [documentation, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:48:27Z"}
 revises:
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose", section: Decision}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc, record_title: "A procedure declares its steps, and a run records each one"}
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---

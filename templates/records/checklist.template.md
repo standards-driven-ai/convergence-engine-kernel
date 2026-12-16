@@ -2,12 +2,12 @@
 checklist_uuid: $checklist_uuid
 checklist_slug: $checklist_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: $scope
 standing: draft
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
 # enforces: [{record_kind: pattern, record_uuid: <…>, record_title: "<…>"}]   the standards (patterns, guidelines, registries) its items check the subject against
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the Decisions that back it and explain why (at least one, here or cited in the text: STANDARD_BACKED)
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   the Decisions that back it and explain why (at least one, here or cited in the text: STANDARD_BACKED)
 # principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles it realizes
 ---
 

@@ -2,12 +2,12 @@
 decision_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608
 decision_slug: 2026-12-02-guardrails-are-rule-based-closed-question-or-model-run-and-posture-replaces-stance
 title: "Guardrails are rule-based, closed-question or model-run, never the drafter's own; posture replaces stance"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-02
 concerns: [vocabulary, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f, record_title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"}
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---

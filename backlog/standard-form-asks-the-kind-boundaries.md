@@ -2,7 +2,7 @@
 backlog_item_uuid: 422fb37a-a525-4ea3-9ba7-d8a62878c20e
 backlog_item_slug: standard-form-asks-the-kind-boundaries
 title: "The standard-form guardrail asks the kind boundaries"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "settling the record-kind boundaries"
 trigger: "the kernel/facets branch, which also changes guardrail:standard-form, has merged; or a converted guideline is found holding a checklist, a per-value table or a decision table out of form"
 concerns: [guardrails, documentation]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"}
 ---
 

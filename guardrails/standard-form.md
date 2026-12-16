@@ -2,7 +2,7 @@
 guardrail_uuid: 01500aeb-5573-4196-a7eb-d35ddec1289a
 guardrail_slug: standard-form
 title: "Standard Form"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 ---

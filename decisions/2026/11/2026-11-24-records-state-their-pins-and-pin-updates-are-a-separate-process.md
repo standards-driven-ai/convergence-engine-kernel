@@ -2,7 +2,7 @@
 decision_uuid: cc89ca5f-a407-4149-899d-8c1ee590a097
 decision_slug: 2026-11-24-records-state-their-pins-and-pin-updates-are-a-separate-process
 title: "Records state the pins they used; pin updates are a separate process; the kernel provider tests"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-24
 concerns: [change-control]

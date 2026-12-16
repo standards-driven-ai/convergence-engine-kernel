@@ -2,7 +2,7 @@
 guardrail_uuid: ece09fb1-77da-42ed-b88f-c8bf5d7605e3
 guardrail_slug: intake-completeness
 title: "Intake Completeness"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 enforces:

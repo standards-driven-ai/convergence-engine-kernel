@@ -2,12 +2,12 @@
 decision_uuid: 35b870ed-c707-4535-a884-868858a11cd1
 decision_slug: 2026-12-07-configuration-cascades-by-directory
 title: "Configuration cascades by directory, the deepest file deciding"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-07
 concerns: [change-control, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 6c5a68c0-c7a3-44f6-9652-26ce39427a7d, record_title: "A guardrail may run only where nobody signs each Change"}
   - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}
 ---

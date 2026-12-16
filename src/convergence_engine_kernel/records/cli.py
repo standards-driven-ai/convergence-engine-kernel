@@ -131,10 +131,11 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     backlog.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
     backlog.add_argument("--discovered-by", required=True, help="who or what found it, in one line (never a personal name)")
     backlog.add_argument(
-        "--related-record",
+        "--cites",
         action="append",
         required=True,
-        help="the UUID of a record it relates to; its kind and title are copied (repeat)",
+        metavar="UUID",
+        help="the UUID of a record it cites; written in cites_{the record's kinds}, its kind and title copied (repeat)",
     )
     backlog.add_argument("--date", type=_date, default=None, help="the discovery date (default: today)")
 
@@ -436,7 +437,7 @@ def main(argv: list[str] | None = None) -> int:
                 arguments.category,
                 arguments.concern,
                 arguments.discovered_by,
-                arguments.related_record,
+                arguments.cites,
                 arguments.date or today,
             )
         elif arguments.kind == "guardrail":

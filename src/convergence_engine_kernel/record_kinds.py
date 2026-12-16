@@ -45,7 +45,7 @@ class RecordKind:
     slug_form: str
     slug_date_field: str | None
     fields: tuple[FieldDeclaration, ...]
-    required_one_of: tuple[tuple[str, ...], ...]
+    required_one_of: tuple[tuple[str, ...], ...]  # groups of which a record holds exactly one field
     reference_keys: tuple[str, ...]
     sections: tuple[str, ...]
     optional_sections: tuple[str, ...]
@@ -57,6 +57,7 @@ class RecordKind:
     template: str | None = None  # relative to the declaring repository or standard module; None for a YAML kind without one
     record_schema_version: int = 1  # the kind's current schema version; each record states the one it was written to
     purpose: str | None = None  # one sentence saying what the kind's records hold (guideline:record-kind-standard)
+    required_any_of: tuple[tuple[str, ...], ...] = ()  # groups of which a record holds at least one field
 
     @property
     def uuid_version(self) -> int:
@@ -265,6 +266,7 @@ def parse_kind(raw: dict[str, Any]) -> RecordKind:
         template=raw.get("template"),
         record_schema_version=raw["record_schema_version"],
         purpose=raw.get("purpose"),
+        required_any_of=tuple(tuple(group) for group in raw.get("required_any_of", [])),
     )
 
 

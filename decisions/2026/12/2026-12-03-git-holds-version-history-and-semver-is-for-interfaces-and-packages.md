@@ -2,13 +2,14 @@
 decision_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d
 decision_slug: 2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages
 title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-03
 concerns: [change-control, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d, record_title: "Semantic versioning for the kernel"}
+cites_decisions:
   - {record_kind: decision, record_uuid: d5f39400-7bfb-4a44-839b-d92a7a35fa8d, record_title: "Engines pin the kernel by commit until it is open-sourced, then by semantic version"}
   - {record_kind: decision, record_uuid: f0316a5d-1714-4799-96db-491c2562ff5b, record_title: "The kernel keeps a local version index, and every clone turns on git's changed-path filters"}
 ---

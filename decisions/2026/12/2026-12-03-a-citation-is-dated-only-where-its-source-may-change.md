@@ -2,12 +2,12 @@
 decision_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800
 decision_slug: 2026-12-03-a-citation-is-dated-only-where-its-source-may-change
 title: "A citation carries a date only when its source is outside the repository and may change"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-03
 concerns: [sourcing]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_guardrails:
   - {record_kind: guardrail, record_uuid: bdf356c7-87ce-4866-a136-874bd7d0c22b, record_title: "Reference Semantics"}
 related_paths: [artifact-types/registry.md, src/convergence_engine_kernel/lint/text_checks.py]
 ---

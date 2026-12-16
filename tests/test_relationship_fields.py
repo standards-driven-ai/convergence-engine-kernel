@@ -1,0 +1,173 @@
+"""How a relationship field is named, and how a record cites another without changing it
+(pattern:relationship-field-names; decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind)."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from convergence_engine_kernel.declarations import check_declaration, relationship_field_name_problems
+from convergence_engine_kernel.lint.findings import CHECK_IDS
+from convergence_engine_kernel.lint.module_checks import _declaration_findings
+from convergence_engine_kernel.migrations.cli import main as migrate_main
+from convergence_engine_kernel.record_kinds import kernel_declared_kinds
+from convergence_engine_kernel.relationship_fields import (
+    KEPT_RELATIONSHIP_FIELD_NAMES,
+    cites_field,
+    kind_plural,
+    relationship_field_name_problem,
+)
+from tests.test_declarations import with_field
+from tests.test_engine_kinds import declare, findings, govern, posture_kind, write_posture
+from tests.test_lint import BACKLOG_HEADER, check_backlog
+
+CITES_DECISIONS = {"type": "references", "reference_kinds": ["decision"]}
+
+
+class TestKindPlural:
+    @pytest.mark.parametrize(
+        ("kind_name", "plural"),
+        [
+            ("decision", "decisions"),
+            ("backlog_item", "backlog_items"),
+            ("registry", "registries"),
+            ("day", "days"),
+            ("box", "boxes"),
+            ("branch", "branches"),
+            ("wish", "wishes"),
+            ("status", "statuses"),
+            ("brief", "briefs"),
+        ],
+    )
+    def test_the_last_word_takes_the_regular_plural(self, kind_name: str, plural: str) -> None:
+        assert kind_plural(kind_name) == plural
+
+    def test_a_record_cites_a_kind_in_the_field_named_for_its_plural(self) -> None:
+        assert cites_field("registry") == "cites_registries"
+        assert cites_field("backlog_item") == "cites_backlog_items"
+
+
+class TestFieldName:
+    @pytest.mark.parametrize(
+        ("name", "field_type", "kinds"),
+        [
+            ("cites_decisions", "references", ("decision",)),
+            ("serves_screens", "references", ("screen",)),
+            ("realized_use_cases", "references", ("use_case",)),
+            ("reads_item_schemas", "references", ("item_schema",)),
+            ("answers_question", "reference", ("question",)),
+            ("cites_registries", "references", ("registry",)),
+        ],
+    )
+    def test_a_verb_phrase_and_the_kind_it_points_to_passes(self, name: str, field_type: str, kinds: tuple[str, ...]) -> None:
+        assert relationship_field_name_problem(name, field_type, kinds) is None
+
+    @pytest.mark.parametrize("name", sorted(KEPT_RELATIONSHIP_FIELD_NAMES))
+    def test_a_name_that_predates_the_form_is_kept(self, name: str) -> None:
+        assert relationship_field_name_problem(name, "references", ()) is None
+
+    @pytest.mark.parametrize(
+        ("name", "field_type", "kinds", "says"),
+        [
+            ("related_records", "references", (), "names the one kind"),
+            ("links", "references", ("decision",), "verb phrase and `decisions`"),
+            ("decisions", "references", ("decision",), "verb phrase and `decisions`"),
+            ("cites_decision", "references", ("decision",), "verb phrase and `decisions`"),
+            ("cites_records", "references", ("decision",), "verb phrase and `decisions`"),
+            ("cites_decisions", "reference", ("decision",), "verb phrase and `decision`"),
+            ("cites_registrys", "references", ("registry",), "`registries`"),
+            ("cites_decisions_or_changes", "references", ("decision", "change"), "names the one kind"),
+            ("Cites_Decisions", "references", ("decision",), "verb phrase"),
+        ],
+    )
+    def test_any_other_reference_field_name_is_refused(self, name: str, field_type: str, kinds: tuple[str, ...], says: str) -> None:
+        problem = relationship_field_name_problem(name, field_type, kinds)
+        assert problem is not None and says in problem and "pattern:relationship-field-names" in problem
+
+    @pytest.mark.parametrize("field_type", ["paths", "text", "uuid", "structure"])
+    def test_a_field_that_is_no_reference_is_not_checked(self, field_type: str) -> None:
+        assert relationship_field_name_problem("related_records", field_type, ()) is None
+
+
+class TestDeclarations:
+    def test_each_misnamed_field_is_named_with_its_kind(self) -> None:
+        raw = {"kinds": [with_field("related_records", {"type": "references"}), with_field("cites_decisions", CITES_DECISIONS)]}
+        found = relationship_field_name_problems(raw)
+        assert len(found) == 1 and found[0].startswith("kind ruling, field related_records:")
+
+    def test_the_kernels_kinds_follow_the_form(self) -> None:
+        assert relationship_field_name_problems({"kinds": kernel_declared_kinds()}) == []
+
+    def test_every_kept_name_is_one_the_kernel_declares(self) -> None:
+        declared = {name for kind in kernel_declared_kinds() for name in kind["fields"]}
+        assert declared >= KEPT_RELATIONSHIP_FIELD_NAMES
+
+    def test_no_kernel_kind_declares_related_records(self) -> None:
+        assert all("related_records" not in kind["fields"] for kind in kernel_declared_kinds())
+
+    def test_the_check_is_registered(self) -> None:
+        assert "RELATIONSHIP_FIELD_NAME" in CHECK_IDS and "STANDARD_DECISION_FIELD" not in CHECK_IDS
+
+    def test_a_misnamed_field_does_not_stop_the_declaration_being_read(self) -> None:
+        assert check_declaration({"kinds": [with_field("related_records", {"type": "references"})]}) == []
+
+    def test_a_required_any_of_group_names_declared_fields(self) -> None:
+        kind = with_field("cites_decisions", CITES_DECISIONS)
+        assert check_declaration({"kinds": [{**kind, "required_any_of": [["cites_decisions", "ruled_on"]]}]}) == []
+        groups_tried: tuple[object, ...] = ([["cites_decisions", "cites_changes"]], [], "cites_decisions", [[]])
+        for groups in groups_tried:
+            found = check_declaration({"kinds": [{**kind, "required_any_of": groups}]})
+            assert [problem.message for problem in found] == (
+                [] if groups == [] else ["kind ruling: required_any_of lists groups of declared field names"]
+            )
+
+
+class TestInARepository:
+    def test_an_engine_declaration_with_a_generic_field_is_reported_and_migrated(self, engine_repository: Path) -> None:
+        declare(engine_repository, posture_kind(fields={**posture_kind()["fields"], "related_records": {"type": "references"}}))
+        govern(engine_repository, "postures")
+        write_posture(engine_repository)
+        found = sorted((finding.check_id, finding.path) for finding in findings(engine_repository))
+        assert found == [
+            ("RELATIONSHIP_FIELD_NAME", "record-kinds.yaml"),
+            ("SHAPE_CURRENT", "record-kinds.yaml"),
+            ("SHAPE_CURRENT", "templates/posture.template.md"),
+        ]
+        assert migrate_main([str(engine_repository)]) == 0
+        assert findings(engine_repository) == []
+        assert "related_records" not in (engine_repository / "record-kinds.yaml").read_text()
+
+    def test_an_engine_declaration_with_a_typed_field_passes(self, engine_repository: Path) -> None:
+        declare(engine_repository, posture_kind(fields={**posture_kind()["fields"], "cites_decisions": CITES_DECISIONS}))
+        govern(engine_repository, "postures")
+        write_posture(engine_repository)
+        assert findings(engine_repository) == []
+
+    @pytest.mark.parametrize(
+        ("field", "spec", "expected"), [("related_records", {"type": "references"}, 1), ("cites_decisions", CITES_DECISIONS, 0)]
+    )
+    def test_a_standard_modules_declaration_is_checked(self, field: str, spec: dict[str, Any], expected: int) -> None:
+        kind = with_field(field, spec)
+        files = {
+            "m/record-kinds.yaml": yaml.safe_dump({"kinds": [kind]}, sort_keys=False),
+            "m/templates/ruling.template.md": (
+                "---\nruling_uuid: $u\nruling_slug: $s\ntitle: $t\nrecord_schema_version: 1\nruled_on: $d\n"
+                f"# concerns: [<…>]\n# {field}: [<…>]\n---\n\n# $title\n\n## Ruling\n\n{{…}}\n"
+            ),
+        }
+        found = _declaration_findings("m", "m/record-kinds.yaml", files.__getitem__, files.__contains__, kernel_declared_kinds())
+        assert [finding.check_id for finding in found] == ["RELATIONSHIP_FIELD_NAME"] * expected
+
+
+class TestBacklogCites:
+    def test_a_backlog_item_citing_one_kind_passes(self) -> None:
+        assert check_backlog(BACKLOG_HEADER) == []
+
+    def test_a_backlog_item_citing_nothing_is_refused(self) -> None:
+        bare = "".join(line + "\n" for line in BACKLOG_HEADER.splitlines() if not line.startswith("cites_"))
+        assert check_backlog(bare) == ["FIELDS_ALLOWED"]
+
+    def test_a_backlog_item_may_cite_several_kinds(self) -> None:
+        guideline = "cites_guidelines: [{record_kind: guideline, record_uuid: 00000000-0000-4000-8000-000000000005, record_title: G}]\n"
+        assert check_backlog(BACKLOG_HEADER + guideline) == []

@@ -2,7 +2,7 @@
 backlog_item_uuid: e694ef2f-897d-47ae-b10f-692edd1fc2fd
 backlog_item_slug: assumptions-test-project
 title: "A test project that allows Assumptions, run before launch"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-27
 discovered_by: "Planning, 2026-11-27"
 trigger: "The Assumption kind is built; before launch"
 concerns: [decision-records, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
 ---
 

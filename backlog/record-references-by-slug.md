@@ -2,7 +2,7 @@
 backlog_item_uuid: 6a52ec55-af6e-4420-9906-cbce0d08665f
 backlog_item_slug: record-references-by-slug
 title: "Whether a record is referenced by UUID and slug as well as title, for every kind at once"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The third standards-organization consideration, on referencing principles"
 trigger: "on-request"
 concerns: [vocabulary]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
 ---
 

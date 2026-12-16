@@ -2,7 +2,7 @@
 backlog_item_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0
 backlog_item_slug: source-records
 title: "Source records: a form, a source field, a template per form, and research management"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-04
 discovered_by: "Planning, 2026-12-04"
 trigger: "Urgent: the foundation pull requests merge; build in parallel with the software engines' buildouts, aiming for before launch"
 concerns: [sourcing, privacy]
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 4eabb7f9-2091-41db-b47e-a6e84e061b04, record_title: "Citing a record in another repository, and checking that it resolves"}
 ---
 
@@ -23,7 +23,7 @@ related_records:
 1. **`source_form`**: one value saying what a source is, as stored, from a starter list of eight (`conversation-record`, `working-document`, `outbound-text`, `surface-capture`, `research-report`, `statement`, `compilation`, `received-document`), each with what it is and is not, tie-breaks, and invented examples. A source that fits no form signals a form to consider adding, not a gap to leave.
 2. **A template per form**, with the variation each form allows, so a source's information is not missing needlessly and agents work with sources reliably.
 3. **A required `source` field on every source record**: where the information came from. A URL, or a section of a page, with the time it was read; a physical item; a member's statement with its time; and so on.
-4. **Subjects by links**: what a source is about, as references to existing records (`related_records`, in the kernel's form), plus optional topics from a list each workspace owns. No shared topic list.
+4. **Subjects by links**: what a source is about, as references to existing records (typed relationship fields, in the kernel's form), plus optional topics from a list each workspace owns. No shared topic list.
 5. **Pulled by the context tool**: `engine-context-retrieval` finds sources by form, subject and link.
 6. **Fading, with a standing**: sources drop out of usual context requests unless relevant, and each carries a status or framing that says how far it may be relied on, so a discarded thought never resurfaces as guidance.
 7. **Research management**: the process by which research is recorded, reused, updated over time and overturned.

@@ -2,7 +2,7 @@
 grant_uuid: $grant_uuid
 grant_slug: $grant_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 member_uuid: $member_uuid
 ${role_line}basis: $basis
 starts_on: $starts_on
@@ -16,7 +16,7 @@ $statements_yaml
 # expires_on: YYYY-MM-DD   the last day it holds; optional unless the domain requires expiry
 # supersedes: [{record_kind: grant, record_uuid: <…>, record_title: "<…>"}]   replaces an earlier grant from this one's start
 # retires: [{record_kind: grant, record_uuid: <…>, record_title: "<…>"}]   ends an earlier grant with nothing in its place (statements: [])
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   Decisions cited without changing them
 # Sign it with `task record -- ratify grants/$grant_slug.md …`: the tool checks the signer's own grant and writes the mark.
 ---
 

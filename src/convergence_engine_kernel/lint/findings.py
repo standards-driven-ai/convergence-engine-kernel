@@ -9,6 +9,7 @@ CHECK_IDS = (
     "VOCABULARY_EXTENSION",
     "DATE_FIELD_SUFFIX",
     "FIELD_COLLISION",
+    "RELATIONSHIP_FIELD_NAME",
     # A standard module's manifest, in the repository that holds the standard module
     "MODULE_MANIFEST",
     "BUNDLE_MANIFEST",
@@ -44,7 +45,6 @@ CHECK_IDS = (
     "SECTIONS",
     "DECISION_FORM",
     "STANDARD_GOVERNED_BY_KIND",
-    "STANDARD_DECISION_FIELD",
     # Records together
     "UUID_UNIQUE",
     "SLUG_UNIQUE",

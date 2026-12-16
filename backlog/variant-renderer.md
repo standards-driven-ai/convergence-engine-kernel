@@ -2,7 +2,7 @@
 backlog_item_uuid: 41445465-279e-4ca7-9c49-688cf6ed20c1
 backlog_item_slug: variant-renderer
 title: "The variant renderer and its checks"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The versioning consideration's implementation plan"
 trigger: "The first real A/B test"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
 ---
 

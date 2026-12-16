@@ -32,7 +32,7 @@ discovered_on: 2026-11-25
 discovered_by: a benchmark
 trigger: on-request
 concerns: [privacy]
-related_records: []
+cites_decisions: []
 ---
 
 # Item {number}

@@ -2,12 +2,12 @@
 decision_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91
 decision_slug: 2026-12-08-an-assumption-records-a-gap-filled-without-its-owner
 title: "An Assumption records a gap filled without its owner, and its standing is computed"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-08
 concerns: [decision-records, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:08:00Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
   - {record_kind: decision, record_uuid: 63848919-76e6-4434-a8d0-80ab2f5d920d, record_title: "Spend is chosen by the group, fast mode passes only reversible contained assumptions, and a stalled step pauses"}
 ---

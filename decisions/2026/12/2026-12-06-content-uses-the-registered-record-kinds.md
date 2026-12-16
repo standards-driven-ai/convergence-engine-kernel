@@ -2,7 +2,7 @@
 decision_uuid: b57eace6-1658-4e20-b0eb-e26d6fd141ac
 decision_slug: 2026-12-06-content-uses-the-registered-record-kinds
 title: "Content uses the registered record kinds and their templates"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-06
 concerns: [repository-structure, documentation]

@@ -2,7 +2,7 @@
 decision_uuid: f656856d-3a9a-4f56-bbbb-b83543aaa627
 decision_slug: 2026-11-23-only-decisions-must-be-ratified-and-standards-decisions-always-need-a-sign-off
 title: "Only Decisions must be ratified; a Decision that alters the standards layer always needs a sign-off, which may be delegated"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-23
 concerns: [decision-records, change-control]

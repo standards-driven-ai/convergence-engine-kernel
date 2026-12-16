@@ -2,14 +2,12 @@
 use_case_uuid: {a version-4 UUID from the kernel's tool: engine-record mint-uuid standing}
 use_case_slug: {the goal in words joined by hyphens, equal to the file's name}
 title: "{The Actor's Goal in Their Own Words}"
-record_schema_version: 1
+record_schema_version: 2
 written_on: {YYYY-MM-DD}
 # Template guidance, never kept in a use case: delete every line starting `#` here. Add a field below only when it applies.
 # supplied_by_member_uuid: {your member UUID, when you supply this use case yourself; never a name or contact detail}
 # supersedes:
 #   - {record_kind: use_case, record_uuid: {the earlier version's UUID}, record_title: "{its title}"}
-# related_records:
-#   - {record_kind: {kind}, record_uuid: {UUID}, record_title: "{title}"}
 ---
 
 # {The Actor's Goal in Their Own Words}

@@ -2,7 +2,7 @@
 backlog_item_uuid: 7e271003-4b09-454a-b754-b44f5a66676b
 backlog_item_slug: principle-alignment-check
 title: "The alignment check: principles in tension, settled by the product's posture"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The third standards-organization consideration, on principles in tension"
 trigger: "The first real tension declared with a posture"
 concerns: [standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
 ---
 

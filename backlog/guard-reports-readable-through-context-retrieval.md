@@ -2,7 +2,7 @@
 backlog_item_uuid: fd6fd6e8-37e9-4e98-b0b4-3f56d5c776b4
 backlog_item_slug: guard-reports-readable-through-context-retrieval
 title: "Guardrail reviewers cannot read the pull request description through engine-context-retrieval"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "A kernel session, on a maintainer's direction, 2026-12-09"
 trigger: "The next change to engine-context-retrieval's index or to the checklist reviewers' allowed commands"
 concerns: [guardrails]
-related_records:
+cites_guidelines:
   - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}
 ---
 

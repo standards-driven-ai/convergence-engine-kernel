@@ -2,12 +2,12 @@
 decision_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674
 decision_slug: 2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel
 title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-02
 concerns: [standards-packages, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
   - {record_kind: decision, record_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, record_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}

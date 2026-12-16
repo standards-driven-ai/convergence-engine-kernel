@@ -2,7 +2,7 @@
 backlog_item_uuid: e1c0856a-946a-47f6-97b6-6dd0bdfa9e86
 backlog_item_slug: the-catalog-of-kinds-lists-checklist
 title: "The standards repository's catalog of kinds lists the checklist kind"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "The review battery's re-run over the record-kind boundaries"
 trigger: "The standards repository holds a catalog of kinds"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"}
 ---
 

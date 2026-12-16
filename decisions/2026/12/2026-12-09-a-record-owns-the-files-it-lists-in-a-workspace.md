@@ -2,7 +2,7 @@
 decision_uuid: f08a4df2-06e9-4fff-9bba-d1827c8c71eb
 decision_slug: 2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace
 title: "In a workspace, a record owns the files it lists in owned_files"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-09
 concerns: [repository-structure]

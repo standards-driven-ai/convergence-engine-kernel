@@ -2,12 +2,12 @@
 decision_uuid: 73c3c6fc-d4ef-4c3f-ad5a-9ce41f3395c5
 decision_slug: 2026-11-23-engines-sign-their-evidence-and-the-steward-verifies-it
 title: "Engines produce and sign their evidence; the steward records and verifies it"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-23
 concerns: [guardrails, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c, record_title: "Release identity: a signed official list of engines and standards packages"}
 ---
 

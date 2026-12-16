@@ -2,7 +2,7 @@
 decision_uuid: 4ef64203-d499-4ed8-acea-50ea3419de70
 decision_slug: 2026-11-29-every-repository-is-licensed-apache-2-0-declared-once-in-reuse-toml
 title: "Every repository is licensed Apache-2.0, declared once in REUSE.toml"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-29
 concerns: [repository-structure]

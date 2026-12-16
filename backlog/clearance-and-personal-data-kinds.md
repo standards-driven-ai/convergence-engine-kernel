@@ -2,7 +2,7 @@
 backlog_item_uuid: e6b849f5-7fa7-495e-8dec-2c782d23a537
 backlog_item_slug: clearance-and-personal-data-kinds
 title: "Build the clearance and personal data kinds"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The record-type generalization consideration"
 trigger: "The kernel refuses a record of a workspace kind outside a workspace (a kind's repository value is enforced)"
 concerns: [privacy]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 04ab2a95-94d7-434e-9d8b-302d09d45cca, record_title: "Clearance and personal data are kernel kinds, held only in workspaces"}
 ---
 

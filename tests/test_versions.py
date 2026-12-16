@@ -49,7 +49,7 @@ def alter(repository: Repository, number: int, method: str, effect: str = "alter
 
 
 def citation(read_at_commit: str | None = None, read_after_change_uuid: str | None = None, record_uuid: str = RECORD) -> Citation:
-    return Citation("related_records", record_uuid, "record", None, read_at_commit, read_after_change_uuid)
+    return Citation("cites_decisions", record_uuid, "record", None, read_at_commit, read_after_change_uuid)
 
 
 class TestChangeRecords:
@@ -347,7 +347,7 @@ class TestCitationsOfAResult:
         own, result = "b" * 40, "a" * 40
         fields = {
             "read_at_commit": result,
-            "related_records": [
+            "cites_decisions": [
                 {"record_kind": "decision", "record_uuid": RECORD, "record_title": "x"},
                 {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "read_at_commit": own},
                 {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "read_after_change_uuid": change_uuid(2)},
@@ -504,7 +504,7 @@ class TestCommandLine:
         repository = seeded(tmp_path)
         read_at = repository.head()
         cited = f"  - {{record_kind: decision, record_uuid: {RECORD}, record_title: record}}\n"
-        result = f"---\nread_at_commit: {read_at}\nrelated_records:\n{cited}---\n"
+        result = f"---\nread_at_commit: {read_at}\ncites_decisions:\n{cited}---\n"
         repository.write("results/result.md", result)
         assert versions_main(["--root", str(tmp_path), "stale", "results/result.md"]) == 0
         alter(repository, 2, "merge")

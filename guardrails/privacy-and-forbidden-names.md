@@ -2,7 +2,7 @@
 guardrail_uuid: 3fae9897-5ac4-409c-a1c1-710365cf7e24
 guardrail_slug: privacy-and-forbidden-names
 title: "Privacy and Forbidden Names"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 enforces:
