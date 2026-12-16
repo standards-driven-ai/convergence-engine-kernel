@@ -383,11 +383,28 @@ RUN_LOG_KIND = "run_log"
 _RUN_LOG = kernel_declared_kind(RUN_LOG_KIND)
 RUN_LOG_DIRECTORY = str(PurePosixPath(_RUN_LOG.homes[0]).parent)
 RUN_LOG_UUID_VERSION = _RUN_LOG.uuid_version
+RUN_LOG_SCHEMA_VERSION = _RUN_LOG.record_schema_version
 RUN_LOG_REQUIRED_FIELDS = _RUN_LOG.required_fields
 RUN_LOG_OPTIONAL_FIELDS = tuple(name for name in _RUN_LOG.allowed_fields if name not in RUN_LOG_REQUIRED_FIELDS)
 RUN_LOG_FILE_NAME = re.compile(
     rf"^(?P<date>\d{{4}}-\d{{2}}-\d{{2}})-(?P<time>\d{{4}})-{SLUG_WORD}-(?P<uuid>[0-9a-f]{{8}}(?:-[0-9a-f]{{4}}){{3}}-[0-9a-f]{{12}})\.yaml$"
 )
+# The shape of a run log's blocks from schema version 2 (guideline:review-battery § Run Log), which the tool writes and RUN_LOG checks.
+RUN_LOG_RERUN_PASS = "rerun-after-fixes"  # the registry:run-passes value that names the run it follows
+RUN_LOG_CHANGE_SIZE_FIELDS = ("files_changed", "lines_added", "lines_removed")
+RUN_LOG_TOKEN_COUNTS = ("requests", "input_tokens", "cache_write_5m_tokens", "cache_write_1h_tokens", "cache_read_tokens", "output_tokens")
+RUN_LOG_REVIEWER_FIELDS = (
+    "guardrail",
+    "agent_type",
+    "model",
+    *RUN_LOG_TOKEN_COUNTS,
+    "first_request_tokens",
+    "seconds",
+    "tool_calls",
+    "help_calls",
+)
+RUN_LOG_REVIEWER_OPTIONAL_FIELDS = ("effort",)
+RUN_LOG_TIME_FIELDS = ("active_seconds", "elapsed_seconds", "paused_seconds", "pause_threshold_minutes")
 VERDICT_CLASSES = ("violation", "escalation", "pending-approval", "advisory")  # pattern:review-findings § Verdict Classes
 
 ENGINE_IDENTITY_FILE = "engine.yaml"

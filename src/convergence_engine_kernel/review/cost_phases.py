@@ -1,10 +1,11 @@
 """A session's tokens split into three phases: the first pass at the work, the guardrails, and the rework the guardrails led to.
 
 The main session's own requests are read from its transcript (`{project}/{session}.jsonl`, usage only, never content)
-and placed by their time; a review agent's run (`guard-*`) is always a check, wherever it falls; any other agent goes
-by its start. The markers default from the review agents themselves: guardrails begin when the first review agent starts,
-and rework begins when the last agent of that first wave finishes (the wave is every review agent started before any
-of them finished). A session that ran no review agent needs the markers given. Pure apart from `main_session_requests`.
+and placed by their time; a reviewer's run (known by its guardrail, `costs.guardrail_of`) is always a check, wherever it
+falls; any other agent goes by its start. The markers default from the review agents themselves: guardrails begin when
+the first review agent starts, and rework begins when the last agent of that first wave finishes (the wave is every
+review agent started before any of them finished). A session that ran no review agent needs the markers given. Pure
+apart from `main_session_requests`.
 """
 
 import json
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.review.costs import GUARD_PREFIX, AgentRun, Usage, timestamp, usage_of
+from convergence_engine_kernel.review.costs import AgentRun, Usage, timestamp, usage_of
 
 PHASES = ("first_pass", "guardrails", "rework")
 
@@ -76,7 +77,7 @@ def main_session_requests(session_transcript: Path) -> list[TimedRequest]:
 
 
 def default_markers(agent_runs: list[AgentRun], first_pass_from: datetime | None, until: datetime | None) -> PhaseMarkers:
-    reviews = [run for run in agent_runs if run.agent.startswith(GUARD_PREFIX)]
+    reviews = [run for run in agent_runs if run.is_reviewer]
     if not reviews:
         raise InvalidArgument("no review agent ran in this session; give --guardrails-from and --rework-from")
     first_finish = min(run.finished for run in reviews)
@@ -104,7 +105,7 @@ def phase_costs(requests: list[TimedRequest], agent_runs: list[AgentRun], marker
         phase = _phase_at(run.started, markers)
         if phase is None:
             continue
-        phases["guardrails" if run.agent.startswith(GUARD_PREFIX) else phase].add(run.fresh_tokens, run.cache_read_tokens, run.requests)
+        phases["guardrails" if run.is_reviewer else phase].add(run.fresh_tokens, run.cache_read_tokens, run.requests)
     return phases
 
 

@@ -29,9 +29,10 @@ from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.markdown import section_text
 from convergence_engine_kernel.modules.loading import kinds_in_force
-from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, kernel_kinds
 from convergence_engine_kernel.review.config import (
     CONFIG_FILE,
+    DEFAULT_PAUSE_THRESHOLD_MINUTES,
     LOCAL_CONFIG_FILE,
     ClosedQuestionSettings,
     CommittedDisclosureSettings,
@@ -56,6 +57,7 @@ from convergence_engine_kernel.review.git import (
     git,
     holds,
     is_ancestor,
+    line_counts,
     main_checkout,
     merge_base,
     object_exists,
@@ -80,7 +82,15 @@ from convergence_engine_kernel.review.reviewers import (
     is_generated,
     plan_reviewer_files,
 )
-from convergence_engine_kernel.review.run_log import RunLog, minute_in_utc, render_run_log, run_log_path
+from convergence_engine_kernel.review.run_log import (
+    ChangeSize,
+    ReviewedRange,
+    RunLog,
+    minute_in_utc,
+    render_run_log,
+    run_log_path,
+    run_log_reviewing,
+)
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection, select_guardrails, selected_guardrails
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_requirement
@@ -117,6 +127,11 @@ def read_review_config(root: Path) -> ReviewConfig:
         tuple(_load_yaml(local) for local in local_config_paths(root)),
         read_vocabulary("battery-modes"),
     )
+
+
+def pause_threshold_minutes(root: Path) -> int:
+    """The repository's pause threshold for a run's elapsed time; the default where the repository has no review configuration."""
+    return read_review_config(root).pause_threshold_minutes if (root / CONFIG_FILE).is_file() else DEFAULT_PAUSE_THRESHOLD_MINUTES
 
 
 def target_branch(root: Path, base: str | None) -> str:
@@ -614,23 +629,71 @@ def evaluate_reference(
     return Evaluation(result, missed, hybrid_only, run, closed_questions)
 
 
+def selection_reasons(scope: Scope) -> dict[str, str]:
+    """Why each selected guardrail ran or was not applicable, in one line each."""
+    selection, surfaces = scope.selection, scope.config.selected_guardrails
+    reasons: dict[str, str] = {}
+    for slug, (_, paths) in selection.selected.items():
+        beside = "; beside a member's signature in the signing trial: recorded, not blocking" if slug in selection.not_blocking else ""
+        reasons[slug] = f"{len(paths)} reviewed path(s) on its surfaces ({', '.join(surfaces[slug])}){beside}"
+    for slug in selection.not_applicable:
+        if slug in selection.held_by_sign_off:
+            reasons[slug] = "a member signs the Change, outside a signing trial"
+        else:
+            reasons[slug] = f"no reviewed path on its surfaces ({', '.join(surfaces[slug])})"
+    return reasons
+
+
+def change_size(root: Path, change_set: ChangeSet) -> ChangeSize:
+    """The reviewed diff's files and lines: generated and version-bump-only files left out."""
+    counts = line_counts(root, change_set.diff_start, change_set.head, change_set.paths)
+    return ChangeSize(len(change_set.paths), sum(added for added, _ in counts.values()), sum(removed for _, removed in counts.values()))
+
+
+def checked_cost(cost: dict[str, Any], time: dict[str, int] | None) -> dict[str, Any]:
+    """A measured cost block must count cache reads, since every reviewer reads its context from the cache, and come with
+    its time; anything else means the reviewers were not found."""
+    if cost.get("measured") is not True:
+        return cost
+    totals = cost.get("totals")
+    if not isinstance(totals, dict) or not totals.get("cache_read_tokens"):
+        raise InvalidArgument(
+            "the measured cost holds no cache reads, so its reviewers were not found: tag each reviewer's task description "
+            "`guard:{guardrail}` and give the session that ran them"
+        )
+    if time is None:
+        raise InvalidArgument("a measured cost comes with its time")
+    return cost
+
+
 def write_run_log(
     root: Path,
     base: str | None,
     mode: str | None,
     lint_findings: dict[str, int],
-    cost: dict[str, Any] | None,
+    cost: dict[str, Any],
     now: datetime.datetime,
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
     head: str = WORKING_TREE,
     since_reviewed_head: str | None = None,
+    time: dict[str, int] | None = None,
 ) -> Path:
-    """A new run log for the battery just run; its guardrails come from the scope, not from memory, and it records the head
-    reviewed, from which the next re-run's `--since-reviewed-head` starts."""
+    """A new run log for the battery just run; its guardrails, their reasons and the change's size come from the scope, not
+    from memory, and it records the head reviewed, from which the next re-run's `--since-reviewed-head` starts. A re-run
+    names the run log whose head it started from, and is refused when none here records that head."""
     scope = scope_change(root, base, head, today=now.date(), since_reviewed_head=since_reviewed_head)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
+    change_set = scope.change_set
+    rerun_of = None
+    if change_set.since_reviewed_head:
+        rerun_of = run_log_reviewing(root / RUN_LOG_DIRECTORY, change_set.since_reviewed_head)
+        if rerun_of is None:
+            raise InvalidArgument(
+                f"no run log in {RUN_LOG_DIRECTORY}/ records reviewed_head {change_set.since_reviewed_head[:12]}, "
+                "so this re-run cannot name the run it follows; log that run first"
+            )
     log = RunLog(
         run_log_uuid=mint_uuid(),
         ran_at=minute_in_utc(now),
@@ -639,10 +702,16 @@ def write_run_log(
         lint_findings=lint_findings,
         ran=tuple(scope.selection.selected),
         not_applicable=scope.selection.not_applicable,
+        reviewed=ReviewedRange(
+            since=git(root, "rev-parse", "--verify", f"{change_set.diff_start}^{{commit}}").strip(),
+            head=git(root, "rev-parse", "--verify", "HEAD" if head == WORKING_TREE else f"{head}^{{commit}}").strip(),
+            rerun_of_run_log_uuid=rerun_of,
+        ),
+        change_size=change_size(root, change_set),
+        selection_reasons=selection_reasons(scope),
+        cost=checked_cost(cost, time),
+        time=time,
         not_blocking=scope.selection.not_blocking,
-        cost=cost,
-        reviewed_head=git(root, "rev-parse", "--verify", "HEAD" if head == WORKING_TREE else f"{head}^{{commit}}").strip(),
-        reviewed_since=scope.change_set.since_reviewed_head,
     )
     path = root / run_log_path(log)
     try:

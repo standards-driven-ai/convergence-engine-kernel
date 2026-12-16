@@ -167,7 +167,8 @@ One stable fact, or a few that change together, that an agent concluded from sou
 
 One review-battery run (`guideline:review-battery` § Run Log): a YAML file, not Markdown, since it holds data and no prose. An event: time-ordered and never cited by name, so it has no slug and no title, and its file name is its time, branch and UUID (§ Procedure and Procedure Run). Never edited once committed (`RUN_LOG`).
 
-- **Fields:** `record-kinds.yaml`, kind `run_log`; the shape of `lint`, `guardrails`, `catches` and `cost`: `guideline:review-battery` § Run Log. `ran_at`'s UTC date and minute, then `run_log_uuid`, name the file, so runs in the same minute never collide.
+- **Fields:** `record-kinds.yaml`, kind `run_log`; the shape of `change_size`, `lint`, `guardrails`, `catches`, `cost` and `time`: `guideline:review-battery` § Run Log. `ran_at`'s UTC date and minute, then `run_log_uuid`, name the file, so runs in the same minute never collide.
+- **Schema version:** a log states `record_schema_version` second, after its UUID; one stating none is at version 1. Version 2 requires what changed (`reviewed_since`, `reviewed_head`, `run_pass`, `change_size`), the guardrails' reasons and the cost, and the time when measured (`decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost`). The kind has no template, since only its tool writes it, and no migration step, since a committed log is never edited: a version-1 log stays valid as written.
 
 ## Procedure and Procedure Run
 

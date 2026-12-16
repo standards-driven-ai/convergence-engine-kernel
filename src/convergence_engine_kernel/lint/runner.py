@@ -147,13 +147,14 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
     return CLAUDE_CODE_DIRECTORY in relative.parts or relative.name in CLAUDE_CODE_FILE_NAMES
 
 
-# Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
+# Vocabularies lint reads that no Markdown kind's field names: the run log's battery modes and run passes, and those a
+# grant's statements use.
 CAPABILITIES_VOCABULARY = "capabilities"
-UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
+UNDECLARED_VOCABULARIES = ("battery-modes", "run-passes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
 
 
 def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
-    """Every vocabulary the kinds name, the run log's battery modes, and the vocabularies a grant's statements use."""
+    """Every vocabulary the kinds name, the run log's battery modes and run passes, and the vocabularies a grant's statements use."""
     kinds = kinds or kernel_kinds()
     slugs = {field.vocabulary for kind in kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
     return Vocabularies({slug: read_vocabulary(slug) for slug in sorted(slugs)})
