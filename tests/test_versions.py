@@ -95,6 +95,25 @@ class TestNumbers:
         alter(repository, 2, "merge", effect="corrected")
         assert queries.record_number(refresh(tmp_path), RECORD) == 1
 
+    def test_a_migrated_touch_is_ignored_while_corrected_and_altered_behave_as_before(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        read_at = repository.head()
+        alter(repository, 2, "merge", effect="migrated")
+        found = refresh(tmp_path)
+        seq = store.line_seq(found.conn, read_at)
+        assert seq is not None
+        assert queries.record_number(found, RECORD) == 1
+        assert [version.change_uuid for version in queries.record_versions(found, RECORD)] == [change_uuid(1)]
+        assert queries.changes_since(found, RECORD, seq) == []
+        assert queries.citation_state(found, tmp_path, citation(read_at)).status == "current"
+        alter(repository, 3, "merge", effect="corrected")
+        alter(repository, 4, "merge")
+        found = refresh(tmp_path)
+        assert queries.record_number(found, RECORD) == 2
+        assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 1, 2]
+        assert [row.effect for row in queries.changes_since(found, RECORD, seq)] == ["corrected", "altered"]
+        assert queries.citation_state(found, tmp_path, citation(read_at)).status == "out-of-date"
+
     def test_two_records_are_counted_apart(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         repository.request("other", "merge", change_uuid(2), [Covered(OTHER, "added")], {OTHER_PATH: record_text(OTHER, "other", "x")})

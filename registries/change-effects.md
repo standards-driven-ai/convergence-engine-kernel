@@ -10,7 +10,7 @@ governed_by:
 
 # Change Effects
 
-What a Change did to each record it covers, the `effect` of each `covers_records` entry (`artifact-types/registry.md` § Change). Only `altered` raises the record's number (`guideline:versioning` § A Record's Number); why: `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it`.
+What a Change did to each record it covers, the `effect` of each `covers_records` entry (`artifact-types/registry.md` § Change). Only `altered` raises the record's number (`guideline:versioning` § A Record's Number), and the version index ignores `migrated`; why: `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it`.
 
 | Value | Meaning |
 | --- | --- |
@@ -19,3 +19,4 @@ What a Change did to each record it covers, the `effect` of each `covers_records
 | `corrected` | It changed, and an implementing agent would build nothing different |
 | `superseded` | Another record takes its place, and it stays for its history |
 | `retired` | The Change's commits remove it from use |
+| `migrated` | A kernel migration (`engine-migrate`) moved it to a new shape mechanically: no number, no version listed, nothing since a citation |

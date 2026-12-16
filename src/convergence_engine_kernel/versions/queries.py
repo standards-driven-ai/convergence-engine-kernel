@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from convergence_engine_kernel.versions import history, store
-from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, misplaced_change_record
+from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, MIGRATING_EFFECT, misplaced_change_record
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex
@@ -95,10 +95,13 @@ def record_number(index: VersionIndex, record_uuid: str, at_seq: int | None = No
 
 
 def record_versions(index: VersionIndex, record_uuid: str) -> list[Version]:
-    """Every Change that reached the line for the record, each with the record's number once it had."""
+    """Every Change that reached the line for the record, each with the record's number once it had; a migration's
+    mechanical touch is no version of it."""
     versions = []
     number = 1
     for row in store.record_versions(index.conn, record_uuid):
+        if row.effect == MIGRATING_EFFECT:
+            continue
         number += row.effect == ALTERING_EFFECT
         committed_on = datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date()
         versions.append(Version(number, row.change_uuid, row.effect, row.commit_id, committed_on))
@@ -156,8 +159,9 @@ def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | Cita
 
 
 def changes_since(index: VersionIndex, record_uuid: str, after_seq: int) -> list[store.ChangeSinceRow]:
-    """The Changes covering a record that reached the line after a cited version, oldest first."""
-    return store.record_changes_after(index.conn, record_uuid, after_seq)
+    """The Changes covering a record that reached the line after a cited version, oldest first; a migration's mechanical
+    touch is left out, since it changed nothing a reader of the record would act on."""
+    return [row for row in store.record_changes_after(index.conn, record_uuid, after_seq) if row.effect != MIGRATING_EFFECT]
 
 
 def citation_state(index: VersionIndex, root: Path, citation: Citation) -> CitationState:

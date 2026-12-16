@@ -22,7 +22,7 @@ What names a state and what names a thing, how a record's number is worked out, 
 ## A Record's Number
 
 1. **Git holds history.** Write no version number into a file, generate no manifest of versions, and keep no copies or archive of old versions.
-2. **A Change declares its effect on each record it covers**, one of `registry:change-effects`. When it is unclear whether intent changed, it is `altered`. Only `altered` raises a number.
+2. **A Change declares its effect on each record it covers**, one of `registry:change-effects`. When it is unclear whether intent changed, it is `altered`. Only `altered` raises a number. A kernel migration's mechanical touch is `migrated`, which the index ignores: it lists no version and makes no citation out of date.
 3. **The number is 1 plus the Changes that altered the record**, counted up to a commit on the default branch's first-parent line (`task versions -- number UUID [--at COMMIT]`, `task versions -- list UUID`). It is counted per Change, never per commit, so a request merged by merge commit, rebase or squash counts once, and a Change record edited after it merged changes no count (`task versions -- agreement` reports the edit).
 4. **One altering Change per record per pull request.** Two Changes in one pull request that would each alter a record fold into one Change (`task versions -- check-changes`). An early merge and a revert are new Changes and count again; numbers never go down.
 5. **Where a number cannot be worked out.** A shallow checkout, a release archive or an installed standard module has no history, so it shows no number and judges no citation. A number wanted there is stamped when the copy is made, as part of the release.
