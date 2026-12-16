@@ -202,7 +202,7 @@ class TestDecisionsNameTheirPrinciples:
         self.name_principle(principled)
         assert found(engine_repository, "PRINCIPLE_ENDED") == []
         loud = principled["loud"]
-        loud.write_text(loud.read_text(encoding="utf-8").replace("standing: draft", "standing: retired"), encoding="utf-8")
+        loud.write_text(loud.read_text(encoding="utf-8").replace("standing: active", "standing: retired"), encoding="utf-8")
         assert [finding.message for finding in found(engine_repository, "PRINCIPLE_ENDED")] == [
             "it rests on principle:fail-loud, which is retired; re-check it"
         ]

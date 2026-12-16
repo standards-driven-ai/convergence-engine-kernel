@@ -129,7 +129,7 @@ class TestCreate:
     def test_a_guideline_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
         path = create_guideline(engine_repository, "review-routing", "Review Routing", record_minter)
         assert path.relative_to(engine_repository).as_posix() == "guidelines/review-routing.md"
-        assert "standing: draft\n" in path.read_text()
+        assert "standing: active\n" in path.read_text()
         assert "| `guideline:review-routing` | Review Routing |" in (engine_repository / "guidelines" / "registry.md").read_text()
         assert check_ids(lint(engine_repository)) == ["STANDARD_BACKED"]
         back_with_a_decision(engine_repository, path)

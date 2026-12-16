@@ -108,7 +108,7 @@ class SourceRepository:
         return listing.returncode == 0 and f"?{object_id}" not in listing.stdout
 
 
-def manifest(slug: str, module_uuid: str, standing: str = "draft", **extra: Any) -> str:
+def manifest(slug: str, module_uuid: str, standing: str = "active", **extra: Any) -> str:
     raw = {
         "module_uuid": module_uuid,
         "module_slug": slug,
