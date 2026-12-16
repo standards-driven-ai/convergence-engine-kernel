@@ -130,6 +130,11 @@ class TestCovers:
             (Within(result_kinds=("use-case",)), Coverage(None, None, (), "design"), False),
             (Within(result_kinds=("*",)), KERNEL_RECORD, False),
             (Within(engine_uuids=()), KERNEL_RECORD, True),
+            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_A), True),
+            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, (), recorded_by_engine_uuid=ENGINE_B), False),
+            (Within(recorded_by_engine_uuids=("*",)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_B), True),
+            (Within(recorded_by_engine_uuids=("*",)), KERNEL_RECORD, False),
+            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, ()), False),
         ],
     )
     def test_a_record_is_covered_only_when_it_matches_every_key(self, within: Within, coverage: Coverage, expected: bool) -> None:
@@ -523,6 +528,14 @@ class TestCoverage:
         coverage = record_coverage("use-case", {}, None, "confirm-use-case", "use-case")
         assert coverage == Coverage(None, None, (), None, "use-case")
         assert isinstance(coverage, Coverage) and coverage.as_mapping() == {"concerns": [], "module_slug": "use-case"}
+
+    def test_a_change_is_covered_as_recorded_by_its_engine(self) -> None:
+        fields = {"concerns": ["vocabulary"], "recorded_by_engine_uuid": ENGINE_B}
+        coverage = record_coverage("change", fields, ENGINE_A, "ratify-change", None)
+        assert coverage == Coverage(ENGINE_A, None, ("vocabulary",), recorded_by_engine_uuid=ENGINE_B)
+        assert isinstance(coverage, Coverage) and coverage.as_mapping()["recorded_by_engine_uuid"] == ENGINE_B
+        assert covered_as_problems(coverage.as_mapping()) == []
+        assert covered_as_problems({"concerns": [], "recorded_by_engine_uuid": "not-a-uuid"}) != []
 
     @pytest.mark.parametrize("fields", [{"scope": "writing"}, {"concerns": "vocabulary"}])
     def test_what_cannot_be_covered_is_named(self, fields: dict[str, object]) -> None:
