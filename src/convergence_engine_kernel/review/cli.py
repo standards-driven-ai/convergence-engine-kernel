@@ -238,6 +238,9 @@ def _cost_trends(arguments: argparse.Namespace) -> int:
     print("\n".join(cost_trends.headline(domain_trends)))
     print()
     print(cost_trends.render_text(domain_trends), end="")
+    run_costs = cost_trends.read_run_costs([Path(repository) for repository in arguments.repositories])
+    print()
+    print(cost_trends.render_cost_against_size(run_costs), end="")
     if arguments.graph:
         Path(arguments.graph).write_text(cost_trends.render_svg(domain_trends), encoding="utf-8")
         print(f"graph: {arguments.graph}")
@@ -449,7 +452,9 @@ def _parser() -> argparse.ArgumentParser:
     cost = commands.add_parser("report-costs", help="tokens and time of a session's reviewers, from the harness's transcripts")
     _measurement_arguments(cost)
     cost.add_argument("--all-agents", action="store_true", help="include agents that are not reviewers")
-    trends = commands.add_parser("cost-trends", help="what guardrails and rework add to the first pass, per domain, across run logs")
+    trends = commands.add_parser(
+        "cost-trends", help="per domain, across run logs: what guardrails and rework add to the first pass, and cost against change size"
+    )
     trends.add_argument("repositories", nargs="+", help="each repository whose guard-log/ to read")
     trends.add_argument("--graph", help="also write a small SVG graph here")
     return parser

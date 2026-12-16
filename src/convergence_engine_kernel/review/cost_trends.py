@@ -1,17 +1,21 @@
 """What guardrails cost across runs: from the run logs of the repositories given, per domain, the increase over the first
-pass that the guardrails add and that the rework they lead to adds, as a median with its range and run count.
+pass that the guardrails add and that the rework they lead to adds, as a median with its range and run count; and each
+measured run's cost set beside the size of its change and, where the reading-scope experiment recorded it, beside the
+reference material its reviewers read.
 
-Pure apart from `read_run_logs`. A run counts only when its log carries `cost.phases` with a first pass; the others are
-counted apart, never mixed in, so older logs that hold only a total are named rather than guessed at.
+Pure apart from `read_run_logs` and `read_run_costs`. A run counts only when its log carries what the figure needs: phases
+for the increases, a measured cost from schema version 2 for cost against size. The others are counted apart, never
+mixed in, so older logs that hold only a total are named rather than guessed at.
 """
 
 import statistics
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE, RUN_LOG_DIRECTORY
+from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE, RUN_LOG_DIRECTORY, RUN_LOG_TOKEN_COUNTS
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 KERNEL_DOMAIN = "kernel"
@@ -144,6 +148,103 @@ def headline(domain_trends: list[DomainTrend]) -> list[str]:
             f"over {guardrails.runs} run(s)."
         )
     return sentences
+
+
+@dataclass(frozen=True)
+class RunCost:
+    """One measured run: what it cost, and the size of what it reviewed."""
+
+    name: str  # the run log's file name
+    domain: str
+    totals: dict[str, int]
+    first_request_tokens: tuple[int, ...]  # one per reviewer
+    files_changed: int | None  # None where the size is unknown
+    lines_changed: int | None  # added and removed
+    reference_tokens: int | None  # what the reviewers read of the reference material; None unless every reviewer recorded it
+
+
+def _whole(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _reference_tokens(reviewers: list[Any]) -> int | None:
+    read = [entry.get("reading", {}).get("reference", {}).get("approximate_tokens") for entry in reviewers if isinstance(entry, dict)]
+    counts = [_whole(value) for value in read]
+    return sum(count for count in counts if count is not None) if reviewers and None not in counts else None
+
+
+def run_cost(name: str, record: Any, default_domain: str) -> RunCost | None:
+    """A measured cost from schema version 2, else None."""
+    cost = record.get("cost") if isinstance(record, dict) else None
+    if not isinstance(cost, dict) or cost.get("measured") is not True or not isinstance(cost.get("totals"), dict):
+        return None
+    totals = {key: _whole(cost["totals"].get(key)) or 0 for key in RUN_LOG_TOKEN_COUNTS}
+    listed = cost.get("reviewers")
+    reviewers: list[Any] = listed if isinstance(listed, list) else []
+    first = tuple(count for entry in reviewers if isinstance(entry, dict) and (count := _whole(entry.get("first_request_tokens"))))
+    size = record.get("change_size") if isinstance(record.get("change_size"), dict) else {}
+    added, removed = _whole(size.get("lines_added")), _whole(size.get("lines_removed"))
+    domain = str(cost["domain"]) if isinstance(cost.get("domain"), str) else default_domain
+    lines = added + removed if added is not None and removed is not None else None
+    return RunCost(name, domain, totals, first, _whole(size.get("files_changed")), lines, _reference_tokens(reviewers))
+
+
+def read_run_costs(roots: list[Path]) -> list[RunCost]:
+    runs: list[RunCost] = []
+    for root in roots:
+        domain = repository_domain(root)
+        for path in sorted((root / RUN_LOG_DIRECTORY).glob("*.yaml")):
+            try:
+                record = load_yaml(path.read_text(encoding="utf-8"))
+            except YAMLError:
+                continue
+            run = run_cost(path.name, record, domain)
+            if run is not None:
+                runs.append(run)
+    return runs
+
+
+def _ranked_correlation(pairs: list[tuple[int, int]]) -> str:
+    """How closely the second figure rises with the first, as a rank correlation from -1 to 1, or why none is given."""
+    if len(pairs) < 3:
+        return f"too few runs ({len(pairs)})"
+    try:
+        return f"{statistics.correlation([a for a, _ in pairs], [b for _, b in pairs], method='ranked'):.2f} over {len(pairs)} runs"
+    except statistics.StatisticsError:
+        return f"undefined over {len(pairs)} runs: one figure does not vary"
+
+
+def _paired(runs: list[RunCost], by: Callable[[RunCost], int | None]) -> list[tuple[int, int]]:
+    return [(value, run.totals["cache_read_tokens"]) for run in runs if (value := by(run)) is not None]
+
+
+def render_cost_against_size(runs: list[RunCost]) -> str:
+    """Per engine: each measured run's tokens beside the size of its change and the reference material read, then a summary."""
+    lines = [
+        "| Engine | Run log | Files | Lines changed | Requests | Uncached input | Cache write 5m | Cache write 1h | Cache read | Output "
+        "| Reference read (approx.) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    domains = sorted({run.domain for run in runs})
+    for domain in domains:
+        for run in sorted(
+            (run for run in runs if run.domain == domain), key=lambda run: (run.lines_changed is None, run.lines_changed or 0)
+        ):
+            counts = " | ".join(f"{run.totals[key]:,}" for key in RUN_LOG_TOKEN_COUNTS)
+            size = [("unknown" if value is None else f"{value:,}") for value in (run.files_changed, run.lines_changed)]
+            reference = "not recorded" if run.reference_tokens is None else f"{run.reference_tokens:,}"
+            lines.append(f"| {domain} | {run.name} | {size[0]} | {size[1]} | {counts} | {reference} |")
+    lines.append("")
+    for domain in domains:
+        own = [run for run in runs if run.domain == domain]
+        first = [count for run in own for count in run.first_request_tokens]
+        fixed = f"median first request {statistics.median(first):,.0f} tokens" if first else "no first request recorded"
+        lines.append(
+            f"{domain}: {len(own)} measured run(s); {fixed}; cache reads against lines changed: "
+            f"{_ranked_correlation(_paired(own, lambda run: run.lines_changed))}; against reference read: "
+            f"{_ranked_correlation(_paired(own, lambda run: run.reference_tokens))}."
+        )
+    return "\n".join(lines) + "\n"
 
 
 # The reference palette's first two categorical slots and its chart chrome, light and dark (validated: dataviz skill).

@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.errors import MalformedRecord
-from convergence_engine_kernel.review import costs
+from convergence_engine_kernel.review import cost_trends, costs
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.config import config_from_mappings
 from tests.conftest import lint
@@ -223,3 +223,42 @@ class TestMeasuredRunLog:
         assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID]) == 2
         assert "no cache reads, so its reviewers were not found" in capsys.readouterr().err
         assert not (measured_engine / "guard-log").exists()
+
+
+def measured_record(lines_added: int, cache_read: int, first: int, reference: int | None = None) -> dict[str, Any]:
+    reviewer: dict[str, Any] = {"first_request_tokens": first}
+    if reference is not None:
+        reviewer["reading"] = {"reference": {"files": 3, "approximate_tokens": reference}}
+    totals = dict.fromkeys(("requests", "input_tokens", "cache_write_5m_tokens", "cache_write_1h_tokens", "output_tokens"), 1)
+    return {
+        "change_size": {"files_changed": 1, "lines_added": lines_added, "lines_removed": 0},
+        "cost": {"measured": True, "totals": {**totals, "cache_read_tokens": cache_read}, "reviewers": [reviewer]},
+    }
+
+
+class TestCostAgainstSize:
+    def test_only_a_measured_version_two_cost_counts(self) -> None:
+        assert cost_trends.run_cost("a.yaml", {"cost": {"agent_runs": 1}}, "kernel") is None
+        assert cost_trends.run_cost("a.yaml", {"cost": {"measured": False}}, "kernel") is None
+        run = cost_trends.run_cost("a.yaml", measured_record(5, 900, 30), "kernel")
+        assert run is not None and (run.lines_changed, run.totals["cache_read_tokens"], run.first_request_tokens) == (5, 900, (30,))
+        assert run.reference_tokens is None
+        unsized = cost_trends.run_cost("b.yaml", {"cost": measured_record(5, 900, 30, reference=70)["cost"]}, "kernel")
+        assert unsized is not None and (unsized.lines_changed, unsized.reference_tokens) == (None, 70)
+
+    def test_the_summary_gives_the_fixed_cost_and_how_cache_reads_follow_size_and_reference(self) -> None:
+        runs = [
+            cost_trends.run_cost(f"{n}.yaml", measured_record(lines, reads, first, reference), "kernel")
+            for n, (lines, reads, first, reference) in enumerate([(3, 100, 10, 900), (70, 300, 20, 100), (200, 200, 30, 500)])
+        ]
+        text = cost_trends.render_cost_against_size([run for run in runs if run is not None])
+        assert "kernel: 3 measured run(s); median first request 20 tokens" in text
+        assert "against lines changed: 0.50 over 3 runs" in text and "against reference read: -1.00 over 3 runs" in text
+        assert text.index("| 0.yaml |") < text.index("| 2.yaml |")
+
+    def test_too_few_or_unvarying_runs_give_no_correlation(self) -> None:
+        one = cost_trends.run_cost("a.yaml", measured_record(5, 900, 30), "kernel")
+        assert one is not None
+        assert "too few runs (1)" in cost_trends.render_cost_against_size([one])
+        same = [cost_trends.run_cost(f"{n}.yaml", measured_record(5, 900, 30), "x") for n in range(3)]
+        assert "undefined over 3 runs" in cost_trends.render_cost_against_size([run for run in same if run is not None])
