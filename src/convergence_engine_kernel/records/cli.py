@@ -3,6 +3,7 @@
 import argparse
 import datetime
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
@@ -16,7 +17,7 @@ from convergence_engine_kernel.markdown import table_values
 from convergence_engine_kernel.modules.held import held_check_ids
 from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
 from convergence_engine_kernel.modules.projects import project_directories, project_of
-from convergence_engine_kernel.record_kinds import RecordKind
+from convergence_engine_kernel.record_kinds import RecordKind, kernel_kinds
 from convergence_engine_kernel.records.change_commands import (
     CHANGE_TRAILER_COMMANDS,
     covered_record_argument,
@@ -25,6 +26,7 @@ from convergence_engine_kernel.records.change_commands import (
 )
 from convergence_engine_kernel.records.create import (
     ChangeLinks,
+    cited_records_lines,
     create_assumption,
     create_backlog_item,
     create_change,
@@ -42,9 +44,11 @@ from convergence_engine_kernel.records.create import (
     create_registry,
     create_tension,
     create_waiver,
+    with_cites_lines,
 )
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.tables import sort_union_tables
+from convergence_engine_kernel.relationship_fields import CITES_PREFIX
 from convergence_engine_kernel.review.battery import members_for_signing
 from convergence_engine_kernel.statements.sign import sign_statement
 
@@ -104,6 +108,22 @@ def _field_assignment(text: str) -> tuple[str, str]:
     if not separator or not name:
         raise argparse.ArgumentTypeError(f"`{text}` is not name=value")
     return name, value
+
+
+def _offer_cites(subcommands: Mapping[str, argparse.ArgumentParser], kinds: list[RecordKind]) -> None:
+    """`--cites` on each kind's subcommand that declares a `cites_` field and does not offer it already."""
+    for kind in kinds:
+        subcommand = subcommands.get(kind.cited_as)
+        offered = subcommand is not None and any("--cites" in action.option_strings for action in subcommand._actions)
+        if subcommand is None or offered or not any(name.startswith(CITES_PREFIX) for name in kind.allowed_fields):
+            continue
+        subcommand.add_argument(
+            "--cites",
+            action="append",
+            default=[],
+            metavar="UUID",
+            help="the UUID of a record it cites; written in cites_{the record's kinds}, its kind and title copied (repeat)",
+        )
 
 
 def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser:
@@ -323,6 +343,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
     )
 
+    _offer_cites(kinds.choices, [*kernel_kinds().kinds, *(declared or [])])
     # A kind with a subcommand of its own keeps it; every other declared kind is created from its template.
     for declared_kind in [kind for kind in declared or [] if kind.cited_as not in kinds.choices]:
         generic = kinds.add_parser(
@@ -337,6 +358,8 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         generic.add_argument(
             "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
         )
+
+    _offer_cites({kind.cited_as: kinds.choices[kind.cited_as] for kind in declared or []}, declared or [])
 
     sort = commands.add_parser("sort-tables", help="re-sort every table git merges by union, dropping rows listed twice word for word")
     sort.add_argument("--root", default=".", help="the repository root (default: the current directory)")
@@ -385,95 +408,112 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not root.is_dir():
             raise InvalidArgument(f"--root {root} is not a directory")
-        if arguments.kind == "member":
-            path = create_member(root, arguments.slug, arguments.title)
-        elif arguments.kind == "grant":
-            path = create_grant(
-                root,
-                arguments.date or today,
-                arguments.slug,
-                arguments.title,
-                arguments.member_uuid,
-                arguments.basis,
-                arguments.role,
-                arguments.capability,
-                known_capabilities(modules),
-            )
-        elif arguments.kind == "decision":
-            path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
-        elif arguments.kind == "change":
-            links = ChangeLinks(
-                covers_records=tuple(arguments.covers_record),
-                changed_paths=tuple(arguments.changed_path),
-                requested_in=arguments.requested_in,
-                request_uuid=arguments.request_uuid,
-                recorded_by_engine_uuid=arguments.recorded_by_engine_uuid,
-            )
-            path = create_change(root, arguments.slug, arguments.title, arguments.concern, links)
-            if not arguments.no_select:
-                select_new_change(root, path)
-        elif arguments.kind == "assumption":
-            path = create_assumption(
-                root,
-                arguments.date or today,
-                arguments.slug,
-                arguments.title,
-                arguments.gap_kind,
-                arguments.assumed_by_agent_name,
-                arguments.assumed_by_member_uuid,
-            )
-        elif arguments.kind == "objection":
-            path = create_objection(root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to)
-        elif arguments.kind == "waiver":
-            path = create_waiver(
-                root, arguments.date or today, arguments.slug, arguments.title, arguments.check, arguments.path, arguments.finding
-            )
-        elif arguments.kind == "backlog":
-            path = create_backlog_item(
-                root,
-                arguments.slug,
-                arguments.title,
-                arguments.trigger,
-                arguments.category,
-                arguments.concern,
-                arguments.discovered_by,
-                arguments.cites,
-                arguments.date or today,
-            )
-        elif arguments.kind == "guardrail":
-            path = create_guardrail(root, arguments.slug, arguments.title, arguments.review_pass)
-        elif arguments.kind == "guideline":
-            path = create_guideline(root, arguments.slug, arguments.title)
-        elif arguments.kind == "consideration":
-            path = create_consideration(
-                root, arguments.slug, arguments.title, arguments.concern, arguments.earlier_pass, arguments.prior_work
-            )
-        elif arguments.kind == "fact":
-            path = create_fact(
-                root,
-                arguments.slug,
-                arguments.title,
-                arguments.date or today,
-                arguments.source,
-                arguments.recheck_on,
-                arguments.recheck_when,
-                arguments.scope,
-            )
-        elif arguments.kind == "principle":
-            path = create_principle(root, arguments.slug, arguments.title, arguments.scope)
-        elif arguments.kind == "pattern":
-            path = create_pattern(root, arguments.slug, arguments.title, arguments.pattern_type, pattern_types_at(root), arguments.scope)
-        elif arguments.kind == "tension":
-            path = create_tension(root, arguments.slug, arguments.title, arguments.principle, arguments.scope)
-        elif arguments.kind == "registry":
-            path = create_registry(root, arguments.slug, arguments.title)
-        else:
-            path = _create_declared(root, modules, arguments, today)
+        path = _create(root, modules, arguments, today)
     except KernelError as error:
         print(f"engine-record: {error}", file=sys.stderr)
         return 2
     print(path.relative_to(root))
     return 0
+
+
+def _create(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:
+    """The record `new` writes, with the records given by `--cites` in its `cites_` fields, each checked before it is written."""
+    kind = modules.kinds.by_cited_as(arguments.kind)
+    cited = (
+        cited_records_lines(root, kind, arguments.cites)
+        if kind is not None and arguments.kind != "backlog" and getattr(arguments, "cites", None)
+        else ""
+    )
+    path = _create_record(root, modules, arguments, today)
+    if cited:
+        path.write_text(with_cites_lines(path.read_text(encoding="utf-8"), cited), encoding="utf-8")
+    return path
+
+
+def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:
+    if arguments.kind == "member":
+        path = create_member(root, arguments.slug, arguments.title)
+    elif arguments.kind == "grant":
+        path = create_grant(
+            root,
+            arguments.date or today,
+            arguments.slug,
+            arguments.title,
+            arguments.member_uuid,
+            arguments.basis,
+            arguments.role,
+            arguments.capability,
+            known_capabilities(modules),
+        )
+    elif arguments.kind == "decision":
+        path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
+    elif arguments.kind == "change":
+        links = ChangeLinks(
+            covers_records=tuple(arguments.covers_record),
+            changed_paths=tuple(arguments.changed_path),
+            requested_in=arguments.requested_in,
+            request_uuid=arguments.request_uuid,
+            recorded_by_engine_uuid=arguments.recorded_by_engine_uuid,
+        )
+        path = create_change(root, arguments.slug, arguments.title, arguments.concern, links)
+        if not arguments.no_select:
+            select_new_change(root, path)
+    elif arguments.kind == "assumption":
+        path = create_assumption(
+            root,
+            arguments.date or today,
+            arguments.slug,
+            arguments.title,
+            arguments.gap_kind,
+            arguments.assumed_by_agent_name,
+            arguments.assumed_by_member_uuid,
+        )
+    elif arguments.kind == "objection":
+        path = create_objection(root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to)
+    elif arguments.kind == "waiver":
+        path = create_waiver(
+            root, arguments.date or today, arguments.slug, arguments.title, arguments.check, arguments.path, arguments.finding
+        )
+    elif arguments.kind == "backlog":
+        path = create_backlog_item(
+            root,
+            arguments.slug,
+            arguments.title,
+            arguments.trigger,
+            arguments.category,
+            arguments.concern,
+            arguments.discovered_by,
+            arguments.cites,
+            arguments.date or today,
+        )
+    elif arguments.kind == "guardrail":
+        path = create_guardrail(root, arguments.slug, arguments.title, arguments.review_pass)
+    elif arguments.kind == "guideline":
+        path = create_guideline(root, arguments.slug, arguments.title)
+    elif arguments.kind == "consideration":
+        path = create_consideration(root, arguments.slug, arguments.title, arguments.concern, arguments.earlier_pass, arguments.prior_work)
+    elif arguments.kind == "fact":
+        path = create_fact(
+            root,
+            arguments.slug,
+            arguments.title,
+            arguments.date or today,
+            arguments.source,
+            arguments.recheck_on,
+            arguments.recheck_when,
+            arguments.scope,
+        )
+    elif arguments.kind == "principle":
+        path = create_principle(root, arguments.slug, arguments.title, arguments.scope)
+    elif arguments.kind == "pattern":
+        path = create_pattern(root, arguments.slug, arguments.title, arguments.pattern_type, pattern_types_at(root), arguments.scope)
+    elif arguments.kind == "tension":
+        path = create_tension(root, arguments.slug, arguments.title, arguments.principle, arguments.scope)
+    elif arguments.kind == "registry":
+        path = create_registry(root, arguments.slug, arguments.title)
+    else:
+        path = _create_declared(root, modules, arguments, today)
+    return path
 
 
 def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:

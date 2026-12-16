@@ -80,7 +80,9 @@ def find_record(root: Path, record_uuid: str) -> tuple[str, str] | None:
     """The kind and title of the record with this UUID, in the repository or the pinned kernel; None if neither holds it."""
     kinds = kernel_kinds()
     for base in dict.fromkeys((root.resolve(), kernel_data_root().resolve())):
-        for path in sorted([*base.glob("*/*.md"), *base.glob("*/*/*.md"), *base.glob("*/*/*/*.md")]):
+        # Homes run four folders deep at most: a Change sits at changes/{YYYY}/{MM}/{DD}/{slug}.md.
+        depths = ("*/*.md", "*/*/*.md", "*/*/*/*.md", "*/*/*/*/*.md")
+        for path in sorted(path for depth in depths for path in base.glob(depth)):
             located = kinds.locate(PurePosixPath(path.relative_to(base).as_posix()))
             front_matter = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text if located else None
             fields = parse_front_matter(front_matter).fields if front_matter is not None else None
@@ -100,6 +102,20 @@ def _referenced_records(root: Path, record_uuids: list[str], option: str) -> lis
             raise InvalidArgument(f"{option} {record_uuid} names no record in this repository or the pinned kernel")
         found.append((record[0], record_uuid, record[1]))
     return found
+
+
+def cited_records_lines(root: Path, kind: RecordKind, cited_uuids: list[str]) -> str:
+    """The `cites_{kinds}` fields naming each record given by `--cites`, checked before anything is written; empty when none
+    is given. InvalidArgument when a UUID names no record or the kind declares no field for the cited record's kind."""
+    return cites_lines(kind, _referenced_records(root, cited_uuids, "--cites")) if cited_uuids else ""
+
+
+def with_cites_lines(text: str, lines: str) -> str:
+    """The record with its `cites_{kinds}` fields closing its front matter, after every field the writer gave it."""
+    split = split_front_matter(text)
+    if not lines or split.front_matter_text is None:
+        return text
+    return "---\n" + split.front_matter_text.rstrip("\n") + "\n" + lines.rstrip("\n") + "\n---\n" + split.body
 
 
 def cites_lines(kind: RecordKind, cited: list[tuple[str, str, str]]) -> str:

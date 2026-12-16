@@ -1026,3 +1026,19 @@ def test_a_projects_declaration_lint_refuses_is_not_read(repository: Path) -> No
     assert subject(reader, "app/postures/careful.md").kind is None
     assert reader.catalog.by_name("posture") is None
     conn.close()
+
+
+def test_a_record_named_by_its_bare_uuid_in_a_field_is_a_link() -> None:
+    member = "0b1c2d3e-4f50-4a6b-8c7d-8e9fa0b1c2d3"
+    text = f"---\ntitle: G\nmember_uuid: {member}\nnote_uuid: not-a-uuid\nsummary: {member}\n---\n\n# G\n"
+    links = extract("grants/g.md", text, catalog_from_declarations([])).links
+    assert [(link.relation, link.cited_uuid) for link in links if link.cited_uuid] == [("member_uuid", member)]
+
+
+def test_cited_by_lists_a_record_naming_it_by_bare_uuid_as_a_link(repository: Path) -> None:
+    write(repository, "grants/g.md", f"---\ntitle: G\nowner_uuid: {R_UUID}\n---\n\n# G\n")
+    commit(repository)
+    reader, conn = reader_for(repository)
+    answer = relations.cited_by(reader, subject(reader, "rule:keep-it-short"))
+    assert any(member.path == "grants/g.md" and "owner_uuid" in member.why for member in answer.members)
+    conn.close()
