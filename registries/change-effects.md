@@ -3,7 +3,7 @@ registry_uuid: 06dcfea7-20e0-40d3-854f-83bf358389a2
 registry_slug: change-effects
 title: "Change Effects"
 record_schema_version: 1
-standing: draft
+standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
 ---
