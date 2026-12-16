@@ -95,10 +95,10 @@ Version 2 is a new schema rather than new optional keys, because the fields are 
 - `reviewed_since` now also appears on a first pass, naming the merge base; this revises `decision:2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed` § Decision 3. Whether a run is a re-run is read from `run_pass`, not from whether `reviewed_since` is present.
 - The cost block drops `approximate_tokens`, `fresh_tokens`, `agent_runs`, `agent_requests` and `wall_seconds` from version 2; this revises how `decision:2026-11-25-usage-costs-are-measured-by-a-tool-that-separates-fresh-from-cached-tokens` reports fresh tokens, which are now each kind apart.
 - `.engine-review.yaml` gains `run_log.pause_threshold_minutes`, 10 unless set.
-- `report-costs` and `new-run-log` look for a session under the repository's main checkout and each folder above it, and count only reviewers whose transcript names the repository's root, so batteries over other repositories in the same session are left out.
+- `report-costs` and `new-run-log` look for a session under the repository's main checkout and each folder above it, or, when one is named with `--session`, in any project folder, and count only reviewers whose transcript names the repository's root, so batteries over other repositories in the same session are left out.
 - The `review-battery` skill tags each reviewer `guard:{guardrail}` and passes the session to `new-run-log` in place of a cost file.
 - `cost-trends` reports, per engine, cost against change size and, where the experiment recorded it, against what reviewers read.
-- The `run_log_backfill` kind holds the backfills (`artifact-types/registry.md` § Run Log Backfill).
+- The `run_log_backfill` kind holds the backfills (`artifact-types/registry.md` § Run Log Backfill), written by `engine-review backfill-run-log`, which knows a reviewer launched before the tag by its description naming a guardrail the log says ran. It is not behind the measurement opt-in: running it is the member asking for that one measurement.
 
 ## Authors and Contributors
 
