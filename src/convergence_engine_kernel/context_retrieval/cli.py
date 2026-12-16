@@ -144,6 +144,26 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     return 0 if ok else EXIT_NOT_FOUND
 
 
+SINCE_CITED_DESCRIPTION = """\
+For each reference object in the subject's front matter that cites a living record, it gives:
+
+- the text at the version the citation names, read at the merged commit its read point resolves to
+  (guideline:versioning § Citations);
+- the current text, this checkout's file;
+- a unified diff from the one to the other, or "unchanged";
+- the Changes between, from the version index: each Change covering the record that reached the default branch after
+  the cited version, with its UUID, title, the commit where it reached the branch, and its effect marked altering or
+  correcting (any other effect by its own name; a migration's touch is left out). An edit in this checkout not yet
+  merged shows in the diff with no Change listed.
+
+Where there is no version to compare, it says why and gives the current text alone: the citation and its result name
+no version; the version is pending (its read_after_change_uuid names a Change not yet on the default branch); or it is
+not resolvable (a commit off the default branch's first-parent line, or a file git cannot find there). A sealed record
+gets no view, since its text never changes; a record held by a workspace or another repository is left to its holder.
+Where history is missing (a shallow clone), it fails closed and names the command to run, as engine-versions does.
+"""
+
+
 def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index)
     fields = tuple(dict.fromkeys(args.field))
@@ -169,7 +189,12 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
     subject = found[0]
     entries = recipes.materialize(index.root, reader, recipes.select(reader, recipe, subject))
     text = recipes.render_bundle(reader, recipe, subject, entries, relations.subject_coverage(reader, subject))
-    _deliver(index.root, "gather", f"{recipe.name} {args.subject}", text, [entry.member.path for entry in entries], False)
+    paths = [entry.member.path for entry in entries]
+    if args.since_cited:
+        answer = since_cited.since_cited(reader, index.root, subject, (), lambda: refresh_version_index(index.root))
+        text += "\n" + render.render_since_cited(reader, subject, answer, ())
+        paths += [view.target.path for view in answer.views if view.target and view.target.path not in paths]
+    _deliver(index.root, "gather", f"{recipe.name} {args.subject}", text, paths, False)
     return 0
 
 
@@ -246,6 +271,11 @@ def parser() -> argparse.ArgumentParser:
     gather = sub.add_parser("gather", help="one bundle of what a kind of work needs (see `recipes`)")
     gather.add_argument("recipe")
     gather.add_argument("subject", help=subject_help)
+    gather.add_argument(
+        "--since-cited",
+        action="store_true",
+        help="also the since-cited view of the subject's citations, in the same answer (off by default: it costs tokens)",
+    )
     topic = sub.add_parser(
         "topic", help="a candidate set for a subject in words with no record: never complete, always says what it covered"
     )
@@ -263,6 +293,8 @@ def parser() -> argparse.ArgumentParser:
     cited = sub.add_parser(
         "since-cited",
         help="for each living record it cites: the text at the version cited, the current text, the diff and the Changes between",
+        description=SINCE_CITED_DESCRIPTION,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     cited.add_argument("subject", help=subject_help)
     cited.add_argument("--field", action="append", default=[], metavar="FIELD", help="only the citations in this field (repeatable)")

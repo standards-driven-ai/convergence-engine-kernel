@@ -377,3 +377,25 @@ def test_trace_follow_points_to_since_cited_for_living_records_only(tmp_path: Pa
     assert any("Living records reached (1)" in line and "since-cited" in line for line in followed.coverage)
     by_depth = relations.trace(reader, document, 1, ())
     assert not any("since-cited" in line for line in by_depth.coverage)
+
+
+def test_gather_adds_the_since_cited_view_only_when_asked(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = seeded(tmp_path)
+    read_at = repository.head()
+    change_target(repository, 2, "merge", "altered", "Line one.\n\nLine three.", "Alter the target")
+    write_citing(repository, reference("guideline", TARGET, "target", at_commit(read_at)))
+    assert cli.main(["--root", str(tmp_path), "gather", "edit-record", CITING_PATH]) == 0
+    plain = capsys.readouterr().out
+    assert "# Since cited" not in plain
+    assert cli.main(["--root", str(tmp_path), "gather", "edit-record", CITING_PATH, "--since-cited"]) == 0
+    both = capsys.readouterr().out
+    assert both.startswith(plain.rstrip("\n").split("\n", 1)[0])
+    assert "# Since cited" in both and f"Cited at {read_at}. Changes since: 1 (1 altering)." in both
+    assert "Diff, cited to current:" in both
+
+
+def test_the_help_describes_what_the_view_holds(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["since-cited", "--help"])
+    out = capsys.readouterr().out
+    assert "the text at the version the citation names" in out and "fails closed" in out

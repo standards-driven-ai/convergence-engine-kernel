@@ -26,6 +26,9 @@ When the context tool follows a relationship to a living record, it shows the re
 - **One function reads the cited version**: `versions.queries.cited_commit`, citation in, a merged commit or a typed "no version cited", "pending" or "not resolvable" out. The stale check uses it too, so when that ruling settles the citation's form, that function alone changes.
 - **It never invents an answer.** No version cited, a pending Change, or a version off the default branch's first-parent line is said, with the current text alone. A shallow clone fails closed, naming `git fetch --unshallow`.
 - **A sealed record gets no view**: its text never changes, so every citation of it reads the same text.
+- **"Current text" is this checkout's file**, so an edit not yet merged shows in the diff with no Change listed; the maintainer agreed ("That seems appropriate").
+- **`gather --since-cited` gives both in one call.** The maintainer asked for it now: "Ideally, one agent turn would allow the tooling to get both the content it's needs along with relevant past versions if it requests that." The flag adds the since-cited view of the subject's citations to the bundle; it is off by default, to save tokens.
+- **What the view holds is described in `since-cited --help`**, and `guideline:finding-context` says only when to use it, so the description has one home beside the code that produces it. The maintainer asked for this form here, and will weigh it for other commands separately.
 - **Git work stays bulk and bounded**: the version index lists the Changes; one `git cat-file --batch` reads every cited text and Change record.
 
 ## Rationale
