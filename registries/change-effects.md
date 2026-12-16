@@ -10,12 +10,12 @@ governed_by:
 
 # Change Effects
 
-What a Change did to each record it covers, the `effect` of each `covers_records` entry (`artifact-types/registry.md` § Change). Only `altered` raises the record's number (`guideline:versioning` § A Record's Number).
+What a Change did to each record it covers, the `effect` of each `covers_records` entry (`artifact-types/registry.md` § Change). Only `altered` raises the record's number (`guideline:versioning` § A Record's Number); why: `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it`.
 
 | Value | Meaning |
 | --- | --- |
 | `added` | The Change's commits add the record |
-| `altered` | Its intent changed: an implementing agent would build something different. When it is unclear whether intent changed, it is `altered` |
+| `altered` | Its intent changed: an implementing agent would build something different |
 | `corrected` | It changed, and an implementing agent would build nothing different |
 | `superseded` | Another record takes its place, and it stays for its history |
 | `retired` | The Change's commits remove it from use |

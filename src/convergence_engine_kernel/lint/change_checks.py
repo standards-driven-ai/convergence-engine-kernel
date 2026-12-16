@@ -66,6 +66,7 @@ def covers_records_problems(value: Any) -> list[str]:
     """What is wrong with a Change's `covers_records`, each as a phrase; empty when every entry is well formed."""
     if not isinstance(value, list):
         return [f"{COVERS_FIELD} is a list of {{record_uuid, effect}}"]
+    effects = read_vocabulary(EFFECTS_VOCABULARY)
     problems = []
     for number, entry in enumerate(value, start=1):
         if not isinstance(entry, Mapping) or set(entry) != {"record_uuid", "effect"}:
@@ -73,7 +74,7 @@ def covers_records_problems(value: Any) -> list[str]:
             continue
         if uuid_version(entry["record_uuid"]) is None:
             problems.append(f"{COVERS_FIELD} entry {number}: record_uuid is not a UUID")
-        if entry["effect"] not in (effects := read_vocabulary(EFFECTS_VOCABULARY)):
+        if entry["effect"] not in effects:
             problems.append(f"{COVERS_FIELD} entry {number}: effect is one of {', '.join(sorted(effects))}")
     return problems
 

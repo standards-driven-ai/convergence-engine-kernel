@@ -12,6 +12,7 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
 from convergence_engine_kernel.identity import minted_on
+from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.lint.change_checks import (
     change_sign_off_findings,
     check_change_coverage,
@@ -27,6 +28,7 @@ from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
 from convergence_engine_kernel.records.create import ChangeLinks, create_change
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.review.sign_off import SignOffRequirement
+from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY
 from tests.test_grants import (
     DELEGATE,
     DELEGATED_GRANT,
@@ -44,6 +46,7 @@ from tests.test_grants import (
     write,
 )
 
+EFFECTS_LISTED = ", ".join(sorted(read_vocabulary(EFFECTS_VOCABULARY)))
 PASSED = {"guardrails": ["hidden-choice"], "passed_at": "2026-12-07T11:36:00Z", "source": "https://example.invalid/pull/1"}
 PERSON = SignOffRequirement("person", "policies/a.md", "policies/.engine-review.yaml")
 NONE = SignOffRequirement("none", "notes/a.md", ".engine-review.yaml")
@@ -160,7 +163,10 @@ class TestCoversRecords:
             ([{"record_uuid": COVERED_UUID}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": COVERED_UUID, "effect": "altered", "extra": 1}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": "not-a-uuid", "effect": "altered"}], "record_uuid is not a UUID"),
-            ([{"record_uuid": COVERED_UUID, "effect": "rewritten"}], "effect is one of added, altered, corrected, retired, superseded"),
+            (
+                [{"record_uuid": COVERED_UUID, "effect": "rewritten"}],
+                "effect is one of " + EFFECTS_LISTED,
+            ),
         ],
     )
     def test_malformed_entries_are_named(self, value: Any, expected: str) -> None:

@@ -39,7 +39,7 @@ No alternative was weighed: this Decision records a directive.
 
 ## Consequences
 
-- `registry:change-origins` is added; `engine-record new change` takes `--covers-record`, `--requested-in`, `--request-uuid` and `--recorded-by-engine-uuid`.
+- `registry:change-origins` and `registry:change-effects` are added; `engine-record new change` takes `--covers-record`, `--requested-in`, `--request-uuid` and `--recorded-by-engine-uuid`.
 - The steward's lint is to verify that a `request_uuid` resolves to a request (`backlog:change-and-commit-deferrals`); the kernel's lint checks only its form.
 - A grant may name `recorded_by_engine_uuids`; lint warns on it as on any engine-wide key held by a non-root once those warnings are built.
 
