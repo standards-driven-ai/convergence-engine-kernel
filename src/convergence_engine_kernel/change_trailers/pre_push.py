@@ -33,8 +33,9 @@ def default_branch_name(default_ref: str) -> str:
 
 
 def pushed_ranges(lines: list[str], default_ref: str) -> list[PushedRange]:
-    """Each pushed ref's range: from what the remote holds, or from the default branch for a new branch; a deletion sends
-    nothing. InvalidArgument for a line that is not four fields."""
+    """Each pushed ref's range. A push to the default branch is read from what the remote holds, as the check after a push
+    is; any other branch from the default branch, as CI reads a pull request, since a Change already pushed on the branch
+    is still open. A deletion sends nothing. InvalidArgument for a line that is not four fields."""
     default_remote_ref = "refs/heads/" + default_branch_name(default_ref)
     ranges = []
     for line in lines:
@@ -47,6 +48,6 @@ def pushed_ranges(lines: list[str], default_ref: str) -> list[PushedRange]:
         if _names_no_commit(local_sha):
             continue
         to_default = remote_ref == default_remote_ref
-        base = default_ref if _names_no_commit(remote_sha) else remote_sha
+        base = remote_sha if to_default and not _names_no_commit(remote_sha) else default_ref
         ranges.append(PushedRange(CommitRange(base, local_sha, to_default), to_default))
     return ranges

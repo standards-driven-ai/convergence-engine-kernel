@@ -7,7 +7,7 @@ from convergence_engine_kernel.change_trailers.commit_checks import CommitRange
 from convergence_engine_kernel.change_trailers.pre_push import PushedRange, default_branch_name, pushed_ranges
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.cli import main as lint_main
-from tests.change_trailers_repository import TrailerRepository
+from tests.change_trailers_repository import TrailerRepository, change_uuid
 
 ZEROS = "0" * 40
 LOCAL, REMOTE = "a" * 40, "b" * 40
@@ -20,9 +20,9 @@ class TestDefaultBranchName:
 
 
 class TestPushedRanges:
-    def test_an_existing_branch_is_read_from_what_the_remote_holds(self) -> None:
+    def test_an_existing_branch_is_read_from_the_default_branch_as_ci_reads_it(self) -> None:
         ranges = pushed_ranges([f"refs/heads/work {LOCAL} refs/heads/work {REMOTE}"], "refs/remotes/origin/main")
-        assert ranges == [PushedRange(CommitRange(REMOTE, LOCAL, False), False)]
+        assert ranges == [PushedRange(CommitRange("refs/remotes/origin/main", LOCAL, False), False)]
 
     def test_a_new_branch_is_read_from_the_default_branch(self) -> None:
         ranges = pushed_ranges([f"refs/heads/work {LOCAL} refs/heads/work {ZEROS}"], "refs/remotes/origin/trunk")
@@ -32,7 +32,7 @@ class TestPushedRanges:
         ranges = pushed_ranges([f"refs/heads/main {LOCAL} refs/heads/main {REMOTE}"], "refs/remotes/origin/main")
         assert ranges == [PushedRange(CommitRange(REMOTE, LOCAL, True), True)]
         other = pushed_ranges([f"refs/heads/main {LOCAL} refs/heads/main {REMOTE}"], "refs/remotes/origin/trunk")
-        assert other[0].to_default_branch is False
+        assert other == [PushedRange(CommitRange("refs/remotes/origin/trunk", LOCAL, False), False)]
 
     def test_a_deletion_sends_nothing_and_blank_lines_are_skipped(self) -> None:
         assert pushed_ranges(["", f"(delete) {ZEROS} refs/heads/old {REMOTE}"], "refs/heads/main") == []
@@ -81,6 +81,15 @@ class TestThePrePushCheck:
         repository.commit("untrailered", "--no-verify")
         assert self._run(repository, f"refs/heads/work {repository.head()} refs/heads/work {ZEROS}", monkeypatch) == 1
         assert "CHANGE_COMMIT_TRAILED" in capsys.readouterr().out
+
+    def test_a_second_push_of_a_branch_still_reads_its_change_as_open(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        repository, first = self._pushing(tmp_path)
+        repository.write("src/b.py", "b\n")
+        repository.commit("more", "--trailer", f"Change-UUID: {change_uuid(1)}")
+        assert self._run(repository, f"refs/heads/work {repository.head()} refs/heads/work {first}", monkeypatch) == 0
+        assert "already merged" not in capsys.readouterr().out
 
     def test_base_and_pre_push_are_exclusive(self, tmp_path: Path) -> None:
         with pytest.raises(SystemExit):
