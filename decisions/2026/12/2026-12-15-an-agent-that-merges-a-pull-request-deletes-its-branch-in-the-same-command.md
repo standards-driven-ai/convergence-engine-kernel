@@ -15,7 +15,7 @@ related_records:
 
 ## Challenge Statement
 
-When an agent merges a pull request and deletes its branch in a separate step, the second step can be forgotten or cut short. Merged branches then pile up on the remote, where they are mistaken for live work and invite commits that will never merge. The steward engine made this rule for itself (`{record_kind: decision, record_uuid: 88317a4a-07be-4db3-aef2-84cc84bbab28, record_title: "An agent that merges a pull request deletes its branch in the same command"}` in `steward-convergence-engine`, not yet merged, so cited by identity alone), and named the kernel as its home if the rule was wanted in every engine. Every engine meets the same failure, so the rule belongs in the kernel, which every engine runs on.
+When an agent merges a pull request and deletes its branch in a separate step, the second step can be forgotten or cut short. Merged branches then pile up on the remote, where they are mistaken for live work and invite commits that will never merge. The steward engine made this rule for itself (`{record_kind: decision, record_uuid: 88317a4a-07be-4db3-aef2-84cc84bbab28, record_title: "An agent that merges a pull request deletes its branch in the same command"}` in `steward-convergence-engine`, not yet merged, so cited by identity alone), and named the kernel as its home once the rule was wanted in every engine. Every engine meets the same failure, so the rule belongs in the kernel, which every engine runs on.
 
 ## Decision
 
