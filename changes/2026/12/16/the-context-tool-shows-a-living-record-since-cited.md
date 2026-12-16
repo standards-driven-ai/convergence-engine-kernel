@@ -5,7 +5,7 @@ title: "The context tool shows what changed in a living record since it was cite
 record_schema_version: 1
 scope: repository
 concerns: [change-control]
-covers_records: [{record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, effect: altered}, {record_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2, effect: added}, {record_uuid: e0d340cb-7e0e-4c18-820e-cd3e8d7fb3ad, effect: corrected}]
+covers_records: [{record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, effect: altered}, {record_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
