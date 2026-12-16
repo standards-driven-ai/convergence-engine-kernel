@@ -6,6 +6,7 @@ record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
+  - {record_kind: decision, record_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2, record_title: "The context tool shows what changed in a living record since it was cited"}
 ---
 
 # Finding Context
@@ -23,10 +24,24 @@ How a session, a subagent or a reviewer finds what a piece of work needs: the re
 | What may a change to it reach? | `reach <subject>` | What it governs (by field or by kind declaration) and checks, its later records, everything that cites it |
 | What does it lead to? | `trace <subject> --depth N`, `--within <glob>` or `--follow <field>`, alone or together | Files reached by following its citations outward, as far as the stopping rule says; refused without one |
 | What does it state a relationship with? | `trace <subject> --follow <field>` (repeatable; with `--depth` to stop sooner) | The records reached by following only the named typed fields, such as an endpoint specification's `serves_screens`, to their end; a field no kind in force declares as a link is refused |
+| What changed in a living record since it was cited? | `since-cited <subject>` (`--field <field>`, repeatable, to keep one field's citations) | For each citation in its front matter of a living record: the text at the version cited, the current text, the diff, and the Changes between, each marked altering or correcting (§ Following a Citation to a Living Record) |
 | Everything one kind of work needs, with the text | `gather <recipe> <subject>` (`recipes` lists them) | One bundle: a manifest with the reason for each item, then each item's text, only the governing section where that is all the work needs |
 | What is written about a subject in words? | `topic "<words>"` | A candidate set, never a complete answer: ranked matches, literal matches, one link out of the best ten, and the other passes of their working-paper folders |
 
 `find "<words>"`, `show`, `read <subject>` and `run-sql` complete the set. `read` gives a record whose kind declares `read_whole` (a Decision) whole, however long; another long file gives its outline first, and `--section <heading>` gives one section.
+
+## Following a Citation to a Living Record
+
+A living record (its kind's `shape` is `living` in `record-kinds.yaml`) is edited in place, so the text a citation was read at may not be the text that stands now. `since-cited <record>` reads each reference object in the citing record's front matter and, for each living record cited, gives:
+
+- **the text at the version the citation names**, read at the merged commit its read point resolves to (`guideline:versioning` § Citations);
+- **the current text**, this checkout's file;
+- **a unified diff** from the one to the other, or "unchanged";
+- **the Changes between**, from the version index: each Change covering the record that reached the default branch after the cited version, with its UUID, its title, the commit where it reached the branch, and its effect marked **altering** or **correcting** (any other effect by its own name). An edit in this checkout not yet merged shows in the diff with no Change listed.
+
+Where there is no version to compare, it says why and gives the current text alone: the citation and its result name no version; the version is **pending** (its `read_after_change_uuid` names a Change not yet on the default branch); or it is **not resolvable** (a commit off the default branch's first-parent line, or a file git cannot find there). A sealed record gets no view, since its text never changes; a record held by a workspace or another repository is left to its holder. Where history is missing (a shallow clone), it fails closed and names the command to run, as `engine-versions` does. `trace --follow` names `since-cited` when it reaches a living record. Why: `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited`.
+
+The cited version is read by one function, `versions.queries.cited_commit`, which the stale check uses too; while the citation's version form is open, no other code reads it.
 
 ## What the Tool Reads
 

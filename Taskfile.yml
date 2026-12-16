@@ -109,7 +109,7 @@ tasks:
       - uv run --frozen python benchmarks/context_at_scale.py {{.CLI_ARGS}}
 
   context:
-    desc: "What a piece of work needs, from one call (task context -- governs|cited-by|reach|trace|gather|topic|find|read …; task context -- --help)"
+    desc: "What a piece of work needs, from one call (task context -- governs|cited-by|reach|trace|since-cited|gather|topic|find|read …; task context -- --help)"
     cmds:
       - uv run --frozen engine-context-retrieval {{.CLI_ARGS}}
 
