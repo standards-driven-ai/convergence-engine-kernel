@@ -15,12 +15,12 @@ extends:
 
 ## Challenge Statement
 
-A Change and the commits that carry it must be joined in one direction only, or the join drifts. The maintainer ruled how commits and Changes relate and how merges are treated, and that Changes are required everywhere once their support is built.
+A Change and the commits that carry it must be joined in one direction only, or the join drifts. The ruling sets how commits and Changes relate and how merges are treated, and that Changes are required everywhere once their support is built.
 
 ## Decision
 
 - **Changes are required everywhere**, workspaces included: `changes_required` is always on by default, and a repository is affected when it moves its kernel pin to one with this support (`backlog:changes-required-in-every-repository`).
-- **A commit with no Change is refused, failing closed**, where Changes are required, unless it changes only backlog items and the review battery's run logs. The maintainer: "Are we able to make it so that backlog-only commits and PRs don't need a Change? That seems better." Such a commit needs no trailer, and a pull request made only of such commits records no Change.
+- **A commit with no Change is refused, failing closed**, where Changes are required, unless it changes only backlog items and the review battery's run logs. Backlog items and run logs record work found or checked, not a change to what the repository does, so such a commit needs no trailer, and a pull request made only of such commits records no Change.
 - **One commit belongs to exactly one Change; a Change may have many commits.** A commit spanning several Changes is refused: split it.
 - **Trailers go on commits.** Each commit names its Change in a `Change-UUID:` trailer; the Change does not list its commits.
 - **A clean merge commit carries no trailer.** A merge that resolves conflicts carries the trailer of each Change whose conflicts it resolves.
