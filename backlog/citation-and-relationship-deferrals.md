@@ -19,7 +19,7 @@ cites_decisions:
 
 ## What
 
-Parts of typed citations (`pattern:relationship-field-names`) and of the since-cited view (`guideline:finding-context`) left out when they were built, each until its trigger, and the rulings still awaited that they depend on.
+Parts of typed citations (`pattern:relationship-field-names`) and of the since-cited view (`guideline:finding-context`) left out when they were built, each until its trigger, and the ruling still awaited that they depend on.
 
 ## Why It Matters
 
@@ -32,7 +32,6 @@ Each leaves a known gap; listing them keeps a trigger from passing unnoticed.
 ## Intended Shape
 
 1. **Irregular plurals in a field name.** `kind_plural` knows only the regular English rules, so a kind such as `acceptance_criterion` cannot be named `…_acceptance_criteria`. Intended: an optional `plural` key on a kind's declaration. Trigger: the first kind whose plural is irregular. Gap: such a kind's relationship fields fail `RELATIONSHIP_FIELD_NAME`.
-2. **An effect for a mechanical migration.** A migration Change must list every record it rewrites, each `corrected`, which runs to hundreds of entries. Intended: an effect the version index ignores, or migration commits exempt from the declaration rule, as the maintainer rules. Trigger: the next migration that rewrites more than a few records. Gap: such a Change lists every record.
-3. **The since-cited view inside `gather` recipes.** Trigger: readers ask for it after using the command. Gap: it is a call of its own.
-4. **Kernel records cited from an engine.** The view answers only for records this repository's history holds. Intended: an engine reads its pinned kernel's history for them. Trigger: the citation's version form is ruled. Gap: the view says the record is held elsewhere.
-5. **Rulings awaited.** The form in which a citation names the version it read, which `versions.queries.cited_commit` alone will change to follow; and the name of the field in which a record names the standards it applies. How a record names a path is ruled: `related_paths` is removed, and a field for a file a record reads waits for `backlog:citing-a-file-that-is-not-a-record`. Trigger: each ruling. Gap: the current forms stand unchanged.
+2. **Kernel records cited from an engine.** The view answers only for records this repository's history holds. Intended: an engine reads its pinned kernel's history for them; the maintainer asked for it to be solved once the version form is ruled. Trigger: the citation's version form is ruled. Gap: the view says the record is held elsewhere.
+3. **The citation's version form.** The maintainer approved read points but said "This doesn't seem final. We have more work to do", questioning numbers against Change UUIDs. `read_at_commit` and `read_after_change_uuid` stay as they are, read by `versions.queries.cited_commit` alone, which is all a new form changes; a citation written as a plain ID in prose stays unversioned until then. Trigger: the form is ruled. Gap: the current form stands.
+4. **The standards repository's technical design names its standards in `conforms_to`.** The maintainer ruled that the technical design's `made_under` becomes `conforms_to`, the field a Change uses (`decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it`). The standards repository makes that change, with its own migration, on its own pull request. Trigger: it pins this kernel. Gap: until then the two names differ.
