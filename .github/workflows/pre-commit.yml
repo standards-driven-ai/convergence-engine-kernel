@@ -16,9 +16,15 @@ jobs:
       # actions/checkout v7.0.1, published 2026-07-20: https://github.com/actions/checkout/releases/tag/v7.0.1
       # On a pull request this checks out the merge of the request with its base, so lint checks the merged result:
       # a file in an older shape or a union-merged table out of order is caught before it reaches the default branch.
+      # Two commits deep, so the merge's first parent, the base it merges into, is present: lint's title and
+      # pull-request-citation checks then cover the records the request changes (`--lint-since HEAD^1`). On GitHub the
+      # merge's first parent is the base: seen in a kernel pull request's merge commit, read 2026-12-16 ("Merge <head> into
+      # <base>", parents base then head); TODO(verify) against GitHub's documentation. `fetch-depth` is the action's own
+      # input (its action.yml at this commit, read 2026-12-16).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       # astral-sh/setup-uv v10.3.3, published 2026-10-28: https://github.com/astral-sh/setup-uv/releases/tag/v10.3.3
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
         with:
@@ -31,4 +37,4 @@ jobs:
       - name: Install, frozen
         run: task install
       - name: Lint, type checks, reviewer files and tests
-        run: task pre-commit
+        run: task pre-commit -- --lint-since HEAD^1

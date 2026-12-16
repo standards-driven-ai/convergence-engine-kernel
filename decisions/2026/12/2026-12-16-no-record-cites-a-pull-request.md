@@ -42,6 +42,7 @@ No alternative was weighed: this Decision records a directive.
 
 - `pattern:citation-form` § Shape says a pull request is never a citation; `guideline:versioning` § Citations, 8 gives the interim form for an unmerged record.
 - `engine-lint` gains `PULL_REQUEST_CITATION`. It finds a pull request by its URL (`/pull/`, `/pulls/`, `/merge_requests/`), by "pull request" or "merge request" followed by a number, by "PR" followed by a number, and by `owner/repository#number`.
+- CI passes lint the pull request's base, so the check covers every record the request changes there too, not only at each commit: the workflow checks out two commits deep and runs `task pre-commit -- --lint-since HEAD^1`, and the pre-commit hook passes that to `engine-lint --since`. Git still runs the hook with no arguments, so a commit is linted since `HEAD`.
 - The records of this pull request that cited pull requests now cite the records themselves, by identity alone where those records are not yet merged.
 - A sealed Decision merged before this rule that names a pull request, `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace`, keeps its text: it is ratified and sealed, so lint does not check it.
 

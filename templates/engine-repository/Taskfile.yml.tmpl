@@ -43,9 +43,9 @@ tasks:
       - uv run --frozen ty check
 
   pre-commit:
-    desc: Everything the pre-commit hook runs
+    desc: Everything the pre-commit hook runs (task pre-commit -- --lint-since REV, in CI)
     cmds:
-      - .githooks/pre-commit
+      - .githooks/pre-commit {{.CLI_ARGS}}
 
   review:
     desc: "The review battery's tooling (task review -- scope|write-context|write-reviewers|…; task review -- --help)"

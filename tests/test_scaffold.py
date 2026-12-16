@@ -220,7 +220,11 @@ class TestGeneratedRepository:
         assert [step.get("uses") for step in engine["jobs"]["pre-commit"]["steps"]] == [
             step.get("uses") for step in kernel["jobs"]["pre-commit"]["steps"]
         ]
-        assert engine["jobs"]["pre-commit"]["steps"][-1]["run"] == "task pre-commit"
+        assert engine["jobs"]["pre-commit"]["steps"][-1]["run"] == "task pre-commit -- --lint-since HEAD^1"
+        assert [step.get("with") for step in engine["jobs"]["pre-commit"]["steps"]] == [
+            step.get("with") for step in kernel["jobs"]["pre-commit"]["steps"]
+        ]
+        assert '--since "$lint_since"' in (tmp_path / ".githooks" / "pre-commit").read_text()
 
     def test_the_hook_is_executable_and_other_files_are_not(self, tmp_path: Path) -> None:
         create(tmp_path)

@@ -42,9 +42,9 @@ tasks:
       - uv run --frozen pytest
 
   pre-commit:
-    desc: Everything the pre-commit hook runs, plus the tests
+    desc: Everything the pre-commit hook runs, plus the tests (task pre-commit -- --lint-since REV, in CI)
     cmds:
-      - .githooks/pre-commit
+      - .githooks/pre-commit {{.CLI_ARGS}}
       - task: test
 
   benchmark:
