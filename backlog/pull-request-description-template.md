@@ -28,7 +28,7 @@ The known gap meanwhile: questions for the maintainer are missed or under-specif
 ## Context to Resume
 
 - What exists: the battery drafts the description (`guideline:review-battery` § The Review Battery, 2), and the `review-battery` skill saves it to `.claude/guard-reports/{date}-{branch}.description.md` (its Description step) and fills a guard report section into it (the skill's Summarize step). The engine repository templates carry `.github/workflows/` but no `.github/pull_request_template.md`.
-- Options: a GitHub `pull_request_template.md` written by the scaffold (host-specific: it ties the shape to one host); or a kernel template that `engine-review` renders into the description file, which works on any git host; this item prefers the latter, since nothing else in the kernel's review tooling depends on one host.
+- Options: a GitHub `pull_request_template.md` written by the scaffold (whether other git hosts read it is not checked here: TODO(verify)); or a kernel template that `engine-review` renders into the description file, which works on any git host; this item prefers the latter, since nothing else in the kernel's review tooling depends on one host.
 - The sections to settle: Summary; Requested (request UUID, each ask and its outcome: done, deferred, declined); Changes; Awaiting ratification (the Decisions drafted); Questions for the maintainer (ID, context, options, recommendation); Checks run; Guard report.
 
 ## Intended Shape

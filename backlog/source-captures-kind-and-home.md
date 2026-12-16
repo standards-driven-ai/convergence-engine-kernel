@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-There is no record kind and no home for a source capture: the bytes of an outside page, file or answer as fetched, with where and when they came from. The use-case module's stored-source reader (`utils/stored_sources.py`, `convergence-engine-standards` at commit a859ace424392fd0897f892cd8052146a0cde5da (read 2026-12-15)) already recognizes one by convention (a file whose header's `source` holds the URL, its text the content, or `content_path` naming the bytes beside it), so a capture can be written wherever a session puts it, in no registered kind, at no registered home, which `CONTENT_OUTSIDE_KINDS` is meant to prevent.
+There is no record kind and no home for a source capture: the bytes of an outside page, file or answer as fetched, with where and when they came from. The use-case module's stored-source reader (`utils/stored_sources.py`, `convergence-engine-standards` at commit a859ace424392fd0897f892cd8052146a0cde5da) already recognizes one by convention (a file whose header's `source` holds the URL, its text the content, or `content_path` naming the bytes beside it), so a capture can be written wherever a session puts it, in no registered kind, at no registered home, which `CONTENT_OUTSIDE_KINDS` is meant to prevent.
 
 ## Why It Matters
 
@@ -28,7 +28,7 @@ The known gap meanwhile: captures land in ad-hoc places with ad-hoc headers; a c
 ## Context to Resume
 
 - `backlog:source-records` plans `source` as a kind with a `surface-capture` form, and `backlog:tools-save-fetched-sources` plans one writer every fetching tool calls; this item is the part both need first: the kind's fields for a capture, its home, and how bytes are stored.
-- The convention in use: the use-case module's `utils/stored_sources.py`, `convergence-engine-standards` at commit a859ace424392fd0897f892cd8052146a0cde5da (read 2026-12-15) (`source` header, `content_path`).
+- The convention in use: the use-case module's `utils/stored_sources.py`, `convergence-engine-standards` at commit a859ace424392fd0897f892cd8052146a0cde5da (`source` header, `content_path`).
 - Constraint: a capture holding personal data belongs only in a workspace, since personal data never enters the kernel, an engine or the standards repository (`guideline:repository-routing`); whether a capture is also held to the `personal_data` kind's rules (`decision:2026-12-08-clearance-and-personal-data-are-kernel-kinds-held-only-in-workspaces`) is open.
 - Which engine session made the report was not recorded with the request; ask the steward, which holds request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, before designing.
 - Open question: one `source` kind with a form, or a separate `source_capture` kind the `source` record cites.

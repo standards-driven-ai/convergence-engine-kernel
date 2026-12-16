@@ -27,9 +27,9 @@ The known gap meanwhile: the session counts the runs itself from `guard-log/`. I
 ## Context to Resume
 
 - The rule: `decision:2026-12-15-the-review-battery-is-never-cut-short-and-waits-at-its-third-run` § Consequences.
-- What the logs carry: `branch`, `reviewed_head`, and `reviewed_since` on a re-run (§ Run Log).
+- What the logs carry: `branch`, `reviewed_head`, and `reviewed_since` on a re-run (`guideline:review-battery` § Run Log).
 - Open question: whether a run log should name the request it reviewed (a request UUID), so that two requests on one branch are counted apart.
 
 ## Intended Shape
 
-`engine-review scope` prints the run number: the last whole run on the branch (no `reviewed_since`) and each re-run chained to it by `reviewed_since`. From the third run on, it adds the warning line the guideline requires. `new-run-log` records the number. Tests cover a first run, a re-run chain, and a whole run after a rebase that restarts the count.
+`engine-review scope` prints the run number: the last whole run on the branch (no `reviewed_since`) and each re-run chained to it by `reviewed_since`. From the third run on, it adds the warning line the guideline requires. `new-run-log` records the number. Tests cover a first run, a re-run chain, and a whole run after a rebase, which restarts the count as `guideline:review-battery` § When the Battery Runs now reads; whether it should is KFU-Q5 on the pull request that raised this item.

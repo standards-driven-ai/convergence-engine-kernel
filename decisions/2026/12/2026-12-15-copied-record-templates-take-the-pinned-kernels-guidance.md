@@ -17,7 +17,7 @@ related_records:
 
 ## Challenge Statement
 
-The scaffold copies the kernel's record templates into each engine's `templates/records/`, where people and agents read them; `engine-record` renders from the pinned kernel's own (`backlog:kernel-pin-update` § Context to Resume). A template's guidance, its front-matter lines starting `#`, tells a writer which optional fields exist and what each holds, and the kernel changes it as fields are added. The migration chain treated a copied template as a record: its steps raised the copy's `record_schema_version` line, but nothing ever re-copied its guidance, so engines' copies drifted. On 2026-12-15 the copies in two engines lacked guidance lines the kernel's templates carry (for example the Decision template's `principles`, `principles_set_aside` and `decision_form`), so a reader of an engine's template did not learn of fields it could use. A step could not fix it: `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations` makes each step a pure function frozen when released, and guidance follows the kernel.
+The scaffold copies the kernel's record templates into each engine's `templates/records/`, where people and agents read them; `engine-record` renders from the pinned kernel's own (`backlog:kernel-pin-update` § Context to Resume). A template's guidance, its front-matter lines starting `#`, tells a writer which optional fields exist and what each holds, and the kernel changes it as fields are added. The migration chain treated a copied template as a record: its steps raised the copy's `record_schema_version` line, but nothing ever re-copied its guidance, so engines' copies drifted. The copies of `templates/records/decision.template.md` in `software-design-convergence-engine` at commit c544e761517e8484634b90d110f334ef94ccce44 and in `steward-convergence-engine` at commit 8b31f6f9d5bf53e145d606b732bc779b27eae1ea lacked guidance lines the kernel's template carries (`decision_form`, `resolves_objections`, `principles`, `principles_set_aside`), so a reader of an engine's template did not learn of fields it could use. A step could not fix it: `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations` makes each step a pure function of a file's text with a before and an after fixture, so a step cannot read the pinned kernel's current templates, and the kernel keeps a released step's output unchanged (the note on `_KIND_GOVERNING_DECISIONS` in `src/convergence_engine_kernel/migrations/steps.py`).
 
 ## Decision
 
@@ -37,6 +37,8 @@ The perspective that decided it is that a copy exists to be read, so it is usefu
 
 ### A pass in `engine-migrate` that refreshes the guidance lines only (chosen)
 
+After the shape steps, `engine-migrate` replaces a copy's `#` front-matter lines with the pinned kernel's and changes nothing else in it.
+
 **Advantages**
 
 - Fixes the drift where it arises, at the pin move, with the command that already runs then.
@@ -50,19 +52,26 @@ The perspective that decided it is that a copy exists to be read, so it is usefu
 
 ### A migration step per guidance change
 
+Each change to a kernel template's guidance ships as a new migration step, with its before and after fixtures, written as text frozen into the step.
+
 **Advantages**
 
 - One mechanism: everything `engine-migrate` does is a step with fixtures.
+- Each guidance change is visible as its own step, with fixtures showing exactly what a copy gains.
 
 **Disadvantages**
 
-- Every guidance edit in the kernel would need a new step and fixtures, and a step that read the kernel's current templates would not be frozen, breaking the step rule.
+- Every guidance edit in the kernel would need a new step and fixtures, a cost each time for a change no reader's tool depends on.
+- A step that read the kernel's current templates instead would not be a pure function of the file's text, breaking the step rule.
 
 ### Replace the whole copy with the kernel's template
+
+`engine-migrate` overwrites each copy with the pinned kernel's template whole, then the steps raise nothing, since the copy is already current.
 
 **Advantages**
 
 - Bodies follow too; nothing drifts.
+- Simplest code: no need to find where the guidance sits in a copy.
 
 **Disadvantages**
 
@@ -71,9 +80,8 @@ The perspective that decided it is that a copy exists to be read, so it is usefu
 ## Consequences
 
 - `engine-migrate` has a third phase after moves and steps; `--check` names each stale copy as needing `template-guidance-refresh`.
-- `SHAPE_CURRENT` also reports a stale copy; an engine whose pin moves sees it until it runs the migrate command.
+- An engine whose pin moves sees a `SHAPE_CURRENT` finding on each stale copy until it runs the migrate command.
 - A guidance line an engine changed on purpose in its copy is overwritten: guidance is the kernel's, and an engine's own guidance belongs in its own templates, under names the kernel does not use.
-- A test holds every kernel template's guidance at the end of its front matter, which the refresh relies on.
 
 ## Authors and Contributors
 

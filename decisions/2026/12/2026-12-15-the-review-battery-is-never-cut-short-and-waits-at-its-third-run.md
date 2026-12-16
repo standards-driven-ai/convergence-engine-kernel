@@ -23,7 +23,7 @@ The opposite failure also occurs. When fixes keep bringing in new findings, a se
 ## Decision
 
 1. **The battery is never skipped or cut short to save budget.** It runs whenever `guideline:review-battery` § When the Battery Runs says it runs, and each run covers every selected, applicable guardrail over its diff. A run that did not is reported as partial, whatever the reason.
-2. **At its third run over the same work, the battery warns and waits.** When the third run over the same request on the same branch still finds anything that sends work back, the session warns the maintainer, says why the battery is still finding issues and what it would change next, and waits for the maintainer's input. It does not start a fourth run on its own, and it does not quit leaving the findings unreported.
+2. **At its third run over the same work, the battery warns and waits.** When the third run on the branch, counted from its last whole run, still finds anything that sends work back, the session warns the maintainer, says why the battery is still finding issues and what it would change next, and waits for the maintainer's input. It does not start a fourth run on its own, and it does not quit leaving the findings unreported.
 3. **Three runs is the norm, not a cap the maintainer cannot lift.** The maintainer may direct more runs, a change of approach, or a waiver.
 
 How to run it: `guideline:review-battery` § When the Battery Runs; the `review-battery` skill's Gate step.
@@ -44,7 +44,7 @@ No alternative was weighed: this Decision records a directive.
 
 - `guideline:review-battery` § When the Battery Runs states both rules.
 - The `review-battery` skill's Gate step says a run is never skipped or cut short to save budget, and that at the third run over the same work the session warns the maintainer and waits.
-- A session counts the runs from the branch's run logs (`guideline:review-battery` § Run Log): the last whole run (one with no `reviewed_since`) and each later re-run. A log records the branch, not the request, so a branch carrying more than one request counts them together. No tool counts them yet (`backlog:battery-reports-its-run-number`).
+- A session counts the runs as `guideline:review-battery` § When the Battery Runs says, from the fields § Run Log records. A whole run (after a rebase, say) restarts the count. No tool counts them yet (`backlog:battery-reports-its-run-number`).
 
 ## Authors and Contributors
 

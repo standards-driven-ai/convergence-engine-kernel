@@ -27,7 +27,7 @@ The known gap meanwhile: such records are checked by nothing, not even the revie
 
 ## Context to Resume
 
-- Where it comes from: the refusal above, reported by an engine session in a workspace, as relayed in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245 (secondhand); the refusal itself is the kernel's own code, read here.
+- Where it comes from: the refusal above, reported by an engine session in a workspace, as relayed in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245 (secondhand, TODO(verify)); the refusal itself is the kernel's own code, read here.
 - The rule it meets: `guideline:review-battery` § Standard Module Closed-Question Guardrails; the disclosure gates of `decision:2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates`, which stay fail-closed whatever is chosen here.
 - Options to weigh: (a) `--module {reference}` naming a module release to load from the cache or its repository, without selecting it; (b) refuse, but name the module to select and the command that selects it; (c) select the module implicitly from the records' kinds. (c) hides a choice the group should make; (b) is the cheap first step.
 - Which engine session made the report was not recorded with the request; ask the steward, which holds request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, before designing.
