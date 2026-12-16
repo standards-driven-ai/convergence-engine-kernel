@@ -7,7 +7,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
 from convergence_engine_kernel.front_matter import split_front_matter
-from convergence_engine_kernel.grants.model import QUALIFIED_CAPABILITY_SEPARATOR
+from convergence_engine_kernel.grants.model import split_qualified_capability
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint.config import CONFIG_FILE, config_from_mapping, read_config
@@ -347,10 +347,10 @@ def main(argv: list[str] | None = None) -> int:
                 arguments.role,
                 arguments.capability,
                 known_capabilities(modules),
-                capabilities_by_selected_module=modules.signing_capabilities_by_module,
+                signing_capabilities_by_module=modules.signing_capabilities_by_module,
             )
             for capability in unchecked_qualified_capabilities(arguments.capability, frozenset(modules.signing_capabilities_by_module)):
-                module_slug = capability.split(QUALIFIED_CAPABILITY_SEPARATOR, 1)[0]
+                module_slug, _ = split_qualified_capability(capability)
                 print(
                     f"engine-record: warning: `{capability}` is not checked: the standard module {module_slug} is not selected here."
                     f" The grant entitles nothing unless the {module_slug} module selected where it is relied on signs a kind with"

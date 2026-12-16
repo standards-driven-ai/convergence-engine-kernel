@@ -27,7 +27,7 @@ An engine receives kernel changes only when its pin moves. Without a defined pat
 
 ## Context to Resume
 
-The scaffold copies the kernel's record templates into each engine (`templates/records/`) for reading; `engine-record` renders from the pinned kernel's own templates, so a stale copy misleads a reader but not the tool. A pin-update process, planned in a private working paper, is the intended home. Until the kernel publishes releases, a pin may move to an unmerged kernel commit only under `decision:2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit`.
+The scaffold copies the kernel's record templates into each engine (`templates/records/`) for reading; `engine-record` renders from the pinned kernel's own templates, so a stale copy misleads a reader but not the tool. A copy's guidance lines are now brought to the pinned kernel's by `engine-migrate` and reported by `SHAPE_CURRENT` (`guideline:shapes-and-migrations` § Migrating, 5); its body is not. A pin-update process, planned in a private working paper, is the intended home. Until the kernel publishes releases, a pin may move to an unmerged kernel commit only under `decision:2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit`.
 
 ## Intended Shape
 

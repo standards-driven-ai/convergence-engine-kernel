@@ -70,11 +70,13 @@ class TestEngineMigrateRefreshesGuidance:
         cli.main([str(tmp_path)])
         assert path.read_text(encoding="utf-8") == migrated
 
-    def test_an_up_to_date_copy_is_not_rewritten(self, tmp_path: Path) -> None:
+    def test_an_up_to_date_copy_passes_check_and_is_left_as_it_is(self, tmp_path: Path) -> None:
         kernel = read_template(DECISION_TEMPLATE)
-        write(tmp_path, COPY, kernel)
+        path = write(tmp_path, COPY, kernel)
 
         assert cli.main([str(tmp_path), "--check"]) == 0
+        cli.main([str(tmp_path)])
+        assert path.read_text(encoding="utf-8") == kernel
 
 
 class TestWithKernelGuidance:
@@ -129,4 +131,9 @@ class TestLintReportsAStaleCopy:
         findings = _check_shapes_current(RepositoryFiles(tmp_path, frozenset({COPY})))
 
         assert [(finding.check_id, finding.path) for finding in findings] == [("SHAPE_CURRENT", COPY)]
-        assert "template-guidance" in findings[0].message
+        assert "template-guidance-refresh" in findings[0].message
+
+    def test_a_current_copy_gives_no_finding(self, tmp_path: Path) -> None:
+        write(tmp_path, COPY, read_template(DECISION_TEMPLATE))
+
+        assert _check_shapes_current(RepositoryFiles(tmp_path, frozenset({COPY}))) == []

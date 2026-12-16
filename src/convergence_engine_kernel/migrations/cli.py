@@ -17,7 +17,7 @@ from convergence_engine_kernel.kernel_data import read_template
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
 from convergence_engine_kernel.migrations.template_guidance import (
-    TEMPLATE_GUIDANCE,
+    TEMPLATE_GUIDANCE_REFRESH,
     copied_template_paths,
     kernel_template_names,
     with_kernel_guidance,
@@ -77,10 +77,10 @@ def _refresh_template_guidance(root: Path, paths: list[str], check: bool) -> int
             continue
         stale += 1
         if check:
-            print(f"engine-migrate: {name} needs {TEMPLATE_GUIDANCE}")
+            print(f"engine-migrate: {name} needs {TEMPLATE_GUIDANCE_REFRESH}")
         else:
             replace_atomically(root / name, refreshed)
-            print(f"engine-migrate: {name}: applied {TEMPLATE_GUIDANCE}")
+            print(f"engine-migrate: {name}: applied {TEMPLATE_GUIDANCE_REFRESH}")
     return stale
 
 

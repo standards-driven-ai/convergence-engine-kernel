@@ -36,9 +36,15 @@ def qualified_capability(module_slug: str, capability: str) -> str:
 
 
 def is_qualified_capability(name: str) -> bool:
-    """Whether a capability a grant names is qualified by a standard module's slug; whether that module declares it is
-    checked when the grant is relied on, where the module is selected."""
+    """Whether a capability a grant names is qualified by a standard module's slug. Whether that module declares it is checked
+    where the grant is written when the module is selected there, and always where the grant is relied on."""
     return bool(_QUALIFIED_CAPABILITY.match(name))
+
+
+def split_qualified_capability(name: str) -> tuple[str, str]:
+    """A qualified capability's module slug and its capability."""
+    module_slug, capability = name.split(QUALIFIED_CAPABILITY_SEPARATOR, 1)
+    return module_slug, capability
 
 
 def _unqualified(name: str) -> str:

@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.kernel_data import RECORD_TEMPLATES, kernel_data_root
 
-TEMPLATE_GUIDANCE = "template-guidance"
+TEMPLATE_GUIDANCE_REFRESH = "template-guidance-refresh"
 
 
 def kernel_template_names() -> frozenset[str]:
@@ -49,4 +49,5 @@ def with_kernel_guidance(copy_text: str, kernel_text: str) -> str:
 
 
 def guidance_is_current(copy_text: str, kernel_text: str) -> bool:
+    """Whether the copy's guidance already is the kernel's, so a refresh would change nothing."""
     return with_kernel_guidance(copy_text, kernel_text) == copy_text

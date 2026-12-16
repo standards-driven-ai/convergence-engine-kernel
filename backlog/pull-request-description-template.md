@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-No template gives a pull request's description its shape. Sessions are asked to include a "Requested" section (the request, by its UUID, with no quotation of private material) and a "Questions for the maintainer" section (each question with a stable ID, its full context, the options and a recommendation), but each writes them from the request's brief, so their order, names and completeness vary, and the review battery's guardrails that read the description (`intake-completeness`, `decision-retrospective`, `hidden-choice`) meet a different shape each time.
+No template gives a pull request's description its shape. Sessions are asked (for example in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245) to include a "Requested" section (the request, by its UUID, with no quotation of private material) and a "Questions for the maintainer" section (each question with a stable ID, its full context, the options and a recommendation), but each writes them from the request's brief, so their order, names and completeness vary, and the review battery's guardrails that read the description (`intake-completeness`, `decision-retrospective`, `hidden-choice`) meet a different shape each time.
 
 ## Why It Matters
 
@@ -27,8 +27,8 @@ The known gap meanwhile: questions for the maintainer are missed or under-specif
 
 ## Context to Resume
 
-- What exists: the battery saves the description to `.claude/guard-reports/{date}-{branch}.description.md` (`guideline:review-battery` § The Review Battery, 2) and fills a guard report section into it (the skill's Summarize step). The engine repository templates carry `.github/workflows/` but no `.github/pull_request_template.md`.
-- Options: a GitHub `pull_request_template.md` written by the scaffold (host-specific, shown only in the web form); or a kernel template that `engine-review` renders into the description file, host-neutral (`guideline:harness-support`, vendor independence).
+- What exists: the battery drafts the description (`guideline:review-battery` § The Review Battery, 2), and the `review-battery` skill saves it to `.claude/guard-reports/{date}-{branch}.description.md` (its Description step) and fills a guard report section into it (the skill's Summarize step). The engine repository templates carry `.github/workflows/` but no `.github/pull_request_template.md`.
+- Options: a GitHub `pull_request_template.md` written by the scaffold (host-specific: it ties the shape to one host); or a kernel template that `engine-review` renders into the description file, which works on any git host; this item prefers the latter, since nothing else in the kernel's review tooling depends on one host.
 - The sections to settle: Summary; Requested (request UUID, each ask and its outcome: done, deferred, declined); Changes; Awaiting ratification (the Decisions drafted); Questions for the maintainer (ID, context, options, recommendation); Checks run; Guard report.
 
 ## Intended Shape

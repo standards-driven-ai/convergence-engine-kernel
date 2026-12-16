@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-An engine session reported that `engine-context-retrieval` cannot see its uncommitted drafts, so `cited-by`, `governs` and `gather` answer as if the drafts did not exist and the session falls back to searching by hand.
+An engine session reported, as relayed in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245 (secondhand, TODO(verify): not reproduced, see Context to Resume), that `engine-context-retrieval` cannot see its uncommitted drafts, so `cited-by`, `governs` and `gather` answer as if the drafts did not exist and the session falls back to searching by hand.
 
 ## Why It Matters
 
@@ -27,7 +27,8 @@ The known gap meanwhile: what a draft cites, and what cites it, is missing from 
 
 ## Context to Resume
 
-- Checked 2026-12-15 in a kernel worktree: an untracked new record in the repository's own working tree is indexed and found by both `cited-by` and `find`, since the index reads tracked and untracked, not-ignored files (`git ls-files --cached --others --exclude-standard` in `context_retrieval/git_state.py`). So the reported case is something else, not yet reproduced. Likely candidates: drafts kept in a git-ignored directory (`.claude/`, a scratch folder); drafts in another worktree or another repository than the one asked; or citations into the kernel or another repository, which the tool reads as pinned (`backlog:context-retrieval-resolves-kernel-paths`).
+- Checked 2026-12-15 in a kernel worktree: an untracked new record in the repository's own working tree is indexed and found by both `cited-by` and `find`, since the index reads tracked and untracked, not-ignored files (`git ls-files --cached --others --exclude-standard` in `context_retrieval/git_state.py`). So the reported case is something else, not yet reproduced. Likely candidates: drafts kept in a git-ignored directory (`.claude/`, a scratch folder; on 2026-12-15 a review agent asking `engine-context-retrieval read` for a description file under the git-ignored `.claude/guard-reports/` was told it found nothing); drafts in another worktree or another repository than the one asked; or citations into the kernel or another repository, which the tool reads as pinned (`backlog:context-retrieval-resolves-kernel-paths`).
+- Which engine session made the report was not recorded with the request; ask the steward, which holds request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, before designing.
 - First step: obtain or reproduce the exact command, the repository, and where the drafts were.
 
 ## Intended Shape

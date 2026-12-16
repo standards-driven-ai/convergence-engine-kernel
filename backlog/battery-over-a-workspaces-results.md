@@ -23,11 +23,11 @@ The review battery cannot run over the results an engine writes into a workspace
 
 ## Why It Matters
 
-The known gap meanwhile: an engine's results land in a workspace with lint as their only automatic check; no guardrail reads them, so the questions a battery answers (does the content follow its kind, do its citations support it, is there a hidden choice) go unasked for exactly the output the engines exist to produce. The product and design engines both raised it.
+The known gap meanwhile: an engine's results land in a workspace with lint as their only automatic check; no guardrail reads them, so the questions a battery answers (does the content follow its kind, do its citations support it, is there a hidden choice) go unasked for exactly the output the engines exist to produce. The product and design engines both raised it (the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245; secondhand, TODO(verify) against those engines' own reports).
 
 ## Context to Resume
 
-- Raised by the product and design engines (reported through the steward, 2026-12-15); the exact commands they ran and the refusals they met were not recorded with the report and should be asked for, or reproduced, before designing.
+- Raised by the product and design engines, as relayed in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245 (secondhand, TODO(verify)); the exact commands they ran and the refusals they met were not recorded with the report and should be asked for (from those two engines, through the steward, which holds request 01a27cc1-6a21-72aa-b14b-cdf3a0253245), or reproduced, before designing.
 - What exists: `guideline:review-battery` § Selecting Guardrails (the `.engine-review.yaml` keys), § Battery Modes (a workspace's content goes to the closed-question service only with `closed_questions.workspace_content_permitted_by`), § Standard Module Closed-Question Guardrails (a standard module's checks already run on a workspace's records of its kinds). `guideline:engine-guardrails` covers an engine's own guardrails, which run in the engine's repository.
 - Options to weigh: (a) a workspace `.engine-review.yaml` written by workspace setup, with surfaces from the workspace's kinds and their homes; (b) an engine's guardrails, or a result kind's standard module, carried to the workspace that holds its results, selected there like a standard module; (c) the battery run from the engine's repository over a workspace path.
 - Constraint: privacy. A workspace holds personal data; its guardrails' agents read it on the session's models, and the closed-question gates stay fail-closed.

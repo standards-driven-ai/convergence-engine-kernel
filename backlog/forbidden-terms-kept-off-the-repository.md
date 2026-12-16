@@ -28,7 +28,7 @@ The known gap meanwhile: a private term is guarded only by the battery's privacy
 ## Context to Resume
 
 - Options to weigh: (a) a list in this machine's kernel settings (`machine.yaml`, beside the workspace directory; `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`), read by lint on that machine only; (b) hashed terms committed in `.engine-lint.yaml` (a salted hash of each normalized term, matched against hashes of the text's words and phrases), which guards in CI without disclosing, at the cost of phrase matching and of dictionary attacks on short terms; (c) reuse `.engine-review.local.yaml`'s `forbidden_strings` for lint too.
-- Constraints: a finding never repeats the term (report by number and place, as the review context does); a private list missing on a machine must not silently pass a check it should run (say that the private list was not read); normalization as the closed-question gates do (Unicode NFC, case folded, whitespace collapsed).
+- Constraints: a finding never repeats the term (report by number and place, as the review context does); a private list missing on a machine must not silently pass a check it should run (say that the private list was not read); normalized as the closed-question gates match strings (`guideline:review-battery` § Battery Modes, What may be sent).
 - Related: `backlog:forbidden-strings-in-unchanged-lines`.
 
 ## Intended Shape

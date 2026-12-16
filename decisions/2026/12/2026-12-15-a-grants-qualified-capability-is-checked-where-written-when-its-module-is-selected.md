@@ -6,8 +6,8 @@ record_schema_version: 1
 scope: repository
 decided_on: 2026-12-15
 concerns: [decision-records, standards-packages]
-extends:
-  - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
+revises:
+  - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug", section: Decision}
 related_records:
   - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification"}
 ---
@@ -16,7 +16,7 @@ related_records:
 
 ## Challenge Statement
 
-A grant may name a standard module's capability qualified by the module's slug, `{module_slug}/{capability}` (`decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`). That Decision checked only the name's shape where the grant is written, and listed the cost among its disadvantages: a misspelt qualified name is accepted where it is written and found only when relied on. `engine-record new grant` accepted `use-case/confirm-usecase` silently, even in a repository that selects the use-case module and could see that the module signs nothing under that name. The grant then entitled nothing, and the mistake surfaced only when a member tried to ratify a record and was refused, after the grant had been reviewed and signed.
+A grant may name a standard module's capability qualified by the module's slug, `{module_slug}/{capability}` (`decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`). That Decision checked only the name's shape where the grant is written, and listed the cost among its disadvantages: a misspelt qualified name is accepted where it is written and found only when relied on. `engine-record new grant` accepted a misspelling such as `use-case/confirm-usecase` silently (tested in this change), even in a repository that selects the use-case module, whose one signed kind is signed by `confirm-use-case` (its `record-kinds.yaml`, `convergence-engine-standards` at commit a859ace424392fd0897f892cd8052146a0cde5da (read 2026-12-15)). Such a grant entitles nothing, and the mistake would surface only when a member tried to ratify a record and was refused, after the grant had been reviewed and signed.
 
 ## Decision
 
@@ -36,6 +36,8 @@ The perspective that decided it is the kernel's fail-closed rule, applied as far
 
 ### Refuse where the module is selected, warn where it is not (chosen)
 
+At creation, a qualified name whose module is selected there is checked against that module's `signed_by` and refused when it is not among them; one whose module is not selected is written with a warning on standard error.
+
 **Advantages**
 
 - A misspelt name is refused at the moment it is typed wherever the tool can know it is wrong, before review and signing.
@@ -49,23 +51,31 @@ The perspective that decided it is the kernel's fail-closed rule, applied as far
 
 ### Warn in every case
 
+At creation, any qualified name that the module selected there does not sign with, or whose module is not selected, is written with a warning; nothing is refused.
+
 **Advantages**
 
 - No grant is ever refused for a module's capability, so writing never depends on what is selected where it is written.
+- A grant written where an older release of a module is selected can still name a capability only the newer release, selected where it is relied on, signs with.
 
 **Disadvantages**
 
-- A name the tool knows entitles nothing is still written, against the fail-closed rule.
+- A name the tool knows entitles nothing here is still written, against the fail-closed rule.
+- A warning is easily missed in a tool's output, so the misspelling still tends to surface only at ratify, after review and signing, which is the cost this Decision exists to remove.
 
 ### Refuse whenever the name cannot be checked
 
+At creation, a qualified name is written only when its module is selected there and signs with it; any other is refused.
+
 **Advantages**
 
-- No unchecked name is ever written.
+- No unchecked name is ever written, so every grant is known good where it is written.
+- One rule, with no warning to read or ignore.
 
 **Disadvantages**
 
 - The members-and-grants workspace, which selects no module, could grant no module's capability, undoing the earlier Decision.
+- Making that workspace select every module whose capabilities it grants is the option the earlier Decision rejected, for tying the group's authority records to every member workspace's selections.
 
 ## Consequences
 
