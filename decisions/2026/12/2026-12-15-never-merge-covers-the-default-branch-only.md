@@ -24,7 +24,7 @@ related_records:
 2. **An agent may merge into an integration branch:** a branch that gathers work for one later pull request into the default branch. That pull request still waits for the maintainer.
 3. **Every merge an agent makes deletes the merged branch in the same command** (`decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command`).
 
-Configurable auto-merge into the default branch is left to the steward engine to build, as a backlog item routed there.
+Configurable auto-merge into the default branch is left to the steward engine to build: its `backlog/configurable-auto-merge.md`, in its pull request 3 at commit dfbcfcc5c5c70a0233d52a6af559ae0005696c42.
 
 The rule: `guideline:repository-routing` § When and Where to Push; `guideline:session-conduct` § Merging. The scaffold's `CLAUDE.md` carries it to new engines.
 
