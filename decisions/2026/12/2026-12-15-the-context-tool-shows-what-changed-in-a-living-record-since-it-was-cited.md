@@ -16,7 +16,7 @@ extends:
 
 ## Challenge Statement
 
-A living record (a kind whose `shape` is `living` in `record-kinds.yaml`: a guideline, a registry, a pattern, a backlog item) is edited in place, so the text a citation of it was read at and the text that stands now can differ. A citation names a version (`guideline:versioning` § Citations), and `engine-versions stale` says whether an altering Change has reached the default branch since, but nothing showed what the cited text said, what it says now, or which Changes came between. A session or reviewer following a relationship to a living record had to find the commit, run `git show` and `git diff` by hand, and read each Change record to tell an altering Change from a correcting one; most did not, and worked from the current text as if it were the cited one. The form a citation names its version in is itself still open, awaiting the maintainer's ruling: today it is a read point, a merged commit (`read_at_commit`) or the Change of the same request (`read_after_change_uuid`).
+A living record (a kind whose `shape` is `living` in `record-kinds.yaml`: a guideline, a registry, a pattern, a backlog item) is edited in place, so the text a citation of it was read at and the text that stands now can differ. A citation names a version (`guideline:versioning` § Citations), and `engine-versions stale` says whether an altering Change has reached the default branch since, but nothing showed what the cited text said, what it says now, or which Changes came between. A session or reviewer following a relationship to a living record had to find the commit, run `git show` and `git diff` by hand, and read each Change record to tell an altering Change from a correcting one; most did not, and worked from the current text as if it were the cited one. The form a citation names its version in is itself still open, awaiting a ruling: today it is a read point, a merged commit (`read_at_commit`) or the Change of the same request (`read_after_change_uuid`).
 
 ## Decision
 
@@ -26,9 +26,9 @@ When the context tool follows a relationship to a living record, it shows the re
 - **One function reads the cited version**: `versions.queries.cited_commit`, citation in, a merged commit or a typed "no version cited", "pending" or "not resolvable" out. The stale check uses it too, so when that ruling settles the citation's form, that function alone changes.
 - **It never invents an answer.** No version cited, a pending Change, or a version off the default branch's first-parent line is said, with the current text alone. A shallow clone fails closed, naming `git fetch --unshallow`.
 - **A sealed record gets no view**: its text never changes, so every citation of it reads the same text.
-- **"Current text" is this checkout's file**, so an edit not yet merged shows in the diff with no Change listed; the maintainer agreed ("That seems appropriate").
-- **`gather --since-cited` gives both in one call.** The maintainer asked for it now: "Ideally, one agent turn would allow the tooling to get both the content it's needs along with relevant past versions if it requests that." The flag adds the since-cited view of the subject's citations to the bundle; it is off by default, to save tokens.
-- **What the view holds is described in `since-cited --help`**, and `guideline:finding-context` says only when to use it, so the description has one home beside the code that produces it. The maintainer asked for this form here, and will weigh it for other commands separately.
+- **"Current text" is this checkout's file**, so an edit not yet merged shows in the diff with no Change listed.
+- **`gather --since-cited` gives both in one call.** One agent turn gets both the content it needs and the past versions it asks for. The flag adds the since-cited view of the subject's citations to the bundle; it is off by default, to save tokens.
+- **What the view holds is described in `since-cited --help`**, and `guideline:finding-context` says only when to use it, so the description has one home beside the code that produces it. Other commands are weighed for the same form separately.
 - **Git work stays bulk and bounded**: the version index lists the Changes; one `git cat-file --batch` reads every cited text and Change record.
 
 ## Rationale
