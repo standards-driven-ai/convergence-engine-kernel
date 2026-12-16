@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from convergence_engine_kernel.relationship_fields import english_plural
 from convergence_engine_kernel.tool_commands import runnable
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -528,12 +529,12 @@ _KIND_NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 
 
 def _cited_kinds_plural(kind_name: str) -> str:
-    """The plural of a kind name's last word, by the regular English rules, frozen with this step."""
-    if re.search(r"[^aeiou]y$", kind_name):
-        return kind_name[:-1] + "ies"
-    if re.search(r"(?:s|x|z|ch|sh)$", kind_name):
-        return kind_name + "es"
-    return kind_name + "s"
+    """The plural of a kind name's last word in English. A declaration's own `plural` is not in a record's text, so a kind
+    declaring one has its entries moved by the English rule and refused by FIELDS_ALLOWED where the two differ; every kind
+    a record could cite when the step was written takes the regular plural, so a later irregular form changes nothing
+    it did."""
+    head, _, last = kind_name.rpartition("_")
+    return f"{head}_{english_plural(last)}" if head else english_plural(last)
 
 
 def _reference_lists_as_blocks(lines: list[str]) -> list[str] | None:

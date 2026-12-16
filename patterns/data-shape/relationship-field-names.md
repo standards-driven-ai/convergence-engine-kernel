@@ -26,7 +26,7 @@ A relationship field's name has two parts, joined by `_`, in lowercase words joi
 | Kind | The one kind the field points to, the kind's own name: in the plural for a `references` field, as it is for a `reference` field | Yes |
 
 - **The field names that one kind in `reference_kinds`.** A field that may hold several kinds, or any kind, has no kind to be named for, so it takes no new name.
-- **The plural is the regular English plural of the kind name's last word**: `-y` after a consonant becomes `-ies` (`cites_registries`), a word ending `s`, `x`, `z`, `ch` or `sh` takes `-es`, and every other takes `-s` (`cites_decisions`, `cites_backlog_items`).
+- **The plural is the English plural of the kind name's last word**: an irregular form where English has one (`acceptance_criterion` → `cites_acceptance_criteria`, `analysis` → `analyses`), else `-y` after a consonant becomes `-ies` (`cites_registries`), a word ending `s`, `x`, `z`, `ch` or `sh` takes `-es`, and every other takes `-s` (`cites_decisions`, `cites_backlog_items`). A kind whose plural English gives otherwise states it in its declaration's `plural` key, which wins.
 - **`cites` is the verb of a plain citation**: `cites_{plural of the cited kind}`. When a kind takes it rather than a verb of its own: `guideline:record-kind-standard` § What Every Kind Meets, 7.
 - **Names kept from before the form**, on any kind, never renamed: `registry:kept-relationship-field-names`.
 - **Never a generic name**: `related_records`, `references`, `links`, or any name that does not say what the relationship is.

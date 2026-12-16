@@ -13,7 +13,9 @@ from convergence_engine_kernel.lint.module_checks import _declaration_findings
 from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.record_kinds import kernel_declared_kinds
 from convergence_engine_kernel.relationship_fields import (
+    IRREGULAR_PLURALS,
     cites_field,
+    english_plural,
     kept_relationship_field_names,
     kind_plural,
     relationship_field_name_problem,
@@ -42,6 +44,52 @@ class TestKindPlural:
     )
     def test_the_last_word_takes_the_regular_plural(self, kind_name: str, plural: str) -> None:
         assert kind_plural(kind_name) == plural
+
+    @pytest.mark.parametrize(
+        ("kind_name", "plural"),
+        [
+            ("acceptance_criterion", "acceptance_criteria"),
+            ("risk_analysis", "risk_analyses"),
+            ("hypothesis", "hypotheses"),
+            ("data_matrix", "data_matrices"),
+            ("leaf", "leaves"),
+            ("life", "lives"),
+            ("person", "people"),
+            ("child", "children"),
+            ("hero", "heroes"),
+            ("series", "series"),
+            ("quiz", "quizzes"),
+            ("datum", "data"),
+            ("cactus", "cacti"),
+        ],
+    )
+    def test_the_last_word_takes_its_irregular_plural(self, kind_name: str, plural: str) -> None:
+        assert kind_plural(kind_name) == plural
+
+    def test_the_irregular_forms_are_read_before_the_rules(self) -> None:
+        assert all(english_plural(word) == plural for word, plural in IRREGULAR_PLURALS.items())
+        assert english_plural("analysis") != "analysises" and english_plural("criterion") != "criterions"
+
+    def test_every_kernel_kind_has_the_plural_its_cites_fields_use(self) -> None:
+        names = {kind["name"] for kind in kernel_declared_kinds()}
+        expected = {name: name + "s" for name in names} | {"registry": "registries", "use_case": "use_cases"}
+        assert {name: kind_plural(name) for name in names} == {name: expected[name] for name in names}
+        declared = {field for kind in kernel_declared_kinds() for field in kind["fields"] if field.startswith("cites_")}
+        assert declared <= {cites_field(name) for name in names}
+
+    def test_a_declared_plural_overrides_the_derived_one(self) -> None:
+        assert kind_plural("octopus", {"octopus": "octopodes"}) == "octopodes"
+        assert kind_plural("octopus", {}) == "octopuses"
+        assert cites_field("octopus", {"octopus": "octopodes"}) == "cites_octopodes"
+
+    def test_a_declared_plural_is_read_by_the_naming_check_and_checked_for_form(self) -> None:
+        kind = {**with_field("cites_rulings_made", {"type": "references", "reference_kinds": ["ruling"]}), "plural": "rulings_made"}
+        assert relationship_field_name_problems({"kinds": [kind]}) == []
+        assert relationship_field_name_problems({"kinds": [{**kind, "plural": "rulings"}]}) != []
+        assert check_declaration({"kinds": [kind]}) == []
+        assert [problem.message for problem in check_declaration({"kinds": [{**kind, "plural": "Rulings!"}]})] == [
+            "kind ruling: plural is the kind name in the plural, lowercase words joined by underscores"
+        ]
 
     def test_a_record_cites_a_kind_in_the_field_named_for_its_plural(self) -> None:
         assert cites_field("registry") == "cites_registries"

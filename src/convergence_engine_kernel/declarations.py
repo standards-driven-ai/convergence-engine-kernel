@@ -11,7 +11,12 @@ from typing import Any
 
 from convergence_engine_kernel.identity import IdentityClass
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
-from convergence_engine_kernel.relationship_fields import REFERENCE_TYPES, relationship_field_name_problem
+from convergence_engine_kernel.relationship_fields import (
+    REFERENCE_TYPES,
+    declared_plurals,
+    kernel_plurals,
+    relationship_field_name_problem,
+)
 
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 CITED_AS_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
@@ -72,6 +77,7 @@ _KIND_KEYS = frozenset(
         "template",
         "record_schema_version",
         "purpose",
+        "plural",
     }
 )
 _REQUIRED_KIND_KEYS = (
@@ -226,6 +232,8 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         problems.append(_problem(f"kind {label}: the name is lowercase words joined by underscores"))
     if not isinstance(kind["cited_as"], str) or not CITED_AS_PATTERN.match(kind["cited_as"]):
         problems.append(_problem(f"kind {label}: cited_as is lowercase words joined by hyphens"))
+    if "plural" in kind and not (isinstance(kind["plural"], str) and NAME_PATTERN.match(kind["plural"])):
+        problems.append(_problem(f"kind {label}: plural is the kind name in the plural, lowercase words joined by underscores"))
     for key, allowed in (("identity_class", IDENTITY_CLASSES | {"slug-only", "singleton"}), ("shape", SHAPES)):
         if kind[key] not in allowed:
             problems.append(_problem(f"kind {label}: {key} is one of {', '.join(sorted(allowed))}"))
@@ -421,9 +429,10 @@ def relationship_field_name_problems(raw: Any) -> list[str]:
     """Each declared reference field whose name does not follow the naming form of a relationship field
     (pattern:relationship-field-names; RELATIONSHIP_FIELD_NAME). Only for a declaration `check_declaration` has passed."""
     problems = []
+    plurals = {**kernel_plurals(), **declared_plurals(raw["kinds"])}
     for kind in raw["kinds"]:
         for field_name, spec in kind["fields"].items():
-            problem = relationship_field_name_problem(field_name, spec["type"], tuple(spec.get("reference_kinds", ())))
+            problem = relationship_field_name_problem(field_name, spec["type"], tuple(spec.get("reference_kinds", ())), plurals)
             if problem is not None:
                 problems.append(f"kind {kind['name']}, field {field_name}: {problem}")
     return problems

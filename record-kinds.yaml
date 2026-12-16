@@ -8,7 +8,8 @@
 # type names its registry under `vocabulary`; a reference field may limit the kinds it names under `reference_kinds`. Each
 # relationship is a reference field of its own (artifact-types/registry.md § The Record Header, rule 11), named by
 # pattern:relationship-field-names (RELATIONSHIP_FIELD_NAME); a record cites another without changing it in
-# `cites_{plural of the cited kind}`, declared for each kind its records cite. A record holds exactly one field of each
+# `cites_{plural of the cited kind}`, declared for each kind its records cite. A kind's plural is its last word's English
+# plural, irregular forms included; `plural` overrides it where English gives another. A record holds exactly one field of each
 # `required_one_of` group, and at least one of each `required_any_of` group. An event (shape `event`) is time-ordered and never cited by name: it has
 # no slug and no title, its header starts with its UUID, and its home is named by when it happened
 # (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
