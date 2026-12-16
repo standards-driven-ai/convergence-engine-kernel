@@ -4,7 +4,9 @@ Only commits no remote-tracking branch holds are rewritten. Each one missing its
 (`assignment`), with `--assign COMMIT=CHANGE` as the explicit choice, the Changes open at HEAD, and this worktree's
 selection. A clean merge stays without one; a merge that resolved conflicts gets the trailers of the Changes it
 resolves. The commits are made again with `git commit-tree` over the same trees, authors, committers and times, so the
-working tree and the index never change; the branch moves only when every commit could be assigned.
+working tree and the index never change; the branch moves only when every commit could be assigned. A signed commit is
+signed again with the key git is configured to sign with (`user.signingkey`, `gpg.format`); where git cannot sign, the
+repair is refused and nothing is rewritten, so a signature is never dropped.
 A pushed commit missing its trailer is reported and left as it is.
 """
 
@@ -19,6 +21,7 @@ from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.config import MergePolicy
+from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import default_branch_ref
 
 IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
@@ -120,7 +123,17 @@ def add_missing_change_trailers(root: Path, policy: MergePolicy, assignments: Ma
             continue
         identity = git.commit_identity(root, commit.commit)
         message = git.with_trailers(identity.message, added) if added else identity.message
-        rewritten[commit.commit] = git.commit_tree(root, commit.tree, parents, replace(identity, message=message))
+        signed = git.is_signed(root, commit.commit)
+        try:
+            rewritten[commit.commit] = git.commit_tree(root, commit.tree, parents, replace(identity, message=message), sign=signed)
+        except HistoryUnavailable as error:
+            if not signed:
+                raise
+            raise InvalidArgument(
+                f"{commit.commit} is signed, and git could not sign it again, so nothing was rewritten: set the key git signs"
+                " with (`git config user.signingkey …`, and `gpg.format ssh` or `x509` for those keys), then run this again"
+                f" ({error})"
+            ) from error
     new_head = rewritten.get(old_head, old_head)
     git.update_ref(root, branch, new_head, old_head, "engine-record add-missing-change-trailers")
     return RepairResult(plan, rewritten, new_head)

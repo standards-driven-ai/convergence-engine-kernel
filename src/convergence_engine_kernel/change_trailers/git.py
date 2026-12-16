@@ -218,9 +218,23 @@ def commit_identity(root: Path, commit: str) -> CommitIdentity:
     )
 
 
-def commit_tree(root: Path, tree: str, parents: Iterable[str], identity: CommitIdentity) -> str:
+_SIGNATURE_HEADERS = ("gpgsig ", "gpgsig-sha256 ")
+
+
+def carries_signature(raw_commit: str) -> bool:
+    """Whether a commit object's text carries a signature header: git writes an OpenPGP, SSH or X.509 signature as
+    `gpgsig` (or `gpgsig-sha256`) among the headers before the message."""
+    headers = raw_commit.split("\n\n", 1)[0]
+    return any(line.startswith(_SIGNATURE_HEADERS) for line in headers.split("\n"))
+
+
+def is_signed(root: Path, commit: str) -> bool:
+    return carries_signature(run(root, "cat-file", "commit", commit))
+
+
+def commit_tree(root: Path, tree: str, parents: Iterable[str], identity: CommitIdentity, sign: bool = False) -> str:
     """A new commit of `tree` with the given parents, author, committer, times and message."""
-    arguments = ["commit-tree", tree]
+    arguments = ["commit-tree", *(["-S"] if sign else []), tree]
     for parent in parents:
         arguments += ["-p", parent]
     environment = {

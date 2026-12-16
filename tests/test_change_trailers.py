@@ -1,6 +1,8 @@
 """Each commit names its one Change: the rule, the commit-msg hook, the repair, and the range checks
 (guideline:changes-and-commits)."""
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -9,6 +11,7 @@ import yaml
 from convergence_engine_kernel.change_trailers.assignment import Assigned, OpenChange, Refused, assign_change, claims
 from convergence_engine_kernel.change_trailers.changed_paths import with_changed_paths, write_changed_paths
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
+from convergence_engine_kernel.change_trailers.git import carries_signature
 from convergence_engine_kernel.change_trailers.repair import add_missing_change_trailers
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.errors import InvalidArgument
@@ -211,6 +214,19 @@ class TestTheHook:
         assert repository.trailers("HEAD") == [C2] and repository.trailers("HEAD~1") == [C1]
 
 
+class TestCarriesSignature:
+    @pytest.mark.parametrize(
+        ("raw", "signed"),
+        [
+            ("tree t\nauthor a\ngpgsig -----BEGIN SSH SIGNATURE-----\n x\n\nmessage\n", True),
+            ("tree t\ngpgsig-sha256 -----BEGIN PGP SIGNATURE-----\n\nmessage\n", True),
+            ("tree t\nauthor a\n\nmessage naming gpgsig here\ngpgsig in the body\n", False),
+        ],
+    )
+    def test_only_a_signature_header_counts(self, raw: str, signed: bool) -> None:
+        assert carries_signature(raw) is signed
+
+
 class TestTheRepair:
     def _untrailered(self, tmp_path: Path) -> TrailerRepository:
         repository = TrailerRepository(tmp_path, hook=False)
@@ -238,6 +254,61 @@ class TestTheRepair:
         assert repository.trailers("HEAD") == [C1] and repository.trailers("HEAD~1") == [C1]
         assert repository.git("log", "--format=%T %an %ad", "main..HEAD").stdout == trees
         assert repository.git("status", "--porcelain").stdout == ""
+
+    def _signing(self, tmp_path: Path) -> TrailerRepository:
+        """A branch of two unpushed commits, both signed with an SSH key, missing their trailers."""
+        repository = TrailerRepository(tmp_path, hook=False)
+        key = tmp_path.parent / f"{tmp_path.name}-key"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "tester", "-f", str(key)], check=True)
+        allowed = tmp_path.parent / f"{tmp_path.name}-allowed"
+        allowed.write_text("tester@example.org " + key.with_suffix(".pub").read_text())
+        for name, value in (("gpg.format", "ssh"), ("user.signingkey", str(key)), ("gpg.ssh.allowedSignersFile", str(allowed))):
+            repository.git("config", name, value)
+        repository.write("README.md", "start\n")
+        repository.commit("start")
+        remote = tmp_path.parent / f"{tmp_path.name}-remote.git"
+        repository.git("init", "-q", "--bare", str(remote))
+        repository.git("remote", "add", "origin", str(remote))
+        repository.git("push", "-q", "origin", "main")
+        repository.git("fetch", "-q", "origin")
+        repository.git("checkout", "-q", "-b", "work")
+        repository.write_change(1, "first")
+        repository.commit("record", "-S")
+        repository.write("src/a.py", "a = 1\n")
+        repository.commit("code", "-S")
+        return repository
+
+    @pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="needs ssh-keygen to make a signing key")
+    def test_a_signed_commit_is_signed_again_with_the_configured_ssh_key(self, tmp_path: Path) -> None:
+        repository = self._signing(tmp_path)
+        repository.select(1)
+        result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert len(result.rewritten) == 2 and repository.trailers("HEAD") == [C1]
+        for revision in ("HEAD", "HEAD~1"):
+            assert repository.git("verify-commit", revision, check=False).returncode == 0
+
+    @pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="needs ssh-keygen to make a signing key")
+    def test_a_signed_commit_with_no_key_to_sign_it_again_is_refused_and_nothing_moves(self, tmp_path: Path) -> None:
+        repository = self._signing(tmp_path)
+        repository.select(1)
+        before = repository.head()
+        repository.git("config", "user.signingkey", str(tmp_path.parent / "no-such-key"))
+        with pytest.raises(InvalidArgument, match="is signed, and git could not sign it again") as refused:
+            add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert "user.signingkey" in str(refused.value)
+        assert repository.head() == before and repository.trailers("HEAD") == []
+
+    @pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="needs ssh-keygen to make a signing key")
+    def test_an_unsigned_commit_stays_unsigned_where_signing_is_configured(self, tmp_path: Path) -> None:
+        repository = self._signing(tmp_path)
+        repository.write("src/b.py", "b = 1\n")
+        repository.commit("unsigned", "--no-gpg-sign")
+        repository.git("config", "commit.gpgsign", "true")
+        repository.select(1)
+        add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert repository.trailers("HEAD") == [C1]
+        assert "gpgsig" not in repository.git("cat-file", "commit", "HEAD").stdout
+        assert repository.git("verify-commit", "HEAD~1", check=False).returncode == 0
 
     def test_a_dry_run_changes_nothing(self, tmp_path: Path) -> None:
         repository = self._untrailered(tmp_path)

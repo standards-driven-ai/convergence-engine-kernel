@@ -30,8 +30,7 @@ Each leaves a known gap; listing them keeps a trigger from passing unnoticed.
 
 ## Intended Shape
 
-1. **Keeping a commit's signature through the repair.** `add-missing-change-trailers` makes commits again without their GPG or SSH signatures. Trigger: a repository requires signed commits. Gap until then: a repaired commit is unsigned, and the repair says nothing about it.
-2. **Each stored path's effect** (added, changed, removed, renamed) beside `changed_paths`. Trigger: a reader of a squash-merged Change needs to know a path was removed or renamed without the history. Gap: only the paths are stored.
-3. **Claiming paths before the first commit where squash merging is off.** There a Change claims only records, so a source file goes with the selected Change. Trigger: sessions routinely commit unclaimed files under the wrong Change. Gap: the selection decides them, and review catches a misplaced file.
-4. **Resolving `request_uuid` to a request.** The kernel checks only its form; the steward's lint is to check it names a request. Trigger: the steward reads kernel Changes. Gap: a mistyped request UUID passes the kernel's lint.
-5. **The kernel's own `recorded_by_engine_uuids` warnings** for a non-root holder of an engine-wide key, alongside the other engine-wide keys. Trigger: those warnings are built. Gap: lint says nothing about a broad `recorded_by_engine_uuids` grant.
+1. **Each stored path's effect** (added, changed, removed, renamed) beside `changed_paths`. Trigger: a reader of a squash-merged Change needs to know a path was removed or renamed without the history. Gap: only the paths are stored.
+2. **Claiming paths before the first commit where squash merging is off.** There a Change claims only records, so a source file goes with the selected Change. Trigger: sessions routinely commit unclaimed files under the wrong Change. Gap: the selection decides them, and review catches a misplaced file.
+3. **Resolving `request_uuid` to a request.** The kernel checks only its form; the steward's lint is to check it names a request. Trigger: the steward reads kernel Changes. Gap: a mistyped request UUID passes the kernel's lint.
+4. **The kernel's own `recorded_by_engine_uuids` warnings** for a non-root holder of an engine-wide key, alongside the other engine-wide keys. Trigger: those warnings are built. Gap: lint says nothing about a broad `recorded_by_engine_uuids` grant.
