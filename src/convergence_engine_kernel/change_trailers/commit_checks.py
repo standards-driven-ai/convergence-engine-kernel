@@ -35,7 +35,7 @@ from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
 from convergence_engine_kernel.statements.gate import shown_by_run_log
-from convergence_engine_kernel.versions import history, queries
+from convergence_engine_kernel.versions import history, queries, store
 from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION
 from convergence_engine_kernel.versions.index import range_index
 from convergence_engine_kernel.yaml_loading import load_yaml
@@ -225,8 +225,22 @@ def _review_findings(
     return [Finding("CHANGE_REVIEWED", record.path, f"is not reviewed: it needs {needs}. {sign_off_line(requirement)}")]
 
 
+def declared_records(fields: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """The `{record_uuid, effect}` pairs a Change record's `covers_records` lists; malformed entries are left to record lint."""
+    entries = fields.get("covers_records")
+    return [
+        (entry["record_uuid"], entry["effect"])
+        for entry in (entries if isinstance(entries, list) else [])
+        if isinstance(entry, Mapping) and isinstance(entry.get("record_uuid"), str) and isinstance(entry.get("effect"), str)
+    ]
+
+
 def _record_findings(root: Path, commit_range: CommitRange, index_registries: frozenset[str], state: _RangeState) -> list[Finding]:
     pull_request = range_index(root, commit_range.base, commit_range.head)
+    if not commit_range.on_default_branch:
+        # Before it merges a Change is a draft: what it declares is what its record says at the head, not when first committed.
+        for record in state.head_changes.values():
+            store.replace_covered(pull_request.conn, record.change_uuid, declared_records(record.fields))
     problems = queries.agreement_problems(pull_request, index_registries, one_pull_request=not commit_range.on_default_branch)
     paths = {record.change_uuid: record.path for record in state.head_changes.values()}
     return [

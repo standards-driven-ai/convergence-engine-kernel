@@ -106,6 +106,18 @@ def insert_line_commit(conn: sqlite3.Connection, seq: int, commit_id: str, commi
     conn.execute("INSERT INTO line_commits (seq, commit_id, committed_at) VALUES (?, ?, ?)", (seq, commit_id, committed_at))
 
 
+def replace_covered(conn: sqlite3.Connection, change_uuid: str, covered: Iterable[tuple[str, str]]) -> None:
+    """A Change's declared records, replaced by those its record now declares, at the seq it first reached the line."""
+    seq = change_seq(conn, change_uuid)
+    if seq is None:
+        return
+    conn.execute("DELETE FROM covered WHERE change_uuid = ?", (change_uuid,))
+    conn.executemany(
+        "INSERT INTO covered (change_uuid, record_uuid, effect, seq) VALUES (?, ?, ?, ?)",
+        [(change_uuid, record_uuid, effect, seq) for record_uuid, effect in covered],
+    )
+
+
 def change_seq(conn: sqlite3.Connection, change_uuid: str) -> int | None:
     row = conn.execute("SELECT seq FROM changes WHERE change_uuid = ?", (change_uuid,)).fetchone()
     return int(row[0]) if row else None

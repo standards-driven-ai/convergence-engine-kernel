@@ -344,6 +344,16 @@ class TestTheRangeChecks:
         repository.commit("record only")
         assert ids(self.check(repository)) == ["CHANGE_HAS_COMMITS"]
 
+    def test_before_it_merges_a_change_declares_what_its_record_says_at_the_head(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", covers=((OTHER_RECORD_UUID, "altered"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.commit("work")
+        assert ids(self.check(repository)) == ["CHANGE_RECORDS_IN_COMMITS", "CHANGE_RECORDS_IN_COMMITS"]
+        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
+        repository.commit("declare what the work touched")
+        assert self.check(repository) == []
+
     def test_a_touched_record_the_change_does_not_declare_disagrees(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
         repository.write_change(1, "first", extra=RATIFIED)
