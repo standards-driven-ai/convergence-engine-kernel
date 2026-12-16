@@ -4,7 +4,8 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
 
 - CHANGE_RANGE_UNRESOLVED: the range cannot be read whole (an unknown revision, a shallow boundary inside it, git failing).
   It fails closed: nothing else is judged on a partial answer.
-- CHANGE_COMMIT_TRAILED: every commit names exactly one Change; a clean merge names none; a merge that resolved conflicts
+- CHANGE_COMMIT_TRAILED: every commit names exactly one Change, but one changing only backlog items and run logs may name
+  none; a clean merge names none; a merge that resolved conflicts
   names the Changes it resolves.
 - CHANGE_TRAILER_RESOLVES: each trailer names a Change record at `head`; a commit other than a merge names one opened in
   the range, never one already merged.
@@ -27,6 +28,7 @@ from typing import Any
 from yaml import YAMLError
 
 from convergence_engine_kernel.change_trailers import git
+from convergence_engine_kernel.change_trailers.assignment import needs_no_change
 from convergence_engine_kernel.change_trailers.branch_changes import (
     BRANCH_COMMITS_FIELD,
     CHANGED_PATHS_FIELD,
@@ -137,7 +139,7 @@ def _commit_findings(
         return findings, owners
     if len(commit.change_uuids) > 1:
         findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, f"names {len(commit.change_uuids)} Changes: split this commit"))
-    elif not owners and policy.changes_required:
+    elif not owners and policy.changes_required and not needs_no_change(commit.paths):
         findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, "names no Change: add its trailer (add-missing-change-trailers)"))
     return findings, owners
 

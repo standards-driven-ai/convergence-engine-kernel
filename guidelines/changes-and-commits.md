@@ -36,7 +36,7 @@ Every commit carries exactly one `Change-UUID:` trailer, added by the `commit-ms
 1. **The message names it.** `git commit --trailer "Change-UUID: <uuid>"` (git-commit Documentation, Git project, https://git-scm.com/docs/git-commit, `--trailer`, read 2026-12-16). It must be an open Change: its record is in the tree being committed and not on the default branch. A message naming two Changes, or one Change while a staged path is claimed only by others, is refused.
 2. **The paths claim it.** An open Change claims its own record, each record its `covers_records` declares, and each path its `changed_paths` lists. When every claimed staged path is claimed by one Change, that Change; paths nobody claims go with it. Paths claimed by different Changes are refused: split this commit. Paths claimed alike by several take the selected Change if it is among them, else the commit is refused.
 3. **The worktree's selection.** `engine-record select-change <uuid-or-slug>` (`--clear` to clear) keeps one Change per worktree, in the worktree's own git directory, never committed. `engine-record new change` selects the Change it creates unless given `--no-select`. A selected Change that is no longer open is refused. When step 2 named one Change and unclaimed paths would join it while another is selected, the commit is refused, so a file is never credited to a Change nobody chose.
-4. **Nothing settles it.** The commit is refused, naming the three commands above; only where `changes_required: false` is it made without a trailer.
+4. **Nothing settles it.** The commit is refused, naming the three commands above; only where `changes_required: false` is it made without a trailer, or where every path it changes is a backlog item (`backlog/{slug}.md`) or a run log (`guard-log/`). Such a commit needs no Change, so a pull request made only of them records none.
 
 A worktree may hold many open Changes; a Change may have many commits; a commit has one Change.
 
@@ -69,7 +69,7 @@ Where it is off, no Change stores `changed_paths` or `branch_commits` (`CHANGE_P
 | Check | Fails when |
 | --- | --- |
 | `CHANGE_RANGE_UNRESOLVED` | The range cannot be read whole: a revision not here, a shallow boundary inside it, git failing. Nothing else is judged, and the check is always blocking |
-| `CHANGE_COMMIT_TRAILED` | A commit names no Change where Changes are required, or several outside a squash; a clean merge names one; a resolving merge names none where required |
+| `CHANGE_COMMIT_TRAILED` | A commit names no Change where Changes are required and it changes more than backlog items and run logs, or several outside a squash; a clean merge names one; a resolving merge names none where required |
 | `CHANGE_TRAILER_RESOLVES` | A trailer is not a version 7 UUID, names no Change record at `head`, or, outside a merge, names a Change already merged |
 | `CHANGE_HAS_COMMITS` | A Change opened in the range has no commit that changes anything but Change records |
 | `CHANGE_RECORDS_IN_COMMITS` | A Change declares a record its commits did not touch, its commits touch a record it does not declare, two Changes alter one record, its record is outside its day's folder, or, on the default branch, a merged Change record was edited (`guideline:versioning` § The Index) |

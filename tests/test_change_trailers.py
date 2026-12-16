@@ -8,7 +8,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from convergence_engine_kernel.change_trailers.assignment import Assigned, OpenChange, Refused, assign_change, claims
+from convergence_engine_kernel.change_trailers.assignment import (
+    NEEDS_NO_CHANGE_REASON,
+    Assigned,
+    OpenChange,
+    Refused,
+    assign_change,
+    claims,
+    needs_no_change,
+)
 from convergence_engine_kernel.change_trailers.changed_paths import with_changed_paths, write_changed_paths
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
 from convergence_engine_kernel.change_trailers.git import carries_signature
@@ -96,6 +104,28 @@ class TestTheRule:
         if isinstance(found, Refused):
             assert "select-change" in found.message and "--trailer" in found.message
 
+    @pytest.mark.parametrize(
+        ("paths", "needs_none"),
+        [
+            ({"backlog/a-gap.md"}, True),
+            ({"backlog/a-gap.md", "guard-log/2026/12/16/run.yaml"}, True),
+            ({"guard-log/hybrid-comparisons/experiments.jsonl"}, True),
+            ({"backlog/README.md"}, False),
+            ({"backlog/a-gap.md", "src/a.py"}, False),
+            ({"backlog/nested/a.md"}, False),
+            ({"guard-log.md"}, False),
+            (set(), False),
+        ],
+    )
+    def test_only_backlog_items_and_run_logs_need_no_change(self, paths: set[str], needs_none: bool) -> None:
+        assert needs_no_change(paths) is needs_none
+        found = assign_change((), frozenset(paths), {}, None, self.OPEN, True)
+        assert (found == Assigned((), NEEDS_NO_CHANGE_REASON)) is needs_none
+        assert isinstance(found, Refused) is not needs_none
+
+    def test_a_backlog_item_still_goes_with_the_selected_change(self) -> None:
+        assert assign_change((), frozenset({"backlog/a-gap.md"}), {}, C2, self.OPEN, True) == Assigned((C2,), "selected in this worktree")
+
 
 class TestTheHook:
     def test_a_commit_with_no_change_is_refused_where_required(self, tmp_path: Path) -> None:
@@ -107,6 +137,17 @@ class TestTheHook:
         repository = TrailerRepository(tmp_path, {"changes_required": False})
         repository.commit("start")
         assert repository.trailers() == []
+
+    def test_a_backlog_only_commit_passes_with_no_change_where_required(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.commit("start", "--no-verify")
+        repository.write("backlog/a-gap.md", "a\n")
+        repository.write("guard-log/run.yaml", "a\n")
+        repository.commit("log a gap")
+        assert repository.trailers() == []
+        repository.write("src/a.py", "a\n")
+        refused = repository.commit("code", check=False)
+        assert refused.returncode != 0 and "requires one" in refused.stderr
 
     def test_a_commit_with_no_change_is_refused_by_default(self, tmp_path: Path) -> None:
         repository = TrailerRepository(tmp_path)
@@ -391,6 +432,17 @@ class TestTheRangeChecks:
         repository.commit("untrailered", "--no-verify")
         assert ids(self.check(repository)) == ["CHANGE_COMMIT_TRAILED"]
         assert self.check(repository, MergePolicy(changes_required=False)) == []
+
+    def test_a_range_of_backlog_only_commits_needs_no_change(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write("backlog/a-gap.md", "a\n")
+        repository.commit("log a gap", "--no-verify")
+        repository.write("guard-log/run.yaml", "a\n")
+        repository.commit("log a run", "--no-verify")
+        assert self.check(repository) == []
+        repository.write("backlog/README.md", "index\n")
+        repository.commit("index", "--no-verify")
+        assert ids(self.check(repository)) == ["CHANGE_COMMIT_TRAILED"]
 
     def test_a_commit_naming_two_changes_is_told_to_split(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
