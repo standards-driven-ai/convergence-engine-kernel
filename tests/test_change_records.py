@@ -160,7 +160,7 @@ class TestCoversRecords:
             ([{"record_uuid": COVERED_UUID}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": COVERED_UUID, "effect": "altered", "extra": 1}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": "not-a-uuid", "effect": "altered"}], "record_uuid is not a UUID"),
-            ([{"record_uuid": COVERED_UUID, "effect": "rewritten"}], "effect is one of added, altered, corrected, superseded, retired"),
+            ([{"record_uuid": COVERED_UUID, "effect": "rewritten"}], "effect is one of added, altered, corrected, retired, superseded"),
         ],
     )
     def test_malformed_entries_are_named(self, value: Any, expected: str) -> None:

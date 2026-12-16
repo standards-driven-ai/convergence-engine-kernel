@@ -15,16 +15,16 @@ from yaml import YAMLError
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.lint.checks import RecordSummary, source_problem
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_line, sign_off_requirement
-from convergence_engine_kernel.versions.change_records import COVERING_EFFECTS, COVERS_FIELD
+from convergence_engine_kernel.versions.change_records import COVERS_FIELD, EFFECTS_VOCABULARY, MEMBER_REQUEST
 
 CHANGE_KIND = "change"
 REVIEW_CONFIG_FILE = ".engine-review.yaml"
 GUARDRAIL_PASSED_FIELDS = ("guardrails", "passed_at", "source")
-MEMBER_REQUEST = "member-request"  # registry:change-origins: the one origin a request_uuid goes with
 REQUEST_UUID_VERSION, ENGINE_UUID_VERSION = 7, 4
 
 ReadConfiguration = Callable[[str], Mapping[str, Any] | None]
@@ -73,8 +73,8 @@ def covers_records_problems(value: Any) -> list[str]:
             continue
         if uuid_version(entry["record_uuid"]) is None:
             problems.append(f"{COVERS_FIELD} entry {number}: record_uuid is not a UUID")
-        if entry["effect"] not in COVERING_EFFECTS:
-            problems.append(f"{COVERS_FIELD} entry {number}: effect is one of {', '.join(COVERING_EFFECTS)}")
+        if entry["effect"] not in (effects := read_vocabulary(EFFECTS_VOCABULARY)):
+            problems.append(f"{COVERS_FIELD} entry {number}: effect is one of {', '.join(sorted(effects))}")
     return problems
 
 

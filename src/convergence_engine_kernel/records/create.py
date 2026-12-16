@@ -35,7 +35,7 @@ from convergence_engine_kernel.records.render import (
     yaml_flow_list,
 )
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field
-from convergence_engine_kernel.versions.change_records import COVERING_EFFECTS
+from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY, MEMBER_REQUEST
 
 UuidMinter = Callable[[], str]
 GUARDRAIL_REGISTRY = "guardrails/registry.md"
@@ -149,7 +149,6 @@ def create_decision(
     return _write_record(root, kind, slug, title, text, "decisions/registry.md", decision_date)
 
 
-MEMBER_REQUEST_ORIGIN = "member-request"
 BARE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")  # written bare in a flow list; any other path is quoted
 
 
@@ -165,17 +164,18 @@ class ChangeLinks:
 
 
 def _change_link_lines(links: ChangeLinks) -> list[str]:
+    effects = read_vocabulary(EFFECTS_VOCABULARY)
     for record_uuid, effect in links.covers_records:
         if uuid_version(record_uuid) is None:
             raise InvalidArgument(f"--covers-record {record_uuid}: not a record's UUID")
-        if effect not in COVERING_EFFECTS:
-            raise InvalidArgument(f"--covers-record {record_uuid}={effect}: the effect is one of {', '.join(COVERING_EFFECTS)}")
+        if effect not in effects:
+            raise InvalidArgument(f"--covers-record {record_uuid}={effect}: the effect is one of {', '.join(sorted(effects))}")
     for changed_path in links.changed_paths:
         require_line("--changed-path", changed_path)
     if links.requested_in is not None:
         require_registered_list("--requested-in", [links.requested_in], read_vocabulary("change-origins"), "change-origins")
-    if links.request_uuid is not None and (uuid_version(links.request_uuid) != 7 or links.requested_in != MEMBER_REQUEST_ORIGIN):
-        raise InvalidArgument(f"--request-uuid is the request's version 7 UUID, given only with --requested-in {MEMBER_REQUEST_ORIGIN}")
+    if links.request_uuid is not None and (uuid_version(links.request_uuid) != 7 or links.requested_in != MEMBER_REQUEST):
+        raise InvalidArgument(f"--request-uuid is the request's version 7 UUID, given only with --requested-in {MEMBER_REQUEST}")
     if links.recorded_by_engine_uuid is not None and uuid_version(links.recorded_by_engine_uuid) != 4:
         raise InvalidArgument("--recorded-by-engine-uuid is the recording engine's version 4 UUID")
     lines = []

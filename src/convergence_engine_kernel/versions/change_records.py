@@ -18,7 +18,8 @@ CHANGE_RECORDS_DIRECTORY = "changes"
 CHANGE_UUID_FIELD = "change_uuid"
 COVERS_FIELD = "covers_records"
 ALTERING_EFFECT = "altered"
-COVERING_EFFECTS = ("added", ALTERING_EFFECT, "corrected", "superseded", "retired")  # guideline:versioning § A Record's Number
+EFFECTS_VOCABULARY = "change-effects"  # registry:change-effects holds every effect; only `altered` is read for its meaning
+MEMBER_REQUEST = "member-request"  # registry:change-origins: the one origin a request_uuid goes with
 CHANGE_UUID_VERSION = 7
 
 
