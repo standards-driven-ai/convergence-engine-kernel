@@ -15,6 +15,13 @@ governed_by:
 
 How each commit is tied to the Change it belongs to, how merges and squashes keep that tie, how commits made without it are repaired, and which checks read a range of commits. Read it before committing in a repository that requires Changes, before merging, and before changing the hook, the repair or the commit checks. What a Change record holds: `artifact-types/registry.md` § Change. Why: `decision:2026-12-15-each-commit-names-its-one-change-by-trailer`.
 
+## What a Change Names
+
+A Change names two different things in two fields, never one for both:
+
+- **The standards it applied**, in `conforms_to`, each a reference object at the version it was read (`guideline:versioning` § Citations; the version is read by `versions.queries.cited_commit` alone, while its form is settled). A standard comes between a Decision and a Change: a Decision is listed there only where no standard will carry its rule, such as a Change that creates standards or kernel work no standard covers, and then with `no_standard_reason`, one line saying why (`CHANGE_CONFORMS_TO`).
+- **The records it creates or changes**, in `covers_records`, each with its effect. A Decision made within the Change is listed there as `added`, which is how a Change cites the Decisions created in it.
+
 ## Merge Policy
 
 - **Every repository requires Changes**, workspaces included: `changes_required` is on unless a repository's `.engine-lint.yaml` turns it off. A repository meets the requirement when it moves its kernel pin to one with this support, so the pull request that moves the pin installs the hooks (`task install`) and records its first Change, which that pull request's commits name (`backlog:changes-required-in-every-repository`).
