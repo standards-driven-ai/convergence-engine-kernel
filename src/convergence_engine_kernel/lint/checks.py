@@ -38,6 +38,8 @@ from convergence_engine_kernel.record_kinds import (
     RUN_LOG_CHANGE_SIZE_FIELDS,
     RUN_LOG_FILE_NAME,
     RUN_LOG_OPTIONAL_FIELDS,
+    RUN_LOG_READING_FIELDS,
+    RUN_LOG_READING_KINDS,
     RUN_LOG_REQUIRED_FIELDS,
     RUN_LOG_RERUN_PASS,
     RUN_LOG_REVIEWER_FIELDS,
@@ -777,12 +779,18 @@ def _run_log_reviewer_problem(entry: Any) -> str | None:
         *RUN_LOG_REVIEWER_FIELDS,
         *RUN_LOG_REVIEWER_OPTIONAL_FIELDS,
     }:
-        optional = ", ".join(RUN_LOG_REVIEWER_OPTIONAL_FIELDS)
-        return f"holds {', '.join(RUN_LOG_REVIEWER_FIELDS)} and, where the harness records it, {optional}"
+        return f"holds {', '.join(RUN_LOG_REVIEWER_FIELDS)} and, optionally, effort and reading"
     if not isinstance(entry["guardrail"], str) or not SLUG_PATTERN.match(entry["guardrail"]):
         return "guardrail is the slug of the guardrail it reviewed for"
-    if not all(is_text(entry[name]) for name in ("agent_type", "model", *RUN_LOG_REVIEWER_OPTIONAL_FIELDS) if name in entry):
+    if not all(is_text(entry[name]) for name in ("agent_type", "model", "effort") if name in entry):
         return "agent_type, model and effort are one line each"
+    if "reading" in entry:
+        reading = entry["reading"]
+        if not isinstance(reading, dict) or set(reading) != set(RUN_LOG_READING_KINDS):
+            return f"reading holds exactly {', '.join(RUN_LOG_READING_KINDS)}"
+        problems = [_counts_problem(reading[kind], RUN_LOG_READING_FIELDS, f"reading.{kind}") for kind in RUN_LOG_READING_KINDS]
+        if any(problems):
+            return next(problem for problem in problems if problem)
     counted = {name: entry[name] for name in RUN_LOG_REVIEWER_FIELDS if name not in ("guardrail", "agent_type", "model")}
     return _counts_problem(counted, tuple(counted), "its counts")
 

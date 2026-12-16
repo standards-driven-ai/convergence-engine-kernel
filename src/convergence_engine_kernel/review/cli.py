@@ -192,7 +192,12 @@ def _measure(root: Path, arguments: argparse.Namespace, reviewers_only: bool = T
     session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
     if session_dir is None and not arguments.hybrid_report:
         raise InvalidArgument("no session transcript was found for this repository, and no hybrid report to add")
-    runs = [] if session_dir is None else costs.agent_runs(session_dir, arguments.since, guards_only=reviewers_only, root=str(root))
+    changed_paths = _changed_paths(root, arguments) if arguments.reading_scope else None
+    runs = (
+        []
+        if session_dir is None
+        else costs.agent_runs(session_dir, arguments.since, guards_only=reviewers_only, root=str(root), changed_paths=changed_paths)
+    )
     closed_questions = json.loads(Path(arguments.hybrid_report).read_text(encoding="utf-8")) if arguments.hybrid_report else None
     cost = costs.run_log_cost(runs, closed_questions)
     if arguments.phases:
@@ -201,6 +206,12 @@ def _measure(root: Path, arguments: argparse.Namespace, reviewers_only: bool = T
         cost |= _phases(root, session_dir, arguments)
     time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
     return Measurement(runs, cost, time)
+
+
+def _changed_paths(root: Path, arguments: argparse.Namespace) -> frozenset[str]:
+    """The reviewed change's paths, which the reading-scope experiment counts as the change."""
+    scope = scope_change(root, arguments.base, arguments.head, since_reviewed_head=arguments.since_reviewed_head)
+    return frozenset(scope.change_set.paths)
 
 
 def _report_costs(root: Path, arguments: argparse.Namespace) -> int:
@@ -451,6 +462,8 @@ def _parser() -> argparse.ArgumentParser:
     _measurement_arguments(log)
     cost = commands.add_parser("report-costs", help="tokens and time of a session's reviewers, from the harness's transcripts")
     _measurement_arguments(cost)
+    _range_arguments(cost)
+    _since_reviewed_head_argument(cost)
     cost.add_argument("--all-agents", action="store_true", help="include agents that are not reviewers")
     trends = commands.add_parser(
         "cost-trends", help="per domain, across run logs: what guardrails and rework add to the first pass, and cost against change size"
@@ -475,6 +488,12 @@ def _measurement_arguments(command: argparse.ArgumentParser) -> None:
         "--rework-from", type=offset_time, help="with --phases: when rework began (default: the first wave of reviewers finished)"
     )
     command.add_argument("--until", type=offset_time, help="with --phases: when the work ended (default: the session's last request)")
+    command.add_argument(
+        "--reading-scope",
+        action="store_true",
+        help="an experiment: split what each reviewer read between the change, the battery's files, the reference material "
+        "and anything else, as files and approximate tokens",
+    )
 
 
 def _range_arguments(command: argparse.ArgumentParser) -> None:

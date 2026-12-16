@@ -403,7 +403,9 @@ RUN_LOG_REVIEWER_FIELDS = (
     "tool_calls",
     "help_calls",
 )
-RUN_LOG_REVIEWER_OPTIONAL_FIELDS = ("effort",)
+RUN_LOG_REVIEWER_OPTIONAL_FIELDS = ("effort", "reading")  # reading: the reading-scope experiment's, only when it ran
+RUN_LOG_READING_KINDS = ("change", "battery", "reference", "other")
+RUN_LOG_READING_FIELDS = ("files", "approximate_tokens")
 RUN_LOG_TIME_FIELDS = ("active_seconds", "elapsed_seconds", "paused_seconds", "pause_threshold_minutes")
 VERDICT_CLASSES = ("violation", "escalation", "pending-approval", "advisory")  # pattern:review-findings § Verdict Classes
 

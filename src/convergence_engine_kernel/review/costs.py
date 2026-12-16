@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.record_kinds import RUN_LOG_TOKEN_COUNTS
+from convergence_engine_kernel.review.reading_scope import ReadingTally, reading_split
 
 CONFIG_DIRECTORY_VARIABLE = "CLAUDE_CONFIG_DIR"  # the harness's own variable, naming where it keeps its transcripts
 GUARD_PREFIX = "guard-"
@@ -73,6 +74,7 @@ class AgentRun:
     tool_calls: int = 0
     help_calls: int = 0  # shell commands that asked a tool for its `--help`
     activity: tuple[datetime, ...] = ()  # every moment its transcript records, for elapsed and paused time
+    reading: dict[str, ReadingTally] | None = None  # the reading-scope experiment's split, when it ran
 
     @property
     def cache_write_tokens(self) -> int:
@@ -229,6 +231,11 @@ def parse_transcript(meta: dict[str, Any], lines: list[str]) -> AgentRun | None:
     )
 
 
+def with_reading(run: AgentRun, lines: list[str], reviewed_root: str, changed_paths: frozenset[str]) -> AgentRun:
+    """The run with what it read, split by kind (the reading-scope experiment)."""
+    return replace(run, reading=reading_split(lines, reviewed_root, changed_paths))
+
+
 def mentions_root(transcript_text: str, root: str) -> bool:
     """Whether a transcript names the repository's root as a path, so its agent worked on this repository."""
     return re.search(re.escape(root) + r"(?=[/\"])", transcript_text) is not None
@@ -240,10 +247,12 @@ def agent_runs(
     guards_only: bool,
     root: str | None = None,
     before: datetime | None = None,
+    changed_paths: frozenset[str] | None = None,
     guardrail_from: Callable[[dict[str, Any]], str | None] | None = None,
 ) -> list[AgentRun]:
-    """The session's agents started in the window; with `guards_only`, only reviewers. `guardrail_from(meta)` replaces the
-    tag match for backfilling runs launched before the tag existed."""
+    """The session's agents started in the window; with `guards_only`, only reviewers; with `root`, only those whose transcript
+    names it. Given the change's paths too, each run carries what it read (the reading-scope experiment). `guardrail_from(meta)`
+    replaces the tag match for backfilling runs launched before the tag existed."""
     runs: list[AgentRun] = []
     for meta_path in sorted((session_dir / "subagents").glob("*.meta.json")):
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
@@ -257,7 +266,10 @@ def agent_runs(
         text = transcript.read_text(encoding="utf-8")
         if root is not None and not mentions_root(text, root):
             continue
-        run = parse_transcript(meta, text.splitlines())
+        lines = text.splitlines()
+        run = parse_transcript(meta, lines)
+        if run is not None and root is not None and changed_paths is not None:
+            run = with_reading(run, lines, root, changed_paths)
         if run is not None and (since is None or run.started >= since) and (before is None or run.started < before):
             runs.append(run)
     return sorted(runs, key=lambda run: run.started)
@@ -315,6 +327,10 @@ def reviewer_entry(run: AgentRun) -> dict[str, Any]:
         "tool_calls": run.tool_calls,
         "help_calls": run.help_calls,
     }
+    if run.reading is not None:
+        entry["reading"] = {
+            kind: {"files": tally.files, "approximate_tokens": tally.approximate_tokens} for kind, tally in run.reading.items()
+        }
     return entry
 
 
