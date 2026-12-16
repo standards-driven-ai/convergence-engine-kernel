@@ -353,7 +353,10 @@ def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
     guideline = subject(reader, "guideline:finding-context")
     answer = relations.trace(reader, guideline, 1, (), follow=("governed_by",))
     # The kind's own governed_by Decisions are never repeated in the record's field.
-    assert set(answer.paths) == {"decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md"}
+    assert set(answer.paths) == {
+        "decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md",
+        "decisions/2026/12/2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited.md",
+    }
     conn.close()
 
 
