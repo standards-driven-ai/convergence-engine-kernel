@@ -2,7 +2,7 @@
 change_uuid: 01a27cea-d51e-7049-a4e2-bff71a935a29
 change_slug: grants-name-the-engine-that-recorded-a-change
 title: "A grant's within names the engines that recorded a Change"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 concerns: [change-control]
 covers_records: [{record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}]
