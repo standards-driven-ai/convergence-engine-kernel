@@ -2,7 +2,7 @@
 change_uuid: 01a27cea-df39-76bc-9803-6bef22720e4b
 change_slug: the-context-tool-shows-a-living-record-since-cited
 title: "The context tool shows what changed in a living record since it was cited"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 concerns: [change-control]
 covers_records: [{record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, effect: altered}, {record_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2, effect: added}]

@@ -2,7 +2,7 @@
 decision_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2
 decision_slug: 2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited
 title: "The context tool shows what changed in a living record since it was cited"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-15
 concerns: [sourcing, change-control]
