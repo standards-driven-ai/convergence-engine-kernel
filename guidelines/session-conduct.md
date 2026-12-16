@@ -10,6 +10,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, record_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
   - {record_kind: decision, record_uuid: da097983-fd37-4d60-9be3-18ca5ee9012d, record_title: "An agent that merges a pull request deletes its branch in the same command, in every engine"}
   - {record_kind: decision, record_uuid: 784ebe60-98d3-47a9-aadb-5cba8b0af0c5, record_title: "Every new name gets a naming pass before it is committed"}
+  - {record_kind: decision, record_uuid: 4d8d9934-2c72-4f5a-a6c9-20214fd34478, record_title: "Never merge covers the default branch only"}
 ---
 
 # Session Conduct
@@ -29,7 +30,7 @@ Every new command, tool, option, field, record kind, registry and standard type 
 
 ## Merging
 
-The maintainer merges, or directs an agent to. An agent directed to merge a pull request deletes its branch in the same command: `gh pr merge N --merge --delete-branch`, with `--squash` or `--rebase` in place of `--merge` where the repository uses that method. Why: `decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command`.
+The maintainer merges into the default branch, or directs an agent to; an agent may merge into an integration branch (`guideline:repository-routing` § When and Where to Push). An agent that merges a pull request deletes its branch in the same command: `gh pr merge N --merge --delete-branch`, with `--squash` or `--rebase` in place of `--merge` where the repository uses that method. Why: `decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command`.
 
 ## Running Work
 

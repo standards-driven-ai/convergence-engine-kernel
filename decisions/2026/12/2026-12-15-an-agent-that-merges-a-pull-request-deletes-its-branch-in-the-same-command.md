@@ -20,7 +20,7 @@ When an agent merges a pull request and deletes its branch in a separate step, t
 ## Decision
 
 1. **An agent that merges a pull request deletes its branch in the same command**, in every repository that runs on the kernel: `gh pr merge N --merge --delete-branch`, with `--squash` or `--rebase` in place of `--merge` where the repository uses that method.
-2. **Merging stays the maintainer's to direct.** This rule says how an agent merges when it is directed to, not when it may.
+2. **This rule says how an agent merges, not when it may.** When it may: `decision:2026-12-15-never-merge-covers-the-default-branch-only`.
 
 The rule: `guideline:session-conduct` § Merging. The scaffold's `CLAUDE.md` carries it to new engines.
 
