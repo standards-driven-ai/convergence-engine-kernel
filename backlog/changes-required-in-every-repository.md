@@ -12,6 +12,7 @@ trigger: "This kernel's Change support is merged and each repository's kernel pi
 concerns: [change-control]
 cites_decisions:
   - {record_kind: decision, record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, record_title: "Each commit names its one Change by trailer, chosen by a fixed rule"}
+  - {record_kind: decision, record_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d, record_title: "A squash commit carries a trailer for each Change, and Changes store their paths only where squash merging is on"}
 ---
 
 # Changes required in every repository
@@ -28,7 +29,7 @@ Until it is on, a commit with no Change is still made, so a repository's history
 
 - The support: `guideline:changes-and-commits`; a scaffolded engine already starts with it on.
 - A repository's commits before the switch carry no trailer and are never rewritten once pushed; `engine-lint commits` reads only the ranges after it.
-- Who sets `squash_merge_allowed` with each host's merge settings is the rollout's to settle; the maintainer ruled it set when the steward is initialized.
+- `squash_merge_allowed` is set with each host's merge settings when the steward is initialized (`decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`); until that is built, the rollout sets it by hand.
 
 ## Intended Shape
 
