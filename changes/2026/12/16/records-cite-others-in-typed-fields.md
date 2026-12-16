@@ -9,6 +9,8 @@ covers_records: [{record_uuid: 4ba26025-4601-4ea0-a6bf-6b3b7a12cdbc, effect: cor
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations"}
 ---
 
 # A record cites another in a field named for its kind, and related_records is migrated away

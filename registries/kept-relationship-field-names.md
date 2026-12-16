@@ -10,12 +10,13 @@ governed_by:
 
 # Kept Relationship Field Names
 
-The relationship fields declared before the naming form (`pattern:relationship-field-names`), kept on any kind and never renamed; `RELATIONSHIP_FIELD_NAME` accepts each without the form. Each meaning is a summary; the kind that declares the field defines it (`record-kinds.yaml`, `artifact-types/registry.md`). Why: `decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind`.
+The relationship fields declared before the naming form (`pattern:relationship-field-names`), and those a ruling names where no one kind can be, kept on any kind and never renamed; `RELATIONSHIP_FIELD_NAME` accepts each without the form. Each meaning is a summary; the kind that declares the field defines it (`record-kinds.yaml`, `artifact-types/registry.md`). Why: `decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind`.
 
 | Value | Meaning |
 | --- | --- |
 | `carries_forward` | Keeps a reviser or extender of a superseded record in force, now against this record |
 | `cited_sources` | The records a fact is concluded from |
+| `conforms_to` | The standards a record applied, at their versions; any kind, since standard modules declare their own (a Decision only where no standard carries the rule) |
 | `discovered_by_record` | The record whose work found this one |
 | `earlier_pass` | The earlier pass this one follows |
 | `enforces` | The standards a guardrail checks |
