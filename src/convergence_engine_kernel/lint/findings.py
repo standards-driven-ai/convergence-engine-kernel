@@ -53,7 +53,7 @@ CHECK_IDS = (
     "SECTION_RESOLVES",
     "REGISTRY_SYNC",
     "STANDARD_BACKED",
-    "DRAFT_AFTER_RATIFICATION",
+    "STORED_STANDING",
     "RELATION_TARGET",
     "RELATION_ORDER",
     "RELATION_ACYCLIC",
@@ -142,9 +142,6 @@ DEFAULT_SEVERITIES = {
     # About four in ten sentences it flags state no relation a field should carry, so it advises
     # (decision:2026-12-06-the-context-tool-answers-record-questions-whole).
     "RELATION_IN_PROSE": "warning",
-    # A standard left draft after the Decisions behind it are ratified; a warning a waiver may override, never a block
-    # (decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records).
-    "DRAFT_AFTER_RATIFICATION": "warning",
 }
 
 # A notice is reported and never fails, even under --strict: something to see, not something wrong.
@@ -154,7 +151,9 @@ NOTICE_CHECK_IDS = frozenset({"WAIVED", "MODULE_DEPTH", "DECISION_PRINCIPLES", "
 # Checks that fail closed: `.engine-lint.yaml` cannot lower them below blocking, since what they keep out (a workspace's
 # records, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
 # A range of commits that cannot be read whole is never judged as if it were empty (CHANGE_RANGE_UNRESOLVED).
-FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY", "CHANGE_RANGE_UNRESOLVED"})
+# A standard never merges without a Decision that backs it (STANDARD_BACKED;
+# decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it).
+FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY", "CHANGE_RANGE_UNRESOLVED", "STANDARD_BACKED"})
 
 
 @dataclass(frozen=True)

@@ -633,6 +633,40 @@ RECORDS_WITH_TYPED_RELATIONSHIPS = MigrationStep(
     file_suffixes=(".md",),
 )
 
+# A living record and a standard module's or bundle's manifest store no draft standing: whether a standard is in force is
+# computed from the marks of the Decisions that back it, so a stored draft becomes active, the standing it was to reach
+# (decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it). Record headers only, never a body.
+_DRAFT_STANDING_LINE = re.compile(r"^standing:[ \t]*[\"']?draft[\"']?[ \t]*$", re.MULTILINE)
+
+
+def _header_stores_draft_standing(text: str) -> bool:
+    header = _RECORD_HEADER.match(text)
+    return header is not None and bool(_DRAFT_STANDING_LINE.search(header.group("header")))
+
+
+def _header_with_active_standing(text: str) -> str:
+    header = _RECORD_HEADER.match(text)
+    if header is None:
+        return text
+    start, end = header.span("header")
+    return text[:start] + _DRAFT_STANDING_LINE.sub("standing: active", header.group("header")) + text[end:]
+
+
+MANIFESTS_STORE_NO_DRAFT_STANDING = MigrationStep(
+    step_slug="manifests-store-no-draft-standing",
+    file_names=("module.yaml", "bundle.yaml"),
+    in_old_shape=lambda text: bool(_DRAFT_STANDING_LINE.search(text)),
+    migrate=lambda text: _DRAFT_STANDING_LINE.sub("standing: active", text),
+)
+
+LIVING_RECORDS_STORE_NO_DRAFT_STANDING = MigrationStep(
+    step_slug="living-records-store-no-draft-standing",
+    file_names=(),
+    in_old_shape=_header_stores_draft_standing,
+    migrate=_header_with_active_standing,
+    file_suffixes=(".md",),
+)
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -660,6 +694,8 @@ STEPS = (
     STANDARDS_WITH_GOVERNED_BY,
     KINDS_WITH_TYPED_RELATIONSHIPS,
     RECORDS_WITH_TYPED_RELATIONSHIPS,
+    MANIFESTS_STORE_NO_DRAFT_STANDING,
+    LIVING_RECORDS_STORE_NO_DRAFT_STANDING,
 )
 
 

@@ -4,7 +4,7 @@ tension_slug: $tension_slug
 title: $title_yaml
 record_schema_version: 2
 scope: $scope
-standing: draft
+standing: active
 principles:
 $principle_lines
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.

@@ -391,3 +391,30 @@ class TestClassificationByEcosystem:
         text = "module_slug: m\nprovides:\n  stack: [python]\nclassifications: {domain: [technology]}\n"
         assert not self.STEP.in_old_shape(text)
         assert self.STEP.migrate(text) == text
+
+
+class TestLivingRecordsStoreNoDraftStanding:
+    STEP = STEP_BY_SLUG["living-records-store-no-draft-standing"]
+
+    def test_a_records_header_stores_active_and_its_body_is_left_alone(self) -> None:
+        text = "---\nguideline_uuid: u\nguideline_slug: g\ntitle: G\nstanding: draft\n---\n\n# G\n\nstanding: draft\n"
+        assert self.STEP.in_old_shape(text)
+        assert self.STEP.migrate(text) == text.replace("standing: draft\n---", "standing: active\n---")
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "---\ndecision_uuid: u\ntitle: D\n---\n\nstanding: draft\n",
+            "---\nguideline_uuid: u\ntitle: G\nstanding: active\n---\n",
+            "# Notes\n\nstanding: draft\n",
+        ],
+        ids=["only in a body", "already active", "a page with no header"],
+    )
+    def test_what_stores_no_draft_standing_is_left_alone(self, text: str) -> None:
+        assert not self.STEP.in_old_shape(text) and self.STEP.migrate(text) == text
+
+    def test_a_quoted_draft_in_a_manifest_is_migrated_too(self) -> None:
+        assert (
+            STEP_BY_SLUG["manifests-store-no-draft-standing"].migrate("module_slug: m\nstanding: 'draft'\n")
+            == "module_slug: m\nstanding: active\n"
+        )

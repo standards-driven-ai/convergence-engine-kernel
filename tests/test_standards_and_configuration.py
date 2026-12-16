@@ -1,5 +1,5 @@
-"""STANDARD_BACKED, DRAFT_AFTER_RATIFICATION and CONFIGURATION_DESCRIBED: a standard names its Decision, stops being a draft once
-those Decisions are ratified, and every configuration key is described."""
+"""STANDARD_BACKED, STORED_STANDING and CONFIGURATION_DESCRIBED: a standard names its Decision, stores no draft standing (it is
+draft until a Decision backing it is ratified), and every configuration key is described."""
 
 from pathlib import Path
 
@@ -14,11 +14,13 @@ from convergence_engine_kernel.lint.configuration_checks import (
     check_registry_descriptions,
     parse_key_descriptions,
 )
-from convergence_engine_kernel.lint.repository_checks import check_draft_after_ratification, check_standards_backed
+from convergence_engine_kernel.lint.findings import CHECK_IDS, FAIL_CLOSED_CHECK_IDS
+from convergence_engine_kernel.lint.repository_checks import check_standards_backed, check_stored_standing
 from convergence_engine_kernel.machine_settings import MACHINE_SETTINGS_KEYS
 from convergence_engine_kernel.modules import selection
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.review import config as review_config
+from convergence_engine_kernel.standings import living_standing
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 from tests.conftest import check_ids, fixed_uuid
 
@@ -61,82 +63,46 @@ class TestStandardsBacked:
         assert check_standards_backed([summary("backlog/b.md", "backlog_item"), summary("decisions/d.md", "decision")], {}, []) == []
 
 
-RATIFIED_UUID = "00000000-0000-4000-8000-000000000001"
-UNRATIFIED_UUID = "00000000-0000-4000-8000-000000000002"
+def standard(kind_name: str, standing: str, path: str = "guidelines/g.md") -> RecordSummary:
+    return RecordSummary(path=path, kind_name=kind_name, cited_as=kind_name, slug="g", record_uuid="u", standing=standing)
 
 
-def decision(slug: str, record_uuid: str, ratified: bool, path: str | None = None) -> RecordSummary:
-    return RecordSummary(
-        path=path or f"decisions/2026/12/{slug}.md",
-        kind_name="decision",
-        cited_as="decision",
-        slug=slug,
-        record_uuid=record_uuid,
-        ratified=ratified,
-    )
-
-
-def standard(kind_name: str, standing: str, references: tuple[RecordReference, ...] = (), path: str = "guidelines/g.md") -> RecordSummary:
-    return RecordSummary(
-        path=path, kind_name=kind_name, cited_as=kind_name, slug="g", record_uuid="u", references=references, standing=standing
-    )
-
-
-def naming(record_uuid: str) -> RecordReference:
-    return RecordReference("cites_decisions", "decision", record_uuid, "A ruling")
-
-
-DECISIONS = [decision("2026-12-09-ratified", RATIFIED_UUID, True), decision("2026-12-09-unratified", UNRATIFIED_UUID, False)]
-
-
-class TestDraftAfterRatification:
-    @pytest.mark.parametrize("kind_name", ["guideline", "pattern", "principle", "registry"])
-    def test_a_draft_standard_whose_decisions_are_all_ratified_is_flagged(self, kind_name: str) -> None:
-        local = [standard(kind_name, "draft", (naming(RATIFIED_UUID),))]
-        findings = check_draft_after_ratification(local, DECISIONS, {}, [])
-        assert [(finding.check_id, finding.path) for finding in findings] == [("DRAFT_AFTER_RATIFICATION", "guidelines/g.md")]
-
-    def test_a_decision_cited_in_the_text_counts(self) -> None:
-        texts = {"guidelines/g.md": "# G\n\nWhy: `decision:2026-12-09-ratified`.\n"}
-        assert len(check_draft_after_ratification([standard("guideline", "draft")], DECISIONS, texts, [])) == 1
-
-    def test_one_unratified_decision_keeps_it_draft(self) -> None:
-        local = [standard("guideline", "draft", (naming(RATIFIED_UUID),))]
-        texts = {"guidelines/g.md": "# G\n\nAlso `decision:2026-12-09-unratified`.\n"}
-        assert check_draft_after_ratification(local, DECISIONS, texts, []) == []
-
-    def test_a_decision_not_found_here_is_not_judged(self) -> None:
-        local = [standard("guideline", "draft", (naming(RATIFIED_UUID), naming("00000000-0000-4000-8000-000000000009")))]
-        assert check_draft_after_ratification(local, DECISIONS, {}, []) == []
+class TestStoredStanding:
+    @pytest.mark.parametrize("kind_name", ["guideline", "pattern", "principle", "registry", "checklist"])
+    def test_a_living_record_storing_draft_is_refused(self, kind_name: str) -> None:
+        findings = check_stored_standing([standard(kind_name, "draft")])
+        assert [(finding.check_id, finding.path) for finding in findings] == [("STORED_STANDING", "guidelines/g.md")]
 
     @pytest.mark.parametrize("standing", ["active", "retired", "superseded"])
-    def test_a_standard_that_is_not_draft_passes(self, standing: str) -> None:
-        assert check_draft_after_ratification([standard("guideline", standing, (naming(RATIFIED_UUID),))], DECISIONS, {}, []) == []
+    def test_a_standing_once_in_force_is_stored(self, standing: str) -> None:
+        assert check_stored_standing([standard("guideline", standing)]) == []
 
-    def test_a_standard_naming_no_decision_is_left_to_standard_backed(self) -> None:
-        assert check_draft_after_ratification([standard("guideline", "draft")], DECISIONS, {}, []) == []
-
-    def test_an_index_registry_and_other_kinds_are_not_standards(self) -> None:
-        local = [
-            standard("registry", "draft", (naming(RATIFIED_UUID),), path="registries/registry.md"),
-            standard("backlog_item", "draft", (naming(RATIFIED_UUID),), path="backlog/b.md"),
-        ]
-        assert check_draft_after_ratification(local, DECISIONS, {}, ["registries/registry.md"]) == []
-
-    def test_a_draft_module_whose_decisions_are_all_ratified_is_flagged(self) -> None:
-        inside = decision("2026-12-09-inside", RATIFIED_UUID, True, path="modules/m/decisions/2026/12/2026-12-09-inside.md")
-        held = [("modules/m", "modules/m/module.yaml", "draft"), ("modules/n", "modules/n/module.yaml", "draft")]
-        findings = check_draft_after_ratification([inside], [], {}, [], held)
-        assert [(finding.check_id, finding.path) for finding in findings] == [("DRAFT_AFTER_RATIFICATION", "modules/m/module.yaml")]
-
-    def test_a_module_holding_an_unratified_decision_or_already_active_passes(self) -> None:
-        local = [
-            decision("2026-12-09-a", RATIFIED_UUID, True, path="modules/m/decisions/2026/12/2026-12-09-a.md"),
-            decision("2026-12-09-b", UNRATIFIED_UUID, False, path="modules/m/decisions/2026/12/2026-12-09-b.md"),
-            decision("2026-12-09-c", RATIFIED_UUID, True, path="modules/n/decisions/2026/12/2026-12-09-c.md"),
-        ]
+    def test_a_module_manifest_storing_draft_is_refused(self) -> None:
         held = [("modules/m", "modules/m/module.yaml", "draft"), ("modules/n", "modules/n/module.yaml", "active")]
-        assert check_draft_after_ratification(local, [], {}, [], held) == []
+        assert [finding.path for finding in check_stored_standing([], held)] == ["modules/m/module.yaml"]
+
+    def test_standard_backed_cannot_be_lowered_or_waived(self) -> None:
+        assert "STANDARD_BACKED" in FAIL_CLOSED_CHECK_IDS
+        assert "DRAFT_AFTER_RATIFICATION" not in CHECK_IDS and "STORED_STANDING" in CHECK_IDS
+
+
+class TestLivingStanding:
+    @pytest.mark.parametrize(
+        ("stored", "ratified", "expected"),
+        [
+            ("active", [False], "draft"),
+            ("active", [False, False], "draft"),
+            ("active", [True], "active"),
+            ("active", [False, True], "active"),
+            ("active", [], "active"),
+            ("retired", [False], "retired"),
+            ("superseded", [False], "superseded"),
+        ],
+    )
+    def test_an_active_standard_is_draft_until_a_decision_backing_it_is_ratified(
+        self, stored: str, ratified: list[bool], expected: str
+    ) -> None:
+        assert living_standing(stored, ratified) == expected
 
 
 KINDS = kernel_kinds()

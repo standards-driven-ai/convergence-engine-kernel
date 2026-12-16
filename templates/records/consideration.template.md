@@ -3,7 +3,7 @@ $uuid_field: $record_uuid
 $slug_field: $record_slug
 title: $title_yaml
 record_schema_version: 2
-standing: draft
+standing: active
 concerns: $concerns
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
 # earlier_pass: {record_kind: <this kind>, record_uuid: <…>, record_title: "<…>"}   the pass this one follows; the pass number is counted from it
