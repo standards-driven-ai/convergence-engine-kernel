@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-A harness gives each session its own ID, `$CLAUDE_CODE_SESSION_ID` or `$OPENCODE_SESSION_ID` (`guideline:stop-guard` § Compaction), and the steward engine mints its own steward session UUID, never the harness's ID, and starts engine sessions under it (steward pull request 3, at commit 6d45cbe1bb5d994ee31ce46ae7693ab34e92d9c8, `patterns/interface/steward-route-commands.md` § Global Flags). Nothing in the kernel records which engine sessions a harness session runs, so after compaction a session can find its harness ID but not the sessions it was running.
+A harness gives each session its own ID: Claude Code's `$CLAUDE_CODE_SESSION_ID` (Environment variables, Anthropic, https://code.claude.com/docs/en/env-vars, read 2026-12-05, as `guideline:stop-guard` § Compaction records), and OpenCode's `$OPENCODE_SESSION_ID` (OpenCode v2.4.4 source, `packages/core/src/tool/plugin/shell.ts`, read 2026-12-05, as `guideline:harness-support` note 15 records), and the steward engine mints its own steward session UUID, never the harness's ID, and starts engine sessions under it (steward pull request 3, at commit 6d45cbe1bb5d994ee31ce46ae7693ab34e92d9c8, `patterns/interface/steward-route-commands.md` § Global Flags). Nothing in the kernel records which engine sessions a harness session runs, so after compaction a session can find its harness ID but not the sessions it was running.
 
 ## Why It Matters
 
@@ -28,7 +28,7 @@ The known gap meanwhile: the steward's threads restore a session's steward sessi
 ## Context to Resume
 
 - Routed by the steward on request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, as a need of the steward's threads ledger.
-- The stop guard already keys per-session files by a hash of the harness session ID, git-ignored (`guideline:stop-guard` § What the Guard Remembers), and compaction keeps the harness ID in both harnesses (`guideline:stop-guard` § Compaction). A link keyed the same way would survive compaction.
+- The stop guard already keys per-session files by a hash of the harness session ID, git-ignored (`guideline:stop-guard` § What the Guard Remembers), and compaction keeps the harness ID in both harnesses: Claude Code names `/clear` and resuming, not compaction, as what changes it (https://code.claude.com/docs/en/env-vars, read 2026-12-05), and OpenCode compacts a session in place under the same ID (OpenCode v2.4.4 source, read 2026-12-05; TODO(verify): the file is not named in `guideline:stop-guard` § Compaction, which records it). A link keyed the same way would survive compaction.
 - Open: whether the link is committed or local only; and whether it belongs in the stop guard's store or a store of its own.
 
 ## Intended Shape

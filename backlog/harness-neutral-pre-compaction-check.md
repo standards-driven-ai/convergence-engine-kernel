@@ -28,8 +28,8 @@ The known gap meanwhile: each engine that must act before compaction writes its 
 ## Context to Resume
 
 - Routed by the steward on request 01a27cc1-6a21-72aa-b14b-cdf3a0253245. The steward's own Decision on threads, in the same pull request, names a harness-neutral kernel check as what would replace its hook.
-- Constraints already weighed there: an automatic compaction is never refused, since in Claude Code it can be the recovery at the context limit; a manual one is refused once, then allowed. Beyond refusing, the hook only shapes the summary.
-- `guideline:stop-guard` § Compaction records the kernel's reading of OpenCode: the current plugin interface's `compaction` hook only shapes the summary, and `experimental.session.compacting` belongs to the earlier interface. Whether OpenCode can refuse a compaction at all is open. TODO(verify) against OpenCode's current source.
+- Constraints already weighed there: an automatic compaction is never refused, since in Claude Code it can be the recovery at the context limit (Hooks reference, Anthropic, https://code.claude.com/docs/en/hooks § PreCompact, read 2026-12-15 by the steward session that drafted its Decision; TODO(verify) here); a manual one is refused once, then allowed. Beyond refusing, the hook only shapes the summary.
+- The kernel's reading of OpenCode, recorded in `guideline:stop-guard` § Compaction without a source citation: the current plugin interface's `compaction` hook only shapes the summary, and `experimental.session.compacting` belongs to the earlier interface. Whether OpenCode can refuse a compaction at all is open. TODO(verify) against OpenCode's source.
 
 ## Intended Shape
 
