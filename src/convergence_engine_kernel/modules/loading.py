@@ -163,6 +163,17 @@ class LoadedModules:
         """The capabilities the selected standard modules' kinds are signed by: known capabilities wherever they are selected."""
         return frozenset(kind["signed_by"] for _, kind in self._signed_module_kinds())
 
+    @property
+    def signing_capabilities_by_module(self) -> dict[str, frozenset[str]]:
+        """Each selected standard module, by slug, with the capabilities its kinds are signed by (none for a module that signs
+        no kind): what a grant's qualified name `{module_slug}/{capability}` can be checked against where it is written."""
+        return {
+            module.manifest.module_slug: frozenset(
+                kind["signed_by"] for kind in (module.declaration or {}).get("kinds", []) if kind.get("signed_by") is not None
+            )
+            for module in self.modules
+        }
+
     def _signed_module_kinds(self) -> list[tuple[LoadedModule, dict[str, Any]]]:
         return [
             (module, kind)
