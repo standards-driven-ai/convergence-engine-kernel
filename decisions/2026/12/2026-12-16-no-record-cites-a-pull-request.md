@@ -23,14 +23,14 @@ Citing a record that is not yet merged raised a second question. `guideline:vers
 ## Decision
 
 1. **No record cites a pull request.** A pull or merge request, by its URL, its number or `owner/repository#number`, is never a citation. A record cites the records the pull request changes, directly, in the forms of `pattern:citation-form` § Shape. A sentence about pull requests in general names none and is not a citation.
-2. **`engine-lint` refuses one** (`PULL_REQUEST_CITATION`, blocking), in every record the change under review adds or edits. A record the change leaves untouched is not checked, so a sealed record merged before this rule is never refused for it.
+2. **`engine-lint` refuses one** (`PULL_REQUEST_CITATION`, blocking), in every record the change under review adds or edits, and in every record when lint checks the whole repository. A ratified sealed record is never checked, since it can never be edited to remove one; a sealed record is checked until it is ratified.
 3. **A record not yet merged is cited by identity alone**, for now: its reference object, with no read-at commit and no version. This holds until the form for citing an unmerged version is decided; a record changed in the same request keeps the form `guideline:versioning` § Citations, 4 gives it.
 
 The rules: `pattern:citation-form` § Shape; `guideline:versioning` § Citations, 8.
 
 ## Rationale
 
-The perspective that decided it is that a citation names what a statement rests on, and what a statement about the framework rests on is a record. A pull request only carries records toward the default branch. Citing the record keeps the citation valid whatever becomes of the pull request, and keeps the vendor's numbering out of the records, as every other part of the record header already does. Checking only what the change adds or edits follows the title check's precedent: a sealed record cannot be edited, so refusing it would leave a finding nobody may fix. Citing an unmerged record by identity alone says no more than is known: the record and its UUID exist, while which of its versions will reach the default branch does not yet.
+The perspective that decided it is that a citation names what a statement rests on, and what a statement about the framework rests on is a record. A pull request only carries records toward the default branch. Citing the record keeps the citation valid whatever becomes of the pull request, and keeps the vendor's numbering out of the records, as every other part of the record header already does. Checking what the change adds or edits follows the title check's precedent. Leaving ratified sealed records out follows from their being sealed: refusing one would leave a finding nobody may fix, and an unratified one is refused before the mark is written. Citing an unmerged record by identity alone says no more than is known: the record and its UUID exist, while which of its versions will reach the default branch does not yet.
 
 **When to revisit:** when the form for citing an unmerged version is decided, which replaces item 3; or if a kind of record is found whose only owning source is a pull request's own text, such as a ruling given only in a pull request comment, which `pattern:citation-form` § A member's statement already says to record before it is cited.
 
@@ -43,7 +43,7 @@ No alternative was weighed: this Decision records a directive.
 - `pattern:citation-form` § Shape says a pull request is never a citation; `guideline:versioning` § Citations, 8 gives the interim form for an unmerged record.
 - `engine-lint` gains `PULL_REQUEST_CITATION`. It finds a pull request by its URL (`/pull/`, `/pulls/`, `/merge_requests/`), by "pull request" or "merge request" followed by a number, by "PR" followed by a number, and by `owner/repository#number`.
 - The records of this pull request that cited pull requests now cite the records themselves, by identity alone where those records are not yet merged.
-- A sealed Decision merged before this rule that names a pull request, `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace`, keeps its text: a sealed record is never edited, and lint does not check a record the change leaves untouched.
+- A sealed Decision merged before this rule that names a pull request, `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace`, keeps its text: it is ratified and sealed, so lint does not check it.
 
 ## Authors and Contributors
 

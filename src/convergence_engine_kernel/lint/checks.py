@@ -671,7 +671,8 @@ def check_record(
     in_change: bool = True,
 ) -> RecordCheckResult:
     """Every check on one record. `in_change` is False for a record the change under review leaves untouched: its title and
-    its citations are not checked, so a sealed record merged before a rule began is never refused for it."""
+    its citations are not checked. A ratified sealed record is never checked for a pull request citation, since it can never
+    be edited to remove one."""
     split = split_front_matter(text)
     if split.front_matter_text is None:
         return RecordCheckResult([Finding("FRONT_MATTER", path, "a record starts with YAML front matter between --- lines")], None)
@@ -701,7 +702,8 @@ def check_record(
     _check_no_template_guidance(context, split.front_matter_text)
     if in_change:
         _check_title(context, fields, split.body)
-        _check_pull_request_citations(context, text)
+        if not (located.kind.is_sealed and "ratified" in fields):  # a ratified sealed record can never be edited to fix it
+            _check_pull_request_citations(context, text)
     _check_sections(context, split.body)
     _check_decision_form(context, fields, split.body)
     return RecordCheckResult(context.findings, _summary(context, fields, split.body))

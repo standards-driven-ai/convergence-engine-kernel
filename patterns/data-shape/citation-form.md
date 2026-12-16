@@ -21,7 +21,7 @@ The citation a statement carries for its source, wherever `guideline:sourcing-an
 
 ## Shape
 
-A citation takes one of four forms, chosen by what its source is. A date alone ("the Tuesday conversation") is never a citation, and neither is a pull request: by its URL, its number or `owner/repository#number`, it names a place where records are proposed, not a record. Cite the records it changes; one not yet merged is cited by identity alone (`guideline:versioning` § Citations, 8). `engine-lint` refuses a pull request cited in a record the change adds or edits (`PULL_REQUEST_CITATION`; why: `decision:2026-12-16-no-record-cites-a-pull-request`).
+A citation takes one of four forms, chosen by what its source is. A date alone ("the Tuesday conversation") is never a citation, and neither is a pull request: by its URL, its number or `owner/repository#number`, it names a place where records are proposed, not a record. Cite the records it changes; one not yet merged is cited by identity alone (`guideline:versioning` § Citations, 8). `engine-lint` refuses a pull request cited in a record the change adds or edits, except a ratified sealed record, which can no longer be edited (`PULL_REQUEST_CITATION`; why: `decision:2026-12-16-no-record-cites-a-pull-request`).
 
 ### A web source
 

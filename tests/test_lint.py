@@ -145,7 +145,10 @@ class TestCheckRecord:
 
     def test_decided_in_is_no_longer_a_field(self) -> None:
         # Where a ruling was made is the ratification mark's source (decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant).
-        assert check_decision(decision_text(HEADER + 'decided_in: "https://example.invalid/pull/1"\n')) == ["FIELDS_ALLOWED"]
+        assert check_decision(decision_text(HEADER + 'decided_in: "https://example.invalid/pull/1"\n')) == [
+            "FIELDS_ALLOWED",
+            "PULL_REQUEST_CITATION",
+        ]
 
     def test_an_earlier_slug_form_is_refused(self) -> None:
         slug = "framework-2026-11-25-a"
@@ -225,6 +228,12 @@ class TestCheckRecord:
     def test_a_pull_request_citation_in_the_header_is_refused(self) -> None:
         header = HEADER.replace("scope: repository", "scope: repository\n# seen in PR #3")
         assert "PULL_REQUEST_CITATION" in check_decision(decision_text(header))
+
+    def test_a_ratified_decision_is_not_checked_for_pull_request_citations(self) -> None:
+        mark = "ratified: {member_uuid: 00000000-0000-4000-8000-000000000009, capability: ratify-decision, ratified_on: 2026-12-01}\n"
+        body = "# One header\n" + SECTIONS.replace("**When to revisit:** never.", "**When to revisit:** never. See pull request 3.")
+        assert "PULL_REQUEST_CITATION" not in check_decision(decision_text(HEADER + mark, body=body))
+        assert "PULL_REQUEST_CITATION" in check_decision(decision_text(HEADER, body=body))
 
     def test_a_record_the_change_leaves_untouched_is_not_checked_for_pull_request_citations(self) -> None:
         located = LocatedRecord(kind=DECISION, expected_slug=DECISION_SLUG)
