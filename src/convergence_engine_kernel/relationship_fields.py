@@ -1,35 +1,18 @@
 """How a relationship field is named (pattern:relationship-field-names): a verb phrase and the kind it points to.
 
-Pure. A `references` field is named `{verb phrase}_{plural of the kind}` and a `reference` field
+A `references` field is named `{verb phrase}_{plural of the kind}` and a `reference` field
 `{verb phrase}_{the kind}`, the field naming that one kind in `reference_kinds`; the names that predate the form are kept.
 A record cites another without changing it in `cites_{plural of the cited kind}`.
 """
 
 import re
+from functools import cache
+
+from convergence_engine_kernel.kernel_data import read_vocabulary
 
 CITES_PREFIX = "cites_"
 REFERENCE_TYPES = frozenset({"reference", "references"})
-# The relationship fields declared before the naming form, kept rather than renamed
-# (decision:2026-12-09-each-relationship-is-a-typed-header-field). A new field follows the form.
-KEPT_RELATIONSHIP_FIELD_NAMES = frozenset(
-    {
-        "carries_forward",
-        "cited_sources",
-        "discovered_by_record",
-        "earlier_pass",
-        "enforces",
-        "extends",
-        "governed_by",
-        "objects_to",
-        "permitted_by",
-        "principles",
-        "principles_set_aside",
-        "prior_work",
-        "retires",
-        "revises",
-        "supersedes",
-    }
-)
+KEPT_NAMES_VOCABULARY = "kept-relationship-field-names"  # registry:kept-relationship-field-names, read where a name is judged
 _VERB_PHRASE = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*"
 _ENDS_IN_SIBILANT = re.compile(r"(?:s|x|z|ch|sh)$")
 _ENDS_IN_CONSONANT_Y = re.compile(r"[^aeiou]y$")
@@ -50,10 +33,16 @@ def cites_field(kind_name: str) -> str:
     return CITES_PREFIX + kind_plural(kind_name)
 
 
+@cache
+def kept_relationship_field_names() -> frozenset[str]:
+    """The relationship fields declared before the naming form, kept rather than renamed."""
+    return read_vocabulary(KEPT_NAMES_VOCABULARY)
+
+
 def relationship_field_name_problem(field_name: str, field_type: str, reference_kinds: tuple[str, ...]) -> str | None:
     """Why a declared reference field's name does not follow the naming form; None when it does, or it is no reference
     field, or its name is one the form keeps."""
-    if field_type not in REFERENCE_TYPES or field_name in KEPT_RELATIONSHIP_FIELD_NAMES:
+    if field_type not in REFERENCE_TYPES or field_name in kept_relationship_field_names():
         return None
     if len(reference_kinds) != 1:
         return (

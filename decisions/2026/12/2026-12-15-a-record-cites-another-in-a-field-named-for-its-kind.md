@@ -9,6 +9,10 @@ concerns: [vocabulary, decision-records]
 decision_form: directive
 revises:
   - {record_kind: decision, record_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, record_title: "Each relationship a record states is a typed header field of its own", section: Decision}
+  - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields", section: Decision}
+  - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them", section: Decision}
+  - {record_kind: decision, record_uuid: 35d6fff1-5bac-485c-bf4f-b581f36f7e68, record_title: "Later records supersede, revise, extend or retire earlier ones, and a supersession accounts for every reviser and extender", section: Decision}
+  - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own", section: Decision}
 cites_decisions:
   - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
   - {record_kind: decision, record_uuid: 559cbc59-43c8-447a-92b3-f8fe5d4b7981, record_title: "Until release, foundation work may edit Decisions and kept evidence to match changed structure and names"}
@@ -18,7 +22,7 @@ cites_decisions:
 
 ## Challenge Statement
 
-`decision:2026-12-09-each-relationship-is-a-typed-header-field` ruled that every relationship a record states is a typed header field named for that relationship, and that no generic field holds one. Yet sixteen kernel kinds still declared `related_records`, a `references` field that may name a record of any kind, and it was required on a backlog item. It was the field most records used: in the kernel and the repositories that pin it, about five hundred and fifty entries, nearly all on backlog items and Decisions, citing Decisions, backlog items, guidelines, patterns, guardrails and registries. One engine's own kind and two standard modules' kinds declared it too. While it stood, a reader could not follow one meaning of citation apart from another, lint could not limit what each entry names, and new kinds kept copying it from the kernel's templates.
+`decision:2026-12-09-each-relationship-is-a-typed-header-field` ruled that every relationship a record states is a typed header field named for that relationship, and that no generic field holds one. Yet sixteen kernel kinds still declared `related_records`, a `references` field that may name a record of any kind, and it was required on a backlog item. It was the field most records used: in the kernel alone, over two hundred records held it (counted by `grep -l related_records` over the kernel's `backlog/`, `decisions/`, `guidelines/`, `guardrails/` and `patterns/` before the migration), nearly all on backlog items and Decisions, citing Decisions, backlog items, guidelines, patterns, guardrails and registries. One engine's own kind and two standard modules' kinds declared it too. While it stood, a reader could not follow one meaning of citation apart from another, lint could not limit what each entry names, and new kinds kept copying it from the kernel's templates.
 
 The naming form for a new relationship field (a verb phrase and the plural of the kind it points to) was stated in that Decision and in `guideline:record-kind-standard`, but only a reviewer checked it, under `guardrail:standards-conformance`, so a declaration could break it and pass lint.
 

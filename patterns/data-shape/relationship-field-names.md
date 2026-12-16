@@ -23,13 +23,13 @@ A relationship field's name has two parts, joined by `_`, in lowercase words joi
 
 | Part | Holds | Always present |
 | --- | --- | --- |
-| Verb phrase | What the holding record does to the records it names, read from the holding record: `cites`, `serves`, `realizes`, `reads`, `writes`, `relies_on` | Yes, one word or more |
+| Verb phrase | What the holding record does to the records it names, read from the holding record, a verb or its past participle: `cites`, `serves`, `realizes`, `realized`, `reads`, `writes`, `relies_on` | Yes, one word or more |
 | Kind | The one kind the field points to, the kind's own name: in the plural for a `references` field, as it is for a `reference` field | Yes |
 
 - **The field names that one kind in `reference_kinds`.** A field that may hold several kinds, or any kind, has no kind to be named for, so it takes no new name.
 - **The plural is the regular English plural of the kind name's last word**: `-y` after a consonant becomes `-ies` (`cites_registries`), a word ending `s`, `x`, `z`, `ch` or `sh` takes `-es`, and every other takes `-s` (`cites_decisions`, `cites_backlog_items`).
-- **A record cites another without changing it in `cites_{plural of the cited kind}`.** That is the one field for a plain citation; a relationship with a meaning of its own takes a verb that says it.
-- **Names kept from before the form**, on any kind, never renamed: `carries_forward`, `cited_sources`, `discovered_by_record`, `earlier_pass`, `enforces`, `extends`, `governed_by`, `objects_to`, `permitted_by`, `principles`, `principles_set_aside`, `prior_work`, `retires`, `revises`, `supersedes`.
+- **`cites` is the verb of a plain citation**: `cites_{plural of the cited kind}`. When a kind takes it rather than a verb of its own: `guideline:record-kind-standard` § What Every Kind Meets, 7.
+- **Names kept from before the form**, on any kind, never renamed: `registry:kept-relationship-field-names`.
 - **Never a generic name**: `related_records`, `references`, `links`, or any name that does not say what the relationship is.
 
 ## Example

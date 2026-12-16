@@ -13,8 +13,8 @@ from convergence_engine_kernel.lint.module_checks import _declaration_findings
 from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.record_kinds import kernel_declared_kinds
 from convergence_engine_kernel.relationship_fields import (
-    KEPT_RELATIONSHIP_FIELD_NAMES,
     cites_field,
+    kept_relationship_field_names,
     kind_plural,
     relationship_field_name_problem,
 )
@@ -63,7 +63,7 @@ class TestFieldName:
     def test_a_verb_phrase_and_the_kind_it_points_to_passes(self, name: str, field_type: str, kinds: tuple[str, ...]) -> None:
         assert relationship_field_name_problem(name, field_type, kinds) is None
 
-    @pytest.mark.parametrize("name", sorted(KEPT_RELATIONSHIP_FIELD_NAMES))
+    @pytest.mark.parametrize("name", sorted(kept_relationship_field_names()))
     def test_a_name_that_predates_the_form_is_kept(self, name: str) -> None:
         assert relationship_field_name_problem(name, "references", ()) is None
 
@@ -101,7 +101,7 @@ class TestDeclarations:
 
     def test_every_kept_name_is_one_the_kernel_declares(self) -> None:
         declared = {name for kind in kernel_declared_kinds() for name in kind["fields"]}
-        assert declared >= KEPT_RELATIONSHIP_FIELD_NAMES
+        assert declared >= kept_relationship_field_names()
 
     def test_no_kernel_kind_declares_related_records(self) -> None:
         assert all("related_records" not in kind["fields"] for kind in kernel_declared_kinds())
