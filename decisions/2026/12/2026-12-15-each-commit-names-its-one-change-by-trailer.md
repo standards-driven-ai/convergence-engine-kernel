@@ -27,7 +27,7 @@ A Change says why one thing changed, and git holds what changed; the two are joi
 - **Merges.** A merge whose tree is git's own clean merge of its parents carries no trailer. Any other merge carries the trailer of each Change whose commits, on either side since the merge base, touched a path it resolved.
 - **Repair.** `engine-record add-missing-change-trailers` trailers unpushed commits by the same rule, with `--assign COMMIT=CHANGE` as the explicit choice; it makes them again over the same trees and never rewrites a commit a remote-tracking branch holds.
 - **Checks.** `engine-lint commits --base REF` reads a range for pre-push, CI and the steward: `CHANGE_COMMIT_TRAILED`, `CHANGE_TRAILER_RESOLVES`, `CHANGE_HAS_COMMITS` (a Change's commits change more than Change records), `CHANGE_RECORDS_IN_COMMITS`, and `CHANGE_RANGE_UNRESOLVED`, which fails closed.
-- **`changes_required`** in `.engine-lint.yaml` turns the refusal on; it is on in a scaffolded engine and off by default elsewhere until each repository is switched on.
+- **`changes_required`** in `.engine-lint.yaml` is on by default; a repository is affected when it moves its kernel pin to one with this support, and the pull request that moves it installs the hooks and records its first Change.
 
 ## Rationale
 
@@ -76,7 +76,7 @@ A clean merge adds no work of its own, so naming a Change on it would credit a C
 
 - The kernel and every scaffolded engine carry `.githooks/commit-msg`; `engine-record` gains `add-change-trailer`, `add-missing-change-trailers` and `select-change`, and `new change` selects the Change it creates.
 - `engine-lint` gains a `commits` subcommand and its checks; the steward and CI run it over each pull request, and over each push to the default branch with `--default-branch`.
-- Switching `changes_required` on in every repository is a later step, once this is merged and pinned.
+- Each repository meets the requirement in the pull request that moves its kernel pin (`backlog:changes-required-in-every-repository`).
 
 ## Authors and Contributors
 

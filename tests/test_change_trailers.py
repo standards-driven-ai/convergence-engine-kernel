@@ -100,10 +100,16 @@ class TestTheHook:
         refused = repository.commit("start", check=False)
         assert refused.returncode != 0 and "requires one" in refused.stderr
 
-    def test_a_commit_with_no_change_passes_where_not_required(self, tmp_path: Path) -> None:
-        repository = TrailerRepository(tmp_path)
+    def test_a_commit_with_no_change_passes_only_where_turned_off(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": False})
         repository.commit("start")
         assert repository.trailers() == []
+
+    def test_a_commit_with_no_change_is_refused_by_default(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path)
+        repository.write("src/a.py", "a\n")
+        refused = repository.commit("start", check=False)
+        assert refused.returncode != 0 and "requires one" in refused.stderr
 
     def test_the_change_record_it_adds_names_it(self, tmp_path: Path) -> None:
         repository = TrailerRepository(tmp_path, {"changes_required": True})
@@ -313,7 +319,7 @@ class TestTheRangeChecks:
         repository.write("src/b.py", "b\n")
         repository.commit("untrailered", "--no-verify")
         assert ids(self.check(repository)) == ["CHANGE_COMMIT_TRAILED"]
-        assert self.check(repository, MergePolicy()) == []
+        assert self.check(repository, MergePolicy(changes_required=False)) == []
 
     def test_a_commit_naming_two_changes_is_told_to_split(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
@@ -442,7 +448,7 @@ class TestTheRangeChecks:
         repository.commit("landed under none")
         repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "person"}))
         repository.commit("signing from now on", "--no-verify")
-        assert self.check(repository, MergePolicy(), base=start, landed=True) == []
+        assert self.check(repository, MergePolicy(changes_required=False), base=start, landed=True) == []
 
     def test_a_clean_merge_with_a_trailer_is_reported(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
@@ -454,7 +460,7 @@ class TestTheRangeChecks:
         repository.commit("side", "--no-verify")
         repository.git("checkout", "-q", "work")
         repository.git("merge", "-q", "--no-ff", "--no-verify", "-m", f"merge\n\nChange-UUID: {C1}", "side")
-        findings = self.check(repository, MergePolicy())
+        findings = self.check(repository, MergePolicy(changes_required=False))
         assert ids(findings) == ["CHANGE_COMMIT_TRAILED"] and "clean merge" in findings[0].message
 
     def test_a_merge_resolving_a_conflict_names_the_changes_it_resolves(self, tmp_path: Path) -> None:
@@ -531,10 +537,12 @@ class TestChangedPaths:
 
 
 class TestMergePolicy:
-    def test_it_reads_the_two_keys_and_defaults_them_off(self, tmp_path: Path) -> None:
-        assert merge_policy_in(tmp_path) == MergePolicy()
-        (tmp_path / ".engine-lint.yaml").write_text("changes_required: true\nsquash_merge_allowed: false\n")
-        assert merge_policy_in(tmp_path) == MergePolicy(changes_required=True)
+    def test_changes_are_required_and_squash_is_off_by_default(self, tmp_path: Path) -> None:
+        assert merge_policy_in(tmp_path) == MergePolicy(changes_required=True, squash_merge_allowed=False)
+        (tmp_path / ".engine-lint.yaml").write_text("squash_merge_allowed: true\n")
+        assert merge_policy_in(tmp_path) == MergePolicy(changes_required=True, squash_merge_allowed=True)
+        (tmp_path / ".engine-lint.yaml").write_text("changes_required: false\n")
+        assert merge_policy_in(tmp_path) == MergePolicy(changes_required=False)
 
     def test_a_value_that_is_not_true_or_false_is_refused(self, tmp_path: Path) -> None:
         (tmp_path / ".engine-lint.yaml").write_text("changes_required: yes please\n")

@@ -63,7 +63,7 @@ class LintConfig:
     module_placement_root: str | None = (
         None  # where the classified standard modules sit; checks their values and places (MODULE_CLASSIFICATION)
     )
-    changes_required: bool = False  # every commit names its Change; one with none is refused (guideline:changes-and-commits)
+    changes_required: bool = True  # every commit names its Change; one with none is refused (guideline:changes-and-commits)
     squash_merge_allowed: bool = False  # a squash commit may carry several Changes, each storing its changed_paths
 
     @property
@@ -225,7 +225,7 @@ def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[st
 class MergePolicy:
     """How a repository's commits reach its default branch (guideline:changes-and-commits § Merge Policy)."""
 
-    changes_required: bool = False
+    changes_required: bool = True
     squash_merge_allowed: bool = False
 
 
@@ -240,7 +240,8 @@ def merge_policy_in(root: Path) -> MergePolicy:
     except YAMLError as error:
         raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
     raw = raw if isinstance(raw, dict) else {}
-    values = {key: raw.get(key, False) for key in MERGE_POLICY_KEYS}
+    defaults = MergePolicy()
+    values = {key: raw.get(key, getattr(defaults, key)) for key in MERGE_POLICY_KEYS}
     for key, value in values.items():
         if not isinstance(value, bool):
             raise MalformedRecord(f"{CONFIG_FILE}: {key} is true or false")

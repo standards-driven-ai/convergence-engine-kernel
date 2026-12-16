@@ -30,4 +30,4 @@ The maintainer asked for full support for Change records and commit trailers, te
 
 ## Consequences
 
-The kernel keeps `changes_required` off until its rollout (`backlog:changes-required-in-every-repository`); a scaffolded engine starts with it on. The remaining deferrals are in `backlog:change-and-commit-deferrals`.
+`changes_required` is on by default, in the kernel too; an engine meets it in the pull request that moves its kernel pin, which installs the hooks and records its first Change (`backlog:changes-required-in-every-repository`). A `pre-push` hook runs `engine-lint commits` over what a push sends. The remaining deferrals are in `backlog:change-and-commit-deferrals`.

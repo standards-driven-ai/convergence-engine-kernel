@@ -17,8 +17,8 @@ How each commit is tied to the Change it belongs to, how merges and squashes kee
 
 ## Merge Policy
 
-- **Every repository requires Changes**, workspaces included, once it is switched on during the rollout (`backlog:changes-required-in-every-repository`); until then its commits are not refused.
-- Two keys in `.engine-lint.yaml` set the merge policy (`registry:configuration-keys`): `changes_required` (every commit names a Change; a scaffolded engine sets it on) and `squash_merge_allowed` (off by default). Who must sign a Change is `change_signer` in `.engine-review.yaml` (`registry:configuration-keys`).
+- **Every repository requires Changes**, workspaces included: `changes_required` is on unless a repository's `.engine-lint.yaml` turns it off. A repository meets the requirement when it moves its kernel pin to one with this support, so the pull request that moves the pin installs the hooks (`task install`) and records its first Change, which that pull request's commits name (`backlog:changes-required-in-every-repository`).
+- Two keys in `.engine-lint.yaml` set the merge policy (`registry:configuration-keys`): `changes_required` (every commit names a Change; on by default) and `squash_merge_allowed` (off by default). Who must sign a Change is `change_signer` in `.engine-review.yaml` (`registry:configuration-keys`).
 - Pull requests merge by merge commit or rebase. Squash only where `squash_merge_allowed: true`, which is set to match the host's merge settings when the steward is initialized, and by hand until that step is built (`backlog:changes-required-in-every-repository`).
 - No setting here is read from an environment variable.
 
@@ -29,7 +29,7 @@ Every commit carries exactly one `Change-UUID:` trailer, added by the `commit-ms
 1. **The message names it.** `git commit --trailer "Change-UUID: <uuid>"` (git-commit Documentation, Git project, https://git-scm.com/docs/git-commit, `--trailer`, read 2026-12-16). It must be an open Change: its record is in the tree being committed and not on the default branch. A message naming two Changes, or one Change while a staged path is claimed only by others, is refused.
 2. **The paths claim it.** An open Change claims its own record, each record its `covers_records` declares, and each path its `changed_paths` lists. When every claimed staged path is claimed by one Change, that Change; paths nobody claims go with it. Paths claimed by different Changes are refused: split this commit. Paths claimed alike by several take the selected Change if it is among them, else the commit is refused.
 3. **The worktree's selection.** `engine-record select-change <uuid-or-slug>` (`--clear` to clear) keeps one Change per worktree, in the worktree's own git directory, never committed. `engine-record new change` selects the Change it creates unless given `--no-select`. A selected Change that is no longer open is refused. When step 2 named one Change and unclaimed paths would join it while another is selected, the commit is refused, so a file is never credited to a Change nobody chose.
-4. **Nothing settles it.** Where `changes_required` is on, the commit is refused, naming the three commands above. Elsewhere it is made without a trailer.
+4. **Nothing settles it.** The commit is refused, naming the three commands above; only where `changes_required: false` is it made without a trailer.
 
 A worktree may hold many open Changes; a Change may have many commits; a commit has one Change.
 

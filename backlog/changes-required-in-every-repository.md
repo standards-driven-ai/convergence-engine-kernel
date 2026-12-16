@@ -8,7 +8,7 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
 discovered_by: "Building Change trailers, 2026-12-15"
-trigger: "This kernel's Change support is merged and each repository's kernel pin includes it"
+trigger: "This kernel's Change support merges; then each public official repository moves its pin"
 concerns: [change-control]
 cites_decisions:
   - {record_kind: decision, record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, record_title: "Each commit names its one Change by trailer, chosen by a fixed rule"}
@@ -19,20 +19,20 @@ cites_decisions:
 
 ## What
 
-Turn `changes_required: true` on in the kernel, every engine, the standards repository and every workspace, and set `squash_merge_allowed` to match each host's merge buttons. The maintainer ruled Changes required everywhere once support is built and tested (`decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`); this kernel builds the support and leaves `changes_required` off in its own configuration.
+Bring every public official repository (each engine and the standards repository) onto this kernel's Change support once it merges. `changes_required` is on by default (`decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`), so a repository is affected only when it moves its kernel pin: the pull request that moves the pin installs the hooks and records the repository's first Change. Workspaces follow, each when it moves its pin.
 
 ## Why It Matters
 
-Until it is on, a commit with no Change is still made, so a repository's history can hold work no Change explains, and `CHANGE_COMMIT_TRAILED` reports nothing there.
+Until a repository moves its pin, its hooks are not installed and its CI does not run the range checks, so a commit with no Change can still be made there.
 
 ## Context to Resume
 
-- The support: `guideline:changes-and-commits`; a scaffolded engine already starts with it on.
+- The support: `guideline:changes-and-commits` § Merge Policy; a scaffolded engine already has the hooks.
 - A repository's commits before the switch carry no trailer and are never rewritten once pushed; `engine-lint commits` reads only the ranges after it.
 - `squash_merge_allowed` is set with each host's merge settings when the steward is initialized (`guideline:changes-and-commits` § Merge Policy; why: `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`); until that is built, the rollout sets it by hand.
 
 ## Intended Shape
 
-For each repository, on its own branch and pull request: move the kernel pin to a commit with this support, run `task install` so git uses `.githooks/commit-msg`, set `changes_required: true` (and `squash_merge_allowed`), and add the `commits` workflow from the scaffold's templates. The kernel's own switch is the last step of the kernel's rollout.
+For each public official repository, once this kernel merges, on its own branch and pull request: create the repository's first Change, move the kernel pin to a commit with this support, run `task install` so git uses `.githooks/commit-msg` and `.githooks/pre-push`, add the `commits` workflow from the scaffold's templates, and set `squash_merge_allowed` to match the host. Every commit of that pull request names the first Change.
 
 In the steward's repository, on its own pull request: its initialization sets `squash_merge_allowed` in each repository's `.engine-lint.yaml` to match the host's merge settings. Trigger: the steward pins this kernel's support. Until then the rollout sets it by hand.

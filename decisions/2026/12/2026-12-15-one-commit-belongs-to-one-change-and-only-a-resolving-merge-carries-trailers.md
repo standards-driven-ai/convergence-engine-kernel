@@ -19,7 +19,7 @@ A Change and the commits that carry it must be joined in one direction only, or 
 
 ## Decision
 
-- **Changes are required everywhere**, workspaces included, once their support is built and tested; until a repository is switched on (`changes_required`), its commits are not refused (`backlog:changes-required-in-every-repository`).
+- **Changes are required everywhere**, workspaces included: `changes_required` is always on by default, and a repository is affected when it moves its kernel pin to one with this support (`backlog:changes-required-in-every-repository`).
 - **A commit with no Change is refused, failing closed**, where Changes are required.
 - **One commit belongs to exactly one Change; a Change may have many commits.** A commit spanning several Changes is refused: split it.
 - **Trailers go on commits.** Each commit names its Change in a `Change-UUID:` trailer; the Change does not list its commits.
