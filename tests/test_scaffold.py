@@ -55,6 +55,7 @@ EXPECTED_FILES = sorted(
         ".gitattributes",
         ".githooks/commit-msg",
         ".githooks/pre-commit",
+        ".githooks/pre-push",
         ".github/workflows/commits.yml",
         ".github/workflows/pre-commit.yml",
         ".gitignore",
@@ -241,12 +242,19 @@ class TestGeneratedRepository:
         create(tmp_path)
         assert os.access(tmp_path / ".githooks" / "pre-commit", os.X_OK)
         assert os.access(tmp_path / ".githooks" / "commit-msg", os.X_OK)
+        assert os.access(tmp_path / ".githooks" / "pre-push", os.X_OK)
         assert not os.access(tmp_path / "README.md", os.X_OK)
 
     def test_the_commit_msg_hook_runs_the_trailer_command_on_the_message(self, tmp_path: Path) -> None:
         create(tmp_path)
         hook = (tmp_path / ".githooks" / "commit-msg").read_text()
         assert 'exec uv run --frozen engine-record add-change-trailer "$message"' in hook and 'message="$PWD/$1"' in hook
+
+    def test_the_pre_push_hook_checks_what_a_push_sends_and_equals_the_kernels(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        hook = (tmp_path / ".githooks" / "pre-push").read_text()
+        assert "exec uv run --frozen engine-lint commits --pre-push" in hook
+        assert hook == (Path(__file__).resolve().parents[1] / ".githooks" / "pre-push").read_text()
 
     def test_in_a_git_repository_the_scaffold_points_git_at_its_hooks(self, tmp_path: Path) -> None:
         subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)

@@ -56,7 +56,7 @@ Where it is off, no Change stores `changed_paths` (`CHANGE_PATHS_POLICY`): git g
 
 ## The Checks
 
-`engine-lint commits --base <ref> [--head <ref>] [--default-branch]` reads the commits `head` reaches and `base` does not: before a push (`--base` the upstream), in CI on a pull request (`--base` its base), on each push to the default branch (`--base` the tip before the push, with `--default-branch`), and for the steward.
+`engine-lint commits --base <ref> [--head <ref>] [--default-branch]` reads the commits `head` reaches and `base` does not: before a push, by the `pre-push` hook (`--pre-push`, which reads the pushed refs git gives it, from what the remote holds or, for a new branch, from the default branch; a Change is signed after its branch is pushed, so `CHANGE_REVIEWED` stops only a push to the default branch), in CI on a pull request (`--base` its base), on each push to the default branch (`--base` the tip before the push, with `--default-branch`), and for the steward.
 
 | Check | Fails when |
 | --- | --- |
