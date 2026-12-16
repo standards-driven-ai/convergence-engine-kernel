@@ -41,8 +41,6 @@ A living record (its kind's `shape` is `living` in `record-kinds.yaml`) is edite
 
 Where there is no version to compare, it says why and gives the current text alone: the citation and its result name no version; the version is **pending** (its `read_after_change_uuid` names a Change not yet on the default branch); or it is **not resolvable** (a commit off the default branch's first-parent line, or a file git cannot find there). A sealed record gets no view, since its text never changes; a record held by a workspace or another repository is left to its holder. Where history is missing (a shallow clone), it fails closed and names the command to run, as `engine-versions` does. `trace --follow` names `since-cited` when it reaches a living record. Why: `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited`.
 
-The cited version is read by one function, `versions.queries.cited_commit`, which the stale check uses too; while the citation's version form is open, no other code reads it.
-
 ## What the Tool Reads
 
 - **Links by declared type.** A field the record-kinds declaration types `reference`, `references` or `paths` is a link; a kind's status is its vocabulary field named `standing` or `…_status`; a sealed record's standing is computed. A kind's `governed_by` in `record-kinds.yaml` is what governs every record of the kind; a record's own `governed_by` field (on each kind `record-kinds.yaml` declares it for) what governs that record alone; a guardrail's `enforces` the standards it checks, which `governs` and `reach` read from the other end, and its `mechanism` the files that carry it out.

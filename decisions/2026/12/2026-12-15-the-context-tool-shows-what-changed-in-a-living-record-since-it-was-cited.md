@@ -15,14 +15,14 @@ extends:
 
 ## Challenge Statement
 
-A living record (a kind whose `shape` is `living` in `record-kinds.yaml`: a guideline, a registry, a pattern, a backlog item) is edited in place, so the text a citation of it was read at and the text that stands now can differ. A citation names a version (`guideline:versioning` § Citations), and `engine-versions stale` says whether an altering Change has reached the default branch since, but nothing showed what the cited text said, what it says now, or which Changes came between. A session or reviewer following a relationship to a living record had to find the commit, run `git show` and `git diff` by hand, and read each Change record to tell an altering Change from a correcting one; most did not, and worked from the current text as if it were the cited one. The form a citation names its version in is itself still open (ruling V1 pending): today it is a read point, a merged commit (`read_at_commit`) or the Change of the same request (`read_after_change_uuid`).
+A living record (a kind whose `shape` is `living` in `record-kinds.yaml`: a guideline, a registry, a pattern, a backlog item) is edited in place, so the text a citation of it was read at and the text that stands now can differ. A citation names a version (`guideline:versioning` § Citations), and `engine-versions stale` says whether an altering Change has reached the default branch since, but nothing showed what the cited text said, what it says now, or which Changes came between. A session or reviewer following a relationship to a living record had to find the commit, run `git show` and `git diff` by hand, and read each Change record to tell an altering Change from a correcting one; most did not, and worked from the current text as if it were the cited one. The form a citation names its version in is itself still open, awaiting the maintainer's ruling: today it is a read point, a merged commit (`read_at_commit`) or the Change of the same request (`read_after_change_uuid`).
 
 ## Decision
 
 When the context tool follows a relationship to a living record, it shows the record's text at the version the citation names, its current text, a unified diff between the two, and the Changes that reached the default branch between them, each with its UUID, title, the commit where it reached the branch, and its effect marked **altering** or **correcting** (`guideline:finding-context` § Following a Citation to a Living Record).
 
 - **The command is `since-cited <record> [--field F]`**, over the reference objects in the record's front matter; `trace --follow` names it when it reaches a living record.
-- **One function reads the cited version**: `versions.queries.cited_commit`, citation in, a merged commit or a typed "no version cited", "pending" or "not resolvable" out. The stale check uses it too, so when V1 settles the citation's form, that function alone changes.
+- **One function reads the cited version**: `versions.queries.cited_commit`, citation in, a merged commit or a typed "no version cited", "pending" or "not resolvable" out. The stale check uses it too, so when that ruling settles the citation's form, that function alone changes.
 - **It never invents an answer.** No version cited, a pending Change, or a version off the default branch's first-parent line is said, with the current text alone. A shallow clone fails closed, naming `git fetch --unshallow`.
 - **A sealed record gets no view**: its text never changes, so every citation of it reads the same text.
 - **Git work stays bulk and bounded**: the version index lists the Changes; one `git cat-file --batch` reads every cited text and Change record.
@@ -31,11 +31,11 @@ When the context tool follows a relationship to a living record, it shows the re
 
 The ruling makes the difference between the cited text and the current one something the tool shows rather than something each reader must reconstruct: a reader judges whether a later Change matters to the work that cited the record by reading it, and the altering or correcting mark says at a glance whether the intent moved. Everything it needs already existed. The version index places each Change on the default branch's first-parent line and records its effect on each record it covers; git holds every past text. So the view is a composition of what the kernel keeps, with no new store.
 
-Putting the reading of a citation's version behind one function is what lets the work go ahead before V1 is settled: the read point is the only form the kernel has today, and every consumer asks the function rather than reading the fields, so a new form changes one function and its parser.
+Putting the reading of a citation's version behind one function is what lets the work go ahead before the citation's form is settled: the read point is the only form the kernel has today, and every consumer asks the function rather than reading the fields, so a new form changes one function and its parser.
 
 A dedicated command fits the context tool better than widening an existing one. `trace` answers with a set of files, one line each; adding two texts and a diff per member would bury the set. `show` and `read` take one file and know nothing of who cited it at which version. The citation lives in the citing record, so the command takes the citing record as its subject.
 
-**When to revisit:** when V1 settles the citation's version form (change `cited_commit` alone); when citations into another repository or a workspace need the same view (today they are left to their holder); or when readers ask for the view inside `gather` recipes.
+**When to revisit:** when the citation's version form is ruled (change `cited_commit` alone); when citations into another repository or a workspace need the same view (today they are left to their holder); or when readers ask for the view inside `gather` recipes.
 
 ## Options Considered
 
@@ -76,7 +76,7 @@ A dedicated command fits the context tool better than widening an existing one. 
 
 ## Consequences
 
-Readers and reviewers see what changed in a living record since it was cited, and whether the intent moved, from one call. The stale check and the new view read a citation's version through one function, which is where V1's ruling will land. Citations into another repository or a workspace get no view yet; the answer says so.
+Readers and reviewers see what changed in a living record since it was cited, and whether the intent moved, from one call. The stale check and the new view read a citation's version through one function, which is where the ruling on the citation's form will land. Citations into another repository or a workspace get no view yet; the answer says so.
 
 ## Authors and Contributors
 
