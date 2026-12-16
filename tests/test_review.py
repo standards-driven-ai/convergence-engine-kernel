@@ -546,6 +546,17 @@ class TestBacklogOnlyScope:
         assert scope.selection.selected == {}
         assert set(scope.selection.held_by_backlog_only) == {"own-check", "standards-conformance", "token-efficiency"}
 
+    def test_a_committed_run_log_leaves_it_backlog_only(self, reviewed_engine: Path) -> None:
+        git(reviewed_engine, "checkout", "-q", "--", "README.md", "uv.lock")
+        write_backlog_item(reviewed_engine, "an-item")
+        git(reviewed_engine, "commit", "-q", "-m", "the item")
+        reviewed_head = git(reviewed_engine, "rev-parse", "HEAD").strip()
+        (reviewed_engine / "guard-log").mkdir(exist_ok=True)
+        (reviewed_engine / "guard-log" / "2026-12-16-1200-change-run.yaml").write_text("run_log_uuid: x\n")
+        write_backlog_item(reviewed_engine, "another-item")
+        rerun = scope_change(reviewed_engine, None, since_reviewed_head=reviewed_head)
+        assert rerun.change_set.backlog_only and rerun.selection.selected == {}
+
     def test_a_request_also_changing_a_generated_file_is_not(self, reviewed_engine: Path) -> None:
         git(reviewed_engine, "checkout", "-q", "--", "README.md")
         write_backlog_item(reviewed_engine, "an-item")

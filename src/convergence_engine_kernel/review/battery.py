@@ -217,8 +217,14 @@ def load_change_set(
         signed,
         records,
         since_commit,
-        is_backlog_only(request.touched, kernel_kinds()),
+        is_backlog_only(without_run_logs(request.touched), kernel_kinds()),
     )
+
+
+def without_run_logs(paths: Sequence[str]) -> list[str]:
+    """The paths that are not the battery's own run logs: a run log records a review of the change, so it never decides what
+    the change is (a backlog-only request stays one after its first run's log is committed)."""
+    return [path for path in paths if not path.startswith(f"{RUN_LOG_DIRECTORY}/")]
 
 
 def change_records_signed(files: tuple[ChangedFile, ...]) -> tuple[tuple[str, ...], bool]:
