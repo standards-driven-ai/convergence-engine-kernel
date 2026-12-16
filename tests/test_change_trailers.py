@@ -1,0 +1,505 @@
+"""Each commit names its one Change: the rule, the commit-msg hook, the repair, and the range checks
+(guideline:changes-and-commits)."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from convergence_engine_kernel.change_trailers.assignment import Assigned, OpenChange, Refused, assign_change, claims
+from convergence_engine_kernel.change_trailers.changed_paths import with_changed_paths, write_changed_paths
+from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
+from convergence_engine_kernel.change_trailers.repair import add_missing_change_trailers
+from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.lint.config import MergePolicy, merge_policy_in
+from convergence_engine_kernel.lint.findings import Finding
+from tests.change_trailers_repository import OTHER_RECORD_UUID, RECORD_UUID, TrailerRepository, change_uuid, record_text
+
+REQUIRED = MergePolicy(changes_required=True)
+SQUASH = MergePolicy(changes_required=True, squash_merge_allowed=True)
+RATIFIED = (
+    "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2026-12-15, source: x/y}\n"
+)
+C1, C2, C3 = change_uuid(1), change_uuid(2), change_uuid(3)
+
+
+def ids(findings: list[Finding]) -> list[str]:
+    return [finding.check_id for finding in findings]
+
+
+class TestTheRule:
+    OPEN = frozenset({C1, C2})
+
+    def claimed(self) -> dict[str, frozenset[str]]:
+        changes = [
+            OpenChange(C1, "changes/a.md", frozenset({RECORD_UUID}), frozenset()),
+            OpenChange(C2, "changes/b.md", frozenset(), frozenset({"src/b.py"})),
+        ]
+        return claims(changes, {"guidelines/g.md": RECORD_UUID, "guidelines/h.md": OTHER_RECORD_UUID})
+
+    def test_a_change_claims_its_record_its_covered_records_and_its_stored_paths(self) -> None:
+        assert self.claimed() == {"changes/a.md": {C1}, "changes/b.md": {C2}, "guidelines/g.md": {C1}, "src/b.py": {C2}}
+
+    def test_an_explicit_choice_wins(self) -> None:
+        found = assign_change((C2,), frozenset({"README.md", "src/b.py"}), self.claimed(), C1, self.OPEN, True)
+        assert found == Assigned((C2,), "named in its message")
+
+    def test_an_explicit_change_beside_another_changes_claimed_path_is_refused_as_a_split(self) -> None:
+        found = assign_change((C2,), frozenset({"guidelines/g.md", "README.md"}), self.claimed(), None, self.OPEN, True)
+        assert isinstance(found, Refused) and "guidelines/g.md" in found.message and "split this commit" in found.message
+
+    def test_two_explicit_changes_are_refused_as_a_split(self) -> None:
+        found = assign_change((C1, C2), frozenset(), {}, None, self.OPEN, True)
+        assert isinstance(found, Refused) and "split this commit" in found.message
+
+    def test_an_explicit_change_not_open_is_refused(self) -> None:
+        found = assign_change((C3,), frozenset(), {}, None, self.OPEN, True)
+        assert isinstance(found, Refused) and "not open" in found.message
+
+    def test_paths_claimed_by_one_change_name_it_over_no_selection(self) -> None:
+        found = assign_change((), frozenset({"guidelines/g.md", "README.md"}), self.claimed(), None, self.OPEN, True)
+        assert isinstance(found, Assigned) and found.change_uuids == (C1,)
+
+    def test_paths_claimed_by_two_changes_are_refused_as_a_split(self) -> None:
+        found = assign_change((), frozenset({"guidelines/g.md", "src/b.py"}), self.claimed(), None, self.OPEN, True)
+        assert isinstance(found, Refused) and "split this commit" in found.message and "src/b.py" in found.message
+
+    def test_unclaimed_paths_beside_another_changes_claim_are_refused_when_a_third_is_selected(self) -> None:
+        found = assign_change((), frozenset({"guidelines/g.md", "README.md"}), self.claimed(), C2, self.OPEN, True)
+        assert isinstance(found, Refused) and "README.md" in found.message
+
+    def test_a_path_claimed_alike_by_two_takes_the_selected_one(self) -> None:
+        claimed = {"src/x.py": frozenset({C1, C2})}
+        assert assign_change((), frozenset({"src/x.py"}), claimed, C2, self.OPEN, True) == Assigned(
+            (C2,), "selected, among the Changes claiming its paths"
+        )
+        assert isinstance(assign_change((), frozenset({"src/x.py"}), claimed, None, self.OPEN, True), Refused)
+
+    def test_unclaimed_paths_take_the_selected_change(self) -> None:
+        assert assign_change((), frozenset({"README.md"}), self.claimed(), C2, self.OPEN, True) == Assigned(
+            (C2,), "selected in this worktree"
+        )
+
+    def test_a_selected_change_no_longer_open_is_refused(self) -> None:
+        found = assign_change((), frozenset({"README.md"}), {}, C3, self.OPEN, True)
+        assert isinstance(found, Refused) and C3 in found.message
+
+    @pytest.mark.parametrize(("required", "refused"), [(True, True), (False, False)])
+    def test_with_nothing_to_go_on_it_is_refused_only_where_changes_are_required(self, required: bool, refused: bool) -> None:
+        found = assign_change((), frozenset({"README.md"}), {}, None, self.OPEN, required)
+        assert isinstance(found, Refused) is refused
+        if isinstance(found, Refused):
+            assert "select-change" in found.message and "--trailer" in found.message
+
+
+class TestTheHook:
+    def test_a_commit_with_no_change_is_refused_where_required(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        refused = repository.commit("start", check=False)
+        assert refused.returncode != 0 and "requires one" in refused.stderr
+
+    def test_a_commit_with_no_change_passes_where_not_required(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path)
+        repository.commit("start")
+        assert repository.trailers() == []
+
+    def test_the_change_record_it_adds_names_it(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.write_change(1, "first")
+        repository.commit("start")
+        assert repository.trailers() == [C1]
+
+    def test_the_selected_change_names_a_later_commit(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.write_change(1, "first")
+        repository.commit("start")
+        repository.select(1)
+        repository.write("src/a.py", "a = 1\n")
+        repository.commit("code")
+        assert repository.trailers() == [C1]
+
+    def test_an_explicit_trailer_is_kept_and_not_repeated(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.write_change(1, "first")
+        repository.write_change(2, "second")
+        refused = repository.commit("both", "--trailer", f"Change-UUID: {C1}", check=False)
+        assert refused.returncode != 0 and "split this commit" in refused.stderr  # whatever the message says
+        repository.git("reset", "-q")
+        repository.git("add", repository.change_path(1, "first"), ".engine-lint.yaml")
+        repository.git("commit", "-q", "-m", "one", "--trailer", f"Change-UUID: {C1}")
+        assert repository.trailers() == [C1]
+
+    def test_two_change_records_in_one_commit_are_refused(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.write_change(1, "first")
+        repository.write_change(2, "second")
+        refused = repository.commit("both", check=False)
+        assert refused.returncode != 0 and "split this commit" in refused.stderr
+
+    def test_a_covered_record_names_its_change_over_the_selection(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),))
+        repository.commit("one")
+        repository.write_change(2, "second")
+        repository.commit("two")
+        repository.select(2)
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.commit("the record")
+        assert repository.trailers() == [C1]
+
+    def test_a_clean_merge_carries_no_trailer_and_a_resolving_merge_carries_the_changes_it_resolves(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.write_change(1, "first")
+        repository.write("notes.txt", "base\n")
+        repository.commit("start")
+        repository.git("checkout", "-q", "-b", "side")
+        repository.write_change(2, "second")
+        repository.write("notes.txt", "side\n")
+        repository.commit("side")
+        repository.git("checkout", "-q", "main")
+        repository.write_change(3, "third")
+        repository.write("other.txt", "main\n")
+        repository.commit("main")
+        clean = repository.git("merge", "-q", "--no-ff", "-m", "merge side", "side")
+        assert clean.returncode == 0 and repository.trailers() == []
+        repository.git("reset", "-q", "--hard", "HEAD~1")
+        repository.select(3)
+        repository.write("notes.txt", "main\n")
+        repository.commit("main again")
+        assert repository.git("merge", "-q", "side", check=False).returncode != 0
+        repository.write("notes.txt", "both\n")
+        repository.git("add", "notes.txt")
+        repository.git("commit", "-q", "--no-edit")
+        assert sorted(repository.trailers()) == sorted([C2, C3])
+
+    def _two_change_branch(self, repository: TrailerRepository) -> None:
+        repository.write("README.md", "start\n")
+        repository.commit("start", "--no-verify")
+        repository.git("checkout", "-q", "-b", "work")
+        repository.write_change(1, "first")
+        repository.commit("one")
+        repository.write_change(2, "second")
+        repository.commit("two")
+        repository.git("checkout", "-q", "main")
+
+    @pytest.mark.parametrize(("allowed", "trailers"), [(False, None), (True, 2)])
+    def test_a_squash_of_several_changes_is_refused_unless_allowed(self, tmp_path: Path, allowed: bool, trailers: int | None) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True, "squash_merge_allowed": allowed})
+        self._two_change_branch(repository)
+        repository.git("merge", "-q", "--squash", "work")
+        committed = repository.git("commit", "-q", "-m", "squash", check=False)
+        if trailers is None:
+            assert committed.returncode != 0 and "squash merging is off" in committed.stderr
+        else:
+            assert sorted(repository.trailers()) == sorted([C1, C2])
+
+    def test_a_rebase_keeps_each_commits_trailer(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        self._two_change_branch(repository)
+        repository.write_change(3, "third")
+        repository.commit("main moves")
+        repository.git("checkout", "-q", "work")
+        repository.git("rebase", "-q", "main")
+        assert repository.trailers("HEAD") == [C2] and repository.trailers("HEAD~1") == [C1]
+
+
+class TestTheRepair:
+    def _untrailered(self, tmp_path: Path) -> TrailerRepository:
+        repository = TrailerRepository(tmp_path, hook=False)
+        repository.write("README.md", "start\n")
+        repository.commit("start")
+        remote = tmp_path.parent / f"{tmp_path.name}-remote.git"
+        repository.git("init", "-q", "--bare", str(remote))
+        repository.git("remote", "add", "origin", str(remote))
+        repository.git("push", "-q", "origin", "main")
+        repository.git("fetch", "-q", "origin")
+        repository.git("remote", "set-head", "origin", "main")
+        repository.git("checkout", "-q", "-b", "work")
+        repository.write_change(1, "first")
+        repository.commit("record")
+        repository.write("src/a.py", "a = 1\n")
+        repository.commit("code")
+        return repository
+
+    def test_unpushed_commits_are_trailered_without_changing_their_trees(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        repository.select(1)
+        trees = repository.git("log", "--format=%T %an %ad", "main..HEAD").stdout
+        result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert result.new_head == repository.head() and len(result.rewritten) == 2
+        assert repository.trailers("HEAD") == [C1] and repository.trailers("HEAD~1") == [C1]
+        assert repository.git("log", "--format=%T %an %ad", "main..HEAD").stdout == trees
+        assert repository.git("status", "--porcelain").stdout == ""
+
+    def test_a_dry_run_changes_nothing(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        repository.select(1)
+        head = repository.head()
+        result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=True)
+        assert len(result.plan.trailers) == 2 and repository.head() == head
+
+    def test_a_commit_it_cannot_assign_stops_it_rewriting_anything(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        head = repository.head()
+        result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert list(result.plan.refusals) == [head] and repository.head() == head
+
+    def test_an_explicit_assignment_settles_a_commit(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        add_missing_change_trailers(repository.root, REQUIRED, {"HEAD": C1}, dry_run=False)
+        assert repository.trailers("HEAD") == [C1]
+
+    def test_an_assignment_naming_no_commit_is_refused(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        with pytest.raises(InvalidArgument):
+            add_missing_change_trailers(repository.root, REQUIRED, {"no-such-commit": C1}, dry_run=False)
+
+    def test_a_pushed_commit_is_never_rewritten(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        repository.git("push", "-q", "origin", "work")
+        repository.git("fetch", "-q", "origin")
+        repository.select(1)
+        head = repository.head()
+        result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert repository.head() == head and result.new_head is None
+        assert len(result.plan.pushed_untrailered) == 2
+
+    def test_a_clean_merge_is_left_without_a_trailer(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        repository.select(1)
+        repository.git("checkout", "-q", "-b", "side", "main")
+        repository.write("side.txt", "x\n")
+        repository.commit("side")
+        repository.git("checkout", "-q", "work")
+        repository.git("merge", "-q", "--no-ff", "-m", "merge", "side")
+        result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert repository.trailers("HEAD") == [] and repository.trailers("HEAD^1") == [C1]
+        assert len(result.plan.trailers) == 3  # record, code and side; the merge itself is clean
+
+    def test_it_refuses_while_a_merge_is_in_progress(self, tmp_path: Path) -> None:
+        repository = self._untrailered(tmp_path)
+        (Path(repository.git("rev-parse", "--absolute-git-dir").stdout.strip()) / "MERGE_HEAD").write_text(repository.head())
+        with pytest.raises(InvalidArgument, match="in progress"):
+            add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+
+
+class TestTheRangeChecks:
+    def _pull_request(self, tmp_path: Path, policy: dict[str, object] | None = None) -> TrailerRepository:
+        repository = TrailerRepository(tmp_path, {"changes_required": True, **(policy or {})})
+        repository.write("README.md", "start\n")
+        repository.commit("start", "--no-verify")
+        repository.git("checkout", "-q", "-b", "work")
+        return repository
+
+    def check(
+        self, repository: TrailerRepository, policy: MergePolicy = REQUIRED, base: str = "main", landed: bool = False
+    ) -> list[Finding]:
+        return check_commits(repository.root, CommitRange(base, "HEAD", landed), policy, frozenset())
+
+    def test_a_signed_change_with_its_commits_passes(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.commit("work")
+        assert self.check(repository) == []
+
+    def test_a_commit_naming_no_change_is_reported_where_required(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        repository.write("src/b.py", "b\n")
+        repository.commit("untrailered", "--no-verify")
+        assert ids(self.check(repository)) == ["CHANGE_COMMIT_TRAILED"]
+        assert self.check(repository, MergePolicy()) == []
+
+    def test_a_commit_naming_two_changes_is_told_to_split(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write_change(2, "second", extra=RATIFIED)
+        repository.write("src/a.py", "a\n")
+        repository.commit("both", "--no-verify", "--trailer", f"Change-UUID: {C1}", "--trailer", f"Change-UUID: {C2}")
+        findings = self.check(repository)
+        assert "CHANGE_COMMIT_TRAILED" in ids(findings) and any("split this commit" in finding.message for finding in findings)
+
+    def test_a_trailer_naming_no_record_or_a_merged_change_does_not_resolve(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.git("checkout", "-q", "main")
+        repository.write_change(1, "merged", extra=RATIFIED)
+        repository.write("src/m.py", "m\n")
+        repository.commit("merged earlier", "--no-verify", "--trailer", f"Change-UUID: {C1}")
+        repository.git("checkout", "-q", "-b", "later")
+        repository.write("src/a.py", "a\n")
+        repository.commit("reuses", "--no-verify", "--trailer", f"Change-UUID: {C1}")
+        repository.write("src/b.py", "b\n")
+        repository.commit("names nothing real", "--no-verify", "--trailer", f"Change-UUID: {C3}")
+        repository.write("src/c.py", "c\n")
+        repository.commit("not a uuid", "--no-verify", "--trailer", "Change-UUID: nonsense")
+        messages = [finding.message for finding in self.check(repository) if finding.check_id == "CHANGE_TRAILER_RESOLVES"]
+        assert len(messages) == 3 and any("already merged" in message for message in messages)
+
+    def test_a_change_whose_commits_change_only_change_records_is_vacuous(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.commit("record only")
+        assert ids(self.check(repository)) == ["CHANGE_HAS_COMMITS"]
+
+    def test_a_touched_record_the_change_does_not_declare_disagrees(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.commit("work")
+        assert ids(self.check(repository)) == ["CHANGE_RECORDS_IN_COMMITS"]
+
+    def test_an_unknown_base_fails_closed(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        assert ids(self.check(repository, base="no-such-branch")) == ["CHANGE_RANGE_UNRESOLVED"]
+
+    def test_a_range_crossing_a_shallow_boundary_fails_closed(self, tmp_path: Path) -> None:
+        source = self._pull_request(tmp_path / "source")
+        source.write_change(1, "first", extra=RATIFIED)
+        source.write("src/a.py", "a\n")
+        source.commit("work")
+        source.git("checkout", "-q", "main")
+        source.write("README.md", "more\n")
+        source.commit("main moves", "--no-verify")
+        clone = tmp_path / "clone"
+        source.git("clone", "-q", "--depth", "1", "--no-single-branch", f"file://{source.root}", str(clone))
+        found = check_commits(clone, CommitRange("origin/main", "origin/work", False), REQUIRED, frozenset())
+        assert ids(found) == ["CHANGE_RANGE_UNRESOLVED"]
+
+    def test_an_unsigned_change_is_not_reviewed(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first")
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        findings = self.check(repository)
+        assert ids(findings) == ["CHANGE_REVIEWED"] and "a member's signature." in findings[0].message
+
+    def test_a_guardrail_pass_clears_a_change_only_where_no_signature_is_required(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "none"}))
+        passed = "guardrail_passed: {guardrails: [hidden-choice], passed_at: 2026-12-15T10:00:00Z, source: guard-log/run.yaml}\n"
+        repository.write_change(1, "first", extra=passed)
+        repository.write(
+            "guard-log/run.yaml", yaml.safe_dump({"ran_at": "2026-12-15 10:00:00+00:00", "guardrails": {"ran": ["hidden-choice"]}})
+        )
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        assert self.check(repository) == []
+        repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "person"}))
+        repository.commit("now signing", "--trailer", f"Change-UUID: {C1}")
+        assert ids(self.check(repository)) == ["CHANGE_REVIEWED"]
+
+    def test_the_mode_that_cleared_a_change_is_read_from_the_tree_that_merged_it(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        start = repository.head()
+        repository.git("checkout", "-q", "main")
+        repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "none"}))
+        passed = "guardrail_passed: {guardrails: [hidden-choice], passed_at: 2026-12-15T10:00:00Z, source: guard-log/run.yaml}\n"
+        repository.write_change(1, "first", extra=passed)
+        repository.write(
+            "guard-log/run.yaml", yaml.safe_dump({"ran_at": "2026-12-15 10:00:00+00:00", "guardrails": {"ran": ["hidden-choice"]}})
+        )
+        repository.write("src/a.py", "a\n")
+        repository.commit("landed under none")
+        repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "person"}))
+        repository.commit("signing from now on", "--no-verify")
+        assert self.check(repository, MergePolicy(), base=start, landed=True) == []
+
+    def test_a_clean_merge_with_a_trailer_is_reported(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        repository.git("checkout", "-q", "-b", "side", "main")
+        repository.write("side.txt", "s\n")
+        repository.commit("side", "--no-verify")
+        repository.git("checkout", "-q", "work")
+        repository.git("merge", "-q", "--no-ff", "--no-verify", "-m", f"merge\n\nChange-UUID: {C1}", "side")
+        findings = self.check(repository, MergePolicy())
+        assert ids(findings) == ["CHANGE_COMMIT_TRAILED"] and "clean merge" in findings[0].message
+
+    def test_a_merge_resolving_a_conflict_names_the_changes_it_resolves(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write("README.md", "work\n")
+        repository.commit("work")
+        repository.git("checkout", "-q", "main")
+        repository.write("README.md", "main\n")
+        repository.commit("main moves", "--no-verify")
+        repository.git("checkout", "-q", "work")
+        assert repository.git("merge", "-q", "main", check=False).returncode != 0
+        repository.write("README.md", "both\n")
+        repository.git("add", "README.md")
+        repository.git("commit", "-q", "--no-verify", "--no-edit")
+        findings = self.check(repository)
+        assert "CHANGE_COMMIT_TRAILED" in ids(findings) and any("resolves README.md" in finding.message for finding in findings)
+        repository.git("commit", "-q", "--amend", "--no-verify", "-m", f"merge main\n\nChange-UUID: {C1}")
+        assert "CHANGE_COMMIT_TRAILED" not in ids(self.check(repository))
+
+    def test_a_squash_of_several_changes_landing_where_squash_is_off_is_refused(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        start = repository.head()
+        repository.git("checkout", "-q", "main")
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write_change(2, "second", extra=RATIFIED)
+        repository.write("src/a.py", "a\n")
+        repository.commit("squash", "--no-verify", "--trailer", f"Change-UUID: {C1}", "--trailer", f"Change-UUID: {C2}")
+        assert "CHANGE_SQUASH_ALLOWED" in ids(self.check(repository, base=start, landed=True))
+        assert "CHANGE_SQUASH_ALLOWED" not in ids(self.check(repository, SQUASH, base=start, landed=True))
+
+    def test_a_squash_commits_paths_are_the_union_of_its_changes_changed_paths(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        start = repository.head()
+        repository.git("checkout", "-q", "main")
+        first, second = repository.change_path(1, "first"), repository.change_path(2, "second")
+        repository.write_change(1, "first", extra=RATIFIED + f"changed_paths: [{first}, src/a.py]\n")
+        repository.write_change(2, "second", extra=RATIFIED + f"changed_paths: [{second}]\n")
+        repository.write("src/a.py", "a\n")
+        repository.write("src/stray.py", "s\n")
+        repository.commit("squash", "--no-verify", "--trailer", f"Change-UUID: {C1}", "--trailer", f"Change-UUID: {C2}")
+        findings = [
+            finding
+            for finding in self.check(repository, SQUASH, base=start, landed=True)
+            if finding.check_id == "CHANGE_PATHS_MATCH_SQUASH"
+        ]
+        assert len(findings) == 1 and "src/stray.py" in findings[0].message
+
+    def test_where_squash_is_allowed_a_change_stores_the_paths_its_commits_change(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path, {"squash_merge_allowed": True})
+        path = repository.write_change(1, "first", extra=RATIFIED)
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        assert ids(self.check(repository, SQUASH)) == ["CHANGE_PATHS_POLICY"]
+        assert write_changed_paths(repository.root, "main", SQUASH) == [path]
+        repository.commit("paths", "--trailer", f"Change-UUID: {C1}")
+        assert self.check(repository, SQUASH) == []
+        repository.write("src/b.py", "b\n")
+        repository.commit("more", "--trailer", f"Change-UUID: {C1}")
+        findings = self.check(repository, SQUASH)
+        assert ids(findings) == ["CHANGE_PATHS_MATCH_SQUASH"] and "src/b.py" in findings[0].message
+
+
+class TestChangedPaths:
+    def test_the_field_is_added_after_concerns_or_replaced(self) -> None:
+        text = "---\nchange_uuid: x\nconcerns: [a]\n---\n\n# T\n"
+        added = with_changed_paths(text, frozenset({"b.py", "a b.py"}))
+        assert 'concerns: [a]\nchanged_paths: ["a b.py", b.py]\n' in added
+        assert with_changed_paths(added, frozenset({"c.py"})).count("changed_paths") == 1
+
+    def test_it_is_refused_where_squash_merging_is_off(self, tmp_path: Path) -> None:
+        with pytest.raises(InvalidArgument, match="squash merging is off"):
+            write_changed_paths(tmp_path, "main", REQUIRED)
+
+
+class TestMergePolicy:
+    def test_it_reads_the_two_keys_and_defaults_them_off(self, tmp_path: Path) -> None:
+        assert merge_policy_in(tmp_path) == MergePolicy()
+        (tmp_path / ".engine-lint.yaml").write_text("changes_required: true\nsquash_merge_allowed: false\n")
+        assert merge_policy_in(tmp_path) == MergePolicy(changes_required=True)
+
+    def test_a_value_that_is_not_true_or_false_is_refused(self, tmp_path: Path) -> None:
+        (tmp_path / ".engine-lint.yaml").write_text("changes_required: yes please\n")
+        with pytest.raises(Exception, match="true or false"):
+            merge_policy_in(tmp_path)

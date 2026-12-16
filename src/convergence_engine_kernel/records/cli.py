@@ -17,7 +17,14 @@ from convergence_engine_kernel.modules.held import held_check_ids
 from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
 from convergence_engine_kernel.modules.projects import project_directories, project_of
 from convergence_engine_kernel.record_kinds import RecordKind
+from convergence_engine_kernel.records.change_commands import (
+    CHANGE_TRAILER_COMMANDS,
+    covered_record_argument,
+    run_change_trailer_command,
+    select_new_change,
+)
 from convergence_engine_kernel.records.create import (
+    ChangeLinks,
     create_assumption,
     create_backlog_item,
     create_change,
@@ -88,6 +95,10 @@ def _declared_kinds(modules: LoadedModules) -> list[RecordKind]:
     return [kind for kind in modules.kinds.kinds if kind.template is not None and kind.shape != "event"]
 
 
+def _covered_record(text: str) -> tuple[str, str]:
+    return covered_record_argument(text)
+
+
 def _field_assignment(text: str) -> tuple[str, str]:
     name, separator, value = text.partition("=")
     if not separator or not name:
@@ -131,7 +142,20 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     change.add_argument("--slug", required=True, help="words joined by hyphens; the folders name the UTC day its UUID is minted")
     change.add_argument("--title", required=True, help="the Change's title; becomes its H1")
     change.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
-    change.add_argument("--changed-path", action="append", required=True, help="a repository path the Change changes (repeat for each)")
+    change.add_argument(
+        "--covers-record",
+        type=_covered_record,
+        action="append",
+        default=[],
+        help="UUID=EFFECT: a record its commits add, alter, correct, supersede or retire (repeat for each)",
+    )
+    change.add_argument(
+        "--changed-path", action="append", default=[], help="only where squash merging is allowed: a path it changes (repeat)"
+    )
+    change.add_argument("--requested-in", default=None, help="what asked for it: a value from registry:change-origins")
+    change.add_argument("--request-uuid", default=None, help="the steward's request UUID, with --requested-in member-request")
+    change.add_argument("--recorded-by-engine-uuid", default=None, help="the engine recording it; left out on a person's own Change")
+    change.add_argument("--no-select", action="store_true", help="leave this worktree's selected Change as it is")
 
     assumption = kinds.add_parser(
         "assumption", help="a draft Assumption, at assumptions/{YYYY}/{MM}/{date}-{slug}.md, beside the Change that relies on it"
@@ -201,6 +225,32 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         ),
     )
     grant.add_argument("--date", type=_date, default=None, help="the day it starts (default: today)")
+
+    trailer = commands.add_parser("add-change-trailer", help="the commit-msg hook: add the commit's Change-UUID trailer, or refuse it")
+    trailer.add_argument("message_file", help="the file holding the proposed commit message, as git passes it")
+    trailer.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+
+    repair = commands.add_parser(
+        "add-missing-change-trailers", help="trailer the unpushed commits made without the hook, by the hook's rule; pushed ones never"
+    )
+    repair.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    repair.add_argument(
+        "--assign",
+        type=_field_assignment,
+        action="append",
+        default=[],
+        help="COMMIT=CHANGE_UUID: the explicit choice for one commit (repeat)",
+    )
+    repair.add_argument("--dry-run", action="store_true", help="say what would be added, and change nothing")
+
+    select = commands.add_parser("select-change", help="the Change this worktree's commits name when nothing else decides; print it")
+    select.add_argument("change", nargs="?", default=None, help="an open Change's UUID or slug (left out: print the selection)")
+    select.add_argument("--clear", action="store_true", help="select none")
+    select.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+
+    paths = commands.add_parser("write-changed-paths", help="where squash merging is allowed: store each open Change's changed paths")
+    paths.add_argument("--base", required=True, help="the branch the work merges into")
+    paths.add_argument("--root", default=".", help="the repository root (default: the current directory)")
 
     statement = commands.add_parser(
         "sign-statement", help="write and sign the member's statement covering this request's marks (statements/), in one call"
@@ -306,6 +356,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     root = Path(arguments.root).resolve()
+    if arguments.command in CHANGE_TRAILER_COMMANDS:
+        return run_change_trailer_command(root, arguments)
     if arguments.command == "sort-tables":
         for relative in sort_union_tables(root):
             print(f"engine-record: re-sorted {relative}")
@@ -349,7 +401,16 @@ def main(argv: list[str] | None = None) -> int:
         elif arguments.kind == "decision":
             path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
         elif arguments.kind == "change":
-            path = create_change(root, arguments.slug, arguments.title, arguments.concern, arguments.changed_path)
+            links = ChangeLinks(
+                covers_records=tuple(arguments.covers_record),
+                changed_paths=tuple(arguments.changed_path),
+                requested_in=arguments.requested_in,
+                request_uuid=arguments.request_uuid,
+                recorded_by_engine_uuid=arguments.recorded_by_engine_uuid,
+            )
+            path = create_change(root, arguments.slug, arguments.title, arguments.concern, links)
+            if not arguments.no_select:
+                select_new_change(root, path)
         elif arguments.kind == "assumption":
             path = create_assumption(
                 root,
