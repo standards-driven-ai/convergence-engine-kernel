@@ -3,8 +3,10 @@
 Run when the kernel pin moves, as one Change marked as a correction. First it moves records whose kind's home changed,
 rewriting every reference to them (migrations/moves.py); then it brings each file to its kind's current shape
 (migrations/steps.py); last it brings each copied record template's guidance to the pinned kernel's
-(migrations/template_guidance.py). `--check` changes nothing and exits 1 when a file is still in an older shape or home. Running it
-twice changes nothing.
+(migrations/template_guidance.py). Where `.engine-migrate.yaml` sets `existing_records_follow_templates: in-the-same-run`, it
+also lists, for each template the kernel updated, what each living record of its kind still needs (migrations/record_updates.py),
+one `work` line per item, and exits 3 so the list is not missed. `--check` changes nothing and exits 1 when a file is still in an
+older shape or home. Running it twice changes nothing.
 """
 
 import argparse
@@ -13,8 +15,11 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.atomic_files import replace_atomically
-from convergence_engine_kernel.kernel_data import read_template
+from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.kernel_data import RECORD_TEMPLATES, read_template
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
+from convergence_engine_kernel.migrations.record_updates import record_work, template_changes
+from convergence_engine_kernel.migrations.settings import read_migrate_settings
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
 from convergence_engine_kernel.migrations.template_guidance import (
     TEMPLATE_GUIDANCE_REFRESH,
@@ -22,6 +27,9 @@ from convergence_engine_kernel.migrations.template_guidance import (
     kernel_template_names,
     with_kernel_guidance,
 )
+from convergence_engine_kernel.record_kinds import kernel_kinds
+
+WORK_OWED = 3  # the run left records to bring up to an updated template; never reported as done
 
 # Never the repository's own: git's data, environments, caches, Claude Code's files, and standard modules fetched into the cache.
 SKIPPED_DIRECTORIES = frozenset({".git", ".venv", ".uv-cache", ".claude", "__pycache__", ".engine-modules"})
@@ -67,12 +75,40 @@ def _move_records(root: Path, paths: list[str], check: bool) -> int:
     return len(moves)
 
 
-def _refresh_template_guidance(root: Path, paths: list[str], check: bool) -> int:
-    """Bring each copied record template's guidance to the pinned kernel's; the number of copies that needed it."""
-    stale = 0
+def _records_of_template(paths: list[str], template_path: str) -> list[str]:
+    """The living records whose kind is written from this template; a sealed record is never edited, so never listed."""
+    kinds = kernel_kinds()
+    found = []
+    for path in paths:
+        located = kinds.locate(PurePosixPath(path)) if path.endswith(".md") else None
+        if located is not None and located.kind.template == template_path and not located.kind.is_sealed:
+            found.append(path)
+    return found
+
+
+def _template_update_work(root: Path, paths: list[str], copy_path: str, copy_text: str, kernel_text: str) -> int:
+    """Print what each living record still needs from the kernel's update of this template; the number of items."""
+    changes = template_changes(copy_text, kernel_text)
+    if not changes.any:
+        return 0
+    items = 0
+    for record_path in _records_of_template(paths, f"{RECORD_TEMPLATES}/{PurePosixPath(copy_path).name}"):
+        for item in record_work((root / record_path).read_text(encoding="utf-8"), changes):
+            print(f"work\t{record_path}\t{item}")
+            items += 1
+    return items
+
+
+def _refresh_template_guidance(root: Path, paths: list[str], check: bool, records_follow: bool = False) -> tuple[int, int]:
+    """Bring each copied record template's guidance to the pinned kernel's; the number of copies that needed it, and, when
+    records follow their templates in the same run, the number of work items left in the records."""
+    stale = work = 0
     for name in copied_template_paths(paths, kernel_template_names()):
         text = (root / name).read_text(encoding="utf-8")
-        refreshed = with_kernel_guidance(text, read_template(PurePosixPath(name).name))
+        kernel_text = read_template(PurePosixPath(name).name)
+        if records_follow:
+            work += _template_update_work(root, paths, name, text, kernel_text)
+        refreshed = with_kernel_guidance(text, kernel_text)
         if refreshed == text:
             continue
         stale += 1
@@ -81,7 +117,7 @@ def _refresh_template_guidance(root: Path, paths: list[str], check: bool) -> int
         else:
             replace_atomically(root / name, refreshed)
             print(f"engine-migrate: {name}: applied {TEMPLATE_GUIDANCE_REFRESH}")
-    return stale
+    return stale, work
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -90,6 +126,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 when a file is in an older shape")
     arguments = parser.parse_args(argv)
     root = Path(arguments.root).resolve()
+    try:
+        settings = read_migrate_settings(root)
+    except KernelError as error:
+        print(f"engine-migrate: {error}", file=sys.stderr)
+        return 2
     outstanding = _move_records(root, _all_files(root), arguments.check)
     for name in migrated_paths(_all_files(root)):
         text = (root / name).read_text(encoding="utf-8")
@@ -102,11 +143,17 @@ def main(argv: list[str] | None = None) -> int:
         else:
             replace_atomically(root / name, migrated(name, text))
             print(f"engine-migrate: {name}: applied {', '.join(needed)}")
-    outstanding += _refresh_template_guidance(root, _all_files(root), arguments.check)
+    stale, work = _refresh_template_guidance(root, _all_files(root), arguments.check, settings.records_follow_in_the_same_run)
+    outstanding += stale
+    if work:
+        print(
+            f"engine-migrate: {work} work item(s) left in records written to an updated template; apply each `work` line "
+            "before the pin move is done (guideline:shapes-and-migrations § Migrating, 6)"
+        )
     if arguments.check:
-        return 1 if outstanding else 0
+        return 1 if outstanding or work else 0
     print(f"engine-migrate: {outstanding} file(s) migrated")
-    return 0
+    return WORK_OWED if work else 0
 
 
 if __name__ == "__main__":
