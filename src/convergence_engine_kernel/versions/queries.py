@@ -45,6 +45,8 @@ class CitationState:
 class AgreementProblem:
     change_uuid: str | None
     message: str
+    # untouched-declaration | undeclared-touch | misplaced-record | unrecorded-change | unnamed-change | edited-record | altered-twice
+    problem_kind: str = ""
 
 
 def line_position(index: VersionIndex, root: Path, revision: str) -> int:
@@ -133,7 +135,9 @@ def _altered_twice(index: VersionIndex) -> list[AgreementProblem]:
                 altering.setdefault(row.record_uuid, []).append(change_uuid)
     return [
         AgreementProblem(
-            changes[1], f"alters record {record_uuid}, which {changes[0]} in the same pull request alters too; fold them into one Change"
+            changes[1],
+            f"alters record {record_uuid}, which {changes[0]} in the same pull request alters too; fold them into one Change",
+            "altered-twice",
         )
         for record_uuid, changes in sorted(altering.items())
         if len(changes) > 1
@@ -153,30 +157,36 @@ def agreement_problems(
     for change_uuid, _, path in store.all_changes(index.conn):
         declared = store.covered_by_change(index.conn, change_uuid)
         problems += [
-            AgreementProblem(change_uuid, f"declares record {row.record_uuid} ({row.effect}), which no commit of it touched")
+            AgreementProblem(
+                change_uuid, f"declares record {row.record_uuid} ({row.effect}), which no commit of it touched", "untouched-declaration"
+            )
             for row in declared
             if row.effect not in UNDECLARED_EFFECTS and row.record_uuid not in touched.get(change_uuid, set())
         ]
         declared_uuids = {row.record_uuid for row in declared}
         problems += [
-            AgreementProblem(change_uuid, f"its commits touch record {record_uuid}, which it does not declare")
+            AgreementProblem(change_uuid, f"its commits touch record {record_uuid}, which it does not declare", "undeclared-touch")
             for record_uuid in sorted(touched.get(change_uuid, set()) - declared_uuids)
         ]
         misplaced = misplaced_change_record(path, change_uuid)
         if misplaced:
-            problems.append(AgreementProblem(change_uuid, f"its record {misplaced}"))
+            problems.append(AgreementProblem(change_uuid, f"its record {misplaced}", "misplaced-record"))
     recorded = {change_uuid for change_uuid, _, _ in store.all_changes(index.conn)}
     problems += [
-        AgreementProblem(change_uuid, "commits name it, but no record of it reached the line")
+        AgreementProblem(change_uuid, "commits name it, but no record of it reached the line", "unrecorded-change")
         for change_uuid in sorted(uuid for uuid in touched if uuid is not None and uuid not in recorded)
     ]
     problems += [
-        AgreementProblem(None, f"commit {row.commit_id} touches record {row.record_uuid} ({row.path}) and names no Change")
+        AgreementProblem(
+            None, f"commit {row.commit_id} touches record {row.record_uuid} ({row.path}) and names no Change", "unnamed-change"
+        )
         for row in touches
         if row.change_uuid is None and row.path not in excluded_paths
     ]
     problems += [
-        AgreementProblem(change_uuid, f"its record ({path}) was edited after it first reached the line; the edit changes no count")
+        AgreementProblem(
+            change_uuid, f"its record ({path}) was edited after it first reached the line; the edit changes no count", "edited-record"
+        )
         for change_uuid, _, path in store.all_change_edits(index.conn)
     ]
     return problems + (_altered_twice(index) if one_pull_request else [])

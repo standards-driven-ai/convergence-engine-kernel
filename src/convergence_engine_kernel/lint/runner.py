@@ -10,6 +10,7 @@ from importlib import metadata
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.change_trailers.history_paths import paths_named_in_history
 from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, check_declaration, declared_template_problems, structure_fields
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
@@ -21,7 +22,12 @@ from convergence_engine_kernel.group_configuration.reading import kernel_options
 from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
-from convergence_engine_kernel.lint.change_checks import check_change_coverage, check_change_sign_offs
+from convergence_engine_kernel.lint.change_checks import (
+    check_change_coverage,
+    check_change_paths_policy,
+    check_change_request_links,
+    check_change_sign_offs,
+)
 from convergence_engine_kernel.lint.changes import (
     DeletedFile,
     changed_paths,
@@ -30,7 +36,14 @@ from convergence_engine_kernel.lint.changes import (
     tracked_paths,
     union_merged_paths,
 )
-from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_engine_identity, check_record, check_run_log
+from convergence_engine_kernel.lint.checks import (
+    RecordSummary,
+    Vocabularies,
+    check_engine_identity,
+    check_record,
+    check_run_log,
+    reference_object_problem,
+)
 from convergence_engine_kernel.lint.citation_graph_checks import RelationContext, check_former_names, check_relations_in_prose
 from convergence_engine_kernel.lint.config import CONFIG_FILE, LintConfig, read_config
 from convergence_engine_kernel.lint.configuration_checks import (
@@ -1192,8 +1205,17 @@ def lint_scope(
             modules.module_slug_by_signed_kind,
         )
     )
+    change_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731
+    findings.extend(check_change_sign_offs(local, change_text, _configuration_reader(files), lambda: paths_named_in_history(root)))
+    findings.extend(check_change_paths_policy(local, change_text, config.squash_merge_allowed))
+    reference_versions = referenceable_uuid_versions(kinds)
     findings.extend(
-        check_change_sign_offs(local, lambda path: texts[path] if path in texts else files.text(path), _configuration_reader(files))
+        check_change_request_links(
+            local,
+            change_text,
+            vocabularies.of("change-origins"),
+            lambda entry: reference_object_problem(entry, reference_versions, ()),
+        )
     )
     findings.extend(check_change_coverage(local, lambda path: texts[path] if path in texts else files.text(path)))
     findings.extend(_check_run_logs(files, vocabularies))

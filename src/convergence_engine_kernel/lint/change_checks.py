@@ -24,6 +24,8 @@ from convergence_engine_kernel.versions.change_records import COVERING_EFFECTS, 
 CHANGE_KIND = "change"
 REVIEW_CONFIG_FILE = ".engine-review.yaml"
 GUARDRAIL_PASSED_FIELDS = ("guardrails", "passed_at", "source")
+MEMBER_REQUEST = "member-request"  # registry:change-origins: the one origin a request_uuid goes with
+REQUEST_UUID_VERSION, ENGINE_UUID_VERSION = 7, 4
 
 ReadConfiguration = Callable[[str], Mapping[str, Any] | None]
 
@@ -109,14 +111,25 @@ def change_sign_off_findings(path: str, fields: Mapping[str, Any], requirement: 
     return []
 
 
-def check_change_sign_offs(summaries: Iterable[RecordSummary], texts: Callable[[str], str], read: ReadConfiguration) -> list[Finding]:
-    """Each Change's sign-off against what its `changed_paths` require, read from the repository's review configuration."""
+HistoryPaths = Callable[[], Mapping[str, frozenset[str]]]
+
+
+def check_change_sign_offs(
+    summaries: Iterable[RecordSummary], texts: Callable[[str], str], read: ReadConfiguration, history_paths: HistoryPaths
+) -> list[Finding]:
+    """Each Change's sign-off against what its paths require, read from the repository's review configuration. Its paths
+    are its `changed_paths` where it stores them, else those of the commits naming it (`history_paths`, read once and only
+    when needed), else, before its first commit, the repository root's setting."""
     findings: list[Finding] = []
+    named: Mapping[str, frozenset[str]] | None = None
     for summary in summaries:
         if summary.kind_name != CHANGE_KIND:
             continue
         fields = fields_of(texts(summary.path)) or {}
         paths = fields.get("changed_paths")
+        if paths is None:
+            named = history_paths() if named is None else named
+            paths = sorted(named.get(str(fields.get("change_uuid")), frozenset())) or [REVIEW_CONFIG_FILE]
         if not isinstance(paths, list) or not all(isinstance(changed, str) for changed in paths):
             continue  # the record checks report the field
         try:
@@ -125,4 +138,54 @@ def check_change_sign_offs(summaries: Iterable[RecordSummary], texts: Callable[[
             findings.append(Finding("CHANGE_SIGN_OFF", summary.path, f"its sign-off cannot be resolved: {str(error).splitlines()[0]}"))
             continue
         findings.extend(change_sign_off_findings(summary.path, fields, requirement))
+    return findings
+
+
+def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callable[[str], str], squash_merge_allowed: bool) -> list[Finding]:
+    """Where squash merging is off, no Change stores `changed_paths`: git gives them (CHANGE_PATHS_POLICY). Where it is on,
+    the field is required before the Change merges, which `engine-lint commits` checks."""
+    if squash_merge_allowed:
+        return []
+    return [
+        Finding(
+            "CHANGE_PATHS_POLICY", summary.path, "stores changed_paths, but squash merging is off here, so git gives its paths: remove it"
+        )
+        for summary in summaries
+        if summary.kind_name == CHANGE_KIND and "changed_paths" in (fields_of(texts(summary.path)) or {})
+    ]
+
+
+def request_link_problems(fields: Mapping[str, Any], origins: frozenset[str], reference_problem: Callable[[Any], str | None]) -> list[str]:
+    """What is wrong with a Change's `requested_in`, `request_uuid` and `recorded_by_engine_uuid`, each as a phrase."""
+    problems = []
+    requested_in = fields.get("requested_in")
+    if "requested_in" in fields and not (isinstance(requested_in, str) and requested_in in origins):
+        if isinstance(requested_in, Mapping):
+            problem = reference_problem(requested_in)
+            if problem:
+                problems.append(f"requested_in, a reference object, {problem}")
+        else:
+            problems.append(f"requested_in is a value of registry:change-origins ({', '.join(sorted(origins))}) or a reference object")
+    if "request_uuid" in fields:
+        if uuid_version(fields["request_uuid"]) != REQUEST_UUID_VERSION:
+            problems.append("request_uuid is the steward's request UUID (version 7), and nothing else")
+        if requested_in != MEMBER_REQUEST:
+            problems.append(f"request_uuid is given only with requested_in: {MEMBER_REQUEST}")
+    if "recorded_by_engine_uuid" in fields and uuid_version(fields["recorded_by_engine_uuid"]) != ENGINE_UUID_VERSION:
+        problems.append("recorded_by_engine_uuid is the recording engine's version 4 UUID")
+    return problems
+
+
+def check_change_request_links(
+    summaries: Iterable[RecordSummary], texts: Callable[[str], str], origins: frozenset[str], reference_problem: Callable[[Any], str | None]
+) -> list[Finding]:
+    """Each Change's link to what asked for it is well formed (CHANGE_REQUEST_LINK)."""
+    findings: list[Finding] = []
+    for summary in summaries:
+        if summary.kind_name == CHANGE_KIND:
+            fields = fields_of(texts(summary.path)) or {}
+            findings.extend(
+                Finding("CHANGE_REQUEST_LINK", summary.path, problem)
+                for problem in request_link_problems(fields, origins, reference_problem)
+            )
     return findings

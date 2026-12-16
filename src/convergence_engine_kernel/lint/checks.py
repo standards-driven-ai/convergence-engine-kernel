@@ -175,7 +175,7 @@ def _vocabulary_list_problem(value: Any, allowed: frozenset[str]) -> str | None:
     return f"holds values not in its registry: {', '.join(unknown)}" if unknown else None
 
 
-def _reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_extra: tuple[str, ...]) -> str | None:
+def reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_extra: tuple[str, ...]) -> str | None:
     allowed_keys = set(REFERENCE_OBJECT_FIELDS + REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra)
     if not isinstance(entry, dict) or not set(REFERENCE_OBJECT_FIELDS) <= set(entry) or not set(entry) <= allowed_keys:
         optional = REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra
@@ -267,7 +267,7 @@ def mark_problems(mark: Any, capability: str | None) -> list[str]:
     grant = mark.get(RATIFIED_GRANT_FIELD)
     if has_grant and grant is None:
         problems.append(f"grant is left out when the mark names none, never null;{OLDER_SHAPE_HINT}")
-    elif has_grant and (grant_problem := _reference_object_problem(grant, {GRANT_KIND: GRANT_UUID_VERSION}, ())):
+    elif has_grant and (grant_problem := reference_object_problem(grant, {GRANT_KIND: GRANT_UUID_VERSION}, ())):
         problems.append(f"grant is a reference object to a grant that {grant_problem}")
     elif has_grant != (RATIFIED_COVERAGE_FIELD in mark):
         problems.append(f"{RATIFIED_COVERAGE_FIELD} is recorded exactly when the mark names a grant")
@@ -325,7 +325,7 @@ def _check_references(context: _RecordContext, declared: FieldDeclaration, value
         return
     entries = [value] if declared.field_type == "reference" else value
     for position, entry in enumerate(entries, start=1):
-        problem = _reference_object_problem(entry, context.reference_versions, context.kind.reference_keys)
+        problem = reference_object_problem(entry, context.reference_versions, context.kind.reference_keys)
         label = declared.name if declared.field_type == "reference" else f"{declared.name} entry {position}"
         if problem:
             context.report("REFERENCE_OBJECT", f"{label}: a reference object {problem}")

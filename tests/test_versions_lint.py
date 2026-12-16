@@ -15,7 +15,7 @@ from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.migrations.steps import STEPS, MigrationStep, migrated, pending_steps
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, kinds_from_declaration, referenceable_uuid_versions
 from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.create import create_change, create_decision
+from convergence_engine_kernel.records.create import ChangeLinks, create_change, create_decision
 from convergence_engine_kernel.versions.change_records import change_record_folder
 from tests.conftest import check_ids, lint
 from tests.test_declarations import with_field
@@ -120,11 +120,14 @@ class TestReadPointsInARepository:
         _decision_citing_the_registry(engine_repository, f", read_after_change_uuid: {change}")
         registry_uuid = (engine_repository / "decisions" / "registry.md").read_text().split("registry_uuid: ")[1].split("\n")[0]
         path = create_change(
-            engine_repository, "alter-the-registry", "Alter the registry", ["vocabulary"], ["decisions/registry.md"], lambda: change
+            engine_repository,
+            "alter-the-registry",
+            "Alter the registry",
+            ["vocabulary"],
+            ChangeLinks(covers_records=((registry_uuid, "altered"),)),
+            lambda: change,
         )
         assert path.parent == engine_repository / change_record_folder(change)
-        covers = f"covers_records:\n  - {{record_uuid: {registry_uuid}, effect: altered}}\n"
-        path.write_text(path.read_text().replace("changed_paths:", covers + "changed_paths:", 1))
         committed(engine_repository)
         assert check_ids(lint(engine_repository)) == ["CHANGE_UNSIGNED"]  # read at the Change; the Change itself is a draft
 

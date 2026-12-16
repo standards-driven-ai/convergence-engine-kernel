@@ -95,6 +95,17 @@ CHECK_IDS = (
     "CHANGE_SIGN_OFF",
     "CHANGE_COVERS",
     "CHANGE_UNSIGNED",
+    "CHANGE_REQUEST_LINK",
+    "CHANGE_PATHS_POLICY",
+    # A range of commits and the Changes they name (`engine-lint commits`; guideline:changes-and-commits § The Checks)
+    "CHANGE_COMMIT_TRAILED",
+    "CHANGE_TRAILER_RESOLVES",
+    "CHANGE_HAS_COMMITS",
+    "CHANGE_RECORDS_IN_COMMITS",
+    "CHANGE_RANGE_UNRESOLVED",
+    "CHANGE_PATHS_MATCH_SQUASH",
+    "CHANGE_SQUASH_ALLOWED",
+    "CHANGE_REVIEWED",
     # Assumptions and waivers (guideline:assumptions-objections-and-waivers)
     "ASSUMPTION_GATE",
     "WAIVER_TARGET",
@@ -141,7 +152,8 @@ SEVERITIES = ("blocking", "warning", "notice", "off")
 NOTICE_CHECK_IDS = frozenset({"WAIVED", "MODULE_DEPTH", "DECISION_PRINCIPLES", "TENSION_UNDECLARED", "PRINCIPLE_ENDED"})
 # Checks that fail closed: `.engine-lint.yaml` cannot lower them below blocking, since what they keep out (a workspace's
 # records, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
-FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY"})
+# A range of commits that cannot be read whole is never judged as if it were empty (CHANGE_RANGE_UNRESOLVED).
+FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY", "CHANGE_RANGE_UNRESOLVED"})
 
 
 @dataclass(frozen=True)

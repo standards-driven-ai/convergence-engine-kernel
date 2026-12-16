@@ -23,7 +23,7 @@ from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.runner import kernel_vocabularies
 from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
-from convergence_engine_kernel.records.create import create_change
+from convergence_engine_kernel.records.create import ChangeLinks, create_change
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.review.sign_off import SignOffRequirement
 from tests.test_grants import (
@@ -119,7 +119,7 @@ class TestCheckAcrossARepository:
 
     def findings(self, text: str, files: Mapping[str, Mapping[str, Any]] | None = None) -> list[Any]:
         configuration = self.FILES if files is None else files
-        return check_change_sign_offs([summary("changes/c.md")], lambda _path: text, configuration.get)
+        return check_change_sign_offs([summary("changes/c.md")], lambda _path: text, configuration.get, dict)
 
     def test_a_pass_is_enough_outside_the_signing_subtree(self) -> None:
         assert self.findings(change_text(["notes/a.md"], self.PASS_LINE)) == []
@@ -139,7 +139,7 @@ class TestCheckAcrossARepository:
 
     def test_other_kinds_are_left_alone(self) -> None:
         other = RecordSummary("decisions/d.md", "decision", "decision", "d", "u")
-        assert check_change_sign_offs([other], lambda _path: "", self.FILES.get) == []
+        assert check_change_sign_offs([other], lambda _path: "", self.FILES.get, dict) == []
 
 
 COVERED_UUID = "0193a1b2-0000-7000-8000-000000000001"
@@ -159,7 +159,7 @@ class TestCoversRecords:
             ([{"record_uuid": COVERED_UUID}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": COVERED_UUID, "effect": "altered", "extra": 1}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": "not-a-uuid", "effect": "altered"}], "record_uuid is not a UUID"),
-            ([{"record_uuid": COVERED_UUID, "effect": "rewritten"}], "effect is one of altered, corrected"),
+            ([{"record_uuid": COVERED_UUID, "effect": "rewritten"}], "effect is one of added, altered, corrected, superseded, retired"),
         ],
     )
     def test_malformed_entries_are_named(self, value: Any, expected: str) -> None:
@@ -199,6 +199,12 @@ def workspace(tmp_path: Path) -> Path:
     delegated = "  - {effect: allow, capabilities: [ratify-decision], within: {concerns: [vocabulary]}}\n"
     write(root, f"grants/{DELEGATED_SLUG}.md", grant_text(DELEGATED_GRANT, DELEGATED_SLUG, DELEGATE, "granted", delegated, GIVEN_MARK))
     return root
+
+
+def allow_squash(root: Path) -> None:
+    config = root / ".engine-lint.yaml"
+    if "squash_merge_allowed" not in config.read_text():
+        config.write_text(config.read_text() + "squash_merge_allowed: true\n")
 
 
 def ratify(root: Path, record: str, ratification: Ratification) -> list[str]:
@@ -248,7 +254,11 @@ class TestAChangeInAWorkspace:
     DAY = datetime.date(2026, 12, 8)
 
     def create(self, root: Path, *paths: str, day: datetime.date = DAY) -> str:
-        change = create_change(root, "a-change", "A change", ["vocabulary"], list(paths), mint=lambda: time_ordered_uuid(day, 1))
+        """A Change storing its paths, as one does where squash merging is allowed."""
+        allow_squash(root)
+        change = create_change(
+            root, "a-change", "A change", ["vocabulary"], ChangeLinks(changed_paths=paths), mint=lambda: time_ordered_uuid(day, 1)
+        )
         return change.relative_to(root).as_posix()
 
     def test_a_new_change_lives_in_the_folders_of_the_day_its_uuid_was_minted(self, workspace: Path) -> None:

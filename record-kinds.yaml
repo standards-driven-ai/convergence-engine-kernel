@@ -113,8 +113,11 @@ kinds:
       title: {type: text, required: true}
       scope: {type: scope, required: true}
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
-      changed_paths: {type: paths, required: true}
       covers_records: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_COVERS}
+      changed_paths: {type: paths}
+      requested_in: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_REQUEST_LINK}
+      request_uuid: {type: uuid}
+      recorded_by_engine_uuid: {type: uuid}
       ratified: {type: mark}
       guardrail_passed: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_SIGN_OFF}
       relies_on_assumptions: {type: references, reference_kinds: [assumption]}

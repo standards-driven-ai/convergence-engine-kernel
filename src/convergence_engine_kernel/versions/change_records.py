@@ -2,7 +2,7 @@
 
 A Change record lives in `changes/{YYYY}/{MM}/{DD}/`, the UTC day its time-ordered UUID was minted, so no folder
 grows past one day of Changes and the folder is worked out from the UUID alone. It declares each record it covers in
-`covers_records`, reference objects with an `effect`; `altered` raises the record's number, every other effect does not.
+`covers_records`, each with an `effect`; `altered` raises the record's number, every other effect does not.
 """
 
 import datetime
@@ -18,7 +18,7 @@ CHANGE_RECORDS_DIRECTORY = "changes"
 CHANGE_UUID_FIELD = "change_uuid"
 COVERS_FIELD = "covers_records"
 ALTERING_EFFECT = "altered"
-COVERING_EFFECTS = (ALTERING_EFFECT, "corrected")  # guideline:versioning § A Record's Number
+COVERING_EFFECTS = ("added", ALTERING_EFFECT, "corrected", "superseded", "retired")  # guideline:versioning § A Record's Number
 CHANGE_UUID_VERSION = 7
 
 

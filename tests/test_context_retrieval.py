@@ -761,7 +761,7 @@ def test_the_kernels_typed_links_are_all_read() -> None:
     reader, conn = reader_for(root)
     catalog = reader.catalog
     expected = 0
-    # A template's fields hold placeholders, not links: `changed_paths: $changed_paths_yaml` in the Change template.
+    # A template's fields hold placeholders, not links: `concerns: $concerns_yaml` in a template.
     for record in store.documents_where(conn, "d.kind IS NOT NULL AND f.path LIKE '%.md' AND f.path NOT LIKE '%.template.md'"):
         kind = catalog.by_cited_as(record.kind or "")
         assert kind is not None

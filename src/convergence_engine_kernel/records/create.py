@@ -3,6 +3,7 @@
 import datetime
 import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from string import Template
 
@@ -33,6 +34,7 @@ from convergence_engine_kernel.records.render import (
     without_template_guidance,
     yaml_flow_list,
 )
+from convergence_engine_kernel.versions.change_records import COVERING_EFFECTS
 
 UuidMinter = Callable[[], str]
 GUARDRAIL_REGISTRY = "guardrails/registry.md"
@@ -127,7 +129,49 @@ def create_decision(
     return _write_record(root, kind, slug, title, text, "decisions/registry.md", decision_date)
 
 
+MEMBER_REQUEST_ORIGIN = "member-request"
 BARE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")  # written bare in a flow list; any other path is quoted
+
+
+@dataclass(frozen=True)
+class ChangeLinks:
+    """What a new Change states beside its identity: the records it covers, what asked for it, and who recorded it."""
+
+    covers_records: tuple[tuple[str, str], ...] = ()  # (record_uuid, effect)
+    changed_paths: tuple[str, ...] = ()
+    requested_in: str | None = None  # a value of registry:change-origins
+    request_uuid: str | None = None
+    recorded_by_engine_uuid: str | None = None
+
+
+def _change_link_lines(links: ChangeLinks) -> list[str]:
+    for record_uuid, effect in links.covers_records:
+        if uuid_version(record_uuid) is None:
+            raise InvalidArgument(f"--covers-record {record_uuid}: not a record's UUID")
+        if effect not in COVERING_EFFECTS:
+            raise InvalidArgument(f"--covers-record {record_uuid}={effect}: the effect is one of {', '.join(COVERING_EFFECTS)}")
+    for changed_path in links.changed_paths:
+        require_line("--changed-path", changed_path)
+    if links.requested_in is not None:
+        require_registered_list("--requested-in", [links.requested_in], read_vocabulary("change-origins"), "change-origins")
+    if links.request_uuid is not None and (uuid_version(links.request_uuid) != 7 or links.requested_in != MEMBER_REQUEST_ORIGIN):
+        raise InvalidArgument(f"--request-uuid is the request's version 7 UUID, given only with --requested-in {MEMBER_REQUEST_ORIGIN}")
+    if links.recorded_by_engine_uuid is not None and uuid_version(links.recorded_by_engine_uuid) != 4:
+        raise InvalidArgument("--recorded-by-engine-uuid is the recording engine's version 4 UUID")
+    lines = []
+    if links.covers_records:
+        entries = ", ".join(f"{{record_uuid: {record_uuid}, effect: {effect}}}" for record_uuid, effect in links.covers_records)
+        lines.append(f"covers_records: [{entries}]")
+    if links.changed_paths:
+        quoted = [path if BARE_PATH.match(path) else yaml_quoted(path) for path in links.changed_paths]
+        lines.append(f"changed_paths: {yaml_flow_list(quoted)}")
+    if links.requested_in is not None:
+        lines.append(f"requested_in: {links.requested_in}")
+    if links.request_uuid is not None:
+        lines.append(f"request_uuid: {links.request_uuid}")
+    if links.recorded_by_engine_uuid is not None:
+        lines.append(f"recorded_by_engine_uuid: {links.recorded_by_engine_uuid}")
+    return lines
 
 
 def create_change(
@@ -135,7 +179,7 @@ def create_change(
     slug_words: str,
     title: str,
     concerns: list[str],
-    changed_paths: list[str],
+    links: ChangeLinks | None = None,
     mint: UuidMinter | None = None,
 ) -> Path:
     """A draft Change at `changes/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted; it is signed
@@ -144,8 +188,7 @@ def create_change(
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     require_registered_list("--concern", concerns, read_vocabulary("concerns"), "concerns")
-    for changed_path in changed_paths:
-        require_line("--changed-path", changed_path)
+    link_lines = _change_link_lines(links or ChangeLinks())
     change_uuid = _minted_uuid(kind, mint)
     day = minted_on(change_uuid)
     _record_path(root, kind, slug, day)
@@ -158,10 +201,11 @@ def create_change(
                 "title_yaml": yaml_quoted(title),
                 "title": title,
                 "concerns_yaml": yaml_flow_list(concerns),
-                "changed_paths_yaml": yaml_flow_list([path if BARE_PATH.match(path) else yaml_quoted(path) for path in changed_paths]),
+                "change_link_lines": "\n".join(link_lines),
             },
         )
     )
+    text = text.replace("\n\n---\n", "\n---\n", 1) if not link_lines else text
     return _write_record(root, kind, slug, title, text, None, day)
 
 

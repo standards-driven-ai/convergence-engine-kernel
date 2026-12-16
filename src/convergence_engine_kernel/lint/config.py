@@ -14,6 +14,7 @@ from convergence_engine_kernel.record_kinds import RecordKinds
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 CONFIG_FILE = ".engine-lint.yaml"
+MERGE_POLICY_KEYS = ("changes_required", "squash_merge_allowed")  # guideline:changes-and-commits § Merge Policy
 _KEYS = (
     "governed_dirs",
     "index_registries",
@@ -34,6 +35,8 @@ _KEYS = (
     "decisions_require_principles",
     "module_placement_root",
     "personal_data_permitted",
+    "changes_required",
+    "squash_merge_allowed",
 )
 
 
@@ -60,6 +63,8 @@ class LintConfig:
     module_placement_root: str | None = (
         None  # where the classified standard modules sit; checks their values and places (MODULE_CLASSIFICATION)
     )
+    changes_required: bool = False  # every commit names its Change; one with none is refused (guideline:changes-and-commits)
+    squash_merge_allowed: bool = False  # a squash commit may carry several Changes, each storing its changed_paths
 
     @property
     def is_workspace(self) -> bool:
@@ -134,6 +139,10 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
         raise MalformedRecord(
             f"{CONFIG_FILE}: module_placement_root is the directory, relative to the root, where classified standard modules sit"
         )
+    merge_policy = {key: raw.get(key, False) for key in MERGE_POLICY_KEYS}
+    for key, value in merge_policy.items():
+        if not isinstance(value, bool):
+            raise MalformedRecord(f"{CONFIG_FILE}: {key} is true or false")
     if require_principles:
         defaults["DECISION_PRINCIPLES"] = "blocking"  # required here, so a Decision without them fails
     severities = defaults | dict(checks_raw)
@@ -157,6 +166,7 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
         decisions_require_principles=require_principles,
         personal_data_permitted=personal_data,
         module_placement_root=placement_root.rstrip("/") if placement_root else None,
+        **merge_policy,
         **_grant_settings(raw),
     )
 
@@ -209,3 +219,29 @@ def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[st
     except YAMLError as error:
         raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
     return config_from_mapping(raw, kinds, provider_check_ids)
+
+
+@dataclass(frozen=True)
+class MergePolicy:
+    """How a repository's commits reach its default branch (guideline:changes-and-commits § Merge Policy)."""
+
+    changes_required: bool = False
+    squash_merge_allowed: bool = False
+
+
+def merge_policy_in(root: Path) -> MergePolicy:
+    """The merge policy `.engine-lint.yaml` at `root` sets, read without the rest of lint; the defaults when there is none.
+    MalformedRecord when the file does not parse or a key is not true or false."""
+    path = root / CONFIG_FILE
+    if not path.is_file():
+        return MergePolicy()
+    try:
+        raw = load_yaml(path.read_text(encoding="utf-8"))
+    except YAMLError as error:
+        raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
+    raw = raw if isinstance(raw, dict) else {}
+    values = {key: raw.get(key, False) for key in MERGE_POLICY_KEYS}
+    for key, value in values.items():
+        if not isinstance(value, bool):
+            raise MalformedRecord(f"{CONFIG_FILE}: {key} is true or false")
+    return MergePolicy(**values)
