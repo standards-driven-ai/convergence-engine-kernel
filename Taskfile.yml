@@ -22,6 +22,11 @@ tasks:
     cmds:
       - uv run --frozen engine-lint . --strict
 
+  lint-commits:
+    desc: "Check a range of commits against their Changes (guideline:changes-and-commits), e.g. task lint-commits -- --base origin/main"
+    cmds:
+      - uv run --frozen engine-lint commits {{.CLI_ARGS}}
+
   check:
     desc: Lint and format-check the Python with ruff; type-check it with mypy (the gate) and ty
     cmds:

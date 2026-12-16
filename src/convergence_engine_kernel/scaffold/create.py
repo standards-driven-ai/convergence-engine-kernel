@@ -98,6 +98,20 @@ def create_engine_repository(
         )
 
     write_planned_files(into, planned)
+    use_repository_hooks(into)
     if lock is not None:
         lock(into)
     return sorted(planned)
+
+
+HOOKS_DIRECTORY = ".githooks"
+
+
+def use_repository_hooks(into: Path) -> bool:
+    """Point git at the repository's own hooks (pre-commit, commit-msg) when `into` is a git working tree, as `task install`
+    does; whether it did. Outside git, `task install` does it once the repository is initialized."""
+    inside = subprocess.run(["git", "-C", str(into), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True, check=False)
+    if inside.returncode != 0 or inside.stdout.strip() != "true":
+        return False
+    subprocess.run(["git", "-C", str(into), "config", "core.hooksPath", HOOKS_DIRECTORY], capture_output=True, check=True)
+    return True

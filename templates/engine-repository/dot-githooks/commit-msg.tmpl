@@ -1,0 +1,9 @@
+#!/bin/sh
+# Installed by `task install` (git config core.hooksPath .githooks). Adds the commit's Change-UUID trailer, chosen by
+# the rule in guideline:changes-and-commits, or refuses the commit where the repository requires a Change and none is
+# found. The message file's path is made absolute before the hook moves to the repository root.
+case "$$1" in /*) message="$$1" ;; *) message="$$PWD/$$1" ;; esac
+cd "$$(git rev-parse --show-toplevel)" || exit 1
+UV_CACHE_DIR="$$PWD/.uv-cache"
+export UV_CACHE_DIR
+exec uv run --frozen engine-record add-change-trailer "$$message"

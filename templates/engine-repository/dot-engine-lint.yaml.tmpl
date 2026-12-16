@@ -2,6 +2,11 @@
 # Severities: blocking, warning, notice, off (every check is blocking unless set under checks, except the notices).
 engine_identity_file: engine.yaml
 
+# Merge policy (guideline:changes-and-commits § Merge Policy): every commit names its Change, and squash merging is off.
+# The steward sets both when it is initialized; a group may change either here.
+changes_required: true
+squash_merge_allowed: false
+
 governed_dirs:
   - assumptions
   - backlog
