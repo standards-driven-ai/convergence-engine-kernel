@@ -2,12 +2,12 @@
 decision_uuid: e3bac729-a027-4235-88ed-33ad12ddb359
 decision_slug: 2026-11-27-the-review-battery-is-a-kernel-tool
 title: "The review battery is a kernel tool, and each repository selects its guardrails"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-27
 concerns: [guardrails, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel", section: Rationale}
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
 ---

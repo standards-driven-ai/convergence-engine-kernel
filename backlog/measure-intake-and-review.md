@@ -2,7 +2,7 @@
 backlog_item_uuid: 5d3bd378-9f18-4e67-9250-f3854e8f2ec2
 backlog_item_slug: measure-intake-and-review
 title: "Measures of intake, review and standards use, each an advanced opt-in"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "Planning, 2026-11-25"
 trigger: "The member configuration has its advanced section exists (decision:2026-11-26-measurement-is-an-advanced-opt-in)"
 concerns: [efficiency, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
 ---
 

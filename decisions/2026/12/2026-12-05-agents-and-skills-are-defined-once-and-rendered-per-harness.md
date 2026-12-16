@@ -2,13 +2,13 @@
 decision_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e
 decision_slug: 2026-12-05-agents-and-skills-are-defined-once-and-rendered-per-harness
 title: "Agents and skills are defined once and rendered for each harness"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-05
 concerns: [repository-structure, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 related_paths: [guidelines/harness-support.md, guidelines/review-battery.md, src/convergence_engine_kernel/harness/definitions.py, src/convergence_engine_kernel/harness/renderers.py]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
   - {record_kind: decision, record_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, record_title: "A stop guard blocks a session that still owes work"}
 ---

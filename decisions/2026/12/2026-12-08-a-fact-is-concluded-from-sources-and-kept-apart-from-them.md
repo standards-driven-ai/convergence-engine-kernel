@@ -2,13 +2,14 @@
 decision_uuid: 5e81eaa2-4426-47e3-ad72-618b3b76317f
 decision_slug: 2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them
 title: "A fact is concluded from sources, kept apart from them, and rechecked"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-08
 concerns: [sourcing, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:03:36Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 0bfa7e9a-f571-4c60-8047-3cd5032f21c6, record_title: "A source records its form, where its information came from, and a standing that lets it fade"}
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: ae939c9a-79db-4bda-b0b5-c20fe3c17b43, record_title: "The context tool shows a fact that is due for its recheck"}
 ---
 

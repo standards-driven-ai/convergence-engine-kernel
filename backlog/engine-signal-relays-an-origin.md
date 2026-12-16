@@ -2,7 +2,7 @@
 backlog_item_uuid: bee12757-60eb-4b60-9bd4-b0d80668ac53
 backlog_item_slug: engine-signal-relays-an-origin
 title: "engine-signal passes a member's words back with their origin"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Building engine-signal"
 trigger: "When an engine first needs to pass a member's relayed words back to the steward"
 concerns: [session-conduct]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
 ---
 

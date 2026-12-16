@@ -2,7 +2,7 @@
 backlog_item_uuid: 49d256bb-15e3-4a5c-ba33-6bfdf1036aad
 backlog_item_slug: facets-deferrals
 title: "The facets Decision's deferrals, each with its target, trigger and known gap"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "The review battery's re-run over the facet type and instance change"
 trigger: "Any one of the triggers listed in the item fires"
 concerns: [standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 6410e4fe-75a8-4dd3-8e4a-ffab63839199, record_title: "Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force"}
 ---
 

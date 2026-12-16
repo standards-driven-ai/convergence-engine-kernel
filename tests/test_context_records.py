@@ -198,7 +198,7 @@ def test_a_relation_in_prose_needs_its_typed_field(body: str, flagged: bool) -> 
 
 
 def test_a_typed_field_carrying_the_pair_satisfies_the_relation() -> None:
-    typed = (RecordReference("related_records", "decision", fixed_uuid(1, 4), "Rule"),)
+    typed = (RecordReference("cites_decisions", "decision", fixed_uuid(1, 4), "Rule"),)
     assert check_relations_in_prose(summary(typed), prose("This revises `decision:2026-01-01-rule`."), INDEX, CONTEXT) == []
 
 

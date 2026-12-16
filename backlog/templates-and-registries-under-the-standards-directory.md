@@ -2,7 +2,7 @@
 backlog_item_uuid: 7c9213ce-096e-4ea8-b5c3-e647b54e89c9
 backlog_item_slug: templates-and-registries-under-the-standards-directory
 title: "Move templates and registries under the standards directory, as ruled"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The transition audit, 2026-12-08"
 trigger: "Before a second engine is generated from the scaffold after launch, or when the kernel's standards directory is settled"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 3cf30094-1be7-4c08-980a-4b55aee061fb, record_title: "Templates and registries are standards, and sit under the standards directory"}
 ---
 

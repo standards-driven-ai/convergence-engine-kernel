@@ -2,7 +2,7 @@
 backlog_item_uuid: 19556d23-3f29-4933-bf35-2675293e9d22
 backlog_item_slug: conflicts-among-combined-standards
 title: "Finding and ruling conflicts among combined standards"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
 trigger: "The first group that combines two or more standard modules or packages for one discipline"
 concerns: [standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
 related_paths: [guidelines/repository-routing.md]
 ---

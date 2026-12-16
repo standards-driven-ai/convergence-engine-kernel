@@ -2,12 +2,12 @@
 decision_uuid: b499ba2b-011d-4832-8c2a-deb83085e136
 decision_slug: 2026-11-27-the-blind-readers-run-on-haiku-and-sonnet
 title: "The two blind readers run on two different pinned models, and may run headless"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-27
 concerns: [guardrails, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_guardrails:
   - {record_kind: guardrail, record_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184, record_title: "Explain-Back"}
 related_paths: [.engine-review.yaml]
 ---

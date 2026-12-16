@@ -2,7 +2,7 @@
 backlog_item_uuid: ea972498-635c-49e0-82f8-3ce64d67813d
 backlog_item_slug: forbidden-strings-in-unchanged-lines
 title: "Forbidden strings in the unchanged lines of a changed record"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-02
 discovered_by: "A review battery whose scoped privacy re-run found matches the review context had not listed"
 trigger: "on-request"
 concerns: [privacy, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 

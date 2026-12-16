@@ -1,0 +1,23 @@
+---
+decision_uuid: 00000000-0000-4000-8000-000000000081
+decision_slug: 2026-12-15-an-example
+title: "An example"
+record_schema_version: 1
+scope: repository
+decided_on: 2026-12-15
+concerns: [vocabulary]
+extends:
+  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000082, record_title: "An earlier ruling"}
+related_records:
+  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000083, record_title: "A ruling cited"}
+  - {record_kind: backlog_item, record_uuid: 00000000-0000-4000-8000-000000000084, record_title: "A gap it leaves"}
+  - {record_kind: registry, record_uuid: 00000000-0000-4000-8000-000000000085, record_title: "A registry", section: "Values"}
+  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000086, record_title: "A second ruling", section: "Decision"}
+  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000083, record_title: "A ruling cited"}
+related_paths: [src/a.py]
+---
+
+# An example
+
+related_records:
+  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000087, record_title: "Prose, never moved"}

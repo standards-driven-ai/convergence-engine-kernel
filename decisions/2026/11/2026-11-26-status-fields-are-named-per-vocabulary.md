@@ -2,12 +2,12 @@
 decision_uuid: 23e42655-b1ef-4393-b86f-00c5767d0016
 decision_slug: 2026-11-26-status-fields-are-named-per-vocabulary
 title: "Living records store a status named for its vocabulary; a sealed record's standing is computed"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-26
 concerns: [decision-records, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 35d6fff1-5bac-485c-bf4f-b581f36f7e68, record_title: "Later records supersede, revise, extend or retire earlier ones, and a supersession accounts for every reviser and extender"}
 ---
 

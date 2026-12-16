@@ -2,7 +2,7 @@
 guardrail_uuid: 1a3a3b44-4cb0-48b7-ae32-c6d6b33f2600
 guardrail_slug: versioning-semantics
 title: "Versioning Semantics"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 enforces:

@@ -2,7 +2,7 @@
 change_uuid: $change_uuid
 change_slug: $change_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 concerns: $concerns_yaml
 changed_paths: $changed_paths_yaml
@@ -12,7 +12,7 @@ changed_paths: $changed_paths_yaml
 # guardrail_passed: {guardrails: [hidden-choice], passed_at: YYYY-MM-DDTHH:MM:SSZ, source: guard-log/<the run log added with this Change>.yaml}   in place of a signature, only where no changed path requires one: the guardrails for unsigned Changes passed it, at the run log's ran_at, in UTC
 # relies_on_assumptions: [{record_kind: assumption, record_uuid: <…>, record_title: "<…>"}]   each Assumption the change relies on, recorded beside it (`task record -- new assumption`)
 # resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this change resolves, upheld or dismissed, with why in its Rationale
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   Decisions cited without changing them
 # related_paths: [docs/some-file.md]   repository paths cited without being changed
 ---
 

@@ -2,7 +2,7 @@
 backlog_item_uuid: 4c39644f-0e75-448e-8b10-997b01966700
 backlog_item_slug: trade-off-criteria-template
 title: "A trade-off criteria template: Fixed Guarantees, Firm Qualities, Flexible Refinements"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
 trigger: "The first template or guideline that ranks trade-offs"
 concerns: [standards-packages, documentation]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
 ---
 

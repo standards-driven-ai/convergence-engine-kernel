@@ -2,7 +2,7 @@
 backlog_item_uuid: ae939c9a-79db-4bda-b0b5-c20fe3c17b43
 backlog_item_slug: fact-recheck-in-context
 title: "The context tool shows a fact that is due for its recheck"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Adding the fact kind to the kernel"
 trigger: "When the first fact is written in any repository"
 concerns: [sourcing]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 5e81eaa2-4426-47e3-ad72-618b3b76317f, record_title: "A fact is concluded from sources, kept apart from them, and rechecked"}
 ---
 

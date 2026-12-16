@@ -2,12 +2,12 @@
 decision_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6
 decision_slug: 2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations
 title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-08
 concerns: [change-control, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
 related_paths: [src/convergence_engine_kernel/migrations]
 ---

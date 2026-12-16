@@ -2,7 +2,7 @@
 backlog_item_uuid: 2c51feb3-2ec7-4c7b-9d9e-63b6f09097fa
 backlog_item_slug: convergence-means-practically-the-same-result
 title: "Say that convergence means results practically the same under the standards, not identical"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-07
 discovered_by: "General points harvested from reasons given for writing edits"
 trigger: "The next change to the kernel's `engine` term, or the first Decision that defines when two results match"
 concerns: [vocabulary]
-related_records:
+cites_registries:
   - {record_kind: registry, record_uuid: 423a5a7a-9e59-4f69-81bb-058f8205ff48, record_title: "Kernel Terms"}
 ---
 

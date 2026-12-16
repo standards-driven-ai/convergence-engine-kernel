@@ -2,7 +2,7 @@
 backlog_item_uuid: 75c0095b-e7b9-4e98-8397-afa7eaf0a74d
 backlog_item_slug: context-retrieval-resolves-kernel-paths
 title: "The context tool resolves a kernel path cited from an engine"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "Review agents in engine repositories"
 trigger: "The next review or session in an engine that cannot open a kernel path it cites"
 concerns: [sourcing]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 9241613d-8b3e-4a41-92e3-679ec4791f24, record_title: "The context tool is built in the kernel now, and every kind of file holding context has a template with metadata"}
 ---
 

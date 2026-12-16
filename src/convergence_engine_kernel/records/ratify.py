@@ -25,14 +25,16 @@ from convergence_engine_kernel.lint.checks import Vocabularies, mark_problems
 from convergence_engine_kernel.lint.config import LintConfig
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.record_kinds import GRANT_KIND, RELATIONSHIP_FIELDS, LocatedRecord, RecordKinds
+from convergence_engine_kernel.relationship_fields import CITES_PREFIX
 from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.utc_times import as_aware_time, utc_text
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 # Slugs, kinds and UUIDs are written bare, as hand-written marks keep them; any other text is quoted.
 _BARE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
-# A mark is written before these fields, so it sits after the record's own facts and before what it relates to.
-_FIELDS_AFTER_THE_MARK = (*RELATIONSHIP_FIELDS, "related_records", "related_paths")
+# A mark is written before these fields and every `cites_` field, so it sits after the record's own facts and before what
+# it relates to.
+_FIELDS_AFTER_THE_MARK = (*RELATIONSHIP_FIELDS, "related_paths")
 
 
 @dataclass(frozen=True)
@@ -89,13 +91,17 @@ def mark_line(ratification: Ratification, capability: str, grant_title: str | No
     return "ratified: " + _flow(mark) + "\n"
 
 
+def _relates_to_records(key: str) -> bool:
+    return key in _FIELDS_AFTER_THE_MARK or key.startswith(CITES_PREFIX)
+
+
 def with_mark(text: str, line: str) -> str:
     """The record with its mark inserted into the front matter, before the fields that relate it to other records."""
     split = split_front_matter(text)
     if split.front_matter_text is None:
         raise InvalidArgument("the record has no front matter to write the mark into")
     lines = split.front_matter_text.splitlines(keepends=True)
-    position = next((index for index, entry in enumerate(lines) if entry.split(":", 1)[0] in _FIELDS_AFTER_THE_MARK), len(lines))
+    position = next((index for index, entry in enumerate(lines) if _relates_to_records(entry.split(":", 1)[0])), len(lines))
     return "---\n" + "".join([*lines[:position], line, *lines[position:]]) + "---\n" + split.body
 
 

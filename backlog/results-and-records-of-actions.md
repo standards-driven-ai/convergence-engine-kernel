@@ -2,7 +2,7 @@
 backlog_item_uuid: bc6e07f1-79fb-468c-a5e2-7aa24fb0982e
 backlog_item_slug: results-and-records-of-actions
 title: "Distinguish an engine's results from the records of actions it took"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,8 +10,9 @@ discovered_on: 2026-12-07
 discovered_by: "General points harvested from reasons given for writing edits"
 trigger: "The kernel defines `result` or `result kind` as a term, or the first engine whose work is an action declares what it produces"
 concerns: [vocabulary, repository-structure]
-related_records:
+cites_registries:
   - {record_kind: registry, record_uuid: 423a5a7a-9e59-4f69-81bb-058f8205ff48, record_title: "Kernel Terms"}
+cites_decisions:
   - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}
 ---
 

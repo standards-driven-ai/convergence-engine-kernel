@@ -15,7 +15,7 @@ from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.migrations.steps import STEPS, MigrationStep, migrated, pending_steps
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, kinds_from_declaration, referenceable_uuid_versions
 from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.create import create_change, create_decision
+from convergence_engine_kernel.records.create import create_backlog_item, create_change
 from convergence_engine_kernel.versions.change_records import change_record_folder
 from tests.conftest import check_ids, lint
 from tests.test_declarations import with_field
@@ -47,7 +47,7 @@ def summary(references: tuple[RecordReference, ...], read_at_commit: str | None 
 def reference(
     record_uuid: str = CITED, read_at: str | None = None, change: str | None = None, workspace: str | None = None
 ) -> RecordReference:
-    return RecordReference("related_records", "decision", record_uuid, "Cited", None, None, workspace, read_at, change)
+    return RecordReference("cites_decisions", "decision", record_uuid, "Cited", None, None, workspace, read_at, change)
 
 
 def read_point_findings(record: RecordSummary, declared: dict[str, frozenset[str]] | None = None) -> list[str]:
@@ -80,12 +80,21 @@ class TestReadPoints:
         assert read_point_findings(summary((reference(read_at=BRANCH_COMMIT, workspace=standing_uuid(5)),))) == []
 
 
-def _decision_citing_the_registry(root: Path, extra: str) -> Path:
+def _backlog_item_citing_the_registry(root: Path, extra: str) -> Path:
     registry_uuid = (root / "decisions" / "registry.md").read_text().split("registry_uuid: ")[1].split("\n")[0]
-    path = create_decision(root, datetime.date(2026, 12, 8), "cites-the-registry", "Cites the registry", ["vocabulary"])
+    path = create_backlog_item(
+        root,
+        "cites-the-registry",
+        "Cites the registry",
+        "on-request",
+        ["gap"],
+        ["vocabulary"],
+        "a test",
+        [registry_uuid],
+        datetime.date(2026, 12, 8),
+    )
     text = path.read_text()
-    line = f'related_records:\n  - {{record_kind: registry, record_uuid: {registry_uuid}, record_title: "Decision Registry"{extra}}}\n'
-    path.write_text(text.replace("---\n\n#", line + "---\n\n#", 1))
+    path.write_text(text.replace('record_title: "Decision Registry"}', f'record_title: "Decision Registry"{extra}}}', 1))
     return path
 
 
@@ -93,7 +102,7 @@ class TestReadPointsInARepository:
     def test_a_commit_on_main_passes_and_a_branch_commit_is_refused(self, engine_repository: Path) -> None:
         committed(engine_repository)
         merged = git(engine_repository, "rev-parse", "HEAD")
-        _decision_citing_the_registry(engine_repository, f", read_at_commit: {merged}")
+        path = _backlog_item_citing_the_registry(engine_repository, f", read_at_commit: {merged}")
         assert lint(engine_repository) == []
         git(engine_repository, "checkout", "-q", "-b", "work")
         git(
@@ -111,13 +120,12 @@ class TestReadPointsInARepository:
             "Branch",
         )
         branch = git(engine_repository, "rev-parse", "HEAD")
-        path = next((engine_repository / "decisions").glob("2026/12/2026-12-08-*.md"))
         path.write_text(path.read_text().replace(merged, branch))
         assert check_ids(lint(engine_repository)) == ["READ_AT_COMMIT"]
 
     def test_a_change_in_the_tree_that_declares_the_record_passes(self, engine_repository: Path) -> None:
         change = change_uuid(3)
-        _decision_citing_the_registry(engine_repository, f", read_after_change_uuid: {change}")
+        _backlog_item_citing_the_registry(engine_repository, f", read_after_change_uuid: {change}")
         registry_uuid = (engine_repository / "decisions" / "registry.md").read_text().split("registry_uuid: ")[1].split("\n")[0]
         path = create_change(
             engine_repository, "alter-the-registry", "Alter the registry", ["vocabulary"], ["decisions/registry.md"], lambda: change
@@ -129,14 +137,14 @@ class TestReadPointsInARepository:
         assert check_ids(lint(engine_repository)) == ["CHANGE_UNSIGNED"]  # read at the Change; the Change itself is a draft
 
     def test_without_history_the_check_is_reported_as_not_run(self, engine_repository: Path) -> None:
-        _decision_citing_the_registry(engine_repository, f", read_at_commit: {LINE_COMMIT}")
+        _backlog_item_citing_the_registry(engine_repository, f", read_at_commit: {LINE_COMMIT}")
         findings = lint(engine_repository)
         assert check_ids(findings) == ["READ_AT_UNCHECKED"]
         kinds = kernel_kinds()
         assert config_from_mapping({}, kinds).severities["READ_AT_UNCHECKED"] == "warning"
 
     def test_a_short_hash_or_two_read_points_is_a_malformed_reference(self, engine_repository: Path) -> None:
-        _decision_citing_the_registry(engine_repository, ", read_at_commit: abc1234")
+        _backlog_item_citing_the_registry(engine_repository, ", read_at_commit: abc1234")
         assert "REFERENCE_OBJECT" in check_ids(lint(engine_repository))
 
 

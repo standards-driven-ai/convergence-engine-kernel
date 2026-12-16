@@ -2,7 +2,7 @@
 decision_uuid: e955fc7d-8a0c-4518-9eb7-0a68a63a5535
 decision_slug: 2026-11-25-a-ruling-becomes-a-decision-in-its-owning-repository-and-merges-with-its-change
 title: "A ruling becomes a Decision in the repository that owns it, carries the options weighed, and merges with its change"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-25
 concerns: [decision-records, sourcing]

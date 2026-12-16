@@ -998,8 +998,10 @@ class TestRatify:
             self.ratify(workspace, path, Ratification(DELEGATE, DAY, SOURCE, DELEGATED_GRANT, WORKSPACE))
 
     def test_the_mark_goes_before_the_relationships(self) -> None:
-        text = "---\na: 1\nrelated_records: []\n---\nbody\n"
-        assert with_mark(text, "ratified: {}\n") == "---\na: 1\nratified: {}\nrelated_records: []\n---\nbody\n"
+        for relationship in ("cites_decisions: []", "cites_backlog_items: []", "extends: []", "related_paths: []"):
+            text = f"---\na: 1\n{relationship}\nb: 2\n---\nbody\n"
+            assert with_mark(text, "ratified: {}\n") == f"---\na: 1\nratified: {{}}\n{relationship}\nb: 2\n---\nbody\n"
+        assert with_mark("---\na: 1\ncited: 2\n---\n", "ratified: {}\n") == "---\na: 1\ncited: 2\nratified: {}\n---\n"
         assert with_mark("---\na: 1\n---\n", "ratified: {}\n") == "---\na: 1\nratified: {}\n---\n"
         with pytest.raises(InvalidArgument):
             with_mark("no front matter", "ratified: {}\n")

@@ -2,7 +2,7 @@
 backlog_item_uuid: 69ec86c1-2fc7-4b54-82a8-cea9a13ebf16
 backlog_item_slug: shared-local-kernel-store
 title: "An optional shared local store holding several kernel versions, with each engine pinned to one"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-23
 discovered_by: "Planning, 2026-11-23"
 trigger: "Many engines installed on one device make per-engine kernel copies a noticeable disk cost"
 concerns: [efficiency, change-control]
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 3da42025-4b58-4100-b6a5-3540106c5562, record_title: "Moving an engine to a newer kernel commit"}
 ---
 

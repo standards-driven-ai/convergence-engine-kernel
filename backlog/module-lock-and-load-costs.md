@@ -2,7 +2,7 @@
 backlog_item_uuid: 7da022b9-d426-49bc-b562-c62a6ef6f4e4
 backlog_item_slug: module-lock-and-load-costs
 title: "The costs of locking and loading standard modules, and a refused add that forgets its source"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Measuring how the kernel gathers and loads standard modules, in the third standards-organization consideration"
 trigger: "A lock of more than a few hundred standard modules, or the next change to engine-module add"
 concerns: [efficiency]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
 ---
 

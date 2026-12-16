@@ -2,7 +2,7 @@
 guardrail_uuid: 2c0d51a4-de8f-4b11-889c-af78319d8e52
 guardrail_slug: ruling-conformance
 title: "Ruling Conformance"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 ---

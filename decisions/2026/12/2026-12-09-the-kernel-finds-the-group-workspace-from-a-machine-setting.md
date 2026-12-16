@@ -2,7 +2,7 @@
 decision_uuid: 9763ff34-76f3-48b7-93af-43bc1e4de430
 decision_slug: 2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting
 title: "The kernel finds the group workspace from a machine setting, and group files are never written into engine repositories"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-09
 concerns: [repository-structure, privacy]
@@ -11,7 +11,7 @@ ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify
 revises:
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order", section: Decision}
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability", section: Decision}
-related_records:
+cites_guidelines:
   - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification"}
 ---
 

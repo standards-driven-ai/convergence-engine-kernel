@@ -2,7 +2,7 @@
 decision_uuid: 92064267-dff4-4e70-ae32-72ef53664238
 decision_slug: 2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records
 title: "A draft at merge is a warning; the record migration runs once, before release, with no exception to edit sealed records"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-27
 concerns: [decision-records, change-control]

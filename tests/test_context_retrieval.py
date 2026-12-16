@@ -853,7 +853,7 @@ ENGINE_FILES = {
         "2026-06-01-engine-caching",
         B_UUID,
         "Engine caching",
-        "related_records:\n" + reference("decision", PINNED_UUID, "Pinned caching"),
+        "cites_decisions:\n" + reference("decision", PINNED_UUID, "Pinned caching"),
         body="Follows `decision:2026-05-01-pinned-caching`: the cache evicts nightly.",
     ),
     "docs/cache.md": "# Cache\n\nThe cache eviction policy, cache sizes, and cache warming.\n",

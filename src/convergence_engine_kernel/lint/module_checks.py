@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from pathlib import PurePosixPath
 from typing import Any
 
-from convergence_engine_kernel.declarations import check_declaration, declared_template_problems
+from convergence_engine_kernel.declarations import check_declaration, declared_template_problems, relationship_field_name_problems
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.lint.findings import Finding
@@ -55,7 +55,8 @@ def _declaration_findings(
     root: str, path: str, read_text: Callable[[str], str], exists: Callable[[str], bool], kernel_kinds: list[dict[str, Any]]
 ) -> list[Finding]:
     """A standard module's declaration meets the header rules and the standard for a specialized kind, and each kind's template,
-    a path inside the standard module, matches it (KIND_TEMPLATE)."""
+    a path inside the standard module, matches it (KIND_TEMPLATE); its reference fields are named by the naming form
+    (RELATIONSHIP_FIELD_NAME)."""
     try:
         raw = read_declaration(read_text(path), path)
     except MalformedRecord as error:
@@ -67,7 +68,10 @@ def _declaration_findings(
     def read_template(template: str) -> str | None:
         return read_text(f"{root}/{template}") if exists(f"{root}/{template}") else None
 
-    return [Finding("KIND_TEMPLATE", path, message) for message in declared_template_problems(raw, read_template)]
+    return [
+        *(Finding("KIND_TEMPLATE", path, message) for message in declared_template_problems(raw, read_template)),
+        *(Finding("RELATIONSHIP_FIELD_NAME", path, message) for message in relationship_field_name_problems(raw)),
+    ]
 
 
 def check_module(

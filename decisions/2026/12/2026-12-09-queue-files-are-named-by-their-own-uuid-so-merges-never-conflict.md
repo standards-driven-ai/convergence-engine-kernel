@@ -2,14 +2,15 @@
 decision_uuid: b77250e1-c145-459d-893b-31612bd6e675
 decision_slug: 2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict
 title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-09
 concerns: [repository-structure, change-control]
 decision_form: directive
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:30:15Z"}
-related_records:
+cites_guidelines:
   - {record_kind: guideline, record_uuid: 59c08b9a-2dde-4691-9640-8fae2ef86ca3, record_title: "Messages between an engine and its steward"}
+cites_patterns:
   - {record_kind: pattern, record_uuid: 28b8b2b9-d84a-46d8-aede-f95f209c878e, record_title: "An Engine's Message to Its Steward"}
 ---
 

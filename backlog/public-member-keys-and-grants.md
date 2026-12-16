@@ -2,7 +2,7 @@
 backlog_item_uuid: 5611f608-152d-40f0-8e80-b553d3d6b271
 backlog_item_slug: public-member-keys-and-grants
 title: "Publish members' public keys and grants in a public repository"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "the launch round's check of lint in a public clone"
 trigger: "the first outside contributor who needs to sign"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
 ---
 

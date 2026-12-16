@@ -2,7 +2,7 @@
 decision_uuid: bc2a406f-0839-48d8-b61f-104372424fe9
 decision_slug: 2026-11-25-untrusted-input-is-read-in-quarantine-before-any-response
 title: "Untrusted input is read in quarantine, in traceable batches, and a separate flag can halt the response"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-25
 concerns: [privacy, guardrails]

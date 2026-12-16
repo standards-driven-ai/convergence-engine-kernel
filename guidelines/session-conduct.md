@@ -2,7 +2,7 @@
 guideline_uuid: d3eb6c0e-2609-44fc-aa6e-2f48a3ab4661
 guideline_slug: session-conduct
 title: "Session Conduct"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, record_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}

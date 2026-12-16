@@ -2,7 +2,7 @@
 backlog_item_uuid: 5ae25f4f-5710-4805-9d4e-3bae949c3e83
 backlog_item_slug: a-recorded-assumption-reaches-a-person
 title: "Where a request is silent, an agent asks or records an assumption by the group's preference, and a recorded assumption reaches a person"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-07
 discovered_by: "General points harvested from reasons given for writing edits"
 trigger: "The Assumption record or member configuration is built"
 concerns: [session-conduct, decision-records]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 63848919-76e6-4434-a8d0-80ab2f5d920d, record_title: "Spend is chosen by the group, fast mode passes only reversible contained assumptions, and a stalled step pauses"}
 ---
 

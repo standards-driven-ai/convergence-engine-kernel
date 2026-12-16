@@ -2,7 +2,7 @@
 backlog_item_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c
 backlog_item_slug: release-identity
 title: "Release identity: a signed official list of engines and standards packages"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
 trigger: "Due at the first public release"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, record_title: "Every record carries its own kind's identity fields"}
 ---
 

@@ -2,7 +2,7 @@
 backlog_item_uuid: f5c3f77a-15f7-4d50-a254-154b8db77268
 backlog_item_slug: sample-workspace-from-the-kernel
 title: "A template workspace the kernel generates, to start a group or test an engine from"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The transition audit, 2026-12-08"
 trigger: "After launch"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel"}
 ---
 

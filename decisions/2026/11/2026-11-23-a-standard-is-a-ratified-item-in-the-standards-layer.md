@@ -2,7 +2,7 @@
 decision_uuid: 0acacf96-bf71-426a-ad1c-008902dc3601
 decision_slug: 2026-11-23-a-standard-is-a-ratified-item-in-the-standards-layer
 title: "A standard is an item of the standards layer, governed by ratified Decisions"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-23
 concerns: [vocabulary]

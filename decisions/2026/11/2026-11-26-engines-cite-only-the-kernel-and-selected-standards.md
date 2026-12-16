@@ -2,13 +2,14 @@
 decision_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738
 decision_slug: 2026-11-26-engines-cite-only-the-kernel-and-selected-standards
 title: "Engines cite only the kernel and the standards they select, and state their own boundaries"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-26
 concerns: [repository-structure, sourcing]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 4eabb7f9-2091-41db-b47e-a6e84e061b04, record_title: "Citing a record in another repository, and checking that it resolves"}
+cites_decisions:
   - {record_kind: decision, record_uuid: 265e38b6-4662-48c6-94b9-e971e5246be7, record_title: "Engines beyond those installed are found through one generated catalog per list"}
 ---
 

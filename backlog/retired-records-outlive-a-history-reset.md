@@ -2,7 +2,7 @@
 backlog_item_uuid: d368adb3-08a3-4c60-9f91-1db1ea8edc78
 backlog_item_slug: retired-records-outlive-a-history-reset
 title: "Retired records that outlive a history reset or a shallow clone"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The lint failures after the kernel's history was reset to one foundation commit"
 trigger: "A repository's history is reset or squashed again, or lint runs in a shallow clone (CI with a fetch depth) and reports a retired record as unresolved"
 concerns: [guardrails, decision-records]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
 ---
 

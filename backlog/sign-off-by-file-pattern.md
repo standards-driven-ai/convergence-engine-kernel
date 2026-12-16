@@ -2,7 +2,7 @@
 backlog_item_uuid: ee21bd8d-d06c-486c-9e8d-2fa0ed87a464
 backlog_item_slug: sign-off-by-file-pattern
 title: "Sign-off required by file-name pattern"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-07
 discovered_by: "Rulings on per-Change signatures and cascading configuration"
 trigger: "A group needs sign-off on some file types within a subtree and not others, such as Decisions and policies but not notes, that directories alone cannot separate"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
   - {record_kind: decision, record_uuid: 6c5a68c0-c7a3-44f6-9652-26ce39427a7d, record_title: "A guardrail may run only where nobody signs each Change"}
 ---

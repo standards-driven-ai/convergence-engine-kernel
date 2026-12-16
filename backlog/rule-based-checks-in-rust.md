@@ -2,7 +2,7 @@
 backlog_item_uuid: 302fb527-d15b-4bb2-8e5c-1c2ba09d2638
 backlog_item_slug: rule-based-checks-in-rust
 title: "Port the rule-based checks to Rust, run side by side first"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-01
 discovered_by: "Planning, 2026-12-01"
 trigger: "Rule-based checks become slow enough to matter"
 concerns: [guardrails, efficiency]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 

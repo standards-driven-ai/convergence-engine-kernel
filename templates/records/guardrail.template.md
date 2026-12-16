@@ -2,7 +2,7 @@
 guardrail_uuid: $guardrail_uuid
 guardrail_slug: $guardrail_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 standing: draft
 review_pass: $review_pass
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
@@ -10,7 +10,7 @@ review_pass: $review_pass
 # governed_by: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   what governs this guardrail alone, never its kind's governed_by
 # enforces: [{record_kind: guideline, record_uuid: <…>, record_title: "<…>"}]   the standards whose rules the checklist checks
 # mechanism: [src/<…>.py]   repository paths that carry the guardrail out beyond its checklist
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   Decisions cited without changing them
 ---
 
 # $title

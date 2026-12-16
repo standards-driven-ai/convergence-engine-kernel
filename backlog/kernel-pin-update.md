@@ -2,7 +2,7 @@
 backlog_item_uuid: 3da42025-4b58-4100-b6a5-3540106c5562
 backlog_item_slug: kernel-pin-update
 title: "Moving an engine to a newer kernel commit"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
 trigger: "The first kernel change an existing engine needs"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1, record_title: "A dependent pull request may pin an unmerged kernel commit"}
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel"}
 ---

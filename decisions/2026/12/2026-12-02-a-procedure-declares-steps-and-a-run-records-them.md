@@ -2,7 +2,7 @@
 decision_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc
 decision_slug: 2026-12-02-a-procedure-declares-steps-and-a-run-records-them
 title: "A procedure declares its steps, and a run records each one"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-02
 concerns: [session-conduct, change-control]

@@ -2,7 +2,7 @@
 backlog_item_uuid: 13e058c5-a7e8-4e06-a000-f9018ff5a366
 backlog_item_slug: principle-queries-in-the-context-tool
 title: "Everything that rests on a principle, answered from the context tool's database"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The third standards-organization consideration, on the uses of principles"
 trigger: "The context tool's database lands beside the standard modules work"
 concerns: [efficiency]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
 ---
 

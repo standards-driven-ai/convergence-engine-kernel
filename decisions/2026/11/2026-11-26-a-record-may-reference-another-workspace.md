@@ -2,12 +2,12 @@
 decision_uuid: 10852014-be03-46ea-a24b-6b36679cad0d
 decision_slug: 2026-11-26-a-record-may-reference-another-workspace
 title: "A record may reference a record in another workspace"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-26
 concerns: [privacy, sourcing]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 4eabb7f9-2091-41db-b47e-a6e84e061b04, record_title: "Citing a record in another repository, and checking that it resolves"}
 ---
 

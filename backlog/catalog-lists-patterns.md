@@ -2,7 +2,7 @@
 backlog_item_uuid: 164f5f53-e066-4a31-9932-757120b424cc
 backlog_item_slug: catalog-lists-patterns
 title: "The engine catalog lists an engine's patterns beside its guidelines"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Adding the pattern kind to the kernel"
 trigger: "When an engine first publishes a pattern another engine could reuse"
 concerns: [standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
 ---
 

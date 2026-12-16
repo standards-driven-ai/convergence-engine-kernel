@@ -2,12 +2,12 @@
 decision_uuid: 5099ed48-0527-485c-ac91-165afc1eb69b
 decision_slug: 2026-11-26-private-details-are-used-for-their-purpose-and-never-stored-or-published
 title: "Private details in supplied material are used for their purpose in session, never stored or published, and kept from the closed-question service"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-26
 concerns: [privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 6f8adcee-bd6b-4530-baf4-62f524a4183b, record_title: "A privacy check for engine repositories that fails closed"}
 ---
 

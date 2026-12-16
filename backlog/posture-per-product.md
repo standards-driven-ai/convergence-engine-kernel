@@ -2,7 +2,7 @@
 backlog_item_uuid: 5558c399-d7d2-4643-a4a1-5876bd7a948d
 backlog_item_slug: posture-per-product
 title: "A selectable posture per product that guides assumptions"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-27
 discovered_by: "Planning, 2026-11-27"
 trigger: "Software Product defines its first standards that need a posture"
 concerns: [standards-packages, vocabulary]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
 ---
 

@@ -918,14 +918,14 @@ kinds:
       ruling_slug: {type: slug, required: true}
       title: {type: text, required: true}
       ruling_strength: {type: vocabulary, vocabulary: ruling-strengths, required: true}
-      related_records: {type: references}
+      cites_decisions: {type: references, reference_kinds: [decision]}
     sections: [Ruling]
     signed_by: null
     governed_by: ["decision:2026-12-02-why-rulings", "definition.md"]
 """
 RULING_TEMPLATE = (
     "---\nruling_uuid: $ruling_uuid\nruling_slug: $ruling_slug\ntitle: $title_yaml\nrecord_schema_version: 1\nruling_strength: $ruling_strength\n"  # noqa: E501
-    "# related_records: [<…>]\n---\n\n# $title\n\n## Ruling\n\n{The ruling.}\n"
+    "# cites_decisions: [<…>]\n---\n\n# $title\n\n## Ruling\n\n{The ruling.}\n"
 )
 STRENGTHS = (
     '---\nregistry_uuid: {uuid}\nregistry_slug: ruling-strengths\ntitle: "Ruling Strengths"\nrecord_schema_version: 1\nstanding: active\n---\n\n'  # noqa: E501
@@ -933,7 +933,7 @@ STRENGTHS = (
     "| Value | Meaning |\n| --- | --- |\n| `firm` | Always |\n| `default` | Unless overridden |\n"
 )
 WHY_RULINGS = (
-    '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-02-why-rulings\ntitle: "Why rulings"\nrecord_schema_version: 1\nscope: rulings\ndecided_on: 2026-12-02\n'  # noqa: E501
+    '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-02-why-rulings\ntitle: "Why rulings"\nrecord_schema_version: 2\nscope: rulings\ndecided_on: 2026-12-02\n'  # noqa: E501
     "concerns: [decision-records]\n---\n\n# Why rulings\n\n## Challenge Statement\n\nA.\n\n## Decision\n\nB.\n\n## Rationale\n\nC.\n\n"
     "**When to revisit:** never.\n\n## Options Considered\n\n### One\n\n### Two\n\n## Consequences\n\nE.\n\n"
     "## Authors and Contributors\n\n- **Authors:** `x`\n"
@@ -965,7 +965,7 @@ class TestWhatAModuleBringsToLint:
         reference = f'{{record_kind: decision, record_uuid: {related_uuid}, record_title: "Why rulings"}}'
         text = (
             f'---\nruling_uuid: {fixed_uuid(606, 4)}\nruling_slug: plain-words\ntitle: "Plain Words"\nrecord_schema_version: 1\nruling_strength: {strength}\n'  # noqa: E501
-            f"related_records:\n  - {reference}\n---\n\n# Plain Words\n\n## Ruling\n\nUse plain words.\n"
+            f"cites_decisions:\n  - {reference}\n---\n\n# Plain Words\n\n## Ruling\n\nUse plain words.\n"
         )
         (root / "rulings" / "plain-words.md").write_text(text, encoding="utf-8")
 
@@ -1086,8 +1086,8 @@ class TestNewRecordOfAModuleKind:
     """`engine-record new` creates a record of a selected module's kind from the template the module declares."""
 
     TEMPLATE = (
-        "---\nuse_case_uuid: $use_case_uuid\nuse_case_slug: $use_case_slug\ntitle: $title_yaml\nrecord_schema_version: 1\n"
-        "written_on: $written_on\n# guidance, dropped\n# supersedes: [{…}]\n# related_records: [{…}]\n---\n\n# $title\n\n"
+        "---\nuse_case_uuid: $use_case_uuid\nuse_case_slug: $use_case_slug\ntitle: $title_yaml\nrecord_schema_version: 2\n"
+        "written_on: $written_on\n# guidance, dropped\n# supersedes: [{…}]\n---\n\n# $title\n\n"
     ) + "".join(f"## {section}\n\n{{…}}\n\n" for section in USE_CASE_SECTIONS)
 
     def new(self, root: Path) -> int:

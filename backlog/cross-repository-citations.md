@@ -2,7 +2,7 @@
 backlog_item_uuid: 4eabb7f9-2091-41db-b47e-a6e84e061b04
 backlog_item_slug: cross-repository-citations
 title: "Citing a record in another repository, and checking that it resolves"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
 trigger: "The first record that cites a record in another repository"
 concerns: [sourcing]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 10852014-be03-46ea-a24b-6b36679cad0d, record_title: "A record may reference a record in another workspace"}
   - {record_kind: decision, record_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, record_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
 ---

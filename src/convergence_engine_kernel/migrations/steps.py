@@ -431,6 +431,201 @@ LOCK_WITH_FACET_INSTANCES = MigrationStep(
     migrate=lambda text: _LOCK_MODULES_LINE.sub("facet_instances: []\nmodules:", text, count=1),
 )
 
+# No generic field holds a relationship (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind): a record
+# cites another without changing it in `cites_{plural of the cited kind}`, never in `related_records`. Which kinds declared
+# the field, and at which schema version, is copied here and frozen with the steps (guideline:shapes-and-migrations
+# § Migrating, 1): the kernel's own, and those declared outside it in the repositories that pinned the kernel when the steps
+# were written. Each of them is raised one schema version, its declaration and every record of it. A kind the steps do not
+# know keeps its version, since they cannot tell which of its records to raise; its declaration drops the field and its
+# records' entries move all the same.
+_KINDS_BEFORE_TYPED_RELATIONSHIPS = {
+    "assumption": 1,
+    "backlog_item": 1,
+    "change": 1,
+    "checklist": 1,
+    "consideration": 1,
+    "decision": 1,
+    "fact": 1,
+    "grant": 1,
+    "guardrail": 1,
+    "guideline": 2,
+    "member": 1,
+    "objection": 1,
+    "pattern": 2,
+    "principle": 1,
+    "tension": 1,
+    "waiver": 1,
+    # declared outside the kernel: a writing engine's, and two standard modules' of the standards repository
+    "brief": 1,
+    "technical_design": 1,
+    "use_case": 1,
+}
+
+
+def _raised_past_typed_relationships(kind_name: str, version: int) -> bool:
+    """Whether a kind at this version, or a record of it, is raised one version by these steps."""
+    return _KINDS_BEFORE_TYPED_RELATIONSHIPS.get(kind_name) == version
+
+
+# In a declaration, each kind that declares `related_records` drops it; the kinds it cites in are declared by its
+# declarer, since which kinds its records cite is not in the declaration's text (a record moved into a field its kind does
+# not declare is refused by FIELDS_ALLOWED, so nothing is lost silently).
+# The field's line, and the lines beneath it of a field written as a block mapping.
+_RELATED_RECORDS_FIELD_LINE = re.compile(r"^(?P<indent>[ \t]+)related_records:[^\n]*\n(?:(?P=indent)[ \t]+[^\n]*\n)*", re.MULTILINE)
+_KIND_SCHEMA_VERSION_LINE = re.compile(r"^(?P<lead>[ \t]+record_schema_version:[ \t]*)(?P<version>\d+)", re.MULTILINE)
+_KIND_NAME_LINE = re.compile(r"^[ \t]*- name:[ \t]*(?P<name>[a-z][a-z0-9_]*)")
+
+
+def _declares_related_records(text: str) -> bool:
+    return any(_RELATED_RECORDS_FIELD_LINE.search(text, start, end) for start, end, _ in _kind_blocks(text))
+
+
+def _kind_block_without_related_records(block: str) -> str:
+    if not _RELATED_RECORDS_FIELD_LINE.search(block):
+        return block
+    name = _KIND_NAME_LINE.match(block)
+    version = _KIND_SCHEMA_VERSION_LINE.search(block)
+    if name is not None and version is not None and _raised_past_typed_relationships(name["name"], int(version["version"])):
+        block = _KIND_SCHEMA_VERSION_LINE.sub(lambda match: f"{match['lead']}{int(match['version']) + 1}", block, count=1)
+    return _RELATED_RECORDS_FIELD_LINE.sub("", block)
+
+
+def _kinds_without_related_records(text: str) -> str:
+    pieces: list[str] = []
+    position = 0
+    for start, end, _ in _kind_blocks(text):
+        pieces.extend([text[position:start], _kind_block_without_related_records(text[start:end])])
+        position = end
+    pieces.append(text[position:])
+    return "".join(pieces)
+
+
+KINDS_WITH_TYPED_RELATIONSHIPS = MigrationStep(
+    step_slug="record-kinds-with-typed-relationships",
+    file_names=("record-kinds.yaml",),
+    in_old_shape=_declares_related_records,
+    migrate=_kinds_without_related_records,
+)
+
+# In a record, each `related_records` entry moves, in order, into `cites_{plural of its record_kind}`, after the entries
+# already there and dropping one already there; the new fields take `related_records`' place, in the order their kinds
+# first appear. A template's `# related_records:` guidance goes. A record of a kind these steps raise is raised one schema
+# version whether it holds the field or not. A header whose entries cannot be read is left as it was, so the step stays
+# pending and lint reports it.
+_TYPED_RELATIONSHIPS_HEADER = re.compile(
+    r"\A---\n(?P<header>(?P<kind>[a-z][a-z0-9_]*?)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n"
+)
+_RECORD_SCHEMA_VERSION_LINE = re.compile(r"^record_schema_version:[ \t]*(?P<version>\d+)[ \t]*$", re.MULTILINE)
+_RELATED_RECORDS_KEY = re.compile(r"^related_records:", re.MULTILINE)
+_RELATED_RECORDS_GUIDANCE = re.compile(r"^#[ \t]*related_records:[^\n]*\n(?:#[ \t]{2,}[^\n]*\n)*", re.MULTILINE)
+_REFERENCE_LIST_FLOW_LINE = re.compile(r"^(?P<key>related_records|cites_[a-z0-9_]+):[ \t]*(?P<value>\[.*\])[ \t]*$")
+_KIND_NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
+
+
+def _cited_kinds_plural(kind_name: str) -> str:
+    """The plural of a kind name's last word, by the regular English rules, frozen with this step."""
+    if re.search(r"[^aeiou]y$", kind_name):
+        return kind_name[:-1] + "ies"
+    if re.search(r"(?:s|x|z|ch|sh)$", kind_name):
+        return kind_name + "es"
+    return kind_name + "s"
+
+
+def _reference_lists_as_blocks(lines: list[str]) -> list[str] | None:
+    """The header lines with each one-line `related_records` or `cites_` list written as a block list; None when one cannot
+    be read."""
+    written: list[str] = []
+    for line in lines:
+        flow = _REFERENCE_LIST_FLOW_LINE.match(line)
+        if flow is None:
+            written.append(line)
+            continue
+        try:
+            entries = load_yaml(flow["value"])
+        except YAMLError:
+            return None
+        block = [_as_block_entry(entry) for entry in entries] if isinstance(entries, list) else [None]
+        if any(entry is None for entry in block):
+            return None
+        written.extend([f"{flow['key']}:", *(entry for entry in block if entry is not None)] if block else [])
+    return written
+
+
+def _entry_mapping(line: str) -> dict[str, object] | None:
+    try:
+        entry = load_yaml(line.strip()[1:].strip())
+    except YAMLError:
+        return None
+    kind = entry.get("record_kind") if isinstance(entry, dict) else None
+    return entry if isinstance(kind, str) and _KIND_NAME.fullmatch(kind) else None
+
+
+def _with_related_records_cited(lines: list[str]) -> list[str] | None:
+    """The header lines with `related_records` moved into `cites_` fields; None when an entry cannot be read."""
+    related = _top_level_block_span(lines, "related_records")
+    if related is None:
+        return lines
+    start, end = related
+    moved: dict[str, list[tuple[str, dict[str, object]]]] = {}
+    for line in lines[start + 1 : end]:
+        entry = _entry_mapping(line)
+        if entry is None:
+            return None
+        moved.setdefault("cites_" + _cited_kinds_plural(str(entry["record_kind"])), []).append((line, entry))
+    lines = lines[:start] + lines[end:]
+    new_fields: list[str] = []
+    for field_name, entries in moved.items():
+        existing = _top_level_block_span(lines, field_name)
+        held = [] if existing is None else [_entry_mapping(line) for line in lines[existing[0] + 1 : existing[1]]]
+        added = []
+        for line, entry in entries:
+            if entry not in held:
+                held.append(entry)
+                added.append(line)
+        if existing is None:
+            new_fields.extend([f"{field_name}:", *added])
+        else:
+            lines[existing[1] : existing[1]] = added
+            start += len(added) if existing[1] <= start else 0
+    return lines[:start] + new_fields + lines[start:]
+
+
+def _typed_relationships_pending(text: str) -> bool:
+    header = _TYPED_RELATIONSHIPS_HEADER.match(text)
+    if header is None:
+        return False
+    version = _RECORD_SCHEMA_VERSION_LINE.search(header["header"])
+    if version is None:
+        return False
+    if _RELATED_RECORDS_KEY.search(header["header"]) or _RELATED_RECORDS_GUIDANCE.search(header["header"]):
+        return True
+    return _raised_past_typed_relationships(header["kind"], int(version["version"]))
+
+
+def _with_typed_relationships(text: str) -> str:
+    header = _TYPED_RELATIONSHIPS_HEADER.match(text)
+    assert header is not None  # in_old_shape held
+    blocks = _reference_lists_as_blocks(_RELATED_RECORDS_GUIDANCE.sub("", header["header"]).split("\n"))
+    lines = _with_related_records_cited(blocks) if blocks is not None else None
+    if lines is None:
+        return text
+    version = _RECORD_SCHEMA_VERSION_LINE.search(header["header"])
+    assert version is not None  # in_old_shape held
+    migrated_header = "\n".join(lines)
+    if _raised_past_typed_relationships(header["kind"], int(version["version"])):
+        raised = f"record_schema_version: {int(version['version']) + 1}"
+        migrated_header = _RECORD_SCHEMA_VERSION_LINE.sub(raised, migrated_header, count=1)
+    return text[: header.start("header")] + migrated_header + text[header.end("header") :]
+
+
+RECORDS_WITH_TYPED_RELATIONSHIPS = MigrationStep(
+    step_slug="records-with-typed-relationships",
+    file_names=(),
+    in_old_shape=_typed_relationships_pending,
+    migrate=_with_typed_relationships,
+    file_suffixes=(".md",),
+)
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -456,6 +651,8 @@ STEPS = (
     CLASSIFICATION_BY_ECOSYSTEM,
     LOCK_WITH_FACET_INSTANCES,
     STANDARDS_WITH_GOVERNED_BY,
+    KINDS_WITH_TYPED_RELATIONSHIPS,
+    RECORDS_WITH_TYPED_RELATIONSHIPS,
 )
 
 

@@ -2,7 +2,7 @@
 guideline_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c
 guideline_slug: assumptions-objections-and-waivers
 title: "Assumptions, Objections and Waivers"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91, record_title: "An Assumption records a gap filled without its owner, and its standing is computed"}

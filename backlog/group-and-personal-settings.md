@@ -2,7 +2,7 @@
 backlog_item_uuid: a276030a-ba46-4fb9-a6a8-0d6fdb1c3420
 backlog_item_slug: group-and-personal-settings
 title: "Classify every setting as group or personal, and let a member override only personal ones"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Planning, 2026-12-08"
 trigger: "Before a second member joins a group"
 concerns: [repository-structure, session-conduct]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
 ---

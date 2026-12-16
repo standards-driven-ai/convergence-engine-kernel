@@ -402,7 +402,7 @@ class TestNeverEndingASelectedModulesRecord:
         (workspace / "decisions/2026/12").mkdir(parents=True)
         target = f'{{record_kind: decision, record_uuid: {fixed_uuid(910, 4)}, record_title: "Why layers"}}'
         own = workspace / "decisions/2026/12/2026-12-08-our-layers.md"
-        for field, fails in (("supersedes", True), ("retires", True), ("related_records", False), ("extends", False)):
+        for field, fails in (("supersedes", True), ("retires", True), ("cites_decisions", False), ("extends", False)):
             extra = f"{field}: [{target}]\n"
             own.write_text(
                 RULE_DECISION.format(uuid=fixed_uuid(911, 4), words="our-layers", title="Our layers", scope="repository", extra=extra),

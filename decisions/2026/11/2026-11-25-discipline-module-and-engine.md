@@ -2,7 +2,7 @@
 decision_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a
 decision_slug: 2026-11-25-discipline-module-and-engine
 title: "Discipline, standard module and engine"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-25
 concerns: [vocabulary, repository-structure]

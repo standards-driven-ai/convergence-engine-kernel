@@ -2,12 +2,12 @@
 decision_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d
 decision_slug: 2026-11-27-every-engine-acts-on-confirmed-intent
 title: "Every engine acts on confirmed intent, which may be settled before the engine is called"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-27
 concerns: [session-conduct]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}
 ---
 

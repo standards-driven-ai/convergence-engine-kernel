@@ -40,7 +40,7 @@ def a_kind(**changes: Any) -> dict[str, Any]:
             "schema_note_slug": {"type": "slug", "required": True},
             "title": {"type": "text", "required": True},
             "standing": {"type": "vocabulary", "vocabulary": "standings", "required": True},
-            "related_records": {"type": "references"},
+            "cites_decisions": {"type": "references", "reference_kinds": ["decision"]},
         },
         "sections": ["Store", "Items"],
         "optional_sections": ["Open Questions"],
@@ -58,7 +58,7 @@ title: $title_yaml
 record_schema_version: 1
 standing: draft
 # Template guidance, never copied into a record.
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]
+# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]
 ---
 
 # $title

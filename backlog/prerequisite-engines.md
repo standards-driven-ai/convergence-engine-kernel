@@ -2,7 +2,7 @@
 backlog_item_uuid: 0b8eaab5-b5bc-4aee-ae2a-0de00d99b7f1
 backlog_item_slug: prerequisite-engines
 title: "Whether prerequisite work runs in dedicated engines or in standard modules, weighed on token cost and response time"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-23
 discovered_by: "Planning, 2026-11-23"
 trigger: "Engines that depend on the result of another engine are built and their token cost and response time can be measured"
 concerns: [repository-structure, efficiency]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}
 ---
 

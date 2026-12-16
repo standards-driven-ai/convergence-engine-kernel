@@ -36,7 +36,7 @@ VOCABULARIES = Vocabularies(
 )
 VERSIONS = referenceable_uuid_versions(KINDS)
 DECISION_SLUG = "2026-11-25-one-header"
-IDENTITY = f'decision_uuid: {fixed_uuid(1, 4)}\ndecision_slug: {DECISION_SLUG}\ntitle: "One header"\nrecord_schema_version: 1\n'
+IDENTITY = f'decision_uuid: {fixed_uuid(1, 4)}\ndecision_slug: {DECISION_SLUG}\ntitle: "One header"\nrecord_schema_version: 2\n'
 HEADER = IDENTITY + "scope: repository\ndecided_on: 2026-11-25\nconcerns: [vocabulary]\n"
 AUTHORS = "## Authors and Contributors\n\n- **Authors:** `00000000-0000-4000-8000-000000000070`\n"
 RATIONALE = "## Rationale\n\nBecause.\n\n**When to revisit:** never.\n\n"
@@ -56,9 +56,9 @@ def check_decision(text: str) -> list[str]:
 
 
 BACKLOG_HEADER = (
-    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 1\nscope: repository\nbacklog_item_status: open\n"  # noqa: E501
+    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 2\nscope: repository\nbacklog_item_status: open\n"  # noqa: E501
     "categories: [gap]\ndiscovered_on: 2026-11-25\ndiscovered_by: a review\ntrigger: on-request\nconcerns: [privacy]\n"
-    f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: One header}}]\n"
+    f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: One header}}]\n"
 )
 
 
@@ -107,7 +107,7 @@ class TestCheckRecord:
 
     def test_a_decision_with_every_optional_field_has_no_findings(self) -> None:
         optional = (
-            MARK + f"related_records: [{{record_kind: backlog_item, record_uuid: {fixed_uuid(3, 4)}, record_title: A gap}}]\n"
+            MARK + f"cites_backlog_items: [{{record_kind: backlog_item, record_uuid: {fixed_uuid(3, 4)}, record_title: A gap}}]\n"
             "related_paths: [docs/a.md]\n"
         )
         assert check_decision(decision_text(HEADER + optional)) == []
@@ -116,12 +116,12 @@ class TestCheckRecord:
         "front_matter, expected",
         [
             (
-                f"decision_slug: {DECISION_SLUG}\ndecision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 1\n"
+                f"decision_slug: {DECISION_SLUG}\ndecision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 2\n"
                 + HEADER[len(IDENTITY) :],
                 ["IDENTITY_FIRST"],
             ),
             (
-                f"decision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 1\ndecision_slug: {DECISION_SLUG}\n"
+                f"decision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 2\ndecision_slug: {DECISION_SLUG}\n"
                 + HEADER[len(IDENTITY) :],
                 ["IDENTITY_FIRST"],
             ),
@@ -228,7 +228,9 @@ class TestCheckRecord:
             ),
             (("categories: [gap]", "categories: [wish]"), ["FIELD_VALUE"]),
             (("backlog_item_status: open", "backlog_item_status: closed"), ["FIELD_VALUE"]),
-            (("related_records: [", "related: ["), ["FIELDS_ALLOWED", "FIELDS_ALLOWED"]),
+            (("cites_decisions: [", "related: ["), ["FIELDS_ALLOWED", "FIELDS_ALLOWED"]),
+            (("cites_decisions: [", "related_records: ["), ["FIELDS_ALLOWED", "FIELDS_ALLOWED"]),
+            (("cites_decisions: [", "cites_guidelines: ["), ["REFERENCE_OBJECT"]),
             (("backlog_item_slug: a-check", "backlog_item_slug: framework.gap.a-check"), ["SLUG_MATCHES_FILE"]),
         ],
     )
@@ -281,7 +283,7 @@ class TestCheckRecord:
 
     @staticmethod
     def guardrail(front_matter_extra: str = "review_pass: checklist\n", body: str = "# T\n\n## Checklist\n\n## Findings\n") -> list[str]:
-        text = f"---\nguardrail_uuid: {fixed_uuid(6, 4)}\nguardrail_slug: privacy\ntitle: T\nrecord_schema_version: 1\nstanding: active\n{front_matter_extra}---\n{body}"  # noqa: E501
+        text = f"---\nguardrail_uuid: {fixed_uuid(6, 4)}\nguardrail_slug: privacy\ntitle: T\nrecord_schema_version: 2\nstanding: active\n{front_matter_extra}---\n{body}"  # noqa: E501
         located = LocatedRecord(kind=GUARDRAIL, expected_slug="privacy")
         return check_ids(check_record("guardrails/privacy.md", located, text, VOCABULARIES, VERSIONS).findings)
 
@@ -422,35 +424,35 @@ class TestReferences:
 
     def test_reference_objects_have_no_findings(self) -> None:
         references = (
-            f"related_records:\n  - {self.REFERENCE}\n"
-            f"  - {{record_kind: engine, record_uuid: {fixed_uuid(6, 4)}, record_title: Software Design}}\n"
+            f"cites_decisions:\n  - {self.REFERENCE}\n"
             f'  - {{record_kind: decision, record_uuid: {fixed_uuid(7, 4)}, record_title: "Another: ruling", section: Consequences}}\n'
             f"  - {{record_kind: decision, record_uuid: {fixed_uuid(8, 4)}, record_title: X, part: the pins stay unchanged}}\n"
+            f"cites_backlog_items:\n"
             f"  - {{record_kind: backlog_item, record_uuid: {fixed_uuid(9, 4)}, record_title: Y, workspace_uuid: {fixed_uuid(10, 4)}}}\n"
         )
         assert check_decision(decision_text(HEADER + references)) == []
 
     @pytest.mark.parametrize(
-        "related_records",
+        "cites_decisions",
         [
-            "related_records: []",
-            f"related_records: {REFERENCE}",
-            "related_records: [decision:2026-11-25-a]",
-            "related_records: [{record_kind: decision, record_title: T}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}}}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, note: x}}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: ''}}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, section: ''}}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, section: A, part: B}}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, workspace_uuid: x}}]",
-            f"related_records: [{{record_kind: ruling, record_uuid: {fixed_uuid(5, 4)}, record_title: T}}]",
-            f"related_records: [{{record_kind: backlog, record_uuid: {fixed_uuid(5, 4)}, record_title: T}}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 7)}, record_title: T}}]",
-            f"related_records: [{{record_kind: decision, record_uuid: {fixed_uuid(0xABCDEF, 4).upper()}, record_title: T}}]",
+            "cites_decisions: []",
+            f"cites_decisions: {REFERENCE}",
+            "cites_decisions: [decision:2026-11-25-a]",
+            "cites_decisions: [{record_kind: decision, record_title: T}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}}}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, note: x}}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: ''}}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, section: ''}}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, section: A, part: B}}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 4)}, record_title: T, workspace_uuid: x}}]",
+            f"cites_decisions: [{{record_kind: ruling, record_uuid: {fixed_uuid(5, 4)}, record_title: T}}]",
+            f"cites_decisions: [{{record_kind: backlog, record_uuid: {fixed_uuid(5, 4)}, record_title: T}}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(5, 7)}, record_title: T}}]",
+            f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(0xABCDEF, 4).upper()}, record_title: T}}]",
         ],
     )
-    def test_each_malformed_reference_is_found(self, related_records: str) -> None:
-        assert check_decision(decision_text(HEADER + related_records + "\n")) == ["REFERENCE_OBJECT"]
+    def test_each_malformed_reference_is_found(self, cites_decisions: str) -> None:
+        assert check_decision(decision_text(HEADER + cites_decisions + "\n")) == ["REFERENCE_OBJECT"]
 
     def test_a_revision_names_the_part_it_changes(self) -> None:
         assert check_decision(decision_text(HEADER + f"revises: [{self.REFERENCE}]\n")) == ["REFERENCE_OBJECT"]
@@ -459,14 +461,14 @@ class TestReferences:
 
     def test_each_bad_entry_is_reported_by_position(self) -> None:
         located = LocatedRecord(kind=DECISION, expected_slug=DECISION_SLUG)
-        text = decision_text(HEADER + f"related_records:\n  - {self.REFERENCE}\n  - {{record_kind: decision}}\n")
+        text = decision_text(HEADER + f"cites_decisions:\n  - {self.REFERENCE}\n  - {{record_kind: decision}}\n")
         findings = check_record("d.md", located, text, VOCABULARIES, VERSIONS).findings
-        assert [finding.message.split(":")[0] for finding in findings] == ["related_records entry 2"]
+        assert [finding.message.split(":")[0] for finding in findings] == ["cites_decisions entry 2"]
 
     def test_a_kind_without_reference_fields_refuses_them(self) -> None:
         text = (
             f"---\nregistry_uuid: {fixed_uuid(3, 4)}\nregistry_slug: terms\ntitle: T\nrecord_schema_version: 1\nstanding: active\n"
-            f"related_records: [{self.REFERENCE}]\n---\n# T\n"
+            f"cites_decisions: [{self.REFERENCE}]\n---\n# T\n"
         )
         located = LocatedRecord(kind=REGISTRY, expected_slug="terms")
         assert check_ids(check_record("r.md", located, text, VOCABULARIES, VERSIONS).findings) == ["FIELDS_ALLOWED"]
@@ -497,7 +499,7 @@ def summary(path: str, number: int, **changes: Any) -> RecordSummary:
 
 
 def reference(number: int, title: str, kind: str = "decision", **changes: Any) -> RecordReference:
-    return RecordReference(field="related_records", record_kind=kind, record_uuid=fixed_uuid(number, 4), record_title=title, **changes)
+    return RecordReference(field=f"cites_{kind}s", record_kind=kind, record_uuid=fixed_uuid(number, 4), record_title=title, **changes)
 
 
 class TestAcrossRecords:
@@ -696,7 +698,7 @@ class TestRepository:
         cited = kernel_root / "decisions/2026/11/2026-11-25-discipline-module-and-engine.md"
         cited_uuid = cited.read_text().splitlines()[1].split(": ")[1]
         own = HEADER.replace(fixed_uuid(1, 4), fixed_uuid(77, 4))
-        reference_line = f"related_records: [{{record_kind: decision, record_uuid: {cited_uuid}, record_title: TITLE}}]\n"
+        reference_line = f"cites_decisions: [{{record_kind: decision, record_uuid: {cited_uuid}, record_title: TITLE}}]\n"
         registry = engine_repository / "decisions" / "registry.md"
         registry.write_text(registry.read_text() + f"| `decision:{DECISION_SLUG}` | One header |\n")
         path = engine_repository / "decisions/2026/11" / f"{DECISION_SLUG}.md"

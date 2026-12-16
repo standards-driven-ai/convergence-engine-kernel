@@ -33,6 +33,7 @@ from convergence_engine_kernel.records.render import (
     without_template_guidance,
     yaml_flow_list,
 )
+from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field
 
 UuidMinter = Callable[[], str]
 GUARDRAIL_REGISTRY = "guardrails/registry.md"
@@ -86,16 +87,35 @@ def find_record(root: Path, record_uuid: str) -> tuple[str, str] | None:
     return None
 
 
-def _related_records(root: Path, record_uuids: list[str]) -> list[tuple[str, str, str]]:
+def _referenced_records(root: Path, record_uuids: list[str], option: str) -> list[tuple[str, str, str]]:
+    """The (kind, UUID, title) of each record an option names by UUID, found in the repository or the pinned kernel."""
     if not record_uuids:
-        raise InvalidArgument("--related-record is needed at least once: the UUID of a record this one relates to")
+        raise InvalidArgument(f"{option} is needed at least once: the UUID of a record")
     found = []
     for record_uuid in record_uuids:
         record = find_record(root, record_uuid) if uuid_version(record_uuid) is not None else None
         if record is None:
-            raise InvalidArgument(f"--related-record {record_uuid} names no record in this repository or the pinned kernel")
+            raise InvalidArgument(f"{option} {record_uuid} names no record in this repository or the pinned kernel")
         found.append((record[0], record_uuid, record[1]))
     return found
+
+
+def cites_lines(kind: RecordKind, cited: list[tuple[str, str, str]]) -> str:
+    """The `cites_{kinds}` fields holding each cited record, in the order the kind declares them; InvalidArgument when the
+    kind declares no field for a cited record's kind (artifact-types/registry.md § The Record Header, rule 11)."""
+    by_field: dict[str, list[tuple[str, str, str]]] = {}
+    for reference in cited:
+        field_name = cites_field(reference[0])
+        if field_name not in kind.allowed_field_set:
+            declared = ", ".join(name for name in kind.allowed_fields if name.startswith(CITES_PREFIX))
+            raise InvalidArgument(
+                f"--cites {reference[1]} names a {reference[0]}, and a {kind.name} declares no {field_name} (it cites in: {declared})"
+            )
+        if reference not in by_field.setdefault(field_name, []):
+            by_field[field_name].append(reference)
+    return "\n".join(
+        f"{field_name}:\n{reference_object_lines(by_field[field_name])}" for field_name in kind.allowed_fields if field_name in by_field
+    )
 
 
 def create_decision(
@@ -173,7 +193,7 @@ def create_backlog_item(
     categories: list[str],
     concerns: list[str],
     discovered_by: str,
-    related_record_uuids: list[str],
+    cited_uuids: list[str],
     discovered_on: datetime.date,
     mint: UuidMinter | None = None,
 ) -> Path:
@@ -185,7 +205,7 @@ def create_backlog_item(
     require_registered_list("--category", categories, read_vocabulary("backlog-kinds"), "backlog-kinds")
     require_registered_list("--concern", concerns, read_vocabulary("concerns"), "concerns")
     _record_path(root, kind, slug)
-    related = _related_records(root, related_record_uuids)
+    cited = cites_lines(kind, _referenced_records(root, cited_uuids, "--cites"))
     text = without_template_guidance(
         render_template(
             read_template("backlog.template.md"),
@@ -199,7 +219,7 @@ def create_backlog_item(
                 "discovered_by_yaml": yaml_quoted(discovered_by),
                 "trigger_yaml": yaml_quoted(trigger),
                 "concerns_yaml": yaml_flow_list(concerns),
-                "related_records_yaml": reference_object_lines(related),
+                "cites_lines": cited,
             },
         )
     )
@@ -398,7 +418,7 @@ def create_tension(
     require_line("--title", title)
     if len(set(principle_uuids)) != 2:
         raise InvalidArgument("a tension names exactly two different principles (--principle twice)")
-    related = _related_records(root, principle_uuids)
+    related = _referenced_records(root, principle_uuids, "--principle")
     if any(kind_name != "principle" for kind_name, _, _ in related):
         raise InvalidArgument("a tension names principles only")
     _record_path(root, kind, slug)
@@ -438,7 +458,7 @@ def create_fact(
         require_line("--recheck-when", recheck_when)
     if recheck_on is not None and recheck_on <= concluded_on:
         raise InvalidArgument(f"--recheck-on {recheck_on.isoformat()} must fall after the day the fact was concluded")
-    sources = _related_records(root, source_uuids)
+    sources = _referenced_records(root, source_uuids, "--source")
     recheck = ([f"recheck_on: {recheck_on.isoformat()}"] if recheck_on else []) + (
         [f"recheck_when: {yaml_quoted(recheck_when)}"] if recheck_when else []
     )
@@ -473,7 +493,7 @@ def create_consideration(
     require_registered_list("--concern", concerns, read_vocabulary("concerns"), "concerns")
     relations = []
     if earlier_pass_uuid is not None:
-        earlier = _related_records(root, [earlier_pass_uuid])[0]
+        earlier = _referenced_records(root, [earlier_pass_uuid], "--earlier-pass")[0]
         if earlier[0] != kind.name:
             raise InvalidArgument(f"--earlier-pass {earlier_pass_uuid} names a {earlier[0]}, not an earlier pass")
         kind_name, record_uuid, record_title = earlier
@@ -481,7 +501,8 @@ def create_consideration(
             f"earlier_pass: {{record_kind: {kind_name}, record_uuid: {record_uuid}, record_title: {yaml_quoted(record_title)}}}"
         )
     if prior_work_uuids:
-        relations.append(f"prior_work:\n{reference_object_lines(_related_records(root, prior_work_uuids))}")
+        prior_work = _referenced_records(root, prior_work_uuids, "--prior-work")
+        relations.append(f"prior_work:\n{reference_object_lines(prior_work)}")
     _record_path(root, kind, slug)
     values = {
         "uuid_field": kind.uuid_field,
