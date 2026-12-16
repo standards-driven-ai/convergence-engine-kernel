@@ -1,0 +1,36 @@
+---
+backlog_item_uuid: 2dc462de-1430-4aab-bb58-8e0d7867cea8
+backlog_item_slug: harness-session-to-engine-sessions
+title: "A harness session finds the engine sessions it runs"
+record_schema_version: 1
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-15
+discovered_by: "The steward engine's threads work, routed to the kernel through the steward"
+trigger: "The steward's threads need it after compaction in a harness with no restoring hook, or a second engine needs the link"
+concerns: [session-conduct]
+related_records:
+  - {record_kind: guideline, record_uuid: 0041f62a-cb11-4c82-9264-885655a2f7d8, record_title: "Stop Guard"}
+  - {record_kind: guideline, record_uuid: 7670a294-7ca8-4258-8759-7f0dbcb3c809, record_title: "Harness Support"}
+---
+
+# A harness session finds the engine sessions it runs
+
+## What
+
+A harness gives each session its own ID, `$CLAUDE_CODE_SESSION_ID` or `$OPENCODE_SESSION_ID` (`guideline:stop-guard` § Compaction), and the steward engine mints its own steward session UUID, never the harness's ID, and starts engine sessions under it (steward pull request 3, at commit 6d45cbe1bb5d994ee31ce46ae7693ab34e92d9c8, `patterns/interface/steward-route-commands.md` § Global Flags). Nothing in the kernel records which engine sessions a harness session runs, so after compaction a session can find its harness ID but not the sessions it was running.
+
+## Why It Matters
+
+The known gap meanwhile: the steward's threads restore a session's steward session UUIDs after compaction through a Claude Code SessionStart hook of its own (`guidelines/threads.md` § Before Compaction, same pull request and commit). In OpenCode a compacted steward session may not know its own `--session-uuid` (`backlog/threads-in-opencode-before-compaction.md`, same commit), and each engine that starts sessions would write the link again.
+
+## Context to Resume
+
+- Routed by the steward on request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, as a need of the steward's threads ledger.
+- The stop guard already keys per-session files by a hash of the harness session ID, git-ignored (`guideline:stop-guard` § What the Guard Remembers), and compaction keeps the harness ID in both harnesses (`guideline:stop-guard` § Compaction). A link keyed the same way would survive compaction.
+- Open: whether the link is committed or local only; and whether it belongs in the stop guard's store or a store of its own.
+
+## Intended Shape
+
+**Defined target:** a kernel helper, with a command, that records "harness session H runs engine session S" when an engine mints or starts S, and lists the engine sessions of the current harness session, read from `$CLAUDE_CODE_SESSION_ID` or `$OPENCODE_SESSION_ID`. It is git-ignored local state, like the stop guard's. The steward's ledger and its restoring hook read it, in any harness.
