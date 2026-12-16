@@ -6,6 +6,7 @@ record_schema_version: 2
 scope: repository
 decided_on: 2026-12-15
 concerns: [sourcing, change-control]
+decision_form: weighed
 extends:
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
   - {record_kind: decision, record_uuid: f0316a5d-1714-4799-96db-491c2562ff5b, record_title: "The kernel keeps a local version index, and every clone turns on git's changed-path filters"}
