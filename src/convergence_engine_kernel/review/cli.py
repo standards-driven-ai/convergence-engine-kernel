@@ -7,20 +7,23 @@ import argparse
 import datetime
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
-from convergence_engine_kernel.review import cost_phases, cost_trends, costs
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
+from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
     explain_back,
     fixture_reviewer,
     gate_merge,
     members_and_grants_govern,
+    pause_threshold_minutes,
     reviewer_file_drift,
     run_fixtures_hybrid,
     run_hybrid_review,
@@ -167,29 +170,58 @@ def _battery_costs_measured(root: Path, member_uuid: str | None) -> bool:
         print(f"engine-review: the group's settings were not read, so defaults apply: {settings.unresolved}", file=sys.stderr)
     resolved = settings.configuration.setting(BATTERY_COSTS, member_uuid)
     if resolved.value is not True:
-        print(f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); the run log carries no cost block")
+        print(
+            f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); the run log records `cost: {{measured: false}}`",
+            file=sys.stderr,
+        )
     return resolved.value is True
 
 
-def _report_costs(root: Path, arguments: argparse.Namespace) -> int:
+@dataclass(frozen=True)
+class Measurement:
+    runs: list[costs.AgentRun]
+    cost: dict[str, Any]
+    time: dict[str, int]
+
+
+def _measure(root: Path, arguments: argparse.Namespace, reviewers_only: bool = True) -> Measurement | None:
+    """The run's reviewers, cost and time from the harness's transcripts; None when the member has not opted in. Only
+    reviewers whose transcript names this repository's root count, so batteries over other repositories in the same session
+    are left out."""
     if not _battery_costs_measured(root, arguments.member_uuid):
-        return 0
-    project = costs.project_directory(costs.config_directory(), main_checkout(root))
-    session = arguments.session or costs.latest_session(project)
-    if session is None and not arguments.hybrid_report:
-        print(f"engine-review: no sessions under {project}, and no report to add", file=sys.stderr)
-        return 1
-    runs = [] if session is None else costs.agent_runs(project / session, arguments.since, guards_only=not arguments.all_agents)
+        return None
+    session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
+    if session_dir is None and not arguments.hybrid_report:
+        raise InvalidArgument("no session transcript was found for this repository, and no hybrid report to add")
+    changed_paths = _changed_paths(root, arguments) if arguments.reading_scope else None
+    runs = (
+        []
+        if session_dir is None
+        else costs.agent_runs(session_dir, arguments.since, guards_only=reviewers_only, root=str(root), changed_paths=changed_paths)
+    )
     closed_questions = json.loads(Path(arguments.hybrid_report).read_text(encoding="utf-8")) if arguments.hybrid_report else None
     cost = costs.run_log_cost(runs, closed_questions)
     if arguments.phases:
-        if session is None:
-            print("engine-review: --phases reads a session's transcript; none was found", file=sys.stderr)
-            return 1
-        cost |= _phases(root, project / session, arguments)
-    print(costs.render_table(runs))
+        if session_dir is None:
+            raise InvalidArgument("--phases reads a session's transcript; none was found")
+        cost |= _phases(root, session_dir, arguments)
+    time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
+    return Measurement(runs, cost, time)
+
+
+def _changed_paths(root: Path, arguments: argparse.Namespace) -> frozenset[str]:
+    """The reviewed change's paths, which the reading-scope experiment counts as the change."""
+    scope = scope_change(root, arguments.base, arguments.head, since_reviewed_head=arguments.since_reviewed_head)
+    return frozenset(scope.change_set.paths)
+
+
+def _report_costs(root: Path, arguments: argparse.Namespace) -> int:
+    measurement = _measure(root, arguments, reviewers_only=not arguments.all_agents)
+    if measurement is None:
+        return 0
+    print(costs.render_table(measurement.runs))
     print()
-    print(yaml.safe_dump({"cost": cost}, sort_keys=False), end="")
+    print(yaml.safe_dump({"cost": measurement.cost, "time": measurement.time}, sort_keys=False), end="")
     return 0
 
 
@@ -212,12 +244,40 @@ def _phases(root: Path, session_dir: Path, arguments: argparse.Namespace) -> dic
     return {"domain": cost_trends.repository_domain(root), "phases": cost_phases.phases_block(phases)}
 
 
+EARLIEST_REVIEWER = datetime.timedelta(hours=6)  # how long before its log a backfilled run's reviewers may have started
+
+
+def _backfill_run_log(root: Path, arguments: argparse.Namespace) -> int:
+    """A version-1 run log's cost and time, from the session's transcripts, written beside it. Not behind the measurement
+    opt-in: the member asks for this one measurement by running it, and it reads only the transcripts on this machine."""
+    logged = backfill.read_run_log(Path(arguments.run_log))
+    session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
+    if session_dir is None:
+        raise InvalidArgument("the session's transcripts were not found")
+    started_after = arguments.started_after or backfill.window_start(root / RUN_LOG_DIRECTORY, logged, EARLIEST_REVIEWER)
+    runs = costs.agent_runs(
+        session_dir,
+        started_after,
+        guards_only=True,
+        root=arguments.reviewed_root or str(root),
+        before=logged.ran_at + datetime.timedelta(minutes=1),  # ran_at is kept to the minute
+        guardrail_from=backfill.legacy_guardrail(logged.ran),
+    )
+    time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
+    path = backfill.write_backfill(root, logged, costs.run_log_cost(runs, None), time, datetime.datetime.now(datetime.UTC).date())
+    print(f"{path.relative_to(root)}\t{len(runs)} reviewer(s)")
+    return 0
+
+
 def _cost_trends(arguments: argparse.Namespace) -> int:
     runs = cost_trends.read_run_logs([Path(repository) for repository in arguments.repositories])
     domain_trends = cost_trends.trends(runs)
     print("\n".join(cost_trends.headline(domain_trends)))
     print()
     print(cost_trends.render_text(domain_trends), end="")
+    run_costs = cost_trends.read_run_costs([Path(repository) for repository in arguments.repositories])
+    print()
+    print(cost_trends.render_cost_against_size(run_costs), end="")
     if arguments.graph:
         Path(arguments.graph).write_text(cost_trends.render_svg(domain_trends), encoding="utf-8")
         print(f"graph: {arguments.graph}")
@@ -341,17 +401,19 @@ def lint_count(text: str) -> tuple[str, int]:
 
 
 def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
-    cost = None
-    if arguments.cost:
-        loaded = yaml.safe_load(Path(arguments.cost).read_text(encoding="utf-8"))
-        cost = loaded.get("cost") if isinstance(loaded, dict) else None
-        if not isinstance(cost, dict):
-            print("engine-review: --cost names a YAML file holding a `cost` mapping (report-costs prints one)", file=sys.stderr)
-            return 2
+    measurement = _measure(root, arguments)
     findings = dict(arguments.lint_finding)
     now = datetime.datetime.now(datetime.UTC)
     path = write_run_log(
-        root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since_reviewed_head=arguments.since_reviewed_head
+        root,
+        arguments.base,
+        arguments.mode,
+        findings,
+        costs.NOT_MEASURED if measurement is None else measurement.cost,
+        now,
+        head=arguments.head,
+        since_reviewed_head=arguments.since_reviewed_head,
+        time=None if measurement is None else measurement.time,
     )
     print(path.relative_to(root))
     return 0
@@ -421,28 +483,56 @@ def _parser() -> argparse.ArgumentParser:
         "--base", default=None, help="the branch the change merges into (default: `base` in .engine-review.yaml on the default branch)"
     )
     log.add_argument("--lint-finding", type=lint_count, action="append", default=[], help="CHECK_ID=COUNT found before fixes; repeat")
-    log.add_argument("--cost", help="a YAML file holding the `cost` block report-costs printed, when the run was measured")
     log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
     _since_reviewed_head_argument(log)
-    cost = commands.add_parser("report-costs", help="tokens and time of a session's review agents, from the harness's transcripts")
-    cost.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
-    cost.add_argument("--session", help="the session ID (default: the most recent)")
-    cost.add_argument("--since", type=offset_time, help="an ISO time with a UTC offset; count only agents started at or after it")
-    cost.add_argument("--all-agents", action="store_true", help="include agents that are not guard-* agents")
-    cost.add_argument("--hybrid-report", help="a run-hybrid report (JSON) whose closed-question service cost to add")
-    cost.add_argument("--phases", action="store_true", help="add cost.phases (first pass, guardrails, rework) and cost.domain")
-    cost.add_argument("--first-pass-from", type=offset_time, help="with --phases: when the work began (default: the session's start)")
-    cost.add_argument(
-        "--guardrails-from", type=offset_time, help="with --phases: when the guardrails began (default: the first review agent)"
+    _measurement_arguments(log)
+    cost = commands.add_parser("report-costs", help="tokens and time of a session's reviewers, from the harness's transcripts")
+    _measurement_arguments(cost)
+    _range_arguments(cost)
+    _since_reviewed_head_argument(cost)
+    cost.add_argument("--all-agents", action="store_true", help="include agents that are not reviewers")
+    backfilling = commands.add_parser(
+        "backfill-run-log", help="write the cost and time of a run logged before run logs recorded them, beside its log"
     )
-    cost.add_argument(
-        "--rework-from", type=offset_time, help="with --phases: when rework began (default: the first wave of review agents finished)"
+    backfilling.add_argument("run_log", help="the run log, in guard-log/")
+    backfilling.add_argument("--session", required=True, help="the session whose reviewers ran the battery")
+    backfilling.add_argument(
+        "--reviewed-root", help="the repository's root as the transcripts name it, such as a worktree since removed (default: --root)"
     )
-    cost.add_argument("--until", type=offset_time, help="with --phases: when the work ended (default: the session's last request)")
-    trends = commands.add_parser("cost-trends", help="what guardrails and rework add to the first pass, per domain, across run logs")
+    backfilling.add_argument(
+        "--started-after",
+        type=offset_time,
+        help="count reviewers started after this ISO time (default: the branch's previous run log, at most six hours before)",
+    )
+    trends = commands.add_parser(
+        "cost-trends", help="per domain, across run logs: what guardrails and rework add to the first pass, and cost against change size"
+    )
     trends.add_argument("repositories", nargs="+", help="each repository whose guard-log/ to read")
     trends.add_argument("--graph", help="also write a small SVG graph here")
     return parser
+
+
+def _measurement_arguments(command: argparse.ArgumentParser) -> None:
+    """What `report-costs` and `new-run-log` read the reviewers' cost and time from."""
+    command.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
+    command.add_argument("--session", help="the session ID (default: the most recent)")
+    command.add_argument("--since", type=offset_time, help="an ISO time with a UTC offset; count only agents started at or after it")
+    command.add_argument("--hybrid-report", help="a run-hybrid report (JSON) whose closed-question service cost to add")
+    command.add_argument("--phases", action="store_true", help="add cost.phases (first pass, guardrails, rework) and cost.domain")
+    command.add_argument("--first-pass-from", type=offset_time, help="with --phases: when the work began (default: the session's start)")
+    command.add_argument(
+        "--guardrails-from", type=offset_time, help="with --phases: when the guardrails began (default: the first reviewer)"
+    )
+    command.add_argument(
+        "--rework-from", type=offset_time, help="with --phases: when rework began (default: the first wave of reviewers finished)"
+    )
+    command.add_argument("--until", type=offset_time, help="with --phases: when the work ended (default: the session's last request)")
+    command.add_argument(
+        "--reading-scope",
+        action="store_true",
+        help="an experiment: split what each reviewer read between the change, the battery's files, the reference material "
+        "and anything else, as files and approximate tokens",
+    )
 
 
 def _range_arguments(command: argparse.ArgumentParser) -> None:
@@ -488,6 +578,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_fixtures(root, arguments)
         if arguments.command == "new-run-log":
             return _new_run_log(root, arguments)
+        if arguments.command == "backfill-run-log":
+            return _backfill_run_log(root, arguments)
         return _write_reviewers(root, arguments.check)
     except KernelError as error:
         print(f"engine-review: {error}", file=sys.stderr)

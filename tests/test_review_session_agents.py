@@ -160,22 +160,24 @@ class TestCosts:
         assert [run.agent for run in costs.agent_runs(tmp_path, since, guards_only=True)] == ["guard-one"]
         assert [run.agent for run in costs.agent_runs(tmp_path, None, guards_only=False)] == ["guard-two", "guard-one", "Explore"]
 
-    def test_the_cost_block_and_the_table_total_every_run(self) -> None:
+    def test_the_cost_block_and_the_table_keep_each_kind_of_token_apart(self) -> None:
         one = costs.run_from_usages("guard-a", "", OPUS, [costs.Usage(1, 2, 3, 4, 5)], T0, T0 + datetime.timedelta(seconds=30))
         two = costs.run_from_usages("guard-b", "", HAIKU, [costs.Usage(10, 0, 0, 0, 10)], T0, T0 + datetime.timedelta(seconds=60))
         block = costs.run_log_cost([one, two], {"requests": 3, "input_tokens": 900, "cost_usd": "0.01", "seconds": 4.5})
-        assert block == {
-            "agent_runs": 2,
-            "approximate_tokens": 15 + 20,
-            "fresh_tokens": 11 + 20,
+        assert block["measured"] is True
+        assert block["totals"] == {
+            "requests": 2,
+            "input_tokens": 11,
+            "cache_write_5m_tokens": 2,
+            "cache_write_1h_tokens": 3,
             "cache_read_tokens": 4,
-            "agent_requests": 2,
-            "wall_seconds": 60,
-            "closed_questions": {"requests": 3, "input_tokens": 900, "cost_usd": "0.01", "seconds": 4.5},
+            "output_tokens": 15,
         }
+        assert [entry["first_request_tokens"] for entry in block["reviewers"]] == [1 + 2 + 3 + 4, 10]
+        assert block["closed_questions"] == {"requests": 3, "input_tokens": 900, "cost_usd": "0.01", "seconds": 4.5}
         assert "closed_questions" not in costs.run_log_cost([one], None)
-        assert costs.run_log_cost([], None)["wall_seconds"] == 0
-        assert "| **all 2** | | 2 | 11 |" in costs.render_table([one, two])
+        assert costs.run_log_cost([], None)["reviewers"] == []
+        assert "| **all 2** | | | 2 | 11 |" in costs.render_table([one, two])
 
     def test_the_project_directory_follows_the_harness_naming(self, tmp_path: Path) -> None:
         assert costs.project_directory(tmp_path, Path("/a/b.c")).name == "-a-b-c"
@@ -312,7 +314,7 @@ def opted_in(repository: Path) -> None:
 
 
 class TestReportCosts:
-    def test_it_prints_the_table_and_the_cost_block(
+    def test_it_prints_the_table_the_cost_block_and_the_time(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         repository = tmp_path / "repo"
@@ -323,18 +325,22 @@ class TestReportCosts:
         (session / "subagents").mkdir(parents=True)
         (session.parent / "s1.jsonl").write_text("")
         (session / "subagents" / "a.meta.json").write_text(json.dumps({"agentType": "guard-one"}))
-        (session / "subagents" / "a.jsonl").write_text(transcript_line("assistant", "2026-11-27T12:00:00Z", "r", TestCosts.USAGE) + "\n")
+        line = json.loads(transcript_line("assistant", "2026-11-27T12:00:00Z", "r", TestCosts.USAGE))
+        line["cwd"] = str(repository)
+        (session / "subagents" / "a.jsonl").write_text(json.dumps(line) + "\n")
         hybrid = tmp_path / "hybrid.json"
         hybrid.write_text(json.dumps({"requests": 2, "input_tokens": 50, "cost_usd": "0.002", "seconds": 1}))
         monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config_dir))
         assert review_main(["--root", str(repository), "report-costs", "--hybrid-report", str(hybrid)]) == 0
         out = capsys.readouterr().out
-        assert "| guard-one |" in out and "agent_runs: 1" in out and "cost_usd: '0.002'" in out
+        assert "| one | guard-one |" in out and "cache_read_tokens: 400" in out and "cost_usd: '0.002'" in out
+        assert "pause_threshold_minutes: 10" in out
 
-    def test_with_no_session_it_says_so(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_with_no_session_it_says_so(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
         opted_in(tmp_path)
         monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "none"))
-        assert review_main(["--root", str(tmp_path), "report-costs"]) == 1
+        assert review_main(["--root", str(tmp_path), "report-costs"]) == 2
+        assert "no session transcript was found" in capsys.readouterr().err
         hybrid = tmp_path / "hybrid.json"
         hybrid.write_text(json.dumps({"requests": 1, "input_tokens": 5, "cost_usd": "0", "seconds": 1}))
         assert review_main(["--root", str(tmp_path), "report-costs", "--hybrid-report", str(hybrid)]) == 0

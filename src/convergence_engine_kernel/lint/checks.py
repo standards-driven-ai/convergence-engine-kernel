@@ -35,9 +35,20 @@ from convergence_engine_kernel.record_kinds import (
     RELATIONSHIP_FIELDS,
     REPOSITORY_SCOPE,
     RETIRED_MARK_FIELDS,
+    RUN_LOG_BACKFILL_FIELDS,
+    RUN_LOG_BACKFILL_SCHEMA_VERSION,
+    RUN_LOG_CHANGE_SIZE_FIELDS,
     RUN_LOG_FILE_NAME,
     RUN_LOG_OPTIONAL_FIELDS,
+    RUN_LOG_READING_FIELDS,
+    RUN_LOG_READING_KINDS,
     RUN_LOG_REQUIRED_FIELDS,
+    RUN_LOG_RERUN_PASS,
+    RUN_LOG_REVIEWER_FIELDS,
+    RUN_LOG_REVIEWER_OPTIONAL_FIELDS,
+    RUN_LOG_SCHEMA_VERSION,
+    RUN_LOG_TIME_FIELDS,
+    RUN_LOG_TOKEN_COUNTS,
     RUN_LOG_UUID_VERSION,
     SINGLE_KIND_FIELD_SUFFIXES,
     SLUG_PATTERN,
@@ -738,14 +749,95 @@ def _run_log_lint_problem(lint: Any) -> str | None:
     return None
 
 
-def _run_log_guardrails_problem(guardrails: Any) -> str | None:
-    if not isinstance(guardrails, dict) or not {"ran", "not_applicable"} <= set(guardrails) <= {"ran", "not_applicable", "not_blocking"}:
-        return "guardrails holds ran, not_applicable and, optionally, not_blocking"
-    if not all(_slug_list(guardrails[key]) for key in guardrails):
+def _run_log_guardrails_problem(guardrails: Any, version: int) -> str | None:
+    keys = {"ran", "not_applicable", "not_blocking"} | ({"reasons"} if version >= 2 else set())
+    required = {"ran", "not_applicable"} | ({"reasons"} if version >= 2 else set())
+    if not isinstance(guardrails, dict) or not required <= set(guardrails) <= keys:
+        reasons = ", reasons" if version >= 2 else ""
+        return f"guardrails holds ran, not_applicable{reasons} and, optionally, not_blocking"
+    if not all(_slug_list(guardrails[key]) for key in guardrails if key != "reasons"):
         return "guardrails.ran, guardrails.not_applicable and guardrails.not_blocking are lists of guardrail slugs"
     if not set(guardrails.get("not_blocking", [])) <= set(guardrails["ran"]):
         return "guardrails.not_blocking lists only guardrails that ran"
+    if version >= 2:
+        reasons = guardrails["reasons"]
+        if not isinstance(reasons, dict) or set(reasons) != {*guardrails["ran"], *guardrails["not_applicable"]}:
+            return "guardrails.reasons gives each guardrail that ran or was not applicable, and only those, its reason"
+        if not all(is_text(reason) for reason in reasons.values()):
+            return "guardrails.reasons gives each reason in one line"
     return None
+
+
+def _counts_problem(counts: Any, fields: tuple[str, ...], where: str) -> str | None:
+    if not isinstance(counts, dict) or set(counts) != set(fields):
+        return f"{where} holds exactly {', '.join(fields)}"
+    if not all(isinstance(value, int) and not isinstance(value, bool) and value >= 0 for value in counts.values()):
+        return f"{where} counts are whole numbers"
+    return None
+
+
+def _run_log_reviewer_problem(entry: Any) -> str | None:
+    if not isinstance(entry, dict) or not set(RUN_LOG_REVIEWER_FIELDS) <= set(entry) <= {
+        *RUN_LOG_REVIEWER_FIELDS,
+        *RUN_LOG_REVIEWER_OPTIONAL_FIELDS,
+    }:
+        return f"holds {', '.join(RUN_LOG_REVIEWER_FIELDS)} and, optionally, effort and reading"
+    if not isinstance(entry["guardrail"], str) or not SLUG_PATTERN.match(entry["guardrail"]):
+        return "guardrail is the slug of the guardrail it reviewed for"
+    if not all(is_text(entry[name]) for name in ("agent_type", "model", "effort") if name in entry):
+        return "agent_type, model and effort are one line each"
+    if "reading" in entry:
+        reading = entry["reading"]
+        if not isinstance(reading, dict) or set(reading) != set(RUN_LOG_READING_KINDS):
+            return f"reading holds exactly {', '.join(RUN_LOG_READING_KINDS)}"
+        problems = [_counts_problem(reading[kind], RUN_LOG_READING_FIELDS, f"reading.{kind}") for kind in RUN_LOG_READING_KINDS]
+        if any(problems):
+            return next(problem for problem in problems if problem)
+    counted = {name: entry[name] for name in RUN_LOG_REVIEWER_FIELDS if name not in ("guardrail", "agent_type", "model")}
+    return _counts_problem(counted, tuple(counted), "its counts")
+
+
+def _run_log_measured_cost_problem(cost: dict[str, Any]) -> str | None:
+    """A measured cost from schema version 2: per reviewer and in total, each kind of token apart, with cache reads."""
+    allowed = {"measured", "totals", "reviewers", "closed_questions", "domain", "phases"}
+    if not {"measured", "totals", "reviewers"} <= set(cost) <= allowed:
+        return "a measured cost holds measured, totals, reviewers and, optionally, closed_questions, domain and phases"
+    problem = _counts_problem(cost["totals"], RUN_LOG_TOKEN_COUNTS, "cost.totals")
+    if problem:
+        return problem
+    if cost["totals"]["cache_read_tokens"] == 0:
+        return "cost.totals counts no cache reads: its reviewers were not found, so the run is not measured"
+    if not isinstance(cost["reviewers"], list) or not cost["reviewers"]:
+        return "cost.reviewers lists each reviewer"
+    for number, entry in enumerate(cost["reviewers"], start=1):
+        problem = _run_log_reviewer_problem(entry)
+        if problem:
+            return f"cost.reviewers entry {number}: {problem}"
+    return None
+
+
+def _run_log_v2_problems(record: dict[str, Any], run_passes: frozenset[str]) -> list[str | None]:
+    """What schema version 2 adds: what changed, whether it is a re-run, and the cost, each required; time when measured."""
+    missing = [name for name in ("reviewed_since", "reviewed_head", "run_pass", "change_size", "cost") if name not in record]
+    if missing:
+        return [f"schema version {RUN_LOG_SCHEMA_VERSION} requires {', '.join(missing)}"]
+    rerun = record["run_pass"] == RUN_LOG_RERUN_PASS
+    cost = record["cost"]
+    measured = isinstance(cost, dict) and cost.get("measured") is True
+    return [
+        None if record["run_pass"] in run_passes else f"run_pass `{record['run_pass']}` is not in registry:run-passes",
+        None
+        if rerun == ("rerun_of_run_log_uuid" in record)
+        else f"rerun_of_run_log_uuid is given exactly when run_pass is {RUN_LOG_RERUN_PASS}",
+        None
+        if "rerun_of_run_log_uuid" not in record or uuid_version(record["rerun_of_run_log_uuid"]) == RUN_LOG_UUID_VERSION
+        else f"rerun_of_run_log_uuid is a lowercase version {RUN_LOG_UUID_VERSION} UUID",
+        _counts_problem(record["change_size"], RUN_LOG_CHANGE_SIZE_FIELDS, "change_size"),
+        None if measured or cost == {"measured": False} else "cost is a measured cost, or exactly {measured: false}",
+        _run_log_measured_cost_problem(cost) if measured else None,
+        None if measured == ("time" in record) else "time is given exactly when the cost is measured",
+        _counts_problem(record["time"], RUN_LOG_TIME_FIELDS, "time") if measured and "time" in record else None,
+    ]
 
 
 def _run_log_catch_problem(entry: Any) -> str | None:
@@ -791,15 +883,49 @@ def _run_log_cost_problem(cost: Any) -> str | None:
     return None
 
 
+def check_run_log_backfill(path: str, record: Any, run_log_uuid_by_name: Mapping[str, str]) -> list[Finding]:
+    """A backfill beside a run log: named as the log it adds to, which it names; a measured cost and its time, nothing else."""
+    if not isinstance(record, dict):
+        return [Finding("RUN_LOG", path, "a run log backfill is a YAML mapping")]
+    expected = ["run_log_backfill_uuid", RECORD_SCHEMA_VERSION_FIELD, *RUN_LOG_BACKFILL_FIELDS[1:]]
+    if list(record) != expected:
+        return [Finding("RUN_LOG", path, f"a run log backfill holds exactly {', '.join(expected)}, in that order")]
+    name = path.rsplit("/", 1)[-1]
+    cost = record["cost"]
+    problems = [
+        None
+        if uuid_version(record["run_log_backfill_uuid"]) == RUN_LOG_UUID_VERSION
+        else f"run_log_backfill_uuid is a lowercase version {RUN_LOG_UUID_VERSION} UUID",
+        None
+        if record[RECORD_SCHEMA_VERSION_FIELD] == RUN_LOG_BACKFILL_SCHEMA_VERSION
+        else f"{RECORD_SCHEMA_VERSION_FIELD} is {RUN_LOG_BACKFILL_SCHEMA_VERSION}",
+        None
+        if run_log_uuid_by_name.get(name) == record["backfills_run_log_uuid"]
+        else "it is named as the run log it adds to, whose run_log_uuid backfills_run_log_uuid gives",
+        None if record["backfilled"] is True else "backfilled is true",
+        None
+        if isinstance(record["backfilled_on"], datetime.date) and not isinstance(record["backfilled_on"], datetime.datetime)
+        else "backfilled_on is a date",
+        _run_log_measured_cost_problem(cost) if isinstance(cost, dict) and cost.get("measured") is True else "cost is a measured cost",
+        _counts_problem(record["time"], RUN_LOG_TIME_FIELDS, "time"),
+    ]
+    return [Finding("RUN_LOG", path, problem) for problem in problems if problem]
+
+
 def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Finding]:
-    """One run log (`guideline:review-battery` § Run Log)."""
+    """One run log (`guideline:review-battery` § Run Log), by the schema version it states; one that states none is at 1."""
     if not isinstance(record, dict):
         return [Finding("RUN_LOG", path, "a run log is a YAML mapping")]
     keys = list(record)
     if not keys or keys[0] != "run_log_uuid":
         return [Finding("RUN_LOG", path, "run_log_uuid comes first")]
+    version = record.get(RECORD_SCHEMA_VERSION_FIELD, 1)
+    if not is_schema_version(version) or version > RUN_LOG_SCHEMA_VERSION:
+        return [Finding("RUN_LOG", path, f"{RECORD_SCHEMA_VERSION_FIELD} is a run log schema version, 1 to {RUN_LOG_SCHEMA_VERSION}")]
+    allowed = (*RUN_LOG_REQUIRED_FIELDS, *RUN_LOG_OPTIONAL_FIELDS, RECORD_SCHEMA_VERSION_FIELD)
+    since_version_two = ("run_pass", "rerun_of_run_log_uuid", "change_size", "time")
     missing = [name for name in RUN_LOG_REQUIRED_FIELDS if name not in record]
-    unknown = [name for name in keys if name not in RUN_LOG_REQUIRED_FIELDS + RUN_LOG_OPTIONAL_FIELDS]
+    unknown = [name for name in keys if name not in allowed or (version < 2 and name in since_version_two)]
     if missing or unknown:
         return [Finding("RUN_LOG", path, f"missing fields {missing or 'none'}; fields not on its allow-list {unknown or 'none'}")]
     battery_modes = vocabularies.of("battery-modes")
@@ -812,8 +938,9 @@ def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Fi
         None if record["mode"] in battery_modes else f"mode `{record['mode']}` is not in registry:battery-modes",
         *(_run_log_commit_problem(name, record[name]) for name in ("reviewed_head", "reviewed_since") if name in record),
         _run_log_lint_problem(record["lint"]),
-        _run_log_guardrails_problem(record["guardrails"]),
-        None if "cost" not in record else _run_log_cost_problem(record["cost"]),
+        _run_log_guardrails_problem(record["guardrails"], version),
+        *(_run_log_v2_problems(record, vocabularies.of("run-passes")) if version >= 2 else ()),
+        None if "cost" not in record or version >= 2 else _run_log_cost_problem(record["cost"]),
     ]
     catches = record.get("catches", [])
     if not isinstance(catches, list):

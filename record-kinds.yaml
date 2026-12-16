@@ -595,7 +595,7 @@ kinds:
 
   - name: run_log
     cited_as: run-log
-    record_schema_version: 1
+    record_schema_version: 2
     identity_class: time-ordered
     shape: event
     storage: yaml
@@ -606,16 +606,43 @@ kinds:
       ran_at: {type: time, required: true}
       branch: {type: text, required: true}
       mode: {type: vocabulary, vocabulary: battery-modes, required: true}
+      # Required from schema version 2 (RUN_LOG checks them by the version a log states; a log stating none is at 1):
+      # reviewed_since, reviewed_head, run_pass, change_size and cost, and time whenever cost is measured.
       reviewed_head: {type: text}
       reviewed_since: {type: text}
+      run_pass: {type: vocabulary, vocabulary: run-passes}
+      rerun_of_run_log_uuid: {type: uuid}
+      change_size: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       lint: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       guardrails: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       catches: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       cost: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+      time: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
     sections: []
     signed_by: null
     governed_by:
       - "decision:2026-11-25-record-header-and-identity-fields"
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-11-27-the-review-battery-is-a-kernel-tool"
+      - "guideline:review-battery § Run Log"
+
+  - name: run_log_backfill
+    cited_as: run-log-backfill
+    record_schema_version: 1
+    identity_class: time-ordered
+    shape: event
+    storage: yaml
+    repository: engine
+    homes: ["guard-log/backfills/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml"]
+    fields:
+      run_log_backfill_uuid: {type: uuid, required: true}
+      backfills_run_log_uuid: {type: uuid, required: true}
+      backfilled: {type: flag, required: true}
+      backfilled_on: {type: date, required: true}
+      cost: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+      time: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost"
       - "guideline:review-battery § Run Log"

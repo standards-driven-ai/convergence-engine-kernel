@@ -95,3 +95,16 @@ def full_diff_text(root: Path, start: str, head: str, excluded: tuple[str, ...])
     """The reviewed diff with context, as a reader sees it: the paths in `excluded` left out."""
     revisions = [start] if head == WORKING_TREE else [start, head]
     return git(root, "diff", "--no-color", "--find-renames", *revisions, "--", ".", *(f":(exclude){path}" for path in excluded))
+
+
+def line_counts(root: Path, start: str, head: str, paths: list[str]) -> dict[str, tuple[int, int]]:
+    """Lines added and removed in each of `paths` from `start` to `head` (the files on disk for the working tree); a binary
+    file counts no lines."""
+    if not paths:
+        return {}
+    revisions = [start] if head == WORKING_TREE else [start, head]
+    counts: dict[str, tuple[int, int]] = {}
+    for line in git(root, "diff", "--numstat", "--no-renames", *revisions, "--", *paths).splitlines():
+        added, removed, path = line.split("\t", 2)
+        counts[path] = (int(added) if added.isdigit() else 0, int(removed) if removed.isdigit() else 0)
+    return counts

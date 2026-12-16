@@ -38,6 +38,10 @@ guardrails:
   external-claims: [all]
   standard-form: [guidance]
 
+# A gap in the reviewers' activity longer than this is reported as paused time, not elapsed time (guideline:review-battery § Costs).
+run_log:
+  pause_threshold_minutes: 10
+
 # person: a member signs each Change before it merges, so guardrail:hidden-choice is held; none: nobody must, and it gates.
 # A .engine-review.yaml in a subdirectory may set it for that subtree; each file takes its own setting, and a Change needs a signature only for the files whose setting requires one.
 change_signer: person
