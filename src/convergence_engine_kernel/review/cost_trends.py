@@ -15,7 +15,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE, RUN_LOG_DIRECTORY, RUN_LOG_TOKEN_COUNTS
+from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE, RUN_LOG_BACKFILL_DIRECTORY, RUN_LOG_DIRECTORY, RUN_LOG_TOKEN_COUNTS
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 KERNEL_DOMAIN = "kernel"
@@ -154,7 +154,7 @@ def headline(domain_trends: list[DomainTrend]) -> list[str]:
 class RunCost:
     """One measured run: what it cost, and the size of what it reviewed."""
 
-    name: str  # the run log's file name
+    name: str  # the run log's file name, or its backfill's under backfills/
     domain: str
     totals: dict[str, int]
     first_request_tokens: tuple[int, ...]  # one per reviewer
@@ -193,12 +193,13 @@ def read_run_costs(roots: list[Path]) -> list[RunCost]:
     runs: list[RunCost] = []
     for root in roots:
         domain = repository_domain(root)
-        for path in sorted((root / RUN_LOG_DIRECTORY).glob("*.yaml")):
+        logs = sorted((root / RUN_LOG_DIRECTORY).glob("*.yaml"))
+        for path in [*logs, *sorted((root / RUN_LOG_BACKFILL_DIRECTORY).glob("*.yaml"))]:
             try:
                 record = load_yaml(path.read_text(encoding="utf-8"))
             except YAMLError:
                 continue
-            run = run_cost(path.name, record, domain)
+            run = run_cost(str(path.relative_to(root / RUN_LOG_DIRECTORY)), record, domain)
             if run is not None:
                 runs.append(run)
     return runs

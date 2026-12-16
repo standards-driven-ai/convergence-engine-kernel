@@ -1,0 +1,204 @@
+# The cost and time of a run logged before run logs recorded them (guideline:review-battery § Run Log), recovered from
+# the harness's transcripts and written by `engine-review backfill-run-log`. What the run reviewed is not recovered.
+run_log_backfill_uuid: 01a2811e-ddd1-724a-b6f8-df5243d723d5
+record_schema_version: 1
+backfills_run_log_uuid: 01a25aa6-f4b7-77c7-a371-47fbcfd73167
+backfilled: true
+backfilled_on: 2026-12-16
+cost:
+  measured: true
+  totals:
+    requests: 176
+    input_tokens: 352
+    cache_write_5m_tokens: 1242450
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 13801606
+    output_tokens: 167038
+  reviewers:
+  - guardrail: explain-back
+    agent_type: general-purpose
+    model: claude-haiku-5-5
+    requests: 4
+    input_tokens: 8
+    cache_write_5m_tokens: 60715
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 165167
+    output_tokens: 6062
+    first_request_tokens: 37026
+    seconds: 28
+    tool_calls: 4
+    help_calls: 0
+  - guardrail: explain-back
+    agent_type: general-purpose
+    model: claude-sonnet-5-5
+    requests: 3
+    input_tokens: 6
+    cache_write_5m_tokens: 60385
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 119513
+    output_tokens: 5084
+    first_request_tokens: 37006
+    seconds: 33
+    tool_calls: 4
+    help_calls: 0
+  - guardrail: standard-form
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 4
+    input_tokens: 8
+    cache_write_5m_tokens: 51635
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 163453
+    output_tokens: 3961
+    first_request_tokens: 37008
+    seconds: 40
+    tool_calls: 5
+    help_calls: 0
+  - guardrail: standards-conformance
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 23
+    input_tokens: 46
+    cache_write_5m_tokens: 142639
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 2308146
+    output_tokens: 26723
+    first_request_tokens: 37010
+    seconds: 262
+    tool_calls: 27
+    help_calls: 0
+  - guardrail: ruling-conformance
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 22
+    input_tokens: 44
+    cache_write_5m_tokens: 125548
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 2100493
+    output_tokens: 21550
+    first_request_tokens: 37011
+    seconds: 213
+    tool_calls: 23
+    help_calls: 0
+  - guardrail: decision-retrospective
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 18
+    input_tokens: 36
+    cache_write_5m_tokens: 109344
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 1529686
+    output_tokens: 16910
+    first_request_tokens: 37100
+    seconds: 171
+    tool_calls: 20
+    help_calls: 0
+  - guardrail: intake-completeness
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 11
+    input_tokens: 22
+    cache_write_5m_tokens: 86083
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 780607
+    output_tokens: 12374
+    first_request_tokens: 37099
+    seconds: 125
+    tool_calls: 13
+    help_calls: 0
+  - guardrail: reference-integrity
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 9
+    input_tokens: 18
+    cache_write_5m_tokens: 80283
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 568230
+    output_tokens: 14266
+    first_request_tokens: 37010
+    seconds: 134
+    tool_calls: 10
+    help_calls: 0
+  - guardrail: reference-semantics
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 22
+    input_tokens: 44
+    cache_write_5m_tokens: 118655
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 2037051
+    output_tokens: 18774
+    first_request_tokens: 37010
+    seconds: 183
+    tool_calls: 33
+    help_calls: 0
+  - guardrail: external-claims
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 13
+    input_tokens: 26
+    cache_write_5m_tokens: 89391
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 953690
+    output_tokens: 10834
+    first_request_tokens: 37008
+    seconds: 111
+    tool_calls: 14
+    help_calls: 0
+  - guardrail: privacy-and-forbidden-names
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 10
+    input_tokens: 20
+    cache_write_5m_tokens: 86788
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 678146
+    output_tokens: 7438
+    first_request_tokens: 37016
+    seconds: 79
+    tool_calls: 12
+    help_calls: 0
+  - guardrail: ratification-backing
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 15
+    input_tokens: 30
+    cache_write_5m_tokens: 83307
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 997896
+    output_tokens: 7471
+    first_request_tokens: 37010
+    seconds: 83
+    tool_calls: 17
+    help_calls: 0
+  - guardrail: token-efficiency
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 7
+    input_tokens: 14
+    cache_write_5m_tokens: 65720
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 373598
+    output_tokens: 6473
+    first_request_tokens: 37010
+    seconds: 63
+    tool_calls: 8
+    help_calls: 0
+  - guardrail: versioning-semantics
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 15
+    input_tokens: 30
+    cache_write_5m_tokens: 81957
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 1025930
+    output_tokens: 9118
+    first_request_tokens: 37011
+    seconds: 100
+    tool_calls: 17
+    help_calls: 0
+time:
+  active_seconds: 1626
+  elapsed_seconds: 297
+  paused_seconds: 0
+  pause_threshold_minutes: 10

@@ -103,6 +103,15 @@ class TestFindingTheSession:
         assert costs.session_directory(config, repository, "missing") is None
         assert costs.session_directory(tmp_path / "empty", repository, None) is None
 
+    def test_a_session_named_is_found_in_any_project_folder_but_never_taken_as_the_latest(self, tmp_path: Path) -> None:
+        config, repository = tmp_path / "config", tmp_path / "work" / "repo"
+        repository.mkdir(parents=True)
+        elsewhere = costs.project_directory(config, tmp_path / "unrelated")
+        elsewhere.mkdir(parents=True)
+        (elsewhere / "away.jsonl").write_text("")
+        assert costs.session_directory(config, repository, "away") == elsewhere / "away"
+        assert costs.session_directory(config, repository, None) is None
+
     def test_a_transcript_names_the_root_only_as_a_whole_folder(self) -> None:
         assert costs.mentions_root('"cwd":"/w/repo"', "/w/repo")
         assert costs.mentions_root("cat /w/repo/README.md", "/w/repo")
@@ -267,6 +276,14 @@ class TestCostAgainstSize:
         assert "kernel: 3 measured run(s); median first request 20 tokens" in text
         assert "against lines changed: 0.50 over 3 runs" in text and "against reference read: -1.00 over 3 runs" in text
         assert text.index("| 0.yaml |") < text.index("| 2.yaml |")
+
+    def test_backfills_are_read_beside_the_logs_with_their_size_unknown(self, tmp_path: Path) -> None:
+        (tmp_path / "guard-log" / "backfills").mkdir(parents=True)
+        (tmp_path / "guard-log" / "a.yaml").write_text(yaml.safe_dump(measured_record(5, 900, 30)))
+        (tmp_path / "guard-log" / "backfills" / "b.yaml").write_text(yaml.safe_dump({"cost": measured_record(5, 400, 30)["cost"]}))
+        (tmp_path / "guard-log" / "c.yaml").write_text("cost: [unclosed")
+        runs = cost_trends.read_run_costs([tmp_path])
+        assert [(run.name, run.lines_changed) for run in runs] == [("a.yaml", 5), ("backfills/b.yaml", None)]
 
     def test_too_few_or_unvarying_runs_give_no_correlation(self) -> None:
         one = cost_trends.run_cost("a.yaml", measured_record(5, 900, 30), "kernel")

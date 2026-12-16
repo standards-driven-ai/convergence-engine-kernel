@@ -131,10 +131,13 @@ def latest_session(project_dir: Path) -> str | None:
 
 
 def session_directory(config_dir: Path, project_root: Path, session: str | None) -> Path | None:
-    """The named session's folder, else the latest session's, among the repository's project folders; None when none is found."""
+    """The named session's folder, else the latest session's among the repository's project folders; None when none is
+    found. A session named is looked for in every project folder after the repository's own, since a session started
+    anywhere may run a battery here; only reviewers whose transcript names the repository are counted."""
     folders = project_directories(config_dir, project_root)
     if session is not None:
-        held = [folder / session for folder in folders if (folder / f"{session}.jsonl").is_file() or (folder / session).is_dir()]
+        everywhere = [*folders, *sorted((config_dir / "projects").glob("*/"))]
+        held = [folder / session for folder in everywhere if (folder / f"{session}.jsonl").is_file() or (folder / session).is_dir()]
         return held[0] if held else None
     transcripts = [path for folder in folders for path in folder.glob("*.jsonl")]
     if not transcripts:
