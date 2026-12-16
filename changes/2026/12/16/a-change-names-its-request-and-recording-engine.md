@@ -5,7 +5,7 @@ title: "A Change names the records it covers, what asked for it and the engine t
 record_schema_version: 1
 scope: repository
 concerns: [change-control]
-covers_records: [{record_uuid: eff52fe4-81ef-4445-b9d5-4fda99dd7fd8, effect: added}, {record_uuid: f08474f1-bad5-4b1c-a301-064b09226542, effect: altered}, {record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {record_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, effect: altered}, {record_uuid: 19bc8e43-66df-4e1a-b870-5a64572d3074, effect: altered}, {record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, effect: added}]
+covers_records: [{record_uuid: eff52fe4-81ef-4445-b9d5-4fda99dd7fd8, effect: added}, {record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {record_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, effect: altered}, {record_uuid: 19bc8e43-66df-4e1a-b870-5a64572d3074, effect: altered}, {record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
