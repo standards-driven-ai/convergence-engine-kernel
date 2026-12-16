@@ -23,8 +23,9 @@ A squash merge replaces a pull request's commits with one. `git merge --squash` 
 ## Decision
 
 - **`squash_merge_allowed`** in `.engine-lint.yaml`, `false` by default, says whether this repository's pull requests may land as one squash commit. It is set to match the host's merge settings when the steward is initialized, and each repository may change it.
-- **Where it is off,** no Change stores `changed_paths` (`CHANGE_PATHS_POLICY`); its paths are read from the commits that name it. A commit that lands on the default branch carrying several Changes fails (`CHANGE_SQUASH_ALLOWED`, `engine-lint commits --default-branch`), and the hook refuses such a squash locally.
+- **Where it is off,** no Change stores `changed_paths` or `branch_commits` (`CHANGE_PATHS_POLICY`); its paths and commits are read from the commits that name it. A commit that lands on the default branch carrying several Changes fails (`CHANGE_SQUASH_ALLOWED`, `engine-lint commits --default-branch`), and the hook refuses such a squash locally.
 - **Where it is on,** each Change stores `changed_paths` before it merges: every path its commits change, its own record included (`engine-record write-changed-paths --base …`; `CHANGE_PATHS_POLICY`, `CHANGE_PATHS_MATCH_SQUASH` in the pull request's range). A squash commit carries one trailer per Change, or, with none, belongs to the Changes whose records it adds; its changed paths are the union of those Changes' `changed_paths`, a path listed that exists on neither side, added and removed again, excepted (`CHANGE_PATHS_MATCH_SQUASH`).
+- **Where it is on, each Change also stores its commits**, as `branch_commits`, written by the same tool: the maintainer added "Changes should also store commits when squashing is on." The commit that writes the list leaves itself out, since a commit cannot name itself. After a squash merge those commits stay reachable only through the host's pull-request ref, never the default branch, so they are a record of the branch's history, not a path to it from the default branch.
 - The rules are `guideline:changes-and-commits` § Squash Merging and `artifact-types/registry.md` § Change.
 
 ## Rationale

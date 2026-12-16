@@ -21,6 +21,7 @@ from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_line, sign_off_requirement
 from convergence_engine_kernel.versions.change_records import COVERS_FIELD, EFFECTS_VOCABULARY, MEMBER_REQUEST
+from convergence_engine_kernel.versions.citations import is_full_commit
 
 CHANGE_KIND = "change"
 REVIEW_CONFIG_FILE = ".engine-review.yaml"
@@ -142,18 +143,28 @@ def check_change_sign_offs(
     return findings
 
 
+STORED_FIELDS = ("changed_paths", "branch_commits")
+
+
 def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callable[[str], str], squash_merge_allowed: bool) -> list[Finding]:
-    """Where squash merging is off, no Change stores `changed_paths`: git gives them (CHANGE_PATHS_POLICY). Where it is on,
-    the field is required before the Change merges, which `engine-lint commits` checks."""
-    if squash_merge_allowed:
-        return []
-    return [
-        Finding(
-            "CHANGE_PATHS_POLICY", summary.path, "stores changed_paths, but squash merging is off here, so git gives its paths: remove it"
-        )
-        for summary in summaries
-        if summary.kind_name == CHANGE_KIND and "changed_paths" in (fields_of(texts(summary.path)) or {})
-    ]
+    """Where squash merging is off, no Change stores `changed_paths` or `branch_commits`: git gives them (CHANGE_PATHS_POLICY).
+    Where it is on, both are required before the Change merges, which `engine-lint commits` checks; `branch_commits` is a
+    list of full commit hashes wherever it is."""
+    findings: list[Finding] = []
+    for summary in summaries:
+        if summary.kind_name != CHANGE_KIND:
+            continue
+        fields = fields_of(texts(summary.path)) or {}
+        if not squash_merge_allowed:
+            findings.extend(
+                Finding("CHANGE_PATHS_POLICY", summary.path, f"stores {name}, but squash merging is off here, so git gives it: remove it")
+                for name in STORED_FIELDS
+                if name in fields
+            )
+        commits = fields.get("branch_commits")
+        if "branch_commits" in fields and not (isinstance(commits, list) and all(is_full_commit(commit) for commit in commits)):
+            findings.append(Finding("CHANGE_PATHS_POLICY", summary.path, "branch_commits is a list of full, lowercase commit hashes"))
+    return findings
 
 
 def request_link_problems(fields: Mapping[str, Any], origins: frozenset[str], reference_problem: Callable[[Any], str | None]) -> list[str]:

@@ -121,6 +121,7 @@ kinds:
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
       covers_records: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_COVERS}
       changed_paths: {type: paths}
+      branch_commits: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
       requested_in: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_REQUEST_LINK}
       request_uuid: {type: uuid}
       recorded_by_engine_uuid: {type: uuid}

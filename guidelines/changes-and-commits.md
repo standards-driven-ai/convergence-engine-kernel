@@ -51,11 +51,12 @@ A worktree may hold many open Changes; a Change may have many commits; a commit 
 
 A squash merge of several commits keeps neither the commits' trailers nor which paths each Change changed: its message is the host's, by default the pull request's title and a list of its commits (Configuring commit squashing for pull requests, GitHub, https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests, read 2026-12-16), and git reads trailers only from the block that ends a message (git-interpret-trailers Documentation, Git project, https://git-scm.com/docs/git-interpret-trailers, § Description: "The trailer block is by definition at the end of the commit message", read 2026-12-16). Why paths are stored: `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`. Where `squash_merge_allowed: true`:
 
-- Each Change stores `changed_paths` before it merges: every path the commits naming it change, its own record included. `engine-record write-changed-paths --base <branch>` writes them for every open Change named in the range; commit each record on its own, since two Change records in one commit are two Changes.
-- In the pull request, each Change's `changed_paths` equals what its commits change (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
+- Each Change stores `changed_paths` and `branch_commits` before it merges: every path the commits naming it change, its own record included, and those commits, oldest first. `engine-record write-changed-paths --base <branch>` writes both for every open Change named in the range; commit each record on its own, since two Change records in one commit are two Changes. The commit that records the list leaves itself out, as may any later commit that changes only the Change record.
+- After a squash merge, the commits in `branch_commits` stay reachable only through the host's pull-request ref (on GitHub, `pull/<number>/head`: Checking out pull requests locally, GitHub, https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/checking-out-pull-requests-locally, read 2026-12-16), not the default branch: a clone of the default branch alone cannot read them.
+- In the pull request, each Change's `changed_paths` equals what its commits change, and its `branch_commits` are its commits (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
 - On the default branch, a squash commit's changed paths are the union of its Changes' `changed_paths`; a path listed that exists on neither side (added and removed again) is allowed (`CHANGE_PATHS_MATCH_SQUASH`).
 
-Where it is off, no Change stores `changed_paths` (`CHANGE_PATHS_POLICY`): git gives them from the commits that name it.
+Where it is off, no Change stores `changed_paths` or `branch_commits` (`CHANGE_PATHS_POLICY`): git gives them from the commits that name it.
 
 ## Repairing Commits Made Without the Hook
 

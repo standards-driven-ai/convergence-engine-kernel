@@ -27,7 +27,12 @@ from typing import Any
 from yaml import YAMLError
 
 from convergence_engine_kernel.change_trailers import git
-from convergence_engine_kernel.change_trailers.branch_changes import CHANGED_PATHS_FIELD, ChangeRecord, change_records
+from convergence_engine_kernel.change_trailers.branch_changes import (
+    BRANCH_COMMITS_FIELD,
+    CHANGED_PATHS_FIELD,
+    ChangeRecord,
+    change_records,
+)
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
@@ -144,6 +149,32 @@ def _paths_of(record: ChangeRecord) -> frozenset[str] | None:
     return frozenset(path for path in value if isinstance(path, str))
 
 
+def _commits_listed(record: ChangeRecord) -> tuple[str, ...] | None:
+    value = record.fields.get(BRANCH_COMMITS_FIELD)
+    if not isinstance(value, list):
+        return None
+    return tuple(str(commit) for commit in value)
+
+
+def _branch_commits_findings(record: ChangeRecord, own_commits: list[git.CommitFacts]) -> list[Finding]:
+    """`branch_commits` lists the commits naming the Change; one that changes only its record, as the commit writing the
+    list does, may be left out, since a commit cannot name itself."""
+    listed = _commits_listed(record)
+    if listed is None:
+        message = "squash merging is allowed here, so it stores branch_commits (write-changed-paths)"
+        return [Finding("CHANGE_PATHS_POLICY", record.path, message)]
+    actual = {commit.commit for commit in own_commits}
+    extra = [commit for commit in listed if commit not in actual]
+    left_out = [commit.commit for commit in own_commits if commit.commit not in listed and set(commit.paths) != {record.path}]
+    findings = []
+    if extra:
+        message = f"branch_commits lists {', '.join(extra)}, which no commit of it is"
+        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, message))
+    if left_out:
+        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, f"branch_commits leaves out {', '.join(left_out)}"))
+    return findings
+
+
 def _present_in(root: Path, revisions: list[str], paths: frozenset[str]) -> frozenset[str]:
     texts = git.read_objects(root, [f"{revision}:{path}" for revision in revisions for path in paths])
     return frozenset(path for path in paths if any(f"{revision}:{path}" in texts for revision in revisions))
@@ -171,10 +202,13 @@ def _squash_paths_findings(root: Path, commit: git.CommitFacts, owners: tuple[st
     return findings
 
 
-def _paths_policy_findings(state: _RangeState, commit_paths: Mapping[str, set[str]]) -> list[Finding]:
+def _paths_policy_findings(
+    state: _RangeState, commit_paths: Mapping[str, set[str]], own_commits: Mapping[str, list[git.CommitFacts]]
+) -> list[Finding]:
     findings = []
     for change_uuid in state.opened:
         record = state.head_changes[change_uuid]
+        findings += _branch_commits_findings(record, own_commits.get(change_uuid, []))
         stored = _paths_of(record)
         if stored is None:
             findings.append(
@@ -274,6 +308,7 @@ def _check_resolved(
     )
     findings: list[Finding] = []
     commit_paths: dict[str, set[str]] = {}
+    own_commits: dict[str, list[git.CommitFacts]] = {}
     landing_tree: dict[str, str] = {}
     for commit in commits:
         commit_findings, owners = _commit_findings(root, commit, state, policy, commit.commit in landed)
@@ -283,6 +318,8 @@ def _check_resolved(
         for owner in owners:
             if len(owners) == 1:
                 commit_paths.setdefault(owner, set()).update(commit.paths)
+                if not commit.is_merge:
+                    own_commits.setdefault(owner, []).append(commit)
             else:
                 commit_paths.setdefault(owner, set())
         if commit.commit in landed:
@@ -304,7 +341,7 @@ def _check_resolved(
                 )
             )
     if policy.squash_merge_allowed and not commit_range.on_default_branch:
-        findings += _paths_policy_findings(state, commit_paths)
+        findings += _paths_policy_findings(state, commit_paths, own_commits)
     findings += _record_findings(root, commit_range, index_registries, state)
     added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
     for change_uuid in state.opened:

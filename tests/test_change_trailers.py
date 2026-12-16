@@ -364,7 +364,7 @@ class TestTheRangeChecks:
 
     def test_stored_paths_never_stand_in_for_commits_before_a_change_lands(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path, {"squash_merge_allowed": True})
-        repository.write_change(1, "first", extra=RATIFIED + "changed_paths: [src/a.py]\n")
+        repository.write_change(1, "first", extra=RATIFIED + "changed_paths: [src/a.py]\nbranch_commits: []\n")
         repository.commit("record only")
         assert "CHANGE_HAS_COMMITS" in ids(self.check(repository, MergePolicy(squash_merge_allowed=True)))
 
@@ -514,22 +514,52 @@ class TestTheRangeChecks:
         path = repository.write_change(1, "first", extra=RATIFIED)
         repository.write("src/a.py", "a\n")
         repository.commit("work")
-        assert ids(self.check(repository, SQUASH)) == ["CHANGE_PATHS_POLICY"]
+        assert ids(self.check(repository, SQUASH)) == ["CHANGE_PATHS_POLICY", "CHANGE_PATHS_POLICY"]
+        work = repository.head()
         assert write_changed_paths(repository.root, "main", SQUASH) == [path]
+        assert f"branch_commits: [{work}]" in (repository.root / path).read_text()
         repository.commit("paths", "--trailer", f"Change-UUID: {C1}")
-        assert self.check(repository, SQUASH) == []
+        assert self.check(repository, SQUASH) == []  # the commit writing the list leaves itself out
+        paths = repository.head()
         repository.write("src/b.py", "b\n")
         repository.commit("more", "--trailer", f"Change-UUID: {C1}")
+        more = repository.head()
         findings = self.check(repository, SQUASH)
-        assert ids(findings) == ["CHANGE_PATHS_MATCH_SQUASH"] and "src/b.py" in findings[0].message
+        assert ids(findings) == ["CHANGE_PATHS_MATCH_SQUASH", "CHANGE_PATHS_MATCH_SQUASH"]
+        assert any("src/b.py" in finding.message for finding in findings)
+        assert any(f"branch_commits leaves out {more}" in finding.message for finding in findings)
+        write_changed_paths(repository.root, "main", SQUASH)
+        assert f"branch_commits: [{work}, {paths}, {more}]" in (repository.root / path).read_text()
+        repository.commit("paths again", "--trailer", f"Change-UUID: {C1}")
+        assert self.check(repository, SQUASH) == []
+
+    def test_branch_commits_that_name_no_commit_of_the_change_are_reported(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path, {"squash_merge_allowed": True})
+        path = repository.change_path(1, "first")
+        repository.write_change(1, "first", extra=RATIFIED + f"changed_paths: [{path}, src/a.py]\nbranch_commits: [{'f' * 40}]\n")
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        findings = self.check(repository, SQUASH)
+        assert ids(findings) == ["CHANGE_PATHS_MATCH_SQUASH", "CHANGE_PATHS_MATCH_SQUASH"]
+        assert any(f"lists {'f' * 40}" in finding.message for finding in findings)
+
+    def test_where_squash_is_allowed_a_change_without_branch_commits_is_reported(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path, {"squash_merge_allowed": True})
+        path = repository.change_path(1, "first")
+        repository.write_change(1, "first", extra=RATIFIED + f"changed_paths: [{path}, src/a.py]\n")
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        findings = self.check(repository, SQUASH)
+        assert ids(findings) == ["CHANGE_PATHS_POLICY"] and "branch_commits" in findings[0].message
 
 
 class TestChangedPaths:
     def test_the_field_is_added_after_concerns_or_replaced(self) -> None:
         text = "---\nchange_uuid: x\nconcerns: [a]\n---\n\n# T\n"
-        added = with_changed_paths(text, frozenset({"b.py", "a b.py"}))
-        assert 'concerns: [a]\nchanged_paths: ["a b.py", b.py]\n' in added
-        assert with_changed_paths(added, frozenset({"c.py"})).count("changed_paths") == 1
+        added = with_changed_paths(text, frozenset({"b.py", "a b.py"}), ("a" * 40,))
+        assert f'concerns: [a]\nchanged_paths: ["a b.py", b.py]\nbranch_commits: [{"a" * 40}]\n' in added
+        replaced = with_changed_paths(added, frozenset({"c.py"}), ())
+        assert replaced.count("changed_paths") == 1 and replaced.count("branch_commits") == 1 and "branch_commits: []\n" in replaced
 
     def test_it_is_refused_where_squash_merging_is_off(self, tmp_path: Path) -> None:
         with pytest.raises(InvalidArgument, match="squash merging is off"):

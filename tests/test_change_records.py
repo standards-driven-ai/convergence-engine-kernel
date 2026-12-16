@@ -17,6 +17,7 @@ from convergence_engine_kernel.lint.change_checks import (
     change_sign_off_findings,
     check_change_conformance,
     check_change_coverage,
+    check_change_paths_policy,
     check_change_sign_offs,
     conforms_to_problems,
     covers_records_problems,
@@ -426,3 +427,21 @@ class TestConformsTo:
             RecordSummary(path, kind, kind, "a", "x") for path, kind in (("changes/a.md", "change"), ("decisions/a.md", "decision"))
         ]
         assert ids(check_change_conformance(summaries, lambda path: text)) == ["CHANGE_CONFORMS_TO"]
+
+
+class TestStoredCommits:
+    def _findings(self, header: str, squash: bool) -> list[str]:
+        text = f"---\nchange_uuid: u\n{header}---\n"
+        return [finding.message for finding in check_change_paths_policy([summary("changes/a.md")], lambda path: text, squash)]
+
+    def test_where_squash_is_off_neither_stored_field_is_allowed(self) -> None:
+        messages = self._findings(f"changed_paths: [a.py]\nbranch_commits: [{'a' * 40}]\n", squash=False)
+        assert [message.split(",")[0] for message in messages] == ["stores changed_paths", "stores branch_commits"]
+
+    def test_where_squash_is_on_full_hashes_pass(self) -> None:
+        assert self._findings(f"changed_paths: [a.py]\nbranch_commits: [{'a' * 40}, {'b' * 64}]\n", squash=True) == []
+        assert self._findings("branch_commits: []\n", squash=True) == []
+
+    @pytest.mark.parametrize("value", ["abc1234", "[abc1234]", f"[{'A' * 40}]", "{a: b}"])
+    def test_branch_commits_must_be_full_hashes(self, value: str) -> None:
+        assert self._findings(f"branch_commits: {value}\n", squash=True) == ["branch_commits is a list of full, lowercase commit hashes"]

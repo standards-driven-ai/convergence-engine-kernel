@@ -9,6 +9,7 @@ $change_link_lines
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
 # covers_records: [{record_uuid: <…>, effect: altered}]   each record its commits add, alter, correct, supersede or retire, with that effect (added, altered, corrected, superseded, retired); the version index counts `altered` (CHANGE_COVERS, CHANGE_RECORDS_IN_COMMITS)
 # changed_paths: [src/some_file.py, changes/YYYY/MM/DD/<slug>.md]   only where squash merging is allowed (squash_merge_allowed in .engine-lint.yaml): every path its commits change, written by `task record -- write-changed-paths --base …` before it merges; forbidden elsewhere, where git gives the paths (CHANGE_PATHS_POLICY)
+# branch_commits: [<full commit hash>, …]   beside changed_paths, written by the same command: the commits naming it, oldest first, the commit recording the list left out
 # requested_in: member-request   what asked for it: a value of registry:change-origins, or a reference object to a record at least as readable as this one, such as a backlog item ({record_kind: backlog_item, record_uuid: <…>, record_title: "<…>"}) (CHANGE_REQUEST_LINK)
 # request_uuid: <…>   the UUID of the steward's request record, and nothing else; only with requested_in: member-request (CHANGE_REQUEST_LINK)
 # recorded_by_engine_uuid: <…>   the engine that recorded the Change; left out on a person's own Change. A grant's `recorded_by_engine_uuids` matches it
