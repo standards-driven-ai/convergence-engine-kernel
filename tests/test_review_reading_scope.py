@@ -43,6 +43,11 @@ class TestKinds:
             (call("a", "Read", file_path="/w/repo-other/guidelines/changed.md"), "other"),
             (call("a", "WebFetch", url="https://example.invalid"), "other"),
             (call("a", "Bash", command="git log --oneline -3"), "other"),
+            (call("a", "Bash", command=f"cd {ROOT} && cat .claude/agents/guard-x.md"), "battery"),
+            (call("a", "Bash", command=f"cd {ROOT} && sed -n 1,40p ./decisions/a.md"), "reference"),
+            (call("a", "Bash", command=f"cd {ROOT}-other && cat decisions/a.md"), "other"),
+            (call("a", "Bash", command=f"cd {ROOT} && uv run --frozen engine-context-retrieval read decision:x"), "reference"),
+            (call("a", "Bash", command="task context -- governs guidelines/a.md"), "reference"),
         ],
     )
     def test_a_call_is_placed_by_what_it_names(self, tool_use: dict[str, Any], kind: str) -> None:
@@ -52,6 +57,8 @@ class TestKinds:
         tool_use = call("a", "Bash", command=f"cat '{ROOT}/a b' {ROOT}/c.md|head; ls {ROOT}")
         assert named_paths(tool_use, ROOT) == ["a", "c.md"]
         assert named_paths(call("a", "Glob", path=ROOT), ROOT) == ["."]
+        changed_into = call("a", "Bash", command=f"cd '{ROOT}' && cat guidelines/changed.md README.md -n | grep -v ~/x")
+        assert named_paths(changed_into, ROOT) == ["guidelines/changed.md", "README.md"]
 
 
 class TestSplit:
@@ -71,6 +78,19 @@ class TestSplit:
             "other": ReadingTally(0, 0),
         }
         assert reading_split(lines, ROOT, frozenset())["reference"] == ReadingTally(2, 120)  # what is changed decides
+
+    def test_an_output_saved_by_the_harness_counts_as_the_call_that_produced_it(self) -> None:
+        saved = "/harness/tool-results/b1.txt"
+        lines = [
+            asked(call("1", "Bash", command=f"git -C {ROOT} diff origin/main")),
+            result("1", f"<persisted-output>\nOutput too large (43KB). Full output saved to: {saved}\n\nPreview"),
+            asked(call("2", "Read", file_path=saved)),
+            result("2", "d" * 400),
+            asked(call("3", "Read", file_path="/harness/tool-results/unknown.txt")),
+            result("3", "u" * 40),
+        ]
+        split = reading_split(lines, ROOT, CHANGED)
+        assert split["change"].approximate_tokens > 100 and split["other"] == ReadingTally(0, 10)
 
 
 class TestInTheRunLog:
