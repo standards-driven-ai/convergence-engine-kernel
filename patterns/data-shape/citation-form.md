@@ -8,6 +8,7 @@ standing: active
 pattern_type: data-shape
 governed_by:
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
+  - {record_kind: decision, record_uuid: 03e14bfb-2f58-48d1-a694-7cc710f45e84, record_title: "No record cites a pull request, and a record not yet merged is cited by identity alone"}
 related_records:
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
 ---
@@ -20,7 +21,7 @@ The citation a statement carries for its source, wherever `guideline:sourcing-an
 
 ## Shape
 
-A citation takes one of four forms, chosen by what its source is. A date alone ("the Tuesday conversation") is never a citation.
+A citation takes one of four forms, chosen by what its source is. A date alone ("the Tuesday conversation") is never a citation, and neither is a pull request: by its URL, its number or `owner/repository#number`, it names a place where records are proposed, not a record. Cite the records it changes; one not yet merged is cited by identity alone (`guideline:versioning` § Citations, 8). `engine-lint` refuses a pull request cited in a record the change adds or edits (`PULL_REQUEST_CITATION`; why: `decision:2026-12-16-no-record-cites-a-pull-request`).
 
 ### A web source
 

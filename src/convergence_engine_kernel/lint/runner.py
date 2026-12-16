@@ -323,7 +323,7 @@ def _check_records(
                 findings.append(Finding("UNRECOGNIZED_RECORD", relative, "not a record kind the kernel knows in this place"))
             continue
         text = texts[relative] if relative in texts else files.text(relative)
-        result = check_record(relative, located, text, vocabularies, versions, check_title=changed is None or relative in changed)
+        result = check_record(relative, located, text, vocabularies, versions, in_change=changed is None or relative in changed)
         findings.extend(result.findings)
         if result.summary is not None:
             summaries.append(result.summary)

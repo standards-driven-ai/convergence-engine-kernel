@@ -107,6 +107,7 @@ CHECK_IDS = (
     # Versions, citations and shapes
     "READ_AT_COMMIT",
     "READ_AT_UNCHECKED",
+    "PULL_REQUEST_CITATION",
     "TABLE_ORDER",
     "SHAPE_CURRENT",
 )

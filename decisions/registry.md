@@ -107,3 +107,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-15-a-members-observations-are-sources-in-a-workspace-and-restated-in-general-terms-elsewhere` | A member's observations are sources in a workspace, and are restated in general terms elsewhere |
 | `decision:2026-12-15-a-fired-trigger-makes-a-backlog-item-ready` | A trigger that has fired makes a backlog item ready, and is not kept as a trigger |
 | `decision:2026-12-15-a-vendor-fact-is-cited-to-the-vendor-wherever-it-is-used` | A vendor fact is cited to the vendor wherever it is used |
+| `decision:2026-12-16-no-record-cites-a-pull-request` | No record cites a pull request, and a record not yet merged is cited by identity alone |
