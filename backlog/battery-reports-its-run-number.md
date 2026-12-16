@@ -32,4 +32,4 @@ The known gap meanwhile: the session counts the runs itself from `guard-log/`. I
 
 ## Intended Shape
 
-`engine-review scope` prints the run number: the last whole run on the branch (no `reviewed_since`) and each re-run chained to it by `reviewed_since`. From the third run on, it adds the warning line the guideline requires. `new-run-log` records the number. Tests cover a first run, a re-run chain, and a whole run after a rebase, which restarts the count as `guideline:review-battery` § When the Battery Runs now reads; whether it should is KFU-Q5 on the pull request that raised this item.
+`engine-review scope` prints the run number: the last whole run on the branch (no `reviewed_since`) and each re-run chained to it by `reviewed_since`. From the third run on, it adds the warning line the guideline requires. `new-run-log` records the number. Tests cover a first run, a re-run chain, and a whole run after a rebase, which restarts the count as `guideline:review-battery` § When the Battery Runs now reads; whether a whole run should restart the count is an open question for the maintainer, to settle before this item is built.
