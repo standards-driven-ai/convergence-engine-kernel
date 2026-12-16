@@ -29,6 +29,7 @@ from convergence_engine_kernel.group_configuration.settings import group_configu
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.change_checks import (
+    check_change_conformance,
     check_change_coverage,
     check_change_paths_policy,
     check_change_request_links,
@@ -1225,6 +1226,7 @@ def lint_scope(
             lambda entry: reference_object_problem(entry, reference_versions, ()),
         )
     )
+    findings.extend(check_change_conformance(local, change_text))
     findings.extend(check_change_coverage(local, lambda path: texts[path] if path in texts else files.text(path)))
     findings.extend(_check_run_logs(files, vocabularies))
     findings.extend(_check_procedures(files, modules))

@@ -15,8 +15,10 @@ from convergence_engine_kernel.identity import minted_on
 from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.lint.change_checks import (
     change_sign_off_findings,
+    check_change_conformance,
     check_change_coverage,
     check_change_sign_offs,
+    conforms_to_problems,
     covers_records_problems,
     guardrail_passed_problems,
     request_link_problems,
@@ -392,3 +394,35 @@ class TestRequestLinks:
     def test_each_malformed_link_is_named(self, fields: dict[str, Any], phrase: str) -> None:
         problems = self.problems(**fields)
         assert len(problems) == 1 and phrase in problems[0]
+
+
+GUIDELINE_ENTRY = {"record_kind": "guideline", "record_uuid": "92f9f085-c420-4398-acd4-f473bccdba67", "record_title": "G"}
+DECISION_ENTRY = {"record_kind": "decision", "record_uuid": "234bd9d4-7beb-4f52-9fde-dd41eeb15579", "record_title": "D"}
+
+
+class TestConformsTo:
+    def test_standards_and_a_decision_with_its_reason_pass(self) -> None:
+        reasoned = {**DECISION_ENTRY, "no_standard_reason": "the Change creates the standard that will carry it"}
+        assert conforms_to_problems({"conforms_to": [GUIDELINE_ENTRY, reasoned]}) == []
+        assert conforms_to_problems({}) == []
+
+    @pytest.mark.parametrize("reason", [None, "", "  ", "two\nlines", 3])
+    def test_a_decision_without_a_one_line_reason_is_reported(self, reason: Any) -> None:
+        entry = DECISION_ENTRY if reason is None else {**DECISION_ENTRY, "no_standard_reason": reason}
+        problems = conforms_to_problems({"conforms_to": [GUIDELINE_ENTRY, entry]})
+        assert len(problems) == 1 and problems[0].startswith("conforms_to entry 2 names a Decision")
+
+    def test_only_a_decision_carries_a_reason(self) -> None:
+        problems = conforms_to_problems({"conforms_to": [{**GUIDELINE_ENTRY, "no_standard_reason": "none"}]})
+        assert problems == ["conforms_to entry 1: only a Decision carries no_standard_reason"]
+
+    def test_a_reason_outside_conforms_to_is_reported(self) -> None:
+        fields = {"resolves_objections": [{**DECISION_ENTRY, "no_standard_reason": "x"}]}
+        assert conforms_to_problems(fields) == ["resolves_objections: no_standard_reason belongs only to a Decision in conforms_to"]
+
+    def test_only_changes_are_checked(self) -> None:
+        text = "---\nchange_uuid: x\nconforms_to:\n  - {record_kind: decision, record_uuid: y, record_title: D}\n---\n"
+        summaries = [
+            RecordSummary(path, kind, kind, "a", "x") for path, kind in (("changes/a.md", "change"), ("decisions/a.md", "decision"))
+        ]
+        assert ids(check_change_conformance(summaries, lambda path: text)) == ["CHANGE_CONFORMS_TO"]

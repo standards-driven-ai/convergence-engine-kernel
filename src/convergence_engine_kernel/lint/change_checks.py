@@ -177,6 +177,50 @@ def request_link_problems(fields: Mapping[str, Any], origins: frozenset[str], re
     return problems
 
 
+CONFORMS_TO_FIELD = "conforms_to"
+NO_STANDARD_REASON_KEY = "no_standard_reason"
+DECISION_KIND = "decision"
+
+
+def conforms_to_problems(fields: Mapping[str, Any]) -> list[str]:
+    """What is wrong with a Change's `conforms_to`, each as a phrase: a standard comes between a Decision and a Change, so a
+    Decision is listed only with the reason no standard carries its rule, and only a Decision carries that reason."""
+    entries = fields.get(CONFORMS_TO_FIELD)
+    problems = []
+    for position, entry in enumerate(entries if isinstance(entries, list) else [], start=1):
+        if not isinstance(entry, Mapping):
+            continue  # REFERENCE_OBJECT reports it
+        reason = entry.get(NO_STANDARD_REASON_KEY)
+        if entry.get("record_kind") == DECISION_KIND:
+            if not (isinstance(reason, str) and reason.strip() and "\n" not in reason):
+                problems.append(
+                    f"conforms_to entry {position} names a Decision: a standard carries a rule to a Change, so name the standard,"
+                    f" or state in {NO_STANDARD_REASON_KEY} why no standard will carry it"
+                )
+        elif NO_STANDARD_REASON_KEY in entry:
+            problems.append(f"conforms_to entry {position}: only a Decision carries {NO_STANDARD_REASON_KEY}")
+    for name, value in fields.items():
+        if name != CONFORMS_TO_FIELD and _holds_reason(value):
+            problems.append(f"{name}: {NO_STANDARD_REASON_KEY} belongs only to a Decision in {CONFORMS_TO_FIELD}")
+    return problems
+
+
+def _holds_reason(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        return NO_STANDARD_REASON_KEY in value
+    return isinstance(value, list) and any(_holds_reason(item) for item in value)
+
+
+def check_change_conformance(summaries: Iterable[RecordSummary], texts: Callable[[str], str]) -> list[Finding]:
+    """Each Change names the standards it applied, a Decision only where no standard carries its rule (CHANGE_CONFORMS_TO)."""
+    findings: list[Finding] = []
+    for summary in summaries:
+        if summary.kind_name == CHANGE_KIND:
+            fields = fields_of(texts(summary.path)) or {}
+            findings.extend(Finding("CHANGE_CONFORMS_TO", summary.path, problem) for problem in conforms_to_problems(fields))
+    return findings
+
+
 def check_change_request_links(
     summaries: Iterable[RecordSummary], texts: Callable[[str], str], origins: frozenset[str], reference_problem: Callable[[Any], str | None]
 ) -> list[Finding]:

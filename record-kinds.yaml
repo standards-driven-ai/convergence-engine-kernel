@@ -128,7 +128,8 @@ kinds:
       guardrail_passed: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_SIGN_OFF}
       relies_on_assumptions: {type: references, reference_kinds: [assumption]}
       resolves_objections: {type: references, reference_kinds: [objection]}
-      cites_decisions: {type: references, reference_kinds: [decision]}
+      conforms_to: {type: references}
+    reference_keys: [no_standard_reason]
     sections: ["Change", "Rationale", "Governing Standards", "Consequences"]
     signed_by: ratify-change
     governed_by:

@@ -97,6 +97,7 @@ CHECK_IDS = (
     "CHANGE_UNSIGNED",
     "CHANGE_REQUEST_LINK",
     "CHANGE_PATHS_POLICY",
+    "CHANGE_CONFORMS_TO",
     # A range of commits and the Changes they name (`engine-lint commits`; guideline:changes-and-commits § The Checks)
     "CHANGE_COMMIT_TRAILED",
     "CHANGE_TRAILER_RESOLVES",
