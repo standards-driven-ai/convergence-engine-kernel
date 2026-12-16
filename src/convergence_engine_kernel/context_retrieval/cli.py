@@ -14,7 +14,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from convergence_engine_kernel.context_retrieval import call_log, recipes, relations, render, store
+from convergence_engine_kernel.context_retrieval import call_log, recipes, relations, render, since_cited, store
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY, index_directory
 from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index, project_directories_listed
@@ -22,6 +22,8 @@ from convergence_engine_kernel.context_retrieval.stems import query_words
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.lint.changes import changed_paths
 from convergence_engine_kernel.modules.loading import session_text
+from convergence_engine_kernel.versions.history import HistoryUnavailable
+from convergence_engine_kernel.versions.index import refresh as refresh_version_index
 
 LONG_OUTPUT_LINES = 100
 WHOLE_FILE_LIMIT = 12_000
@@ -142,6 +144,21 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     return 0 if ok else EXIT_NOT_FOUND
 
 
+def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
+    reader = _reader(index)
+    fields = tuple(dict.fromkeys(args.field))
+    relations.require_link_fields(reader, fields)
+    found = relations.resolve_subject(reader, args.subject)
+    if not found:
+        print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
+        return EXIT_NOT_FOUND
+    answer = since_cited.since_cited(reader, index.root, found[0], fields, lambda: refresh_version_index(index.root))
+    text = render.render_since_cited(reader, found[0], answer, fields)
+    paths = [found[0].path, *(view.target.path for view in answer.views if view.target)]
+    _deliver(index.root, "since-cited", args.subject, text, paths, False)
+    return 0 if answer.views else EXIT_NOT_FOUND
+
+
 def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index)
     recipe = recipes.find_recipe(recipes.load_recipes(index.root), args.recipe)
@@ -195,6 +212,7 @@ COMMANDS: dict[str, Callable[[OpenIndex, argparse.Namespace], int]] = {
     "topic": run_topic,
     "find": run_find,
     "show": run_show,
+    "since-cited": run_since_cited,
     "read": run_read,
     "recipes": run_recipes,
     "run-sql": run_sql,
@@ -242,6 +260,12 @@ def parser() -> argparse.ArgumentParser:
     read = sub.add_parser("read", help="a file's text, or one section of it")
     read.add_argument("subject", help=subject_help)
     read.add_argument("--section", help="a heading, or part of one")
+    cited = sub.add_parser(
+        "since-cited",
+        help="for each living record it cites: the text at the version cited, the current text, the diff and the Changes between",
+    )
+    cited.add_argument("subject", help=subject_help)
+    cited.add_argument("--field", action="append", default=[], metavar="FIELD", help="only the citations in this field (repeatable)")
     sub.add_parser("recipes", help="the recipes `gather` takes")
     sql = sub.add_parser("run-sql", help="read-only SQL over the index's tables")
     sql.add_argument("query")
@@ -261,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_ERROR
     try:
         return COMMANDS[args.command](index, args)
-    except (recipes.RecipeError, relations.StoppingRuleMissing, sqlite3.Error, ValueError) as error:
+    except (recipes.RecipeError, relations.StoppingRuleMissing, sqlite3.Error, ValueError, HistoryUnavailable) as error:
         print(f"engine-context-retrieval: {error}", file=sys.stderr)
         return EXIT_ERROR
     finally:

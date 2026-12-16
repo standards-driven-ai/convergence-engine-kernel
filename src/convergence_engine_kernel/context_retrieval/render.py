@@ -6,6 +6,7 @@ from pathlib import Path
 from convergence_engine_kernel.context_retrieval import store
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member, tier_counts
 from convergence_engine_kernel.context_retrieval.relations import Reader
+from convergence_engine_kernel.context_retrieval.since_cited import VERSIONED, CitedView, SinceCited
 
 TITLE_WIDTH = 90
 SNIPPET_WIDTH = 240
@@ -144,3 +145,61 @@ def render_read(
     if session_text is not None:
         outline.append("Conditional parts in force follow the last section; read the last one to see them.")
     return head + f"Over {whole_limit:,} characters: the outline. Ask for a section with --section.\n" + "\n".join(outline) + "\n", True
+
+
+TEXT_FENCE = "````"
+
+
+def _fenced(label: str, text: str, language: str = "") -> list[str]:
+    return [label, TEXT_FENCE + language, text.rstrip("\n"), TEXT_FENCE]
+
+
+def _view_lines(view: CitedView) -> list[str]:
+    citation = view.citation
+    target = view.target
+    named = (
+        f"{target.record_id or target.path} | {target.title} | {target.path}"
+        if target
+        else f"{citation.record_title} ({citation.record_uuid})"
+    )
+    lines = ["", f"## {citation.field}: {named}"]
+    if view.status != VERSIONED:
+        lines.append(f"{view.status}: {view.detail}.")
+        if view.current_text is not None:
+            lines += _fenced("Current text (no cited text to compare it with):", view.current_text)
+        return lines
+    marks = [change.mark for change in view.changes]
+    counted = ", ".join(f"{marks.count(mark)} {mark}" for mark in dict.fromkeys(marks))
+    lines.append(f"Cited at {view.cited_commit}. Changes since: {len(view.changes)}" + (f" ({counted})" if counted else "") + ".")
+    lines += [
+        f"- {change.change_uuid} | {change.title or '(title not readable)'} | {change.mark} | reached the default branch at "
+        f"{change.commit} on {change.committed_on.isoformat()}"
+        for change in view.changes
+    ]
+    lines += (
+        _fenced("Diff, cited to current:", view.diff, "diff") if view.diff else ["Diff, cited to current: none, the text is unchanged."]
+    )
+    lines += _fenced(f"Text at {view.cited_commit}:", view.cited_text or "")
+    lines += _fenced("Current text:", view.current_text or "")
+    return lines
+
+
+def render_since_cited(reader: Reader, document: store.Document, found: SinceCited, fields: tuple[str, ...]) -> str:
+    """Each citation of the record, with the versioned view of each living record it cites."""
+    where = f" in {', '.join(fields)}" if fields else ""
+    lines = [f"# Since cited: what {document.record_id or document.path} cites{where}, and what changed since"]
+    for view in found.views:
+        lines += _view_lines(view)
+    if not found.views:
+        lines += ["", f"- none: its front matter holds no reference object{where}"]
+    versioned = sum(view.status == VERSIONED for view in found.views)
+    lines += ["", f"Coverage ({len(found.views)} citation(s), {versioned} with a versioned view):"]
+    lines.append(
+        f"- Every reference object in its front matter{where}; a link written as an ID or in prose names no version (`show` lists it)."
+    )
+    if found.branch:
+        lines.append(
+            f"- Changes are those that reached {found.branch} up to {found.tip}. The current text is this checkout's file,"
+            " so an edit not yet merged shows in the diff with no Change listed."
+        )
+    return "\n".join(lines) + "\n"

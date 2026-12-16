@@ -42,6 +42,36 @@ class CitationState:
 
 
 @dataclass(frozen=True)
+class CitedCommit:
+    """The merged commit a citation's version names, and where it sits on the line."""
+
+    commit: str
+    seq: int
+
+
+@dataclass(frozen=True)
+class NoVersionCited:
+    """The citation, and the result holding it, name no version."""
+
+
+@dataclass(frozen=True)
+class VersionPending:
+    """The citation names a version made by a Change that has not reached the default branch."""
+
+    detail: str
+
+
+@dataclass(frozen=True)
+class VersionNotResolvable:
+    """The citation names a version that names no merged state: a branch commit, or one this clone does not hold."""
+
+    detail: str
+
+
+ReadPoint = CitedCommit | NoVersionCited | VersionPending | VersionNotResolvable
+
+
+@dataclass(frozen=True)
 class AgreementProblem:
     change_uuid: str | None
     message: str
@@ -89,18 +119,43 @@ def read_at_commit(index: VersionIndex, root: Path, head: str = "HEAD") -> str:
     return found[0]
 
 
-def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | CitationState:
+def cited_commit(index: VersionIndex, root: Path, citation: Citation) -> ReadPoint:
+    """The merged commit a citation's version names: the one place a citation's version form is read.
+
+    Today the form is a read point (`guideline:versioning` § Citations): the citation's `read_after_change_uuid`, else
+    its own or the result's `read_at_commit`. Every question about a cited version asks here, so a new form changes
+    this function alone.
+    """
     if citation.read_after_change_uuid:
         seq = store.change_seq(index.conn, citation.read_after_change_uuid)
         if seq is None:
-            return CitationState(citation, "pending", f"Change {citation.read_after_change_uuid} has not reached {index.branch_ref}")
-        return seq
-    if not citation.read_at_commit:
-        return CitationState(citation, "invalid", "names no read point: give the result or the citation a read_at_commit")
-    try:
-        return line_position(index, root, citation.read_at_commit)
-    except NotOnLine as error:
-        return CitationState(citation, "invalid", str(error))
+            return VersionPending(f"Change {citation.read_after_change_uuid} has not reached {index.branch_ref}")
+    elif not citation.read_at_commit:
+        return NoVersionCited()
+    else:
+        try:
+            seq = line_position(index, root, citation.read_at_commit)
+        except NotOnLine as error:
+            return VersionNotResolvable(str(error))
+    found = store.line_commit_at(index.conn, seq)
+    return CitedCommit(found[0], seq) if found else VersionNotResolvable(f"position {seq} is not on {index.branch_ref}'s line")
+
+
+def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | CitationState:
+    match cited_commit(index, root, citation):
+        case CitedCommit(seq=seq):
+            return seq
+        case VersionPending(detail=detail):
+            return CitationState(citation, "pending", detail)
+        case NoVersionCited():
+            return CitationState(citation, "invalid", "names no read point: give the result or the citation a read_at_commit")
+        case VersionNotResolvable(detail=detail):
+            return CitationState(citation, "invalid", detail)
+
+
+def changes_since(index: VersionIndex, record_uuid: str, after_seq: int) -> list[store.ChangeSinceRow]:
+    """The Changes covering a record that reached the line after a cited version, oldest first."""
+    return store.record_changes_after(index.conn, record_uuid, after_seq)
 
 
 def citation_state(index: VersionIndex, root: Path, citation: Citation) -> CitationState:
