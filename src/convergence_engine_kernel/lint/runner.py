@@ -20,7 +20,7 @@ from convergence_engine_kernel.group_configuration.options import SUBDIRECTORY_H
 from convergence_engine_kernel.group_configuration.reading import kernel_options
 from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
-from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
+from convergence_engine_kernel.kernel_data import kernel_data_root, read_template, read_vocabulary
 from convergence_engine_kernel.lint.change_checks import check_change_coverage, check_change_sign_offs
 from convergence_engine_kernel.lint.changes import (
     DeletedFile,
@@ -98,6 +98,12 @@ from convergence_engine_kernel.lint.text_checks import (
 )
 from convergence_engine_kernel.markdown import all_headings, table_values
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, migrated_paths, pending_steps
+from convergence_engine_kernel.migrations.template_guidance import (
+    TEMPLATE_GUIDANCE,
+    copied_template_paths,
+    guidance_is_current,
+    kernel_template_names,
+)
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
 from convergence_engine_kernel.modules.facets import (
     CONDITIONAL_PARTS_DIRECTORY,
@@ -1090,6 +1096,10 @@ def _check_shapes_current(files: RepositoryFiles) -> list[Finding]:
         needed = pending_steps(name, files.text(name))
         if needed:
             message = f"is in an older shape ({', '.join(needed)}): run `{MIGRATE_COMMAND}`"
+            findings.append(Finding("SHAPE_CURRENT", name, message))
+    for name in copied_template_paths(sorted(files.paths), kernel_template_names()):
+        if not guidance_is_current(files.text(name), read_template(PurePosixPath(name).name)):
+            message = f"carries older template guidance than the pinned kernel's ({TEMPLATE_GUIDANCE}): run `{MIGRATE_COMMAND}`"
             findings.append(Finding("SHAPE_CURRENT", name, message))
     return findings
 

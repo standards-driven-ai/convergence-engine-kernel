@@ -2,18 +2,26 @@
 
 Run when the kernel pin moves, as one Change marked as a correction. First it moves records whose kind's home changed,
 rewriting every reference to them (migrations/moves.py); then it brings each file to its kind's current shape
-(migrations/steps.py). `--check` changes nothing and exits 1 when a file is still in an older shape or home. Running it
+(migrations/steps.py); last it brings each copied record template's guidance to the pinned kernel's
+(migrations/template_guidance.py). `--check` changes nothing and exits 1 when a file is still in an older shape or home. Running it
 twice changes nothing.
 """
 
 import argparse
 import os
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.atomic_files import replace_atomically
+from convergence_engine_kernel.kernel_data import read_template
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
+from convergence_engine_kernel.migrations.template_guidance import (
+    TEMPLATE_GUIDANCE,
+    copied_template_paths,
+    kernel_template_names,
+    with_kernel_guidance,
+)
 
 # Never the repository's own: git's data, environments, caches, Claude Code's files, and standard modules fetched into the cache.
 SKIPPED_DIRECTORIES = frozenset({".git", ".venv", ".uv-cache", ".claude", "__pycache__", ".engine-modules"})
@@ -59,6 +67,23 @@ def _move_records(root: Path, paths: list[str], check: bool) -> int:
     return len(moves)
 
 
+def _refresh_template_guidance(root: Path, paths: list[str], check: bool) -> int:
+    """Bring each copied record template's guidance to the pinned kernel's; the number of copies that needed it."""
+    stale = 0
+    for name in copied_template_paths(paths, kernel_template_names()):
+        text = (root / name).read_text(encoding="utf-8")
+        refreshed = with_kernel_guidance(text, read_template(PurePosixPath(name).name))
+        if refreshed == text:
+            continue
+        stale += 1
+        if check:
+            print(f"engine-migrate: {name} needs {TEMPLATE_GUIDANCE}")
+        else:
+            replace_atomically(root / name, refreshed)
+            print(f"engine-migrate: {name}: applied {TEMPLATE_GUIDANCE}")
+    return stale
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="engine-migrate", description="Bring machine-read files to the pinned kernel's shapes.")
     parser.add_argument("root", nargs="?", default=".", help="the repository root (default: the current directory)")
@@ -77,6 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             replace_atomically(root / name, migrated(name, text))
             print(f"engine-migrate: {name}: applied {', '.join(needed)}")
+    outstanding += _refresh_template_guidance(root, _all_files(root), arguments.check)
     if arguments.check:
         return 1 if outstanding else 0
     print(f"engine-migrate: {outstanding} file(s) migrated")
