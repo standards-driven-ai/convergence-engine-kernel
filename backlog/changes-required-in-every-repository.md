@@ -2,7 +2,7 @@
 backlog_item_uuid: 708df53b-36c5-486a-bbaf-9c69d9425f5a
 backlog_item_slug: changes-required-in-every-repository
 title: "Changes required in every repository"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-15
 discovered_by: "Building Change trailers, 2026-12-15"
 trigger: "This kernel's Change support is merged and each repository's kernel pin includes it"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, record_title: "Each commit names its one Change by trailer, chosen by a fixed rule"}
 ---
 

@@ -2,7 +2,7 @@
 backlog_item_uuid: 1bb37259-c1cf-4103-aa27-93796b09cea0
 backlog_item_slug: change-and-commit-deferrals
 title: "The deferred parts of Changes and commits"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-15
 discovered_by: "Building Change trailers, 2026-12-15"
 trigger: "Each deferral's own trigger, listed below"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, record_title: "Each commit names its one Change by trailer, chosen by a fixed rule"}
 ---
 

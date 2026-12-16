@@ -2,7 +2,7 @@
 guideline_uuid: 92f9f085-c420-4398-acd4-f473bccdba67
 guideline_slug: changes-and-commits
 title: "Changes and Commits"
-record_schema_version: 2
+record_schema_version: 3
 standing: draft
 governed_by:
   - {record_kind: decision, record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, record_title: "One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them"}
