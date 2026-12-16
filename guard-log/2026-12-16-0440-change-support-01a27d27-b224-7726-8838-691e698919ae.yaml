@@ -1,0 +1,50 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a27d27-b224-7726-8838-691e698919ae
+ran_at: 2026-12-16T04:40:00Z
+branch: change-support
+mode: agentic
+reviewed_head: 7fdc1d1a86782d656d20cdb5e786b12c873992ce
+lint:
+  findings:
+    CHANGE_UNSIGNED: 5
+    DECISION_PRINCIPLES: 1
+    RELATION_IN_PROSE: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standard-form, class: violation, note: "the choice of a plain citation stated in the pattern; moved to the guideline"}
+  - {by: ratification-backing, class: violation, note: "a backlog item claimed rulings no Decision held"}
+  - {by: external-claims, class: violation, note: "git and GitHub merge claims without citations"}
+  - {by: external-claims, class: violation, note: "web citations not in the citation form"}
+  - {by: external-claims, class: violation, note: "a squash claim about trailers without its owning source"}
+  - {by: reference-semantics, class: violation, note: "session ruling labels in records"}
+  - {by: reference-semantics, class: violation, note: "GitHub's one-commit squash default left out"}
+  - {by: reference-semantics, class: violation, note: "a kept field's meaning contradicting its owner"}
+  - {by: intake-completeness, class: violation, note: "Requested asks without their states, and deferrals without backlog items"}
+  - {by: intake-completeness, class: violation, note: "a steward-initialization deferral not listed or kept"}
+  - {by: reference-integrity, class: violation, note: "the change effects and kept field names hard-coded in Python"}
+  - {by: reference-integrity, class: violation, note: "effect meanings in two homes"}
+  - {by: reference-integrity, class: violation, note: "a registry row pointing to a section that did not hold its rule"}
+  - {by: standards-conformance, class: violation, note: "select-change without tests"}
+  - {by: standards-conformance, class: violation, note: "new vocabularies whose sentence cited no Decision"}
+  - {by: decision-retrospective, class: violation, note: "a CHANGE_REVIEWED wording that differed from the code"}
+  - {by: decision-retrospective, class: violation, note: "an unraised widening of the naming form to past participles"}
+  - {by: ruling-conformance, class: violation, note: "a Decision replacing a field four sealed Decisions ruled, without revises"}
+  - {by: ruling-conformance, class: violation, note: "rules stated only in a Decision, not in a guideline"}
+  - {by: explain-back, class: advisory, note: "a Change's schema-version sentence both readers read against the kind's raise"}
