@@ -41,7 +41,7 @@ The kernel's routing guidance, at the pinned commit: ${kernel_web_url}/blob/${ke
 
 - **Personal data never goes in an engine, the kernel or the standards repository.**
 - **A change another repository owns** is made in that repository, in its own worktree, on its own branch and pull request. Never copy it here. Each pull request links the other.
-- **Push** each branch to its own repository's `origin` once its checks pass, and open a pull request (a draft while work continues). Never merge: the maintainer merges.
+- **Push** each branch to its own repository's `origin` once its checks pass, and open a pull request (a draft while work continues). Never merge: the maintainer merges. When directed to merge, delete the branch in the same command (`gh pr merge N --merge --delete-branch`; the kernel's `guideline:session-conduct` § Merging).
 - **A kernel change this engine needs** reaches it by moving the kernel pin. Before the kernel pull request merges, the pin may point at its unmerged commit only while this engine's pull request stays a draft, the two pull requests link each other, and the kernel pull request is merged with a merge commit; after that merge, move the pin to the merged commit if needed, and only then take this pull request out of draft.
 
 ## Navigation

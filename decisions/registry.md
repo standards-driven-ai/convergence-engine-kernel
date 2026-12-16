@@ -101,3 +101,5 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-15-the-review-battery-is-never-cut-short-and-waits-at-its-third-run` | The review battery is never skipped or cut short to save budget, runs at most three times, and waits only when its third run still finds a violation |
 | `decision:2026-12-15-a-grants-qualified-capability-is-checked-where-written-when-its-module-is-selected` | A grant's qualified capability is checked where it is written when its module is selected there, and warned of otherwise |
 | `decision:2026-12-15-copied-record-templates-take-the-pinned-kernels-guidance` | Copied record templates take the pinned kernel's guidance on every migration, outside the frozen steps |
+| `decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command` | An agent that merges a pull request deletes its branch in the same command, in every engine |
+| `decision:2026-12-15-every-new-name-gets-a-naming-pass-before-it-is-committed` | Every new name gets a naming pass before it is committed |
