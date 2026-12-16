@@ -54,7 +54,7 @@ class TestFieldName:
         [
             ("cites_decisions", "references", ("decision",)),
             ("serves_screens", "references", ("screen",)),
-            ("realized_use_cases", "references", ("use_case",)),
+            ("realizes_use_cases", "references", ("use_case",)),
             ("reads_item_schemas", "references", ("item_schema",)),
             ("answers_question", "reference", ("question",)),
             ("cites_registries", "references", ("registry",)),
