@@ -202,10 +202,10 @@ class TestMigrations:
         extension = "yaml" if (folder / "before.yaml").is_file() else "txt"  # a step reading every record keeps .txt fixtures
         before, after = (folder / f"before.{extension}").read_text(), (folder / f"after.{extension}").read_text()
         name = step.file_names[0] if step.file_names else f"record{step.file_suffixes[0]}"
-        assert migrated(name, before) == after
-        assert migrated(name, after) == after
-        assert pending_steps(name, before) == [step.step_slug]
-        assert pending_steps(name, after) == []
+        assert step.migrate(before) == after and not step.in_old_shape(after)
+        assert step.step_slug in pending_steps(name, before) and step.step_slug not in pending_steps(name, after)
+        once = migrated(name, before)  # a later step may carry the file further, and the chain settles in one run
+        assert migrated(name, once) == once and pending_steps(name, once) == []
 
     def test_a_file_no_step_reads_is_left_alone(self) -> None:
         assert migrated("other.yaml", "declaration_version: 1\n") == "declaration_version: 1\n"

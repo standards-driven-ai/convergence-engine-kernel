@@ -162,7 +162,7 @@ class TestInARepository:
 
         def write(number: int, day: int, extra: str = "") -> None:
             slug = f"2026-11-{day}-r{number}"
-            identity = f"decision_uuid: {fixed_uuid(number, 4)}\ndecision_slug: {slug}\ntitle: R{number}\nrecord_schema_version: 1\n"
+            identity = f"decision_uuid: {fixed_uuid(number, 4)}\ndecision_slug: {slug}\ntitle: R{number}\nrecord_schema_version: 2\n"
             front = f"{identity}{header}decided_on: 2026-11-{day}\n{mark}\n{extra}"
             (engine_repository / "decisions/2026/11").mkdir(parents=True, exist_ok=True)
             (engine_repository / "decisions/2026/11" / f"{slug}.md").write_text(f"---\n{front}---\n\n# R{number}\n{sections}")

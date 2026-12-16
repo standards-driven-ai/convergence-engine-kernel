@@ -794,7 +794,7 @@ class TestModulesHeldInARepository:
         decision = held / "standard-modules/general/layered-functions/decisions/2026/12/2026-12-02-why-layers.md"
         decision.parent.mkdir(parents=True)
         text = (
-            f'---\ndecision_uuid: {record_minter()}\ndecision_slug: 2026-12-02-why-layers\ntitle: "Why layers"\nrecord_schema_version: 1\n'
+            f'---\ndecision_uuid: {record_minter()}\ndecision_slug: 2026-12-02-why-layers\ntitle: "Why layers"\nrecord_schema_version: 2\n'
             "scope: {scope}\ndecided_on: 2026-12-02\nconcerns: [decision-records]\n---\n\n# Why layers\n\n"
             "## Challenge Statement\n\nA.\n\n## Decision\n\nB.\n\n## Rationale\n\nC.\n\n**When to revisit:** never.\n\n"
             "## Options Considered\n\n### One\n\n### Two\n\n## Consequences\n\nE.\n\n## Authors and Contributors\n\n- **Authors:** `x`\n"
@@ -853,7 +853,7 @@ class TestAProviderTheRepositoryHolds:
 
 class TestReviewSeesModuleGuardrails:
     GUARDRAIL = (
-        '---\nguardrail_uuid: {uuid}\nguardrail_slug: layered-calls\ntitle: "Layered Calls"\nrecord_schema_version: 1\nreview_pass: {review_pass}\n---\n\n'  # noqa: E501
+        '---\nguardrail_uuid: {uuid}\nguardrail_slug: layered-calls\ntitle: "Layered Calls"\nrecord_schema_version: 2\nreview_pass: {review_pass}\n---\n\n'  # noqa: E501
         "# Layered Calls\n\nBody.\n"
     )
 

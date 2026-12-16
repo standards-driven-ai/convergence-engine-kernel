@@ -543,14 +543,14 @@ WORKSPACE_IDENTITY = f'workspace_uuid: {WORKSPACE}\nworkspace_slug: the-group\nw
 
 
 def member_text(member_uuid: str, slug: str, extra: str = "") -> str:
-    header = f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\nrecord_schema_version: 1\nmember_status: active\n{extra}'
+    header = f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\nrecord_schema_version: 2\nmember_status: active\n{extra}'
     return f"---\n{header}---\n\n# A member\n\n## Member\n\nA role.\n"
 
 
 def grant_text(grant_uuid: str, slug: str, holder: str, basis: str, statements: str, ratified: str | None, extra: str = "") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\nrecord_schema_version: 1\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
+        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\nrecord_schema_version: 2\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
         f"starts_on: {slug[:10]}\nstatements:\n{statements}{extra}{signed}---\n\n# A grant\n\n## Grant\n\nWhat.\n\n## Basis\n\nWhy.\n"
     )
 
@@ -604,7 +604,7 @@ def ids(findings: list[Finding]) -> list[str]:
 def decision_record(slug: str, ratified: str | None = None, concerns: str = "[vocabulary]") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\nrecord_schema_version: 1\nscope: repository\n'
+        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\nrecord_schema_version: 2\nscope: repository\n'
         f"decided_on: {slug[:10]}\nconcerns: {concerns}\n{signed}---\n\n# A ruling\n\n## Challenge Statement\n\n## Decision\n\n"
         "## Rationale\n\n**When to revisit:** never.\n\n## Options Considered\n\n### One\n\n### Two\n\n"
         "## Consequences\n\n## Authors and Contributors\n\n"
