@@ -106,10 +106,7 @@ class TestCheckRecord:
         assert "MONTH_FOLDER" in at(f"decisions/2025/11/{DECISION_SLUG}.md")
 
     def test_a_decision_with_every_optional_field_has_no_findings(self) -> None:
-        optional = (
-            MARK + f"cites_backlog_items: [{{record_kind: backlog_item, record_uuid: {fixed_uuid(3, 4)}, record_title: A gap}}]\n"
-            "related_paths: [docs/a.md]\n"
-        )
+        optional = MARK + f"cites_backlog_items: [{{record_kind: backlog_item, record_uuid: {fixed_uuid(3, 4)}, record_title: A gap}}]\n"
         assert check_decision(decision_text(HEADER + optional)) == []
 
     @pytest.mark.parametrize(
@@ -136,8 +133,7 @@ class TestCheckRecord:
             (HEADER.replace("[vocabulary]", "[naming]"), ["FIELD_VALUE"]),
             (HEADER.replace("[vocabulary]", "[]"), ["FIELD_VALUE"]),
             (HEADER.replace("[vocabulary]", "[vocabulary, vocabulary]"), ["FIELD_VALUE"]),
-            (HEADER + "related_paths: [/etc/passwd]\n", ["FIELD_VALUE"]),
-            (HEADER + "related_paths: [../outside.md]\n", ["FIELD_VALUE"]),
+            (HEADER + "related_paths: [docs/a.md]\n", ["FIELDS_ALLOWED"]),
         ],
     )
     def test_each_breach_is_found(self, front_matter: str, expected: list[str]) -> None:
@@ -169,7 +165,7 @@ class TestCheckRecord:
         "guidance",
         [
             "# ratified: {member_uuid: <…>, capability: ratify-decision}\n",
-            "# Template guidance, never copied into a record\n# related_paths: [docs/some-file.md]\n",
+            "# Template guidance, never copied into a record\n# cites_decisions: [<…>]\n",
             '#   - {record_kind: decision, record_uuid: <…>, record_title: "<…>"}\n',
         ],
     )
@@ -290,6 +286,10 @@ class TestCheckRecord:
     def test_a_valid_guardrail_has_no_findings(self) -> None:
         assert self.guardrail() == []
         assert self.guardrail("review_pass: blind-reading\nunsigned_changes_only: true\n") == []
+
+    @pytest.mark.parametrize("path", ["/etc/passwd", "../outside.md"])
+    def test_a_path_field_holds_only_repository_paths(self, path: str) -> None:
+        assert self.guardrail(f"review_pass: checklist\nmechanism: [{path}]\n") == ["FIELD_VALUE"]
 
     def test_a_guardrail_review_pass_must_be_registered(self) -> None:
         assert self.guardrail("review_pass: glance\n") == ["FIELD_VALUE"]

@@ -9,7 +9,6 @@ pattern_type: $pattern_type
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
 # governed_by: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   only Decisions (STANDARD_GOVERNED_BY_KIND): those that govern it alone and explain why this shape, none its kind already names (guideline:finding-context § Rules, 5); at least one here or in the text (STANDARD_BACKED)
 # cites_guidelines: [{record_kind: guideline, record_uuid: <…>, record_title: "<…>"}]   guidelines cited without changing them; a Decision goes in governed_by
-# related_paths: [<path>]   the code that reads or writes the shape, when a tool does
 # principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles the shape realizes
 ---
 

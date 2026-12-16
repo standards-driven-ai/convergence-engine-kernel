@@ -12,7 +12,6 @@ trigger: "Lint of one repository takes more than 10 seconds in the pre-commit ho
 concerns: [efficiency, guardrails]
 cites_decisions:
   - {record_kind: decision, record_uuid: 23e42655-b1ef-4393-b86f-00c5767d0016, record_title: "Living records store a status named for its vocabulary; a sealed record's standing is computed"}
-related_paths: [benchmarks/lint_at_scale.py]
 ---
 
 # An incremental lint index keyed on git blob IDs

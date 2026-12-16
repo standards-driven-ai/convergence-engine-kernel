@@ -12,7 +12,6 @@ trigger: "The first contribution from someone other than the maintainer, or the 
 concerns: [change-control, documentation]
 cites_decisions:
   - {record_kind: decision, record_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1, record_title: "A dependent pull request may pin an unmerged kernel commit"}
-related_paths: [guidelines/repository-routing.md]
 ---
 
 # Contribution guidelines, and review automated so the maintainer is not needed on every request

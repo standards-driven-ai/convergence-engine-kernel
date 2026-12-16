@@ -9,7 +9,6 @@ concerns: [sourcing]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_guardrails:
   - {record_kind: guardrail, record_uuid: bdf356c7-87ce-4866-a136-874bd7d0c22b, record_title: "Reference Semantics"}
-related_paths: [artifact-types/registry.md, src/convergence_engine_kernel/lint/text_checks.py]
 ---
 
 # A citation carries a date only when its source is outside the repository and may change

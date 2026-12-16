@@ -207,8 +207,24 @@ class TestTypedRelationships:
         assert self.STEP.migrate(before) == self.header(
             "backlog_item_uuid",
             2,
-            f"cites_backlog_items:\n{self.ITEM}cites_decisions:\n{self.RULING}cites_registries:\n{self.REGISTRY}related_paths: [a]\n",
+            f"cites_backlog_items:\n{self.ITEM}cites_decisions:\n{self.RULING}cites_registries:\n{self.REGISTRY}",
         )
+
+    @pytest.mark.parametrize(
+        "paths",
+        ["related_paths: [src/a.py]\n", "related_paths:\n  - src/a.py\n  - src/b.py\n", "related_paths: []\n"],
+        ids=["flow", "block", "empty"],
+    )
+    def test_related_paths_is_dropped_and_its_guidance_with_it(self, paths: str) -> None:
+        before = self.header("backlog_item_uuid", 1, f"related_records:\n{self.ITEM}{paths}# related_paths: [<path>]   guidance\n")
+        assert self.STEP.migrate(before) == self.header("backlog_item_uuid", 2, f"cites_backlog_items:\n{self.ITEM}")
+
+    def test_a_record_already_raised_that_holds_only_related_paths_loses_it_and_keeps_its_version(self) -> None:
+        before = self.header("backlog_item_uuid", 2, f"cites_backlog_items:\n{self.ITEM}related_paths: [src/a.py]\n")
+        assert self.STEP.in_old_shape(before)
+        after = self.STEP.migrate(before)
+        assert after == self.header("backlog_item_uuid", 2, f"cites_backlog_items:\n{self.ITEM}")
+        assert not self.STEP.in_old_shape(after)
 
     @pytest.mark.parametrize(
         ("record_kind", "field"),
@@ -323,6 +339,20 @@ class TestKindsWithTypedRelationships:
         assert self.STEP.migrate(text) == (
             "kinds:\n- name: brief\n  record_schema_version: 2\n  fields:\n    supersedes:\n      type: references\n  sections: []\n"
         )
+
+    def test_related_paths_goes_with_related_records_and_the_kind_is_raised_once(self) -> None:
+        text = (
+            "kinds:\n  - name: brief\n    record_schema_version: 1\n    fields:\n"
+            "      related_records: {type: references}\n      related_paths: {type: paths}\n      mechanism: {type: paths}\n"
+        )
+        after = self.STEP.migrate(text)
+        assert after == "kinds:\n  - name: brief\n    record_schema_version: 2\n    fields:\n      mechanism: {type: paths}\n"
+        assert not self.STEP.in_old_shape(after)
+
+    def test_a_kind_declaring_only_related_paths_drops_it(self) -> None:
+        text = "kinds:\n  - name: note\n    record_schema_version: 1\n    fields:\n      related_paths: {type: paths}\n"
+        assert self.STEP.in_old_shape(text)
+        assert self.STEP.migrate(text) == "kinds:\n  - name: note\n    record_schema_version: 1\n    fields:\n"
 
     def test_a_declaration_without_the_field_is_left_alone(self) -> None:
         text = "kinds:\n  - name: note\n    record_schema_version: 1\n    fields:\n      note_uuid: {type: uuid}\n"

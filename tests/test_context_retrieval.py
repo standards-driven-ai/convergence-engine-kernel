@@ -48,7 +48,7 @@ RULE_KIND = """kinds:
       standing: {type: vocabulary, vocabulary: standings, required: true}
       governed_by: {type: references}
       enforced_by: {type: references}
-      related_paths: {type: paths}
+      source_paths: {type: paths}
     sections: ["Rule"]
     signed_by: null
     governed_by:
@@ -91,7 +91,7 @@ FILES = {
         + reference("decision", B_UUID, "Beta", "Decision")
         + "enforced_by:\n"
         + reference("guardrail", G_UUID, "Checks Alpha")
-        + "related_paths: [src/tool.py]\n---\n\n# Keep every answer short\n\n## Rule\n\nAs `decision:2026-01-01-alpha` § Rationale says. "
+        + "source_paths: [src/tool.py]\n---\n\n# Keep every answer short\n\n## Rule\n\nAs `decision:2026-01-01-alpha` § Rationale says. "
         "See `docs/missing.md` and `decision:2026-09-09-nowhere`.\n"
     ),
     "docs/contract.md": "# Contract\n\n## Rules\n\nRules are short.\n\n## Other\n\nNothing.\n",
@@ -333,7 +333,7 @@ def test_trace_follows_only_the_named_fields_to_their_end(repository: Path) -> N
 
 def test_trace_follows_a_paths_field(repository: Path) -> None:
     reader, conn = reader_for(repository)
-    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("related_paths",))
+    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("source_paths",))
     assert answer.paths == ["src/tool.py"]
     conn.close()
 
@@ -341,7 +341,7 @@ def test_trace_follows_a_paths_field(repository: Path) -> None:
 def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path) -> None:
     reader, conn = reader_for(repository)
     links = reader.catalog.followable_fields
-    assert {"governed_by", "enforced_by", "related_paths", "extends_procedure_slug", "procedure_slug"} <= links
+    assert {"governed_by", "enforced_by", "source_paths", "extends_procedure_slug", "procedure_slug"} <= links
     # a record's own slug, a slug field that names no kind (a tension's posture) and plain fields are not links
     assert not {"title", "rule_slug", "decision_slug", "posture_slug", "standing"} & links
     conn.close()
@@ -740,7 +740,7 @@ def test_extraction_reads_link_fields_by_declared_type() -> None:
     by_relation = {(link.relation, link.cited_uuid or link.cited_id or link.cited_path, link.target_section) for link in extracted.links}
     assert ("governed_by", B_UUID, "Decision") in by_relation
     assert ("enforced_by", G_UUID, None) in by_relation
-    assert ("related_paths", "src/tool.py", None) in by_relation
+    assert ("source_paths", "src/tool.py", None) in by_relation
     assert ("cites", "decision:2026-01-01-alpha", "Rationale says") in by_relation  # resolved against headings when read
     assert ("mentions path", "docs/missing.md", None) in by_relation
     assert extracted.document.record_id == "rule:keep-it-short" and extracted.document.status == "active"
@@ -1015,7 +1015,7 @@ def test_a_projects_declaration_lint_refuses_is_not_read(repository: Path) -> No
     from convergence_engine_kernel.modules.operations import lock_modules
 
     posture = f"---\nposture_uuid: {C_UUID}\nposture_slug: careful\ntitle: Careful\nrecord_schema_version: 1\nstanding: active\n---\n\n# Careful\n\n## Rule\n\nGo slow.\n"  # noqa: E501
-    broken = PROJECT_KIND.replace("related_paths: {type: paths}", "related_paths: {type: paths}\n      reviewed: {type: date}")
+    broken = PROJECT_KIND.replace("source_paths: {type: paths}", "source_paths: {type: paths}\n      reviewed: {type: date}")
     write(repository, "app/selected-modules.yaml", "sources: []\nmodules: []\n")
     write(repository, "app/record-kinds.yaml", broken)
     write(repository, "app/postures/careful.md", posture)

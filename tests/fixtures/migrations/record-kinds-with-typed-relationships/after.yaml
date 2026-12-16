@@ -23,5 +23,4 @@ kinds:
     identity_class: standing
     fields:
       outline_uuid: {type: uuid, required: true}
-      related_paths: {type: paths}
     sections: ["Outline"]

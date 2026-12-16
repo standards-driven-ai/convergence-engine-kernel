@@ -8,7 +8,6 @@ standing: draft
 pattern_type: data-shape
 governed_by:
   - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically"}
-related_paths: [src/convergence_engine_kernel/relationship_fields.py]
 ---
 
 # A Relationship Field's Name

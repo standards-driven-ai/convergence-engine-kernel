@@ -1011,7 +1011,7 @@ class TestRatify:
             self.ratify(workspace, path, Ratification(DELEGATE, DAY, SOURCE, DELEGATED_GRANT, WORKSPACE))
 
     def test_the_mark_goes_before_the_relationships(self) -> None:
-        for relationship in ("cites_decisions: []", "cites_backlog_items: []", "extends: []", "related_paths: []"):
+        for relationship in ("cites_decisions: []", "cites_backlog_items: []", "extends: []"):
             text = f"---\na: 1\n{relationship}\nb: 2\n---\nbody\n"
             assert with_mark(text, "ratified: {}\n") == f"---\na: 1\nratified: {{}}\n{relationship}\nb: 2\n---\nbody\n"
         assert with_mark("---\na: 1\ncited: 2\n---\n", "ratified: {}\n") == "---\na: 1\ncited: 2\nratified: {}\n---\n"

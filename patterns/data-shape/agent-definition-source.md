@@ -6,7 +6,6 @@ record_schema_version: 3
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [src/convergence_engine_kernel/harness/definitions.py]
 ---
 
 # An Agent or Skill Definition Source

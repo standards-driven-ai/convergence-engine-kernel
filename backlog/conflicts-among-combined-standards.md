@@ -12,7 +12,6 @@ trigger: "The first group that combines two or more standard modules or packages
 concerns: [standards-packages]
 cites_decisions:
   - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
-related_paths: [guidelines/repository-routing.md]
 ---
 
 # Finding and ruling conflicts among combined standards

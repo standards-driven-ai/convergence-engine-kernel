@@ -6,7 +6,6 @@ record_schema_version: 3
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [src/convergence_engine_kernel/messages/kinds.py, src/convergence_engine_kernel/messages/framing_check.py]
 ---
 
 # An Engine's Message to Its Steward

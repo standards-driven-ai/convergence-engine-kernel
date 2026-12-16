@@ -20,7 +20,6 @@ $cites_lines
 # cites_patterns: [{record_kind: pattern, record_uuid: <…>, record_title: "<…>"}]   patterns it concerns
 # cites_guardrails: [{record_kind: guardrail, record_uuid: <…>, record_title: "<…>"}]   guardrails it concerns
 # cites_registries: [{record_kind: registry, record_uuid: <…>, record_title: "<…>"}]   registries it concerns
-# related_paths: [docs/some-file.md]   repository paths the item concerns
 ---
 
 # $title

@@ -86,7 +86,6 @@ kinds:
       cites_guidelines: {type: references, reference_kinds: [guideline]}
       cites_patterns: {type: references, reference_kinds: [pattern]}
       cites_guardrails: {type: references, reference_kinds: [guardrail]}
-      related_paths: {type: paths}
       principles: {type: references, reference_kinds: [principle]}
       principles_set_aside: {type: references, reference_kinds: [principle]}
       resolves_objections: {type: references, reference_kinds: [objection]}
@@ -130,7 +129,6 @@ kinds:
       relies_on_assumptions: {type: references, reference_kinds: [assumption]}
       resolves_objections: {type: references, reference_kinds: [objection]}
       cites_decisions: {type: references, reference_kinds: [decision]}
-      related_paths: {type: paths}
     sections: ["Change", "Rationale", "Governing Standards", "Consequences"]
     signed_by: ratify-change
     governed_by:
@@ -163,7 +161,6 @@ kinds:
       permitted_by: {type: references}
       ratified: {type: mark}
       cites_changes: {type: references, reference_kinds: [change]}
-      related_paths: {type: paths}
     required_one_of:
       - [assumed_by_agent_name, assumed_by_member_uuid]
     sections: ["Gap", "Assumption", "Alternatives", "Why Reversible and Contained"]
@@ -260,7 +257,6 @@ kinds:
       cites_patterns: {type: references, reference_kinds: [pattern]}
       cites_guardrails: {type: references, reference_kinds: [guardrail]}
       cites_registries: {type: references, reference_kinds: [registry]}
-      related_paths: {type: paths}
     required_one_of:
       - [discovered_by, discovered_by_record]
     required_any_of:
@@ -351,7 +347,6 @@ kinds:
       pattern_type: {type: vocabulary, vocabulary: pattern-types, required: true}
       governed_by: {type: references}
       cites_guidelines: {type: references, reference_kinds: [guideline]}
-      related_paths: {type: paths}
       principles: {type: references, reference_kinds: [principle]}
     sections: ["Applies To", "Shape", "Example"]
     optional_sections: ["Conformance Question"]

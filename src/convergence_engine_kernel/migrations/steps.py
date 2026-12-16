@@ -435,7 +435,9 @@ LOCK_WITH_FACET_INSTANCES = MigrationStep(
 # cites another without changing it in `cites_{plural of the cited kind}`, never in `related_records`. Which kinds declared
 # the field, and at which schema version, is copied here and frozen with the steps (guideline:shapes-and-migrations
 # § Migrating, 1): the kernel's own, and those declared outside it in the repositories that pinned the kernel when the steps
-# were written. Each of them is raised one schema version, its declaration and every record of it. A kind the steps do not
+# were written. The same steps drop `related_paths` from every kind and record: a record names a file that is not a record
+# in its prose (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind); the paths a record held stay
+# in git's history. Each of them is raised one schema version, its declaration and every record of it. A kind the steps do not
 # know keeps its version, since they cannot tell which of its records to raise; its declaration drops the field and its
 # records' entries move all the same.
 _KINDS_BEFORE_TYPED_RELATIONSHIPS = {
@@ -467,11 +469,13 @@ def _raised_past_typed_relationships(kind_name: str, version: int) -> bool:
     return _KINDS_BEFORE_TYPED_RELATIONSHIPS.get(kind_name) == version
 
 
-# In a declaration, each kind that declares `related_records` drops it; the kinds it cites in are declared by its
+# In a declaration, each kind that declares `related_records` or `related_paths` drops it; the kinds it cites in are declared by its
 # declarer, since which kinds its records cite is not in the declaration's text (a record moved into a field its kind does
 # not declare is refused by FIELDS_ALLOWED, so nothing is lost silently).
 # The field's line, and the lines beneath it of a field written as a block mapping.
-_RELATED_RECORDS_FIELD_LINE = re.compile(r"^(?P<indent>[ \t]+)related_records:[^\n]*\n(?:(?P=indent)[ \t]+[^\n]*\n)*", re.MULTILINE)
+_RELATED_RECORDS_FIELD_LINE = re.compile(
+    r"^(?P<indent>[ \t]+)related_(?:records|paths):[^\n]*\n(?:(?P=indent)[ \t]+[^\n]*\n)*", re.MULTILINE
+)
 _KIND_SCHEMA_VERSION_LINE = re.compile(r"^(?P<lead>[ \t]+record_schema_version:[ \t]*)(?P<version>\d+)", re.MULTILINE)
 _KIND_NAME_LINE = re.compile(r"^[ \t]*- name:[ \t]*(?P<name>[a-z][a-z0-9_]*)")
 
@@ -509,15 +513,16 @@ KINDS_WITH_TYPED_RELATIONSHIPS = MigrationStep(
 
 # In a record, each `related_records` entry moves, in order, into `cites_{plural of its record_kind}`, after the entries
 # already there and dropping one already there; the new fields take `related_records`' place, in the order their kinds
-# first appear. A template's `# related_records:` guidance goes. A record of a kind these steps raise is raised one schema
-# version whether it holds the field or not. A header whose entries cannot be read is left as it was, so the step stays
-# pending and lint reports it.
+# first appear. `related_paths` goes, and a template's `# related_records:` and `# related_paths:` guidance. A record of
+# a kind these steps raise is raised one schema version whether it holds the field or not. A header whose entries cannot
+# be read is left as it was, so the step stays pending and lint reports it.
 _TYPED_RELATIONSHIPS_HEADER = re.compile(
     r"\A---\n(?P<header>(?P<kind>[a-z][a-z0-9_]*?)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n"
 )
 _RECORD_SCHEMA_VERSION_LINE = re.compile(r"^record_schema_version:[ \t]*(?P<version>\d+)[ \t]*$", re.MULTILINE)
-_RELATED_RECORDS_KEY = re.compile(r"^related_records:", re.MULTILINE)
-_RELATED_RECORDS_GUIDANCE = re.compile(r"^#[ \t]*related_records:[^\n]*\n(?:#[ \t]{2,}[^\n]*\n)*", re.MULTILINE)
+_RELATED_RECORDS_KEY = re.compile(r"^related_(?:records|paths):", re.MULTILINE)
+_RELATED_RECORDS_GUIDANCE = re.compile(r"^#[ \t]*related_(?:records|paths):[^\n]*\n(?:#[ \t]{2,}[^\n]*\n)*", re.MULTILINE)
+_RELATED_PATHS_FIELD = re.compile(r"^related_paths:[^\n]*\n(?:[ \t][^\n]*\n)*", re.MULTILINE)
 _REFERENCE_LIST_FLOW_LINE = re.compile(r"^(?P<key>related_records|cites_[a-z0-9_]+):[ \t]*(?P<value>\[.*\])[ \t]*$")
 _KIND_NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 
@@ -605,7 +610,8 @@ def _typed_relationships_pending(text: str) -> bool:
 def _with_typed_relationships(text: str) -> str:
     header = _TYPED_RELATIONSHIPS_HEADER.match(text)
     assert header is not None  # in_old_shape held
-    blocks = _reference_lists_as_blocks(_RELATED_RECORDS_GUIDANCE.sub("", header["header"]).split("\n"))
+    kept = _RELATED_PATHS_FIELD.sub("", _RELATED_RECORDS_GUIDANCE.sub("", header["header"]))
+    blocks = _reference_lists_as_blocks(kept.split("\n"))
     lines = _with_related_records_cited(blocks) if blocks is not None else None
     if lines is None:
         return text

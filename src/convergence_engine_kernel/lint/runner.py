@@ -891,7 +891,7 @@ def _check_references(
 
 
 def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: frozenset[tuple[str, str]]) -> list[Finding]:
-    """Every path a `paths` field states (`related_paths`, a guardrail's `mechanism`), and a repository path or citation
+    """Every path a `paths` field states (a guardrail's `mechanism`), and a repository path or citation
     in a mark's `source`, resolve."""
     findings = [
         Finding("REF_RESOLVES", summary.path, f"{field_name}: `{path}` does not exist")

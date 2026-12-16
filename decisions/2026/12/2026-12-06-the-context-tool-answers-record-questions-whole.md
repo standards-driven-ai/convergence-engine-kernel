@@ -11,7 +11,6 @@ cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 84d7052e-f0a4-4be9-bbf5-ac648be46c56, record_title: "An incremental lint index keyed on git blob IDs"}
-related_paths: [src/convergence_engine_kernel/context_retrieval, context-recipes.yaml, record-kinds.yaml, benchmarks/context_at_scale.py, templates/review-agents/checklist-reviewer.md.tmpl]
 ---
 
 # The context tool answers questions about a record whole, and the review battery uses it

@@ -18,7 +18,6 @@ $change_link_lines
 # relies_on_assumptions: [{record_kind: assumption, record_uuid: <…>, record_title: "<…>"}]   each Assumption the change relies on, recorded beside it (`task record -- new assumption`)
 # resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this change resolves, upheld or dismissed, with why in its Rationale
 # cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   Decisions cited without changing them
-# related_paths: [docs/some-file.md]   repository paths cited without being changed
 ---
 
 # $title

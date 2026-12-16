@@ -24,7 +24,6 @@ concerns: $concerns_yaml
 # cites_guardrails: [{record_kind: guardrail, record_uuid: <…>, record_title: "<…>"}]   guardrails cited without changing them
 # principles: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles that ground it (artifact-types/registry.md § Decision)
 # principles_set_aside: [{record_kind: principle, record_uuid: <…>, record_title: "<…>"}]   the principles it sets aside (artifact-types/registry.md § Principle and Tension; TENSION_UNDECLARED)
-# related_paths: [docs/some-file.md]   repository paths
 ---
 
 # $title

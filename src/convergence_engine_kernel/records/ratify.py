@@ -34,7 +34,7 @@ from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 _BARE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 # A mark is written before these fields and every `cites_` field, so it sits after the record's own facts and before what
 # it relates to.
-_FIELDS_AFTER_THE_MARK = (*RELATIONSHIP_FIELDS, "related_paths")
+_FIELDS_AFTER_THE_MARK = RELATIONSHIP_FIELDS
 
 
 @dataclass(frozen=True)
