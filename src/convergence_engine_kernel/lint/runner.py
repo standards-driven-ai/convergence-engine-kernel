@@ -30,7 +30,14 @@ from convergence_engine_kernel.lint.changes import (
     tracked_paths,
     union_merged_paths,
 )
-from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_engine_identity, check_record, check_run_log
+from convergence_engine_kernel.lint.checks import (
+    RecordSummary,
+    Vocabularies,
+    check_engine_identity,
+    check_record,
+    check_run_log,
+    check_run_log_backfill,
+)
 from convergence_engine_kernel.lint.citation_graph_checks import RelationContext, check_former_names, check_relations_in_prose
 from convergence_engine_kernel.lint.config import CONFIG_FILE, LintConfig, read_config
 from convergence_engine_kernel.lint.configuration_checks import (
@@ -120,6 +127,7 @@ from convergence_engine_kernel.procedures.operations import procedure_set_proble
 from convergence_engine_kernel.procedures.store import load_procedure_set
 from convergence_engine_kernel.record_kinds import (
     DECLARATION_FILE,
+    RUN_LOG_BACKFILL_DIRECTORY,
     RUN_LOG_DIRECTORY,
     RecordKinds,
     kernel_declared_kinds,
@@ -799,9 +807,10 @@ def _check_procedures(files: RepositoryFiles, modules: LoadedModules) -> list[Fi
 
 
 def _check_run_logs(files: RepositoryFiles, vocabularies: Vocabularies) -> list[Finding]:
-    """Every run log in `guard-log/`, and that no two share a UUID."""
+    """Every run log in `guard-log/`, that no two share a UUID, and every backfill beside one."""
     findings: list[Finding] = []
     paths_by_uuid: dict[str, list[str]] = {}
+    uuid_by_name: dict[str, str] = {}
     for relative in sorted(path for path in files.paths if PurePosixPath(path).parent == PurePosixPath(RUN_LOG_DIRECTORY)):
         if not relative.endswith(".yaml"):
             continue
@@ -813,6 +822,14 @@ def _check_run_logs(files: RepositoryFiles, vocabularies: Vocabularies) -> list[
         findings.extend(check_run_log(relative, record, vocabularies))
         if isinstance(record, dict) and isinstance(record.get("run_log_uuid"), str):
             paths_by_uuid.setdefault(record["run_log_uuid"], []).append(relative)
+            uuid_by_name[PurePosixPath(relative).name] = record["run_log_uuid"]
+    for relative in sorted(path for path in files.paths if PurePosixPath(path).parent == PurePosixPath(RUN_LOG_BACKFILL_DIRECTORY)):
+        try:
+            record = load_yaml(files.text(relative))
+        except YAMLError as error:
+            findings.append(Finding("RUN_LOG", relative, f"does not parse: {str(error).splitlines()[0]}"))
+            continue
+        findings.extend(check_run_log_backfill(relative, record, uuid_by_name))
     findings += [
         Finding("UUID_UNIQUE", paths[0], f"the same UUID is used by {', '.join(paths)}")
         for paths in paths_by_uuid.values()

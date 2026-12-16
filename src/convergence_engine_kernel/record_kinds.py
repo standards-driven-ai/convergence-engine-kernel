@@ -389,6 +389,12 @@ RUN_LOG_OPTIONAL_FIELDS = tuple(name for name in _RUN_LOG.allowed_fields if name
 RUN_LOG_FILE_NAME = re.compile(
     rf"^(?P<date>\d{{4}}-\d{{2}}-\d{{2}})-(?P<time>\d{{4}})-{SLUG_WORD}-(?P<uuid>[0-9a-f]{{8}}(?:-[0-9a-f]{{4}}){{3}}-[0-9a-f]{{12}})\.yaml$"
 )
+# A backfill: the cost and time of a run logged before schema version 2, recovered from the transcripts that survive and
+# kept beside its log, which is never edited. Its file is named as the run log it adds to.
+_RUN_LOG_BACKFILL = kernel_declared_kind("run_log_backfill")
+RUN_LOG_BACKFILL_DIRECTORY = str(PurePosixPath(_RUN_LOG_BACKFILL.homes[0]).parent)
+RUN_LOG_BACKFILL_FIELDS = _RUN_LOG_BACKFILL.allowed_fields
+RUN_LOG_BACKFILL_SCHEMA_VERSION = _RUN_LOG_BACKFILL.record_schema_version
 # The shape of a run log's blocks from schema version 2 (guideline:review-battery § Run Log), which the tool writes and RUN_LOG checks.
 RUN_LOG_RERUN_PASS = "rerun-after-fixes"  # the registry:run-passes value that names the run it follows
 RUN_LOG_CHANGE_SIZE_FIELDS = ("files_changed", "lines_added", "lines_removed")

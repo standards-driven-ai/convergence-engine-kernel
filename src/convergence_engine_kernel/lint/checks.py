@@ -35,6 +35,8 @@ from convergence_engine_kernel.record_kinds import (
     RELATIONSHIP_FIELDS,
     REPOSITORY_SCOPE,
     RETIRED_MARK_FIELDS,
+    RUN_LOG_BACKFILL_FIELDS,
+    RUN_LOG_BACKFILL_SCHEMA_VERSION,
     RUN_LOG_CHANGE_SIZE_FIELDS,
     RUN_LOG_FILE_NAME,
     RUN_LOG_OPTIONAL_FIELDS,
@@ -879,6 +881,35 @@ def _run_log_cost_problem(cost: Any) -> str | None:
         if not all(isinstance(value, int) and not isinstance(value, bool) and value >= 0 for value in counts.values()):
             return f"cost.phases.{phase} counts are whole numbers"
     return None
+
+
+def check_run_log_backfill(path: str, record: Any, run_log_uuid_by_name: Mapping[str, str]) -> list[Finding]:
+    """A backfill beside a run log: named as the log it adds to, which it names; a measured cost and its time, nothing else."""
+    if not isinstance(record, dict):
+        return [Finding("RUN_LOG", path, "a run log backfill is a YAML mapping")]
+    expected = ["run_log_backfill_uuid", RECORD_SCHEMA_VERSION_FIELD, *RUN_LOG_BACKFILL_FIELDS[1:]]
+    if list(record) != expected:
+        return [Finding("RUN_LOG", path, f"a run log backfill holds exactly {', '.join(expected)}, in that order")]
+    name = path.rsplit("/", 1)[-1]
+    cost = record["cost"]
+    problems = [
+        None
+        if uuid_version(record["run_log_backfill_uuid"]) == RUN_LOG_UUID_VERSION
+        else f"run_log_backfill_uuid is a lowercase version {RUN_LOG_UUID_VERSION} UUID",
+        None
+        if record[RECORD_SCHEMA_VERSION_FIELD] == RUN_LOG_BACKFILL_SCHEMA_VERSION
+        else f"{RECORD_SCHEMA_VERSION_FIELD} is {RUN_LOG_BACKFILL_SCHEMA_VERSION}",
+        None
+        if run_log_uuid_by_name.get(name) == record["backfills_run_log_uuid"]
+        else "it is named as the run log it adds to, whose run_log_uuid backfills_run_log_uuid gives",
+        None if record["backfilled"] is True else "backfilled is true",
+        None
+        if isinstance(record["backfilled_on"], datetime.date) and not isinstance(record["backfilled_on"], datetime.datetime)
+        else "backfilled_on is a date",
+        _run_log_measured_cost_problem(cost) if isinstance(cost, dict) and cost.get("measured") is True else "cost is a measured cost",
+        _counts_problem(record["time"], RUN_LOG_TIME_FIELDS, "time"),
+    ]
+    return [Finding("RUN_LOG", path, problem) for problem in problems if problem]
 
 
 def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Finding]:

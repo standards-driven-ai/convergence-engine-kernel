@@ -170,6 +170,14 @@ One review-battery run (`guideline:review-battery` § Run Log): a YAML file, not
 - **Fields:** `record-kinds.yaml`, kind `run_log`; the shape of `change_size`, `lint`, `guardrails`, `catches`, `cost` and `time`: `guideline:review-battery` § Run Log. `ran_at`'s UTC date and minute, then `run_log_uuid`, name the file, so runs in the same minute never collide.
 - **Schema version:** a log states `record_schema_version` second, after its UUID; one stating none is at version 1. Version 2 requires what changed (`reviewed_since`, `reviewed_head`, `run_pass`, `change_size`), the guardrails' reasons and the cost, and the time when measured (`decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost`). The kind has no template, since only its tool writes it, and no migration step, since a committed log is never edited: a version-1 log stays valid as written.
 
+## Run Log Backfill
+
+The cost and time of a run logged before schema version 2, recovered from the harness's transcripts that survive, kept beside its log, which is never edited (`guideline:review-battery` § Run Log). A YAML event like the log it adds to, with no slug and no title.
+
+- **Fields:** `record-kinds.yaml`, kind `run_log_backfill`: `run_log_backfill_uuid`, `record_schema_version`, `backfills_run_log_uuid`, `backfilled: true`, `backfilled_on`, and `cost` and `time` in the shape a version-2 log gives them. Nothing of what the run reviewed: that is not recovered.
+- **Home:** `guard-log/backfills/`, under the same file name as the run log it adds to, whose `run_log_uuid` it names (`RUN_LOG`). One per run log.
+- **Written** only by `engine-review backfill-run-log`, never by hand.
+
 ## Procedure and Procedure Run
 
 Ordered steps a session carries out, and one run of them (`decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them`). YAML files, holding data and no prose. A procedure is a run-tracked use of a `repeatable-procedure` pattern, whose steps are the pattern's steps and whose `governed_by` names the pattern; or an ad hoc procedure with no pattern, still written to this form, whose `governed_by` names where its steps' meanings are stated. An extending procedure's `governed_by` names what states its own steps' meanings. When to write a procedure rather than only the pattern: `guideline:writing-records` § Choosing a Record's Kind, rule 3.

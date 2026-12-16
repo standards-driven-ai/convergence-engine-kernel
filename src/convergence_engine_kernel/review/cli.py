@@ -15,7 +15,8 @@ import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
-from convergence_engine_kernel.review import cost_phases, cost_trends, costs
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
+from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
     explain_back,
@@ -243,6 +244,31 @@ def _phases(root: Path, session_dir: Path, arguments: argparse.Namespace) -> dic
     return {"domain": cost_trends.repository_domain(root), "phases": cost_phases.phases_block(phases)}
 
 
+EARLIEST_REVIEWER = datetime.timedelta(hours=6)  # how long before its log a backfilled run's reviewers may have started
+
+
+def _backfill_run_log(root: Path, arguments: argparse.Namespace) -> int:
+    """A version-1 run log's cost and time, from the session's transcripts, written beside it. Not behind the measurement
+    opt-in: the member asks for this one measurement by running it, and it reads only the transcripts on this machine."""
+    logged = backfill.read_run_log(Path(arguments.run_log))
+    session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
+    if session_dir is None:
+        raise InvalidArgument("the session's transcripts were not found")
+    started_after = arguments.started_after or backfill.window_start(root / RUN_LOG_DIRECTORY, logged, EARLIEST_REVIEWER)
+    runs = costs.agent_runs(
+        session_dir,
+        started_after,
+        guards_only=True,
+        root=arguments.reviewed_root or str(root),
+        before=logged.ran_at + datetime.timedelta(minutes=1),  # ran_at is kept to the minute
+        guardrail_from=backfill.legacy_guardrail(logged.ran),
+    )
+    time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
+    path = backfill.write_backfill(root, logged, costs.run_log_cost(runs, None), time, datetime.datetime.now(datetime.UTC).date())
+    print(f"{path.relative_to(root)}\t{len(runs)} reviewer(s)")
+    return 0
+
+
 def _cost_trends(arguments: argparse.Namespace) -> int:
     runs = cost_trends.read_run_logs([Path(repository) for repository in arguments.repositories])
     domain_trends = cost_trends.trends(runs)
@@ -465,6 +491,19 @@ def _parser() -> argparse.ArgumentParser:
     _range_arguments(cost)
     _since_reviewed_head_argument(cost)
     cost.add_argument("--all-agents", action="store_true", help="include agents that are not reviewers")
+    backfilling = commands.add_parser(
+        "backfill-run-log", help="write the cost and time of a run logged before run logs recorded them, beside its log"
+    )
+    backfilling.add_argument("run_log", help="the run log, in guard-log/")
+    backfilling.add_argument("--session", required=True, help="the session whose reviewers ran the battery")
+    backfilling.add_argument(
+        "--reviewed-root", help="the repository's root as the transcripts name it, such as a worktree since removed (default: --root)"
+    )
+    backfilling.add_argument(
+        "--started-after",
+        type=offset_time,
+        help="count reviewers started after this ISO time (default: the branch's previous run log, at most six hours before)",
+    )
     trends = commands.add_parser(
         "cost-trends", help="per domain, across run logs: what guardrails and rework add to the first pass, and cost against change size"
     )
@@ -539,6 +578,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_fixtures(root, arguments)
         if arguments.command == "new-run-log":
             return _new_run_log(root, arguments)
+        if arguments.command == "backfill-run-log":
+            return _backfill_run_log(root, arguments)
         return _write_reviewers(root, arguments.check)
     except KernelError as error:
         print(f"engine-review: {error}", file=sys.stderr)

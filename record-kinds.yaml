@@ -625,3 +625,24 @@ kinds:
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-11-27-the-review-battery-is-a-kernel-tool"
       - "guideline:review-battery § Run Log"
+
+  - name: run_log_backfill
+    cited_as: run-log-backfill
+    record_schema_version: 1
+    identity_class: time-ordered
+    shape: event
+    storage: yaml
+    repository: engine
+    homes: ["guard-log/backfills/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml"]
+    fields:
+      run_log_backfill_uuid: {type: uuid, required: true}
+      backfills_run_log_uuid: {type: uuid, required: true}
+      backfilled: {type: flag, required: true}
+      backfilled_on: {type: date, required: true}
+      cost: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+      time: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost"
+      - "guideline:review-battery § Run Log"
