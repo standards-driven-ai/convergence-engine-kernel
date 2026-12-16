@@ -13,7 +13,7 @@ concerns: [guardrails, session-conduct]
 related_records:
   - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}
   - {record_kind: guideline, record_uuid: 0041f62a-cb11-4c82-9264-885655a2f7d8, record_title: "Stop Guard"}
-  - {record_kind: decision, record_uuid: 0d7d799c-a24d-4504-9ed7-043ea17d9ef5, record_title: "The review battery is never skipped or cut short to save budget, runs at most three times, and waits only when its third run still finds a violation"}
+  - {record_kind: decision, record_uuid: 0d7d799c-a24d-4504-9ed7-043ea17d9ef5, record_title: "The review battery is never skipped or cut short to save budget, runs at most three times, waits only when its third run still finds a violation, and reviews a backlog-only change with lint and two guardrails"}
 ---
 
 # A session cannot end or drop guardrails partway through a battery run

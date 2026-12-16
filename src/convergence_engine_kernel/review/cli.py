@@ -86,7 +86,11 @@ def _print_scope(root: Path, base: str | None, head: str, since_reviewed_head: s
         blocking = "\trecorded, not blocking: beside a member's signature during the signing trial" if beside_signature else ""
         print(f"run\t{slug}\t{guardrail.review_pass}\t{len(paths)} path(s){blocking}")
     for slug in scope.selection.not_applicable:
-        reason = "\ta member signs the Change, outside a signing trial" if slug in scope.selection.held_by_sign_off else ""
+        reason = ""
+        if slug in scope.selection.held_by_sign_off:
+            reason = "\ta member signs the Change, outside a signing trial"
+        elif slug in scope.selection.held_by_backlog_only:
+            reason = "\ta backlog-only change: lint and the privacy and external-claims guardrails only"
         print(f"not applicable\t{slug}{reason}")
     for slug in scope.selection.not_selected:
         print(f"not selected\t{slug}")

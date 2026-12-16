@@ -81,7 +81,14 @@ from convergence_engine_kernel.review.reviewers import (
     plan_reviewer_files,
 )
 from convergence_engine_kernel.review.run_log import RunLog, minute_in_utc, previous_run_log_uuid, render_run_log, run_log_path
-from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection, select_guardrails, selected_guardrails
+from convergence_engine_kernel.review.selection import (
+    ChangedFile,
+    ChangeSet,
+    Selection,
+    is_backlog_only,
+    select_guardrails,
+    selected_guardrails,
+)
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_requirement
 from convergence_engine_kernel.review.surfaces import matches_any
@@ -210,6 +217,7 @@ def load_change_set(
         signed,
         records,
         since_commit,
+        is_backlog_only(request.touched, kernel_kinds()),
     )
 
 
