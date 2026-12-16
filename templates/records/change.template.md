@@ -17,7 +17,7 @@ $change_link_lines
 # guardrail_passed: {guardrails: [hidden-choice], passed_at: YYYY-MM-DDTHH:MM:SSZ, source: guard-log/<the run log added with this Change>.yaml}   in place of a signature, only where no changed path requires one: the guardrails for unsigned Changes passed it, at the run log's ran_at, in UTC
 # relies_on_assumptions: [{record_kind: assumption, record_uuid: <…>, record_title: "<…>"}]   each Assumption the change relies on, recorded beside it (`task record -- new assumption`)
 # resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this change resolves, upheld or dismissed, with why in its Rationale
-# cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   Decisions cited without changing them
+# conforms_to: [{record_kind: guideline, record_uuid: <…>, record_title: "<…>"}]   the standards it applied, each at its version (guideline:changes-and-commits § What a Change Names); a Decision only with no_standard_reason: "<why no standard will carry its rule>" (CHANGE_CONFORMS_TO)
 ---
 
 # $title
