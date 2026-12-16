@@ -18,7 +18,7 @@ revises:
 
 ## Challenge Statement
 
-A squash merge replaces a pull request's commits with one, so the trailers that tied each commit to its Change are lost and git can no longer say which paths each Change changed. The maintainer ruled squash merging off by default, set when the steward is initialized and configurable per repository; that a squash commit carries one trailer per Change; that `changed_paths` is stored on a Change only where squash merging is on; and that the default-branch push check fails on a squash commit carrying several trailers where squash is not allowed. Until now every Change stored `changed_paths`, a second home for what git already holds.
+A squash merge replaces a pull request's commits with one. `git merge --squash` stages the merged result for an ordinary commit with a message of its own (git-scm.com/docs/git-merge, `--squash`, read 2026-12-16), and the host's squash commit message is its own: GitHub's, for one, is by default the pull request's title and a list of its commits, or a form the repository chooses (docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests, read 2026-12-16). Either way the trailers that tied each commit to its Change are not kept as trailers, and git can no longer say which paths each Change changed. The maintainer ruled squash merging off by default, set when the steward is initialized and configurable per repository; that a squash commit carries one trailer per Change; that `changed_paths` is stored on a Change only where squash merging is on; and that the default-branch push check fails on a squash commit carrying several trailers where squash is not allowed. Until now every Change stored `changed_paths`, a second home for what git already holds.
 
 ## Decision
 
@@ -29,7 +29,7 @@ A squash merge replaces a pull request's commits with one, so the trailers that 
 
 ## Rationale
 
-Squash merging is the one operation that destroys the commit-to-Change link, so storing paths is needed only where it is allowed, and storing them elsewhere would give a fact two homes that drift. Checking the stored paths against the commits before the merge, and the squash commit against the stored paths after it, keeps the stored copy exact while it is the only one.
+Of the merge methods, squash merging alone replaces the commits that carry the link, so storing paths is needed only where it is allowed, and storing them elsewhere would give a fact two homes that drift. Checking the stored paths against the commits before the merge, and the squash commit against the stored paths after it, keeps the stored copy exact while it is the only one.
 
 **When to revisit:** when a host's squash keeps per-commit trailers; when paths need their effect (added, changed, removed, renamed) recorded beside them.
 

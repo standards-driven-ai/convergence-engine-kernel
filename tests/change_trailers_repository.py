@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from convergence_engine_kernel.change_trailers.selection import select_change
 from convergence_engine_kernel.versions.change_records import change_record_folder
 
 LINT_CONFIG = {"governed_dirs": ["changes", "decisions", "guidelines"]}
@@ -82,6 +83,4 @@ class TrailerRepository:
         return [line.strip() for line in output.splitlines() if line.strip()]
 
     def select(self, number: int) -> None:
-        directory = Path(self.git("rev-parse", "--path-format=absolute", "--git-dir").stdout.strip()) / "convergence-engine"
-        directory.mkdir(exist_ok=True)
-        (directory / "selected-change").write_text(change_uuid(number) + "\n", encoding="utf-8")
+        select_change(self.root, change_uuid(number))

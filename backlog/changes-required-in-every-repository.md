@@ -18,7 +18,7 @@ cites_decisions:
 
 ## What
 
-Turn `changes_required: true` on in the kernel, every engine, the standards repository and every workspace, and set `squash_merge_allowed` to match each host's merge buttons. The maintainer ruled Changes required everywhere once support is built and tested; this kernel builds the support and leaves `changes_required` off in its own configuration.
+Turn `changes_required: true` on in the kernel, every engine, the standards repository and every workspace, and set `squash_merge_allowed` to match each host's merge buttons. The maintainer ruled Changes required everywhere once support is built and tested (`decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`); this kernel builds the support and leaves `changes_required` off in its own configuration.
 
 ## Why It Matters
 
@@ -28,7 +28,7 @@ Until it is on, a commit with no Change is still made, so a repository's history
 
 - The support: `guideline:changes-and-commits`; a scaffolded engine already starts with it on.
 - A repository's commits before the switch carry no trailer and are never rewritten once pushed; `engine-lint commits` reads only the ranges after it.
-- The steward initializes `squash_merge_allowed` and each host's merge settings together.
+- Who sets `squash_merge_allowed` with each host's merge settings is the rollout's to settle; the maintainer ruled it set when the steward is initialized.
 
 ## Intended Shape
 

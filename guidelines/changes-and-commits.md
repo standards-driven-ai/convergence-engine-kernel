@@ -17,7 +17,7 @@ How each commit is tied to the Change it belongs to, how merges and squashes kee
 
 ## Merge Policy
 
-- Two keys in `.engine-lint.yaml` set it (`registry:configuration-keys`): `changes_required` (every commit names a Change; a scaffolded engine sets it on) and `squash_merge_allowed` (off by default). Who must sign a Change is `change_signer` in `.engine-review.yaml`: `person`, a member's mark, or `none`, a guardrail's pass in its place.
+- Two keys in `.engine-lint.yaml` set it (`registry:configuration-keys`): `changes_required` (every commit names a Change; a scaffolded engine sets it on) and `squash_merge_allowed` (off by default). Who must sign a Change is `change_signer` in `.engine-review.yaml` (`registry:configuration-keys`).
 - Pull requests merge by merge commit or rebase. Squash only where `squash_merge_allowed: true`.
 - No setting here is read from an environment variable.
 
@@ -25,7 +25,7 @@ How each commit is tied to the Change it belongs to, how merges and squashes kee
 
 Every commit carries exactly one `Change-UUID:` trailer, added by the `commit-msg` hook (`.githooks/commit-msg`, which runs `engine-record add-change-trailer`; `task install` and the scaffold set `core.hooksPath`). The hook decides, in this order, and stops at the first step that settles it:
 
-1. **The message names it.** `git commit --trailer "Change-UUID: <uuid>"`. It must be an open Change: its record is in the tree being committed and not on the default branch. A message naming two Changes, or one Change while a staged path is claimed only by others, is refused.
+1. **The message names it.** `git commit --trailer "Change-UUID: <uuid>"` (git-scm.com/docs/git-commit, `--trailer`, read 2026-12-16). It must be an open Change: its record is in the tree being committed and not on the default branch. A message naming two Changes, or one Change while a staged path is claimed only by others, is refused.
 2. **The paths claim it.** An open Change claims its own record, each record its `covers_records` declares, and each path its `changed_paths` lists. When every claimed staged path is claimed by one Change, that Change; paths nobody claims go with it. Paths claimed by different Changes are refused: split this commit. Paths claimed alike by several take the selected Change if it is among them, else the commit is refused.
 3. **The worktree's selection.** `engine-record select-change <uuid-or-slug>` (`--clear` to clear) keeps one Change per worktree, in the worktree's own git directory, never committed. `engine-record new change` selects the Change it creates unless given `--no-select`. A selected Change that is no longer open is refused. When step 2 named one Change and unclaimed paths would join it while another is selected, the commit is refused, so a file is never credited to a Change nobody chose.
 4. **Nothing settles it.** Where `changes_required` is on, the commit is refused, naming the three commands above. Elsewhere it is made without a trailer.
@@ -36,12 +36,12 @@ A worktree may hold many open Changes; a Change may have many commits; a commit 
 
 - **A clean merge carries no trailer.** It is clean when its tree is the one git's own merge of its parents gives without conflict.
 - **A merge that resolves conflicts**, or leaves its tree differing from git's merge, carries the trailer of each Change whose commits, on either side since the merge base, touched a path it resolved. When no such commit names one, the rule above decides, over the resolved paths.
-- **A rebase** keeps each commit's message, so each keeps its trailer.
-- **A squash** (`git merge --squash`, and a host's squash merge) carries one trailer for each Change whose record it adds; with none, it belongs to those Changes. Several are refused where squash merging is off, by the hook and on the default branch (`CHANGE_SQUASH_ALLOWED`).
+- **A rebase** replays each commit as `git cherry-pick` would (git-scm.com/docs/git-rebase § Description, read 2026-12-16), message and trailer with it.
+- **A squash** (`git merge --squash`, which stages the merged result for one ordinary commit: git-scm.com/docs/git-merge, `--squash`, read 2026-12-16; and a host's squash merge, whose message is the host's: § Squash Merging) carries one trailer for each Change whose record it adds; with none, it belongs to those Changes. Several are refused where squash merging is off, by the hook and on the default branch (`CHANGE_SQUASH_ALLOWED`).
 
 ## Squash Merging
 
-Where `squash_merge_allowed: true`:
+A squash merge replaces a pull request's commits with one, and the host's squash commit message is its own: GitHub's, for one, is by default the pull request's title and a list of its commits, or a form the repository chooses (docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests, read 2026-12-16), so the commits' trailers, and which paths each Change changed, cannot be read from it. Where `squash_merge_allowed: true`:
 
 - Each Change stores `changed_paths` before it merges: every path the commits naming it change, its own record included. `engine-record write-changed-paths --base <branch>` writes them for every open Change named in the range; commit each record on its own, since two Change records in one commit are two Changes.
 - In the pull request, each Change's `changed_paths` equals what its commits change (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
@@ -67,6 +67,6 @@ Where it is off, no Change stores `changed_paths` (`CHANGE_PATHS_POLICY`): git g
 | `CHANGE_PATHS_POLICY` | Where squash is allowed, a Change opened in the range stores no `changed_paths`; where it is not, any Change stores them (record lint) |
 | `CHANGE_PATHS_MATCH_SQUASH` | Where squash is allowed, stored paths differ from the commits', or a squash commit's paths from its Changes' |
 | `CHANGE_SQUASH_ALLOWED` | With `--default-branch`, a commit landed carrying several Changes where squash merging is off |
-| `CHANGE_REVIEWED` | A Change opened in the range carries neither a member's mark nor, where none of its paths requires one, a guardrail's pass shown by a run log changed in the range. `change_signer` is read from the tree that merges the Change |
+| `CHANGE_REVIEWED` | A Change opened in the range carries neither a member's mark nor, where none of its paths requires one, a guardrail's pass shown by a run log the range adds. `change_signer` is read from the tree that merges the Change |
 
 Record lint (`engine-lint .`) keeps checking each Change on its own: `CHANGE_COVERS`, `CHANGE_REQUEST_LINK`, `CHANGE_SIGN_OFF` and `CHANGE_UNSIGNED`, with a Change's paths read from its commits where it stores none.

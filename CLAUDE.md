@@ -37,7 +37,7 @@ The shared kernel every convergence engine is built on. Today it holds the recor
 | Shared terms: discipline, standard module, engine, kernel | `registries/terms.md` |
 | Vocabularies | `registries/registry.md` |
 | Members, grants and signing a record | `guideline:members-and-grants` |
-| Which Change a commit belongs to; its trailer, the repair, merge and squash policy, the range checks | `guideline:changes-and-commits` |
+| Commits and their Changes | `guideline:changes-and-commits` |
 | Guardrails; how the review battery runs | `guardrails/registry.md`; `guideline:review-battery` |
 | How the kernel's work is done: its standards | `guidelines/registry.md` |
 | Why the kernel is shaped this way | `decisions/registry.md` |

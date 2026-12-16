@@ -9,17 +9,18 @@ concerns: [change-control]
 decision_form: directive
 extends:
   - {record_kind: decision, record_uuid: f45700cb-86da-4e86-9b20-7ada6937c433, record_title: "A Change records one change to one thing, split by what it concerns"}
-
 ---
 
 # One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them
 
 ## Challenge Statement
 
-A Change and the commits that carry it must be joined in one direction only, or the join drifts. The maintainer ruled, on 2026-12-15, how commits and Changes relate and how merges are treated.
+A Change and the commits that carry it must be joined in one direction only, or the join drifts. The maintainer ruled how commits and Changes relate and how merges are treated, and that Changes are required everywhere once their support is built.
 
 ## Decision
 
+- **Changes are required everywhere**, workspaces included, once their support is built and tested; until a repository is switched on (`changes_required`), its commits are not refused (`backlog:changes-required-in-every-repository`).
+- **A commit with no Change is refused, failing closed**, where Changes are required.
 - **One commit belongs to exactly one Change; a Change may have many commits.** A commit spanning several Changes is refused: split it.
 - **Trailers go on commits.** Each commit names its Change in a `Change-UUID:` trailer; the Change does not list its commits.
 - **A clean merge commit carries no trailer.** A merge that resolves conflicts carries the trailer of each Change whose conflicts it resolves.

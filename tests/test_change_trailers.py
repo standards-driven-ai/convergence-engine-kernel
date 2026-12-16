@@ -10,9 +10,11 @@ from convergence_engine_kernel.change_trailers.assignment import Assigned, OpenC
 from convergence_engine_kernel.change_trailers.changed_paths import with_changed_paths, write_changed_paths
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
 from convergence_engine_kernel.change_trailers.repair import add_missing_change_trailers
+from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.config import MergePolicy, merge_policy_in
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.records.cli import main as record_main
 from tests.change_trailers_repository import OTHER_RECORD_UUID, RECORD_UUID, TrailerRepository, change_uuid, record_text
 
 REQUIRED = MergePolicy(changes_required=True)
@@ -354,6 +356,12 @@ class TestTheRangeChecks:
         repository.commit("declare what the work touched")
         assert self.check(repository) == []
 
+    def test_stored_paths_never_stand_in_for_commits_before_a_change_lands(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path, {"squash_merge_allowed": True})
+        repository.write_change(1, "first", extra=RATIFIED + "changed_paths: [src/a.py]\n")
+        repository.commit("record only")
+        assert "CHANGE_HAS_COMMITS" in ids(self.check(repository, MergePolicy(squash_merge_allowed=True)))
+
     def test_a_touched_record_the_change_does_not_declare_disagrees(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
         repository.write_change(1, "first", extra=RATIFIED)
@@ -400,6 +408,25 @@ class TestTheRangeChecks:
         repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "person"}))
         repository.commit("now signing", "--trailer", f"Change-UUID: {C1}")
         assert ids(self.check(repository)) == ["CHANGE_REVIEWED"]
+
+    def test_a_guardrail_pass_counts_only_from_a_run_log_the_range_adds(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.git("checkout", "-q", "main")
+        repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "none"}))
+        repository.write("guard-log/run.yaml", yaml.safe_dump({"ran_at": "2026-12-15 10:00:00+00:00", "guardrails": {"ran": ["other"]}}))
+        repository.commit("an earlier run", "--no-verify")
+        repository.git("checkout", "-q", "work")
+        repository.git("merge", "-q", "--no-edit", "--no-verify", "main")
+        start = repository.head()
+        passed = "guardrail_passed: {guardrails: [hidden-choice], passed_at: 2026-12-15T10:00:00Z, source: guard-log/run.yaml}\n"
+        repository.write_change(1, "first", extra=passed)
+        repository.write(
+            "guard-log/run.yaml", yaml.safe_dump({"ran_at": "2026-12-15 10:00:00+00:00", "guardrails": {"ran": ["hidden-choice"]}})
+        )
+        repository.write("src/a.py", "a\n")
+        repository.commit("work, rewriting an old run log")
+        findings = self.check(repository, base=start)
+        assert ids(findings) == ["CHANGE_REVIEWED"] and "no run log added" in findings[0].message
 
     def test_the_mode_that_cleared_a_change_is_read_from_the_tree_that_merged_it(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
@@ -513,3 +540,31 @@ class TestMergePolicy:
         (tmp_path / ".engine-lint.yaml").write_text("changes_required: yes please\n")
         with pytest.raises(Exception, match="true or false"):
             merge_policy_in(tmp_path)
+
+
+class TestSelectingAChange:
+    def test_a_change_is_selected_by_slug_or_uuid_and_cleared(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path)
+        repository.write_change(1, "first")
+        repository.write_change(2, "second")
+        root = str(repository.root)
+        assert record_main(["select-change", "first", "--root", root]) == 0
+        assert selected_change(repository.root) == C1
+        assert record_main(["select-change", C2, "--root", root]) == 0
+        assert selected_change(repository.root) == C2
+        assert record_main(["select-change", "--clear", "--root", root]) == 0
+        assert selected_change(repository.root) is None
+
+    @pytest.mark.parametrize("name", ["no-such-change", "01a2776d-95ff-7000-8000-0000000000ff"])
+    def test_a_name_that_is_no_open_change_is_refused(self, tmp_path: Path, name: str) -> None:
+        repository = TrailerRepository(tmp_path)
+        repository.write_change(1, "first")
+        assert record_main(["select-change", name, "--root", str(repository.root)]) != 0
+        assert selected_change(repository.root) is None
+
+    def test_a_change_already_on_the_default_branch_is_refused(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, hook=False)
+        repository.write_change(1, "first")
+        repository.commit("merged change")
+        repository.git("checkout", "-q", "-b", "work")
+        assert record_main(["select-change", "first", "--root", str(repository.root)]) != 0

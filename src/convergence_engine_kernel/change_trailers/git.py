@@ -11,8 +11,8 @@ from pathlib import Path
 
 from convergence_engine_kernel.versions.history import CHANGE_TRAILER, HistoryUnavailable
 
-FIELD = "\x1f"
-COMMIT_MARK = "\x1e"
+FIELD_SEPARATOR = "\x1f"
+COMMIT_SEPARATOR = "\x1e"
 
 
 @dataclass(frozen=True)
@@ -139,7 +139,11 @@ def read_objects(root: Path, names: Iterable[str]) -> dict[str, str]:
     return texts
 
 
-_LOG_FORMAT = f"--format={COMMIT_MARK}%H{FIELD}%P{FIELD}%T{FIELD}%(trailers:key={CHANGE_TRAILER},valueonly,separator=%x2C){FIELD}"
+_LOG_FORMAT = (
+    "--format="
+    + COMMIT_SEPARATOR
+    + FIELD_SEPARATOR.join(("%H", "%P", "%T", f"%(trailers:key={CHANGE_TRAILER},valueonly,separator=%x2C)", ""))
+)
 
 
 def commits_in_range(root: Path, base: str, head: str) -> list[CommitFacts]:
@@ -154,8 +158,8 @@ def commits_of(root: Path, *revisions: str) -> list[CommitFacts]:
         *revisions, "--",
     )  # fmt: skip
     found = []
-    for block in output.split(COMMIT_MARK)[1:]:
-        commit, parents, tree, trailers, names = block.split(FIELD, 4)
+    for block in output.split(COMMIT_SEPARATOR)[1:]:
+        commit, parents, tree, trailers, names = block.split(FIELD_SEPARATOR, 4)
         found.append(
             CommitFacts(
                 commit=commit,
@@ -193,13 +197,22 @@ def merge_base(root: Path, first: str, second: str) -> str | None:
     return output.strip() if code == 0 else None
 
 
-def tree_differences(root: Path, first: str, second: str) -> frozenset[str]:
-    return frozenset(run(root, "diff", "--no-renames", "--name-only", "-z", first, second).split("\0")) - {""}
+def tree_differences(root: Path, first: str, second: str, added_only: bool = False) -> frozenset[str]:
+    """The paths that differ between two trees; with `added_only`, only those `second` adds."""
+    selection = ["--diff-filter=A"] if added_only else []
+    return frozenset(run(root, "diff", "--no-renames", "--name-only", "-z", *selection, first, second).split("\0")) - {""}
 
 
 def commit_identity(root: Path, commit: str) -> CommitIdentity:
-    output = run(root, "show", "-s", f"--format=%an{FIELD}%ae{FIELD}%ad{FIELD}%cn{FIELD}%ce{FIELD}%cd{FIELD}%B", "--date=raw", commit)
-    author_name, author_email, author_date, committer_name, committer_email, committer_date, message = output.split(FIELD, 6)
+    output = run(
+        root,
+        "show",
+        "-s",
+        "--format=" + FIELD_SEPARATOR.join(("%an", "%ae", "%ad", "%cn", "%ce", "%cd", "%B")),
+        "--date=raw",
+        commit,
+    )
+    author_name, author_email, author_date, committer_name, committer_email, committer_date, message = output.split(FIELD_SEPARATOR, 6)
     return CommitIdentity(
         author_name, author_email, author_date, committer_name, committer_email, committer_date, message.removesuffix("\n")
     )

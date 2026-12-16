@@ -31,17 +31,16 @@ from convergence_engine_kernel.change_trailers.branch_changes import CHANGED_PAT
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.lint.change_checks import REVIEW_CONFIG_FILE, ReadConfiguration
 from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
-from convergence_engine_kernel.statements.gate import shown_by_run_log
+from convergence_engine_kernel.statements.gate import RUN_LOG_DIRECTORY, shown_by_run_log
 from convergence_engine_kernel.versions import history, queries, store
 from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION
 from convergence_engine_kernel.versions.index import range_index
 from convergence_engine_kernel.yaml_loading import load_yaml
 
-REVIEW_CONFIG_FILE = ".engine-review.yaml"
-RUN_LOG_DIRECTORY = "guard-log/"
 RECORD_PROBLEM_KINDS = frozenset({"untouched-declaration", "undeclared-touch", "misplaced-record", "altered-twice", "edited-record"})
 
 
@@ -194,7 +193,7 @@ def _paths_policy_findings(state: _RangeState, commit_paths: Mapping[str, set[st
     return findings
 
 
-def _reader_at(root: Path, revision: str) -> Any:
+def _reader_at(root: Path, revision: str) -> ReadConfiguration:
     def read(path: str) -> Mapping[str, Any] | None:
         text = git.read_objects(root, [f"{revision}:{path}"]).get(f"{revision}:{path}")
         return None if text is None else (load_yaml(text) or {})
@@ -203,7 +202,7 @@ def _reader_at(root: Path, revision: str) -> Any:
 
 
 def _review_findings(
-    root: Path, change_uuid: str, state: _RangeState, paths: frozenset[str], tree_of: str, changed_in_range: frozenset[str]
+    root: Path, change_uuid: str, state: _RangeState, paths: frozenset[str], tree_of: str, added_in_range: frozenset[str]
 ) -> list[Finding]:
     record = state.head_changes[change_uuid]
     fields = record.fields
@@ -216,7 +215,7 @@ def _review_findings(
     passed = fields.get("guardrail_passed")
     if isinstance(passed, Mapping) and not requirement.required:
         source = passed.get("source")
-        if isinstance(source, str) and source.startswith(RUN_LOG_DIRECTORY) and source in changed_in_range:
+        if isinstance(source, str) and source.startswith(f"{RUN_LOG_DIRECTORY}/") and source in added_in_range:
             data = git.read_objects(root, [f"{tree_of}:{source}"]).get(f"{tree_of}:{source}")
             if shown_by_run_log(None if data is None else data.encode(), set(passed.get("guardrails") or []), passed.get("passed_at")):
                 return []
@@ -294,7 +293,9 @@ def _check_resolved(
     for change_uuid in state.opened:
         record = state.head_changes[change_uuid]
         own = commit_paths.get(change_uuid, set())
-        if not own - change_record_paths and not (_paths_of(record) or frozenset()) - change_record_paths:
+        # A landed squash leaves only the stored paths; before it lands, the commits themselves must do the work.
+        stored = (_paths_of(record) or frozenset()) if commit_range.on_default_branch else frozenset()
+        if not own - change_record_paths and not stored - change_record_paths:
             findings.append(
                 Finding(
                     "CHANGE_HAS_COMMITS",
@@ -305,9 +306,9 @@ def _check_resolved(
     if policy.squash_merge_allowed and not commit_range.on_default_branch:
         findings += _paths_policy_findings(state, commit_paths)
     findings += _record_findings(root, commit_range, index_registries, state)
-    changed_in_range = git.tree_differences(root, commit_range.base, commit_range.head)
+    added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
     for change_uuid in state.opened:
         record = state.head_changes[change_uuid]
         paths = _paths_of(record) or frozenset(commit_paths.get(change_uuid, set()))
-        findings += _review_findings(root, change_uuid, state, paths, landing_tree.get(change_uuid, commit_range.head), changed_in_range)
+        findings += _review_findings(root, change_uuid, state, paths, landing_tree.get(change_uuid, commit_range.head), added_in_range)
     return sorted(findings, key=lambda finding: (finding.check_id, finding.path, finding.message))
