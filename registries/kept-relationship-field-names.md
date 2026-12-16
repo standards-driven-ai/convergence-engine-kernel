@@ -3,7 +3,7 @@ registry_uuid: 2b43eab0-b744-4c5e-a88b-e4f7603c0a9b
 registry_slug: kept-relationship-field-names
 title: "Kept Relationship Field Names"
 record_schema_version: 1
-standing: draft
+standing: active
 governed_by:
   - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically"}
 ---
