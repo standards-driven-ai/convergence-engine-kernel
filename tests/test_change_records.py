@@ -18,6 +18,7 @@ from convergence_engine_kernel.lint.change_checks import (
     check_change_sign_offs,
     covers_records_problems,
     guardrail_passed_problems,
+    request_link_problems,
 )
 from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.config import read_config
@@ -201,6 +202,10 @@ def workspace(tmp_path: Path) -> Path:
     return root
 
 
+ENGINE_UUID = "0b8f2a52-6f0e-4b8e-9f63-2f1c1d6a7e10"
+REQUEST_UUID = "01a2776d-9501-7000-8000-0000000000aa"
+
+
 def allow_squash(root: Path) -> None:
     config = root / ".engine-lint.yaml"
     if "squash_merge_allowed" not in config.read_text():
@@ -307,7 +312,77 @@ class TestAChangeInAWorkspace:
         (workspace / path).write_text(mixed)
         assert ids(run_lint(workspace)) == ["CHANGE_SIGN_OFF"]
 
+    def test_where_squash_merging_is_off_a_change_storing_its_paths_is_reported(self, workspace: Path) -> None:
+        path = self.create(workspace, "policies/a.md")
+        config = workspace / ".engine-lint.yaml"
+        config.write_text(config.read_text().replace("squash_merge_allowed: true\n", ""))
+        assert "CHANGE_PATHS_POLICY" in ids(run_lint(workspace))
+        text = (workspace / path).read_text()
+        (workspace / path).write_text(text.replace("changed_paths: [policies/a.md]\n", ""))
+        assert "CHANGE_PATHS_POLICY" not in ids(run_lint(workspace))
+
+    def test_a_change_names_a_member_request_and_the_engine_that_recorded_it(self, workspace: Path) -> None:
+        links = ChangeLinks(
+            covers_records=((ROOT_GRANT, "altered"),),
+            requested_in="member-request",
+            request_uuid=time_ordered_uuid(self.DAY, 9),
+            recorded_by_engine_uuid=ENGINE_UUID,
+        )
+        path = create_change(workspace, "asked", "Asked for", ["vocabulary"], links, mint=lambda: time_ordered_uuid(self.DAY, 2))
+        text = path.read_text()
+        assert f"request_uuid: {time_ordered_uuid(self.DAY, 9)}" in text and f"recorded_by_engine_uuid: {ENGINE_UUID}" in text
+        assert "requested_in: member-request" in text and "changed_paths" not in text and "\n\n\n" not in text
+        assert "CHANGE_REQUEST_LINK" not in ids(run_lint(workspace))
+
+    @pytest.mark.parametrize(
+        "links, message",
+        [
+            (ChangeLinks(requested_in="a-whim"), "change-origins"),
+            (ChangeLinks(requested_in="correction", request_uuid=REQUEST_UUID), "--request-uuid"),
+            (ChangeLinks(requested_in="member-request", request_uuid=ENGINE_UUID), "--request-uuid"),
+            (ChangeLinks(recorded_by_engine_uuid=REQUEST_UUID), "--recorded-by-engine-uuid"),
+            (ChangeLinks(covers_records=(("not-a-uuid", "altered"),)), "--covers-record"),
+            (ChangeLinks(covers_records=((ENGINE_UUID, "rewrote"),)), "the effect is one of"),
+        ],
+    )
+    def test_malformed_links_are_refused_before_anything_is_written(self, workspace: Path, links: ChangeLinks, message: str) -> None:
+        with pytest.raises(InvalidArgument, match=message):
+            create_change(workspace, "asked", "Asked for", ["vocabulary"], links, mint=lambda: time_ordered_uuid(self.DAY, 3))
+        assert not (workspace / "changes").exists()
+
     def test_the_template_offers_both_sign_offs(self) -> None:
         template = (Path(__file__).resolve().parents[1] / "templates" / "records" / "change.template.md").read_text()
         assert "# ratified: {member_uuid:" in template and "capability: ratify-change" in template
         assert "# guardrail_passed: {guardrails: [hidden-choice], passed_at: YYYY-MM-DDTHH:MM:SSZ" in template
+
+
+class TestRequestLinks:
+    ORIGINS = frozenset({"member-request", "correction"})
+
+    def problems(self, **fields: Any) -> list[str]:
+        return request_link_problems(fields, self.ORIGINS, lambda reference: None if reference.get("record_uuid") else "names no record")
+
+    def test_a_member_request_with_its_uuid_and_engine_passes(self) -> None:
+        assert self.problems(requested_in="member-request", request_uuid=REQUEST_UUID, recorded_by_engine_uuid=ENGINE_UUID) == []
+
+    def test_a_reference_object_passes_when_it_resolves(self) -> None:
+        assert self.problems(requested_in={"record_uuid": ENGINE_UUID}) == []
+        assert self.problems(requested_in={"record_kind": "decision"}) == ["requested_in, a reference object, names no record"]
+
+    def test_nothing_given_is_nothing_wrong(self) -> None:
+        assert self.problems() == []
+
+    @pytest.mark.parametrize(
+        "fields, phrase",
+        [
+            ({"requested_in": "a-whim"}, "correction, member-request"),
+            ({"requested_in": 7}, "registry:change-origins"),
+            ({"requested_in": "member-request", "request_uuid": ENGINE_UUID}, "version 7"),
+            ({"requested_in": "correction", "request_uuid": REQUEST_UUID}, "only with requested_in: member-request"),
+            ({"request_uuid": REQUEST_UUID}, "only with requested_in: member-request"),
+            ({"recorded_by_engine_uuid": REQUEST_UUID}, "version 4"),
+        ],
+    )
+    def test_each_malformed_link_is_named(self, fields: dict[str, Any], phrase: str) -> None:
+        problems = self.problems(**fields)
+        assert len(problems) == 1 and phrase in problems[0]
