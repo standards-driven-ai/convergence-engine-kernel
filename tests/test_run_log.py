@@ -37,6 +37,9 @@ class TestRender:
 
     def test_a_rendered_log_is_clean(self) -> None:
         assert check_run_log(PATH, record(), VOCABULARIES) == []
+        follows = fixed_uuid(2, 7)
+        assert check_run_log(PATH, record(follows_run_log_uuid=follows, whole_rerun_reason="rebased onto main"), VOCABULARIES) == []
+        assert check_run_log(PATH, record(follows_run_log_uuid=follows, reviewed_since="a" * 40), VOCABULARIES) == []
         assert check_run_log(PATH, record(cost={"agent_runs": 2}), VOCABULARIES) == []
         phases = {phase: {"fresh_tokens": 1, "cache_read_tokens": 2, "requests": 3} for phase in ("first_pass", "guardrails", "rework")}
         assert check_run_log(PATH, record(cost={"domain": "kernel", "phases": phases}), VOCABULARIES) == []
@@ -115,6 +118,13 @@ class TestLint:
             ),
             ({"reviewed_head": "abc123"}, "reviewed_head must be a full, lowercase commit hash"),
             ({"reviewed_since": "A" * 40}, "reviewed_since must be a full, lowercase commit hash"),
+            ({"follows_run_log_uuid": fixed_uuid(2, 4)}, "follows_run_log_uuid is a lowercase version 7 UUID"),
+            ({"follows_run_log_uuid": fixed_uuid(2, 7), "whole_rerun_reason": "two\nlines"}, "whole_rerun_reason is one line"),
+            ({"whole_rerun_reason": "rebased"}, "only on a whole run"),
+            (
+                {"follows_run_log_uuid": fixed_uuid(2, 7), "reviewed_since": "a" * 40, "whole_rerun_reason": "rebased"},
+                "only on a whole run",
+            ),
             ({"colour": "blue"}, "allow-list"),
         ],
     )
@@ -217,6 +227,62 @@ class TestNewRunLog:
         write_run_log(logged_engine, None, "agentic", {}, None, RAN_AT, lambda: LOG_UUID)
         with pytest.raises(InvalidArgument, match="already exists"):
             write_run_log(logged_engine, None, "agentic", {}, None, RAN_AT, lambda: LOG_UUID)
+
+    def test_each_run_after_the_first_links_the_branchs_previous_run_of_this_change(self, logged_engine: Path) -> None:
+        git(logged_engine, "commit", "-q", "-am", "the change")
+        first = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT, lambda: fixed_uuid(5, 7)).read_text())
+        assert "follows_run_log_uuid" not in first
+        git(logged_engine, "add", "-A")
+        git(logged_engine, "commit", "-q", "-m", "first run log")
+        reviewed_head = first["reviewed_head"]
+        later = RAN_AT + datetime.timedelta(minutes=5)
+        re_run = yaml.safe_load(
+            write_run_log(
+                logged_engine, None, None, {}, None, later, lambda: fixed_uuid(6, 7), since_reviewed_head=reviewed_head
+            ).read_text()
+        )
+        assert (re_run["follows_run_log_uuid"], re_run["reviewed_since"]) == (fixed_uuid(5, 7), reviewed_head)
+        whole = yaml.safe_load(
+            write_run_log(
+                logged_engine,
+                None,
+                None,
+                {},
+                None,
+                later + datetime.timedelta(minutes=5),
+                lambda: fixed_uuid(7, 7),
+                whole_rerun_reason="rebased",
+            ).read_text()
+        )
+        assert (whole["follows_run_log_uuid"], whole["whole_rerun_reason"]) == (fixed_uuid(6, 7), "rebased")
+        assert "reviewed_since" not in whole
+        assert lint(logged_engine) == []
+
+    def test_run_logs_of_another_branch_or_already_on_the_base_are_not_followed(self, logged_engine: Path) -> None:
+        git(logged_engine, "checkout", "-q", "main")
+        (logged_engine / "guard-log").mkdir(exist_ok=True)
+        (logged_engine / "guard-log" / f"2026-11-27-1700-change-{fixed_uuid(8, 7)}.yaml").write_text("{}\n")
+        git(logged_engine, "add", "-A")
+        git(logged_engine, "commit", "-q", "-m", "a merged change's log")
+        git(logged_engine, "checkout", "-q", "change")
+        git(logged_engine, "rebase", "-q", "main")
+        (logged_engine / "guard-log" / f"2026-11-27-1730-other-{fixed_uuid(9, 7)}.yaml").write_text("{}\n")
+        written = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT).read_text())
+        assert "follows_run_log_uuid" not in written
+
+    def test_a_whole_rerun_reason_is_refused_where_it_is_not_a_whole_rerun(self, logged_engine: Path) -> None:
+        with pytest.raises(InvalidArgument, match="whole-rerun-reason"):
+            write_run_log(logged_engine, None, None, {}, None, RAN_AT, whole_rerun_reason="rebased")
+        git(logged_engine, "commit", "-q", "-am", "the change")
+        reviewed_head = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT).read_text())["reviewed_head"]
+        with pytest.raises(InvalidArgument, match="whole-rerun-reason"):
+            write_run_log(logged_engine, None, None, {}, None, RAN_AT, since_reviewed_head=reviewed_head, whole_rerun_reason="rebased")
+
+    def test_the_command_takes_a_whole_rerun_reason(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        write_run_log(logged_engine, None, None, {}, None, RAN_AT, lambda: fixed_uuid(5, 7))
+        assert review_main(["--root", str(logged_engine), "new-run-log", "--whole-rerun-reason", "rebased"]) == 0
+        written = yaml.safe_load((logged_engine / capsys.readouterr().out.strip()).read_text())
+        assert (written["follows_run_log_uuid"], written["whole_rerun_reason"]) == (fixed_uuid(5, 7), "rebased")
 
     def test_two_logs_on_one_branch_in_one_minute_are_both_written(self, logged_engine: Path) -> None:
         first = write_run_log(logged_engine, None, "agentic", {}, None, RAN_AT)

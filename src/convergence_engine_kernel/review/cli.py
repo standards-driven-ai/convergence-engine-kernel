@@ -351,7 +351,15 @@ def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
     findings = dict(arguments.lint_finding)
     now = datetime.datetime.now(datetime.UTC)
     path = write_run_log(
-        root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since_reviewed_head=arguments.since_reviewed_head
+        root,
+        arguments.base,
+        arguments.mode,
+        findings,
+        cost,
+        now,
+        head=arguments.head,
+        since_reviewed_head=arguments.since_reviewed_head,
+        whole_rerun_reason=arguments.whole_rerun_reason,
     )
     print(path.relative_to(root))
     return 0
@@ -424,6 +432,10 @@ def _parser() -> argparse.ArgumentParser:
     log.add_argument("--cost", help="a YAML file holding the `cost` block report-costs printed, when the run was measured")
     log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
     _since_reviewed_head_argument(log)
+    log.add_argument(
+        "--whole-rerun-reason",
+        help="on a whole run after an earlier run of this change (a rebase, for example): why it reviewed everything again, in one line",
+    )
     cost = commands.add_parser("report-costs", help="tokens and time of a session's review agents, from the harness's transcripts")
     cost.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
     cost.add_argument("--session", help="the session ID (default: the most recent)")

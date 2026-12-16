@@ -727,6 +727,18 @@ def _run_log_commit_problem(name: str, value: Any) -> str | None:
     return None if is_full_commit(value) else f"{name} must be a full, lowercase commit hash"
 
 
+def _run_log_follows_problem(record: dict[str, Any]) -> str | None:
+    if "follows_run_log_uuid" in record and uuid_version(record["follows_run_log_uuid"]) != RUN_LOG_UUID_VERSION:
+        return f"follows_run_log_uuid is a lowercase version {RUN_LOG_UUID_VERSION} UUID"
+    if "whole_rerun_reason" not in record:
+        return None
+    if not is_text(record["whole_rerun_reason"]):
+        return "whole_rerun_reason is one line"
+    if "follows_run_log_uuid" not in record or "reviewed_since" in record:
+        return "whole_rerun_reason is only on a whole run (no reviewed_since) that follows an earlier run (follows_run_log_uuid)"
+    return None
+
+
 def _run_log_lint_problem(lint: Any) -> str | None:
     if not isinstance(lint, dict) or set(lint) != {"findings"} or not isinstance(lint["findings"], dict):
         return "lint holds findings: a mapping of check ID to count (empty when clean)"
@@ -811,6 +823,7 @@ def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Fi
         None if is_text(record["branch"]) else "branch is one line",
         None if record["mode"] in battery_modes else f"mode `{record['mode']}` is not in registry:battery-modes",
         *(_run_log_commit_problem(name, record[name]) for name in ("reviewed_head", "reviewed_since") if name in record),
+        _run_log_follows_problem(record),
         _run_log_lint_problem(record["lint"]),
         _run_log_guardrails_problem(record["guardrails"]),
         None if "cost" not in record else _run_log_cost_problem(record["cost"]),

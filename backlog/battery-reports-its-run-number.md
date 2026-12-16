@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-`guideline:review-battery` § When the Battery Runs has the session warn the maintainer and wait at the third run over the same work, counting from the branch's run logs. No tool counts the runs: `engine-review scope` and `new-run-log` do not say which run this is.
+`guideline:review-battery` § When the Battery Runs has the session warn the maintainer and wait when the third run over the same work still finds a violation, counting from the branch's run logs. No tool counts the runs: `engine-review scope` and `new-run-log` do not say which run this is.
 
 ## Why It Matters
 
@@ -27,9 +27,9 @@ The known gap meanwhile: the session counts the runs itself from `guard-log/`. I
 ## Context to Resume
 
 - The rule: `decision:2026-12-15-the-review-battery-is-never-cut-short-and-waits-at-its-third-run` § Consequences.
-- What the logs carry: `branch`, `reviewed_head`, and `reviewed_since` on a re-run (`guideline:review-battery` § Run Log).
+- What the logs carry: `branch`, `reviewed_head`, `reviewed_since` on a re-run, `follows_run_log_uuid` on every run after the branch's first, and `whole_rerun_reason` on a whole re-run (`guideline:review-battery` § Run Log). The chain of `follows_run_log_uuid` already holds every run in order.
 - Open question: whether a run log should name the request it reviewed (a request UUID), so that two requests on one branch are counted apart.
 
 ## Intended Shape
 
-`engine-review scope` prints the run number: the last whole run on the branch (no `reviewed_since`) and each re-run chained to it by `reviewed_since`. From the third run on, it adds the warning line the guideline requires. `new-run-log` records the number. Tests cover a first run, a re-run chain, and a whole run after a rebase, which restarts the count as `guideline:review-battery` § When the Battery Runs now reads; whether a whole run should restart the count is an open question for the maintainer, to settle before this item is built.
+`engine-review scope` prints the run number, walking the `follows_run_log_uuid` chain back to the last whole run (no `reviewed_since`); a whole re-run restarts the count, as `guideline:review-battery` § When the Battery Runs reads. At the third run it prints the rule: a clean run ends the battery, and one still finding a violation warns and waits. `new-run-log` records the number. Tests cover a first run, a re-run chain, and a whole re-run after a rebase.
