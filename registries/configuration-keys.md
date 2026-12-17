@@ -129,14 +129,6 @@ The standard modules a repository selects, at its root or in a project (`artifac
 | `without` | List of `{module_uuid, module_slug}` | Not set | Standard modules left out: a bundle's member, or, in a project, a standard module the root selects |
 | `engines` | List of `{engine_slug, engine_uuid, required_slots}` | Not set | The engines that work here and the slots each requires, written by `engine-module defaults`; the slot rules check them |
 
-## .engine-migrate.yaml
-
-How `engine-migrate` runs in this repository (`guideline:shapes-and-migrations` § Migrating). The file is optional; without it every key takes its default. Its reader refuses any other key or value.
-
-| Key | Values | Default | Description |
-| --- | --- | --- | --- |
-| `existing_records_follow_templates` | `just-in-time` or `in-the-same-run` | `just-in-time` | When records already written are brought to a record template the kernel updated. `just-in-time`: when each is next edited. `in-the-same-run`: the `engine-migrate` run that takes the update lists every living record's remaining work, one `work` line per item, and exits 3 until none is left, so the session applies it in the pin move's pull request. Sealed records are never listed |
-
 ## .engine-stop-guard.yaml
 
 | Key | Values | Default | Description |

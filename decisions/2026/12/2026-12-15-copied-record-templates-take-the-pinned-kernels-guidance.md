@@ -24,7 +24,7 @@ The scaffold copies the kernel's record templates into each engine's `templates/
 1. **A repository's copies of the kernel's record templates are kernel-owned.** A copy is a file directly in the root's `templates/records/` under the name of one of the pinned kernel's record templates.
 2. **`engine-migrate` brings each copy's guidance to the pinned kernel's on every run**, after the shape steps: the copy's front-matter lines starting `#` are replaced by the kernel's, written as the last lines of its front matter, and nothing else in the copy changes (`template-guidance-refresh`). It is a pass beside the steps, not a step: it reads the pinned kernel's templates, so its output follows the kernel rather than being frozen.
 3. **`--check` and `engine-lint` report a stale copy**, the latter under `SHAPE_CURRENT`, naming the migrate command.
-4. **Records follow an updated template just in time, unless the repository chooses the same run.** `existing_records_follow_templates` in `.engine-migrate.yaml` is `just-in-time` by default. Set to `in-the-same-run`, `engine-migrate` lists, for each template the kernel updated, what each living record of its kind still needs, and exits 3 while anything is listed; the session applies the list in the pin move's pull request. Mechanical changes are the shape steps, which run whatever the setting; the list holds what needs judgement. A sealed record is never listed. The setting is the repository's own, in its configuration file, never an environment variable (`decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`).
+4. **Records follow an updated template just in time, unless a run asks for the same run.** By default a record is brought to an updated template when it is next edited. With `--existing-records-follow-templates`, `engine-migrate` lists, for each template the kernel updated, what each living record of its kind still needs, and exits 3 while anything is listed; the session applies the list in the pin move's pull request. Mechanical changes are the shape steps, which run with or without the flag; the list holds what needs judgement. A sealed record is never listed. The choice is a command-line flag, not a configuration file, until the unified settings system holds it.
 
 The rules: `guideline:shapes-and-migrations` § Migrating, 5 and 6.
 
@@ -50,7 +50,7 @@ After the shape steps, `engine-migrate` replaces a copy's `#` front-matter lines
 
 **Disadvantages**
 
-- The template bodies (placeholder sections) can still drift until `backlog:kernel-pin-update` is built. Every standardized kernel update to a template then reaches an engine as a whole copy. Bringing existing records to a new template stays agents' work, done just in time, when a record is next edited, unless the repository sets `existing_records_follow_templates: in-the-same-run`, which lists that work in the pin move's run for the session to apply then.
+- The template bodies (placeholder sections) can still drift until `backlog:kernel-pin-update` is built. Every standardized kernel update to a template then reaches an engine as a whole copy. Bringing existing records to a new template stays agents' work, done just in time, when a record is next edited, unless the pin move's run passes `--existing-records-follow-templates`, which lists that work for the session to apply then.
 - A second mechanism beside the steps, with its own rule that it is not frozen.
 
 ### A migration step per guidance change
@@ -82,7 +82,7 @@ Each change to a kernel template's guidance ships as a new migration step, with 
 
 ## Consequences
 
-- With `existing_records_follow_templates: in-the-same-run`, a pin move that updates a template is not done until its `work` lines are applied. The list is computed from the copy as `engine-migrate` finds it, so a process that overwrites the copies whole (`backlog:kernel-pin-update`) must take the list before it does. A plain run refreshes the copies' guidance, after which the fields that guidance offers no longer differ, so the session keeps the list the first run printed, or runs `--check` first.
+- With `--existing-records-follow-templates`, a pin move that updates a template is not done until its `work` lines are applied. The list is computed from the copy as `engine-migrate` finds it, so a process that overwrites the copies whole (`backlog:kernel-pin-update`) must take the list before it does. A plain run refreshes the copies' guidance, after which the fields that guidance offers no longer differ, so the session keeps the list the first run printed, or runs `--check` first.
 - `engine-migrate` has a third phase after moves and steps; `--check` names each stale copy as needing `template-guidance-refresh`.
 - An engine whose pin moves sees a `SHAPE_CURRENT` finding on each stale copy until it runs the migrate command.
 - A guidance line an engine changed on purpose in its copy is overwritten: guidance is the kernel's, and an engine's own guidance belongs in its own templates, under names the kernel does not use.

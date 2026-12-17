@@ -1,20 +1,12 @@
-"""Records follow an updated template in the same run, where the repository chooses it (`.engine-migrate.yaml`)."""
+"""Records follow an updated template in the same run when `engine-migrate --existing-records-follow-templates` asks for it."""
 
 from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.kernel_data import RECORD_TEMPLATES, read_template
 from convergence_engine_kernel.migrations import cli
 from convergence_engine_kernel.migrations.record_updates import TemplateChanges, record_work, template_changes
-from convergence_engine_kernel.migrations.settings import (
-    IN_THE_SAME_RUN,
-    JUST_IN_TIME,
-    MIGRATE_CONFIG_FILE,
-    migrate_settings_from,
-    read_migrate_settings,
-)
 
 BACKLOG_TEMPLATE = "backlog.template.md"
 COPY = f"{RECORD_TEMPLATES}/{BACKLOG_TEMPLATE}"
@@ -65,32 +57,7 @@ def write(root: Path, relative: str, text: str) -> Path:
     return path
 
 
-def same_run(root: Path) -> None:
-    write(root, MIGRATE_CONFIG_FILE, f"existing_records_follow_templates: {IN_THE_SAME_RUN}\n")
-
-
-class TestSettings:
-    def test_the_default_is_just_in_time(self, tmp_path: Path) -> None:
-        assert read_migrate_settings(tmp_path).existing_records_follow_templates == JUST_IN_TIME
-        assert migrate_settings_from(None).existing_records_follow_templates == JUST_IN_TIME
-        assert migrate_settings_from({}).existing_records_follow_templates == JUST_IN_TIME
-
-    def test_a_repository_chooses_the_same_run(self, tmp_path: Path) -> None:
-        same_run(tmp_path)
-        assert read_migrate_settings(tmp_path).records_follow_in_the_same_run
-
-    @pytest.mark.parametrize(
-        ("raw", "message"),
-        [
-            ({"existing_records_follow_templates": "always"}, "not 'always'"),
-            ({"existing_records_follow_templates": True}, "not True"),
-            ({"unknown": 1}, "holding only"),
-            (["in-the-same-run"], "holding only"),
-        ],
-    )
-    def test_an_unknown_key_or_value_is_refused(self, raw: object, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
-            migrate_settings_from(raw)
+FOLLOW = "--existing-records-follow-templates"
 
 
 class TestTemplateChanges:
@@ -128,11 +95,10 @@ class TestRecordWork:
 
 class TestEngineMigrate:
     def test_in_the_same_run_lists_each_records_work_and_exits_3(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        same_run(tmp_path)
         write(tmp_path, COPY, older_copy(read_template(BACKLOG_TEMPLATE)))
         write(tmp_path, "backlog/an-item.md", RECORD)
 
-        assert cli.main([str(tmp_path)]) == cli.WORK_OWED
+        assert cli.main([str(tmp_path), FOLLOW]) == cli.WORK_OWED
 
         out = capsys.readouterr().out
         assert "work\tbacklog/an-item.md\tadd § Intended Shape where it applies: the template now has it" in out
@@ -140,17 +106,16 @@ class TestEngineMigrate:
         assert "1 file(s) migrated" in out  # the guidance refresh still ran
 
     def test_check_lists_the_same_work_and_changes_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        same_run(tmp_path)
         copy = write(tmp_path, COPY, older_copy(read_template(BACKLOG_TEMPLATE)))
         before = copy.read_text(encoding="utf-8")
         write(tmp_path, "backlog/an-item.md", RECORD)
 
-        assert cli.main([str(tmp_path), "--check"]) == 1
+        assert cli.main([str(tmp_path), "--check", FOLLOW]) == 1
 
         assert "work\tbacklog/an-item.md\tadd § Intended Shape" in capsys.readouterr().out
         assert copy.read_text(encoding="utf-8") == before
 
-    def test_just_in_time_lists_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_without_the_flag_records_follow_just_in_time(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         write(tmp_path, COPY, older_copy(read_template(BACKLOG_TEMPLATE)))
         write(tmp_path, "backlog/an-item.md", RECORD)
 
@@ -159,18 +124,19 @@ class TestEngineMigrate:
         assert "work\t" not in capsys.readouterr().out
 
     def test_a_sealed_record_is_never_listed(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        same_run(tmp_path)
         kernel = read_template("decision.template.md")
         write(tmp_path, DECISION_COPY, kernel.replace("## Consequences", "## Former Section\n\n{x}\n\n## Consequences"))
         write(tmp_path, "decisions/2026/12/2026-12-16-a-decision.md", "---\ndecision_uuid: x\n---\n\n# A\n\n## Former Section\n\nx\n")
 
-        cli.main([str(tmp_path)])
+        cli.main([str(tmp_path), FOLLOW])
 
         assert "work\t" not in capsys.readouterr().out
 
-    def test_an_unreadable_setting_stops_the_run(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        write(tmp_path, MIGRATE_CONFIG_FILE, "existing_records_follow_templates: sometimes\n")
+    def test_a_configuration_file_is_never_read(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        write(tmp_path, ".engine-migrate.yaml", "existing_records_follow_templates: in-the-same-run\n")
+        write(tmp_path, COPY, older_copy(read_template(BACKLOG_TEMPLATE)))
+        write(tmp_path, "backlog/an-item.md", RECORD)
 
-        assert cli.main([str(tmp_path)]) == 2
+        assert cli.main([str(tmp_path)]) == 0
 
-        assert "not 'sometimes'" in capsys.readouterr().err
+        assert "work\t" not in capsys.readouterr().out

@@ -1,9 +1,9 @@
 """What a template update leaves to do in the records already written to it.
 
 When a repository's copy of a kernel record template differs from the pinned kernel's, the kernel has updated the template.
-The shape steps (migrations/steps.py) already make every mechanical change to every record, whatever the setting. What is
+The shape steps (migrations/steps.py) already make every mechanical change to every record, with or without the flag. What is
 left needs judgement: a section the template now has, which a record may or may not need; a section it no longer has, whose
-content must go somewhere; a field it now offers or no longer has. With `existing_records_follow_templates: in-the-same-run`,
+content must go somewhere; a field it now offers or no longer has. With `--existing-records-follow-templates`,
 `engine-migrate` lists these for each living record of the template's kind, for the session to apply before the pin move
 is done. A sealed record is never listed: it is never edited.
 

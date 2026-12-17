@@ -3,10 +3,10 @@
 Run when the kernel pin moves, as one Change marked as a correction. First it moves records whose kind's home changed,
 rewriting every reference to them (migrations/moves.py); then it brings each file to its kind's current shape
 (migrations/steps.py); last it brings each copied record template's guidance to the pinned kernel's
-(migrations/template_guidance.py). Where `.engine-migrate.yaml` sets `existing_records_follow_templates: in-the-same-run`, it
-also lists, for each template the kernel updated, what each living record of its kind still needs (migrations/record_updates.py),
-one `work` line per item, and exits 3 so the list is not missed. `--check` changes nothing and exits 1 when a file is still in an
-older shape or home. Running it twice changes nothing.
+(migrations/template_guidance.py). With `--existing-records-follow-templates` it also lists, for each template the kernel
+updated, what each living record of its kind still needs (migrations/record_updates.py), one `work` line per item, and exits 3
+so the list is not missed; without it, records follow just in time, when next edited. `--check` changes nothing and exits 1
+when a file is still in an older shape or home. Running it twice changes nothing.
 """
 
 import argparse
@@ -15,11 +15,9 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.atomic_files import replace_atomically
-from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.kernel_data import RECORD_TEMPLATES, read_template
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.record_updates import record_work, template_changes
-from convergence_engine_kernel.migrations.settings import read_migrate_settings
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
 from convergence_engine_kernel.migrations.template_guidance import (
     TEMPLATE_GUIDANCE_REFRESH,
@@ -124,13 +122,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="engine-migrate", description="Bring machine-read files to the pinned kernel's shapes.")
     parser.add_argument("root", nargs="?", default=".", help="the repository root (default: the current directory)")
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 when a file is in an older shape")
+    parser.add_argument(
+        "--existing-records-follow-templates",
+        action="store_true",
+        help="for each record template the kernel updated, list what each living record of its kind still needs, one `work` line "
+        "per item, and exit 3 while any is listed (default: records follow just in time, when next edited)",
+    )
     arguments = parser.parse_args(argv)
     root = Path(arguments.root).resolve()
-    try:
-        settings = read_migrate_settings(root)
-    except KernelError as error:
-        print(f"engine-migrate: {error}", file=sys.stderr)
-        return 2
     outstanding = _move_records(root, _all_files(root), arguments.check)
     for name in migrated_paths(_all_files(root)):
         text = (root / name).read_text(encoding="utf-8")
@@ -143,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             replace_atomically(root / name, migrated(name, text))
             print(f"engine-migrate: {name}: applied {', '.join(needed)}")
-    stale, work = _refresh_template_guidance(root, _all_files(root), arguments.check, settings.records_follow_in_the_same_run)
+    stale, work = _refresh_template_guidance(root, _all_files(root), arguments.check, arguments.existing_records_follow_templates)
     outstanding += stale
     if work:
         print(
