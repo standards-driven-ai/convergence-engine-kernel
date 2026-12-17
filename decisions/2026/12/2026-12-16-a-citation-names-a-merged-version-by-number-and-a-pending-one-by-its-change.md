@@ -38,7 +38,7 @@ The rules a session follows are in `guideline:versioning` § Citations. This rev
 
 Readers rank two things highest: a citation that costs few tokens, and one that shows where a version stands at a glance. A number does both for every merged version, which is nearly every citation a reader meets. The pending form keeps the same `v` grammar and adds a short tag only while the version is really unsettled. So the suffix is information, not noise, and it goes away on its own once the Change merges.
 
-The price is the rewrite. Each pending citation needs a commit once its Change merges, in every repository that cites it, and so more requests: cost follows the number of requests more than their size, as the request metrics found. Batching the rewrite into the next migration, which the setting allows, keeps that to the requests a repository already makes. If the rewrite proves hard in practice (it fails to run, or the extra requests cost too much), the fallback is option 3, short Change tags with no numbers, which never rewrites.
+The price is the rewrite. Each pending citation needs a commit once its Change merges, in every repository that cites it, and so more requests. What that costs is not yet known; it should be measured once the rewrite runs. Batching the rewrite into the next migration, which the setting allows, keeps that to the requests a repository already makes. If the rewrite proves hard in practice (it fails to run, or the extra requests cost too much), the fallback is option 3, short Change tags with no numbers, which never rewrites.
 
 Collisions differ between the two. In option 1 a tag lives only until its Change merges and the tool replaces it, so a collision is transient. Lint finds one when a new Change covering the record ends like an existing tag, and the fix is to lengthen the tag. In option 3 a tag is permanent, so a collision must be prevented when the Change is created, because a citation written short cannot later be told apart from the newcomer. Scoping tags to the Changes covering one record makes collisions rare in both: with six hex characters (24 bits) and a hundred Changes covering a record, the chance of any two sharing a tag is about 3 in 10,000 (birthday bound, k² / 2²⁵).
 
@@ -59,7 +59,7 @@ Collisions differ between the two. In option 1 a tag lives only until its Change
 
 **Disadvantages**
 
-- A tool must rewrite each pending citation after merge, in every repository that cites it: extra commits and requests, and cost follows request count.
+- A tool must rewrite each pending citation after merge, in every repository that cites it: extra commits and requests, at a cost to be measured once it runs.
 - The rewrite must not count as a Change to the citing record; it is `migrated`.
 - The base can go stale when another pull request merges first, so it must be read as a hint.
 
