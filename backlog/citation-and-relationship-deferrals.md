@@ -19,7 +19,7 @@ cites_decisions:
 
 ## What
 
-Parts of typed citations (`pattern:relationship-field-names`) and of the since-cited view (`guideline:finding-context`) left out when they were built, each until its trigger, and the ruling still awaited that they depend on.
+Parts of typed citations (`pattern:relationship-field-names`) and of the since-cited view (`guideline:finding-context`) left out when they were built, each until its trigger. The citation's version form and kernel records cited from an engine were built once the form was ruled (`decision:2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change`).
 
 ## Why It Matters
 
@@ -31,6 +31,5 @@ Each leaves a known gap; listing them keeps a trigger from passing unnoticed.
 
 ## Intended Shape
 
-1. **Kernel records cited from an engine.** The view answers only for records this repository's history holds. Intended: an engine reads its pinned kernel's history for them; the maintainer asked for it to be solved once the version form is ruled. Trigger: the citation's version form is ruled. Gap: the view says the record is held elsewhere.
-2. **The citation's version form.** The maintainer approved read points but said "This doesn't seem final. We have more work to do", questioning numbers against Change UUIDs. `read_at_commit` and `read_after_change_uuid` stay as they are, read by `versions.queries.cited_commit` alone, which is all a new form changes; a citation written as a plain ID in prose stays unversioned until then. Trigger: the form is ruled. Gap: the current form stands.
-3. **The standards repository's technical design names its standards in `conforms_to`.** The maintainer ruled that the technical design's `made_under` becomes `conforms_to`, the field a Change uses (`decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it`). The standards repository makes that change, with its own migration, on its own pull request. Trigger: it pins this kernel. Gap: until then the two names differ.
+1. **The standards repository's technical design names its standards in `conforms_to`.** The maintainer ruled that the technical design's `made_under` becomes `conforms_to`, the field a Change uses (`decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it`). The standards repository makes that change, with its own migration, on its own pull request. Trigger: it pins this kernel. Gap: until then the two names differ.
+2. **Two flags become settings.** Numbering pending citation versions with the migration (`engine-migrate --number-pending-citations`, off by default) and the path of a local kernel clone for the since-cited view (`--kernel-clone`) are flags until unified settings land; the first is listed there as `records.number_pending_citations`. Trigger: unified settings land in the kernel. Gap: each run must pass the flag.
