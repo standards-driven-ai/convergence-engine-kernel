@@ -2,7 +2,9 @@
 strings the battery holds in force, read from the main checkout's local file in every worktree; never printing a string."""
 
 import io
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -206,3 +208,55 @@ class TestTheHooks:
         )
         assert result.returncode == outcome
         assert (tmp_path / "calls").read_text() == f"run --frozen engine-review check-forbidden-strings --pushed\n{line}\n"
+
+
+class TestThroughGit:
+    """The engine's own hooks, run by git itself: a stand-in `uv` sends the forbidden-string check to this build's
+    `engine-review` and passes every other step, so only the check decides."""
+
+    @pytest.fixture
+    def hooked(self, engine: Path, tmp_path: Path) -> dict[str, str]:
+        stub = tmp_path / "bin"
+        stub.mkdir()
+        engine_review = Path(sys.executable).parent / "engine-review"
+        (stub / "uv").write_text(
+            '#!/bin/sh\n[ "$1" = run ] && shift\n[ "$1" = --frozen ] && shift\n'
+            f'if [ "$1" = engine-review ] && [ "$2" = check-forbidden-strings ]; then shift; exec "{engine_review}" "$@"; fi\nexit 0\n'
+        )
+        (stub / "uv").chmod(0o755)
+        git(engine, "config", "core.hooksPath", ".githooks")
+        return dict(os.environ, PATH=f"{stub}{os.pathsep}{os.environ['PATH']}")
+
+    def run_git(self, root: Path, environment: dict[str, str], *arguments: str) -> subprocess.CompletedProcess[str]:
+        command = ["git", "-C", str(root), "-c", "user.name=test", "-c", "user.email=test@example.invalid", *arguments]
+        return subprocess.run(command, capture_output=True, text=True, env=environment, check=False)
+
+    def test_the_pre_commit_hook_refuses_a_listed_string_and_passes_clean_content(self, engine: Path, hooked: dict[str, str]) -> None:
+        (engine / "notes.md").write_text(f"by {LOCAL_STRING}\n")
+        git(engine, "add", "notes.md")
+        refused = self.run_git(engine, hooked, "commit", "-q", "-m", "carries it")
+        assert refused.returncode != 0 and "- string 1 (local file): notes.md:1" in refused.stderr
+        assert LOCAL_STRING.lower() not in (refused.stdout + refused.stderr).lower()
+        (engine / "notes.md").write_text("clean\n")
+        git(engine, "add", "notes.md")
+        assert self.run_git(engine, hooked, "commit", "-q", "-m", "clean").returncode == 0
+
+    def test_the_pre_push_hook_refuses_a_listed_string_and_passes_a_clean_push(
+        self, engine: Path, hooked: dict[str, str], tmp_path: Path
+    ) -> None:
+        bare = tmp_path / "remote.git"
+        git(tmp_path, "init", "-q", "--bare", str(bare))
+        git(engine, "remote", "add", "origin", str(bare))
+        assert self.run_git(engine, hooked, "push", "-q", "origin", "main").returncode == 0
+        adding = commit_file(engine, "notes.md", f"by {LOCAL_STRING}\n", "skips the commit hook")
+        refused = self.run_git(engine, hooked, "push", "-q", "origin", "main")
+        assert refused.returncode != 0 and f"notes.md:1 in commit {adding[:12]}" in refused.stderr
+        assert LOCAL_STRING.lower() not in (refused.stdout + refused.stderr).lower()
+
+    def test_a_worktree_commit_is_refused_by_the_main_checkouts_list(self, engine: Path, hooked: dict[str, str], tmp_path: Path) -> None:
+        linked = tmp_path / "linked"
+        git(engine, "worktree", "add", "-q", str(linked), "-b", "other")
+        (linked / "notes.md").write_text(f"by {LOCAL_STRING}\n")
+        git(linked, "add", "notes.md")
+        refused = self.run_git(linked, hooked, "commit", "-q", "-m", "carries it")
+        assert refused.returncode != 0 and "- string 1 (local file): notes.md:1" in refused.stderr
