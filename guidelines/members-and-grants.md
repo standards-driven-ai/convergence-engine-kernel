@@ -2,11 +2,12 @@
 guideline_uuid: 88e96158-457b-49cf-9154-030eb3237b34
 guideline_slug: members-and-grants
 title: "Members, Grants and Ratification"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
+  - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
 ---
 
 # Members, Grants and Ratification
@@ -24,11 +25,12 @@ How a member is recorded, how a grant gives a member a capability, and how a rec
 1. **A grant gives one member capabilities, listed in full** (`registry:capabilities`, and a standard module's: item 5), in one or more statements. `role_slug` may name the role it was issued from (`registry:roles`), but the statements are the proof, so a later change to a role never changes what a past grant proved. Create one with `task record -- new grant --slug … --title … --member-uuid … (--role … | --capability …)`; its slug starts with the day it starts and never names the member.
 2. **A statement** is `{effect, capabilities, within, conditions}` (`GRANT_STATEMENTS`). `effect` is `allow` or `deny` (`registry:grant-effects`). `within` narrows where it holds; a record is covered only when it matches every key present, and a key left out or empty holds everywhere in the grant's domain:
    - `engine_uuids`: the record is in one of these engines;
+   - `recorded_by_engine_uuids`: the record is a Change recorded by one of these engines (`recorded_by_engine_uuid`), wherever it lives; a person's own Change names none, so no value covers it;
    - `package_uuids`: the record's `scope` is one of these packages, so a repository-scoped record is not covered;
    - `scopes`: the record's scope is of one of these kinds (`registry:grant-scopes`), so `[repository]` covers an engine's own records and none of its packages';
    - `concerns`: every concern the record lists is here, and a record that lists none is not covered;
    - `result_kinds`: for `ratify-result`, the result's kind is one of these.
-3. **A wildcard is a whole value.** `["*"]`, alone, stands for any value of `engine_uuids`, `concerns` or `result_kinds`, and still needs the record to have one; it is never allowed on capabilities, packages or scopes, and never inside a word.
+3. **A wildcard is a whole value.** `["*"]`, alone, stands for any value of `engine_uuids`, `recorded_by_engine_uuids`, `concerns` or `result_kinds`, and still needs the record to have one; it is never allowed on capabilities, packages or scopes, and never inside a word.
 4. **Deny first, then allow, else refuse.** A deny statement naming the capability and covering the record refuses it, whatever any allow statement says. Otherwise an allow statement naming it and covering the record entitles the mark. Anything else is refused, and an error while checking refuses too.
 5. **A standard module's capability.** A capability a selected standard module's kind is signed by (`signed_by`) is known where that module is selected, like the kernel's, and a grant there names it bare (`confirm-use-case`). Anywhere, the members-and-grants workspace included, a grant names it qualified by the module's slug, `{module_slug}/{capability}` (`use-case/confirm-use-case`). A qualified name is checked for its shape where the grant is written (`GRANT_STATEMENTS`) and for what it names where the grant is relied on: it entitles only a mark on a kind that the selected module of that slug declares with that `signed_by`, so a module not selected there, a capability the module does not sign with, or another module's kind is covered by nothing. The qualified name is that module's capability, not a narrowing: `within` still says where it holds. A bare name is every capability of that name known where the mark is made, so selecting a module whose kind is signed under a name a grant already lists widens that grant; a grant meant for one module's capability names it qualified. Which module declares the kind is a fact the mark records (`covered_as.module_slug`, § Ratifying a Record). A deny statement refuses under either name (in delegation: § Roots and Delegation). Why: `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`.
 6. **Conditions are recorded and not yet evaluated.** Each is `{attribute, operator, values}`. Until the kernel evaluates them, an allow statement carrying conditions covers nothing, and a deny statement carrying them denies as if it had none.
@@ -50,7 +52,7 @@ How a member is recorded, how a grant gives a member a capability, and how a rec
 4. **One mark per record.** Until the record is merged to the default branch with a mark, it is not sealed: edit it and ratify it again, and the tool replaces the earlier mark; the final mark holds. Once merged with a mark it is sealed, the tool refuses a new mark, and a later record changes it (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`).
 5. **A mark without a grant** leaves `grant` out; it is never null (`engine-migrate` drops one). In an official repository (the kernel, an engine, the standards) every mark is of this kind. In a workspace it is accepted on a day before the workspace's `grants_required_from_on`; on or after it, it is reported (`GRANT_MISSING`, a warning). A root's mark always names no grant.
 6. **A record in a package** cannot be covered until package scopes resolve to their UUIDs, so signing it under a grant is refused.
-7. **After ratifying a Decision,** in the same change, set the standards it backs from `draft` to `active` and carry out what its Consequences say happens once it is signed; lint warns on a standard still draft once every Decision it names is ratified (`DRAFT_AFTER_RATIFICATION`).
+7. **After ratifying a Decision,** in the same change, carry out what its Consequences say happens once it is signed. The standards it backs come into force with it: their standing is computed from its mark, so nothing in them is edited (`decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it`).
 
 ## Signed Statements
 

@@ -2,7 +2,7 @@
 backlog_item_uuid: cac541f0-f451-4568-a732-00d0f665daaf
 backlog_item_slug: prune-sources
 title: "A tool that prunes sources of one form, by date and subject, with an optional move"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-06
 discovered_by: "Planning, 2026-12-06"
 trigger: "The source records kind exists (backlog:source-records) and sources of one form pile up past their value"
 concerns: [sourcing, efficiency]
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, record_title: "Source records: a form, a source field, a template per form, and research management"}
 ---
 

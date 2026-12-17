@@ -2,7 +2,7 @@
 guideline_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8
 guideline_slug: shapes-and-migrations
 title: "Shapes and Migrations"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
@@ -29,5 +29,5 @@ How the shape of a machine-read file or a record field changes, how the kernel's
 
 1. **A migration is a kernel step**: a pure function from a file's text in one shape to its text in the next (for a record, from one version of its kind's schema to the next, raising the `record_schema_version` it states), in `convergence_engine_kernel.migrations.steps`, oldest first, with a before and an after fixture in `tests/fixtures/migrations/{step_slug}/`.
 2. **Running the chain twice changes nothing.** A step leaves a file that is not in its old shape exactly as it was.
-3. **A pin move runs the chain.** When a repository moves its kernel pin, `engine-migrate` runs in the same pull request, as one Change marked as a correction. `engine-migrate --check` changes nothing and exits 1 while any file is in an older shape.
+3. **A pin move runs the chain.** When a repository moves its kernel pin, `engine-migrate` runs in the same pull request, as one Change whose `covers_records` lists each record the chain rewrote as `migrated`, which the version index ignores (`registry:change-effects`). `engine-migrate --check` changes nothing and exits 1 while any file is in an older shape.
 4. **A record whose kind's home changed is moved first.** Before any shape step, `engine-migrate` moves such records and rewrites every path reference to them, repository paths and relative Markdown links alike, so a pin move leaves no reference behind. The kernel's one move today: each Decision into its scope's `decisions/{YYYY}/{MM}/` folders, by its date (`decision-month-folders`; `guideline:writing-records` § Decisions). `--check` names each record still to move.

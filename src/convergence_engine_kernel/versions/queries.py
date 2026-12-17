@@ -11,10 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from convergence_engine_kernel.versions import history, store
-from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, misplaced_change_record
+from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, MIGRATING_EFFECT, misplaced_change_record
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex
+from convergence_engine_kernel.versions.version_form import VERSION_FORM, PendingVersion, changes_named, parsed_version
 
 UNDECLARED_EFFECTS = frozenset({"superseded"})  # a Change may declare these without its commits touching the record
 
@@ -42,9 +43,41 @@ class CitationState:
 
 
 @dataclass(frozen=True)
+class CitedCommit:
+    """The merged commit a citation's version names, and where it sits on the line."""
+
+    commit: str
+    seq: int
+
+
+@dataclass(frozen=True)
+class NoVersionCited:
+    """The citation, and the result holding it, name no version."""
+
+
+@dataclass(frozen=True)
+class VersionPending:
+    """The citation names a version made by a Change that has not reached the default branch."""
+
+    detail: str
+
+
+@dataclass(frozen=True)
+class VersionNotResolvable:
+    """The citation names a version that names no merged state: a branch commit, or one this clone does not hold."""
+
+    detail: str
+
+
+ReadPoint = CitedCommit | NoVersionCited | VersionPending | VersionNotResolvable
+
+
+@dataclass(frozen=True)
 class AgreementProblem:
     change_uuid: str | None
     message: str
+    # untouched-declaration | undeclared-touch | misplaced-record | unrecorded-change | unnamed-change | edited-record | altered-twice
+    problem_kind: str = ""
 
 
 def line_position(index: VersionIndex, root: Path, revision: str) -> int:
@@ -63,10 +96,13 @@ def record_number(index: VersionIndex, record_uuid: str, at_seq: int | None = No
 
 
 def record_versions(index: VersionIndex, record_uuid: str) -> list[Version]:
-    """Every Change that reached the line for the record, each with the record's number once it had."""
+    """Every Change that reached the line for the record, each with the record's number once it had; a migration's
+    mechanical touch is no version of it."""
     versions = []
     number = 1
     for row in store.record_versions(index.conn, record_uuid):
+        if row.effect == MIGRATING_EFFECT:
+            continue
         number += row.effect == ALTERING_EFFECT
         committed_on = datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date()
         versions.append(Version(number, row.change_uuid, row.effect, row.commit_id, committed_on))
@@ -89,18 +125,93 @@ def read_at_commit(index: VersionIndex, root: Path, head: str = "HEAD") -> str:
     return found[0]
 
 
+def version_seq(index: VersionIndex, record_uuid: str, number: int) -> int | None:
+    """Where on the line a version of the record is read: where the Change that made it reached the line. A first version
+    is read where the Change that added it reached the line, or, made before Change records existed, at its last state
+    (just before the Change that made the second, or the tip), so it needs no Change to be cited. None for a number the
+    record never had."""
+    rows = [row for row in store.record_versions(index.conn, record_uuid) if row.effect != MIGRATING_EFFECT]
+    altering = [row.seq for row in rows if row.effect == ALTERING_EFFECT]
+    if not 1 <= number <= len(altering) + 1:
+        return None
+    if number > 1:
+        return altering[number - 2]
+    before_altering = [row.seq for row in rows if not altering or row.seq < altering[0]]
+    if before_altering:
+        return before_altering[0]
+    return altering[0] - 1 if altering else index.tip_seq
+
+
+def merged_changes_named(index: VersionIndex, record_uuid: str, tag: str) -> list[store.VersionRow]:
+    """The Changes that reached the line covering the record whose UUID ends with the tag."""
+    rows = {row.change_uuid: row for row in store.record_versions(index.conn, record_uuid)}
+    return [rows[change_uuid] for change_uuid in changes_named(tag, rows)]
+
+
+def pending_number(index: VersionIndex, record_uuid: str, version: PendingVersion) -> int | CitationProblem:
+    """The number a pending version took once its Change merged, or why it has none yet."""
+    named = merged_changes_named(index, record_uuid, version.tag)
+    if len(named) > 1:
+        return CitationProblem(f"tag {version.tag} names several Changes covering it; lengthen it", pending=False)
+    if not named:
+        return CitationProblem(f"no Change whose UUID ends {version.tag} and covers it has reached {index.branch_ref}", pending=True)
+    return record_number(index, record_uuid, named[0].seq)
+
+
+@dataclass(frozen=True)
+class CitationProblem:
+    detail: str
+    pending: bool  # the Change may yet merge; otherwise the version names nothing
+
+
+def cited_commit(index: VersionIndex, root: Path, citation: Citation) -> ReadPoint:
+    """The merged commit a citation's version names: the one place a citation's version form is read.
+
+    A citation names its version (`version_form`): `v{n}` is read where the Change that made it reached the line (`version_seq`),
+    and `v{base}+{tag}` as the number its Change gave the record once merged, by the tag alone. A citation with no
+    version is read at its own or the result's `read_at_commit`.
+    """
+    if citation.version is not None:
+        version = parsed_version(citation.version)
+        if version is None:
+            return VersionNotResolvable(f"{citation.version} is not {VERSION_FORM}")
+        if isinstance(version, PendingVersion):
+            number = pending_number(index, citation.record_uuid, version)
+            if isinstance(number, CitationProblem):
+                return VersionPending(number.detail) if number.pending else VersionNotResolvable(number.detail)
+        else:
+            number = version.number
+        found_seq = version_seq(index, citation.record_uuid, number)
+        if found_seq is None:
+            return VersionNotResolvable(f"it has no version {number}: v{record_number(index, citation.record_uuid)} is its newest")
+        seq = found_seq
+    elif not citation.read_at_commit:
+        return NoVersionCited()
+    else:
+        try:
+            seq = line_position(index, root, citation.read_at_commit)
+        except NotOnLine as error:
+            return VersionNotResolvable(str(error))
+    found = store.line_commit_at(index.conn, seq)
+    return CitedCommit(found[0], seq) if found else VersionNotResolvable(f"position {seq} is not on {index.branch_ref}'s line")
+
+
 def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | CitationState:
-    if citation.read_after_change_uuid:
-        seq = store.change_seq(index.conn, citation.read_after_change_uuid)
-        if seq is None:
-            return CitationState(citation, "pending", f"Change {citation.read_after_change_uuid} has not reached {index.branch_ref}")
-        return seq
-    if not citation.read_at_commit:
-        return CitationState(citation, "invalid", "names no read point: give the result or the citation a read_at_commit")
-    try:
-        return line_position(index, root, citation.read_at_commit)
-    except NotOnLine as error:
-        return CitationState(citation, "invalid", str(error))
+    match cited_commit(index, root, citation):
+        case CitedCommit(seq=seq):
+            return seq
+        case VersionPending(detail=detail):
+            return CitationState(citation, "pending", detail)
+        case NoVersionCited():
+            return CitationState(citation, "invalid", "names no version: give the citation a version, or the result a read_at_commit")
+        case VersionNotResolvable(detail=detail):
+            return CitationState(citation, "invalid", detail)
+
+
+def changes_since(index: VersionIndex, record_uuid: str, after_seq: int) -> list[store.ChangeSinceRow]:
+    """The Changes covering a record that reached the line after a cited version, oldest first; a migration's mechanical
+    touch is left out, since it changed nothing a reader of the record would act on."""
+    return [row for row in store.record_changes_after(index.conn, record_uuid, after_seq) if row.effect != MIGRATING_EFFECT]
 
 
 def citation_state(index: VersionIndex, root: Path, citation: Citation) -> CitationState:
@@ -133,7 +244,9 @@ def _altered_twice(index: VersionIndex) -> list[AgreementProblem]:
                 altering.setdefault(row.record_uuid, []).append(change_uuid)
     return [
         AgreementProblem(
-            changes[1], f"alters record {record_uuid}, which {changes[0]} in the same pull request alters too; fold them into one Change"
+            changes[1],
+            f"alters record {record_uuid}, which {changes[0]} in the same pull request alters too; fold them into one Change",
+            "altered-twice",
         )
         for record_uuid, changes in sorted(altering.items())
         if len(changes) > 1
@@ -153,30 +266,36 @@ def agreement_problems(
     for change_uuid, _, path in store.all_changes(index.conn):
         declared = store.covered_by_change(index.conn, change_uuid)
         problems += [
-            AgreementProblem(change_uuid, f"declares record {row.record_uuid} ({row.effect}), which no commit of it touched")
+            AgreementProblem(
+                change_uuid, f"declares record {row.record_uuid} ({row.effect}), which no commit of it touched", "untouched-declaration"
+            )
             for row in declared
             if row.effect not in UNDECLARED_EFFECTS and row.record_uuid not in touched.get(change_uuid, set())
         ]
         declared_uuids = {row.record_uuid for row in declared}
         problems += [
-            AgreementProblem(change_uuid, f"its commits touch record {record_uuid}, which it does not declare")
+            AgreementProblem(change_uuid, f"its commits touch record {record_uuid}, which it does not declare", "undeclared-touch")
             for record_uuid in sorted(touched.get(change_uuid, set()) - declared_uuids)
         ]
         misplaced = misplaced_change_record(path, change_uuid)
         if misplaced:
-            problems.append(AgreementProblem(change_uuid, f"its record {misplaced}"))
+            problems.append(AgreementProblem(change_uuid, f"its record {misplaced}", "misplaced-record"))
     recorded = {change_uuid for change_uuid, _, _ in store.all_changes(index.conn)}
     problems += [
-        AgreementProblem(change_uuid, "commits name it, but no record of it reached the line")
+        AgreementProblem(change_uuid, "commits name it, but no record of it reached the line", "unrecorded-change")
         for change_uuid in sorted(uuid for uuid in touched if uuid is not None and uuid not in recorded)
     ]
     problems += [
-        AgreementProblem(None, f"commit {row.commit_id} touches record {row.record_uuid} ({row.path}) and names no Change")
+        AgreementProblem(
+            None, f"commit {row.commit_id} touches record {row.record_uuid} ({row.path}) and names no Change", "unnamed-change"
+        )
         for row in touches
         if row.change_uuid is None and row.path not in excluded_paths
     ]
     problems += [
-        AgreementProblem(change_uuid, f"its record ({path}) was edited after it first reached the line; the edit changes no count")
+        AgreementProblem(
+            change_uuid, f"its record ({path}) was edited after it first reached the line; the edit changes no count", "edited-record"
+        )
         for change_uuid, _, path in store.all_change_edits(index.conn)
     ]
     return problems + (_altered_twice(index) if one_pull_request else [])

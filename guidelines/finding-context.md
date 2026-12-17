@@ -2,10 +2,11 @@
 guideline_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de
 guideline_slug: finding-context
 title: "Finding Context"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
+  - {record_kind: decision, record_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2, record_title: "The context tool shows what changed in a living record since it was cited"}
 ---
 
 # Finding Context
@@ -23,10 +24,15 @@ How a session, a subagent or a reviewer finds what a piece of work needs: the re
 | What may a change to it reach? | `reach <subject>` | What it governs (by field or by kind declaration) and checks, its later records, everything that cites it |
 | What does it lead to? | `trace <subject> --depth N`, `--within <glob>` or `--follow <field>`, alone or together | Files reached by following its citations outward, as far as the stopping rule says; refused without one |
 | What does it state a relationship with? | `trace <subject> --follow <field>` (repeatable; with `--depth` to stop sooner) | The records reached by following only the named typed fields, such as an endpoint specification's `serves_screens`, to their end; a field no kind in force declares as a link is refused |
-| Everything one kind of work needs, with the text | `gather <recipe> <subject>` (`recipes` lists them) | One bundle: a manifest with the reason for each item, then each item's text, only the governing section where that is all the work needs |
+| What changed in a living record since it was cited? | `since-cited <subject>` (`--field <field>`, repeatable, to keep one field's citations) | The versioned view of each living record it cites, described in `since-cited --help` (§ Following a Citation to a Living Record) |
+| Everything one kind of work needs, with the text | `gather <recipe> <subject>` (`recipes` lists them; `--since-cited` adds the since-cited view of the subject's citations) | One bundle: a manifest with the reason for each item, then each item's text, only the governing section where that is all the work needs |
 | What is written about a subject in words? | `topic "<words>"` | A candidate set, never a complete answer: ranked matches, literal matches, one link out of the best ten, and the other passes of their working-paper folders |
 
 `find "<words>"`, `show`, `read <subject>` and `run-sql` complete the set. `read` gives a record whose kind declares `read_whole` (a Decision) whole, however long; another long file gives its outline first, and `--section <heading>` gives one section.
+
+## Following a Citation to a Living Record
+
+A living record (its kind's `shape` is `living` in `record-kinds.yaml`) is edited in place, so the text a citation was read at may not be the text that stands now. Run `since-cited <record>` before relying on what a record cites from a living record: before applying a cited guideline or pattern, when reviewing work that cites one, and when a citation is reported out of date. Where the work also needs a `gather` bundle, add `--since-cited` to the `gather` call to get both in one answer; leave it off otherwise, since it costs tokens. In an engine, add `--kernel-clone PATH`, a local clone of the kernel holding the pinned commit, to see the history of the kernel's records it cites. What the view holds, and what it says where no version can be compared, is in `since-cited --help`. Only `versions.queries.cited_commit` reads a citation's version, for this view and the stale check alike. Why: `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited`.
 
 ## What the Tool Reads
 
@@ -54,5 +60,5 @@ Without the tool, gather the same by hand; this list is what the tool's answers 
 2. **Trust a complete answer, and say what a partial one covered.** Each answer ends with its coverage. A record answer is complete over what the files state; a topic set never is. Never report that nothing else exists from a topic set.
 3. **Pass a complete answer on whole.** When the tool answers a record question for another agent's work, hand that agent the answer with its tiers; never ask a gathering agent to choose from it.
 4. **A gap gets a fix.** When a session needed something the tool did not give, it adds the recipe step, field or `governed_by` entry in the same change, or records a backlog item. `misses --since <time> --base <commit>` lists the files a change touched that no call gave.
-5. **Write relations where the tool can read them.** A relation stated only in prose is invisible to `governs` and `trace`: put it in the typed field named for that relationship, declaring one on the record's kind when none fits yet (`artifact-types/registry.md` § The Record Header, rule 11). The kernel's own relationship fields are declared in `record-kinds.yaml`, such as `supersedes`, `revises` and `governed_by`, and each kind's template states those it declares; `related_paths` or `mechanism` holds a path. When the relation holds for every record of a kind, it goes in that kind's `governed_by` instead, never in both. Lint warns on a sentence in a record that states such a relation with no field naming the record (`RELATION_IN_PROSE`); a flag that names no relation is reworded or left, since the check advises.
+5. **Write relations where the tool can read them.** A relation stated only in prose is invisible to `governs` and `trace`: put it in the typed field named for that relationship, declaring one on the record's kind when none fits yet (`artifact-types/registry.md` § The Record Header, rule 11). The kernel's own relationship fields are declared in `record-kinds.yaml`, such as `supersedes`, `revises`, `governed_by` and, for a record cited without being changed, `cites_{plural of its kind}` (`cites_decisions`), and each kind's template states those it declares; a guardrail's `mechanism` holds the paths that carry it out, and any other record names a file that is not a record in its prose (`backlog:citing-a-file-that-is-not-a-record`). When the relation holds for every record of a kind, it goes in that kind's `governed_by` instead, never in both. Lint warns on a sentence in a record that states such a relation with no field naming the record (`RELATION_IN_PROSE`); a flag that names no relation is reworded or left, since the check advises.
 6. **Cite a record by its current name.** After a rename, every record citing a former name is updated in the same change (`REF_FORMER_NAME`, blocking); the tool still answers a question asked by a former name, from git's renames.

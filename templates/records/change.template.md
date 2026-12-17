@@ -2,18 +2,23 @@
 change_uuid: $change_uuid
 change_slug: $change_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 concerns: $concerns_yaml
-changed_paths: $changed_paths_yaml
+$change_link_lines
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
+# covers_records: [{record_uuid: <…>, effect: altered}]   each record its commits add, alter, correct, supersede or retire, with that effect (added, altered, corrected, superseded, retired); the version index counts `altered` (CHANGE_COVERS, CHANGE_RECORDS_IN_COMMITS)
+# changed_paths: [src/some_file.py, changes/YYYY/MM/DD/<slug>.md]   only where squash merging is allowed (squash_merge_allowed in .engine-lint.yaml): every path its commits change, written by `task record -- write-changed-paths --base …` before it merges; forbidden elsewhere, where git gives the paths (CHANGE_PATHS_POLICY)
+# branch_commits: [<full commit hash>, …]   beside changed_paths, written by the same command: the commits naming it, oldest first, the commit recording the list left out
+# requested_in: member-request   what asked for it: a value of registry:change-origins, or a reference object to a record at least as readable as this one, such as a backlog item ({record_kind: backlog_item, record_uuid: <…>, record_title: "<…>"}) (CHANGE_REQUEST_LINK)
+# request_uuid: <…>   the UUID of the steward's request record, and nothing else; only with requested_in: member-request (CHANGE_REQUEST_LINK)
+# recorded_by_engine_uuid: <…>   the engine that recorded the Change; left out on a person's own Change. A grant's `recorded_by_engine_uuids` matches it
 # Sign-off, one of the two once the Change is ready to merge; without either, a draft (CHANGE_UNSIGNED). Which one: `engine-review scope` names the requirement its changed paths resolve to (change_signer, cascading by directory, each path by its own setting).
 # ratified: {member_uuid: <the signer's member_uuid>, capability: ratify-change, ratified_on: YYYY-MM-DD, source: "<the pull request>"}   (a stated approval: stated_at in place of source, never a session) the member's signature, written by `task record -- ratify changes/$change_slug.md …`, which checks the grant; required where the paths require sign-off
 # guardrail_passed: {guardrails: [hidden-choice], passed_at: YYYY-MM-DDTHH:MM:SSZ, source: guard-log/<the run log added with this Change>.yaml}   in place of a signature, only where no changed path requires one: the guardrails for unsigned Changes passed it, at the run log's ran_at, in UTC
 # relies_on_assumptions: [{record_kind: assumption, record_uuid: <…>, record_title: "<…>"}]   each Assumption the change relies on, recorded beside it (`task record -- new assumption`)
 # resolves_objections: [{record_kind: objection, record_uuid: <…>, record_title: "<…>"}]   each objection this change resolves, upheld or dismissed, with why in its Rationale
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
-# related_paths: [docs/some-file.md]   repository paths cited without being changed
+# conforms_to: [{record_kind: guideline, record_uuid: <…>, record_title: "<…>"}]   the standards it applied, each at its version (guideline:changes-and-commits § What a Change Names); a Decision only with no_standard_reason: "<why no standard will carry its rule>" (CHANGE_CONFORMS_TO)
 ---
 
 # $title

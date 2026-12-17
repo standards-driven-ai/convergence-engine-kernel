@@ -3,6 +3,7 @@
 import datetime
 import json
 import os
+import re
 import subprocess
 import tomllib
 from pathlib import Path, PurePosixPath
@@ -16,7 +17,13 @@ from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCOD
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.review.battery import ReviewerFileDrift, read_review_config, reviewer_file_drift
 from convergence_engine_kernel.scaffold.cli import main as scaffold_main
-from convergence_engine_kernel.scaffold.create import Locker, create_engine_repository, lock_environment, workspace_only_templates
+from convergence_engine_kernel.scaffold.create import (
+    Locker,
+    create_engine_repository,
+    lock_environment,
+    use_repository_hooks,
+    workspace_only_templates,
+)
 from convergence_engine_kernel.scaffold.plan import exclude_newer_for, output_path
 from tests.conftest import KERNEL_REV
 
@@ -46,7 +53,10 @@ EXPECTED_FILES = sorted(
         ".engine-lint.yaml",
         ".engine-review.yaml",
         ".gitattributes",
+        ".githooks/commit-msg",
         ".githooks/pre-commit",
+        ".githooks/pre-push",
+        ".github/workflows/commits.yml",
         ".github/workflows/pre-commit.yml",
         ".gitignore",
         ".opencode/plugins/engine-stop-guard.js",
@@ -182,7 +192,8 @@ class TestGeneratedRepository:
         create(tmp_path)
         for path in tmp_path.rglob("*"):
             if path.is_file():
-                assert "${" not in path.read_text(), path
+                # `${{ … }}` is a GitHub Actions expression, not a placeholder left unfilled.
+                assert re.search(r"\$\{(?!\{)", path.read_text()) is None, path
                 assert not path.name.endswith(".tmpl") and not path.name.startswith("dot-")
 
     def test_patterns_are_records_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
@@ -222,10 +233,43 @@ class TestGeneratedRepository:
         ]
         assert engine["jobs"]["pre-commit"]["steps"][-1]["run"] == "task pre-commit"
 
+    def test_the_commits_workflow_is_the_kernels_own(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        kernel = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "commits.yml"
+        assert (tmp_path / ".github" / "workflows" / "commits.yml").read_text() == kernel.read_text()
+
     def test_the_hook_is_executable_and_other_files_are_not(self, tmp_path: Path) -> None:
         create(tmp_path)
         assert os.access(tmp_path / ".githooks" / "pre-commit", os.X_OK)
+        assert os.access(tmp_path / ".githooks" / "commit-msg", os.X_OK)
+        assert os.access(tmp_path / ".githooks" / "pre-push", os.X_OK)
         assert not os.access(tmp_path / "README.md", os.X_OK)
+
+    def test_the_commit_msg_hook_runs_the_trailer_command_on_the_message(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        hook = (tmp_path / ".githooks" / "commit-msg").read_text()
+        assert 'exec uv run --frozen engine-record add-change-trailer "$message"' in hook and 'message="$PWD/$1"' in hook
+
+    def test_the_pre_push_hook_checks_what_a_push_sends_and_equals_the_kernels(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        hook = (tmp_path / ".githooks" / "pre-push").read_text()
+        assert "exec uv run --frozen engine-lint commits --pre-push" in hook
+        assert hook == (Path(__file__).resolve().parents[1] / ".githooks" / "pre-push").read_text()
+
+    def test_in_a_git_repository_the_scaffold_points_git_at_its_hooks(self, tmp_path: Path) -> None:
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        create(tmp_path)
+        configured = subprocess.run(["git", "-C", str(tmp_path), "config", "core.hooksPath"], capture_output=True, text=True, check=True)
+        assert configured.stdout.strip() == ".githooks"
+
+    def test_outside_git_the_scaffold_sets_no_hooks_path(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        assert not use_repository_hooks(tmp_path / "backlog")
+
+    def test_a_new_engine_requires_changes_and_keeps_squash_merging_off(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        lint = yaml.safe_load((tmp_path / ".engine-lint.yaml").read_text())
+        assert lint["changes_required"] is True and lint["squash_merge_allowed"] is False
 
     def test_templates_are_the_kernels_own(self, tmp_path: Path) -> None:
         create(tmp_path)

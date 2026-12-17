@@ -1,6 +1,8 @@
 """Locating the kernel's own files: its vocabularies, record templates and engine repository templates."""
 
+import json
 import re
+from importlib.metadata import PackageNotFoundError, distribution
 from importlib.resources import files
 from pathlib import Path
 
@@ -21,6 +23,22 @@ def packaged_kernel_data() -> Path | None:
     """The kernel's data as an installed package carries it; None for an editable install."""
     packaged = Path(str(files("convergence_engine_kernel") / _PACKAGED_DIRECTORY))
     return packaged if (packaged / "registries").is_dir() else None
+
+
+def pinned_kernel_commit() -> str | None:
+    """The kernel commit this installation was built from, as the installer recorded it (PEP 610's `direct_url.json`);
+    None for an editable install or one not made from git."""
+    try:
+        recorded = distribution("convergence-engine-kernel").read_text("direct_url.json")
+    except PackageNotFoundError:
+        return None
+    try:
+        found = json.loads(recorded or "null")
+    except json.JSONDecodeError:
+        return None
+    vcs = found.get("vcs_info") if isinstance(found, dict) else None
+    commit = vcs.get("commit_id") if isinstance(vcs, dict) else None
+    return commit if isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) else None
 
 
 def kernel_data_root() -> Path:

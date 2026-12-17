@@ -2,7 +2,7 @@
 backlog_item_uuid: 80484e3c-2676-4c0b-b496-b47730ad8412
 backlog_item_slug: light-guardrails-by-kind-of-work
 title: "Test whether some kinds of work need only light guardrails instead of the full review battery"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-26
 discovered_by: "Planning, 2026-11-26"
 trigger: "The writing voice exists and can be checked by a short sample"
 concerns: [guardrails, efficiency]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
   - {record_kind: decision, record_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f, record_title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"}
 ---

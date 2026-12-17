@@ -5,7 +5,7 @@ module_uuid: fe79bf28-0019-49a1-aeef-c8c23ff08628
 module_slug: use-case
 module_name: "Use case"
 module_purpose: "Defines the use-case result kind: what one actor needs to achieve with a product, how it behaves on the way, and how anyone can tell the behaviour is there."
-standing: draft
+standing: active
 defines_result_kind: use-case
 supply_by_person_allowed: true
 provides:

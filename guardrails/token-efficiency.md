@@ -2,7 +2,7 @@
 guardrail_uuid: 308708dc-a816-4efe-95c2-7a16070cb644
 guardrail_slug: token-efficiency
 title: "Token Efficiency"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 ---

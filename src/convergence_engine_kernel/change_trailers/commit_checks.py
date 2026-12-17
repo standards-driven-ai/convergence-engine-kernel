@@ -1,0 +1,353 @@
+"""`engine-lint commits --base REF`: the checks that read a range of commits, for pre-push, CI and the steward.
+
+Each check reads the commits `head` reaches and `base` does not (guideline:changes-and-commits § The Checks):
+
+- CHANGE_RANGE_UNRESOLVED: the range cannot be read whole (an unknown revision, a shallow boundary inside it, git failing).
+  It fails closed: nothing else is judged on a partial answer.
+- CHANGE_COMMIT_TRAILED: every commit names exactly one Change, but one changing only backlog items and run logs may name
+  none; a clean merge names none; a merge that resolved conflicts
+  names the Changes it resolves.
+- CHANGE_TRAILER_RESOLVES: each trailer names a Change record at `head`; a commit other than a merge names one opened in
+  the range, never one already merged.
+- CHANGE_HAS_COMMITS: each Change opened in the range has a commit that changes more than Change records.
+- CHANGE_RECORDS_IN_COMMITS: what each Change declares in `covers_records` agrees with what its commits touched.
+- CHANGE_PATHS_POLICY: where squash merging is allowed, each Change opened in the range stores `changed_paths`.
+- CHANGE_PATHS_MATCH_SQUASH: where squash merging is allowed, a Change's `changed_paths` are the paths its commits
+  changed, and a squash commit's changed paths are the union of its Changes' `changed_paths`.
+- CHANGE_SQUASH_ALLOWED (with `--default-branch`): a commit that landed carrying several Changes is a squash, refused
+  where squash merging is off.
+- CHANGE_REVIEWED: each Change opened in the range carries a member's mark, or, where none of its paths requires one, a
+  guardrail's pass shown by a run log added in the range; the requirement is read from the tree that merges it.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from yaml import YAMLError
+
+from convergence_engine_kernel.change_trailers import git
+from convergence_engine_kernel.change_trailers.assignment import needs_no_change
+from convergence_engine_kernel.change_trailers.branch_changes import (
+    BRANCH_COMMITS_FIELD,
+    CHANGED_PATHS_FIELD,
+    ChangeRecord,
+    change_records,
+)
+from convergence_engine_kernel.change_trailers.merges import merge_outcome
+from convergence_engine_kernel.errors import KernelError, MalformedRecord
+from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.lint.change_checks import REVIEW_CONFIG_FILE, ReadConfiguration
+from convergence_engine_kernel.lint.config import MergePolicy
+from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
+from convergence_engine_kernel.statements.gate import RUN_LOG_DIRECTORY, shown_by_run_log
+from convergence_engine_kernel.versions import history, queries, store
+from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION
+from convergence_engine_kernel.versions.index import range_index
+from convergence_engine_kernel.yaml_loading import load_yaml
+
+RECORD_PROBLEM_KINDS = frozenset({"untouched-declaration", "undeclared-touch", "misplaced-record", "altered-twice", "edited-record"})
+
+
+@dataclass(frozen=True)
+class CommitRange:
+    base: str
+    head: str
+    on_default_branch: bool  # the range landed on the default branch: a push to it, read after the fact
+
+
+@dataclass(frozen=True)
+class _RangeState:
+    label: str
+    head_changes: dict[str, ChangeRecord]
+    base_changes: frozenset[str]
+    change_paths_at_head: dict[str, str]  # a Change record's path, to its Change
+
+    @property
+    def opened(self) -> list[str]:
+        return [uuid for uuid in self.head_changes if uuid not in self.base_changes]
+
+
+def _unresolved(label: str, why: str) -> list[Finding]:
+    return [Finding("CHANGE_RANGE_UNRESOLVED", label, f"{why}; nothing in the range was judged (fetch the range whole and its base)")]
+
+
+def _range_state(root: Path, base: str, head: str, label: str) -> _RangeState:
+    at_head = {record.change_uuid: record for record in change_records(root, head)}
+    at_base = frozenset(record.change_uuid for record in change_records(root, base))
+    return _RangeState(label, at_head, at_base, {record.path: record.change_uuid for record in at_head.values()})
+
+
+def _squash_owners(commit: git.CommitFacts, state: _RangeState) -> tuple[str, ...]:
+    """The Changes a commit that landed carries: its trailers, or, with none, the Changes whose records it adds."""
+    if commit.change_uuids:
+        return commit.change_uuids
+    return tuple(
+        state.change_paths_at_head[path]
+        for path in commit.paths
+        if path in state.change_paths_at_head and state.change_paths_at_head[path] in state.opened
+    )
+
+
+def _trailer_findings(commit: git.CommitFacts, state: _RangeState) -> list[Finding]:
+    findings = []
+    for change_uuid in commit.change_uuids:
+        if uuid_version(change_uuid) != CHANGE_UUID_VERSION:
+            findings.append(Finding("CHANGE_TRAILER_RESOLVES", commit.commit, f"`{change_uuid}` is not a Change's version 7 UUID"))
+        elif change_uuid not in state.head_changes:
+            findings.append(
+                Finding("CHANGE_TRAILER_RESOLVES", commit.commit, f"names Change {change_uuid}, whose record is not in the range's tip")
+            )
+        elif change_uuid in state.base_changes and not commit.is_merge:
+            findings.append(
+                Finding(
+                    "CHANGE_TRAILER_RESOLVES", commit.commit, f"names Change {change_uuid}, already merged: a new commit needs a new Change"
+                )
+            )
+    return findings
+
+
+def _commit_findings(
+    root: Path, commit: git.CommitFacts, state: _RangeState, policy: MergePolicy, landed: bool
+) -> tuple[list[Finding], tuple[str, ...]]:
+    """The findings on one commit, and the Changes it belongs to."""
+    findings = _trailer_findings(commit, state)
+    if commit.is_merge:
+        outcome = merge_outcome(root, commit.parents, commit.tree)
+        if outcome.clean and commit.change_uuids:
+            findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, "a clean merge carries no Change-UUID trailer"))
+        elif not outcome.clean and not commit.change_uuids and policy.changes_required:
+            resolved = ", ".join(sorted(outcome.resolved_paths)[:5])
+            findings.append(
+                Finding(
+                    "CHANGE_COMMIT_TRAILED", commit.commit, f"resolves {resolved} and names no Change: it carries the Changes it resolves"
+                )
+            )
+        return findings, ()
+    owners = _squash_owners(commit, state) if landed else commit.change_uuids
+    if landed and len(owners) > 1:
+        if not policy.squash_merge_allowed:
+            findings.append(
+                Finding(
+                    "CHANGE_SQUASH_ALLOWED",
+                    commit.commit,
+                    f"landed carrying {len(owners)} Changes, a squash, and squash merging is off here: merge or rebase",
+                )
+            )
+        return findings, owners
+    if len(commit.change_uuids) > 1:
+        findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, f"names {len(commit.change_uuids)} Changes: split this commit"))
+    elif not owners and policy.changes_required and not needs_no_change(commit.paths):
+        findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, "names no Change: add its trailer (add-missing-change-trailers)"))
+    return findings, owners
+
+
+def _paths_of(record: ChangeRecord) -> frozenset[str] | None:
+    value = record.fields.get(CHANGED_PATHS_FIELD)
+    if not isinstance(value, list):
+        return None
+    return frozenset(path for path in value if isinstance(path, str))
+
+
+def _commits_listed(record: ChangeRecord) -> tuple[str, ...] | None:
+    value = record.fields.get(BRANCH_COMMITS_FIELD)
+    if not isinstance(value, list):
+        return None
+    return tuple(str(commit) for commit in value)
+
+
+def _branch_commits_findings(record: ChangeRecord, own_commits: list[git.CommitFacts]) -> list[Finding]:
+    """`branch_commits` lists the commits naming the Change; one that changes only its record, as the commit writing the
+    list does, may be left out, since a commit cannot name itself."""
+    listed = _commits_listed(record)
+    if listed is None:
+        message = "squash merging is allowed here, so it stores branch_commits (write-changed-paths)"
+        return [Finding("CHANGE_PATHS_POLICY", record.path, message)]
+    actual = {commit.commit for commit in own_commits}
+    extra = [commit for commit in listed if commit not in actual]
+    left_out = [commit.commit for commit in own_commits if commit.commit not in listed and set(commit.paths) != {record.path}]
+    findings = []
+    if extra:
+        message = f"branch_commits lists {', '.join(extra)}, which no commit of it is"
+        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, message))
+    if left_out:
+        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, f"branch_commits leaves out {', '.join(left_out)}"))
+    return findings
+
+
+def _present_in(root: Path, revisions: list[str], paths: frozenset[str]) -> frozenset[str]:
+    texts = git.read_objects(root, [f"{revision}:{path}" for revision in revisions for path in paths])
+    return frozenset(path for path in paths if any(f"{revision}:{path}" in texts for revision in revisions))
+
+
+def _squash_paths_findings(root: Path, commit: git.CommitFacts, owners: tuple[str, ...], state: _RangeState) -> list[Finding]:
+    """A squash commit's changed paths are the union of its Changes' `changed_paths`; a path listed but changed by nothing is
+    allowed only when it exists on neither side, as a file a Change added and removed again."""
+    listed: set[str] = set()
+    for change_uuid in owners:
+        record = state.head_changes.get(change_uuid)
+        listed |= (_paths_of(record) or frozenset()) if record else frozenset()
+    changed = frozenset(commit.paths)
+    findings = []
+    missing = sorted(changed - listed)
+    if missing:
+        findings.append(
+            Finding("CHANGE_PATHS_MATCH_SQUASH", commit.commit, f"changes {', '.join(missing)}, which none of its Changes lists")
+        )
+    extra = _present_in(root, [commit.tree, *commit.parents[:1]], frozenset(listed - changed))
+    if extra:
+        findings.append(
+            Finding("CHANGE_PATHS_MATCH_SQUASH", commit.commit, f"its Changes list {', '.join(sorted(extra))}, which it does not change")
+        )
+    return findings
+
+
+def _paths_policy_findings(
+    state: _RangeState, commit_paths: Mapping[str, set[str]], own_commits: Mapping[str, list[git.CommitFacts]]
+) -> list[Finding]:
+    findings = []
+    for change_uuid in state.opened:
+        record = state.head_changes[change_uuid]
+        findings += _branch_commits_findings(record, own_commits.get(change_uuid, []))
+        stored = _paths_of(record)
+        if stored is None:
+            findings.append(
+                Finding(
+                    "CHANGE_PATHS_POLICY", record.path, "squash merging is allowed here, so it stores changed_paths (write-changed-paths)"
+                )
+            )
+        elif change_uuid in commit_paths and stored != commit_paths[change_uuid]:
+            missing, extra = sorted(commit_paths[change_uuid] - stored), sorted(stored - commit_paths[change_uuid])
+            detail = "; ".join(
+                part for part in (f"missing {', '.join(missing)}" if missing else "", f"extra {', '.join(extra)}" if extra else "") if part
+            )
+            findings.append(
+                Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, f"changed_paths differ from what its commits changed: {detail}")
+            )
+    return findings
+
+
+def _reader_at(root: Path, revision: str) -> ReadConfiguration:
+    def read(path: str) -> Mapping[str, Any] | None:
+        text = git.read_objects(root, [f"{revision}:{path}"]).get(f"{revision}:{path}")
+        return None if text is None else (load_yaml(text) or {})
+
+    return read
+
+
+def _review_findings(
+    root: Path, change_uuid: str, state: _RangeState, paths: frozenset[str], tree_of: str, added_in_range: frozenset[str]
+) -> list[Finding]:
+    record = state.head_changes[change_uuid]
+    fields = record.fields
+    if "ratified" in fields:
+        return []  # the mark itself, its capability and its grant, is checked as every mark is (engine-lint)
+    try:
+        requirement = sign_off_requirement(REVIEW_CONFIG_FILE, sorted(paths) or [REVIEW_CONFIG_FILE], _reader_at(root, tree_of))
+    except (MalformedRecord, YAMLError) as error:
+        return [Finding("CHANGE_REVIEWED", record.path, f"its sign-off cannot be resolved: {str(error).splitlines()[0]}")]
+    passed = fields.get("guardrail_passed")
+    if isinstance(passed, Mapping) and not requirement.required:
+        source = passed.get("source")
+        if isinstance(source, str) and source.startswith(f"{RUN_LOG_DIRECTORY}/") and source in added_in_range:
+            data = git.read_objects(root, [f"{tree_of}:{source}"]).get(f"{tree_of}:{source}")
+            if shown_by_run_log(None if data is None else data.encode(), set(passed.get("guardrails") or []), passed.get("passed_at")):
+                return []
+        return [Finding("CHANGE_REVIEWED", record.path, "its guardrail_passed names no run log added in this range that shows the pass")]
+    needs = "a member's signature" if requirement.required else "a member's signature or a guardrail's pass"
+    return [Finding("CHANGE_REVIEWED", record.path, f"is not reviewed: it needs {needs}. {sign_off_line(requirement)}")]
+
+
+def declared_records(fields: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """The `{record_uuid, effect}` pairs a Change record's `covers_records` lists; malformed entries are left to record lint."""
+    entries = fields.get("covers_records")
+    return [
+        (entry["record_uuid"], entry["effect"])
+        for entry in (entries if isinstance(entries, list) else [])
+        if isinstance(entry, Mapping) and isinstance(entry.get("record_uuid"), str) and isinstance(entry.get("effect"), str)
+    ]
+
+
+def _record_findings(root: Path, commit_range: CommitRange, index_registries: frozenset[str], state: _RangeState) -> list[Finding]:
+    pull_request = range_index(root, commit_range.base, commit_range.head)
+    if not commit_range.on_default_branch:
+        # Before it merges a Change is a draft: what it declares is what its record says at the head, not when first committed.
+        for record in state.head_changes.values():
+            store.replace_covered(pull_request.conn, record.change_uuid, declared_records(record.fields))
+    problems = queries.agreement_problems(pull_request, index_registries, one_pull_request=not commit_range.on_default_branch)
+    paths = {record.change_uuid: record.path for record in state.head_changes.values()}
+    return [
+        Finding("CHANGE_RECORDS_IN_COMMITS", paths.get(problem.change_uuid or "", state.label), problem.message)
+        for problem in problems
+        if problem.problem_kind in RECORD_PROBLEM_KINDS
+        and (commit_range.on_default_branch or problem.problem_kind != "edited-record")  # a Change is drafted until it merges
+    ]
+
+
+def check_commits(root: Path, commit_range: CommitRange, policy: MergePolicy, index_registries: frozenset[str]) -> list[Finding]:
+    """Every commit check over the range; only CHANGE_RANGE_UNRESOLVED when it cannot be read whole."""
+    label = f"{commit_range.base}..{commit_range.head}"
+    base, head = git.resolve(root, commit_range.base), git.resolve(root, commit_range.head)
+    if base is None or head is None:
+        return _unresolved(label, f"the range {label} is not in this clone")
+    try:
+        if history.shallow_commits_in_range(root, head, base):
+            return _unresolved(label, f"the range {label} crosses this clone's shallow boundary")
+        return _check_resolved(root, CommitRange(base, head, commit_range.on_default_branch), policy, index_registries, label)
+    except KernelError as error:
+        return _unresolved(label, str(error))
+
+
+def _check_resolved(
+    root: Path, commit_range: CommitRange, policy: MergePolicy, index_registries: frozenset[str], label: str
+) -> list[Finding]:
+    state = _range_state(root, commit_range.base, commit_range.head, label)
+    commits = git.commits_in_range(root, commit_range.base, commit_range.head)
+    landed = (
+        frozenset(git.first_parent_commits(root, commit_range.base, commit_range.head)) if commit_range.on_default_branch else frozenset()
+    )
+    findings: list[Finding] = []
+    commit_paths: dict[str, set[str]] = {}
+    own_commits: dict[str, list[git.CommitFacts]] = {}
+    landing_tree: dict[str, str] = {}
+    for commit in commits:
+        commit_findings, owners = _commit_findings(root, commit, state, policy, commit.commit in landed)
+        findings += commit_findings
+        if len(owners) > 1 and policy.squash_merge_allowed:
+            findings += _squash_paths_findings(root, commit, owners, state)
+        for owner in owners:
+            if len(owners) == 1:
+                commit_paths.setdefault(owner, set()).update(commit.paths)
+                if not commit.is_merge:
+                    own_commits.setdefault(owner, []).append(commit)
+            else:
+                commit_paths.setdefault(owner, set())
+        if commit.commit in landed:
+            for path in commit.paths:
+                if path in state.change_paths_at_head:
+                    landing_tree.setdefault(state.change_paths_at_head[path], commit.commit)
+    change_record_paths = set(state.change_paths_at_head)
+    for change_uuid in state.opened:
+        record = state.head_changes[change_uuid]
+        own = commit_paths.get(change_uuid, set())
+        # A landed squash leaves only the stored paths; before it lands, the commits themselves must do the work.
+        stored = (_paths_of(record) or frozenset()) if commit_range.on_default_branch else frozenset()
+        if not own - change_record_paths and not stored - change_record_paths:
+            findings.append(
+                Finding(
+                    "CHANGE_HAS_COMMITS",
+                    record.path,
+                    "no commit of it changes anything but Change records: name it in the commits that do the work",
+                )
+            )
+    if policy.squash_merge_allowed and not commit_range.on_default_branch:
+        findings += _paths_policy_findings(state, commit_paths, own_commits)
+    findings += _record_findings(root, commit_range, index_registries, state)
+    added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
+    for change_uuid in state.opened:
+        record = state.head_changes[change_uuid]
+        paths = _paths_of(record) or frozenset(commit_paths.get(change_uuid, set()))
+        findings += _review_findings(root, change_uuid, state, paths, landing_tree.get(change_uuid, commit_range.head), added_in_range)
+    return sorted(findings, key=lambda finding: (finding.check_id, finding.path, finding.message))

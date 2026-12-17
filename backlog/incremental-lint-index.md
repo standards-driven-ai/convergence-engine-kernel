@@ -2,7 +2,7 @@
 backlog_item_uuid: 84d7052e-f0a4-4be9-bbf5-ac648be46c56
 backlog_item_slug: incremental-lint-index
 title: "An incremental lint index keyed on git blob IDs"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,9 +10,8 @@ discovered_on: 2026-11-27
 discovered_by: "The measurement of lint at 10,000 and 100,000 records (benchmarks/lint_at_scale.py)"
 trigger: "Lint of one repository takes more than 10 seconds in the pre-commit hook, or a repository holds more than 10,000 Assumptions"
 concerns: [efficiency, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 23e42655-b1ef-4393-b86f-00c5767d0016, record_title: "Living records store a status named for its vocabulary; a sealed record's standing is computed"}
-related_paths: [benchmarks/lint_at_scale.py]
 ---
 
 # An incremental lint index keyed on git blob IDs

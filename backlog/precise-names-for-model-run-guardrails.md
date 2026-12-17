@@ -2,7 +2,7 @@
 backlog_item_uuid: 42b21178-0908-4ece-87ff-d26906f32f9a
 backlog_item_slug: precise-names-for-model-run-guardrails
 title: "More precise names for the kinds of model-run guardrails"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [improvement]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-02
 discovered_by: "Planning, 2026-12-02"
 trigger: "Two or more kinds of model-run guardrail need telling apart in a standard or a tool"
 concerns: [vocabulary, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f, record_title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"}
 ---
 

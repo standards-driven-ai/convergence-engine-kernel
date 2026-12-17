@@ -2,7 +2,7 @@
 backlog_item_uuid: e545cdcb-6895-4522-8beb-f674df40b676
 backlog_item_slug: steward-facing-kernel-additions
 title: "Assurance levels, the context tool across engines, and a default standard for messages to members"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-06
 discovered_by: "The steward-messaging consideration, 2026-12-06"
 trigger: "Each part when its neighbour exists: capability records, the context tool, the standards repository"
 concerns: [session-conduct, standards-packages]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
 ---
 

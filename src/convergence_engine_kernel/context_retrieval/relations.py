@@ -26,13 +26,14 @@ from convergence_engine_kernel.context_retrieval.considerations import (
 from convergence_engine_kernel.context_retrieval.extraction import UUID, citation_pattern, is_literal_needle
 from convergence_engine_kernel.context_retrieval.stems import query_words, stem_variants
 from convergence_engine_kernel.record_kinds import DECLARATION_FILE, RELATIONSHIP_FIELDS
-from convergence_engine_kernel.standings import Relationships, SealedRecord, StandingReport, compute_standings
+from convergence_engine_kernel.standings import Relationships, SealedRecord, StandingReport, compute_standings, living_standing
 
 # A record states what governs it (outbound), or a guardrail states what it enforces (inbound to the governed record).
 GOVERNED_BY_RELATIONS = ("governed_by", "enforced_by")
 GOVERNS_RELATIONS = ("enforces",)
 MECHANISM_RELATION = "mechanism"
 LATER_RELATIONS = RELATIONSHIP_FIELDS
+DECISION_KIND = "decision"  # how a Decision is cited, as the index stores a record's kind
 GOVERNING_KINDS = frozenset({"decision", "guardrail", "guideline", "pattern", "checklist", "registry", "procedure", "rule", "principle"})
 INDEX_FILE_NAMES = frozenset({"registry.md", "README.md", "CLAUDE.md"})
 DECLARATION_SECTION_SEPARATOR = " § "
@@ -130,12 +131,17 @@ class Reader:
             report = self.standings[document.record_uuid]
             ended = f" by {', '.join(self.label_uuid(u) for u in report.ended_by)}" if report.ended_by else ""
             return f"{report.standing}{ended}"
-        label = document.status or ""
+        label = living_standing(document.status, self.backing_decisions_ratified(document)) if document.status else ""
         consideration = self.considerations.get(document.consideration or "")
         if consideration and consideration.later:
             later = ", ".join(basename(folder) for folder in consideration.later)
             label = f"{label}, earlier pass of {later}" if label else f"earlier pass of {later}"
         return label
+
+    def backing_decisions_ratified(self, document: store.Document) -> list[bool]:
+        """Whether each Decision a living record names is ratified, by the links it holds to them."""
+        targets = self.documents(edge.target for edge in store.outbound(self.conn, document.file_id) if edge.target is not None)
+        return [target.ratified for target in targets.values() if target.kind == DECISION_KIND]
 
     def label_uuid(self, record_uuid: str) -> str:
         found = store.documents_where(self.conn, "d.record_uuid = ?", (record_uuid,))
@@ -404,6 +410,14 @@ def reach(reader: Reader, document: store.Document) -> Answer:
 # ---------- trace ----------
 
 
+def require_link_fields(reader: Reader, fields: Iterable[str]) -> None:
+    """Refuse a field no kind in force declares as a link."""
+    unknown = sorted(set(fields) - reader.catalog.followable_fields)
+    if unknown:
+        names = ", ".join(unknown)
+        raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")
+
+
 def trace(
     reader: Reader,
     document: store.Document,
@@ -416,10 +430,7 @@ def trace(
     only the links held in those typed fields, such as an endpoint specification's `serves_screens`, followed to their end."""
     if depth is None and not within and not follow:
         raise StoppingRuleMissing("trace needs a stopping rule: --depth N, --within GLOB, --follow FIELD, or a combination")
-    unknown = sorted(set(follow) - reader.catalog.followable_fields)
-    if unknown:
-        names = ", ".join(unknown)
-        raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")
+    require_link_fields(reader, follow)
     conn = reader.conn
     seen = {document.file_id}
     frontier = [document]
@@ -473,8 +484,27 @@ def trace(
         answer.coverage.append(
             f"Index files listed but not followed ({len(held)}): {', '.join(held)}; add --through-indexes to follow them."
         )
+    living = living_members(reader, members) if follow else []
+    if living:
+        answer.coverage.append(
+            f"Living records reached ({len(living)}): their text may have changed since it was cited; "
+            f"`since-cited <record> --field <field>` on the record citing one gives the cited text, the current text, the diff "
+            "and the Changes between."
+        )
     answer.coverage += subject_coverage(reader, document)
     return answer
+
+
+def living_members(reader: Reader, members: list[Member]) -> list[str]:
+    """The paths of the members whose kind is living: edited in place, so a citation of one names a version."""
+    documents = store.documents_by_paths(reader.conn, [member.path for member in members])
+    living = []
+    for member in members:
+        found = documents.get(member.path)
+        kind = reader.catalog.by_cited_as(found.kind) if found and found.kind else None
+        if kind is not None and kind.living:
+            living.append(member.path)
+    return living
 
 
 # ---------- topic and find ----------

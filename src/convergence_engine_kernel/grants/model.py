@@ -19,11 +19,13 @@ LEFT_STATUS = "left"
 STATEMENT_KEYS = frozenset({"effect", "capabilities", "within", "conditions"})
 CONDITION_KEYS = frozenset({"attribute", "operator", "values"})
 # `within` keys, each narrowing where a statement holds; the keys on which a whole-value wildcard is allowed.
-WITHIN_KEYS = ("engine_uuids", "package_uuids", "scopes", "concerns", "result_kinds")
-WILDCARD_KEYS = frozenset({"engine_uuids", "concerns", "result_kinds"})
-UUID_KEYS = frozenset({"engine_uuids", "package_uuids"})
+# `engine_uuids` matches the engine whose repository holds the record; `recorded_by_engine_uuids` the engine that recorded a
+# Change, wherever it lives, and ["*"] there means "recorded by some engine", never a person's own Change.
+WITHIN_KEYS = ("engine_uuids", "package_uuids", "scopes", "concerns", "result_kinds", "recorded_by_engine_uuids")
+WILDCARD_KEYS = frozenset({"engine_uuids", "concerns", "result_kinds", "recorded_by_engine_uuids"})
+UUID_KEYS = frozenset({"engine_uuids", "package_uuids", "recorded_by_engine_uuids"})
 # What a mark records about the record it signs, so the grant is checked against facts that never move.
-COVERED_AS_KEYS = frozenset({"engine_uuid", "package_uuid", "concerns", "result_kind", "module_slug"})
+COVERED_AS_KEYS = frozenset({"engine_uuid", "package_uuid", "concerns", "result_kind", "module_slug", "recorded_by_engine_uuid"})
 # A capability a standard module's kind is signed by, qualified by that module's slug: `{module_slug}/{capability}`. A grant
 # may name one wherever it is held, selected there or not; it entitles only a mark on a kind that module declares.
 QUALIFIED_CAPABILITY_SEPARATOR = "/"
@@ -72,6 +74,7 @@ class Within:
     scopes: tuple[str, ...] | None = None
     concerns: tuple[str, ...] | None = None
     result_kinds: tuple[str, ...] | None = None
+    recorded_by_engine_uuids: tuple[str, ...] | None = None
 
     def values(self, key: str) -> tuple[str, ...] | None:
         found: tuple[str, ...] | None = getattr(self, key)
@@ -97,6 +100,7 @@ class Coverage:
     concerns: tuple[str, ...]
     result_kind: str | None = None
     module_slug: str | None = None
+    recorded_by_engine_uuid: str | None = None  # the engine that recorded a Change; None on a person's own
 
     def as_mapping(self) -> dict[str, Any]:
         mapping: dict[str, Any] = {}
@@ -109,6 +113,8 @@ class Coverage:
             mapping["result_kind"] = self.result_kind
         if self.module_slug is not None:
             mapping["module_slug"] = self.module_slug
+        if self.recorded_by_engine_uuid is not None:
+            mapping["recorded_by_engine_uuid"] = self.recorded_by_engine_uuid
         return mapping
 
 
@@ -238,7 +244,7 @@ def covered_as_problems(raw: Any) -> list[str]:
     if not isinstance(raw, dict) or "concerns" not in raw or not set(raw) <= COVERED_AS_KEYS:
         return [f"covered_as holds concerns, and optionally {', '.join(sorted(COVERED_AS_KEYS - {'concerns'}))}"]
     problems = []
-    for key in ("engine_uuid", "package_uuid"):
+    for key in ("engine_uuid", "package_uuid", "recorded_by_engine_uuid"):
         if key in raw and uuid_version(raw[key]) != 4:
             problems.append(f"covered_as.{key} is a lowercase version 4 UUID")
     if not isinstance(raw["concerns"], list) or not all(isinstance(item, str) and SLUG_PATTERN.match(item) for item in raw["concerns"]):
@@ -258,6 +264,7 @@ def coverage_from_mapping(raw: Mapping[str, Any]) -> Coverage:
         concerns=tuple(raw["concerns"]),
         result_kind=raw.get("result_kind"),
         module_slug=raw.get("module_slug"),
+        recorded_by_engine_uuid=raw.get("recorded_by_engine_uuid"),
     )
 
 

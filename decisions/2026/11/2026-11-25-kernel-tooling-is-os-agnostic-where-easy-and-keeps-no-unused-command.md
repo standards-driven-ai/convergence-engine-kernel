@@ -2,7 +2,7 @@
 decision_uuid: 0004e051-3819-42af-af44-addaeb45ddcc
 decision_slug: 2026-11-25-kernel-tooling-is-os-agnostic-where-easy-and-keeps-no-unused-command
 title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-25
 concerns: [efficiency]

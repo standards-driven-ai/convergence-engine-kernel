@@ -1,31 +1,66 @@
-"""Pure checks on where each citation was read: a merged commit, or a Change in the same request.
+"""Pure checks on the version each citation names: a merged version, a pending one, or a merged commit read at.
 
 A read-at commit is on the default branch's first-parent line, so it names a state already merged; a branch commit is
-refused, because a later squash or rebase of that branch would leave it naming nothing. A record changed in the same
-request is cited by that Change's UUID instead, and the Change must declare it (guideline:versioning).
+refused, because a later squash or rebase of that branch would leave it naming nothing. A version is `v{n}`, a number
+the record has had, or `v{base}+{tag}`, the version a Change makes before it merges, named by the end of its UUID
+(guideline:versioning § Citations). A pending version is reported until `engine-versions number-citations` writes its
+number; one whose Change is nowhere to be found, abandoned or not merged, is refused.
 """
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.versions.version_form import MergedVersion, PendingVersion, changes_named, parsed_version
+
+NUMBER_COMMAND = "engine-versions number-citations"
+
+
+@dataclass(frozen=True)
+class VersionLookup:
+    """What the version index and the working tree say about a record's versions."""
+
+    current_number: Callable[[str], int]  # a record's newest number on the default branch
+    merged_changes: Callable[[str], Mapping[str, int]]  # each merged Change covering a record, to the number it left
+    open_changes: Callable[[str], frozenset[str]]  # each Change in the working tree, not yet merged, covering a record
+
+
+def _version_findings(summary: RecordSummary, reference: RecordReference, label: str, lookup: VersionLookup) -> list[Finding]:
+    version = parsed_version(reference.version)
+    if isinstance(version, MergedVersion):
+        newest = lookup.current_number(reference.record_uuid)
+        if version.number > newest:
+            return [Finding("CITATION_VERSION", summary.path, f"{label}: it has no version {version.number}; v{newest} is its newest")]
+        return []
+    if not isinstance(version, PendingVersion):
+        return []  # the form is the reference object check's
+    merged = lookup.merged_changes(reference.record_uuid)
+    named_merged = changes_named(version.tag, merged)
+    named_open = changes_named(version.tag, lookup.open_changes(reference.record_uuid) - set(merged))
+    if len(named_merged) + len(named_open) > 1:
+        message = f"{label}: tag {version.tag} names several Changes covering it ({', '.join(named_merged + named_open)}); lengthen it"
+        return [Finding("CITATION_VERSION", summary.path, message)]
+    if named_merged:
+        number = merged[named_merged[0]]
+        message = f"{label}: Change {named_merged[0]} has merged, so {version} is v{number}; `{NUMBER_COMMAND}` writes it"
+        return [Finding("CITATION_PENDING", summary.path, message)]
+    if named_open:
+        message = f"{label}: {version} is pending until Change {named_open[0]} merges; then `{NUMBER_COMMAND}` writes its number"
+        return [Finding("CITATION_PENDING", summary.path, message)]
+    message = (
+        f"{label}: no Change whose UUID ends {version.tag} covers it, here or merged: the Change was abandoned or has not merged, "
+        "so the version names nothing"
+    )
+    return [Finding("CITATION_UNRESOLVED", summary.path, message)]
 
 
 def _reference_findings(
-    summary: RecordSummary,
-    reference: RecordReference,
-    is_on_line: Callable[[str], bool],
-    declared_by_change: Callable[[str], frozenset[str] | None],
+    summary: RecordSummary, reference: RecordReference, is_on_line: Callable[[str], bool], lookup: VersionLookup
 ) -> list[Finding]:
     label = f"{reference.field}: {reference.record_title}"
-    if reference.read_after_change_uuid is not None:
-        declared = declared_by_change(reference.read_after_change_uuid)
-        if declared is None:
-            return [Finding("READ_AT_COMMIT", summary.path, f"{label}: no Change {reference.read_after_change_uuid} is recorded here")]
-        if reference.record_uuid not in declared:
-            message = f"{label}: Change {reference.read_after_change_uuid} does not declare the cited record, so it cannot be read after it"
-            return [Finding("READ_AT_COMMIT", summary.path, message)]
-        return []
+    if reference.version is not None:
+        return _version_findings(summary, reference, label, lookup)
     commit = reference.read_at_commit or summary.read_at_commit
     if commit is not None and not is_on_line(commit):
         message = (
@@ -36,12 +71,10 @@ def _reference_findings(
 
 
 def check_read_points(
-    local: list[RecordSummary],
-    local_uuids: frozenset[str],
-    is_on_line: Callable[[str], bool],
-    declared_by_change: Callable[[str], frozenset[str] | None],
+    local: list[RecordSummary], local_uuids: frozenset[str], is_on_line: Callable[[str], bool], lookup: VersionLookup
 ) -> list[Finding]:
-    """Every citation of a record this repository holds is read at a merged commit or after a Change that declares it.
+    """Every citation of a record this repository holds names a version it has had, a pending version whose Change is
+    here or merged, or a merged commit.
 
     A record held elsewhere (another workspace, the pinned kernel) is checked where it is held.
     """
@@ -52,24 +85,15 @@ def check_read_points(
             findings.append(Finding("READ_AT_COMMIT", summary.path, message))
         for reference in summary.references:
             if reference.workspace_uuid is None and reference.record_uuid in local_uuids:
-                findings.extend(_reference_findings(summary, reference, is_on_line, declared_by_change))
+                findings.extend(_reference_findings(summary, reference, is_on_line, lookup))
     return findings
 
 
 def has_read_points(local: list[RecordSummary]) -> bool:
-    return any(
-        summary.read_at_commit or any(ref.read_at_commit or ref.read_after_change_uuid for ref in summary.references) for summary in local
-    )
+    return any(summary.read_at_commit or any(ref.read_at_commit or ref.version for ref in summary.references) for summary in local)
 
 
 def unchecked_findings(local: list[RecordSummary], reason: str) -> list[Finding]:
     return [
         Finding("READ_AT_UNCHECKED", summary.path, f"read points not checked: {reason}") for summary in local if has_read_points([summary])
     ]
-
-
-def declarations_in_tree(
-    declarations: Mapping[str, frozenset[str]], merged: Callable[[str], frozenset[str] | None]
-) -> Callable[[str], frozenset[str] | None]:
-    """What a Change declares: its record in the working tree (the same request), else as it reached the line."""
-    return lambda change_uuid: declarations[change_uuid] if change_uuid in declarations else merged(change_uuid)

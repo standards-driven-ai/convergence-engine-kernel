@@ -2,10 +2,12 @@
 guideline_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616
 guideline_slug: versioning
 title: "Versioning"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
+  - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
+  - {record_kind: decision, record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, record_title: "A citation names a merged version by its number, and a pending one by the end of its Change's UUID"}
 ---
 
 # Versioning
@@ -14,27 +16,28 @@ What names a state and what names a thing, how a record's number is worked out, 
 
 ## Names
 
-1. **A commit names a state. A UUID names a thing. Nothing else is written.** A state is cited by its full commit hash; a thing by its kind's UUID: version 4 for what stands as itself, version 7 for records sorted by time (`artifact-types/registry.md` § The Record Header). Numbers, dates and "7th version" are worked out for display and never stored.
+1. **A commit names a state. A UUID names a thing. Nothing else is written.** A state is cited by its full commit hash; a thing by its kind's UUID: version 4 for what stands as itself, version 7 for records sorted by time (`artifact-types/registry.md` § The Record Header). Numbers, dates and "7th version" are worked out for display and never stored, except the version a citation names (§ Citations).
 2. **Write the full hash**, never a shortened one: the shortest unique form grows as history does.
 3. **The default branch at a date** is the newest commit on its first-parent line committed by then (`task versions -- at-date`). Every command that means "the default branch at a date" walks first parents, so a side-branch commit, or a commit dated long before it merged, is never returned.
 
 ## A Record's Number
 
-1. **Git holds history.** Write no version number into a file, generate no manifest of versions, and keep no copies or archive of old versions.
-2. **A Change declares its effect on each record it covers.** `altered` means intent changed: an implementing agent would build something different. `corrected` means it would not. When it is unclear, it is `altered`.
+1. **Git holds history.** Write no version number into a file except a citation's version (§ Citations), generate no manifest of versions, and keep no copies or archive of old versions.
+2. **A Change declares its effect on each record it covers**, one of `registry:change-effects`. When it is unclear whether intent changed, it is `altered`. Only `altered` raises a number. A kernel migration's mechanical touch is `migrated`, which the index ignores: it lists no version and makes no citation out of date.
 3. **The number is 1 plus the Changes that altered the record**, counted up to a commit on the default branch's first-parent line (`task versions -- number UUID [--at COMMIT]`, `task versions -- list UUID`). It is counted per Change, never per commit, so a request merged by merge commit, rebase or squash counts once, and a Change record edited after it merged changes no count (`task versions -- agreement` reports the edit).
 4. **One altering Change per record per pull request.** Two Changes in one pull request that would each alter a record fold into one Change (`task versions -- check-changes`). An early merge and a revert are new Changes and count again; numbers never go down.
 5. **Where a number cannot be worked out.** A shallow checkout, a release archive or an installed standard module has no history, so it shows no number and judges no citation. A number wanted there is stamped when the copy is made, as part of the release.
 
 ## Citations
 
-1. **A citation is the record's UUID and the commit it was read at**: a reference object (`artifact-types/registry.md` § The Record Header, rule 6) with a read point. The tool fills it in: `task versions -- read-at` prints the commit for work at `HEAD`.
-2. **The read-at commit is a merged commit**, on the first-parent line of the default branch of the repository that holds the record; never a branch commit. A request merged later by squash or rebase leaves its branch commits unreachable, so a branch commit would name nothing; a commit already on the default branch's first-parent line stays there under every merge method. `engine-lint` refuses any other (`READ_AT_COMMIT`), and reports the check as not run where history is missing (`READ_AT_UNCHECKED`).
-3. **One read-at commit per result.** The result carries `read_at_commit` once; a citation read at a different commit carries its own `read_at_commit`, which wins for that citation.
-4. **A record changed in the same request is cited by that Change**: `read_after_change_uuid` names the request's Change that adds, alters or corrects it, and that Change declares the record (`READ_AT_COMMIT`). Nothing says "current" or "next". Once the request merges, by any method, the Change has a place on the first-parent line, and the citation resolves to it and to a number; nothing is rewritten at merge.
-5. **A citation is out of date** when a Change that altered the record reached the default branch after its read point. A correction never makes it out of date (`task versions -- stale PATH…`). A citation of a variant's arm is also out of date once the variant is concluded against that arm (§ Variants).
-6. **Standards are cited through the lock**, which already holds each standard module's commit; the form is the same.
-7. **A citation into implementation code** names that repository, the path and the commit.
+1. **A citation is the record's UUID and the version it read**: a reference object (`artifact-types/registry.md` § The Record Header, rule 6) with `version: v{n}`, the record's number (§ A Record's Number). `task versions -- cite UUID` prints what to write. `v{n}` is read where the Change that made it reached the default branch's first-parent line. A first version made before Change records existed needs no Change: it is read at its last state before the Change that made the second.
+2. **A version whose Change has not merged is `v{base}+{tag}`.** This covers a record changed in the same request and one changed by another open request. `tag` is the end of the Change's UUID, six hex characters at least. It is longer where another Change covering the same record ends the same, as git lengthens an abbreviated hash; `task versions -- cite UUID [--change CHANGE]` picks the length. `base` is the number the Change was written against. It is a hint only: every tool resolves a pending version by its tag alone. A record changed in the same repository is bundled into the same request where it can be; nothing says "current" or "next".
+3. **Lint checks each version** of a record this repository holds. It refuses a number the record never had and a tag that names several Changes covering the record (`CITATION_VERSION`). It reports a pending version while its Change is open, and once its Change has merged (`CITATION_PENDING`, a warning). It refuses a pending version whose Change is neither in the tree nor merged: an abandoned Change, or one not merged when the citing record merged (`CITATION_UNRESOLVED`). Where history is missing it reports the check as not run (`READ_AT_UNCHECKED`).
+4. **Once the Change merges, the number is written**: `task versions -- number-citations [PATH…]` replaces each pending version with `v{n}`, and `--check` lists them. Commit the rewrite under a Change that covers each citing record as `migrated`, so it raises no number. `engine-migrate --number-pending-citations` runs it with the migration; it is off by default.
+5. **A citation may name the commit it was read at instead**: `read_at_commit`, a merged commit on the first-parent line of the default branch of the repository that holds the record, never a branch commit (`task versions -- read-at` prints it). A request merged later by squash or rebase leaves its branch commits unreachable, so a branch commit would name nothing. `engine-lint` refuses any other (`READ_AT_COMMIT`). A result may carry `read_at_commit` once for every citation that names no version; a citation's own `read_at_commit` wins for that citation. One citation names a version or a read-at commit, never both.
+6. **A citation is out of date** when a Change that altered the record reached the default branch after the version it names. A correction never makes it out of date (`task versions -- stale PATH…`). A citation of a variant's arm is also out of date once the variant is concluded against that arm (§ Variants).
+7. **Standards are cited through the lock**, which already holds each standard module's commit; the form is the same.
+8. **A citation into implementation code** names that repository, the path and the commit.
 
 ## The Index
 

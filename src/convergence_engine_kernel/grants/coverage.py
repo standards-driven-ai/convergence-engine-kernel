@@ -30,4 +30,5 @@ def record_coverage(
         concerns=tuple(concerns),
         result_kind=kind_name if capability == RATIFY_RESULT else None,
         module_slug=module_slug,
+        recorded_by_engine_uuid=recorded_by if isinstance(recorded_by := fields.get("recorded_by_engine_uuid"), str) else None,
     )

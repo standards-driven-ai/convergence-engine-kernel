@@ -11,11 +11,15 @@ computed here, by one pure function every tool shares. The first rule that match
 
 A record has ever been in force when it is marked and on the default branch; marks on sealed records are never
 removed, so ending a successor never revives the record it replaced.
+
+A living record stores where it stands once in force: active, superseded or retired. Whether an active one is in force
+yet is computed, by `living_standing`, from the marks of the Decisions that back it
+(decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it).
 """
 
 import datetime
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -29,6 +33,14 @@ class Standing(StrEnum):
 
 
 ENDED_STANDINGS = frozenset({Standing.RETIRED, Standing.SUPERSEDED, Standing.EXPIRED})
+
+
+def living_standing(stored: str, backing_decisions_ratified: Sequence[bool]) -> str:
+    """Where a living record stands: draft while it is stored active and none of the Decisions backing it is ratified,
+    else what it stores. One backed by no Decision found keeps what it stores (STANDARD_BACKED asks for one)."""
+    if stored != Standing.ACTIVE or not backing_decisions_ratified or any(backing_decisions_ratified):
+        return stored
+    return Standing.DRAFT
 
 
 @dataclass(frozen=True)

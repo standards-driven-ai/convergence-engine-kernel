@@ -10,7 +10,14 @@ from importlib import metadata
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, check_declaration, declared_template_problems, structure_fields
+from convergence_engine_kernel.change_trailers.history_paths import paths_named_in_history
+from convergence_engine_kernel.declarations import (
+    WORKSPACE_REPOSITORIES,
+    check_declaration,
+    declared_template_problems,
+    relationship_field_name_problems,
+    structure_fields,
+)
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KEYS, STATEMENT_KEYS, WITHIN_KEYS
@@ -21,7 +28,13 @@ from convergence_engine_kernel.group_configuration.reading import kernel_options
 from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
-from convergence_engine_kernel.lint.change_checks import check_change_coverage, check_change_sign_offs
+from convergence_engine_kernel.lint.change_checks import (
+    check_change_conformance,
+    check_change_coverage,
+    check_change_paths_policy,
+    check_change_request_links,
+    check_change_sign_offs,
+)
 from convergence_engine_kernel.lint.changes import (
     DeletedFile,
     changed_paths,
@@ -30,7 +43,14 @@ from convergence_engine_kernel.lint.changes import (
     tracked_paths,
     union_merged_paths,
 )
-from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_engine_identity, check_record, check_run_log
+from convergence_engine_kernel.lint.checks import (
+    RecordSummary,
+    Vocabularies,
+    check_engine_identity,
+    check_record,
+    check_run_log,
+    reference_object_problem,
+)
 from convergence_engine_kernel.lint.citation_graph_checks import RelationContext, check_former_names, check_relations_in_prose
 from convergence_engine_kernel.lint.config import CONFIG_FILE, LintConfig, read_config
 from convergence_engine_kernel.lint.configuration_checks import (
@@ -65,17 +85,17 @@ from convergence_engine_kernel.lint.principle_checks import (
     check_undeclared_tensions,
 )
 from convergence_engine_kernel.lint.read_point_checks import (
+    VersionLookup,
     check_read_points,
-    declarations_in_tree,
     has_read_points,
     unchecked_findings,
 )
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
-    check_draft_after_ratification,
     check_index_registry,
     check_references,
     check_standards_backed,
+    check_stored_standing,
     check_unique_slugs,
     check_unique_uuids,
     checked_references,
@@ -129,6 +149,7 @@ from convergence_engine_kernel.record_kinds import (
     referenceable_uuid_versions,
 )
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
+from convergence_engine_kernel.versions import queries as version_queries
 from convergence_engine_kernel.versions import store as version_store
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
 from convergence_engine_kernel.versions.history import HistoryUnavailable
@@ -149,11 +170,11 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
 
 # Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
 CAPABILITIES_VOCABULARY = "capabilities"
-UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
+UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "change-origins", "grant-effects", "grant-scopes")
 
 
 def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
-    """Every vocabulary the kinds name, the run log's battery modes, and the vocabularies a grant's statements use."""
+    """Every vocabulary the kinds name, the run log's battery modes, a Change's origins, and the vocabularies a grant's statements use."""
     kinds = kinds or kernel_kinds()
     slugs = {field.vocabulary for kind in kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
     return Vocabularies({slug: read_vocabulary(slug) for slug in sorted(slugs)})
@@ -642,8 +663,9 @@ def _structure_reference_problems(files: RepositoryFiles, raw: Any, known_check_
 
 
 def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_check_ids: frozenset[str]) -> list[Finding]:
-    """A repository's own `record-kinds.yaml` keeps the header rules and collides with no kernel or standard module field, and
-    each structure field names where its shape is defined and the check that enforces it.
+    """A repository's own `record-kinds.yaml` keeps the header rules and collides with no kernel or standard module field,
+    each structure field names where its shape is defined and the check that enforces it, and each reference field is
+    named by the naming form of a relationship field (RELATIONSHIP_FIELD_NAME).
 
     The kernel's own file is the declaration it reads; any other repository's is checked against the kernel's kinds and
     every other declaration in force here (the selected standard modules', and the root's own for a project)."""
@@ -668,6 +690,7 @@ def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_che
             Finding("KIND_TEMPLATE", DECLARATION_FILE, message)
             for message in declared_template_problems(raw, lambda path: files.text(path) if files.exists(path) else None)
         ]
+        findings += [Finding("RELATIONSHIP_FIELD_NAME", DECLARATION_FILE, message) for message in relationship_field_name_problems(raw)]
     return findings
 
 
@@ -870,7 +893,7 @@ def _check_references(
 
 
 def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: frozenset[tuple[str, str]]) -> list[Finding]:
-    """Every path a `paths` field states (`related_paths`, a guardrail's `mechanism`), and a repository path or citation
+    """Every path a `paths` field states (a guardrail's `mechanism`), and a repository path or citation
     in a mark's `source`, resolve."""
     findings = [
         Finding("REF_RESOLVES", summary.path, f"{field_name}: `{path}` does not exist")
@@ -1043,7 +1066,7 @@ def _check_citation_graph(
 
 
 def _check_read_points(files: RepositoryFiles, local: list[RecordSummary]) -> list[Finding]:
-    """Citations are read at merged commits, or after a Change of the same request that declares the record.
+    """Citations name a version the record has had, a pending one whose Change is here or merged, or a merged commit.
 
     Needs the version index, so it runs only when a record carries a read point; where git cannot answer (a shallow
     clone, no default branch), each such record is reported as unchecked instead.
@@ -1054,22 +1077,29 @@ def _check_read_points(files: RepositoryFiles, local: list[RecordSummary]) -> li
         index = refresh_version_index(files.root)
     except HistoryUnavailable as error:
         return unchecked_findings(local, str(error))
-    tree_declarations = {}
+    open_covering: dict[str, set[str]] = {}
     for path in sorted(path for path in files.paths if is_change_record_path(path)):
         declaration = change_declaration(files.text(path))
         if declaration is not None:
-            tree_declarations[declaration.change_uuid] = frozenset(item.record_uuid for item in declaration.covered)
+            for item in declaration.covered:
+                open_covering.setdefault(item.record_uuid, set()).add(declaration.change_uuid)
 
-    def merged(change_uuid: str) -> frozenset[str] | None:
-        if version_store.change_seq(index.conn, change_uuid) is None:
-            return None
-        return frozenset(row.record_uuid for row in version_store.covered_by_change(index.conn, change_uuid))
+    def merged_changes(record_uuid: str) -> dict[str, int]:
+        return {
+            row.change_uuid: version_queries.record_number(index, record_uuid, row.seq)
+            for row in version_store.record_versions(index.conn, record_uuid)
+        }
 
+    lookup = VersionLookup(
+        current_number=lambda record_uuid: version_queries.record_number(index, record_uuid),
+        merged_changes=merged_changes,
+        open_changes=lambda record_uuid: frozenset(open_covering.get(record_uuid, ())),
+    )
     return check_read_points(
         local,
         frozenset(summary.record_uuid for summary in local),
         lambda commit: version_store.line_seq(index.conn, commit) is not None,
-        declarations_in_tree(tree_declarations, merged),
+        lookup,
     )
 
 
@@ -1173,7 +1203,7 @@ def lint_scope(
     findings.extend(check_ended_principles(local, by_uuid))
     findings.extend(_check_index_registries(files, config, kinds, local))
     findings.extend(check_standards_backed(local, texts, config.index_registries))
-    findings.extend(check_draft_after_ratification(local, installed, texts, config.index_registries, _held_module_standings(files)))
+    findings.extend(check_stored_standing(local, _held_module_standings(files)))
     findings.extend(_check_configuration_described(files))
     findings.extend(_check_group_configuration(files))
     findings.extend(_check_engine_identity(files, config))
@@ -1192,9 +1222,19 @@ def lint_scope(
             modules.module_slug_by_signed_kind,
         )
     )
+    change_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731
+    findings.extend(check_change_sign_offs(local, change_text, _configuration_reader(files), lambda: paths_named_in_history(root)))
+    findings.extend(check_change_paths_policy(local, change_text, config.squash_merge_allowed))
+    reference_versions = referenceable_uuid_versions(kinds)
     findings.extend(
-        check_change_sign_offs(local, lambda path: texts[path] if path in texts else files.text(path), _configuration_reader(files))
+        check_change_request_links(
+            local,
+            change_text,
+            vocabularies.of("change-origins"),
+            lambda entry: reference_object_problem(entry, reference_versions, ()),
+        )
     )
+    findings.extend(check_change_conformance(local, change_text))
     findings.extend(check_change_coverage(local, lambda path: texts[path] if path in texts else files.text(path)))
     findings.extend(_check_run_logs(files, vocabularies))
     findings.extend(_check_procedures(files, modules))

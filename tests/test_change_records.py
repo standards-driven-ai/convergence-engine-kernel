@@ -12,20 +12,26 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
 from convergence_engine_kernel.identity import minted_on
+from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.lint.change_checks import (
     change_sign_off_findings,
+    check_change_conformance,
     check_change_coverage,
+    check_change_paths_policy,
     check_change_sign_offs,
+    conforms_to_problems,
     covers_records_problems,
     guardrail_passed_problems,
+    request_link_problems,
 )
 from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.runner import kernel_vocabularies
 from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
-from convergence_engine_kernel.records.create import create_change
+from convergence_engine_kernel.records.create import ChangeLinks, create_change
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.review.sign_off import SignOffRequirement
+from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY
 from tests.test_grants import (
     DELEGATE,
     DELEGATED_GRANT,
@@ -43,6 +49,7 @@ from tests.test_grants import (
     write,
 )
 
+EFFECTS_LISTED = ", ".join(sorted(read_vocabulary(EFFECTS_VOCABULARY)))
 PASSED = {"guardrails": ["hidden-choice"], "passed_at": "2026-12-07T11:36:00Z", "source": "https://example.invalid/pull/1"}
 PERSON = SignOffRequirement("person", "policies/a.md", "policies/.engine-review.yaml")
 NONE = SignOffRequirement("none", "notes/a.md", ".engine-review.yaml")
@@ -119,7 +126,7 @@ class TestCheckAcrossARepository:
 
     def findings(self, text: str, files: Mapping[str, Mapping[str, Any]] | None = None) -> list[Any]:
         configuration = self.FILES if files is None else files
-        return check_change_sign_offs([summary("changes/c.md")], lambda _path: text, configuration.get)
+        return check_change_sign_offs([summary("changes/c.md")], lambda _path: text, configuration.get, dict)
 
     def test_a_pass_is_enough_outside_the_signing_subtree(self) -> None:
         assert self.findings(change_text(["notes/a.md"], self.PASS_LINE)) == []
@@ -139,7 +146,7 @@ class TestCheckAcrossARepository:
 
     def test_other_kinds_are_left_alone(self) -> None:
         other = RecordSummary("decisions/d.md", "decision", "decision", "d", "u")
-        assert check_change_sign_offs([other], lambda _path: "", self.FILES.get) == []
+        assert check_change_sign_offs([other], lambda _path: "", self.FILES.get, dict) == []
 
 
 COVERED_UUID = "0193a1b2-0000-7000-8000-000000000001"
@@ -159,7 +166,10 @@ class TestCoversRecords:
             ([{"record_uuid": COVERED_UUID}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": COVERED_UUID, "effect": "altered", "extra": 1}], "holds exactly record_uuid and effect"),
             ([{"record_uuid": "not-a-uuid", "effect": "altered"}], "record_uuid is not a UUID"),
-            ([{"record_uuid": COVERED_UUID, "effect": "rewritten"}], "effect is one of altered, corrected"),
+            (
+                [{"record_uuid": COVERED_UUID, "effect": "rewritten"}],
+                "effect is one of " + EFFECTS_LISTED,
+            ),
         ],
     )
     def test_malformed_entries_are_named(self, value: Any, expected: str) -> None:
@@ -199,6 +209,16 @@ def workspace(tmp_path: Path) -> Path:
     delegated = "  - {effect: allow, capabilities: [ratify-decision], within: {concerns: [vocabulary]}}\n"
     write(root, f"grants/{DELEGATED_SLUG}.md", grant_text(DELEGATED_GRANT, DELEGATED_SLUG, DELEGATE, "granted", delegated, GIVEN_MARK))
     return root
+
+
+ENGINE_UUID = "0b8f2a52-6f0e-4b8e-9f63-2f1c1d6a7e10"
+REQUEST_UUID = "01a2776d-9501-7000-8000-0000000000aa"
+
+
+def allow_squash(root: Path) -> None:
+    config = root / ".engine-lint.yaml"
+    if "squash_merge_allowed" not in config.read_text():
+        config.write_text(config.read_text() + "squash_merge_allowed: true\n")
 
 
 def ratify(root: Path, record: str, ratification: Ratification) -> list[str]:
@@ -248,7 +268,11 @@ class TestAChangeInAWorkspace:
     DAY = datetime.date(2026, 12, 8)
 
     def create(self, root: Path, *paths: str, day: datetime.date = DAY) -> str:
-        change = create_change(root, "a-change", "A change", ["vocabulary"], list(paths), mint=lambda: time_ordered_uuid(day, 1))
+        """A Change storing its paths, as one does where squash merging is allowed."""
+        allow_squash(root)
+        change = create_change(
+            root, "a-change", "A change", ["vocabulary"], ChangeLinks(changed_paths=paths), mint=lambda: time_ordered_uuid(day, 1)
+        )
         return change.relative_to(root).as_posix()
 
     def test_a_new_change_lives_in_the_folders_of_the_day_its_uuid_was_minted(self, workspace: Path) -> None:
@@ -297,7 +321,127 @@ class TestAChangeInAWorkspace:
         (workspace / path).write_text(mixed)
         assert ids(run_lint(workspace)) == ["CHANGE_SIGN_OFF"]
 
+    def test_where_squash_merging_is_off_a_change_storing_its_paths_is_reported(self, workspace: Path) -> None:
+        path = self.create(workspace, "policies/a.md")
+        config = workspace / ".engine-lint.yaml"
+        config.write_text(config.read_text().replace("squash_merge_allowed: true\n", ""))
+        assert "CHANGE_PATHS_POLICY" in ids(run_lint(workspace))
+        text = (workspace / path).read_text()
+        (workspace / path).write_text(text.replace("changed_paths: [policies/a.md]\n", ""))
+        assert "CHANGE_PATHS_POLICY" not in ids(run_lint(workspace))
+
+    def test_a_change_names_a_member_request_and_the_engine_that_recorded_it(self, workspace: Path) -> None:
+        links = ChangeLinks(
+            covers_records=((ROOT_GRANT, "altered"),),
+            requested_in="member-request",
+            request_uuid=time_ordered_uuid(self.DAY, 9),
+            recorded_by_engine_uuid=ENGINE_UUID,
+        )
+        path = create_change(workspace, "asked", "Asked for", ["vocabulary"], links, mint=lambda: time_ordered_uuid(self.DAY, 2))
+        text = path.read_text()
+        assert f"request_uuid: {time_ordered_uuid(self.DAY, 9)}" in text and f"recorded_by_engine_uuid: {ENGINE_UUID}" in text
+        assert "requested_in: member-request" in text and "changed_paths" not in text and "\n\n\n" not in text
+        assert "CHANGE_REQUEST_LINK" not in ids(run_lint(workspace))
+
+    @pytest.mark.parametrize(
+        "links, message",
+        [
+            (ChangeLinks(requested_in="a-whim"), "change-origins"),
+            (ChangeLinks(requested_in="correction", request_uuid=REQUEST_UUID), "--request-uuid"),
+            (ChangeLinks(requested_in="member-request", request_uuid=ENGINE_UUID), "--request-uuid"),
+            (ChangeLinks(recorded_by_engine_uuid=REQUEST_UUID), "--recorded-by-engine-uuid"),
+            (ChangeLinks(covers_records=(("not-a-uuid", "altered"),)), "--covers-record"),
+            (ChangeLinks(covers_records=((ENGINE_UUID, "rewrote"),)), "the effect is one of"),
+        ],
+    )
+    def test_malformed_links_are_refused_before_anything_is_written(self, workspace: Path, links: ChangeLinks, message: str) -> None:
+        with pytest.raises(InvalidArgument, match=message):
+            create_change(workspace, "asked", "Asked for", ["vocabulary"], links, mint=lambda: time_ordered_uuid(self.DAY, 3))
+        assert not (workspace / "changes").exists()
+
     def test_the_template_offers_both_sign_offs(self) -> None:
         template = (Path(__file__).resolve().parents[1] / "templates" / "records" / "change.template.md").read_text()
         assert "# ratified: {member_uuid:" in template and "capability: ratify-change" in template
         assert "# guardrail_passed: {guardrails: [hidden-choice], passed_at: YYYY-MM-DDTHH:MM:SSZ" in template
+
+
+class TestRequestLinks:
+    ORIGINS = frozenset({"member-request", "correction"})
+
+    def problems(self, **fields: Any) -> list[str]:
+        return request_link_problems(fields, self.ORIGINS, lambda reference: None if reference.get("record_uuid") else "names no record")
+
+    def test_a_member_request_with_its_uuid_and_engine_passes(self) -> None:
+        assert self.problems(requested_in="member-request", request_uuid=REQUEST_UUID, recorded_by_engine_uuid=ENGINE_UUID) == []
+
+    def test_a_reference_object_passes_when_it_resolves(self) -> None:
+        assert self.problems(requested_in={"record_uuid": ENGINE_UUID}) == []
+        assert self.problems(requested_in={"record_kind": "decision"}) == ["requested_in, a reference object, names no record"]
+
+    def test_nothing_given_is_nothing_wrong(self) -> None:
+        assert self.problems() == []
+
+    @pytest.mark.parametrize(
+        "fields, phrase",
+        [
+            ({"requested_in": "a-whim"}, "correction, member-request"),
+            ({"requested_in": 7}, "registry:change-origins"),
+            ({"requested_in": "member-request", "request_uuid": ENGINE_UUID}, "version 7"),
+            ({"requested_in": "correction", "request_uuid": REQUEST_UUID}, "only with requested_in: member-request"),
+            ({"request_uuid": REQUEST_UUID}, "only with requested_in: member-request"),
+            ({"recorded_by_engine_uuid": REQUEST_UUID}, "version 4"),
+        ],
+    )
+    def test_each_malformed_link_is_named(self, fields: dict[str, Any], phrase: str) -> None:
+        problems = self.problems(**fields)
+        assert len(problems) == 1 and phrase in problems[0]
+
+
+GUIDELINE_ENTRY = {"record_kind": "guideline", "record_uuid": "92f9f085-c420-4398-acd4-f473bccdba67", "record_title": "G"}
+DECISION_ENTRY = {"record_kind": "decision", "record_uuid": "234bd9d4-7beb-4f52-9fde-dd41eeb15579", "record_title": "D"}
+
+
+class TestConformsTo:
+    def test_standards_and_a_decision_with_its_reason_pass(self) -> None:
+        reasoned = {**DECISION_ENTRY, "no_standard_reason": "the Change creates the standard that will carry it"}
+        assert conforms_to_problems({"conforms_to": [GUIDELINE_ENTRY, reasoned]}) == []
+        assert conforms_to_problems({}) == []
+
+    @pytest.mark.parametrize("reason", [None, "", "  ", "two\nlines", 3])
+    def test_a_decision_without_a_one_line_reason_is_reported(self, reason: Any) -> None:
+        entry = DECISION_ENTRY if reason is None else {**DECISION_ENTRY, "no_standard_reason": reason}
+        problems = conforms_to_problems({"conforms_to": [GUIDELINE_ENTRY, entry]})
+        assert len(problems) == 1 and problems[0].startswith("conforms_to entry 2 names a Decision")
+
+    def test_only_a_decision_carries_a_reason(self) -> None:
+        problems = conforms_to_problems({"conforms_to": [{**GUIDELINE_ENTRY, "no_standard_reason": "none"}]})
+        assert problems == ["conforms_to entry 1: only a Decision carries no_standard_reason"]
+
+    def test_a_reason_outside_conforms_to_is_reported(self) -> None:
+        fields = {"resolves_objections": [{**DECISION_ENTRY, "no_standard_reason": "x"}]}
+        assert conforms_to_problems(fields) == ["resolves_objections: no_standard_reason belongs only to a Decision in conforms_to"]
+
+    def test_only_changes_are_checked(self) -> None:
+        text = "---\nchange_uuid: x\nconforms_to:\n  - {record_kind: decision, record_uuid: y, record_title: D}\n---\n"
+        summaries = [
+            RecordSummary(path, kind, kind, "a", "x") for path, kind in (("changes/a.md", "change"), ("decisions/a.md", "decision"))
+        ]
+        assert ids(check_change_conformance(summaries, lambda path: text)) == ["CHANGE_CONFORMS_TO"]
+
+
+class TestStoredCommits:
+    def _findings(self, header: str, squash: bool) -> list[str]:
+        text = f"---\nchange_uuid: u\n{header}---\n"
+        return [finding.message for finding in check_change_paths_policy([summary("changes/a.md")], lambda path: text, squash)]
+
+    def test_where_squash_is_off_neither_stored_field_is_allowed(self) -> None:
+        messages = self._findings(f"changed_paths: [a.py]\nbranch_commits: [{'a' * 40}]\n", squash=False)
+        assert [message.split(",")[0] for message in messages] == ["stores changed_paths", "stores branch_commits"]
+
+    def test_where_squash_is_on_full_hashes_pass(self) -> None:
+        assert self._findings(f"changed_paths: [a.py]\nbranch_commits: [{'a' * 40}, {'b' * 64}]\n", squash=True) == []
+        assert self._findings("branch_commits: []\n", squash=True) == []
+
+    @pytest.mark.parametrize("value", ["abc1234", "[abc1234]", f"[{'A' * 40}]", "{a: b}"])
+    def test_branch_commits_must_be_full_hashes(self, value: str) -> None:
+        assert self._findings(f"branch_commits: {value}\n", squash=True) == ["branch_commits is a list of full, lowercase commit hashes"]

@@ -2,7 +2,7 @@
 backlog_item_uuid: 1c7b19e2-ec67-480c-913c-8996a464f41e
 backlog_item_slug: sort-the-kernels-guidelines-by-kind
 title: "The kernel's own guidelines are sorted by the kind table"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "the review of the record-kind boundaries"
 trigger: "the kernel's per-value tables move to registries (backlog:kernel-per-value-tables-to-registries), or a kernel guideline is next split"
 concerns: [documentation]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"}
 ---
 

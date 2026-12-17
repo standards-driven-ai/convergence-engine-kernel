@@ -310,7 +310,7 @@ class TestHoldingRepository:
         (module / "registries").mkdir(exist_ok=True)
         (module / "registries/pattern-types.md").write_text(
             f'---\nregistry_uuid: {fixed_uuid(904, 4)}\nregistry_slug: pattern-types\ntitle: "Pattern Types"\n'
-            "record_schema_version: 1\nstanding: draft\n---\n\n# Pattern Types\n\nThis standard module's own.\n\n"
+            "record_schema_version: 1\nstanding: active\n---\n\n# Pattern Types\n\nThis standard module's own.\n\n"
             "| Value | Meaning |\n| --- | --- |\n| `http-response` | An HTTP response's shape |\n",
             encoding="utf-8",
         )
@@ -402,7 +402,7 @@ class TestNeverEndingASelectedModulesRecord:
         (workspace / "decisions/2026/12").mkdir(parents=True)
         target = f'{{record_kind: decision, record_uuid: {fixed_uuid(910, 4)}, record_title: "Why layers"}}'
         own = workspace / "decisions/2026/12/2026-12-08-our-layers.md"
-        for field, fails in (("supersedes", True), ("retires", True), ("related_records", False), ("extends", False)):
+        for field, fails in (("supersedes", True), ("retires", True), ("cites_decisions", False), ("extends", False)):
             extra = f"{field}: [{target}]\n"
             own.write_text(
                 RULE_DECISION.format(uuid=fixed_uuid(911, 4), words="our-layers", title="Our layers", scope="repository", extra=extra),

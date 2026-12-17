@@ -9,6 +9,7 @@ CHECK_IDS = (
     "VOCABULARY_EXTENSION",
     "DATE_FIELD_SUFFIX",
     "FIELD_COLLISION",
+    "RELATIONSHIP_FIELD_NAME",
     # A standard module's manifest, in the repository that holds the standard module
     "MODULE_MANIFEST",
     "BUNDLE_MANIFEST",
@@ -44,7 +45,6 @@ CHECK_IDS = (
     "SECTIONS",
     "DECISION_FORM",
     "STANDARD_GOVERNED_BY_KIND",
-    "STANDARD_DECISION_FIELD",
     # Records together
     "UUID_UNIQUE",
     "SLUG_UNIQUE",
@@ -53,7 +53,7 @@ CHECK_IDS = (
     "SECTION_RESOLVES",
     "REGISTRY_SYNC",
     "STANDARD_BACKED",
-    "DRAFT_AFTER_RATIFICATION",
+    "STORED_STANDING",
     "RELATION_TARGET",
     "RELATION_ORDER",
     "RELATION_ACYCLIC",
@@ -95,6 +95,18 @@ CHECK_IDS = (
     "CHANGE_SIGN_OFF",
     "CHANGE_COVERS",
     "CHANGE_UNSIGNED",
+    "CHANGE_REQUEST_LINK",
+    "CHANGE_PATHS_POLICY",
+    "CHANGE_CONFORMS_TO",
+    # A range of commits and the Changes they name (`engine-lint commits`; guideline:changes-and-commits § The Checks)
+    "CHANGE_COMMIT_TRAILED",
+    "CHANGE_TRAILER_RESOLVES",
+    "CHANGE_HAS_COMMITS",
+    "CHANGE_RECORDS_IN_COMMITS",
+    "CHANGE_RANGE_UNRESOLVED",
+    "CHANGE_PATHS_MATCH_SQUASH",
+    "CHANGE_SQUASH_ALLOWED",
+    "CHANGE_REVIEWED",
     # Assumptions and waivers (guideline:assumptions-objections-and-waivers)
     "ASSUMPTION_GATE",
     "WAIVER_TARGET",
@@ -107,6 +119,9 @@ CHECK_IDS = (
     # Versions, citations and shapes
     "READ_AT_COMMIT",
     "READ_AT_UNCHECKED",
+    "CITATION_VERSION",
+    "CITATION_PENDING",
+    "CITATION_UNRESOLVED",
     "TABLE_ORDER",
     "SHAPE_CURRENT",
 )
@@ -121,6 +136,9 @@ DEFAULT_SEVERITIES = {
     # A lapsed waiver no longer applies, so the finding it covered is reported again in its own right.
     "WAIVER_LAPSED": "warning",
     "READ_AT_UNCHECKED": "warning",
+    # A pending version is real information while its Change is open, and work to do once it merges; never a block
+    # (decision:2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change).
+    "CITATION_PENDING": "warning",
     # A record behind its kind's schema is still read; it warns until it is migrated
     # (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations).
     "RECORD_SCHEMA_BEHIND": "warning",
@@ -130,9 +148,6 @@ DEFAULT_SEVERITIES = {
     # About four in ten sentences it flags state no relation a field should carry, so it advises
     # (decision:2026-12-06-the-context-tool-answers-record-questions-whole).
     "RELATION_IN_PROSE": "warning",
-    # A standard left draft after the Decisions behind it are ratified; a warning a waiver may override, never a block
-    # (decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records).
-    "DRAFT_AFTER_RATIFICATION": "warning",
 }
 
 # A notice is reported and never fails, even under --strict: something to see, not something wrong.
@@ -141,7 +156,10 @@ SEVERITIES = ("blocking", "warning", "notice", "off")
 NOTICE_CHECK_IDS = frozenset({"WAIVED", "MODULE_DEPTH", "DECISION_PRINCIPLES", "TENSION_UNDECLARED", "PRINCIPLE_ENDED"})
 # Checks that fail closed: `.engine-lint.yaml` cannot lower them below blocking, since what they keep out (a workspace's
 # records, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
-FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY"})
+# A range of commits that cannot be read whole is never judged as if it were empty (CHANGE_RANGE_UNRESOLVED).
+# A standard never merges without a Decision that backs it (STANDARD_BACKED;
+# decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it).
+FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY", "CHANGE_RANGE_UNRESOLVED", "STANDARD_BACKED"})
 
 
 @dataclass(frozen=True)

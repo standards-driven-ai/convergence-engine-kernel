@@ -32,7 +32,7 @@ def a_module(slug: str, *requires: str, **changes: Any) -> ModuleManifest:
         module_slug=slug,
         module_name=slug,
         module_purpose=slug,
-        standing="draft",
+        standing="active",
         successor_module=None,
         defines_result_kind=None,
         fills_slots=(),

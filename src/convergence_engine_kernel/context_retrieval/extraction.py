@@ -149,6 +149,9 @@ def looks_like_path(token: str) -> bool:
     return " " not in token and ":" not in token and ("/" in token or token.endswith(PATH_EXTENSIONS)) and not token.startswith("-")
 
 
+UUID_FIELD_SUFFIX = "_uuid"
+
+
 class _LinkReader:
     def __init__(self, path: str, catalog: KindCatalog, own_id: str | None) -> None:
         self.path = path
@@ -213,9 +216,12 @@ class _LinkReader:
                 links += self.path_values(name, value)
             elif (named := self.catalog.kind_named_by(name)) is not None:
                 links += self.slug_values(name, named, value)
+            elif name.endswith(UUID_FIELD_SUFFIX) and isinstance(value, str) and UUID.fullmatch(value):
+                # a record named by its bare UUID, as a grant names its member: the link the reverse question follows
+                links.append(LinkRow(FRONT_MATTER_SECTION, name, value, cited_uuid=value))
             else:  # a declared reference field, or a field the declaration does not type: read what names a record
                 links += self.walk(name, value)
-        return [link for link in links if link.cited_id != self.own_id]
+        return [link for link in links if link.cited_id is None or link.cited_id != self.own_id]
 
     def text(self, lines: list[str], first_line: int, sections: list[SectionRow], markdown: bool) -> list[LinkRow]:
         links: list[LinkRow] = []

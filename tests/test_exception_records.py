@@ -17,12 +17,14 @@ from convergence_engine_kernel.lint.exception_checks import (
     read_waivers,
 )
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_assumption, create_objection, create_waiver
 
 DAY = datetime.date(2026, 12, 8)
 MEMBER = "d34b098e-07cd-4331-9010-6bf509f0f0dc"
 KERNEL_DECISION = "b499ba2b-011d-4832-8c2a-deb83085e136"  # a Decision the pinned kernel holds
 KERNEL_BACKLOG_ITEM = "a2f3e875-c2d8-406d-93cb-8121208bebe8"
+KERNEL_GUIDELINE = "1eb4b3e0-d182-4daf-90a5-63a09e7d92de"  # guideline:finding-context
 MARK = "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: waive-check, ratified_on: 2026-12-08}\n"
 
 
@@ -184,3 +186,55 @@ class TestWaivers:
         waiver = Waiver("w.md", "2026-12-08-allow-it", "WAIVER_LAPSED", TARGET, None)
         lapsed = Finding("WAIVER_LAPSED", TARGET, "x")
         assert waiver.covers(lapsed) and apply_waivers([lapsed], [waiver]) == [lapsed]
+
+
+class TestCitesWhenCreated:
+    """Every kind declaring a `cites_` field takes `--cites` when created, so the relationship is written where the context
+    tool reads it."""
+
+    @pytest.mark.parametrize(
+        ("arguments", "field", "cited"),
+        [
+            (
+                ["objection", "--slug", "look-again", "--title", "Look again", "--objects-to", KERNEL_DECISION],
+                "cites_decisions",
+                KERNEL_DECISION,
+            ),
+            (["guideline", "--slug", "g", "--title", "G"], "cites_guidelines", KERNEL_GUIDELINE),
+            (["member", "--slug", "m", "--title", "Reviewer"], None, None),
+        ],
+    )
+    def test_the_cited_record_is_written_in_the_field_named_for_its_kind(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], arguments: list[str], field: str | None, cited: str | None
+    ) -> None:
+        extra = ["--cites", cited] if cited else []
+        assert record_main(["new", "--root", str(tmp_path), *arguments, *extra]) == 0
+        written = fields(tmp_path / capsys.readouterr().out.strip())
+        if field is None:
+            assert not any(name.startswith("cites_") for name in written)
+        else:
+            entries = written[field]
+            assert isinstance(entries, list) and [entry["record_uuid"] for entry in entries] == [cited]
+            assert list(written)[-1] == field
+
+    def test_a_change_is_cited_by_an_assumption_and_a_waiver(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        change = ["change", "--slug", "c", "--title", "C", "--concern", "privacy", "--no-select"]
+        assert record_main(["new", "--root", str(tmp_path), *change]) == 0
+        change_uuid = fields(tmp_path / capsys.readouterr().out.strip())["change_uuid"]
+        (tmp_path / "notes.md").write_text("text\n", encoding="utf-8")
+        for arguments in (
+            ["assumption", "--slug", "a", "--title", "A", "--gap-kind", "missing-requirement", "--assumed-by-agent-name", "implementer"],
+            ["waiver", "--slug", "w", "--title", "W", "--check", "SECRET_SHAPE", "--path", "notes.md"],
+        ):
+            assert record_main(["new", "--root", str(tmp_path), *arguments, "--cites", str(change_uuid)]) == 0
+            written = fields(tmp_path / capsys.readouterr().out.strip())
+            entries = written["cites_changes"]
+            assert isinstance(entries, list) and [entry["record_uuid"] for entry in entries] == [change_uuid]
+
+    def test_a_kind_it_declares_no_field_for_is_refused_and_nothing_is_written(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        arguments = ["objection", "--slug", "look-again", "--title", "Look again", "--objects-to", KERNEL_DECISION]
+        assert record_main(["new", "--root", str(tmp_path), *arguments, "--cites", KERNEL_BACKLOG_ITEM]) == 2
+        assert "declares no cites_backlog_items" in capsys.readouterr().err
+        assert not (tmp_path / "objections").exists()

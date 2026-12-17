@@ -57,7 +57,7 @@ class TestTheUseCaseManifest:
 
     def test_parses_what_it_provides(self) -> None:
         manifest = parse_manifest(use_case_raw())
-        assert (manifest.module_slug, manifest.standing) == ("use-case", "draft")
+        assert (manifest.module_slug, manifest.standing) == ("use-case", "active")
         assert manifest.defines_result_kind == "use-case"
         assert manifest.record_kinds == "record-kinds.yaml"
         assert manifest.templates == ("templates/use-case.template.md",)

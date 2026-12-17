@@ -2,13 +2,14 @@
 decision_uuid: 04ab2a95-94d7-434e-9d8b-302d09d45cca
 decision_slug: 2026-12-08-clearance-and-personal-data-are-kernel-kinds-held-only-in-workspaces
 title: "Clearance and personal data are kernel kinds, held only in workspaces"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-08
 concerns: [privacy, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:08:00Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 6f8adcee-bd6b-4530-baf4-62f524a4183b, record_title: "A privacy check for engine repositories that fails closed"}
 ---
 

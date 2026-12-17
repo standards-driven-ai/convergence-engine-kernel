@@ -2,16 +2,18 @@
 decision_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd
 decision_slug: 2026-12-09-citation-forms-are-a-data-shape-pattern
 title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-09
 concerns: [sourcing]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:48:27Z"}
 revises:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it", part: "Decision item 1: the guideline holds the citation forms"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
+cites_guidelines:
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
+cites_patterns:
   - {record_kind: pattern, record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, record_title: "A Citation"}
 ---
 

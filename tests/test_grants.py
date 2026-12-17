@@ -130,6 +130,11 @@ class TestCovers:
             (Within(result_kinds=("use-case",)), Coverage(None, None, (), "design"), False),
             (Within(result_kinds=("*",)), KERNEL_RECORD, False),
             (Within(engine_uuids=()), KERNEL_RECORD, True),
+            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_A), True),
+            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, (), recorded_by_engine_uuid=ENGINE_B), False),
+            (Within(recorded_by_engine_uuids=("*",)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_B), True),
+            (Within(recorded_by_engine_uuids=("*",)), KERNEL_RECORD, False),
+            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, ()), False),
         ],
     )
     def test_a_record_is_covered_only_when_it_matches_every_key(self, within: Within, coverage: Coverage, expected: bool) -> None:
@@ -524,6 +529,14 @@ class TestCoverage:
         assert coverage == Coverage(None, None, (), None, "use-case")
         assert isinstance(coverage, Coverage) and coverage.as_mapping() == {"concerns": [], "module_slug": "use-case"}
 
+    def test_a_change_is_covered_as_recorded_by_its_engine(self) -> None:
+        fields = {"concerns": ["vocabulary"], "recorded_by_engine_uuid": ENGINE_B}
+        coverage = record_coverage("change", fields, ENGINE_A, "ratify-change", None)
+        assert coverage == Coverage(ENGINE_A, None, ("vocabulary",), recorded_by_engine_uuid=ENGINE_B)
+        assert isinstance(coverage, Coverage) and coverage.as_mapping()["recorded_by_engine_uuid"] == ENGINE_B
+        assert covered_as_problems(coverage.as_mapping()) == []
+        assert covered_as_problems({"concerns": [], "recorded_by_engine_uuid": "not-a-uuid"}) != []
+
     @pytest.mark.parametrize("fields", [{"scope": "writing"}, {"concerns": "vocabulary"}])
     def test_what_cannot_be_covered_is_named(self, fields: dict[str, object]) -> None:
         assert isinstance(record_coverage("decision", fields, None, "ratify-decision", None), str)
@@ -543,14 +556,14 @@ WORKSPACE_IDENTITY = f'workspace_uuid: {WORKSPACE}\nworkspace_slug: the-group\nw
 
 
 def member_text(member_uuid: str, slug: str, extra: str = "") -> str:
-    header = f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\nrecord_schema_version: 1\nmember_status: active\n{extra}'
+    header = f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\nrecord_schema_version: 2\nmember_status: active\n{extra}'
     return f"---\n{header}---\n\n# A member\n\n## Member\n\nA role.\n"
 
 
 def grant_text(grant_uuid: str, slug: str, holder: str, basis: str, statements: str, ratified: str | None, extra: str = "") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\nrecord_schema_version: 1\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
+        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\nrecord_schema_version: 2\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
         f"starts_on: {slug[:10]}\nstatements:\n{statements}{extra}{signed}---\n\n# A grant\n\n## Grant\n\nWhat.\n\n## Basis\n\nWhy.\n"
     )
 
@@ -604,7 +617,7 @@ def ids(findings: list[Finding]) -> list[str]:
 def decision_record(slug: str, ratified: str | None = None, concerns: str = "[vocabulary]") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\nrecord_schema_version: 1\nscope: repository\n'
+        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\nrecord_schema_version: 2\nscope: repository\n'
         f"decided_on: {slug[:10]}\nconcerns: {concerns}\n{signed}---\n\n# A ruling\n\n## Challenge Statement\n\n## Decision\n\n"
         "## Rationale\n\n**When to revisit:** never.\n\n## Options Considered\n\n### One\n\n### Two\n\n"
         "## Consequences\n\n## Authors and Contributors\n\n"
@@ -998,8 +1011,10 @@ class TestRatify:
             self.ratify(workspace, path, Ratification(DELEGATE, DAY, SOURCE, DELEGATED_GRANT, WORKSPACE))
 
     def test_the_mark_goes_before_the_relationships(self) -> None:
-        text = "---\na: 1\nrelated_records: []\n---\nbody\n"
-        assert with_mark(text, "ratified: {}\n") == "---\na: 1\nratified: {}\nrelated_records: []\n---\nbody\n"
+        for relationship in ("cites_decisions: []", "cites_backlog_items: []", "extends: []"):
+            text = f"---\na: 1\n{relationship}\nb: 2\n---\nbody\n"
+            assert with_mark(text, "ratified: {}\n") == f"---\na: 1\nratified: {{}}\n{relationship}\nb: 2\n---\nbody\n"
+        assert with_mark("---\na: 1\ncited: 2\n---\n", "ratified: {}\n") == "---\na: 1\ncited: 2\nratified: {}\n---\n"
         assert with_mark("---\na: 1\n---\n", "ratified: {}\n") == "---\na: 1\nratified: {}\n---\n"
         with pytest.raises(InvalidArgument):
             with_mark("no front matter", "ratified: {}\n")

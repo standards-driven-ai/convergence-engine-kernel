@@ -3,6 +3,7 @@
 import argparse
 import datetime
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
@@ -16,8 +17,16 @@ from convergence_engine_kernel.markdown import table_values
 from convergence_engine_kernel.modules.held import held_check_ids
 from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
 from convergence_engine_kernel.modules.projects import project_directories, project_of
-from convergence_engine_kernel.record_kinds import RecordKind
+from convergence_engine_kernel.record_kinds import RecordKind, kernel_kinds
+from convergence_engine_kernel.records.change_commands import (
+    CHANGE_TRAILER_COMMANDS,
+    covered_record_argument,
+    run_change_trailer_command,
+    select_new_change,
+)
 from convergence_engine_kernel.records.create import (
+    ChangeLinks,
+    cited_records_lines,
     create_assumption,
     create_backlog_item,
     create_change,
@@ -35,9 +44,11 @@ from convergence_engine_kernel.records.create import (
     create_registry,
     create_tension,
     create_waiver,
+    with_cites_lines,
 )
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.tables import sort_union_tables
+from convergence_engine_kernel.relationship_fields import CITES_PREFIX
 from convergence_engine_kernel.review.battery import members_for_signing
 from convergence_engine_kernel.statements.sign import sign_statement
 
@@ -88,11 +99,31 @@ def _declared_kinds(modules: LoadedModules) -> list[RecordKind]:
     return [kind for kind in modules.kinds.kinds if kind.template is not None and kind.shape != "event"]
 
 
+def _covered_record(text: str) -> tuple[str, str]:
+    return covered_record_argument(text)
+
+
 def _field_assignment(text: str) -> tuple[str, str]:
     name, separator, value = text.partition("=")
     if not separator or not name:
         raise argparse.ArgumentTypeError(f"`{text}` is not name=value")
     return name, value
+
+
+def _offer_cites(subcommands: Mapping[str, argparse.ArgumentParser], kinds: list[RecordKind]) -> None:
+    """`--cites` on each kind's subcommand that declares a `cites_` field and does not offer it already."""
+    for kind in kinds:
+        subcommand = subcommands.get(kind.cited_as)
+        offered = subcommand is not None and any("--cites" in action.option_strings for action in subcommand._actions)
+        if subcommand is None or offered or not any(name.startswith(CITES_PREFIX) for name in kind.allowed_fields):
+            continue
+        subcommand.add_argument(
+            "--cites",
+            action="append",
+            default=[],
+            metavar="UUID",
+            help="the UUID of a record it cites; written in cites_{the record's kinds}, its kind and title copied (repeat)",
+        )
 
 
 def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser:
@@ -120,10 +151,11 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     backlog.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
     backlog.add_argument("--discovered-by", required=True, help="who or what found it, in one line (never a personal name)")
     backlog.add_argument(
-        "--related-record",
+        "--cites",
         action="append",
         required=True,
-        help="the UUID of a record it relates to; its kind and title are copied (repeat)",
+        metavar="UUID",
+        help="the UUID of a record it cites; written in cites_{the record's kinds}, its kind and title copied (repeat)",
     )
     backlog.add_argument("--date", type=_date, default=None, help="the discovery date (default: today)")
 
@@ -131,7 +163,20 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     change.add_argument("--slug", required=True, help="words joined by hyphens; the folders name the UTC day its UUID is minted")
     change.add_argument("--title", required=True, help="the Change's title; becomes its H1")
     change.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
-    change.add_argument("--changed-path", action="append", required=True, help="a repository path the Change changes (repeat for each)")
+    change.add_argument(
+        "--covers-record",
+        type=_covered_record,
+        action="append",
+        default=[],
+        help="UUID=EFFECT: a record its commits add, alter, correct, supersede or retire (repeat for each)",
+    )
+    change.add_argument(
+        "--changed-path", action="append", default=[], help="only where squash merging is allowed: a path it changes (repeat)"
+    )
+    change.add_argument("--requested-in", default=None, help="what asked for it: a value from registry:change-origins")
+    change.add_argument("--request-uuid", default=None, help="the steward's request UUID, with --requested-in member-request")
+    change.add_argument("--recorded-by-engine-uuid", default=None, help="the engine recording it; left out on a person's own Change")
+    change.add_argument("--no-select", action="store_true", help="leave this worktree's selected Change as it is")
 
     assumption = kinds.add_parser(
         "assumption", help="a draft Assumption, at assumptions/{YYYY}/{MM}/{date}-{slug}.md, beside the Change that relies on it"
@@ -201,6 +246,32 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         ),
     )
     grant.add_argument("--date", type=_date, default=None, help="the day it starts (default: today)")
+
+    trailer = commands.add_parser("add-change-trailer", help="the commit-msg hook: add the commit's Change-UUID trailer, or refuse it")
+    trailer.add_argument("message_file", help="the file holding the proposed commit message, as git passes it")
+    trailer.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+
+    repair = commands.add_parser(
+        "add-missing-change-trailers", help="trailer the unpushed commits made without the hook, by the hook's rule; pushed ones never"
+    )
+    repair.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    repair.add_argument(
+        "--assign",
+        type=_field_assignment,
+        action="append",
+        default=[],
+        help="COMMIT=CHANGE_UUID: the explicit choice for one commit (repeat)",
+    )
+    repair.add_argument("--dry-run", action="store_true", help="say what would be added, and change nothing")
+
+    select = commands.add_parser("select-change", help="the Change this worktree's commits name when nothing else decides; print it")
+    select.add_argument("change", nargs="?", default=None, help="an open Change's UUID or slug (left out: print the selection)")
+    select.add_argument("--clear", action="store_true", help="select none")
+    select.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+
+    paths = commands.add_parser("write-changed-paths", help="where squash merging is allowed: store each open Change's changed paths")
+    paths.add_argument("--base", required=True, help="the branch the work merges into")
+    paths.add_argument("--root", default=".", help="the repository root (default: the current directory)")
 
     statement = commands.add_parser(
         "sign-statement", help="write and sign the member's statement covering this request's marks (statements/), in one call"
@@ -272,6 +343,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
     )
 
+    _offer_cites(kinds.choices, [*kernel_kinds().kinds, *(declared or [])])
     # A kind with a subcommand of its own keeps it; every other declared kind is created from its template.
     for declared_kind in [kind for kind in declared or [] if kind.cited_as not in kinds.choices]:
         generic = kinds.add_parser(
@@ -286,6 +358,8 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         generic.add_argument(
             "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
         )
+
+    _offer_cites({kind.cited_as: kinds.choices[kind.cited_as] for kind in declared or []}, declared or [])
 
     sort = commands.add_parser("sort-tables", help="re-sort every table git merges by union, dropping rows listed twice word for word")
     sort.add_argument("--root", default=".", help="the repository root (default: the current directory)")
@@ -306,6 +380,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     root = Path(arguments.root).resolve()
+    if arguments.command in CHANGE_TRAILER_COMMANDS:
+        return run_change_trailer_command(root, arguments)
     if arguments.command == "sort-tables":
         for relative in sort_union_tables(root):
             print(f"engine-record: re-sorted {relative}")
@@ -332,86 +408,112 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not root.is_dir():
             raise InvalidArgument(f"--root {root} is not a directory")
-        if arguments.kind == "member":
-            path = create_member(root, arguments.slug, arguments.title)
-        elif arguments.kind == "grant":
-            path = create_grant(
-                root,
-                arguments.date or today,
-                arguments.slug,
-                arguments.title,
-                arguments.member_uuid,
-                arguments.basis,
-                arguments.role,
-                arguments.capability,
-                known_capabilities(modules),
-            )
-        elif arguments.kind == "decision":
-            path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
-        elif arguments.kind == "change":
-            path = create_change(root, arguments.slug, arguments.title, arguments.concern, arguments.changed_path)
-        elif arguments.kind == "assumption":
-            path = create_assumption(
-                root,
-                arguments.date or today,
-                arguments.slug,
-                arguments.title,
-                arguments.gap_kind,
-                arguments.assumed_by_agent_name,
-                arguments.assumed_by_member_uuid,
-            )
-        elif arguments.kind == "objection":
-            path = create_objection(root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to)
-        elif arguments.kind == "waiver":
-            path = create_waiver(
-                root, arguments.date or today, arguments.slug, arguments.title, arguments.check, arguments.path, arguments.finding
-            )
-        elif arguments.kind == "backlog":
-            path = create_backlog_item(
-                root,
-                arguments.slug,
-                arguments.title,
-                arguments.trigger,
-                arguments.category,
-                arguments.concern,
-                arguments.discovered_by,
-                arguments.related_record,
-                arguments.date or today,
-            )
-        elif arguments.kind == "guardrail":
-            path = create_guardrail(root, arguments.slug, arguments.title, arguments.review_pass)
-        elif arguments.kind == "guideline":
-            path = create_guideline(root, arguments.slug, arguments.title)
-        elif arguments.kind == "consideration":
-            path = create_consideration(
-                root, arguments.slug, arguments.title, arguments.concern, arguments.earlier_pass, arguments.prior_work
-            )
-        elif arguments.kind == "fact":
-            path = create_fact(
-                root,
-                arguments.slug,
-                arguments.title,
-                arguments.date or today,
-                arguments.source,
-                arguments.recheck_on,
-                arguments.recheck_when,
-                arguments.scope,
-            )
-        elif arguments.kind == "principle":
-            path = create_principle(root, arguments.slug, arguments.title, arguments.scope)
-        elif arguments.kind == "pattern":
-            path = create_pattern(root, arguments.slug, arguments.title, arguments.pattern_type, pattern_types_at(root), arguments.scope)
-        elif arguments.kind == "tension":
-            path = create_tension(root, arguments.slug, arguments.title, arguments.principle, arguments.scope)
-        elif arguments.kind == "registry":
-            path = create_registry(root, arguments.slug, arguments.title)
-        else:
-            path = _create_declared(root, modules, arguments, today)
+        path = _create(root, modules, arguments, today)
     except KernelError as error:
         print(f"engine-record: {error}", file=sys.stderr)
         return 2
     print(path.relative_to(root))
     return 0
+
+
+def _create(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:
+    """The record `new` writes, with the records given by `--cites` in its `cites_` fields, each checked before it is written."""
+    kind = modules.kinds.by_cited_as(arguments.kind)
+    cited = (
+        cited_records_lines(root, kind, arguments.cites)
+        if kind is not None and arguments.kind != "backlog" and getattr(arguments, "cites", None)
+        else ""
+    )
+    path = _create_record(root, modules, arguments, today)
+    if cited:
+        path.write_text(with_cites_lines(path.read_text(encoding="utf-8"), cited), encoding="utf-8")
+    return path
+
+
+def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:
+    if arguments.kind == "member":
+        path = create_member(root, arguments.slug, arguments.title)
+    elif arguments.kind == "grant":
+        path = create_grant(
+            root,
+            arguments.date or today,
+            arguments.slug,
+            arguments.title,
+            arguments.member_uuid,
+            arguments.basis,
+            arguments.role,
+            arguments.capability,
+            known_capabilities(modules),
+        )
+    elif arguments.kind == "decision":
+        path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
+    elif arguments.kind == "change":
+        links = ChangeLinks(
+            covers_records=tuple(arguments.covers_record),
+            changed_paths=tuple(arguments.changed_path),
+            requested_in=arguments.requested_in,
+            request_uuid=arguments.request_uuid,
+            recorded_by_engine_uuid=arguments.recorded_by_engine_uuid,
+        )
+        path = create_change(root, arguments.slug, arguments.title, arguments.concern, links)
+        if not arguments.no_select:
+            select_new_change(root, path)
+    elif arguments.kind == "assumption":
+        path = create_assumption(
+            root,
+            arguments.date or today,
+            arguments.slug,
+            arguments.title,
+            arguments.gap_kind,
+            arguments.assumed_by_agent_name,
+            arguments.assumed_by_member_uuid,
+        )
+    elif arguments.kind == "objection":
+        path = create_objection(root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to)
+    elif arguments.kind == "waiver":
+        path = create_waiver(
+            root, arguments.date or today, arguments.slug, arguments.title, arguments.check, arguments.path, arguments.finding
+        )
+    elif arguments.kind == "backlog":
+        path = create_backlog_item(
+            root,
+            arguments.slug,
+            arguments.title,
+            arguments.trigger,
+            arguments.category,
+            arguments.concern,
+            arguments.discovered_by,
+            arguments.cites,
+            arguments.date or today,
+        )
+    elif arguments.kind == "guardrail":
+        path = create_guardrail(root, arguments.slug, arguments.title, arguments.review_pass)
+    elif arguments.kind == "guideline":
+        path = create_guideline(root, arguments.slug, arguments.title)
+    elif arguments.kind == "consideration":
+        path = create_consideration(root, arguments.slug, arguments.title, arguments.concern, arguments.earlier_pass, arguments.prior_work)
+    elif arguments.kind == "fact":
+        path = create_fact(
+            root,
+            arguments.slug,
+            arguments.title,
+            arguments.date or today,
+            arguments.source,
+            arguments.recheck_on,
+            arguments.recheck_when,
+            arguments.scope,
+        )
+    elif arguments.kind == "principle":
+        path = create_principle(root, arguments.slug, arguments.title, arguments.scope)
+    elif arguments.kind == "pattern":
+        path = create_pattern(root, arguments.slug, arguments.title, arguments.pattern_type, pattern_types_at(root), arguments.scope)
+    elif arguments.kind == "tension":
+        path = create_tension(root, arguments.slug, arguments.title, arguments.principle, arguments.scope)
+    elif arguments.kind == "registry":
+        path = create_registry(root, arguments.slug, arguments.title)
+    else:
+        path = _create_declared(root, modules, arguments, today)
+    return path
 
 
 def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:

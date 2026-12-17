@@ -2,7 +2,7 @@
 waiver_uuid: $waiver_uuid
 waiver_slug: $waiver_slug
 title: $title_yaml
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 waived_on: $waived_on
 waives_check: $waives_check
@@ -12,7 +12,7 @@ content_sha256: $content_sha256
 # finding_fingerprint: <12 hex digits>   one finding only, computed by `task record -- new waiver --finding "<the message lint printed>"`; left out, every finding of the check at the path
 # expires_on: YYYY-MM-DD   the last day it holds, in UTC; reported once passed, never read by lint
 # ratified: {member_uuid: <the member's member_uuid>, capability: waive-check, ratified_on: YYYY-MM-DD, stated_at: YYYY-MM-DDTHH:MM:SSZ}   the member's mark, written by `task record -- ratify`; a waiver applies only once marked
-# related_records: [{record_kind: change, record_uuid: <…>, record_title: "<…>"}]   records cited without changing them
+# cites_changes: [{record_kind: change, record_uuid: <…>, record_title: "<…>"}]   Changes cited without changing them
 ---
 
 # $title

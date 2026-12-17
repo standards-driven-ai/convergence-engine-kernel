@@ -34,3 +34,4 @@ The kernel's guidelines: the standards a session follows to do the kernel's usua
 | `guideline:record-kind-standard` | The Standard for a Record Kind |
 | `guideline:postures` | Postures |
 | `guideline:assumptions-objections-and-waivers` | Assumptions, Objections and Waivers |
+| `guideline:changes-and-commits` | Changes and Commits |

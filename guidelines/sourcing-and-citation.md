@@ -2,7 +2,7 @@
 guideline_uuid: c9794125-122c-41fc-9a2f-32635155bcc2
 guideline_slug: sourcing-and-citation
 title: "Sourcing and Citation"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}

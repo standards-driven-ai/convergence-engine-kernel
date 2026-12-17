@@ -2,7 +2,7 @@
 backlog_item_uuid: f600ba84-40b5-48b3-bde4-599bfb5e7078
 backlog_item_slug: mutation-testing-before-launch
 title: "Mutation testing deferred to the end, run on every repository before launch"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-06
 discovered_by: "Planning, 2026-12-06"
 trigger: "The foundation and engine code settles, before launch"
 concerns: [guardrails, efficiency]
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d, record_title: "Semantic versioning for the kernel"}
 ---
 

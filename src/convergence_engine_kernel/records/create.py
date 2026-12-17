@@ -3,6 +3,7 @@
 import datetime
 import re
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from string import Template
 
@@ -33,6 +34,8 @@ from convergence_engine_kernel.records.render import (
     without_template_guidance,
     yaml_flow_list,
 )
+from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field
+from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY, MEMBER_REQUEST
 
 UuidMinter = Callable[[], str]
 GUARDRAIL_REGISTRY = "guardrails/registry.md"
@@ -77,7 +80,9 @@ def find_record(root: Path, record_uuid: str) -> tuple[str, str] | None:
     """The kind and title of the record with this UUID, in the repository or the pinned kernel; None if neither holds it."""
     kinds = kernel_kinds()
     for base in dict.fromkeys((root.resolve(), kernel_data_root().resolve())):
-        for path in sorted([*base.glob("*/*.md"), *base.glob("*/*/*.md"), *base.glob("*/*/*/*.md")]):
+        # Homes run four folders deep at most: a Change sits at changes/{YYYY}/{MM}/{DD}/{slug}.md.
+        depths = ("*/*.md", "*/*/*.md", "*/*/*/*.md", "*/*/*/*/*.md")
+        for path in sorted(path for depth in depths for path in base.glob(depth)):
             located = kinds.locate(PurePosixPath(path.relative_to(base).as_posix()))
             front_matter = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text if located else None
             fields = parse_front_matter(front_matter).fields if front_matter is not None else None
@@ -86,16 +91,49 @@ def find_record(root: Path, record_uuid: str) -> tuple[str, str] | None:
     return None
 
 
-def _related_records(root: Path, record_uuids: list[str]) -> list[tuple[str, str, str]]:
+def _referenced_records(root: Path, record_uuids: list[str], option: str) -> list[tuple[str, str, str]]:
+    """The (kind, UUID, title) of each record an option names by UUID, found in the repository or the pinned kernel."""
     if not record_uuids:
-        raise InvalidArgument("--related-record is needed at least once: the UUID of a record this one relates to")
+        raise InvalidArgument(f"{option} is needed at least once: the UUID of a record")
     found = []
     for record_uuid in record_uuids:
         record = find_record(root, record_uuid) if uuid_version(record_uuid) is not None else None
         if record is None:
-            raise InvalidArgument(f"--related-record {record_uuid} names no record in this repository or the pinned kernel")
+            raise InvalidArgument(f"{option} {record_uuid} names no record in this repository or the pinned kernel")
         found.append((record[0], record_uuid, record[1]))
     return found
+
+
+def cited_records_lines(root: Path, kind: RecordKind, cited_uuids: list[str]) -> str:
+    """The `cites_{kinds}` fields naming each record given by `--cites`, checked before anything is written; empty when none
+    is given. InvalidArgument when a UUID names no record or the kind declares no field for the cited record's kind."""
+    return cites_lines(kind, _referenced_records(root, cited_uuids, "--cites")) if cited_uuids else ""
+
+
+def with_cites_lines(text: str, lines: str) -> str:
+    """The record with its `cites_{kinds}` fields closing its front matter, after every field the writer gave it."""
+    split = split_front_matter(text)
+    if not lines or split.front_matter_text is None:
+        return text
+    return "---\n" + split.front_matter_text.rstrip("\n") + "\n" + lines.rstrip("\n") + "\n---\n" + split.body
+
+
+def cites_lines(kind: RecordKind, cited: list[tuple[str, str, str]]) -> str:
+    """The `cites_{kinds}` fields holding each cited record, in the order the kind declares them; InvalidArgument when the
+    kind declares no field for a cited record's kind (artifact-types/registry.md § The Record Header, rule 11)."""
+    by_field: dict[str, list[tuple[str, str, str]]] = {}
+    for reference in cited:
+        field_name = cites_field(reference[0])
+        if field_name not in kind.allowed_field_set:
+            declared = ", ".join(name for name in kind.allowed_fields if name.startswith(CITES_PREFIX))
+            raise InvalidArgument(
+                f"--cites {reference[1]} names a {reference[0]}, and a {kind.name} declares no {field_name} (it cites in: {declared})"
+            )
+        if reference not in by_field.setdefault(field_name, []):
+            by_field[field_name].append(reference)
+    return "\n".join(
+        f"{field_name}:\n{reference_object_lines(by_field[field_name])}" for field_name in kind.allowed_fields if field_name in by_field
+    )
 
 
 def create_decision(
@@ -130,12 +168,54 @@ def create_decision(
 BARE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")  # written bare in a flow list; any other path is quoted
 
 
+@dataclass(frozen=True)
+class ChangeLinks:
+    """What a new Change states beside its identity: the records it covers, what asked for it, and who recorded it."""
+
+    covers_records: tuple[tuple[str, str], ...] = ()  # (record_uuid, effect)
+    changed_paths: tuple[str, ...] = ()
+    requested_in: str | None = None  # a value of registry:change-origins
+    request_uuid: str | None = None
+    recorded_by_engine_uuid: str | None = None
+
+
+def _change_link_lines(links: ChangeLinks) -> list[str]:
+    effects = read_vocabulary(EFFECTS_VOCABULARY)
+    for record_uuid, effect in links.covers_records:
+        if uuid_version(record_uuid) is None:
+            raise InvalidArgument(f"--covers-record {record_uuid}: not a record's UUID")
+        if effect not in effects:
+            raise InvalidArgument(f"--covers-record {record_uuid}={effect}: the effect is one of {', '.join(sorted(effects))}")
+    for changed_path in links.changed_paths:
+        require_line("--changed-path", changed_path)
+    if links.requested_in is not None:
+        require_registered_list("--requested-in", [links.requested_in], read_vocabulary("change-origins"), "change-origins")
+    if links.request_uuid is not None and (uuid_version(links.request_uuid) != 7 or links.requested_in != MEMBER_REQUEST):
+        raise InvalidArgument(f"--request-uuid is the request's version 7 UUID, given only with --requested-in {MEMBER_REQUEST}")
+    if links.recorded_by_engine_uuid is not None and uuid_version(links.recorded_by_engine_uuid) != 4:
+        raise InvalidArgument("--recorded-by-engine-uuid is the recording engine's version 4 UUID")
+    lines = []
+    if links.covers_records:
+        entries = ", ".join(f"{{record_uuid: {record_uuid}, effect: {effect}}}" for record_uuid, effect in links.covers_records)
+        lines.append(f"covers_records: [{entries}]")
+    if links.changed_paths:
+        quoted = [path if BARE_PATH.match(path) else yaml_quoted(path) for path in links.changed_paths]
+        lines.append(f"changed_paths: {yaml_flow_list(quoted)}")
+    if links.requested_in is not None:
+        lines.append(f"requested_in: {links.requested_in}")
+    if links.request_uuid is not None:
+        lines.append(f"request_uuid: {links.request_uuid}")
+    if links.recorded_by_engine_uuid is not None:
+        lines.append(f"recorded_by_engine_uuid: {links.recorded_by_engine_uuid}")
+    return lines
+
+
 def create_change(
     root: Path,
     slug_words: str,
     title: str,
     concerns: list[str],
-    changed_paths: list[str],
+    links: ChangeLinks | None = None,
     mint: UuidMinter | None = None,
 ) -> Path:
     """A draft Change at `changes/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted; it is signed
@@ -144,8 +224,7 @@ def create_change(
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     require_registered_list("--concern", concerns, read_vocabulary("concerns"), "concerns")
-    for changed_path in changed_paths:
-        require_line("--changed-path", changed_path)
+    link_lines = _change_link_lines(links or ChangeLinks())
     change_uuid = _minted_uuid(kind, mint)
     day = minted_on(change_uuid)
     _record_path(root, kind, slug, day)
@@ -158,10 +237,11 @@ def create_change(
                 "title_yaml": yaml_quoted(title),
                 "title": title,
                 "concerns_yaml": yaml_flow_list(concerns),
-                "changed_paths_yaml": yaml_flow_list([path if BARE_PATH.match(path) else yaml_quoted(path) for path in changed_paths]),
+                "change_link_lines": "\n".join(link_lines),
             },
         )
     )
+    text = text.replace("\n\n---\n", "\n---\n", 1) if not link_lines else text
     return _write_record(root, kind, slug, title, text, None, day)
 
 
@@ -173,7 +253,7 @@ def create_backlog_item(
     categories: list[str],
     concerns: list[str],
     discovered_by: str,
-    related_record_uuids: list[str],
+    cited_uuids: list[str],
     discovered_on: datetime.date,
     mint: UuidMinter | None = None,
 ) -> Path:
@@ -185,7 +265,7 @@ def create_backlog_item(
     require_registered_list("--category", categories, read_vocabulary("backlog-kinds"), "backlog-kinds")
     require_registered_list("--concern", concerns, read_vocabulary("concerns"), "concerns")
     _record_path(root, kind, slug)
-    related = _related_records(root, related_record_uuids)
+    cited = cites_lines(kind, _referenced_records(root, cited_uuids, "--cites"))
     text = without_template_guidance(
         render_template(
             read_template("backlog.template.md"),
@@ -199,7 +279,7 @@ def create_backlog_item(
                 "discovered_by_yaml": yaml_quoted(discovered_by),
                 "trigger_yaml": yaml_quoted(trigger),
                 "concerns_yaml": yaml_flow_list(concerns),
-                "related_records_yaml": reference_object_lines(related),
+                "cites_lines": cited,
             },
         )
     )
@@ -398,7 +478,7 @@ def create_tension(
     require_line("--title", title)
     if len(set(principle_uuids)) != 2:
         raise InvalidArgument("a tension names exactly two different principles (--principle twice)")
-    related = _related_records(root, principle_uuids)
+    related = _referenced_records(root, principle_uuids, "--principle")
     if any(kind_name != "principle" for kind_name, _, _ in related):
         raise InvalidArgument("a tension names principles only")
     _record_path(root, kind, slug)
@@ -438,7 +518,7 @@ def create_fact(
         require_line("--recheck-when", recheck_when)
     if recheck_on is not None and recheck_on <= concluded_on:
         raise InvalidArgument(f"--recheck-on {recheck_on.isoformat()} must fall after the day the fact was concluded")
-    sources = _related_records(root, source_uuids)
+    sources = _referenced_records(root, source_uuids, "--source")
     recheck = ([f"recheck_on: {recheck_on.isoformat()}"] if recheck_on else []) + (
         [f"recheck_when: {yaml_quoted(recheck_when)}"] if recheck_when else []
     )
@@ -473,7 +553,7 @@ def create_consideration(
     require_registered_list("--concern", concerns, read_vocabulary("concerns"), "concerns")
     relations = []
     if earlier_pass_uuid is not None:
-        earlier = _related_records(root, [earlier_pass_uuid])[0]
+        earlier = _referenced_records(root, [earlier_pass_uuid], "--earlier-pass")[0]
         if earlier[0] != kind.name:
             raise InvalidArgument(f"--earlier-pass {earlier_pass_uuid} names a {earlier[0]}, not an earlier pass")
         kind_name, record_uuid, record_title = earlier
@@ -481,7 +561,8 @@ def create_consideration(
             f"earlier_pass: {{record_kind: {kind_name}, record_uuid: {record_uuid}, record_title: {yaml_quoted(record_title)}}}"
         )
     if prior_work_uuids:
-        relations.append(f"prior_work:\n{reference_object_lines(_related_records(root, prior_work_uuids))}")
+        prior_work = _referenced_records(root, prior_work_uuids, "--prior-work")
+        relations.append(f"prior_work:\n{reference_object_lines(prior_work)}")
     _record_path(root, kind, slug)
     values = {
         "uuid_field": kind.uuid_field,

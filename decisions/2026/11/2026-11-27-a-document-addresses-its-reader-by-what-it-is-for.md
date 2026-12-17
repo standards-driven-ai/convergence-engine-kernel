@@ -2,7 +2,7 @@
 decision_uuid: cacb1a55-678c-4f2e-976c-2b91a22b4b9a
 decision_slug: 2026-11-27-a-document-addresses-its-reader-by-what-it-is-for
 title: "A README speaks to a general reader impersonally, guidance addresses the reader as you, and engines are named only when needed"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-27
 concerns: [documentation, vocabulary]

@@ -157,7 +157,7 @@ class TestOwnedFilePaths:
         assert owned_file_paths(records) == frozenset({f"{FOLDER}/a.md", f"{FOLDER}/deep/b.yaml"})
 
     def test_another_paths_field_owns_nothing(self) -> None:
-        assert owned_file_paths([summary(RECORD, [f"{FOLDER}/a.md"], field_name="related_paths")]) == frozenset()
+        assert owned_file_paths([summary(RECORD, [f"{FOLDER}/a.md"], field_name="mechanism")]) == frozenset()
 
     def test_the_folder_is_the_owning_records(self) -> None:
         records = [summary(RECORD, [f"{FOLDER}/a.md"]), summary("designs/other/design.md", [f"{FOLDER}/b.md"])]

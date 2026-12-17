@@ -2,11 +2,10 @@
 pattern_uuid: 28b8b2b9-d84a-46d8-aede-f95f209c878e
 pattern_slug: engine-message
 title: "An Engine's Message to Its Steward"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [src/convergence_engine_kernel/messages/kinds.py, src/convergence_engine_kernel/messages/framing_check.py]
 ---
 
 # An Engine's Message to Its Steward

@@ -44,7 +44,7 @@ PATTERN = (
 )
 MODULE_MANIFEST = (
     f"module_uuid: {fixed_uuid(31, 4)}\nmodule_slug: naming-rules\nmodule_name: Naming rules\n"
-    'module_purpose: "How anything is named."\nstanding: draft\n'
+    'module_purpose: "How anything is named."\nstanding: active\n'
 )
 PYPROJECT = '[project]\nname = "software-design-convergence-engine"\n[project.scripts]\nsoftware-design-release-guard = "x:main"\n'
 

@@ -2,7 +2,7 @@
 backlog_item_uuid: 4a3d914f-2ba6-42f7-815a-f3851df89d17
 backlog_item_slug: agent-credentials-and-signing
 title: "Agent access to credentials, and signing across trust boundaries"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-24
 discovered_by: "Planning, 2026-11-24"
 trigger: "Soon after open-sourcing, or earlier; not gated on another trigger"
 concerns: [privacy, change-control]
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c, record_title: "Release identity: a signed official list of engines and standards packages"}
 ---
 

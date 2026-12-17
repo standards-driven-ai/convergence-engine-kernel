@@ -2,12 +2,12 @@
 decision_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f
 decision_slug: 2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice
 title: "A pattern states a shape to apply, and a guideline guides how to choose"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-08
 concerns: [documentation, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them"}
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
 ---

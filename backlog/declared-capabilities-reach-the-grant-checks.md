@@ -2,7 +2,7 @@
 backlog_item_uuid: 9d2e8263-1993-4cea-ad44-225e851236ba
 backlog_item_slug: declared-capabilities-reach-the-grant-checks
 title: "Capabilities an engine or standard module declares reach the grant checks"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "Review battery on the module-signing change, 2026-12-09"
 trigger: "An engine's own capability (such as prioritize-requests or ratify-ruling) must be granted, or two selected standard modules sign kinds under one capability name"
 concerns: [decision-records]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
 ---

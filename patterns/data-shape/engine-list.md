@@ -2,11 +2,10 @@
 pattern_uuid: 9119497a-5670-40d1-b746-6dc1ccc2f0bd
 pattern_slug: engine-list
 title: "A List of Engines"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [src/convergence_engine_kernel/discovery/catalog.py]
 ---
 
 # A List of Engines

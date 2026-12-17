@@ -2,15 +2,14 @@
 decision_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac
 decision_slug: 2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave
 title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-03
 concerns: [decision-records, documentation, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
   - {record_kind: decision, record_uuid: f6d405ed-53de-48f2-a8bc-d4b7b172ec33, record_title: "A Decision's slug is its date and words, and it is filed by scope, year and month"}
-related_paths: [templates/records/decision.template.md]
 ---
 
 # A Decision carries its reasons in its options and Rationale, and records hold only what serves them

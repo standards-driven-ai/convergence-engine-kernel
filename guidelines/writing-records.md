@@ -2,7 +2,7 @@
 guideline_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5
 guideline_slug: writing-records
 title: "Writing Records"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, record_title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"}
@@ -95,7 +95,7 @@ A decision table states a choice the conditions settle: given these conditions, 
 
 - **What should be recorded is recorded, in the kind it belongs to:** a ruling as a Decision, a standard in a guideline, a pattern, a checklist or a registry (§ Choosing a Record's Kind), an idea or gap as a backlog item. Nothing from a session is stored as a record because it might prove useful later; a session's transcript is read directly if a past statement is ever needed.
 - **Every standard names the Decision that backs it.** A guideline, a pattern, a checklist or a registry that is not an index does so as its kind's section says (`artifact-types/registry.md` § Guideline, § Pattern, § Checklist, § Registry). Lint flags a standard that names none (`STANDARD_BACKED`).
-- **Decisions are ratified; standards are not.** A standard is governed by the Decisions that back it, and comes into force with them.
+- **Decisions are ratified; standards are not.** A standard is governed by the Decisions that back it, and comes into force with them: it stores `active`, and reads as draft while none of them is ratified. A standard never merges without one (`STANDARD_BACKED`, which no configuration lowers).
 
 ## Addressing the Reader
 

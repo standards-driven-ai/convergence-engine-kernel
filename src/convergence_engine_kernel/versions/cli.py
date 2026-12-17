@@ -13,7 +13,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.lint.config import CONFIG_FILE
-from convergence_engine_kernel.versions import history, queries
+from convergence_engine_kernel.versions import history, numbering, queries
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 from convergence_engine_kernel.versions.citations import citations_of
 from convergence_engine_kernel.versions.index import VersionIndex, range_index, refresh
@@ -77,8 +77,29 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         "read-at": lambda: _say(queries.read_at_commit(index, root, arguments.head)),
         "at-date": lambda: _at_date(index, arguments.moment),
         "agreement": lambda: _print_agreement(queries.agreement_problems(index, _index_registries(root))),
+        "cite": lambda: _say(numbering.version_to_cite(index, arguments.record_uuid, _open_changes(root, index), arguments.change)),
+        "number-citations": lambda: _number_citations(root, index, arguments.paths, arguments.check),
     }
     return answers[command]()
+
+
+def _tracked_markdown(root: Path) -> list[str]:
+    return history.tracked_paths(root, "*.md")
+
+
+def _open_changes(root: Path, index: VersionIndex) -> dict[str, frozenset[str]]:
+    return numbering.open_change_coverage(root, history.tracked_paths(root, "changes"), index)
+
+
+def _number_citations(root: Path, index: VersionIndex, paths: list[str], check: bool) -> int:
+    found = numbering.number_citations(root, paths or _tracked_markdown(root), numbering.merged_number(index), write=not check)
+    for relative, count in found.items():
+        print(f"{'would number' if check else 'numbered'} {count} pending version(s) in {relative}")
+    if check:
+        return EXIT_ACT if found else 0
+    total = sum(found.values())
+    print(f"engine-versions: {total} pending version(s) numbered in {len(found)} file(s); a Change covers each as migrated")
+    return 0
 
 
 def _say(line: str) -> int:
@@ -126,6 +147,12 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("read-at", help="the commit to cite as read at, for work at HEAD").add_argument("--head", default="HEAD")
     commands.add_parser("at-date", help="the default branch at a moment (ISO 8601; UTC when no offset)").add_argument("moment")
     commands.add_parser("agreement", help="where Changes on the default branch and their commits disagree")
+    cite = commands.add_parser("cite", help="the version to write when citing a record now: v{n}, or v{n}+{tag} for an open Change's")
+    cite.add_argument("record_uuid")
+    cite.add_argument("--change", help="the open Change whose version to cite, where several here cover the record")
+    numbers = commands.add_parser("number-citations", help="write v{n} for each pending version whose Change has merged")
+    numbers.add_argument("paths", nargs="*", help="Markdown files (default: every tracked one)")
+    numbers.add_argument("--check", action="store_true", help="write nothing; exit 1 when a pending version could be numbered")
     check = commands.add_parser("check-changes", help="a pull request's check: its Changes' declared records against its commits")
     check.add_argument("--base", required=True)
     check.add_argument("--head", default="HEAD")

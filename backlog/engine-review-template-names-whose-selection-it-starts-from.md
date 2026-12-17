@@ -2,7 +2,7 @@
 backlog_item_uuid: 8f6c7b76-bd18-43d4-8b21-9ae167dddac1
 backlog_item_slug: engine-review-template-names-whose-selection-it-starts-from
 title: "The engine review template's starting selection does not cite its owner"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [debt]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "A kernel session, on a maintainer's direction, 2026-12-09"
 trigger: "The next change to templates/engine-repository/dot-engine-review.yaml.tmpl"
 concerns: [sourcing]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
 ---
 

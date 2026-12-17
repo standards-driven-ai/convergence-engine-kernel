@@ -59,6 +59,12 @@ def _git(root: Path, *arguments: str, stdin: str | None = None, environment: dic
     return completed.stdout if completed.returncode == 0 else None
 
 
+def tracked_paths(root: Path, pathspec: str) -> list[str]:
+    """The paths git tracks in the working tree that match a pathspec."""
+    output = _git(root, "ls-files", "-z", "--", pathspec)
+    return [path for path in (output or "").split("\0") if path]
+
+
 def common_git_directory(root: Path) -> Path:
     """The git directory every worktree of a clone shares."""
     output = _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -206,7 +212,8 @@ def fetch_objects(root: Path, remote: str, object_ids: Iterable[str]) -> None:
 
 
 def read_blobs(root: Path, blobs: Iterable[str]) -> dict[str, str]:
-    """Each blob's text, read through one `git cat-file --batch`; a blob that cannot be read is left out."""
+    """Each blob's text, named by its ID or as `commit:path`, read through one `git cat-file --batch`; a blob that
+    cannot be read is left out."""
     wanted = sorted(set(blobs) - {NULL_BLOB})
     if not wanted:
         return {}

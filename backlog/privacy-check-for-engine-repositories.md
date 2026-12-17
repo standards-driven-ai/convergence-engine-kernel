@@ -2,7 +2,7 @@
 backlog_item_uuid: 6f8adcee-bd6b-4530-baf4-62f524a4183b
 backlog_item_slug: privacy-check-for-engine-repositories
 title: "A privacy check for engine repositories that fails closed"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
 trigger: "Before an engine records anything about a person other than the member it serves, or before the first public release"
 concerns: [privacy, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel"}
 ---
 

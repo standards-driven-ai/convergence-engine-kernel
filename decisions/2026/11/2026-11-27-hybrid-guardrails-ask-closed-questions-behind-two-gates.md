@@ -2,12 +2,12 @@
 decision_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f
 decision_slug: 2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates
 title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-27
 concerns: [guardrails, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails", section: Rationale}
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
 ---

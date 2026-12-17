@@ -2,7 +2,7 @@
 guideline_uuid: 95e347b3-c817-430a-8a9a-51bbfd0c1970
 guideline_slug: standard-modules
 title: "Standard modules"
-record_schema_version: 2
+record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}

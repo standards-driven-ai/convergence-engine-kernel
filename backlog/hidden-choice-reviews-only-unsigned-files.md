@@ -2,7 +2,7 @@
 backlog_item_uuid: e3b81396-a8a3-497d-913c-047db8e01b0a
 backlog_item_slug: hidden-choice-reviews-only-unsigned-files
 title: "The hidden-choice guardrail reviews only the files of a Change that need no signature"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,8 +10,9 @@ discovered_on: 2026-12-08
 discovered_by: "The transition audit, 2026-12-08"
 trigger: "Before a Change that mixes signed and unsigned paths is first reviewed, or at the guardrail's first value check-in"
 concerns: [guardrails, change-control]
-related_records:
+cites_guardrails:
   - {record_kind: guardrail, record_uuid: 858a7878-9979-4474-927f-dd6ae620d901, record_title: "Hidden Choice"}
+cites_decisions:
   - {record_kind: decision, record_uuid: 6c5a68c0-c7a3-44f6-9652-26ce39427a7d, record_title: "A guardrail may run only where nobody signs each Change"}
 ---
 

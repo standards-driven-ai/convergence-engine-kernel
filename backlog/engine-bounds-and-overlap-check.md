@@ -2,7 +2,7 @@
 backlog_item_uuid: ace97afa-f45d-4e4f-8c89-4727904e8ff4
 backlog_item_slug: engine-bounds-and-overlap-check
 title: "Engines state their bounds in the manifest, and a check catches two engines that overlap"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "Reviewing what a ratified Decision's consequences left unbuilt"
 trigger: "Before the first release of a published list of engines, or the first steward install of a second engine"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, record_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
 ---
 

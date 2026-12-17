@@ -12,6 +12,7 @@ from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import (
     create_backlog_item,
     create_decision,
+    create_fact,
     create_guardrail,
     create_guideline,
     create_registry,
@@ -47,9 +48,9 @@ def decision(root: Path, words: str = "first-ruling", title: str = "A ruling", m
     return create_decision(root, DAY, words, title, ["vocabulary"], mint)
 
 
-def backlog_item(root: Path, words: str = "a-check", related: list[str] | None = None, mint: Callable[[], str] | None = None) -> Path:
+def backlog_item(root: Path, words: str = "a-check", cited: list[str] | None = None, mint: Callable[[], str] | None = None) -> Path:
     return create_backlog_item(
-        root, words, "A check", "on-request", ["gap"], ["guardrails"], "a test", related or [index_uuid(root)], DAY, mint
+        root, words, "A check", "on-request", ["gap"], ["guardrails"], "a test", cited or [index_uuid(root)], DAY, mint
     )
 
 
@@ -64,16 +65,34 @@ class TestCreate:
         )
         assert lint_clean(engine_repository)
 
-    def test_a_backlog_item_is_written_with_its_related_record_and_clean(self, engine_repository: Path) -> None:
+    def test_a_backlog_item_is_written_citing_its_record_in_the_field_of_its_kind_and_clean(self, engine_repository: Path) -> None:
         path = backlog_item(engine_repository)
         assert path.name == "a-check.md"
-        assert f'record_uuid: {index_uuid(engine_repository)}, record_title: "Decision Registry"' in path.read_text()
+        registry_uuid = index_uuid(engine_repository)
+        cited = f'cites_registries:\n  - {{record_kind: registry, record_uuid: {registry_uuid}, record_title: "Decision Registry"}}\n'
+        assert cited in path.read_text() and "related_records" not in path.read_text()
         assert lint_clean(engine_repository)
+
+    def test_records_of_several_kinds_are_cited_in_their_fields_in_the_kinds_order(self, engine_repository: Path) -> None:
+        decision(engine_repository, "cited", "The cited ruling", lambda: CITED_UUID)
+        path = backlog_item(engine_repository, cited=[index_uuid(engine_repository), CITED_UUID, index_uuid(engine_repository)])
+        text = path.read_text()
+        assert text.index("cites_decisions:\n") < text.index("cites_registries:\n")
+        assert text.count(f"record_uuid: {index_uuid(engine_repository)}") == 1
+        assert f'cites_decisions:\n  - {{record_kind: decision, record_uuid: {CITED_UUID}, record_title: "The cited ruling"}}\n' in text
+        assert lint_clean(engine_repository)
+
+    def test_a_record_whose_kind_a_backlog_item_does_not_cite_is_refused(self, engine_repository: Path) -> None:
+        fact = create_fact(engine_repository, "a-fact", "A fact", DAY, [index_uuid(engine_repository)], recheck_when="never")
+        fact_uuid = fact.read_text().splitlines()[1].split(": ")[1]
+        with pytest.raises(InvalidArgument, match="declares no cites_facts"):
+            backlog_item(engine_repository, "b", cited=[fact_uuid])
+        assert not (engine_repository / "backlog" / "b.md").exists()
 
     def test_a_backlog_item_may_relate_to_a_kernel_record(self, engine_repository: Path) -> None:
         kernel_decision = Path(__file__).resolve().parents[1] / "decisions/2026/11/2026-11-25-discipline-module-and-engine.md"
         kernel_uuid = kernel_decision.read_text().splitlines()[1].split(": ")[1]
-        backlog_item(engine_repository, related=[kernel_uuid])
+        backlog_item(engine_repository, cited=[kernel_uuid])
         assert lint_clean(engine_repository)
 
     def test_a_registry_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
@@ -110,7 +129,7 @@ class TestCreate:
     def test_a_guideline_is_written_listed_and_clean(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
         path = create_guideline(engine_repository, "review-routing", "Review Routing", record_minter)
         assert path.relative_to(engine_repository).as_posix() == "guidelines/review-routing.md"
-        assert "standing: draft\n" in path.read_text()
+        assert "standing: active\n" in path.read_text()
         assert "| `guideline:review-routing` | Review Routing |" in (engine_repository / "guidelines" / "registry.md").read_text()
         assert check_ids(lint(engine_repository)) == ["STANDARD_BACKED"]
         back_with_a_decision(engine_repository, path)
@@ -168,15 +187,15 @@ class TestCreate:
             create_decision(engine_repository, DAY, "a", "A", concerns)
 
     @pytest.mark.parametrize(
-        "categories, related",
+        "categories, cited",
         [(["wish"], None), ([], None), (["gap"], [fixed_uuid(999, 4)]), (["gap"], ["not-a-uuid"]), (["gap"], [])],
     )
-    def test_a_backlog_item_needs_registered_categories_and_a_resolvable_related_record(
-        self, engine_repository: Path, categories: list[str], related: list[str] | None
+    def test_a_backlog_item_needs_registered_categories_and_a_resolvable_cited_record(
+        self, engine_repository: Path, categories: list[str], cited: list[str] | None
     ) -> None:
-        related_uuids = related if related is not None else [index_uuid(engine_repository)]
+        cited_uuids = cited if cited is not None else [index_uuid(engine_repository)]
         with pytest.raises(InvalidArgument):
-            create_backlog_item(engine_repository, "a", "A", "on-request", categories, ["privacy"], "a test", related_uuids, DAY)
+            create_backlog_item(engine_repository, "a", "A", "on-request", categories, ["privacy"], "a test", cited_uuids, DAY)
         assert not (engine_repository / "backlog" / "a.md").exists()
 
     def test_find_record_reads_the_repository_then_the_kernel(self, engine_repository: Path) -> None:
@@ -187,7 +206,7 @@ class TestCreate:
 class TestReferenceTitles:
     def cite(self, engine_repository: Path, record_title: str) -> list[str]:
         decision(engine_repository, "cited", "The cited ruling", lambda: CITED_UUID)
-        item = backlog_item(engine_repository, "cites", related=[CITED_UUID])
+        item = backlog_item(engine_repository, "cites", cited=[CITED_UUID])
         item.write_text(item.read_text().replace('record_title: "The cited ruling"', f'record_title: "{record_title}"'))
         return [f"{finding.check_id} {finding.path}" for finding in lint(engine_repository)]
 
@@ -237,14 +256,14 @@ class TestCli:
     def test_new_backlog_and_registry(self, engine_repository: Path) -> None:
         root = str(engine_repository)
         backlog = ["--slug", "b", "--title", "B", "--trigger", "on-request", "--category", "idea", "--category", "gap"]
-        backlog += ["--concern", "privacy", "--discovered-by", "a test", "--related-record", index_uuid(engine_repository)]
+        backlog += ["--concern", "privacy", "--discovered-by", "a test", "--cites", index_uuid(engine_repository)]
         assert record_main(["new", "--root", root, "backlog", *backlog]) == 0
         assert "categories: [idea, gap]\n" in (engine_repository / "backlog" / "b.md").read_text()
         assert record_main(["new", "--root", root, "registry", "--slug", "r", "--title", "R"]) == 0
         back_with_a_decision(engine_repository, engine_repository / "registries" / "r.md")
         assert lint_clean(engine_repository)
 
-    def test_a_backlog_item_without_a_related_record_is_refused_by_the_parser(self, engine_repository: Path) -> None:
+    def test_a_backlog_item_citing_no_record_is_refused_by_the_parser(self, engine_repository: Path) -> None:
         with pytest.raises(SystemExit):
             record_main(["new", "backlog", "--slug", "b", "--title", "B", "--trigger", "t", "--category", "gap", "--concern", "privacy"])
 

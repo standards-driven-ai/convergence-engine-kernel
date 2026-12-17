@@ -2,15 +2,15 @@
 decision_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d
 decision_slug: 2026-12-06-the-context-tool-answers-record-questions-whole
 title: "The context tool answers questions about a record whole, and the review battery uses it"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-06
 concerns: [efficiency, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 84d7052e-f0a4-4be9-bbf5-ac648be46c56, record_title: "An incremental lint index keyed on git blob IDs"}
-related_paths: [src/convergence_engine_kernel/context_retrieval, context-recipes.yaml, record-kinds.yaml, benchmarks/context_at_scale.py, templates/review-agents/checklist-reviewer.md.tmpl]
 ---
 
 # The context tool answers questions about a record whole, and the review battery uses it

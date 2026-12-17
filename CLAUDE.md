@@ -22,7 +22,7 @@ The shared kernel every convergence engine is built on. Today it holds the recor
 - **Supply chain.** Exact pins, `uv.lock` committed, `exclude-newer` at least 14 days back (`pyproject.toml`). Install frozen. Python is 3.14 (`.python-version`), whatever the machine's global pin.
 - **uv's cache lives in the repository** (`.uv-cache/`, git-ignored), so git applies this tree's configuration to uv's own clones. Run uv through `task`, or from the repository root.
 - **Python checks.** ruff lints and formats; mypy (strict) is the type gate and ty runs beside it (`task check`).
-- **Commit as you go.** The pre-commit hook runs lint, the reviewer-file check, ruff, mypy and ty, and reports every failure; `task pre-commit` adds the tests, runs before a pull request, and runs in CI on every pull request.
+- **Commit as you go.** Each commit names its Change in a `Change-UUID` trailer, which the `commit-msg` hook adds (`task record -- select-change …`; `guideline:changes-and-commits`). The pre-commit hook runs lint, the reviewer-file check, ruff, mypy and ty, and reports every failure; `task pre-commit` adds the tests, runs before a pull request, and runs in CI on every pull request.
 - **Review battery.** Run the `review-battery` skill once, when the work is ready to merge: committed, and ratified or signed off where that is required (`guideline:review-battery` § When the Battery Runs). After changing a guardrail, `.engine-review.yaml` or `templates/review-agents/`, run `task review -- write-reviewers`, then `task harness -- install` so the harness has the rendered agents.
 
 ## Navigation
@@ -37,6 +37,7 @@ The shared kernel every convergence engine is built on. Today it holds the recor
 | Shared terms: discipline, standard module, engine, kernel | `registries/terms.md` |
 | Vocabularies | `registries/registry.md` |
 | Members, grants and signing a record | `guideline:members-and-grants` |
+| Commits and their Changes | `guideline:changes-and-commits` |
 | Guardrails; how the review battery runs | `guardrails/registry.md`; `guideline:review-battery` |
 | How the kernel's work is done: its standards | `guidelines/registry.md` |
 | Why the kernel is shaped this way | `decisions/registry.md` |

@@ -11,6 +11,12 @@ from typing import Any
 
 from convergence_engine_kernel.identity import IdentityClass
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
+from convergence_engine_kernel.relationship_fields import (
+    REFERENCE_TYPES,
+    declared_plurals,
+    kernel_plurals,
+    relationship_field_name_problem,
+)
 
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$")
 CITED_AS_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
@@ -59,6 +65,7 @@ _KIND_KEYS = frozenset(
         "slug_date_field",
         "fields",
         "required_one_of",
+        "required_any_of",
         "reference_keys",
         "sections",
         "optional_sections",
@@ -70,6 +77,7 @@ _KIND_KEYS = frozenset(
         "template",
         "record_schema_version",
         "purpose",
+        "plural",
     }
 )
 _REQUIRED_KIND_KEYS = (
@@ -93,7 +101,6 @@ _FIELD_KEYS = frozenset({"type", "required", "vocabulary", "reference_kinds", "d
 STRUCTURE_TYPE = "structure"
 STRUCTURE_KEYS = ("defined_in", "checked_by")
 CHECK_ID_PATTERN = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$")
-REFERENCE_TYPES = frozenset({"reference", "references"})
 # A home may name a directory after one of the record's own fields, `{field_name}` (a pattern sits under its type), as
 # well as `{slug}` and the dated placeholders. Such a field is required and holds one slug or vocabulary value.
 HOME_FIELD_PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\}")
@@ -225,6 +232,8 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         problems.append(_problem(f"kind {label}: the name is lowercase words joined by underscores"))
     if not isinstance(kind["cited_as"], str) or not CITED_AS_PATTERN.match(kind["cited_as"]):
         problems.append(_problem(f"kind {label}: cited_as is lowercase words joined by hyphens"))
+    if "plural" in kind and not (isinstance(kind["plural"], str) and NAME_PATTERN.match(kind["plural"])):
+        problems.append(_problem(f"kind {label}: plural is the kind name in the plural, lowercase words joined by underscores"))
     for key, allowed in (("identity_class", IDENTITY_CLASSES | {"slug-only", "singleton"}), ("shape", SHAPES)):
         if kind[key] not in allowed:
             problems.append(_problem(f"kind {label}: {key} is one of {', '.join(sorted(allowed))}"))
@@ -259,9 +268,10 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         problems.append(
             _problem(f"kind {label}: a home in month folders, {{YYYY}}/{{MM}}, takes them from the date named in slug_date_field")
         )
-    one_of = kind.get("required_one_of", [])
-    if not isinstance(one_of, list) or not all(_is_text_list(group) and set(group) <= set(fields) for group in one_of):
-        problems.append(_problem(f"kind {label}: required_one_of lists groups of declared field names"))
+    for key in ("required_one_of", "required_any_of"):
+        groups = kind.get(key, [])
+        if not isinstance(groups, list) or not all(_is_text_list(group) and group and set(group) <= set(fields) for group in groups):
+            problems.append(_problem(f"kind {label}: {key} lists groups of declared field names"))
     for key in ("sections", "optional_sections", "reference_keys", "governed_by"):
         if key in kind and not _is_text_list(kind[key]):
             problems.append(_problem(f"kind {label}: {key} is a list of names"))
@@ -412,6 +422,19 @@ def declared_template_problems(raw: Any, read_template: Callable[[str], str | No
             problems.append(f"kind {kind['name']}: its template `{template}` does not exist")
         elif kind["storage"] == "markdown":
             problems.extend(f"kind {kind['name']}, template `{template}`: {problem}" for problem in template_problems(kind, text))
+    return problems
+
+
+def relationship_field_name_problems(raw: Any) -> list[str]:
+    """Each declared reference field whose name does not follow the naming form of a relationship field
+    (pattern:relationship-field-names; RELATIONSHIP_FIELD_NAME). Only for a declaration `check_declaration` has passed."""
+    problems = []
+    plurals = {**kernel_plurals(), **declared_plurals(raw["kinds"])}
+    for kind in raw["kinds"]:
+        for field_name, spec in kind["fields"].items():
+            problem = relationship_field_name_problem(field_name, spec["type"], tuple(spec.get("reference_kinds", ())), plurals)
+            if problem is not None:
+                problems.append(f"kind {kind['name']}, field {field_name}: {problem}")
     return problems
 
 

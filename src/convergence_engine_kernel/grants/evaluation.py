@@ -38,6 +38,9 @@ def _covers_key(key: str, values: tuple[str, ...], coverage: Coverage) -> bool:
     if key == "concerns":
         # A statement limited to some concerns never covers a record that lists none.
         return bool(coverage.concerns) and (WILDCARD in values or set(coverage.concerns) <= set(values))
+    if key == "recorded_by_engine_uuids":
+        recorded_by = coverage.recorded_by_engine_uuid
+        return recorded_by is not None and (WILDCARD in values or recorded_by in values)
     return coverage.result_kind is not None and (WILDCARD in values or coverage.result_kind in values)
 
 

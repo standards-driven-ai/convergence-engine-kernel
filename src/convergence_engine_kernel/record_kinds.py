@@ -45,7 +45,7 @@ class RecordKind:
     slug_form: str
     slug_date_field: str | None
     fields: tuple[FieldDeclaration, ...]
-    required_one_of: tuple[tuple[str, ...], ...]
+    required_one_of: tuple[tuple[str, ...], ...]  # groups of which a record holds exactly one field
     reference_keys: tuple[str, ...]
     sections: tuple[str, ...]
     optional_sections: tuple[str, ...]
@@ -57,6 +57,7 @@ class RecordKind:
     template: str | None = None  # relative to the declaring repository or standard module; None for a YAML kind without one
     record_schema_version: int = 1  # the kind's current schema version; each record states the one it was written to
     purpose: str | None = None  # one sentence saying what the kind's records hold (guideline:record-kind-standard)
+    required_any_of: tuple[tuple[str, ...], ...] = ()  # groups of which a record holds at least one field
 
     @property
     def uuid_version(self) -> int:
@@ -265,6 +266,7 @@ def parse_kind(raw: dict[str, Any]) -> RecordKind:
         template=raw.get("template"),
         record_schema_version=raw["record_schema_version"],
         purpose=raw.get("purpose"),
+        required_any_of=tuple(tuple(group) for group in raw.get("required_any_of", [])),
     )
 
 
@@ -430,10 +432,10 @@ GRANT_UUID_VERSION = UUID_VERSION_OF_CLASS[IdentityClass.STANDING]
 
 # A field that may cite records of several kinds holds reference objects with these keys.
 REFERENCE_OBJECT_FIELDS = ("record_kind", "record_uuid", "record_title")
-# At most one of `section` and `part`; `workspace_uuid` names another workspace that holds the record. A citation's read
-# point: `read_at_commit`, the commit it was read at when not the result's own, or `read_after_change_uuid`, the Change
-# in the same request that changed the record (guideline:versioning § Citations).
-REFERENCE_OBJECT_OPTIONAL_FIELDS = ("section", "part", "workspace_uuid", "read_at_commit", "read_after_change_uuid")
+# At most one of `section` and `part`; `workspace_uuid` names another workspace that holds the record. A citation names
+# the version it read in `version` (`v{n}`, or `v{base}+{tag}` while the Change making it is unmerged), or the commit it
+# was read at in `read_at_commit` when not the result's own (guideline:versioning § Citations).
+REFERENCE_OBJECT_OPTIONAL_FIELDS = ("section", "part", "workspace_uuid", "read_at_commit", "version")
 # The result-wide read point: the commit every citation in the record was read at, unless it names its own.
 READ_AT_COMMIT_FIELD = "read_at_commit"
 # A field named for one kind ends in one of these and holds the bare value, never `kind:value`.

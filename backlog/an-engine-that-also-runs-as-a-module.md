@@ -2,7 +2,7 @@
 backlog_item_uuid: 8a1006e3-3097-4d05-b110-dd8dd0115808
 backlog_item_slug: an-engine-that-also-runs-as-a-module
 title: "Whether an engine may also run as a standard module inside another engine"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-26
 discovered_by: "Planning, 2026-11-26"
 trigger: "A second engine needs the capability of another engine in session (Writing is the first case)"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}
 ---
 

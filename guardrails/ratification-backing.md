@@ -2,7 +2,7 @@
 guardrail_uuid: a0692a15-3187-404b-a228-43c17818ad63
 guardrail_slug: ratification-backing
 title: "Ratification Backing"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 ---

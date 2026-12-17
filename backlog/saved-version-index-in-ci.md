@@ -2,7 +2,7 @@
 backlog_item_uuid: d0786296-ae64-4cb3-83cb-120faf5a68d8
 backlog_item_slug: saved-version-index-in-ci
 title: "A saved version index in continuous integration, and the Change check on every pull request"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The versioning consideration's implementation plan"
 trigger: "A result cites a commit older than the range continuous integration fetches, or the first Change record is written"
 concerns: [change-control]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
 ---
 

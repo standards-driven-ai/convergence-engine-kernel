@@ -2,12 +2,12 @@
 decision_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91
 decision_slug: 2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order
 title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-08
 concerns: [repository-structure, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c0c5bbfc-f2ed-46b0-9733-90c7ba97c59c, record_title: "Most configuration options are advanced: findable, not presented"}
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
   - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}

@@ -2,7 +2,7 @@
 guardrail_uuid: c8edda0d-c4a6-4d08-b6ec-b7b86411f25e
 guardrail_slug: standards-conformance
 title: "Standards Conformance"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 enforces:

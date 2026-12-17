@@ -1,0 +1,26 @@
+# A declaration outside the kernel. Comments that name related_records stay.
+kinds:
+  - name: brief
+    cited_as: brief
+    record_schema_version: 2
+    identity_class: standing
+    fields:
+      brief_uuid: {type: uuid, required: true}
+      supersedes: {type: references}
+    sections: ["Brief"]
+
+  - name: note
+    cited_as: note
+    record_schema_version: 3
+    identity_class: standing
+    fields:
+      note_uuid: {type: uuid, required: true}
+    sections: ["Note"]
+
+  - name: outline
+    cited_as: outline
+    record_schema_version: 2
+    identity_class: standing
+    fields:
+      outline_uuid: {type: uuid, required: true}
+    sections: ["Outline"]

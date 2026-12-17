@@ -2,7 +2,7 @@
 backlog_item_uuid: d89a9553-4017-476c-b866-d9a3f66a183f
 backlog_item_slug: field-extensions-and-declared-ancestors
 title: "Field extensions and declared ancestors for record kinds"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "The record-type generalization consideration"
 trigger: "A standard module needs a field on a kind another repository or standard module declares"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
 ---
 

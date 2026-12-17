@@ -2,7 +2,7 @@
 backlog_item_uuid: a1e586f1-e906-4e2b-a813-3219980dc425
 backlog_item_slug: default-threat-modelling-method
 title: "Decide a default threat-modelling method for technical designs"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Planning, 2026-12-08"
 trigger: "Before a standard first requires a threat model of a technical design"
 concerns: [standards-packages, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them"}
 ---
 

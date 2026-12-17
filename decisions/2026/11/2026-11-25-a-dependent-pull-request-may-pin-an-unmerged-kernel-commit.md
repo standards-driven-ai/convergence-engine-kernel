@@ -2,7 +2,7 @@
 decision_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1
 decision_slug: 2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit
 title: "A dependent pull request may pin an unmerged kernel commit"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-25
 concerns: [change-control]

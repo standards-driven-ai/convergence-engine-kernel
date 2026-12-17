@@ -2,7 +2,7 @@
 backlog_item_uuid: 134d61e2-ed4b-40f6-af6c-440a4a7d8f29
 backlog_item_slug: repository-visibility-check
 title: "A check that each repository is still private until its release"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
 trigger: "Before the first engine holds content that must not be public"
 concerns: [privacy, guardrails]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel"}
 ---
 

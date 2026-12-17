@@ -2,14 +2,13 @@
 decision_uuid: fe7ab568-c5de-48b0-8388-75f00818b7bb
 decision_slug: 2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package
 title: "A workspace override may only narrow the kernel and a safeguard, and may adjust a package either way"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-11-25
 concerns: [standards-packages, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
-related_paths: [guidelines/repository-routing.md]
 ---
 
 # A workspace override may only narrow the kernel and a safeguard, and may adjust a package either way

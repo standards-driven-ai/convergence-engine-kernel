@@ -217,7 +217,7 @@ def _link_problems(gate: GateInput) -> list[str]:
     ]
 
 
-def _shown_by_run_log(data: bytes | None, named: set[str], passed_at: object) -> bool:
+def shown_by_run_log(data: bytes | None, named: set[str], passed_at: object) -> bool:
     try:
         log = load_yaml((data or b"").decode("utf-8"))
     except YAMLError, UnicodeDecodeError:
@@ -242,7 +242,7 @@ def _guardrail_pass_problems(gate: GateInput, kinds: RecordLocator) -> list[str]
         source = passed.get("source")
         if not isinstance(source, str) or not source.startswith(f"{RUN_LOG_DIRECTORY}/") or source not in added:
             problems.append(f"{change.path}: guardrail_passed.source names the run log added in this request that shows the pass")
-        elif not _shown_by_run_log(gate.after(source), set(passed.get("guardrails") or []), passed.get("passed_at")):
+        elif not shown_by_run_log(gate.after(source), set(passed.get("guardrails") or []), passed.get("passed_at")):
             problems.append(f"{change.path}: the run log {source} does not show each named guardrail run, gating, at passed_at")
     return problems
 

@@ -2,7 +2,7 @@
 
 A Change record lives in `changes/{YYYY}/{MM}/{DD}/`, the UTC day its time-ordered UUID was minted, so no folder
 grows past one day of Changes and the folder is worked out from the UUID alone. It declares each record it covers in
-`covers_records`, reference objects with an `effect`; `altered` raises the record's number, every other effect does not.
+`covers_records`, each with an `effect`; `altered` raises the record's number, every other effect does not.
 """
 
 import datetime
@@ -18,7 +18,9 @@ CHANGE_RECORDS_DIRECTORY = "changes"
 CHANGE_UUID_FIELD = "change_uuid"
 COVERS_FIELD = "covers_records"
 ALTERING_EFFECT = "altered"
-COVERING_EFFECTS = (ALTERING_EFFECT, "corrected")  # guideline:versioning § A Record's Number
+MIGRATING_EFFECT = "migrated"  # a mechanical touch by a kernel migration, which the version index ignores
+EFFECTS_VOCABULARY = "change-effects"  # registry:change-effects holds every effect; `altered` and `migrated` are read for their meaning
+MEMBER_REQUEST = "member-request"  # registry:change-origins: the one origin a request_uuid goes with
 CHANGE_UUID_VERSION = 7
 
 

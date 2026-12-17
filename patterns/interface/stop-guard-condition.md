@@ -2,11 +2,10 @@
 pattern_uuid: 23d5acbf-c9cb-46fc-aea8-ed46e30443b4
 pattern_slug: stop-guard-condition
 title: "A Stop-Guard Condition"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 standing: active
 pattern_type: interface
-related_paths: [src/convergence_engine_kernel/stop_guard/obligations.py]
 ---
 
 # A Stop-Guard Condition

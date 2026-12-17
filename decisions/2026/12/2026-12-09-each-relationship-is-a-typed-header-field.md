@@ -2,7 +2,7 @@
 decision_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de
 decision_slug: 2026-12-09-each-relationship-is-a-typed-header-field
 title: "Each relationship a record states is a typed header field of its own"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 decided_on: 2026-12-09
 concerns: [vocabulary, documentation]
@@ -13,7 +13,6 @@ extends:
   - {record_kind: decision, record_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, record_title: "The context tool answers questions about a record whole, and the review battery uses it"}
   - {record_kind: decision, record_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf, record_title: "Standards live in guidelines, and Decisions explain them"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
-related_paths: [src/convergence_engine_kernel/declarations.py, src/convergence_engine_kernel/lint/checks.py, src/convergence_engine_kernel/context_retrieval/relations.py]
 ---
 
 # Each relationship a record states is a typed header field of its own

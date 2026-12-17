@@ -2,7 +2,7 @@
 backlog_item_uuid: a596b981-203d-4532-98d2-ab64ff7308a3
 backlog_item_slug: standards-cohesion-check
 title: "A check that a standard is well formed and cohesive"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [idea]
@@ -10,7 +10,7 @@ discovered_on: 2026-11-28
 discovered_by: "Planning, 2026-11-28"
 trigger: "Others begin contributing standards, or building their own"
 concerns: [guardrails, standards-packages]
-related_records:
+cites_backlog_items:
   - {record_kind: backlog_item, record_uuid: 19556d23-3f29-4933-bf35-2675293e9d22, record_title: "Finding and ruling conflicts among combined standards"}
 ---
 

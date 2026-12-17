@@ -2,7 +2,7 @@
 backlog_item_uuid: 5a3a0977-0d88-47f7-8126-b851099fafd3
 backlog_item_slug: queue-detects-a-message-still-to-arrive
 title: "The message queue tells a receiver that a message has not arrived yet"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-09
 discovered_by: "Naming queue files by their own UUID, which dropped the stream's count"
 trigger: "When a receiver needs to know that a message in its stream has not arrived yet"
 concerns: [repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: b77250e1-c145-459d-893b-31612bd6e675, record_title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"}
 ---
 

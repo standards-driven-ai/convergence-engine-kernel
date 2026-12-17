@@ -48,7 +48,6 @@ from convergence_engine_kernel.record_kinds import (
 )
 from convergence_engine_kernel.standings import Relationships
 from convergence_engine_kernel.utc_times import UTC_TIME_EXAMPLE, as_aware_time, not_in_utc_message, times_not_in_utc
-from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION
 from convergence_engine_kernel.versions.citations import is_full_commit, read_point_problem
 
 CAPABILITY_PATTERN = SLUG_PATTERN
@@ -83,7 +82,7 @@ class RecordReference:
     part: str | None = None
     workspace_uuid: str | None = None
     read_at_commit: str | None = None
-    read_after_change_uuid: str | None = None
+    version: str | None = None  # the version it read: `v{n}`, or `v{base}+{tag}` while its Change is unmerged
 
 
 @dataclass(frozen=True)
@@ -175,7 +174,7 @@ def _vocabulary_list_problem(value: Any, allowed: frozenset[str]) -> str | None:
     return f"holds values not in its registry: {', '.join(unknown)}" if unknown else None
 
 
-def _reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_extra: tuple[str, ...]) -> str | None:
+def reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_extra: tuple[str, ...]) -> str | None:
     allowed_keys = set(REFERENCE_OBJECT_FIELDS + REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra)
     if not isinstance(entry, dict) or not set(REFERENCE_OBJECT_FIELDS) <= set(entry) or not set(entry) <= allowed_keys:
         optional = REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra
@@ -194,8 +193,6 @@ def _reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_e
             return f"{key} must be one line of text"
     if "workspace_uuid" in entry and uuid_version(entry["workspace_uuid"]) != 4:
         return "workspace_uuid must be the workspace's lowercase version 4 UUID"
-    if "read_after_change_uuid" in entry and uuid_version(entry["read_after_change_uuid"]) != CHANGE_UUID_VERSION:
-        return "read_after_change_uuid must be the Change's lowercase version 7 UUID"
     return read_point_problem(entry)
 
 
@@ -209,7 +206,7 @@ def _as_reference(field_name: str, entry: dict[str, Any]) -> RecordReference:
         part=entry.get("part"),
         workspace_uuid=entry.get("workspace_uuid"),
         read_at_commit=entry.get("read_at_commit"),
-        read_after_change_uuid=entry.get("read_after_change_uuid"),
+        version=str(entry["version"]) if "version" in entry else None,
     )
 
 
@@ -267,7 +264,7 @@ def mark_problems(mark: Any, capability: str | None) -> list[str]:
     grant = mark.get(RATIFIED_GRANT_FIELD)
     if has_grant and grant is None:
         problems.append(f"grant is left out when the mark names none, never null;{OLDER_SHAPE_HINT}")
-    elif has_grant and (grant_problem := _reference_object_problem(grant, {GRANT_KIND: GRANT_UUID_VERSION}, ())):
+    elif has_grant and (grant_problem := reference_object_problem(grant, {GRANT_KIND: GRANT_UUID_VERSION}, ())):
         problems.append(f"grant is a reference object to a grant that {grant_problem}")
     elif has_grant != (RATIFIED_COVERAGE_FIELD in mark):
         problems.append(f"{RATIFIED_COVERAGE_FIELD} is recorded exactly when the mark names a grant")
@@ -325,7 +322,7 @@ def _check_references(context: _RecordContext, declared: FieldDeclaration, value
         return
     entries = [value] if declared.field_type == "reference" else value
     for position, entry in enumerate(entries, start=1):
-        problem = _reference_object_problem(entry, context.reference_versions, context.kind.reference_keys)
+        problem = reference_object_problem(entry, context.reference_versions, context.kind.reference_keys)
         label = declared.name if declared.field_type == "reference" else f"{declared.name} entry {position}"
         if problem:
             context.report("REFERENCE_OBJECT", f"{label}: a reference object {problem}")
@@ -441,6 +438,9 @@ def _check_allowed(context: _RecordContext, fields: dict[str, Any]) -> None:
     for group in kind.required_one_of:
         if len([name for name in group if name in fields]) != 1:
             context.report("FIELDS_ALLOWED", f"a {kind.name} holds exactly one of {', '.join(group)}")
+    for group in kind.required_any_of:
+        if not any(name in fields for name in group):
+            context.report("FIELDS_ALLOWED", f"a {kind.name} holds at least one of {', '.join(group)}")
 
 
 def _check_schema_version(context: _RecordContext, fields: dict[str, Any]) -> None:
@@ -529,30 +529,19 @@ DECISION_KIND = "decision"
 # The kinds whose every record is a standard; a registry is one unless it is an index.
 STANDARD_KINDS = frozenset({"guideline", "pattern"})
 GOVERNED_BY_FIELD = "governed_by"
-RELATED_RECORDS_FIELD = "related_records"
 
 
-def _check_standard_governance(context: _RecordContext, fields: dict[str, Any]) -> None:
-    """A guideline's or a pattern's `governed_by` names only Decisions, and once the record is at its kind's current schema
-    it names every Decision it holds in its header there, not in `related_records`
-    (decision:2026-12-09-each-relationship-is-a-typed-header-field). A record still to be migrated is left to
-    RECORD_SCHEMA_BEHIND, since the migration moves its Decisions."""
+def _check_standard_governance(context: _RecordContext) -> None:
+    """A guideline's or a pattern's `governed_by` names only Decisions (decision:2026-12-09-each-relationship-is-a-typed-header-field).
+    Neither kind declares `cites_decisions`, so a Decision it names in its header is in `governed_by` (FIELDS_ALLOWED)."""
     if context.kind.name not in STANDARD_KINDS:
         return
-    migrated = fields.get(RECORD_SCHEMA_VERSION_FIELD) == context.kind.record_schema_version
     for reference in context.references:
         if reference.field == GOVERNED_BY_FIELD and reference.record_kind != DECISION_KIND:
             context.report(
                 "STANDARD_GOVERNED_BY_KIND",
                 f"governed_by names {reference.record_kind} `{reference.record_title}`: a {context.kind.name}'s governed_by "
                 "names only Decisions (artifact-types/registry.md § Guideline, § Pattern)",
-            )
-        elif reference.field == RELATED_RECORDS_FIELD and reference.record_kind == DECISION_KIND and migrated:
-            context.report(
-                "STANDARD_DECISION_FIELD",
-                f"related_records names Decision `{reference.record_title}`: a {context.kind.name} names the Decisions that "
-                "govern it in governed_by, and only cites in its text one its kind's governed_by already names "
-                "(artifact-types/registry.md § Guideline, § Pattern)",
             )
 
 
@@ -671,7 +660,7 @@ def check_record(
         if declared.name in fields and declared.field_type not in ("uuid", "slug"):
             _check_field(context, declared, fields[declared.name])
     _check_bare_values(context, fields)
-    _check_standard_governance(context, fields)
+    _check_standard_governance(context)
     for where in times_not_in_utc(fields):
         context.report("TIME_IN_UTC", not_in_utc_message(where))
     _check_no_template_guidance(context, split.front_matter_text)

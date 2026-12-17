@@ -2,7 +2,7 @@
 guardrail_uuid: 8d03d0b5-789f-42bd-a6d8-5703d742cfa5
 guardrail_slug: reference-integrity
 title: "Reference Integrity"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 review_pass: checklist
 ---

@@ -48,7 +48,7 @@ RULE_KIND = """kinds:
       standing: {type: vocabulary, vocabulary: standings, required: true}
       governed_by: {type: references}
       enforced_by: {type: references}
-      related_paths: {type: paths}
+      source_paths: {type: paths}
     sections: ["Rule"]
     signed_by: null
     governed_by:
@@ -91,7 +91,7 @@ FILES = {
         + reference("decision", B_UUID, "Beta", "Decision")
         + "enforced_by:\n"
         + reference("guardrail", G_UUID, "Checks Alpha")
-        + "related_paths: [src/tool.py]\n---\n\n# Keep every answer short\n\n## Rule\n\nAs `decision:2026-01-01-alpha` § Rationale says. "
+        + "source_paths: [src/tool.py]\n---\n\n# Keep every answer short\n\n## Rule\n\nAs `decision:2026-01-01-alpha` § Rationale says. "
         "See `docs/missing.md` and `decision:2026-09-09-nowhere`.\n"
     ),
     "docs/contract.md": "# Contract\n\n## Rules\n\nRules are short.\n\n## Other\n\nNothing.\n",
@@ -333,7 +333,7 @@ def test_trace_follows_only_the_named_fields_to_their_end(repository: Path) -> N
 
 def test_trace_follows_a_paths_field(repository: Path) -> None:
     reader, conn = reader_for(repository)
-    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("related_paths",))
+    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("source_paths",))
     assert answer.paths == ["src/tool.py"]
     conn.close()
 
@@ -341,7 +341,7 @@ def test_trace_follows_a_paths_field(repository: Path) -> None:
 def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path) -> None:
     reader, conn = reader_for(repository)
     links = reader.catalog.followable_fields
-    assert {"governed_by", "enforced_by", "related_paths", "extends_procedure_slug", "procedure_slug"} <= links
+    assert {"governed_by", "enforced_by", "source_paths", "extends_procedure_slug", "procedure_slug"} <= links
     # a record's own slug, a slug field that names no kind (a tension's posture) and plain fields are not links
     assert not {"title", "rule_slug", "decision_slug", "posture_slug", "standing"} & links
     conn.close()
@@ -353,7 +353,10 @@ def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
     guideline = subject(reader, "guideline:finding-context")
     answer = relations.trace(reader, guideline, 1, (), follow=("governed_by",))
     # The kind's own governed_by Decisions are never repeated in the record's field.
-    assert set(answer.paths) == {"decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md"}
+    assert set(answer.paths) == {
+        "decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md",
+        "decisions/2026/12/2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited.md",
+    }
     conn.close()
 
 
@@ -737,7 +740,7 @@ def test_extraction_reads_link_fields_by_declared_type() -> None:
     by_relation = {(link.relation, link.cited_uuid or link.cited_id or link.cited_path, link.target_section) for link in extracted.links}
     assert ("governed_by", B_UUID, "Decision") in by_relation
     assert ("enforced_by", G_UUID, None) in by_relation
-    assert ("related_paths", "src/tool.py", None) in by_relation
+    assert ("source_paths", "src/tool.py", None) in by_relation
     assert ("cites", "decision:2026-01-01-alpha", "Rationale says") in by_relation  # resolved against headings when read
     assert ("mentions path", "docs/missing.md", None) in by_relation
     assert extracted.document.record_id == "rule:keep-it-short" and extracted.document.status == "active"
@@ -761,7 +764,7 @@ def test_the_kernels_typed_links_are_all_read() -> None:
     reader, conn = reader_for(root)
     catalog = reader.catalog
     expected = 0
-    # A template's fields hold placeholders, not links: `changed_paths: $changed_paths_yaml` in the Change template.
+    # A template's fields hold placeholders, not links: `concerns: $concerns_yaml` in a template.
     for record in store.documents_where(conn, "d.kind IS NOT NULL AND f.path LIKE '%.md' AND f.path NOT LIKE '%.template.md'"):
         kind = catalog.by_cited_as(record.kind or "")
         assert kind is not None
@@ -853,7 +856,7 @@ ENGINE_FILES = {
         "2026-06-01-engine-caching",
         B_UUID,
         "Engine caching",
-        "related_records:\n" + reference("decision", PINNED_UUID, "Pinned caching"),
+        "cites_decisions:\n" + reference("decision", PINNED_UUID, "Pinned caching"),
         body="Follows `decision:2026-05-01-pinned-caching`: the cache evicts nightly.",
     ),
     "docs/cache.md": "# Cache\n\nThe cache eviction policy, cache sizes, and cache warming.\n",
@@ -1012,7 +1015,7 @@ def test_a_projects_declaration_lint_refuses_is_not_read(repository: Path) -> No
     from convergence_engine_kernel.modules.operations import lock_modules
 
     posture = f"---\nposture_uuid: {C_UUID}\nposture_slug: careful\ntitle: Careful\nrecord_schema_version: 1\nstanding: active\n---\n\n# Careful\n\n## Rule\n\nGo slow.\n"  # noqa: E501
-    broken = PROJECT_KIND.replace("related_paths: {type: paths}", "related_paths: {type: paths}\n      reviewed: {type: date}")
+    broken = PROJECT_KIND.replace("source_paths: {type: paths}", "source_paths: {type: paths}\n      reviewed: {type: date}")
     write(repository, "app/selected-modules.yaml", "sources: []\nmodules: []\n")
     write(repository, "app/record-kinds.yaml", broken)
     write(repository, "app/postures/careful.md", posture)
@@ -1022,4 +1025,20 @@ def test_a_projects_declaration_lint_refuses_is_not_read(repository: Path) -> No
     reader, conn = reader_for(repository)
     assert subject(reader, "app/postures/careful.md").kind is None
     assert reader.catalog.by_name("posture") is None
+    conn.close()
+
+
+def test_a_record_named_by_its_bare_uuid_in_a_field_is_a_link() -> None:
+    member = "0b1c2d3e-4f50-4a6b-8c7d-8e9fa0b1c2d3"
+    text = f"---\ntitle: G\nmember_uuid: {member}\nnote_uuid: not-a-uuid\nsummary: {member}\n---\n\n# G\n"
+    links = extract("grants/g.md", text, catalog_from_declarations([])).links
+    assert [(link.relation, link.cited_uuid) for link in links if link.cited_uuid] == [("member_uuid", member)]
+
+
+def test_cited_by_lists_a_record_naming_it_by_bare_uuid_as_a_link(repository: Path) -> None:
+    write(repository, "grants/g.md", f"---\ntitle: G\nowner_uuid: {R_UUID}\n---\n\n# G\n")
+    commit(repository)
+    reader, conn = reader_for(repository)
+    answer = relations.cited_by(reader, subject(reader, "rule:keep-it-short"))
+    assert any(member.path == "grants/g.md" and "owner_uuid" in member.why for member in answer.members)
     conn.close()

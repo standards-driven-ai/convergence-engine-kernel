@@ -2,7 +2,7 @@
 backlog_item_uuid: 9aa99720-e3d1-4d45-8ff9-c62d0356feae
 backlog_item_slug: tools-save-fetched-sources
 title: "Tools that fetch outside material save it as a source record"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "Checking whether kernel tools save what they fetch"
 trigger: "A source record kind is declared in the kernel, or a kernel tool first fetches material that a record will cite"
 concerns: [sourcing]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 265e38b6-4662-48c6-94b9-e971e5246be7, record_title: "Engines beyond those installed are found through one generated catalog per list"}
 ---
 

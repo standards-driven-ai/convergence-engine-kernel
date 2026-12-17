@@ -2,7 +2,7 @@
 backlog_item_uuid: e0152177-044e-41b9-9fa7-74b87a7187c6
 backlog_item_slug: registry-conflicts-merge-locally
 title: "Registry tables that merge by union must be merged locally, since GitHub's merge ignores the union driver"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 backlog_item_status: open
 categories: [gap]
@@ -10,7 +10,7 @@ discovered_on: 2026-12-08
 discovered_by: "A test of a pull request merge on GitHub, 2026-12-08"
 trigger: "The next pull request that conflicts only in a union-merged table, or before a second member opens pull requests in parallel"
 concerns: [change-control, repository-structure]
-related_records:
+cites_decisions:
   - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
 ---
 
