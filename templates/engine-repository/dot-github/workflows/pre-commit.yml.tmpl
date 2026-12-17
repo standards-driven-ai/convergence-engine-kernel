@@ -19,9 +19,22 @@ jobs:
       # a file in an older shape or a union-merged table out of order is caught before it reaches the default branch.
       # Two commits deep, so the merge's first parent, the base it merges into, is present: lint's title and
       # pull-request-citation checks then cover the records the request changes (`--lint-since HEAD^1`). On GitHub the
-      # merge's first parent is the base: seen in a kernel pull request's merge commit, read 2026-12-16 ("Merge <head> into
-      # <base>", parents base then head); TODO(verify) against GitHub's documentation. `fetch-depth` is the action's own
-      # input (its action.yml at this commit, read 2026-12-16).
+      # merge's first parent is the base, which GitHub's documentation does not state (a gap, below). `HEAD^1` is the first
+      # parent: "A suffix ^ to a revision parameter means the first parent of that commit object" (gitrevisions, the Git
+      # project, https://git-scm.com/docs/gitrevisions § Specifying Revisions, read 2026-12-16).
+      # The gap: GitHub Docs names the test merge commit's parents without their order: "it creates a test merge commit
+      # whose parents are the latest commit on the base branch and the pull request's head commit" (Available rules for
+      # rulesets, GitHub, https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
+      # § Require signed commits, read 2026-12-16). Its pages on the pull_request event, merge methods, pull request
+      # merges, required status checks and the pulls REST API (merge_commit_sha) do not mention parents (docs.github.com,
+      # searched 2026-12-16). Relied on instead: git's convention that a merge's first parent is the branch merged into,
+      # which `git log --first-parent` assumes ("merges into a topic branch tend to be only about adjusting to updated
+      # upstream", git-log, the Git project, https://git-scm.com/docs/git-log § Commit Limiting, read 2026-12-16); and
+      # what GitHub produced, read from its API on 2026-12-16: a kernel pull request's test merge commit ("Merge <head>
+      # into <base>") and the merge commits of the last three merged kernel pull requests all list the base first, the
+      # head second. If GitHub listed the head first, `HEAD^1` would be the request's head: lint would check the base's
+      # newer records instead of the request's, and pass without saying so.
+      # `fetch-depth` is the action's own input (its action.yml at this commit, read 2026-12-16).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
