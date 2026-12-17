@@ -1,0 +1,8 @@
+#!/bin/sh
+# Installed by `task install` (git config core.hooksPath .githooks). Refuses a push any of whose commits adds a forbidden
+# string, reported by the string's number and location, never its text (guideline:review-battery § Forbidden Strings in
+# the Hooks). Git passes the remote's name and URL as arguments, unused here, and the refs being pushed on standard input.
+cd "$$(git rev-parse --show-toplevel)" || exit 1
+UV_CACHE_DIR="$$PWD/.uv-cache"
+export UV_CACHE_DIR
+exec uv run --frozen engine-review check-forbidden-strings --pushed

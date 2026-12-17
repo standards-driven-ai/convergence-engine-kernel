@@ -47,6 +47,7 @@ EXPECTED_FILES = sorted(
         ".engine-review.yaml",
         ".gitattributes",
         ".githooks/pre-commit",
+        ".githooks/pre-push",
         ".github/workflows/pre-commit.yml",
         ".gitignore",
         ".opencode/plugins/engine-stop-guard.js",
@@ -228,7 +229,7 @@ class TestGeneratedRepository:
 
     def test_the_hook_is_executable_and_other_files_are_not(self, tmp_path: Path) -> None:
         create(tmp_path)
-        assert os.access(tmp_path / ".githooks" / "pre-commit", os.X_OK)
+        assert os.access(tmp_path / ".githooks" / "pre-commit", os.X_OK) and os.access(tmp_path / ".githooks" / "pre-push", os.X_OK)
         assert not os.access(tmp_path / "README.md", os.X_OK)
 
     def test_templates_are_the_kernels_own(self, tmp_path: Path) -> None:

@@ -299,7 +299,7 @@ class TestForbiddenStrings:
             changed("src/a.py", ((1, SECRET_NAME),)),
         )
         strings = (ForbiddenString(SECRET_NAME, (), True), ForbiddenString(SECRET_NAME, ("decisions/**",), False))
-        matches = forbidden_string_matches(change_set(*files), strings)
+        matches = forbidden_string_matches([file.change for file in files], strings)
         assert [(m.string_number, m.path, m.line) for m in matches] == [
             (1, "decisions/a.md", 3),
             (1, f"docs/{SECRET_NAME.lower()}.md", None),
@@ -309,8 +309,8 @@ class TestForbiddenStrings:
 
     def test_removed_lines_and_unlisted_strings_never_match(self) -> None:
         removed = ChangedFile(FileChange("a.md", None, "modified", (), ((1, SECRET_NAME),)), None, None)
-        assert forbidden_string_matches(change_set(removed), (ForbiddenString(SECRET_NAME, (), True),)) == []
-        assert forbidden_string_matches(change_set(changed("a.md", ((1, SECRET_NAME),))), ()) == []
+        assert forbidden_string_matches([removed.change], (ForbiddenString(SECRET_NAME, (), True),)) == []
+        assert forbidden_string_matches([changed("a.md", ((1, SECRET_NAME),)).change], ()) == []
 
 
 class TestContext:
@@ -338,7 +338,7 @@ class TestContext:
         config = config_from_mappings(base_config(), ({"forbidden_strings": [SECRET_NAME]},))
         files = change_set(changed("decisions/a.md", ((2, f"by {SECRET_NAME}"),), f"# T\nby {SECRET_NAME}\n"), generated=("uv.lock",))
         selection = select_guardrails(files, config, TestSelection.AVAILABLE, today=TODAY)
-        matches = forbidden_string_matches(files, config.forbidden_strings)
+        matches = forbidden_string_matches([file.change for file in files.files], config.forbidden_strings)
         text = review_context(files, config.surfaces, selection, matches, 1, ["No findings."])
         assert SECRET_NAME.lower() not in text.lower()
         assert "- String 1 (local file): `decisions/a.md:2`" in text

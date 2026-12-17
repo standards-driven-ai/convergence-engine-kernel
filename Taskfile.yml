@@ -6,7 +6,7 @@ env:
 
 tasks:
   install:
-    desc: Install the environment, the pre-commit hook, and what the harness running it needs
+    desc: Install the environment, the pre-commit and pre-push hooks, and what the harness running it needs
     cmds:
       - uv sync --frozen
       - git config core.hooksPath .githooks

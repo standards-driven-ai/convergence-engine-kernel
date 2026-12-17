@@ -328,7 +328,7 @@ def changed_path(changed: ChangedFile) -> ChangedPath:
 def write_review_context(root: Path, scope: Scope, into: Path, module_checks: Sequence[str] = ()) -> Path:
     """The review context, with `module_checks`, the standard module closed-question guardrails' section, at its end."""
     in_force = forbidden_strings_in_force(base_disclosure_settings(root, scope.change_set.start), scope.config)
-    matches = forbidden_string_matches(scope.change_set, in_force)
+    matches = forbidden_string_matches([changed.change for changed in scope.change_set.files], in_force)
     text = review_context(
         scope.change_set,
         scope.config.surfaces,
