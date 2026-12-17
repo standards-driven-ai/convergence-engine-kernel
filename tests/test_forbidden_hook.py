@@ -186,3 +186,23 @@ class TestTheHooks:
 
     def test_the_engines_pre_push_hook_is_the_kernels(self, engine_repository: Path) -> None:
         assert (engine_repository / ".githooks" / "pre-push").read_text() == (KERNEL_ROOT / ".githooks" / "pre-push").read_text()
+
+    @pytest.mark.parametrize("outcome", [0, 1])
+    def test_the_pre_push_hook_hands_each_step_gits_lines_and_fails_when_a_step_fails(
+        self, engine_repository: Path, tmp_path: Path, outcome: int
+    ) -> None:
+        git(engine_repository, "init", "-q", "-b", "main")
+        stub = tmp_path / "bin"
+        stub.mkdir()
+        (stub / "uv").write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\ncat >> "{tmp_path}/calls"\nexit {outcome}\n')
+        (stub / "uv").chmod(0o755)
+        line = f"refs/heads/main {'b' * 40} refs/heads/main {NO_OBJECT}"
+        result = subprocess.run(
+            ["sh", str(engine_repository / ".githooks" / "pre-push"), "origin", "url"],
+            input=line + "\n",
+            capture_output=True,
+            text=True,
+            env={"PATH": f"{stub}:/usr/bin:/bin"},
+        )
+        assert result.returncode == outcome
+        assert (tmp_path / "calls").read_text() == f"run --frozen engine-review check-forbidden-strings --pushed\n{line}\n"
