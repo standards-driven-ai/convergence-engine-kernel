@@ -8,27 +8,30 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
-trigger: "The first kernel change an existing engine needs"
+trigger: "A pin move leaves an unresolved item, or the maintainer chooses how unresolved items are resolved"
 concerns: [change-control]
 related_records:
   - {record_kind: decision, record_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1, record_title: "A dependent pull request may pin an unmerged kernel commit"}
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel"}
+  - {record_kind: decision, record_uuid: 85728924-906f-4eea-abfd-15272900d664, record_title: "A kernel pin move refreshes only the scaffold files the engine left unchanged, and stops at anything without a clear path"}
 ---
 
 # Moving an engine to a newer kernel commit
 
 ## What
 
-A way to move an engine's kernel pin forward: update the commit in `pyproject.toml`, relock, refresh the copied record templates, and show what changed.
+The path is built: `engine-scaffold move-pin` and `refresh`, `engine-migrate --existing-records-follow-templates`, and the kernel's `move-kernel-pin` skill, which runs them in one pull request (`guideline:shapes-and-migrations` § Moving the Kernel Pin; why: `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear`). What remains is resolving the items a pin move cannot settle: a scaffold file both the engine and the kernel changed, a file one side removed and the other changed, and a template work line that has more than one reading or whose content has no place in the new template. Today the skill stops on any of these, keeps the pull request a draft and lists each one with a stable ID.
 
 ## Why It Matters
 
-An engine receives kernel changes only when its pin moves. Without a defined path, pins drift apart and the copied templates go stale.
+An engine with an unresolved item cannot finish its pin move, so it stays on the old kernel, and every later kernel change waits behind the item.
 
 ## Context to Resume
 
-The scaffold copies the kernel's record templates into each engine (`templates/records/`) for reading; `engine-record` renders from the pinned kernel's own templates, so a stale copy misleads a reader but not the tool. A copy's guidance lines are now brought to the pinned kernel's by `engine-migrate` and reported by `SHAPE_CURRENT` (`guideline:shapes-and-migrations` § Migrating, 5); its body is not. A pin-update process, planned in a private working paper, is the intended home. Until the kernel publishes releases, a pin may move to an unmerged kernel commit only under `decision:2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit`.
+- The fail-closed default is decided; how items are then resolved is not. The options are put to the maintainer as questions in the pull request that built the path: asking the owner by stable ID, a backlog item per line, holding the pin back, and a partial move.
+- A file holding a value minted when the engine was created, such as a registry UUID, never matches the old kernel's rendering, so it shows as unresolved whenever its template changes. A rendering that read those values back from the engine's own file would settle most such cases.
+- A repository that is not an engine has no `engine.yaml`, so `refresh` refuses it, and it moves its pin with `move-pin` and `engine-migrate` only (`backlog:every-repository-on-the-kernel-at-the-next-migration`).
 
 ## Intended Shape
 
-An `engine-scaffold` subcommand, or a step in the pin-update process, that rewrites only kernel-owned files and refuses to touch anything an engine has changed. It runs `engine-migrate` after moving the pin, in the same pull request, as one Change marked as a correction (`guideline:shapes-and-migrations` § Migrating). It copies the kernel's record templates whole: every standardized kernel update to a template reaches an engine this way, not through `engine-migrate`. It does not rewrite existing records to a new template. That stays agents' work, done just in time, when a record is next edited, unless the process passes `engine-migrate --existing-records-follow-templates` (`guideline:shapes-and-migrations` § Migrating, 6). Then it takes `engine-migrate`'s work list before it overwrites the copies, since the list is computed from the copies as they were, and the session applies the list in the same pull request.
+Each kind of unresolved item has a defined resolution the skill can follow, or a defined owner it hands the item to, so that a pin move either finishes or leaves an item someone is responsible for.
