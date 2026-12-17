@@ -7,6 +7,7 @@ index up to date from its files, so its answers match them.
 
 import argparse
 import datetime
+import os
 import re
 import sqlite3
 import subprocess
@@ -20,8 +21,10 @@ from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY,
 from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index, project_directories_listed
 from convergence_engine_kernel.context_retrieval.stems import query_words
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.kernel_data import pinned_kernel_commit
 from convergence_engine_kernel.lint.changes import changed_paths
 from convergence_engine_kernel.modules.loading import session_text
+from convergence_engine_kernel.versions import history
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh as refresh_version_index
 
@@ -147,8 +150,8 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
 SINCE_CITED_DESCRIPTION = """\
 For each reference object in the subject's front matter that cites a living record, it gives:
 
-- the text at the version the citation names, read at the merged commit its read point resolves to
-  (guideline:versioning § Citations);
+- the text at the version the citation names: for `v{n}`, the commit where the Change that made it reached the default
+  branch (a first version made before any Change: its last state); for a read-at commit, that commit (guideline:versioning § Citations);
 - the current text, this checkout's file;
 - a unified diff from the one to the other, or "unchanged";
 - the Changes between, from the version index: each Change covering the record that reached the default branch after
@@ -157,11 +160,42 @@ For each reference object in the subject's front matter that cites a living reco
   merged shows in the diff with no Change listed.
 
 Where there is no version to compare, it says why and gives the current text alone: the citation and its result name
-no version; the version is pending (its read_after_change_uuid names a Change not yet on the default branch); or it is
-not resolvable (a commit off the default branch's first-parent line, or a file git cannot find there). A sealed record
-gets no view, since its text never changes; a record held by a workspace or another repository is left to its holder.
+no version; the version is pending (`v{base}+{tag}`, whose Change is not yet on the default branch); or it is not
+resolvable (a number the record never had, a commit off the default branch's first-parent line, or a file git cannot
+find there). A sealed record gets no view, since its text never changes; a record held by a workspace or another
+repository is left to its holder. A record of the pinned kernel is read in the kernel's history when --kernel-clone
+names a local clone holding the pinned commit: its Changes up to that commit, its current text the pinned one. A living
+record cited in the body as a plain ID is listed as naming no version, without its text.
 Where history is missing (a shallow clone), it fails closed and names the command to run, as engine-versions does.
 """
+
+
+def kernel_history(index: OpenIndex, clone: Path | None, pinned_commit: str | None) -> since_cited.KernelHistory | None:
+    """The pinned kernel's history, read in a local clone of the kernel, when the index holds the pinned kernel's records,
+    a clone is given and the installer recorded the commit it was built from. Fails loud when the clone lacks that commit."""
+    if clone is None or index.pinned_kernel is None:
+        return None
+    if pinned_commit is None:
+        raise KernelError("the installed kernel records no commit it was built from, so its history cannot be read")
+    if history.resolve_commit(clone, pinned_commit) is None:
+        raise KernelError(f"{clone} does not hold the pinned kernel commit {pinned_commit}: fetch it there")
+    resolved = clone.resolve()
+    return since_cited.KernelHistory(_kernel_prefix(index) or "", resolved, lambda: refresh_version_index(resolved, pinned_commit))
+
+
+def _kernel_prefix(index: OpenIndex) -> str | None:
+    if index.pinned_kernel is None:
+        return None
+    return Path(os.path.relpath(index.pinned_kernel.resolve(), index.root.resolve())).as_posix()
+
+
+def _since_cited(
+    index: OpenIndex, reader: relations.Reader, subject: store.Document, fields: tuple[str, ...], clone: Path | None
+) -> since_cited.SinceCited:
+    kernel = kernel_history(index, clone, pinned_kernel_commit())
+    return since_cited.since_cited(
+        reader, index.root, subject, fields, lambda: refresh_version_index(index.root), kernel, _kernel_prefix(index)
+    )
 
 
 def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
@@ -172,7 +206,7 @@ def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
     if not found:
         print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
         return EXIT_NOT_FOUND
-    answer = since_cited.since_cited(reader, index.root, found[0], fields, lambda: refresh_version_index(index.root))
+    answer = _since_cited(index, reader, found[0], fields, args.kernel_clone)
     text = render.render_since_cited(reader, found[0], answer, fields)
     paths = [found[0].path, *(view.target.path for view in answer.views if view.target)]
     _deliver(index.root, "since-cited", args.subject, text, paths, False)
@@ -191,7 +225,7 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
     text = recipes.render_bundle(reader, recipe, subject, entries, relations.subject_coverage(reader, subject))
     paths = [entry.member.path for entry in entries]
     if args.since_cited:
-        answer = since_cited.since_cited(reader, index.root, subject, (), lambda: refresh_version_index(index.root))
+        answer = _since_cited(index, reader, subject, (), args.kernel_clone)
         text += "\n" + render.render_since_cited(reader, subject, answer, ())
         paths += [view.target.path for view in answer.views if view.target and view.target.path not in paths]
     _deliver(index.root, "gather", f"{recipe.name} {args.subject}", text, paths, False)
@@ -276,6 +310,13 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="also the since-cited view of the subject's citations, in the same answer (off by default: it costs tokens)",
     )
+    gather.add_argument(
+        "--kernel-clone",
+        type=Path,
+        metavar="PATH",
+        help="a local clone of the kernel holding the pinned commit, to read the history of the kernel's records it cites",
+    )
+
     topic = sub.add_parser(
         "topic", help="a candidate set for a subject in words with no record: never complete, always says what it covered"
     )
@@ -298,6 +339,13 @@ def parser() -> argparse.ArgumentParser:
     )
     cited.add_argument("subject", help=subject_help)
     cited.add_argument("--field", action="append", default=[], metavar="FIELD", help="only the citations in this field (repeatable)")
+    cited.add_argument(
+        "--kernel-clone",
+        type=Path,
+        metavar="PATH",
+        help="a local clone of the kernel holding the pinned commit, to read the history of the kernel's records it cites",
+    )
+
     sub.add_parser("recipes", help="the recipes `gather` takes")
     sql = sub.add_parser("run-sql", help="read-only SQL over the index's tables")
     sql.add_argument("query")

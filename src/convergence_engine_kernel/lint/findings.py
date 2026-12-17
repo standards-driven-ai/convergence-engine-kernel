@@ -119,6 +119,9 @@ CHECK_IDS = (
     # Versions, citations and shapes
     "READ_AT_COMMIT",
     "READ_AT_UNCHECKED",
+    "CITATION_VERSION",
+    "CITATION_PENDING",
+    "CITATION_UNRESOLVED",
     "TABLE_ORDER",
     "SHAPE_CURRENT",
 )
@@ -133,6 +136,9 @@ DEFAULT_SEVERITIES = {
     # A lapsed waiver no longer applies, so the finding it covered is reported again in its own right.
     "WAIVER_LAPSED": "warning",
     "READ_AT_UNCHECKED": "warning",
+    # A pending version is real information while its Change is open, and work to do once it merges; never a block
+    # (decision:2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change).
+    "CITATION_PENDING": "warning",
     # A record behind its kind's schema is still read; it warns until it is migrated
     # (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations).
     "RECORD_SCHEMA_BEHIND": "warning",

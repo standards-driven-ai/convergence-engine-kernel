@@ -4,6 +4,10 @@ Run when the kernel pin moves, as one Change marked as a correction. First it mo
 rewriting every reference to them (migrations/moves.py); then it brings each file to its kind's current shape
 (migrations/steps.py). `--check` changes nothing and exits 1 when a file is still in an older shape or home. Running it
 twice changes nothing.
+
+`--number-pending-citations` also writes `v{n}` for each pending version `v{base}+{tag}` whose Change has reached the
+default branch (`engine-versions number-citations`; guideline:versioning § Citations). It is off by default. It stands
+for a setting until the unified settings land, and moves there then.
 """
 
 import argparse
@@ -12,8 +16,12 @@ import sys
 from pathlib import Path
 
 from convergence_engine_kernel.atomic_files import replace_atomically
+from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
+from convergence_engine_kernel.versions.history import tracked_paths
+from convergence_engine_kernel.versions.index import refresh
+from convergence_engine_kernel.versions.numbering import merged_number, number_citations
 
 # Never the repository's own: git's data, environments, caches, Claude Code's files, and standard modules fetched into the cache.
 SKIPPED_DIRECTORIES = frozenset({".git", ".venv", ".uv-cache", ".claude", "__pycache__", ".engine-modules"})
@@ -59,13 +67,33 @@ def _move_records(root: Path, paths: list[str], check: bool) -> int:
     return len(moves)
 
 
+def _number_pending_citations(root: Path, check: bool) -> int:
+    """Pending citation versions whose Change has merged, numbered (or only counted, with `check`)."""
+    index = refresh(root, None)
+    found = number_citations(root, tracked_paths(root, "*.md"), merged_number(index), write=not check)
+    for relative, count in found.items():
+        print(f"engine-migrate: {relative} {'needs' if check else 'applied'} {count} pending citation version(s) numbered")
+    return len(found)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="engine-migrate", description="Bring machine-read files to the pinned kernel's shapes.")
     parser.add_argument("root", nargs="?", default=".", help="the repository root (default: the current directory)")
     parser.add_argument("--check", action="store_true", help="change nothing; exit 1 when a file is in an older shape")
+    parser.add_argument(
+        "--number-pending-citations",
+        action="store_true",
+        help="also write v{n} for each pending citation version whose Change has merged (default: off)",
+    )
     arguments = parser.parse_args(argv)
     root = Path(arguments.root).resolve()
     outstanding = _move_records(root, _all_files(root), arguments.check)
+    if arguments.number_pending_citations:
+        try:
+            outstanding += _number_pending_citations(root, arguments.check)
+        except KernelError as error:
+            print(f"engine-migrate: {error}", file=sys.stderr)
+            return 2
     for name in migrated_paths(_all_files(root)):
         text = (root / name).read_text(encoding="utf-8")
         needed = pending_steps(name, text)

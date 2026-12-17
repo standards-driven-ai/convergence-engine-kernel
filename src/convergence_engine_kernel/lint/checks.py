@@ -48,7 +48,6 @@ from convergence_engine_kernel.record_kinds import (
 )
 from convergence_engine_kernel.standings import Relationships
 from convergence_engine_kernel.utc_times import UTC_TIME_EXAMPLE, as_aware_time, not_in_utc_message, times_not_in_utc
-from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION
 from convergence_engine_kernel.versions.citations import is_full_commit, read_point_problem
 
 CAPABILITY_PATTERN = SLUG_PATTERN
@@ -83,7 +82,7 @@ class RecordReference:
     part: str | None = None
     workspace_uuid: str | None = None
     read_at_commit: str | None = None
-    read_after_change_uuid: str | None = None
+    version: str | None = None  # the version it read: `v{n}`, or `v{base}+{tag}` while its Change is unmerged
 
 
 @dataclass(frozen=True)
@@ -194,8 +193,6 @@ def reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_ex
             return f"{key} must be one line of text"
     if "workspace_uuid" in entry and uuid_version(entry["workspace_uuid"]) != 4:
         return "workspace_uuid must be the workspace's lowercase version 4 UUID"
-    if "read_after_change_uuid" in entry and uuid_version(entry["read_after_change_uuid"]) != CHANGE_UUID_VERSION:
-        return "read_after_change_uuid must be the Change's lowercase version 7 UUID"
     return read_point_problem(entry)
 
 
@@ -209,7 +206,7 @@ def _as_reference(field_name: str, entry: dict[str, Any]) -> RecordReference:
         part=entry.get("part"),
         workspace_uuid=entry.get("workspace_uuid"),
         read_at_commit=entry.get("read_at_commit"),
-        read_after_change_uuid=entry.get("read_after_change_uuid"),
+        version=str(entry["version"]) if "version" in entry else None,
     )
 
 

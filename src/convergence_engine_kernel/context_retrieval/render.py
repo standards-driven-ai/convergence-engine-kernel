@@ -195,11 +195,17 @@ def render_since_cited(reader: Reader, document: store.Document, found: SinceCit
     versioned = sum(view.status == VERSIONED for view in found.views)
     lines += ["", f"Coverage ({len(found.views)} citation(s), {versioned} with a versioned view):"]
     lines.append(
-        f"- Every reference object in its front matter{where}; a link written as an ID or in prose names no version (`show` lists it)."
+        f"- Every reference object in its front matter{where}"
+        + ("." if fields else "; and each living record its body cites as a plain ID, which names no version, without its text.")
     )
     if found.branch:
         lines.append(
             f"- Changes are those that reached {found.branch} up to {found.tip}. The current text is this checkout's file,"
             " so an edit not yet merged shows in the diff with no Change listed."
+        )
+    if found.kernel_tip:
+        lines.append(
+            f"- A record of the pinned kernel is read in the kernel's history: its Changes up to the pinned commit {found.kernel_tip},"
+            " and its current text the pinned one."
         )
     return "\n".join(lines) + "\n"

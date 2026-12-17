@@ -1,8 +1,8 @@
-"""The citations a result makes and the state each was read at: pure functions over a record's front matter.
+"""The citations a result makes and the version each names: pure functions over a record's front matter.
 
-A citation is a reference object. Its read point is its own `read_at_commit`, else its `read_after_change_uuid` (a
-record changed in the same request, cited by that Change), else the result's own `read_at_commit`: one read-at commit
-for the whole result, with an exception on any single citation read at another.
+A citation is a reference object. It names the version it read in its own `version` (`versions.version_form`), else it
+was read at a commit: its own `read_at_commit`, else the result's, one read-at commit for the whole result with an
+exception on any single citation read at another.
 """
 
 import re
@@ -10,8 +10,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from convergence_engine_kernel.versions.version_form import VERSION_FIELD, VERSION_FORM, parsed_version
+
 READ_AT_COMMIT_FIELD = "read_at_commit"
-READ_AFTER_CHANGE_FIELD = "read_after_change_uuid"
 _FULL_COMMIT = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
 
@@ -22,7 +23,7 @@ class Citation:
     record_title: str
     workspace_uuid: str | None
     read_at_commit: str | None
-    read_after_change_uuid: str | None
+    version: str | None = None  # `v{n}` or `v{base}+{tag}`; when given, no read-at commit applies
 
 
 def is_full_commit(value: Any) -> bool:
@@ -39,30 +40,31 @@ def _reference_objects(field: str, value: Any) -> Iterator[tuple[str, dict[str, 
 
 
 def citations_of(fields: dict[str, Any]) -> list[Citation]:
-    """Every reference object in a record's front matter, with the read point that applies to it."""
+    """Every reference object in a record's front matter, with the version or read point that applies to it."""
     result_read_at = fields.get(READ_AT_COMMIT_FIELD)
     found = []
     for name, value in fields.items():
         for field, entry in _reference_objects(name, value):
-            own_change = entry.get(READ_AFTER_CHANGE_FIELD)
-            own_commit = entry.get(READ_AT_COMMIT_FIELD)
+            version = entry.get(VERSION_FIELD)
             found.append(
                 Citation(
                     field=field,
                     record_uuid=str(entry["record_uuid"]),
                     record_title=str(entry.get("record_title", "")),
                     workspace_uuid=entry.get("workspace_uuid"),
-                    read_at_commit=None if own_change else (own_commit or result_read_at),
-                    read_after_change_uuid=own_change,
+                    read_at_commit=None if version else (entry.get(READ_AT_COMMIT_FIELD) or result_read_at),
+                    version=str(version) if version else None,
                 )
             )
     return found
 
 
 def read_point_problem(entry: dict[str, Any]) -> str | None:
-    """What is wrong with one reference object's read point, by its form alone."""
-    if READ_AT_COMMIT_FIELD in entry and READ_AFTER_CHANGE_FIELD in entry:
-        return f"names at most one of {READ_AT_COMMIT_FIELD} and {READ_AFTER_CHANGE_FIELD}"
+    """What is wrong with one reference object's version or read point, by its form alone."""
+    if READ_AT_COMMIT_FIELD in entry and VERSION_FIELD in entry:
+        return f"names at most one of {READ_AT_COMMIT_FIELD} and {VERSION_FIELD}"
     if READ_AT_COMMIT_FIELD in entry and not is_full_commit(entry[READ_AT_COMMIT_FIELD]):
         return f"{READ_AT_COMMIT_FIELD} must be a full, lowercase commit hash"
+    if VERSION_FIELD in entry and parsed_version(entry[VERSION_FIELD]) is None:
+        return f"{VERSION_FIELD} is {VERSION_FORM}"
     return None

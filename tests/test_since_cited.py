@@ -9,6 +9,7 @@ import pytest
 from convergence_engine_kernel.context_retrieval import cli, relations, since_cited
 from convergence_engine_kernel.context_retrieval.catalog import catalog_from_declarations
 from convergence_engine_kernel.context_retrieval.index import open_current_index
+from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.versions import queries
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
@@ -38,8 +39,12 @@ def at_commit(commit: str) -> str:
     return f", read_at_commit: {commit}"
 
 
-def after_change(change: str) -> str:
-    return f", read_after_change_uuid: {change}"
+def tag(change: str) -> str:
+    return change.replace("-", "")[-6:]
+
+
+def at_version(version: str) -> str:
+    return f", version: {version}"
 
 
 def seeded(path: Path) -> Repository:
@@ -119,8 +124,8 @@ def test_the_catalog_marks_living_kinds_only() -> None:
 # ---------- the one read-point function ----------
 
 
-def citation(read_at_commit: str | None = None, read_after_change_uuid: str | None = None) -> Citation:
-    return Citation("governed_by", TARGET, "target", None, read_at_commit, read_after_change_uuid)
+def citation(read_at_commit: str | None = None, version: str | None = None) -> Citation:
+    return Citation("governed_by", TARGET, "target", None, read_at_commit, version)
 
 
 class TestCitedCommit:
@@ -136,8 +141,10 @@ class TestCitedCommit:
     def test_a_merged_change_is_cited_at_the_commit_where_it_reached_the_line(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         merged = change_target(repository, 2, "squash", "altered", "New.", "Alter")
-        found = queries.cited_commit(refresh(tmp_path), tmp_path, citation(read_after_change_uuid=change_uuid(2)))
+        index = refresh(tmp_path)
+        found = queries.cited_commit(index, tmp_path, citation(version=f"v1+{tag(change_uuid(2))}"))
         assert isinstance(found, queries.CitedCommit) and found.commit == merged
+        assert queries.cited_commit(index, tmp_path, citation(version="v2")) == found  # the number it took once merged
 
     def test_no_read_point_is_no_version_cited(self, tmp_path: Path) -> None:
         seeded(tmp_path)
@@ -145,8 +152,8 @@ class TestCitedCommit:
 
     def test_an_unmerged_change_is_pending(self, tmp_path: Path) -> None:
         seeded(tmp_path)
-        found = queries.cited_commit(refresh(tmp_path), tmp_path, citation(read_after_change_uuid=change_uuid(9)))
-        assert isinstance(found, queries.VersionPending) and change_uuid(9) in found.detail
+        found = queries.cited_commit(refresh(tmp_path), tmp_path, citation(version=f"v1+{tag(change_uuid(9))}"))
+        assert isinstance(found, queries.VersionPending) and tag(change_uuid(9)) in found.detail
 
     def test_a_branch_commit_or_an_unknown_one_is_not_resolvable(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -209,22 +216,22 @@ def test_the_results_read_point_applies_to_a_citation_naming_none(tmp_path: Path
     assert view.cited_commit == read_at and [c.change_uuid for c in view.changes] == [change_uuid(2)]
 
 
-def test_a_merged_read_after_change_reads_at_that_change_and_lists_only_later_ones(tmp_path: Path) -> None:
+def test_a_merged_pending_version_reads_at_its_change_and_lists_only_later_ones(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     merged = change_target(repository, 2, "rebase", "altered", "Two.", "Alter")
     change_target(repository, 3, "squash", "corrected", "Three.", "Correct")
-    write_citing(repository, reference("guideline", TARGET, "target", after_change(change_uuid(2))))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version(f"v1+{tag(change_uuid(2))}")))
     view = only_view(tmp_path)
     assert view.cited_commit == merged
     assert view.cited_text is not None and "Two." in view.cited_text
     assert [c.change_uuid for c in view.changes] == [change_uuid(3)]
 
 
-def test_a_pending_read_after_change_says_so_and_gives_the_current_text_only(tmp_path: Path) -> None:
+def test_a_pending_version_says_so_and_gives_the_current_text_only(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
-    write_citing(repository, reference("guideline", TARGET, "target", after_change(change_uuid(9))))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version(f"v1+{tag(change_uuid(9))}")))
     view = only_view(tmp_path)
-    assert view.status == since_cited.PENDING and change_uuid(9) in view.detail
+    assert view.status == since_cited.PENDING and tag(change_uuid(9)) in view.detail
     assert view.cited_text is None and view.diff == "" and view.changes == ()
     assert view.current_text is not None and "Line two." in view.current_text
 
@@ -291,6 +298,26 @@ def test_the_field_option_keeps_only_that_fields_citations(tmp_path: Path) -> No
     write_citing(repository, reference("guideline", TARGET, "target"))
     assert len(answer(tmp_path, ("governed_by",)).views) == 1
     assert answer(tmp_path, ("supersedes",)).views == []
+
+
+def test_a_living_record_cited_in_the_body_as_a_plain_id_is_listed_once_as_naming_no_version(tmp_path: Path) -> None:
+    repository = seeded(tmp_path)
+    body = f"Follows `guideline:target`, again `guideline:target`, and {TARGET}; also `decision:sealed`."
+    repository.write(CITING_PATH, guideline_text(CITING, "citing", body))
+    repository.commit("Cite in prose")
+    view = only_view(tmp_path)  # the sealed record is left out: its text never changes
+    assert (view.citation.field, view.citation.record_uuid, view.status) == ("body", TARGET, since_cited.NO_VERSION_CITED)
+    assert "`guideline:target`" in view.detail and view.current_text is None
+
+
+def test_a_body_citation_of_a_record_a_reference_object_cites_is_not_listed_twice(tmp_path: Path) -> None:
+    repository = seeded(tmp_path)
+    references = reference("guideline", TARGET, "target", at_version("v1"))
+    repository.write(CITING_PATH, guideline_text(CITING, "citing", "Follows `guideline:target`.", f"governed_by:\n{references}"))
+    repository.commit("Cite both ways")
+    view = only_view(tmp_path)
+    assert view.citation.field == "governed_by" and view.status == since_cited.VERSIONED
+    assert answer(tmp_path, ("governed_by",)).views[0].citation.field == "governed_by"
 
 
 # ---------- the command ----------
@@ -399,3 +426,58 @@ def test_the_help_describes_what_the_view_holds(capsys: pytest.CaptureFixture[st
         cli.main(["since-cited", "--help"])
     out = capsys.readouterr().out
     assert "the text at the version the citation names" in out and "fails closed" in out
+
+
+# ---------- the pinned kernel's records ----------
+
+
+def kernel_and_engine(tmp_path: Path) -> tuple[Repository, str, Path, Path]:
+    """A kernel whose living TARGET took Changes 1 and 2 before the pin and 3 after it; its pinned files installed apart;
+    and an engine citing TARGET at v1."""
+    kernel = seeded(tmp_path / "kernel")
+    change_target(kernel, 2, "squash", "altered", "Pinned.", "Alter before the pin")
+    pinned = kernel.head()
+    installed = tmp_path / "installed"
+    (installed / "guidelines").mkdir(parents=True)
+    (installed / TARGET_PATH).write_text((kernel.path / TARGET_PATH).read_text())
+    change_target(kernel, 3, "squash", "altered", "After the pin.", "Alter after the pin")
+    engine = Repository(tmp_path / "engine")
+    write_citing(engine, reference("guideline", TARGET, "target", at_version("v1")))
+    return kernel, pinned, installed, engine.path
+
+
+def kernel_answer(engine: Path, installed: Path, kernel: since_cited.KernelHistory | None) -> since_cited.SinceCited:
+    index = open_current_index(engine, pinned_kernel=installed)
+    reader = relations.Reader(index.conn, index.catalog)
+    document = relations.require_subject(reader, CITING_PATH)
+    prefix = cli._kernel_prefix(index)
+    return since_cited.since_cited(reader, engine, document, (), lambda: refresh(engine), kernel, prefix)
+
+
+def test_a_kernel_record_is_read_in_the_kernels_history_up_to_the_pinned_commit(tmp_path: Path) -> None:
+    kernel, pinned, installed, engine = kernel_and_engine(tmp_path)
+    index = open_current_index(engine, pinned_kernel=installed)
+    history = cli.kernel_history(index, kernel.path, pinned)
+    assert history is not None
+    found = kernel_answer(engine, installed, history)
+    [view] = found.views
+    assert view.status == since_cited.VERSIONED and found.kernel_tip == pinned
+    assert view.cited_text is not None and "Line one." in view.cited_text
+    assert view.current_text is not None and "Pinned." in view.current_text and "After the pin." not in view.current_text
+    assert [change.change_uuid for change in view.changes] == [change_uuid(2)]  # Change 3 came after the pin
+
+
+def test_without_a_kernel_clone_a_kernel_record_says_how_to_give_one(tmp_path: Path) -> None:
+    _kernel, _pinned, installed, engine = kernel_and_engine(tmp_path)
+    [view] = kernel_answer(engine, installed, None).views
+    assert view.status == since_cited.HELD_ELSEWHERE and "--kernel-clone" in view.detail
+
+
+def test_a_clone_without_the_pinned_commit_or_no_recorded_commit_fails_loud(tmp_path: Path) -> None:
+    kernel, _pinned, installed, engine = kernel_and_engine(tmp_path)
+    index = open_current_index(engine, pinned_kernel=installed)
+    with pytest.raises(KernelError, match="does not hold"):
+        cli.kernel_history(index, kernel.path, "f" * 40)
+    with pytest.raises(KernelError, match="records no commit"):
+        cli.kernel_history(index, kernel.path, None)
+    assert cli.kernel_history(index, None, "f" * 40) is None

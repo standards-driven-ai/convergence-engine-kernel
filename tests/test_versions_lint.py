@@ -9,7 +9,7 @@ import pytest
 from convergence_engine_kernel.declarations import check_declaration
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_record
 from convergence_engine_kernel.lint.config import config_from_mapping
-from convergence_engine_kernel.lint.read_point_checks import check_read_points, declarations_in_tree
+from convergence_engine_kernel.lint.read_point_checks import VersionLookup, check_read_points
 from convergence_engine_kernel.lint.table_checks import order_key, sorted_table_text, table_order_problems
 from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.migrations.steps import STEPS, MigrationStep, migrated, pending_steps
@@ -45,16 +45,24 @@ def summary(references: tuple[RecordReference, ...], read_at_commit: str | None 
 
 
 def reference(
-    record_uuid: str = CITED, read_at: str | None = None, change: str | None = None, workspace: str | None = None
+    record_uuid: str = CITED, read_at: str | None = None, version: str | None = None, workspace: str | None = None
 ) -> RecordReference:
-    return RecordReference("cites_decisions", "decision", record_uuid, "Cited", None, None, workspace, read_at, change)
+    return RecordReference("cites_decisions", "decision", record_uuid, "Cited", None, None, workspace, read_at, version)
 
 
-def read_point_findings(record: RecordSummary, declared: dict[str, frozenset[str]] | None = None) -> list[str]:
-    changes = declared or {}
-    return check_ids(
-        check_read_points([record], frozenset({CITED}), lambda commit: commit == LINE_COMMIT, declarations_in_tree(changes, lambda _: None))
+def tag(change: str, length: int = 6) -> str:
+    return change.replace("-", "")[-length:]
+
+
+def read_point_findings(
+    record: RecordSummary, open_changes: frozenset[str] = frozenset(), merged: dict[str, int] | None = None, newest: int = 3
+) -> list[str]:
+    lookup = VersionLookup(
+        current_number=lambda _: newest,
+        merged_changes=lambda record_uuid: (merged or {}) if record_uuid == CITED else {},
+        open_changes=lambda record_uuid: open_changes if record_uuid == CITED else frozenset(),
     )
+    return check_ids(check_read_points([record], frozenset({CITED}), lambda commit: commit == LINE_COMMIT, lookup))
 
 
 class TestReadPoints:
@@ -69,11 +77,35 @@ class TestReadPoints:
     def test_a_citations_own_commit_wins_over_the_results(self) -> None:
         assert read_point_findings(summary((reference(read_at=LINE_COMMIT),), read_at_commit=None)) == []
 
-    def test_a_change_of_the_same_request_must_declare_the_cited_record(self) -> None:
+    def test_a_merged_version_passes_up_to_the_newest_and_no_further(self) -> None:
+        for number in (1, 2, 3):
+            assert read_point_findings(summary((reference(version=f"v{number}"),)), newest=3) == []
+        assert read_point_findings(summary((reference(version="v4"),)), newest=3) == ["CITATION_VERSION"]
+
+    def test_a_pending_version_is_reported_while_its_change_is_open_or_once_merged(self) -> None:
         change = change_uuid(1)
-        assert read_point_findings(summary((reference(change=change),)), {change: frozenset({CITED})}) == []
-        assert read_point_findings(summary((reference(change=change),)), {change: frozenset({ELSEWHERE})}) == ["READ_AT_COMMIT"]
-        assert read_point_findings(summary((reference(change=change),)), {}) == ["READ_AT_COMMIT"]
+        pending = summary((reference(version=f"v3+{tag(change)}"),))
+        assert read_point_findings(pending, open_changes=frozenset({change})) == ["CITATION_PENDING"]
+        assert read_point_findings(pending, merged={change: 4}) == ["CITATION_PENDING"]
+
+    def test_a_pending_version_whose_change_is_nowhere_is_unresolved(self) -> None:
+        pending = summary((reference(version=f"v3+{tag(change_uuid(1))}"),))
+        assert read_point_findings(pending) == ["CITATION_UNRESOLVED"]
+        assert read_point_findings(pending, open_changes=frozenset({change_uuid(2)})) == ["CITATION_UNRESOLVED"]
+
+    def test_the_base_is_a_hint_only_and_the_tag_resolves(self) -> None:
+        change = change_uuid(1)
+        assert read_point_findings(summary((reference(version=f"v1+{tag(change)}"),)), merged={change: 4}) == ["CITATION_PENDING"]
+
+    def test_a_tag_naming_two_changes_is_refused_until_lengthened(self) -> None:
+        first, second = change_uuid(0x1000001), change_uuid(0x2000001)  # the same last six digits
+        assert tag(first) == tag(second)
+        both = frozenset({first, second})
+        assert read_point_findings(summary((reference(version=f"v3+{tag(first)}"),)), open_changes=both) == ["CITATION_VERSION"]
+        assert read_point_findings(summary((reference(version=f"v3+{tag(first, 7)}"),)), open_changes=both) == ["CITATION_PENDING"]
+        assert read_point_findings(
+            summary((reference(version=f"v3+{tag(first)}"),)), open_changes=frozenset({first}), merged={second: 2}
+        ) == ["CITATION_VERSION"]
 
     def test_a_record_held_elsewhere_is_left_to_its_repository(self) -> None:
         assert read_point_findings(summary((reference(record_uuid=ELSEWHERE, read_at=BRANCH_COMMIT),))) == []
@@ -123,9 +155,9 @@ class TestReadPointsInARepository:
         path.write_text(path.read_text().replace(merged, branch))
         assert check_ids(lint(engine_repository)) == ["READ_AT_COMMIT"]
 
-    def test_a_change_in_the_tree_that_declares_the_record_passes(self, engine_repository: Path) -> None:
+    def test_a_pending_version_of_a_change_in_the_tree_is_reported_as_pending(self, engine_repository: Path) -> None:
         change = change_uuid(3)
-        _backlog_item_citing_the_registry(engine_repository, f", read_after_change_uuid: {change}")
+        _backlog_item_citing_the_registry(engine_repository, f", version: v1+{tag(change)}")
         registry_uuid = (engine_repository / "decisions" / "registry.md").read_text().split("registry_uuid: ")[1].split("\n")[0]
         path = create_change(
             engine_repository,
@@ -137,7 +169,7 @@ class TestReadPointsInARepository:
         )
         assert path.parent == engine_repository / change_record_folder(change)
         committed(engine_repository)
-        assert check_ids(lint(engine_repository)) == ["CHANGE_UNSIGNED"]  # read at the Change; the Change itself is a draft
+        assert check_ids(lint(engine_repository)) == ["CITATION_PENDING", "CHANGE_UNSIGNED"]  # the Change itself is a draft
 
     def test_without_history_the_check_is_reported_as_not_run(self, engine_repository: Path) -> None:
         _backlog_item_citing_the_registry(engine_repository, f", read_at_commit: {LINE_COMMIT}")

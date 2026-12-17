@@ -15,6 +15,7 @@ from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, M
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex
+from convergence_engine_kernel.versions.version_form import VERSION_FORM, PendingVersion, changes_named, parsed_version
 
 UNDECLARED_EFFECTS = frozenset({"superseded"})  # a Change may declare these without its commits touching the record
 
@@ -124,17 +125,66 @@ def read_at_commit(index: VersionIndex, root: Path, head: str = "HEAD") -> str:
     return found[0]
 
 
+def version_seq(index: VersionIndex, record_uuid: str, number: int) -> int | None:
+    """Where on the line a version of the record is read: where the Change that made it reached the line. A first version
+    is read where the Change that added it reached the line, or, made before Change records existed, at its last state
+    (just before the Change that made the second, or the tip), so it needs no Change to be cited. None for a number the
+    record never had."""
+    rows = [row for row in store.record_versions(index.conn, record_uuid) if row.effect != MIGRATING_EFFECT]
+    altering = [row.seq for row in rows if row.effect == ALTERING_EFFECT]
+    if not 1 <= number <= len(altering) + 1:
+        return None
+    if number > 1:
+        return altering[number - 2]
+    before_altering = [row.seq for row in rows if not altering or row.seq < altering[0]]
+    if before_altering:
+        return before_altering[0]
+    return altering[0] - 1 if altering else index.tip_seq
+
+
+def merged_changes_named(index: VersionIndex, record_uuid: str, tag: str) -> list[store.VersionRow]:
+    """The Changes that reached the line covering the record whose UUID ends with the tag."""
+    rows = {row.change_uuid: row for row in store.record_versions(index.conn, record_uuid)}
+    return [rows[change_uuid] for change_uuid in changes_named(tag, rows)]
+
+
+def pending_number(index: VersionIndex, record_uuid: str, version: PendingVersion) -> int | CitationProblem:
+    """The number a pending version took once its Change merged, or why it has none yet."""
+    named = merged_changes_named(index, record_uuid, version.tag)
+    if len(named) > 1:
+        return CitationProblem(f"tag {version.tag} names several Changes covering it; lengthen it", pending=False)
+    if not named:
+        return CitationProblem(f"no Change whose UUID ends {version.tag} and covers it has reached {index.branch_ref}", pending=True)
+    return record_number(index, record_uuid, named[0].seq)
+
+
+@dataclass(frozen=True)
+class CitationProblem:
+    detail: str
+    pending: bool  # the Change may yet merge; otherwise the version names nothing
+
+
 def cited_commit(index: VersionIndex, root: Path, citation: Citation) -> ReadPoint:
     """The merged commit a citation's version names: the one place a citation's version form is read.
 
-    Today the form is a read point (`guideline:versioning` § Citations): the citation's `read_after_change_uuid`, else
-    its own or the result's `read_at_commit`. Every question about a cited version asks here, so a new form changes
-    this function alone.
+    A citation names its version (`version_form`): `v{n}` is read where the Change that made it reached the line (`version_seq`),
+    and `v{base}+{tag}` as the number its Change gave the record once merged, by the tag alone. A citation with no
+    version is read at its own or the result's `read_at_commit`.
     """
-    if citation.read_after_change_uuid:
-        seq = store.change_seq(index.conn, citation.read_after_change_uuid)
-        if seq is None:
-            return VersionPending(f"Change {citation.read_after_change_uuid} has not reached {index.branch_ref}")
+    if citation.version is not None:
+        version = parsed_version(citation.version)
+        if version is None:
+            return VersionNotResolvable(f"{citation.version} is not {VERSION_FORM}")
+        if isinstance(version, PendingVersion):
+            number = pending_number(index, citation.record_uuid, version)
+            if isinstance(number, CitationProblem):
+                return VersionPending(number.detail) if number.pending else VersionNotResolvable(number.detail)
+        else:
+            number = version.number
+        found_seq = version_seq(index, citation.record_uuid, number)
+        if found_seq is None:
+            return VersionNotResolvable(f"it has no version {number}: v{record_number(index, citation.record_uuid)} is its newest")
+        seq = found_seq
     elif not citation.read_at_commit:
         return NoVersionCited()
     else:
@@ -153,7 +203,7 @@ def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | Cita
         case VersionPending(detail=detail):
             return CitationState(citation, "pending", detail)
         case NoVersionCited():
-            return CitationState(citation, "invalid", "names no read point: give the result or the citation a read_at_commit")
+            return CitationState(citation, "invalid", "names no version: give the citation a version, or the result a read_at_commit")
         case VersionNotResolvable(detail=detail):
             return CitationState(citation, "invalid", detail)
 

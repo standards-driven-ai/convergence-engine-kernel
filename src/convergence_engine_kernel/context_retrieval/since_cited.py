@@ -7,6 +7,14 @@ version form can change without touching anything here. A sealed record's text n
 
 Git work is bulk and bounded: the version index lists the Changes, and one `git cat-file --batch` reads every cited
 text and Change record (a second only for a record renamed since it was cited).
+
+A record of the pinned kernel, cited from an engine, is read in the kernel's own history: a local clone of the kernel
+that holds the pinned commit (`KernelHistory`). Its Changes are those up to the pinned commit, and its current text is
+the pinned one, the copy the installed kernel carries. Without such a clone it is held elsewhere, and the view says how
+to give one.
+
+A living record cited in the body as a plain ID (`kind:slug` or its UUID) names no version, so it is listed once as
+"no version cited", without its text: the reader can follow it with `show`, or cite it with a version.
 """
 
 import datetime
@@ -17,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.context_retrieval import git_state, store
+from convergence_engine_kernel.context_retrieval.extraction import CITES, CITES_BY_UUID, FRONT_MATTER_SECTION
 from convergence_engine_kernel.context_retrieval.relations import Reader
 from convergence_engine_kernel.versions import history, queries
 from convergence_engine_kernel.versions import store as versions_store
@@ -34,6 +43,7 @@ NOT_RESOLVABLE = "not resolvable"
 NOT_LIVING = "not living"
 HELD_ELSEWHERE = "held elsewhere"
 NO_HISTORY = "no history here"
+PROSE_FIELD = "body"  # the field a view names for a living record cited in the body as a plain ID
 
 
 @dataclass(frozen=True)
@@ -55,6 +65,39 @@ class ChangeBetween:
 
 
 @dataclass(frozen=True)
+class KernelHistory:
+    """Where the pinned kernel's records are read from: their path prefix in this repository's index, and a local clone
+    of the kernel indexed up to the pinned commit."""
+
+    path_prefix: str  # the installed kernel's data directory, relative to the repository root
+    clone: Path
+    open_index: Callable[[], VersionIndex]  # the clone's version index, its line ending at the pinned commit
+
+
+class _Once:
+    """A version index opened on first use, and only then."""
+
+    def __init__(self, open_index: Callable[[], VersionIndex]) -> None:
+        self._open_index = open_index
+        self.opened: VersionIndex | None = None
+
+    def __call__(self) -> VersionIndex:
+        if self.opened is None:
+            self.opened = self._open_index()
+        return self.opened
+
+
+@dataclass(frozen=True)
+class _Source:
+    root: Path  # the repository whose history holds the record
+    open_index: _Once
+    path_prefix: str = ""  # stripped from a record's path in this repository's index to give its path in that history
+
+    def history_path(self, path: str) -> str:
+        return path.removeprefix(self.path_prefix + "/") if self.path_prefix else path
+
+
+@dataclass(frozen=True)
 class CitedView:
     citation: Citation
     target: store.Document | None
@@ -65,6 +108,7 @@ class CitedView:
     current_text: str | None = None
     diff: str = ""
     changes: tuple[ChangeBetween, ...] = ()
+    source: _Source | None = None  # the history the cited text and the Changes are read from
 
 
 @dataclass(frozen=True)
@@ -72,6 +116,7 @@ class SinceCited:
     views: list[CitedView]
     branch: str | None  # the default branch the Changes were read from; None when no view needed history
     tip: str | None
+    kernel_tip: str | None = None  # the pinned kernel commit its records' Changes were read up to; None when none was read
 
 
 def effect_mark(effect: str) -> str:
@@ -100,20 +145,22 @@ def path_at(current_path: str, renames: list[tuple[str, str]]) -> str:
     return path
 
 
-def _first_view(reader: Reader, root: Path, citation: Citation, version_index: Callable[[], VersionIndex]) -> CitedView:
-    """Where a citation stands before any text is read: its read point resolved, or why it has none."""
+def _first_view(reader: Reader, root: Path, citation: Citation, sources: Callable[[str], _Source | str]) -> CitedView:
+    """Where a citation stands before any text is read: its version resolved, or why it has none."""
     if citation.workspace_uuid:
         return CitedView(citation, None, HELD_ELSEWHERE, f"held by workspace {citation.workspace_uuid}, which answers for it")
     found = store.documents_where(reader.conn, "d.record_uuid = ?", (citation.record_uuid,))
     if not found:
         return CitedView(citation, None, HELD_ELSEWHERE, "no record here holds this UUID; the repository that holds it answers for it")
     target = found[0]
-    kind = reader.catalog.by_cited_as(target.kind) if target.kind else None
-    if kind is None or not kind.living:
+    if not _is_living(reader, target):
         return CitedView(citation, target, NOT_LIVING, "its text is never edited in place, so every citation of it reads the same text")
     current = (root / target.path).read_text(encoding="utf-8")
-    index = version_index()
-    match queries.cited_commit(index, root, citation):
+    source = sources(target.path)
+    if isinstance(source, str):
+        return CitedView(citation, target, HELD_ELSEWHERE, source, current_text=current)
+    index = source.open_index()
+    match queries.cited_commit(index, source.root, citation):
         case queries.NoVersionCited():
             return CitedView(citation, target, NO_VERSION_CITED, "the citation and its result name no version", current_text=current)
         case queries.VersionPending(detail=detail):
@@ -134,7 +181,33 @@ def _first_view(reader: Reader, root: Path, citation: Citation, version_index: C
                 )
                 for row in rows
             )
-            return CitedView(citation, target, VERSIONED, "", cited_commit=commit, current_text=current, changes=changes)
+            return CitedView(citation, target, VERSIONED, "", commit, current_text=current, changes=changes, source=source)
+
+
+def _is_living(reader: Reader, target: store.Document) -> bool:
+    kind = reader.catalog.by_cited_as(target.kind) if target.kind else None
+    return kind is not None and kind.living
+
+
+def prose_views(reader: Reader, document: store.Document, cited_by_reference: frozenset[str]) -> list[CitedView]:
+    """Each living record the body cites as a plain ID and no reference object cites, once, as naming no version."""
+    edges = [
+        edge
+        for edge in store.outbound(reader.conn, document.file_id)
+        if edge.relation in (CITES, CITES_BY_UUID) and edge.section != FRONT_MATTER_SECTION and edge.target is not None
+    ]
+    targets = store.documents_by_ids(reader.conn, {edge.target for edge in edges if edge.target is not None})
+    views: dict[str, CitedView] = {}
+    for edge in edges:
+        target = targets.get(edge.target) if edge.target is not None else None
+        if target is None or target.record_uuid is None or target.file_id == document.file_id:
+            continue
+        if target.record_uuid in cited_by_reference or target.record_uuid in views or not _is_living(reader, target):
+            continue
+        citation = Citation(PROSE_FIELD, target.record_uuid, target.title, None, None)
+        detail = f"cited in the body as `{edge.raw}` (§ {edge.section}), a plain ID, which names no version"
+        views[target.record_uuid] = CitedView(citation, target, NO_VERSION_CITED, detail)
+    return list(views.values())
 
 
 def _title(text: str | None) -> str | None:
@@ -144,7 +217,8 @@ def _title(text: str | None) -> str | None:
 
 
 def _cited_object(view: CitedView) -> str:
-    return f"{view.cited_commit}:{view.target.path if view.target else ''}"
+    path = view.target.path if view.target else ""
+    return f"{view.cited_commit}:{view.source.history_path(path) if view.source else path}"
 
 
 def _completed(view: CitedView, texts: dict[str, str]) -> CitedView:
@@ -167,33 +241,59 @@ def _renamed_texts(root: Path, views: list[CitedView], texts: dict[str, str]) ->
         if view.status != VERSIONED or view.target is None or view.cited_commit is None:
             continue
         if _cited_object(view) not in texts:
-            earlier = path_at(view.target.path, git_state.renamed_paths(root, view.cited_commit))
+            history_path = view.source.history_path(view.target.path) if view.source else view.target.path
+            earlier = path_at(history_path, git_state.renamed_paths(root, view.cited_commit))
             specs[_cited_object(view)] = f"{view.cited_commit}:{earlier}"
     read = history.read_blobs(root, specs.values()) if specs else {}
     return {current: read[earlier] for current, earlier in specs.items() if earlier in read}
 
 
 def since_cited(
-    reader: Reader, root: Path, document: store.Document, fields: Iterable[str], open_index: Callable[[], VersionIndex]
+    reader: Reader,
+    root: Path,
+    document: store.Document,
+    fields: Iterable[str],
+    open_index: Callable[[], VersionIndex],
+    kernel: KernelHistory | None = None,
+    kernel_prefix: str | None = None,
 ) -> SinceCited:
     """Each citation in the record's front matter, with the versioned view of every living record it cites.
 
     `open_index` gives the version index, brought up to date; it is called only when a living record is cited, so a
-    record citing only sealed ones never needs history. It raises `HistoryUnavailable` where history is missing.
+    record citing only sealed ones never needs history. It raises `HistoryUnavailable` where history is missing. A
+    record whose path starts with `kernel_prefix` (or `kernel.path_prefix`) is the pinned kernel's, read in `kernel`'s
+    clone when one is given.
     """
-    opened: list[VersionIndex] = []
+    own = _Source(root, _Once(open_index))
+    pinned = _Source(kernel.clone, _Once(kernel.open_index), kernel.path_prefix) if kernel else None
+    prefix = kernel.path_prefix if kernel else kernel_prefix
 
-    def version_index() -> VersionIndex:
-        if not opened:
-            opened.append(open_index())
-        return opened[0]
+    def source_of(path: str) -> _Source | str:
+        if prefix is None or not path.startswith(prefix + "/"):
+            return own
+        return pinned or (
+            "the pinned kernel holds it, and no clone of the kernel holding the pinned commit was given; "
+            "give one with --kernel-clone to read its history"
+        )
 
     front_matter = front_matter_fields((root / document.path).read_text(encoding="utf-8")) or {}
-    views = [_first_view(reader, root, citation, version_index) for citation in citations_in(front_matter, fields)]
-    specs = {_cited_object(view) for view in views if view.status == VERSIONED}
-    specs |= {change.record_object for view in views for change in view.changes}
-    texts = history.read_blobs(root, specs) if specs else {}
-    texts |= _renamed_texts(root, views, texts)
-    completed = [_completed(view, texts) for view in views]
-    index = opened[0] if opened else None
-    return SinceCited(completed, index.branch_ref if index else None, index.tip if index else None)
+    named = tuple(fields)
+    citations = citations_in(front_matter, named)
+    views = [_first_view(reader, root, citation, source_of) for citation in citations]
+    if not named:
+        views += prose_views(reader, document, frozenset(citation.record_uuid for citation in citations))
+    texts: dict[_Source, dict[str, str]] = {}
+    for source in (own, pinned):
+        if source is None:
+            continue
+        mine = [view for view in views if view.source is source]
+        specs = {_cited_object(view) for view in mine if view.status == VERSIONED}
+        specs |= {change.record_object for view in mine for change in view.changes}
+        read = history.read_blobs(source.root, specs) if specs else {}
+        texts[source] = read | _renamed_texts(source.root, mine, read)
+    completed = [_completed(view, texts.get(view.source, {}) if view.source else {}) for view in views]
+    index = own.open_index.opened
+    kernel_index = pinned.open_index.opened if pinned else None
+    return SinceCited(
+        completed, index.branch_ref if index else None, index.tip if index else None, kernel_index.tip if kernel_index else None
+    )

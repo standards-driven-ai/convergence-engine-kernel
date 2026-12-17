@@ -59,6 +59,12 @@ def _git(root: Path, *arguments: str, stdin: str | None = None, environment: dic
     return completed.stdout if completed.returncode == 0 else None
 
 
+def tracked_paths(root: Path, pathspec: str) -> list[str]:
+    """The paths git tracks in the working tree that match a pathspec."""
+    output = _git(root, "ls-files", "-z", "--", pathspec)
+    return [path for path in (output or "").split("\0") if path]
+
+
 def common_git_directory(root: Path) -> Path:
     """The git directory every worktree of a clone shares."""
     output = _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")

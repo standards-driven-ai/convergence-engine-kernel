@@ -48,8 +48,8 @@ def alter(repository: Repository, number: int, method: str, effect: str = "alter
     )
 
 
-def citation(read_at_commit: str | None = None, read_after_change_uuid: str | None = None, record_uuid: str = RECORD) -> Citation:
-    return Citation("cites_decisions", record_uuid, "record", None, read_at_commit, read_after_change_uuid)
+def citation(read_at_commit: str | None = None, version: str | None = None, record_uuid: str = RECORD) -> Citation:
+    return Citation("cites_decisions", record_uuid, "record", None, read_at_commit, version)
 
 
 class TestChangeRecords:
@@ -345,12 +345,18 @@ class TestCitationsUnderEachMergeMethod:
         repository.write(RECORD_PATH, record_text(RECORD, "record", "Changed."))
         repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
         repository.commit("Request", change_uuid(2))
-        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(None, change_uuid(2))).status == "pending"
+        assert (
+            queries.citation_state(refresh(tmp_path), tmp_path, citation(None, "v1+" + change_uuid(2).replace("-", "")[-6:])).status
+            == "pending"
+        )
         repository.merge("request-2", method)
-        state = queries.citation_state(refresh(tmp_path), tmp_path, citation(None, change_uuid(2)))
+        state = queries.citation_state(refresh(tmp_path), tmp_path, citation(None, "v1+" + change_uuid(2).replace("-", "")[-6:]))
         assert (state.status, state.cited_number) == ("current", 2)
         alter(repository, 3, method)
-        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(None, change_uuid(2))).status == "out-of-date"
+        assert (
+            queries.citation_state(refresh(tmp_path), tmp_path, citation(None, "v1+" + change_uuid(2).replace("-", "")[-6:])).status
+            == "out-of-date"
+        )
 
     def test_a_record_held_elsewhere_is_unchecked(self, tmp_path: Path) -> None:
         seeded(tmp_path)
@@ -369,22 +375,22 @@ class TestCitationsOfAResult:
             "cites_decisions": [
                 {"record_kind": "decision", "record_uuid": RECORD, "record_title": "x"},
                 {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "read_at_commit": own},
-                {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "read_after_change_uuid": change_uuid(2)},
+                {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "version": "v4+00ab12"},
             ],
         }
         found = citations_of(fields)
-        assert [(item.read_at_commit, item.read_after_change_uuid) for item in found] == [
-            (result, None),
-            (own, None),
-            (None, change_uuid(2)),
-        ]
+        assert [(item.read_at_commit, item.version) for item in found] == [(result, None), (own, None), (None, "v4+00ab12")]
 
     def test_a_read_point_is_a_full_lowercase_hash_and_only_one_kind(self) -> None:
         assert is_full_commit("a" * 40) and is_full_commit("b" * 64)
         assert not is_full_commit("a" * 7) and not is_full_commit("A" * 40)
         assert read_point_problem({"read_at_commit": "a" * 40}) is None
         assert read_point_problem({"read_at_commit": "abc1234"}) is not None
-        assert read_point_problem({"read_at_commit": "a" * 40, "read_after_change_uuid": change_uuid(1)}) is not None
+        assert read_point_problem({"read_at_commit": "a" * 40, "version": "v2"}) is not None
+        for good in ("v1", "v12", "v3+0a1b2c", "v3+0a1b2c3d"):
+            assert read_point_problem({"version": good}) is None
+        for bad in ("v0", "3", "v3+", "v3+0a1b2", "v3+0A1B2C", "v3-0a1b2c", "V3", 3):
+            assert read_point_problem({"version": bad}) is not None
 
 
 class TestAgreement:

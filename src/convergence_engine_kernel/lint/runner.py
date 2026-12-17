@@ -85,8 +85,8 @@ from convergence_engine_kernel.lint.principle_checks import (
     check_undeclared_tensions,
 )
 from convergence_engine_kernel.lint.read_point_checks import (
+    VersionLookup,
     check_read_points,
-    declarations_in_tree,
     has_read_points,
     unchecked_findings,
 )
@@ -149,6 +149,7 @@ from convergence_engine_kernel.record_kinds import (
     referenceable_uuid_versions,
 )
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
+from convergence_engine_kernel.versions import queries as version_queries
 from convergence_engine_kernel.versions import store as version_store
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
 from convergence_engine_kernel.versions.history import HistoryUnavailable
@@ -1065,7 +1066,7 @@ def _check_citation_graph(
 
 
 def _check_read_points(files: RepositoryFiles, local: list[RecordSummary]) -> list[Finding]:
-    """Citations are read at merged commits, or after a Change of the same request that declares the record.
+    """Citations name a version the record has had, a pending one whose Change is here or merged, or a merged commit.
 
     Needs the version index, so it runs only when a record carries a read point; where git cannot answer (a shallow
     clone, no default branch), each such record is reported as unchecked instead.
@@ -1076,22 +1077,29 @@ def _check_read_points(files: RepositoryFiles, local: list[RecordSummary]) -> li
         index = refresh_version_index(files.root)
     except HistoryUnavailable as error:
         return unchecked_findings(local, str(error))
-    tree_declarations = {}
+    open_covering: dict[str, set[str]] = {}
     for path in sorted(path for path in files.paths if is_change_record_path(path)):
         declaration = change_declaration(files.text(path))
         if declaration is not None:
-            tree_declarations[declaration.change_uuid] = frozenset(item.record_uuid for item in declaration.covered)
+            for item in declaration.covered:
+                open_covering.setdefault(item.record_uuid, set()).add(declaration.change_uuid)
 
-    def merged(change_uuid: str) -> frozenset[str] | None:
-        if version_store.change_seq(index.conn, change_uuid) is None:
-            return None
-        return frozenset(row.record_uuid for row in version_store.covered_by_change(index.conn, change_uuid))
+    def merged_changes(record_uuid: str) -> dict[str, int]:
+        return {
+            row.change_uuid: version_queries.record_number(index, record_uuid, row.seq)
+            for row in version_store.record_versions(index.conn, record_uuid)
+        }
 
+    lookup = VersionLookup(
+        current_number=lambda record_uuid: version_queries.record_number(index, record_uuid),
+        merged_changes=merged_changes,
+        open_changes=lambda record_uuid: frozenset(open_covering.get(record_uuid, ())),
+    )
     return check_read_points(
         local,
         frozenset(summary.record_uuid for summary in local),
         lambda commit: version_store.line_seq(index.conn, commit) is not None,
-        declarations_in_tree(tree_declarations, merged),
+        lookup,
     )
 
 
