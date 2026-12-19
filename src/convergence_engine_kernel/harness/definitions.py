@@ -36,7 +36,7 @@ _AGENT_FIELDS = (
     "lead_chooses_model",
     "tools",
     "shell_commands",
-    "omits_project_instructions",
+    "omits_instruction_files",
 )
 _SKILL_FIELDS = ("name", "description")
 
@@ -53,7 +53,7 @@ class AgentDefinition:
     discipline: str | None = None  # whose grade pins and standard grade apply; None, the `default` discipline's
     lead_chooses_model: bool = False  # also render one copy per further model the grade offers, for the lead to choose
     harness_models: tuple[tuple[str, str], ...] = ()  # (harness, the harness's own model name): overrides model there
-    omits_project_instructions: bool = False  # starts without the repository's and the person's instruction files
+    omits_instruction_files: bool = False  # starts without the repository's and the person's instruction files
 
 
 @dataclass(frozen=True)
@@ -118,9 +118,9 @@ def parse_agent_definition(name: str, text: str) -> AgentDefinition:
     shell_commands = _strings(fields["shell_commands"], f"{where}: shell_commands") if "shell_commands" in fields else None
     if shell_commands is not None and (tools is None or SHELL not in tools):
         raise MalformedRecord(f"{where}: shell_commands limits the shell, so tools must list {SHELL}")
-    omits_project_instructions = fields.get("omits_project_instructions", False)
-    if not isinstance(omits_project_instructions, bool):
-        raise MalformedRecord(f"{where}: omits_project_instructions is true or false")
+    omits_instruction_files = fields.get("omits_instruction_files", False)
+    if not isinstance(omits_instruction_files, bool):
+        raise MalformedRecord(f"{where}: omits_instruction_files is true or false")
     return AgentDefinition(
         name,
         fields["description"],
@@ -132,7 +132,7 @@ def parse_agent_definition(name: str, text: str) -> AgentDefinition:
         discipline,
         lead_chooses,
         tuple(sorted(harness_models_raw.items())),
-        omits_project_instructions,
+        omits_instruction_files,
     )
 
 

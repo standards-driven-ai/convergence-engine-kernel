@@ -828,7 +828,7 @@ class TestSubagents:
 
 class TestDocumentedCommands:
     def test_every_command_the_guide_tells_a_reader_to_run_is_runnable_as_written(self) -> None:
-        # The Commands table gives each tool's own syntax; anywhere else a backticked `engine-… ARG` is an instruction to
+        # Each tool's own syntax lives in pattern:stop-guard-commands; in the guideline a backticked `engine-… ARG` is an instruction to
         # run it, which works only through the repository's uv environment.
         guide = (KERNEL_ROOT / "guidelines" / "stop-guard.md").read_text(encoding="utf-8")
         prose = [line for line in guide.splitlines() if not line.startswith("|")]

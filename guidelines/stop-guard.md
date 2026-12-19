@@ -12,18 +12,7 @@ standing: active
 
 ## Commands
 
-| Command | Does |
-| --- | --- |
-| `engine-stop-guard check --session-id ID [--json]` | Lists what the session owes, by condition, with how to close each item; exits 1 when anything is owed or a condition failed. Changes nothing |
-| `engine-stop-guard decide --session-id ID [--continuing] [--subagent] [--json]` | Decides whether the session may stop now, applying the loop guard and remembering the verdict; `--subagent` holds it only to the work it started (§ Subagents). With `--json`, prints the verdict and exits 0; otherwise prints the block's reason and exits 1 on a block |
-| `engine-stop-guard hook claude-code` | Claude Code's Stop hook: reads the hook input on stdin, prints Claude Code's decision |
-| `engine-stop-guard hook claude-code-subagent-start` | Claude Code's SubagentStart hook: tells the subagent the identity its own runs carry; silent for an experiment's subject (§ Subagents) |
-| `engine-stop-guard hook claude-code-subagent-stop` | Claude Code's SubagentStop hook: holds the subagent to its own runs; never holds an experiment's subject |
-| `engine-harness install [--harness claude-code\|opencode]` | Installs what a harness needs in this repository (§ Installing) |
-
-Every command takes `--root` (default: the current directory). `task stop-guard -- …` runs it in the kernel and in an engine.
-
-The verdict `decide --json` prints is the contract every adapter reads: `decision` (`allow` or `block`), `reason` (for the session, when blocked), `notice` (for the person, when the session may stop although it still owes work), `obligations` and `errors`.
+The stop guard's commands, their flags, exit codes and the verdict they print: `pattern:stop-guard-commands`. Its `check` command lists what a session owes, `decide` rules whether it may stop, the `hook` commands are the harness adapters, and the harness installer sets them up (§ Installing).
 
 ## Conditions
 
@@ -40,7 +29,7 @@ The guard never traps a session. The first stop of a turn is always blocked when
 A session may hand long work to a subagent and tell it not to stop until its own definition of done is met. The subagent records that definition as a procedure run it starts under its own identity, and the guard holds it to that run, and to nothing else: never to its session's runs, a run file that cannot be read, or a failed condition, which stay with the session. The same limits apply.
 
 - **Claude Code** gives a subagent's shell commands only the session's `$CLAUDE_CODE_SESSION_ID` (`guideline:harness-support` note 14), so the SubagentStart hook tells the subagent its identity (the session's ID, `/agent/`, its agent ID) and the command to start a run with it; the SubagentStop hook holds it to those runs. A subagent that starts a run with the session's ID ties the run to the session instead.
-- **An experiment's subject** is left alone. A subject is the agent an experiment measures (`guideline:consideration` § Roles and Grades), started by the kernel's `experiment-subject` agent definition; in a Claude Code workflow, `agent(prompt, {agentType: 'experiment-subject'})`. The hooks read the subagent's `agent_type` and, for that definition alone, add nothing to its context and never hold it, so nothing from outside the experiment reaches it through the guard. Any other subagent, a workflow's agent started without an agent type (`workflow-subagent`) among them, is told its identity and held as before. Why: `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them`.
+- **An experiment's subject** is left alone: an agent started by the kernel's `experiment-subject` definition (what a subject is and how one is started: `guideline:consideration` § Roles and Grades). The hooks read the subagent's `agent_type` and, for that definition alone, add nothing to its context and never hold it, so nothing from outside the experiment reaches it through the guard. Any other subagent, a workflow's agent started without an agent type (`workflow-subagent`, `guideline:harness-support` note 14) among them, is told its identity and held as before. Why: `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them`.
 - **OpenCode** runs a subagent as a child session with its own ID, which its shell commands see as `$OPENCODE_SESSION_ID` (`guideline:harness-support` note 15); the plugin asks OpenCode whether a session has a parent and, for a subagent, decides with `--subagent`.
 
 ## Compaction

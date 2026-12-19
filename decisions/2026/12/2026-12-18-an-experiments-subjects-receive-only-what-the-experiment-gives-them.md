@@ -7,11 +7,12 @@ scope: repository
 decided_on: 2026-12-18
 concerns: [session-conduct]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-19, stated_at: "2026-12-19T00:30:00Z"}
+revises:
+  - {record_kind: decision, record_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, record_title: "A stop guard blocks a session that still owes work", section: Decision}
+  - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade", section: Decision}
 related_records:
-  - {record_kind: decision, record_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, record_title: "A stop guard blocks a session that still owes work"}
   - {record_kind: decision, record_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, record_title: "Agents and skills are defined once and rendered for each harness"}
-  - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
-related_paths: [guidelines/stop-guard.md, guidelines/consideration.md, .kernel-agent-definitions/agents/experiment-subject.md, src/convergence_engine_kernel/stop_guard/adapters.py]
+related_paths: [guidelines/stop-guard.md, guidelines/consideration.md, guidelines/model-pinning.md, .kernel-agent-definitions/agents/experiment-subject.md, src/convergence_engine_kernel/stop_guard/adapters.py]
 ---
 
 # An experiment's subjects receive only what the experiment gives them
@@ -20,23 +21,23 @@ related_paths: [guidelines/stop-guard.md, guidelines/consideration.md, .kernel-a
 
 An experiment that measures agents measures what its subjects do with what it gives them. A subject is the model an experiment measures (`guideline:consideration` § Roles and Grades). Whatever else reaches a subject is an unplanned part of every arm: a bias the frame never states and the results cannot separate out.
 
-Such text was reaching every subject. In Claude Code, each subagent of a repository that pins the kernel receives the instruction files of the repository and the person, and the SubagentStart hook's instruction to start procedure runs with `engine-procedure start` (`guideline:stop-guard` § Subagents). Some subjects tried to run that command. Because the text was the same in every arm, comparisons between arms were not skewed. But every measure was taken through it, and nothing in the subject's role called for it.
+Such text was reaching every subject. In Claude Code, each subagent of a repository that pins the kernel receives the instruction files of the repository and the person (`guideline:harness-support` note 20), and the SubagentStart hook's instruction to start procedure runs with `engine-procedure start` (`guideline:stop-guard` § Subagents). Some subjects tried to run that command. Because the text was the same in every arm, comparisons between arms were not skewed. But every measure was taken through it, and nothing in the subject's role called for it.
 
-The hooks can tell a subject apart only by its agent type, the `name` of the agent definition it was started by (code.claude.com/docs/en/hooks § SubagentStart input, read 2026-12-18). A workflow's agent started without one reports `workflow-subagent`, like every other such agent (`guideline:harness-support` note 14). Until now no definition named a subject.
+The hooks can tell a subject apart only by its agent type, the `name` of the agent definition it was started by (code.claude.com/docs/en/hooks § SubagentStart input, read 2026-12-18). A workflow's agent started without one was observed to report `workflow-subagent`, the value any untyped workflow agent would then carry (`guideline:harness-support` note 14). Until now no definition named a subject.
 
 ## Decision
 
-1. **The kernel ships an `experiment-subject` agent definition** among its own (`.kernel-agent-definitions/agents/`), rendered in every repository that pins the kernel. Its instructions are only to do exactly what its prompt asks. It names no model, since each experiment's frame names the subject's model, and no tools, leaving the harness's default set. A subject is started by it; in a Claude Code workflow, `agent(prompt, {agentType: 'experiment-subject'})`.
+1. **The kernel ships an `experiment-subject` agent definition** among its own (`.kernel-agent-definitions/agents/`), rendered in every repository that pins the kernel. Its instructions are only to do exactly what its prompt asks. It names no model, since each experiment's frame names the subject's model, and no tools, leaving the harness's default set. A subject is started by it (in a Claude Code workflow, by naming it as the agent's type: `guideline:harness-support` note 14).
 2. **The stop guard leaves a subject alone.** For a subagent whose agent type is `experiment-subject`, the SubagentStart hook adds nothing to its context and the SubagentStop hook lets it stop without asking the guard. Every other subagent, a workflow's agent started without an agent type included, is told its identity and held as before.
-3. **A definition may start its agent without the instruction files.** An agent definition source takes `omits_project_instructions`; Claude Code renders it as `omitClaudeMd: true`, and OpenCode, which documents no such field, records it as a gap. The subject's definition sets it.
+3. **A definition may start its agent without the instruction files.** An agent definition source takes `omits_instruction_files`; Claude Code renders it as `omitClaudeMd: true`, and OpenCode, whose agents page names no such field (`guideline:harness-support` note 21), records it as a gap. The subject's definition sets it.
 
-The rules: `guideline:stop-guard` § Subagents, `guideline:consideration` § Roles and Grades, `pattern:agent-definition-source`, `guideline:harness-support` § Agent and Skill Definitions.
+The rules: `guideline:stop-guard` § Subagents, `guideline:consideration` § Roles and Grades, `guideline:model-pinning` § Agent Definitions, `pattern:agent-definition-source`, `guideline:harness-support` § Agent and Skill Definitions.
 
 ## Rationale
 
 The perspective that decided it: a subject's prompt is the whole of what the experiment tells it, so everything else that reaches the subject is either removed or stated in the frame. A definition of its own is the one place that can do both halves. It keeps the instruction files out, and it gives the hooks the only signal they can read, so the guard stays silent for subjects without releasing any agent that does the engine's own work. Recognizing the generic `workflow-subagent` type would have released runners and review agents along with the subjects. Naming the definition makes isolation the experiment's explicit choice, at the cost of one option on each `agent()` call.
 
-What no definition can remove (the environment details, the tool descriptions, a workflow's own framing) stays, and is listed under Consequences so a frame can state it. Where an experiment can start its subjects outside the harness's agent machinery, they receive less still. Such a subject can be run headless, in safe mode, from a throwaway directory.
+What no definition can remove (the environment details, the tool descriptions, a workflow's own framing) stays, and is listed under Consequences so a frame can state it. Where an experiment can start its subjects outside the harness's agent machinery, they receive less still. Such a subject can be run headless, in safe mode, from a throwaway directory (`claude --help` for `-p`, `--safe-mode` and `--system-prompt`, Claude Code 2.1.346, read 2026-12-18).
 
 **When to revisit:**
 - An engine needs subjects whose definition differs from the kernel's. The hooks should then recognize a subject by a field of its definition rather than by one name.
@@ -79,7 +80,7 @@ A matcher on the SubagentStart and SubagentStop handlers that excludes the subje
 
 **Disadvantages**
 
-- The rule would live in every repository's committed settings rather than in tested code, would change those settings in every repository, and depends on a regular-expression lookahead that Claude Code's hooks reference never mentions.
+- The rule would live in every repository's committed settings rather than in tested code, would change those settings in every repository, and depends on a regular-expression lookahead that Claude Code's hooks reference does not mention (code.claude.com/docs/en/hooks, read 2026-12-18).
 
 ### Mark a subject in its prompt
 
@@ -89,7 +90,7 @@ A matcher on the SubagentStart and SubagentStop handlers that excludes the subje
 
 **Disadvantages**
 
-- The hooks receive no prompt, so they could not see the mark, and any mark would itself be text from outside the experiment.
+- The documented hook inputs carry no prompt (code.claude.com/docs/en/hooks § SubagentStart input, § SubagentStop input, read 2026-12-18), so the hooks could not see the mark, and any mark would itself be text from outside the experiment.
 
 ## Consequences
 

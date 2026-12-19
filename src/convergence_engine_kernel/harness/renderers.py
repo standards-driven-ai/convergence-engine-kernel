@@ -127,7 +127,7 @@ def _claude_code_agent(definition: AgentDefinition, name: str, model_lines: list
     if definition.tools is not None:
         fields.append("tools: " + ", ".join(tool for each in definition.tools for tool in _CLAUDE_CODE_TOOLS[each]))
     fields += model_lines
-    if definition.omits_project_instructions:
+    if definition.omits_instruction_files:
         fields.append("omitClaudeMd: true")
     gaps: tuple[Gap, ...] = ()
     if definition.shell_commands is not None:
@@ -154,12 +154,12 @@ def _opencode_agent(definition: AgentDefinition, name: str, model_lines: list[st
             rules += [_permission(_OPENCODE_ACTIONS[tool], command, "allow") for command in commands]
         fields += ["permissions:", *rules]
     gaps: tuple[Gap, ...] = ()
-    if definition.omits_project_instructions:
+    if definition.omits_instruction_files:
         note = (
             "OpenCode adds project instructions to every agent's system prompt and documents no field to leave them "
             "out (opencode.ai/docs/agents § System, read 2026-12-18)."
         )
-        gaps = (Gap(OPENCODE, str(source), "omits_project_instructions", note),)
+        gaps = (Gap(OPENCODE, str(source), "omits_instruction_files", note),)
     text = _front_matter(source, gaps, fields, resolved) + "\n" + definition.instructions
     return Rendered(AGENTS / f"{name}.md", text, gaps, resolved)
 
