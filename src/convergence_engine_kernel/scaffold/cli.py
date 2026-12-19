@@ -63,7 +63,7 @@ def _move_pin(arguments: argparse.Namespace) -> int:
 
 
 def _refresh(arguments: argparse.Namespace) -> int:
-    steps = refresh_scaffold(
+    steps, proposals = refresh_scaffold(
         root=Path(arguments.root).resolve(),
         old_rev=arguments.from_kernel_rev,
         source=arguments.kernel_source,
@@ -74,8 +74,15 @@ def _refresh(arguments: argparse.Namespace) -> int:
         check=arguments.check,
         mint=MINTER_OF_CLASS[IdentityClass.STANDING],
     )
+    proposed = {proposal.path: proposal for proposal in proposals}
     for step in steps:
-        print("\t".join(part for part in (step.action.value, str(step.path), step.reason) if part))
+        line = [step.action.value, str(step.path), step.reason]
+        if step.path in proposed:
+            merge = proposed[step.path]
+            line.append(
+                f"proposal {merge.proposal} ({merge.conflicts} conflict(s))" if merge.conflicts else f"proposal {merge.proposal} (clean)"
+            )
+        print("\t".join(part for part in line if part))
     unresolved = sum(step.action is RefreshAction.UNRESOLVED for step in steps)
     if unresolved:
         print(

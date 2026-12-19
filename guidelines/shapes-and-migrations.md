@@ -36,7 +36,7 @@ How the shape of a machine-read file or a record field changes, how the kernel's
 
 ## Moving the Kernel Pin
 
-A repository moves its kernel pin in one pull request, under one Change, which is a correction: each record it changes is in `covers_records` with `effect: corrected`. The kernel's `move-kernel-pin` skill runs the steps. Why: `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear`.
+A repository migrates onto a new kernel version in one pull request, under one Change, which is a correction: each record it changes is in `covers_records` with `effect: corrected`. The kernel's `migrate-to-kernel-version` skill runs the steps. The agent running it owns delivering the migration: it answers for every change the migration needs reaching the repository, the kernel's and the repository's own alike. Why: `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear`.
 
 1. **Move the pin and relock.** `engine-scaffold move-pin --kernel-rev {commit}` rewrites the kernel's `rev` under `[tool.uv.sources]` in `pyproject.toml`, runs `uv lock`, and prints `from` and the commit it replaced. A kernel older than the one that adds `move-pin` has no such command, so the move onto this kernel edits the `rev` and relocks by hand. `task install` then puts the new kernel in the environment.
 2. **Take the work list before the copies change.** `engine-migrate --check --existing-records-follow-templates` (§ Migrating, 6) compares the record template copies, still the old kernel's, with the new kernel's. Its `work` lines are kept for step 5.
@@ -45,11 +45,12 @@ A repository moves its kernel pin in one pull request, under one Change, which i
    - The new kernel ships it and the engine has none: `add`. A UUID the template mints is minted then.
    - The new kernel no longer ships it and the engine has it as the old kernel wrote it: `remove`.
    - The kernel did not change it: left as the engine has it, whatever that is.
-   - Anything else: `unresolved`, with why. The file is left alone, and the run exits 4.
+   - Anything else: `unresolved`, with why. The file is left alone, and the run exits 4. Where both sides changed the file, `refresh` also writes a three-way merge of the kernel's change into the repository's file under `.claude/guard-reports/kernel-version-proposals/`, never applied, and names it on the line with its count of conflicts.
    - A copied record template's guidance lines (§ Migrating, 5) are not counted as the engine's change.
    - `--check` changes nothing and exits 1 while anything is to do.
 4. **Migrate.** `engine-migrate` (§ Migrating, 3 to 5).
 5. **Apply the work list**, then re-run steps 2 and 4 until nothing is left. Then `engine-review write-reviewers` and `engine-harness install` rewrite the generated agent and harness files.
-6. **Nothing is guessed.** An `unresolved` file, or a work line with more than one reasonable reading, or whose content has no place in the new template, is never settled by choosing. The pull request stays a draft and lists each item under **Unresolved** with a stable ID (`PIN-1`, `PIN-2`, …), the file or record, what the kernel changed, what the repository has, and the options. It is marked ready only when nothing is unresolved. How such items are resolved is open (`backlog:kernel-pin-update`).
-7. **Only an engine is refreshed.** `refresh` renders the engine scaffold and refuses a repository with no `engine.yaml`. Another repository moves its pin with steps 1, 2, 4 and 5.
+6. **The delivering agent settles what it can, checking every change.** For each proposal, it finds what each side's change was for, from the kernel's history for the template and the repository's history for the file. It resolves any marked conflict, and applies the proposal only once every change each side needed is still there and does what it was for. It then runs what the file drives. The same holds for a work line with one reasonable reading.
+7. **Nothing is guessed; what is left is asked, one question each.** A file or work line the agent cannot settle becomes one question to the repository's owner, with a stable ID (`PIN-1`, `PIN-2`, …), naming the file or record and what each side's change was meant to do. Such an item is one whose purpose the history does not show, where both changes cannot hold, or where content has no place in the new template. The question asks about intent, what the change should achieve, never about code: the person who asked for the work may not have read the code. The pull request stays a draft, and the pin is held, until every question is answered. Each answer is applied and recorded in the Change's Rationale.
+8. **Only an engine is refreshed.** `refresh` renders the engine scaffold and refuses a repository with no `engine.yaml`. Another repository moves its pin with steps 1, 2, 4 and 5.
 

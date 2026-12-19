@@ -47,6 +47,15 @@ class RefreshStep:
     reason: str = ""
 
 
+@dataclass(frozen=True)
+class MergeProposal:
+    """A three-way text merge of a file both the engine and the kernel changed, written beside the run, never applied."""
+
+    path: PurePosixPath  # the engine's file
+    proposal: PurePosixPath  # where the proposal is written, relative to the repository root
+    conflicts: int  # git merge-file's count; 0 is a clean merge
+
+
 Same = Callable[[str, str], bool]
 
 
@@ -189,6 +198,44 @@ def apply_steps(
                 target.chmod(0o755)
 
 
+PROPOSALS_DIRECTORY = PurePosixPath(".claude/guard-reports/kernel-version-proposals")  # git-ignored
+
+
+def three_way_merge(engine_text: str, old_text: str, new_text: str) -> tuple[str, int]:
+    """The engine's file with the kernel's change from `old_text` to `new_text` merged in, and how many conflicts remain,
+    each marked between `engine` and `new kernel` (git merge-file)."""
+    with tempfile.TemporaryDirectory() as directory:
+        paths = [Path(directory) / name for name in ("engine", "old", "new")]
+        for path, text in zip(paths, (engine_text, old_text, new_text), strict=True):
+            path.write_text(text, encoding="utf-8")
+        labels = ["-L", "engine", "-L", "old kernel", "-L", "new kernel"]
+        merged = subprocess.run(["git", "merge-file", "-p", *labels, *map(str, paths)], capture_output=True, text=True, check=False)
+    if merged.returncode < 0 or merged.returncode > 127:
+        raise InvalidArgument(f"git merge-file failed: {merged.stderr.strip()}")
+    return merged.stdout, merged.returncode
+
+
+def write_merge_proposals(
+    root: Path,
+    steps: list[RefreshStep],
+    engine: dict[PurePosixPath, str | None],
+    old: dict[PurePosixPath, str],
+    new: dict[PurePosixPath, str],
+) -> list[MergeProposal]:
+    """For each file both sides changed, a proposal under PROPOSALS_DIRECTORY for the agent delivering the move to check."""
+    proposals = []
+    for step in steps:
+        engine_text, old_text, new_text = engine.get(step.path), old.get(step.path), new.get(step.path)
+        if step.action is not RefreshAction.UNRESOLVED or engine_text is None or old_text is None or new_text is None:
+            continue
+        text, conflicts = three_way_merge(engine_text, old_text, new_text)
+        relative = PROPOSALS_DIRECTORY / step.path
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_text(text, encoding="utf-8")
+        proposals.append(MergeProposal(step.path, relative, conflicts))
+    return proposals
+
+
 def refresh_scaffold(
     root: Path,
     old_rev: str,
@@ -199,9 +246,10 @@ def refresh_scaffold(
     fallback_exclude_newer: str,
     check: bool,
     mint: Callable[[], str],
-) -> list[RefreshStep]:
+) -> tuple[list[RefreshStep], list[MergeProposal]]:
     """After the pin moved from `old_rev`: compare every scaffold file three ways and, unless `check`, apply each step with a
-    clear path. Both renderings take the engine's pinned commit and resolver cut-off, so they differ only where the templates do."""
+    clear path and write a merge proposal for each file both sides changed. Both renderings take the engine's pinned commit
+    and resolver cut-off, so they differ only where the templates do."""
     if not _KERNEL_REV.match(old_rev):
         raise InvalidArgument("--from-kernel-rev must be a full 40-character commit hash of the kernel")
     identity_path = root / ENGINE_IDENTITY_FILE
@@ -218,8 +266,10 @@ def refresh_scaffold(
     old_repository, old_records = kernel_templates_at(source, old_rev, skipped_record_templates)
     old = rendered_scaffold(identity, rev, cutoff, old_repository, old_records)
     new = rendered_scaffold(identity, rev, cutoff, new_repository_templates, new_record_templates)
-    steps = refresh_steps(engine_files(root, set(old) | set(new)), old, new)
-    if not check:
-        executable = frozenset(path for path in new if path.parts[0] == ".githooks")
-        apply_steps(root, steps, new, executable, mint)
-    return steps
+    engine = engine_files(root, set(old) | set(new))
+    steps = refresh_steps(engine, old, new)
+    if check:
+        return steps, []
+    executable = frozenset(path for path in new if path.parts[0] == ".githooks")
+    apply_steps(root, steps, new, executable, mint)
+    return steps, write_merge_proposals(root, steps, engine, old, new)

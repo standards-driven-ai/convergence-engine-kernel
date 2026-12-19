@@ -12,7 +12,15 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.kernel_data import ENGINE_REPOSITORY_TEMPLATES, RECORD_TEMPLATES, kernel_data_root
 from convergence_engine_kernel.scaffold import cli
 from convergence_engine_kernel.scaffold.create import read_engine_repository_templates, read_record_templates, workspace_only_templates
-from convergence_engine_kernel.scaffold.refresh import RefreshAction, RefreshStep, moved_pin, refresh_scaffold, refresh_step
+from convergence_engine_kernel.scaffold.refresh import (
+    PROPOSALS_DIRECTORY,
+    MergeProposal,
+    RefreshAction,
+    RefreshStep,
+    moved_pin,
+    refresh_scaffold,
+    refresh_step,
+)
 from tests.conftest import KERNEL_REV
 
 PATH = PurePosixPath("a.txt")
@@ -97,6 +105,12 @@ def new_templates(changes: dict[str, str | None]) -> dict[PurePosixPath, str]:
 
 
 def refresh(engine: Path, old_kernel: tuple[str, str], templates: dict[PurePosixPath, str], check: bool = False) -> list[RefreshStep]:
+    return refresh_with_proposals(engine, old_kernel, templates, check)[0]
+
+
+def refresh_with_proposals(
+    engine: Path, old_kernel: tuple[str, str], templates: dict[PurePosixPath, str], check: bool = False
+) -> tuple[list[RefreshStep], list[MergeProposal]]:
     source, old_rev = old_kernel
     return refresh_scaffold(
         engine,
@@ -135,6 +149,39 @@ class TestRefresh:
         assert [(step.path, step.action) for step in steps] == [(PurePosixPath(".githooks/pre-push"), RefreshAction.UNRESOLVED)]
         assert hook.read_text().endswith("# the engine's own step\n")
 
+    def test_a_file_both_changed_gets_a_merge_proposal_that_is_never_applied(
+        self, engine_repository: Path, old_kernel: tuple[str, str]
+    ) -> None:
+        hook = engine_repository / ".githooks" / "pre-push"
+        original = hook.read_text()
+        hook.write_text("# the engine's own first line\n" + original)
+        templates = new_templates({HOOK_TEMPLATE: read_engine_repository_templates()[PurePosixPath(HOOK_TEMPLATE)] + "# newer\n"})
+        _, proposals = refresh_with_proposals(engine_repository, old_kernel, templates)
+        proposal = PROPOSALS_DIRECTORY / ".githooks" / "pre-push"
+        assert proposals == [MergeProposal(PurePosixPath(".githooks/pre-push"), proposal, 0)]
+        assert (engine_repository / proposal).read_text() == "# the engine's own first line\n" + original + "# newer\n"
+        assert hook.read_text() == "# the engine's own first line\n" + original
+
+    def test_overlapping_changes_are_proposed_with_their_conflicts_marked(
+        self, engine_repository: Path, old_kernel: tuple[str, str]
+    ) -> None:
+        hook = engine_repository / ".githooks" / "pre-push"
+        hook.write_text(hook.read_text() + "# the engine's last line\n")
+        templates = new_templates(
+            {HOOK_TEMPLATE: read_engine_repository_templates()[PurePosixPath(HOOK_TEMPLATE)] + "# the kernel's last line\n"}
+        )
+        _, proposals = refresh_with_proposals(engine_repository, old_kernel, templates)
+        assert proposals[0].conflicts == 1
+        text = (engine_repository / proposals[0].proposal).read_text()
+        assert "<<<<<<< engine" in text and ">>>>>>> new kernel" in text
+
+    def test_check_writes_no_proposal(self, engine_repository: Path, old_kernel: tuple[str, str]) -> None:
+        hook = engine_repository / ".githooks" / "pre-push"
+        hook.write_text("# mine\n" + hook.read_text())
+        templates = new_templates({HOOK_TEMPLATE: read_engine_repository_templates()[PurePosixPath(HOOK_TEMPLATE)] + "# newer\n"})
+        assert refresh_with_proposals(engine_repository, old_kernel, templates, check=True)[1] == []
+        assert not (engine_repository / PROPOSALS_DIRECTORY).exists()
+
     def test_an_engines_change_to_a_file_the_kernel_did_not_change_stays(
         self, engine_repository: Path, old_kernel: tuple[str, str]
     ) -> None:
@@ -171,7 +218,7 @@ class TestRefresh:
         records = read_record_templates()
         records["backlog.template.md"] += "\n## A New Section\n"
         source, old_rev = old_kernel
-        steps = refresh_scaffold(
+        steps, _ = refresh_scaffold(
             engine_repository,
             old_rev,
             source,
@@ -216,7 +263,10 @@ class TestCli:
         source, old_rev = old_kernel
         assert cli.main(["refresh", "--root", str(engine_repository), "--from-kernel-rev", old_rev, "--kernel-source", source]) == 4
         output = capsys.readouterr()
-        assert output.out == "unresolved\t.githooks/pre-push\tboth the engine and the new kernel changed it\n"
+        assert output.out == (
+            "unresolved\t.githooks/pre-push\tboth the engine and the new kernel changed it"
+            "\tproposal .claude/guard-reports/kernel-version-proposals/.githooks/pre-push (1 conflict(s))\n"
+        )
         assert "the pin move is not done" in output.err
 
     def test_refresh_check_exits_1_while_anything_is_to_do(

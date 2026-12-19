@@ -8,7 +8,7 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
-trigger: "A pin move leaves an unresolved item, or the maintainer chooses how unresolved items are resolved"
+trigger: "A pin move leaves a file unresolved only because it holds a value minted when the engine was created"
 concerns: [change-control]
 related_records:
   - {record_kind: decision, record_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1, record_title: "A dependent pull request may pin an unmerged kernel commit"}
@@ -20,18 +20,17 @@ related_records:
 
 ## What
 
-The path is built: `engine-scaffold move-pin` and `refresh`, `engine-migrate --existing-records-follow-templates`, and the kernel's `move-kernel-pin` skill, which runs them in one pull request (`guideline:shapes-and-migrations` § Moving the Kernel Pin; why: `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear`). What remains is resolving the items a pin move cannot settle: a scaffold file both the engine and the kernel changed, a file one side removed and the other changed, and a template work line that has more than one reading or whose content has no place in the new template. Today the skill stops on any of these, keeps the pull request a draft and lists each one with a stable ID.
+The path is built: `engine-scaffold move-pin` and `refresh`, `engine-migrate --existing-records-follow-templates`, and the kernel's `migrate-to-kernel-version` skill, which runs them in one pull request (`guideline:shapes-and-migrations` § Moving the Kernel Pin; why: `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear`). How unresolved items are settled is decided: `refresh` proposes a three-way merge for each file both sides changed, the agent delivering the migration settles what it can and checks every change went through, and each item left becomes one question to the owner while the pin is held. What remains is a scaffold file that holds a value minted when the engine was created, such as a registry UUID. It never matches the old kernel's rendering, so `refresh` reports it unresolved whenever its template changes, even where the engine changed nothing else, and an agent has to settle a merge the tool could have made.
 
 ## Why It Matters
 
-An engine with an unresolved item cannot finish its pin move, so it stays on the old kernel, and every later kernel change waits behind the item.
+Each such file costs every pin move an agent's check of a merge that carries no decision, and a reader of the pull request sees it among the files that do.
 
 ## Context to Resume
 
-- The fail-closed default is decided; how items are then resolved is not. The options are put to the maintainer as questions in the pull request that built the path: asking the owner by stable ID, a backlog item per line, holding the pin back, and a partial move.
-- A file holding a value minted when the engine was created, such as a registry UUID, never matches the old kernel's rendering, so it shows as unresolved whenever its template changes. A rendering that read those values back from the engine's own file would settle most such cases.
+- The merge proposal for such a file is usually clean, since the minted line is the only difference on the engine's side.
 - A repository that is not an engine has no `engine.yaml`, so `refresh` refuses it, and it moves its pin with `move-pin` and `engine-migrate` only (`backlog:every-repository-on-the-kernel-at-the-next-migration`).
 
 ## Intended Shape
 
-Each kind of unresolved item has a defined resolution the skill can follow, or a defined owner it hands the item to, so that a pin move either finishes or leaves an item someone is responsible for.
+The old and new renderings read each minted value back from the engine's own file, so a file whose only difference from the old rendering is a minted value counts as unchanged by the engine and is refreshed with that value kept.
