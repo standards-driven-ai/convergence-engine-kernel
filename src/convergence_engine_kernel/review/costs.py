@@ -74,7 +74,7 @@ class AgentRun:
     tool_calls: int = 0
     help_calls: int = 0  # shell commands that asked a tool for its `--help`
     activity: tuple[datetime, ...] = ()  # every moment its transcript records, for elapsed and paused time
-    reading: dict[str, ReadingTally] | None = None  # the reading-scope experiment's split, when it ran
+    reading: dict[str, ReadingTally] | None = None  # the reading-scope split, when the change is known
 
     @property
     def cache_write_tokens(self) -> int:
@@ -235,7 +235,7 @@ def parse_transcript(meta: dict[str, Any], lines: list[str]) -> AgentRun | None:
 
 
 def with_reading(run: AgentRun, lines: list[str], reviewed_root: str, changed_paths: frozenset[str]) -> AgentRun:
-    """The run with what it read, split by kind (the reading-scope experiment)."""
+    """The run with what it read, split by kind (the reading-scope measurement)."""
     return replace(run, reading=reading_split(lines, reviewed_root, changed_paths))
 
 
@@ -254,7 +254,7 @@ def agent_runs(
     guardrail_from: Callable[[dict[str, Any]], str | None] | None = None,
 ) -> list[AgentRun]:
     """The session's agents started in the window; with `guards_only`, only reviewers; with `root`, only those whose transcript
-    names it. Given the change's paths too, each run carries what it read (the reading-scope experiment). `guardrail_from(meta)`
+    names it. Given the change's paths too, each run carries what it read (the reading-scope measurement). `guardrail_from(meta)`
     replaces the tag match for backfilling runs launched before the tag existed."""
     runs: list[AgentRun] = []
     for meta_path in sorted((session_dir / "subagents").glob("*.meta.json")):

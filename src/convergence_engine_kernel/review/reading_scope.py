@@ -1,4 +1,4 @@
-"""An experiment (`--reading-scope` on `engine-review report-costs` and `new-run-log`): what a reviewer read, split
+"""A standing measurement in every measured `engine-review report-costs` and `new-run-log`: what a reviewer read, split
 between the change and the reference material it judged the change against (standards, rulings, records), counted as
 files and approximate tokens.
 

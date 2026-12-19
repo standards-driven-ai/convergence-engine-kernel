@@ -131,6 +131,16 @@ class TestCommand:
         TestAgentRuns().write(session, "a", {"agentType": "general-purpose", "description": "guard reference-integrity review"}, reading)
         TestAgentRuns().write(session, "b", {"agentType": "general-purpose", "description": "helper"}, reading)
         monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(harness))
+        log_arguments = ["--root", str(engine_repository), "backfill-run-log", str(engine_repository / "guard-log" / log_name)]
+        assert review_main([*log_arguments, "--session", "s1", "--reviewed-root", removed_worktree]) == 0
+        assert "nothing is backfilled" in capsys.readouterr().err  # measurement is off by default
+        assert not (engine_repository / "guard-log" / "backfills").exists()
+        (engine_repository / "group-configuration.yaml").write_text("advanced:\n  measurement:\n    battery_costs: true\n")
+        (engine_repository / "workspace.yaml").write_text(
+            "workspace_uuid: 00000000-0000-4000-8000-000000000077\nworkspace_slug: group\nworkspace_name: Group\n"
+        )
+        git(engine_repository, "add", "group-configuration.yaml", "workspace.yaml")
+        git(engine_repository, "commit", "-q", "-m", "measure")
         arguments = [
             "--root",
             str(engine_repository),

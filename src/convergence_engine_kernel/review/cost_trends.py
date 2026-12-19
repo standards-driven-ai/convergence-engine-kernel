@@ -1,6 +1,6 @@
 """What guardrails cost across runs: from the run logs of the repositories given, per domain, the increase over the first
 pass that the guardrails add and that the rework they lead to adds, as a median with its range and run count; and each
-measured run's cost set beside the size of its change and, where the reading-scope experiment recorded it, beside the
+measured run's cost set beside the size of its change and, where the reading-scope measurement recorded it, beside the
 reference material its reviewers read.
 
 Pure apart from `read_run_logs` and `read_run_costs`. A run counts only when its log carries what the figure needs: phases

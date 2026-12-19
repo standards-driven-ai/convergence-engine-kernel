@@ -320,6 +320,11 @@ class TestReportCosts:
         repository = tmp_path / "repo"
         repository.mkdir()
         opted_in(repository)
+        (repository / ".engine-review.yaml").write_text(yaml.safe_dump(base_config(agent_models={"default": OPUS})))
+        git(repository, "init", "-q", "-b", "main")
+        git(repository, "add", "-A")
+        git(repository, "commit", "-q", "-m", "start")
+        begin_change(repository)
         config_dir = tmp_path / "config"
         session = costs.project_directory(config_dir, repository) / "s1"
         (session / "subagents").mkdir(parents=True)

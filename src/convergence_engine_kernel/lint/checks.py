@@ -797,8 +797,9 @@ def _run_log_reviewer_problem(entry: Any) -> str | None:
     return _counts_problem(counted, tuple(counted), "its counts")
 
 
-def _run_log_measured_cost_problem(cost: dict[str, Any]) -> str | None:
-    """A measured cost from schema version 2: per reviewer and in total, each kind of token apart, with cache reads."""
+def _run_log_measured_cost_problem(cost: dict[str, Any], reading_required: bool) -> str | None:
+    """A measured cost from schema version 2: per reviewer and in total, each kind of token apart, with cache reads, and
+    what each reviewer read where the run's change is known (every run log, but not a backfill)."""
     allowed = {"measured", "totals", "reviewers", "closed_questions", "domain", "phases"}
     if not {"measured", "totals", "reviewers"} <= set(cost) <= allowed:
         return "a measured cost holds measured, totals, reviewers and, optionally, closed_questions, domain and phases"
@@ -811,6 +812,8 @@ def _run_log_measured_cost_problem(cost: dict[str, Any]) -> str | None:
         return "cost.reviewers lists each reviewer"
     for number, entry in enumerate(cost["reviewers"], start=1):
         problem = _run_log_reviewer_problem(entry)
+        if not problem and reading_required and "reading" not in entry:
+            problem = "reading is required: what the reviewer read, by kind"
         if problem:
             return f"cost.reviewers entry {number}: {problem}"
     return None
@@ -834,7 +837,7 @@ def _run_log_v2_problems(record: dict[str, Any], run_passes: frozenset[str]) -> 
         else f"rerun_of_run_log_uuid is a lowercase version {RUN_LOG_UUID_VERSION} UUID",
         _counts_problem(record["change_size"], RUN_LOG_CHANGE_SIZE_FIELDS, "change_size"),
         None if measured or cost == {"measured": False} else "cost is a measured cost, or exactly {measured: false}",
-        _run_log_measured_cost_problem(cost) if measured else None,
+        _run_log_measured_cost_problem(cost, reading_required=True) if measured else None,
         None if measured == ("time" in record) else "time is given exactly when the cost is measured",
         _counts_problem(record["time"], RUN_LOG_TIME_FIELDS, "time") if measured and "time" in record else None,
     ]
@@ -906,7 +909,11 @@ def check_run_log_backfill(path: str, record: Any, run_log_uuid_by_name: Mapping
         None
         if isinstance(record["backfilled_on"], datetime.date) and not isinstance(record["backfilled_on"], datetime.datetime)
         else "backfilled_on is a date",
-        _run_log_measured_cost_problem(cost) if isinstance(cost, dict) and cost.get("measured") is True else "cost is a measured cost",
+        (
+            _run_log_measured_cost_problem(cost, reading_required=False)
+            if isinstance(cost, dict) and cost.get("measured") is True
+            else "cost is a measured cost"
+        ),
         _counts_problem(record["time"], RUN_LOG_TIME_FIELDS, "time"),
     ]
     return [Finding("RUN_LOG", path, problem) for problem in problems if problem]

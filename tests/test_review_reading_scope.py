@@ -1,4 +1,4 @@
-"""The reading-scope experiment: what a reviewer read, split between the change, the battery's files, the reference
+"""The reading-scope measurement: what a reviewer read, split between the change, the battery's files, the reference
 material and anything else."""
 
 import json
@@ -94,7 +94,7 @@ class TestSplit:
 
 
 class TestInTheRunLog:
-    def test_a_reviewer_entry_carries_its_reading_only_when_measured_with_the_flag(self) -> None:
+    def test_a_reviewer_entry_carries_its_reading_when_the_change_is_known(self) -> None:
         lines = [
             json.dumps({"type": "assistant", "timestamp": "2026-12-09T10:00:00Z", "requestId": "r", "message": {"usage": {}}}),
             asked(call("1", "Read", file_path=f"{ROOT}/decisions/a.md")),
@@ -113,4 +113,6 @@ class TestInTheRunLog:
         assert "reading holds exactly" in check_run_log(PATH, record(cost=bad), VOCABULARIES)[0].message
         negative = {**MEASURED, "reviewers": [{**REVIEWER, "reading": {**reading, "other": {"files": -1, "approximate_tokens": 0}}}]}
         assert "reading.other counts are whole numbers" in check_run_log(PATH, record(cost=negative), VOCABULARIES)[0].message
+        unread = {**MEASURED, "reviewers": [{key: value for key, value in REVIEWER.items() if key != "reading"}]}
+        assert "reading is required" in check_run_log(PATH, record(cost=unread), VOCABULARIES)[0].message
         assert yaml.safe_dump(good)  # stays plain data

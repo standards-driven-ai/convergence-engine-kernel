@@ -214,12 +214,12 @@ class TestMeasuredRunLog:
         assert log["cost"]["totals"]["cache_read_tokens"] == 5000 and log["time"]["pause_threshold_minutes"] == 10
         assert lint(measured_engine) == []
 
-    def test_with_the_experiment_each_reviewer_says_what_it_read(self, measured_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID, "--reading-scope"]) == 0
+    def test_each_reviewer_says_what_it_read(self, measured_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID]) == 0
         log = yaml.safe_load((measured_engine / capsys.readouterr().out.strip()).read_text())
         assert log["cost"]["reviewers"][0]["reading"]["change"]["files"] == 1  # README.md, the change
         assert lint(measured_engine) == []
-        assert review_main(["--root", str(measured_engine), "report-costs", "--session", SESSION_ID, "--reading-scope"]) == 0
+        assert review_main(["--root", str(measured_engine), "report-costs", "--session", SESSION_ID]) == 0
         assert "reading:" in capsys.readouterr().out
 
     def test_a_run_log_holds_no_session_path_or_task_description(self, measured_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:

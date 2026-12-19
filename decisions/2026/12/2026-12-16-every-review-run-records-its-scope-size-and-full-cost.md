@@ -25,7 +25,7 @@ A run log (`guideline:review-battery` § Run Log) is the only committed record o
 - **Time counted pauses.** `wall_seconds` ran from the first reviewer's start to the last one's finish, so a run paused for hours, waiting on the maintainer, read as hours of work.
 - **Size and scope were missing.** No log said how large the reviewed diff was, whether the run was a first pass or a re-run after fixes, or why each guardrail ran. With the cost of loading a reviewer's context unrecorded, nobody could tell whether cost follows the change or the standards a reviewer judges it against.
 
-The maintainer agreed the request for every run log to carry these, with each schema change, the reviewer tag, the privacy rule and the backfill put to the maintainer one by one, and the costly measurement of what each reviewer read set apart as an experiment.
+The maintainer agreed the request for every run log to carry these, with each schema change, the reviewer tag, the privacy rule and the backfill put to the maintainer one by one, and the costly measurement of what each reviewer read tried first as an experiment, then kept as a standing measurement.
 
 ## Decision
 
@@ -38,7 +38,7 @@ The maintainer agreed the request for every run log to carry these, with each sc
 3. **A reviewer is known by its guardrail,** whatever agent type ran it: the battery tags each reviewer's task description `guard:{guardrail}`.
 4. **A run log holds counts, models, effort levels and durations only:** no session ID, local path, transcript location, account name or task description.
 5. **Past runs are backfilled, never edited.** A December run whose transcripts survive gains a separate `run_log_backfill` record beside its log, cost and time only, marked `backfilled`.
-6. **What each reviewer read,** split between the change and the reference material it judged it against, is an experiment behind a flag (`--reading-scope`); a run log carries it only for a run measured with the flag, until the experiment is judged.
+6. **What each reviewer read,** split between the change, the battery's own files, the reference material it judged the change against and anything else, is a standing measurement: every measured run log carries it, so changes in what reviews read show up over time. It was tried first as an experiment on five past runs, which found what reviewers read to be about 3% of the context tokens they are billed for.
 
 How to run it: `guideline:review-battery` § Costs and § Run Log.
 
@@ -52,7 +52,7 @@ Elapsed time with long gaps left out answers "how long did the review take" rath
 
 Version 2 is a new schema rather than new optional keys, because the fields are required: a version-1 log could leave them out, so a reader needs the version to know whether a missing field is a gap. Logs are never edited once committed, so version-1 logs are not migrated: they stay readable at version 1, and the past runs whose transcripts survive gain a separate backfill record instead.
 
-**When to revisit:** when a harness stops recording usage per request, or the transcripts' layout changes so that `report-costs` finds nothing; when the reading-scope experiment shows reference scope predicts cost well enough to record it in every run; or if the measurement opt-in is reconsidered, since an unmeasured run then records no cost at all.
+**When to revisit:** when a harness stops recording usage per request, or the transcripts' layout changes so that `report-costs` finds nothing; or if the measurement opt-in is reconsidered, since an unmeasured run then records no cost at all.
 
 ## Options Considered
 
@@ -97,8 +97,8 @@ Version 2 is a new schema rather than new optional keys, because the fields are 
 - `.engine-review.yaml` gains `run_log.pause_threshold_minutes`, 10 unless set.
 - `report-costs` and `new-run-log` look for a session under the repository's main checkout and each folder above it, or, when one is named with `--session`, in any project folder, and count only reviewers whose transcript names the repository's root, so batteries over other repositories in the same session are left out.
 - The `review-battery` skill tags each reviewer `guard:{guardrail}` and passes the session to `new-run-log` in place of a cost file.
-- `cost-trends` reports, per engine, cost against change size and, where the experiment recorded it, against what reviewers read.
-- The `run_log_backfill` kind holds the backfills (`artifact-types/registry.md` § Run Log Backfill), written by `engine-review backfill-run-log`, which knows a reviewer launched before the tag by its description naming a guardrail the log says ran. It is not behind the measurement opt-in: running it is the member asking for that one measurement.
+- `cost-trends` reports, per engine, cost against change size and, where the run recorded it, against what reviewers read.
+- The `run_log_backfill` kind holds the backfills (`artifact-types/registry.md` § Run Log Backfill), written by `engine-review backfill-run-log`, which knows a reviewer launched before the tag by its description naming a guardrail the log says ran. Like every cost measure, it runs only for a member who measures battery costs.
 
 ## Authors and Contributors
 

@@ -163,7 +163,7 @@ def offset_time(text: str) -> datetime.datetime:
 BATTERY_COSTS = "advanced.measurement.battery_costs"
 
 
-def _battery_costs_measured(root: Path, member_uuid: str | None) -> bool:
+def _battery_costs_measured(root: Path, member_uuid: str | None, unmeasured: str = "the run log records `cost: {measured: false}`") -> bool:
     """Whether the member running the battery opted in to its cost report (`guideline:configuration` § Measurement Settings)."""
     settings = read_group_settings(root)
     if settings.unresolved:
@@ -171,7 +171,7 @@ def _battery_costs_measured(root: Path, member_uuid: str | None) -> bool:
     resolved = settings.configuration.setting(BATTERY_COSTS, member_uuid)
     if resolved.value is not True:
         print(
-            f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); the run log records `cost: {{measured: false}}`",
+            f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); {unmeasured}",
             file=sys.stderr,
         )
     return resolved.value is True
@@ -193,11 +193,12 @@ def _measure(root: Path, arguments: argparse.Namespace, reviewers_only: bool = T
     session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
     if session_dir is None and not arguments.hybrid_report:
         raise InvalidArgument("no session transcript was found for this repository, and no hybrid report to add")
-    changed_paths = _changed_paths(root, arguments) if arguments.reading_scope else None
     runs = (
         []
         if session_dir is None
-        else costs.agent_runs(session_dir, arguments.since, guards_only=reviewers_only, root=str(root), changed_paths=changed_paths)
+        else costs.agent_runs(
+            session_dir, arguments.since, guards_only=reviewers_only, root=str(root), changed_paths=_changed_paths(root, arguments)
+        )
     )
     closed_questions = json.loads(Path(arguments.hybrid_report).read_text(encoding="utf-8")) if arguments.hybrid_report else None
     cost = costs.run_log_cost(runs, closed_questions)
@@ -210,7 +211,7 @@ def _measure(root: Path, arguments: argparse.Namespace, reviewers_only: bool = T
 
 
 def _changed_paths(root: Path, arguments: argparse.Namespace) -> frozenset[str]:
-    """The reviewed change's paths, which the reading-scope experiment counts as the change."""
+    """The reviewed change's paths, which the reading-scope measurement counts as the change."""
     scope = scope_change(root, arguments.base, arguments.head, since_reviewed_head=arguments.since_reviewed_head)
     return frozenset(scope.change_set.paths)
 
@@ -248,8 +249,10 @@ EARLIEST_REVIEWER = datetime.timedelta(hours=6)  # how long before its log a bac
 
 
 def _backfill_run_log(root: Path, arguments: argparse.Namespace) -> int:
-    """A version-1 run log's cost and time, from the session's transcripts, written beside it. Not behind the measurement
-    opt-in: the member asks for this one measurement by running it, and it reads only the transcripts on this machine."""
+    """A version-1 run log's cost and time, from the session's transcripts, written beside it, when the member measures
+    battery costs."""
+    if not _battery_costs_measured(root, arguments.member_uuid, "nothing is backfilled"):
+        return 0
     logged = backfill.read_run_log(Path(arguments.run_log))
     session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
     if session_dir is None:
@@ -496,6 +499,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     backfilling.add_argument("run_log", help="the run log, in guard-log/")
     backfilling.add_argument("--session", required=True, help="the session whose reviewers ran the battery")
+    backfilling.add_argument("--member-uuid", help="the member running it, whose own opt-in applies (default: the group's setting)")
     backfilling.add_argument(
         "--reviewed-root", help="the repository's root as the transcripts name it, such as a worktree since removed (default: --root)"
     )
@@ -527,12 +531,6 @@ def _measurement_arguments(command: argparse.ArgumentParser) -> None:
         "--rework-from", type=offset_time, help="with --phases: when rework began (default: the first wave of reviewers finished)"
     )
     command.add_argument("--until", type=offset_time, help="with --phases: when the work ended (default: the session's last request)")
-    command.add_argument(
-        "--reading-scope",
-        action="store_true",
-        help="an experiment: split what each reviewer read between the change, the battery's files, the reference material "
-        "and anything else, as files and approximate tokens",
-    )
 
 
 def _range_arguments(command: argparse.ArgumentParser) -> None:

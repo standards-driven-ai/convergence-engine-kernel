@@ -50,6 +50,7 @@ REVIEWER = {
     "seconds": 95,
     "tool_calls": 4,
     "help_calls": 1,
+    "reading": {kind: {"files": 1, "approximate_tokens": 100} for kind in ("change", "battery", "reference", "other")},
 }
 MEASURED = {"measured": True, "totals": TOTALS, "reviewers": [REVIEWER]}
 TIME = {"active_seconds": 95, "elapsed_seconds": 95, "paused_seconds": 0, "pause_threshold_minutes": 10}
