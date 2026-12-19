@@ -40,11 +40,12 @@ A role names a capability grade (`registry:capability-grades`) or `standard`, ne
 | Critic | `frontier` | `consideration-critic` |
 | Runner | `standard` for the work's discipline | `consideration-runner` |
 | Runner on a named grade | `frontier`, `advanced`, `proficient` or `light` | `consideration-runner-{grade}` |
-| Subject: the model an experiment measures | named by the frame | none |
+| Subject: the model an experiment measures | named by the frame | `experiment-subject` |
 
 - A runner runs on `standard` by default; on a lower grade only when the lead is confident it can do the work; on a higher one when it is expected to produce clearly better results. The lead records each runner's grade and model in the frame, with the reason whenever the grade is not `standard`.
 - A grade may offer several models. The runner's own definition runs on the first; the lead chooses another by starting `{definition}-{model}` (`consideration-runner-light-claude-haiku-5-5`, say), rendered for each further model the grade offers, and records the choice in the frame.
 - A lead starts runners and critics by their agent definitions, never by a model alias.
+- A subject is started by `experiment-subject`, with the model the frame names (in a Claude Code workflow, `agent(prompt, {agentType: 'experiment-subject', model: …})`), so the experiment's prompt is the only instruction it receives: the definition names no model, starts it without the `CLAUDE.md` files where the harness allows (`guideline:harness-support` § Agent and Skill Definitions), and the stop guard neither instructs nor holds it (`guideline:stop-guard` § Subagents). Why: `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them`.
 
 ## Standing Rules
 

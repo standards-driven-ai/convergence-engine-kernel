@@ -61,6 +61,8 @@ An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-ag
 - `model`: one model by the kernel's ID;
 - `harness_models`: a harness's own name for the model it runs this agent on there, which wins over the other two in that harness.
 
+A definition whose model is named by whoever starts it names none of these: the kernel's `experiment-subject`, whose model each experiment's frame names (`guideline:consideration` § Roles and Grades).
+
 `engine-harness install` renders each into every harness's agent file. In Claude Code a subagent runs on a pinned version only through its agent definition (TODO(verify): code.claude.com/docs/en/sub-agents).
 
 ## Guardrail Reviewers

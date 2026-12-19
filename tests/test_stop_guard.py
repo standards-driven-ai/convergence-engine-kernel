@@ -16,7 +16,8 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.atomic_files import replace_atomically
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.harness.definitions import EXPERIMENT_SUBJECT_AGENT
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE_HOOKS, KERNEL_IN_LOCKFILE, hook_command, merged_claude_code_settings
 from convergence_engine_kernel.procedures.cli import unreadable_run_repair
 from convergence_engine_kernel.procedures.definitions import Procedure, ProcedureStep
@@ -24,6 +25,7 @@ from convergence_engine_kernel.procedures.operations import OpenRun, UnreadableR
 from convergence_engine_kernel.procedures.runs import OWES_BRANCH, OWES_ITEMS, OWES_REPETITION, PendingStep, ProcedureRun
 from convergence_engine_kernel.stop_guard import conditions, state_store
 from convergence_engine_kernel.stop_guard.adapters import (
+    ClaudeCodeSubagent,
     claude_code_stop_input,
     claude_code_stop_output,
     claude_code_subagent_start_input,
@@ -724,9 +726,36 @@ class TestSubagents:
 
     def test_the_documented_subagent_inputs_are_read(self) -> None:
         stop = (FIXTURES / "claude-code-subagent-stop-input.json").read_text()
-        assert claude_code_subagent_stop_input(stop) == ("abc123/agent/def456", False)
+        assert claude_code_subagent_stop_input(stop) == (ClaudeCodeSubagent("abc123/agent/def456", "Explore"), False)
         start = (FIXTURES / "claude-code-subagent-start-input.json").read_text()
-        assert claude_code_subagent_start_input(start) == "abc123/agent/agent-abc123"
+        assert claude_code_subagent_start_input(start) == ClaudeCodeSubagent("abc123/agent/agent-abc123", "Explore")
+
+    @pytest.mark.parametrize(
+        ("agent_type", "is_subject"),
+        [
+            (EXPERIMENT_SUBJECT_AGENT, True),
+            ("workflow-subagent", False),  # a workflow's agent started without an agent type
+            ("general-purpose", False),
+            ("consideration-runner", False),
+            ("", False),  # Claude Code's own internal agents
+            (None, False),  # an input from before agent_type
+            ("Experiment-Subject", False),
+            ("plugin:experiment-subject", False),
+        ],
+    )
+    def test_only_the_experiment_subject_definition_is_a_subject(self, agent_type: str | None, is_subject: bool) -> None:
+        payload: dict[str, Any] = {"session_id": SESSION, "agent_id": "agent-1"}
+        payload |= {} if agent_type is None else {"agent_type": agent_type}
+        assert claude_code_subagent_start_input(json.dumps(payload)).is_experiment_subject is is_subject
+        assert claude_code_subagent_stop_input(json.dumps(payload))[0].is_experiment_subject is is_subject
+
+    @pytest.mark.parametrize("agent_type", [7, None, ["experiment-subject"]])
+    def test_an_agent_type_that_is_not_a_string_is_refused(self, agent_type: Any) -> None:
+        payload = json.dumps({"session_id": SESSION, "agent_id": "agent-1", "agent_type": agent_type})
+        with pytest.raises(InvalidArgument, match="agent_type is a string"):
+            claude_code_subagent_start_input(payload)
+        with pytest.raises(InvalidArgument, match="agent_type is a string"):
+            claude_code_subagent_stop_input(payload)
 
     @pytest.mark.parametrize(
         "payload",
@@ -761,6 +790,33 @@ class TestSubagents:
         start_release(root, self.IDENTITY)
         assert self.run_hook(root, "claude-code-subagent-stop", payload | {"stop_hook_active": False}, monkeypatch) == 0
         assert json.loads(capsys.readouterr().out)["decision"] == "block"
+
+    @pytest.mark.parametrize("agent_type", ["workflow-subagent", "general-purpose", ""])
+    def test_every_other_subagent_is_still_told_its_identity_and_held(
+        self, agent_type: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        root = repository_with_release(tmp_path)
+        payload = {"session_id": SESSION, "agent_id": "agent-1", "agent_type": agent_type}
+        assert self.run_hook(root, "claude-code-subagent-start", payload, monkeypatch) == 0
+        context = json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
+        assert f"--session-id {self.IDENTITY}`" in context
+        start_release(root, self.IDENTITY)
+        assert self.run_hook(root, "claude-code-subagent-stop", payload | {"stop_hook_active": False}, monkeypatch) == 0
+        assert json.loads(capsys.readouterr().out)["decision"] == "block"
+
+    def test_an_experiment_subject_is_neither_told_of_procedure_runs_nor_held(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        root = repository_with_release(tmp_path)
+        payload = {"session_id": SESSION, "agent_id": "agent-1", "agent_type": EXPERIMENT_SUBJECT_AGENT}
+        assert self.run_hook(root, "claude-code-subagent-start", payload, monkeypatch) == 0
+        assert capsys.readouterr() == ("", "")  # no additional context at all
+        start_release(root, self.IDENTITY)  # even a run under its own identity does not hold it
+        for continuing in (False, True, True):
+            stopping = payload | {"stop_hook_active": continuing}
+            assert self.run_hook(root, "claude-code-subagent-stop", stopping, monkeypatch) == 0
+            assert capsys.readouterr() == ("", "")
+        assert not (root / ".engine-stop-guard").exists()  # the guard was never asked, so it remembers nothing
 
     def test_decide_holds_a_subagent_only_to_its_own_work(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         root = repository_with_release(tmp_path)

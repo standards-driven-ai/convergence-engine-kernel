@@ -21,7 +21,7 @@ A Markdown file: plain data in YAML front matter, the instructions in the body.
 
 | Source | Fields |
 | --- | --- |
-| `.agent-definitions/agents/{name}.md` | `name` (the file's name; lowercase words joined by hyphens), `description`, and optionally `model` (the kernel's model ID) or `model_grade` (with `discipline` and `lead_chooses_model`), `harness_models` (`guideline:model-pinning` § Agent Definitions), `tools` (some of `read`, `glob`, `grep`, `shell`, `edit`, `web-fetch`, `web-search`; left out, the harness's default set) and `shell_commands` (the only shell commands it may run, `*` ending a prefix; needs `shell` in `tools`) |
+| `.agent-definitions/agents/{name}.md` | `name` (the file's name; lowercase words joined by hyphens), `description`, and optionally `model` (the kernel's model ID) or `model_grade` (with `discipline` and `lead_chooses_model`), `harness_models` (`guideline:model-pinning` § Agent Definitions), `tools` (some of `read`, `glob`, `grep`, `shell`, `edit`, `web-fetch`, `web-search`; left out, the harness's default set), `shell_commands` (the only shell commands it may run, `*` ending a prefix; needs `shell` in `tools`) and `omits_project_instructions` (`true` to start the agent without the repository's and the person's instruction files, where the harness allows; left out, `false`) |
 | `.agent-definitions/skills/{name}.md` | `name`, `description` |
 
 Any other field is refused, so nothing is lost by a typing slip.

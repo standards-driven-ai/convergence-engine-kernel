@@ -98,3 +98,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict` | Each message-queue file is named by a UUID minted for it and written once, so merges never conflict |
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |
 | `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace` | In a workspace, a record owns the files it lists in owned_files |
+| `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them` | An experiment's subjects receive only what the experiment gives them |
