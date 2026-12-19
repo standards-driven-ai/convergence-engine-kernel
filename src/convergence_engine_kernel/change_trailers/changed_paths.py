@@ -19,6 +19,7 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
     change_records,
     merged_change_uuids,
 )
+from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import split_front_matter, yaml_quoted
 from convergence_engine_kernel.lint.config import MergePolicy
@@ -76,7 +77,7 @@ def write_changed_paths(root: Path, base: str, policy: MergePolicy) -> list[str]
         path = root / record.path
         text = path.read_text(encoding="utf-8")
         work = by_change[record.change_uuid]
-        updated = with_changed_paths(text, work.paths | {record.path}, work.commits)
+        updated = header_without_empty_fields(with_changed_paths(text, work.paths | {record.path}, work.commits))
         if updated != text:
             path.write_text(updated, encoding="utf-8")
             written.append(record.path)

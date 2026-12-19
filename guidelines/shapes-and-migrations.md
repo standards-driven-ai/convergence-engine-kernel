@@ -6,6 +6,7 @@ record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
+  - {record_kind: decision, record_uuid: 21ae2058-2913-4cf6-af43-bb775503f00b, record_title: "A record leaves out fields that hold nothing", backs_section: "Changing a Shape"}
 ---
 
 # Shapes and Migrations
@@ -18,7 +19,8 @@ How the shape of a machine-read file or a record field changes, how the kernel's
 2. **No format number in a machine-read file other than a record.** No such file carries an integer that counts its shape; a standard module manifest may name the kernel version it was written for. A local cache, which is never committed, carries its own format mark and is thrown away and rebuilt on a mismatch.
 3. **Each record kind has a schema version.** A kind's definition in `record-kinds.yaml` carries `record_schema_version`, a whole number from 1. Raise it, in the same change as the kind's template (which states the same number) and the kind's migration step, whenever the kind's schema changes.
 4. **Each record states the version it was written to**, as `record_schema_version` in its header, after its title; `engine-record` writes the kind's current version. A record that states none, or a version its kind never had, is a finding (`RECORD_SCHEMA_VERSION`); a record behind its kind's current version warns and names the migrate command (`RECORD_SCHEMA_BEHIND`).
-5. **A record's version changes only when that record is migrated**, by its kind's migration step through `engine-migrate`. Never raise records' versions in a sweep because a kernel, an engine or a standard released; a record nobody migrates keeps the version it was written to and stays readable.
+5. **Leaving out a field that holds nothing changes no meaning**, since leaving a field out states "none" (`decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing`). Such a step is not a schema change: it raises no `record_schema_version`.
+6. **A record's version changes only when that record is migrated**, by its kind's migration step through `engine-migrate`. Never raise records' versions in a sweep because a kernel, an engine or a standard released; a record nobody migrates keeps the version it was written to and stays readable.
 
 ## Reading a File
 

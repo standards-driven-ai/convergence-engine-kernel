@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from convergence_engine_kernel.empty_fields import empty_fields, header_without_empty_fields
 from convergence_engine_kernel.relationship_fields import english_plural
 from convergence_engine_kernel.tool_commands import runnable
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
@@ -29,12 +30,14 @@ class MigrationStep:
     in_old_shape: Callable[[str], bool]
     migrate: Callable[[str], str]
     file_suffixes: tuple[str, ...] = ()  # or every file with one of these endings, for a shape any record or configuration holds
+    applies_to: Callable[[str], bool] = lambda path: True  # and, of those, only the paths this admits
 
 
 def reads(step: MigrationStep, path: str) -> bool:
     """Whether a step reads the file at a repository path: by the file's name or ending, at the root or in any directory."""
     name = PurePosixPath(path).name
-    return name in step.file_names or (bool(step.file_suffixes) and name.endswith(step.file_suffixes))
+    by_name = name in step.file_names or (bool(step.file_suffixes) and name.endswith(step.file_suffixes))
+    return by_name and step.applies_to(path)
 
 
 def _top_level_key_line(key: str) -> re.Pattern[str]:
@@ -667,6 +670,28 @@ LIVING_RECORDS_STORE_NO_DRAFT_STANDING = MigrationStep(
     file_suffixes=(".md",),
 )
 
+
+# A record leaves out every top-level header field that holds nothing, which states "none"; a template keeps its optional
+# fields. Leaving one out changes no meaning, so no record_schema_version rises
+# (decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing).
+def _is_not_a_template(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    return "templates" not in parts and not path.endswith(".template.md")
+
+
+def _record_holds_empty_fields(text: str) -> bool:
+    return _RECORD_HEADER.match(text) is not None and bool(empty_fields(text))
+
+
+LEAVE_OUT_EMPTY_FIELDS = MigrationStep(
+    step_slug="leave-out-empty-fields",
+    file_names=(),
+    in_old_shape=_record_holds_empty_fields,
+    migrate=lambda text: header_without_empty_fields(text) if _RECORD_HEADER.match(text) else text,
+    file_suffixes=(".md",),
+    applies_to=_is_not_a_template,
+)
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -696,6 +721,7 @@ STEPS = (
     RECORDS_WITH_TYPED_RELATIONSHIPS,
     MANIFESTS_STORE_NO_DRAFT_STANDING,
     LIVING_RECORDS_STORE_NO_DRAFT_STANDING,
+    LEAVE_OUT_EMPTY_FIELDS,
 )
 
 

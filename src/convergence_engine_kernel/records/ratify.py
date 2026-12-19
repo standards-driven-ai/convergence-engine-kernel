@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.discovery.manifest import STANDARD_MODULES_DIRECTORY
+from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import split_front_matter, yaml_quoted
 from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems, grant_problems, grant_records
@@ -255,7 +256,7 @@ def ratify_record(
     problems = mark_problems(written, kind.signed_by)
     if problems:
         raise InvalidArgument("the mark would be malformed: " + "; ".join(problems))
-    path.write_text(with_mark(text, line), encoding="utf-8")
+    path.write_text(header_without_empty_fields(with_mark(text, line), kind.required_fields), encoding="utf-8")
     return RatifyResult(path=path, warnings=tuple(warnings))
 
 

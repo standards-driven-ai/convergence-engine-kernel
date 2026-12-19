@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from string import Template
 
 from convergence_engine_kernel.declarations import home_field_names
+from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument, RecordExists
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
 from convergence_engine_kernel.grants.model import QUALIFIED_CAPABILITY_SEPARATOR, is_qualified_capability
@@ -70,7 +71,7 @@ def _write_record(
     if index_path is not None and index_path.is_file():
         updated_index = append_index_row(index_path.read_text(encoding="utf-8"), index_row(kind.cited_as, slug, title))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(header_without_empty_fields(text, kind.required_fields), encoding="utf-8")
     if index_path is not None and updated_index is not None:
         index_path.write_text(updated_index, encoding="utf-8")
     return path

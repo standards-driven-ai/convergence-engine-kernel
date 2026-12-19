@@ -6,6 +6,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
@@ -426,7 +427,7 @@ def _create(root: Path, modules: LoadedModules, arguments: argparse.Namespace, t
     )
     path = _create_record(root, modules, arguments, today)
     if cited:
-        path.write_text(with_cites_lines(path.read_text(encoding="utf-8"), cited), encoding="utf-8")
+        path.write_text(header_without_empty_fields(with_cites_lines(path.read_text(encoding="utf-8"), cited)), encoding="utf-8")
     return path
 
 

@@ -1,0 +1,32 @@
+---
+change_uuid: 01a28d92-7088-7473-a8c5-06df41136a42
+change_slug: records-leave-out-fields-that-hold-nothing
+title: "Records leave out fields that hold nothing"
+record_schema_version: 2
+scope: repository
+concerns: [vocabulary, guardrails]
+covers_records: [{record_uuid: 21ae2058-2913-4cf6-af43-bb775503f00b, effect: added}, {record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, effect: altered}]
+requested_in: member-request
+request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "The Record Header", version: v1+0291ef}
+---
+
+# Records leave out fields that hold nothing
+
+## Change
+
+A record leaves out every top-level header field that holds nothing, and a required field always holds a value. One function, `empty_fields.header_without_empty_fields`, is applied by every `engine-record` writer, the Change writer included; lint refuses an empty optional field (`EMPTY_OPTIONAL_FIELD`) and treats a required field holding nothing as missing (`FIELDS_ALLOWED`); and the migration step `leave-out-empty-fields` removes such fields from record headers, never templates, without raising `record_schema_version`. `guideline:shapes-and-migrations` states that such a step changes no meaning.
+
+## Rationale
+
+The steward's request carried the ruling that empty fields are removed unless there is a meaningful argument against it; an investigation found none, so the rule is enforced and migrated in the kernel.
+
+## Governing Standards
+
+- `artifact-types/registry.md` § The Record Header, rule 9, at the version this request's Change B makes (`v1+0291ef`), states the rule; `decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing` records why.
+
+## Consequences
+
+Every record has one form for "none". An engine whose own lint requires empty keys changes it before pinning this kernel. The migration found nothing to change in the kernel itself.

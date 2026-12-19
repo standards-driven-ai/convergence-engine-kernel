@@ -131,7 +131,7 @@ class TestCheckRecord:
             (HEADER.replace("decided_on: 2026-11-25", "decided_on: soon"), ["SLUG_DATE", "FIELD_VALUE"]),
             (HEADER.replace("scope: repository", "scope: bookkeeping"), ["FIELD_VALUE"]),
             (HEADER.replace("[vocabulary]", "[naming]"), ["FIELD_VALUE"]),
-            (HEADER.replace("[vocabulary]", "[]"), ["FIELD_VALUE"]),
+            (HEADER.replace("[vocabulary]", "[]"), ["FIELDS_ALLOWED", "FIELD_VALUE"]),  # a required field holding nothing
             (HEADER.replace("[vocabulary]", "[vocabulary, vocabulary]"), ["FIELD_VALUE"]),
             (HEADER + "related_paths: [docs/a.md]\n", ["FIELDS_ALLOWED"]),
         ],
@@ -239,7 +239,7 @@ class TestCheckRecord:
             ("[privacy, vocabulary]", []),
             ("[privacy, privacy]", ["FIELD_VALUE"]),
             ("[Not A Slug]", ["FIELD_VALUE"]),
-            ("[]", ["FIELD_VALUE"]),
+            ("[]", ["FIELD_VALUE", "EMPTY_OPTIONAL_FIELD"]),
         ],
     )
     def test_a_slugs_field_lists_distinct_slugs(self, value: str, expected: list[str]) -> None:
@@ -435,7 +435,6 @@ class TestReferences:
     @pytest.mark.parametrize(
         "cites_decisions",
         [
-            "cites_decisions: []",
             f"cites_decisions: {REFERENCE}",
             "cites_decisions: [decision:2026-11-25-a]",
             "cites_decisions: [{record_kind: decision, record_title: T}]",
@@ -453,6 +452,9 @@ class TestReferences:
     )
     def test_each_malformed_reference_is_found(self, cites_decisions: str) -> None:
         assert check_decision(decision_text(HEADER + cites_decisions + "\n")) == ["REFERENCE_OBJECT"]
+
+    def test_an_empty_reference_list_is_malformed_and_left_out(self) -> None:
+        assert check_decision(decision_text(HEADER + "cites_decisions: []\n")) == ["REFERENCE_OBJECT", "EMPTY_OPTIONAL_FIELD"]
 
     def test_a_revision_names_the_part_it_changes(self) -> None:
         assert check_decision(decision_text(HEADER + f"revises: [{self.REFERENCE}]\n")) == ["REFERENCE_OBJECT"]

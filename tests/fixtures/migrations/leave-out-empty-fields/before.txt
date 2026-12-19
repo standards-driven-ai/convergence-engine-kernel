@@ -1,0 +1,23 @@
+---
+backlog_uuid: 00000000-0000-4000-8000-000000000001
+backlog_slug: an-item
+title: "An item"
+record_schema_version: 3
+priority: on-request
+categories: [gap]
+concerns: [vocabulary]
+discovered_by: "a test"
+cites_decisions: []
+blocked_by:
+notes: ""
+labels: {}
+paused: false
+attempts: 0
+reviewed_by: null  # none yet
+---
+
+# An item
+
+## Context
+
+related: []

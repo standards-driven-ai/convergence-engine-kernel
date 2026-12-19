@@ -418,3 +418,21 @@ class TestLivingRecordsStoreNoDraftStanding:
             STEP_BY_SLUG["manifests-store-no-draft-standing"].migrate("module_slug: m\nstanding: 'draft'\n")
             == "module_slug: m\nstanding: active\n"
         )
+
+
+class TestLeaveOutEmptyFields:
+    STEP = STEP_BY_SLUG["leave-out-empty-fields"]
+
+    def test_a_template_is_never_read(self) -> None:
+        assert reads(self.STEP, "backlog/an-item.md")
+        assert not reads(self.STEP, "templates/records/backlog.template.md")
+        assert not reads(self.STEP, "standard-modules/x/templates/thing.md")
+        assert not reads(self.STEP, "elsewhere/thing.template.md")
+
+    def test_a_file_that_is_not_a_record_is_left_alone(self) -> None:
+        text = "---\ndescription:\nname: a-skill\n---\n\nBody.\n"
+        assert not self.STEP.in_old_shape(text)
+        assert migrated("skills/SKILL.md", text) == text
+
+    def test_no_record_schema_version_rises(self) -> None:
+        assert "record_schema_version: 3" in self.STEP.migrate(fixture(self.STEP.step_slug, "before"))

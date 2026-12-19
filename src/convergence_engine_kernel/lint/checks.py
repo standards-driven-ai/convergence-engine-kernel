@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_schema_version
+from convergence_engine_kernel.empty_fields import empty_fields, holds_nothing
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
@@ -432,10 +433,10 @@ def _check_home_fields(context: _RecordContext, fields: dict[str, Any], located:
 
 def _check_allowed(context: _RecordContext, fields: dict[str, Any]) -> None:
     kind = context.kind
-    missing = [name for name in kind.required_fields if name not in fields]
+    missing = [name for name in kind.required_fields if name not in fields or holds_nothing(fields[name])]
     unknown = [name for name in fields if name not in kind.allowed_field_set and name != RECORD_SCHEMA_VERSION_FIELD]
     if missing:
-        context.report("FIELDS_ALLOWED", f"missing fields: {', '.join(missing)}")
+        context.report("FIELDS_ALLOWED", f"missing fields, or required fields that hold nothing: {', '.join(missing)}")
     if unknown:
         context.report(
             "FIELDS_ALLOWED", f"fields not allowed on a {kind.name}: {', '.join(unknown)} (allowed: {', '.join(kind.allowed_fields)})"
@@ -633,6 +634,15 @@ def _mark_sources(mark: Any) -> tuple[str, ...]:
     return (mark["source"],) if isinstance(mark, dict) and is_text(mark.get("source")) else ()
 
 
+def _check_no_empty_optional_fields(context: _RecordContext, text: str) -> None:
+    """A record leaves out an optional field that holds nothing (decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing);
+    a required one is FIELDS_ALLOWED's."""
+    required = set(context.kind.required_fields)
+    for empty in empty_fields(text):
+        if empty.name not in required:
+            context.report("EMPTY_OPTIONAL_FIELD", f"line {empty.line}: `{empty.name}` holds nothing; leave it out, which states none")
+
+
 def check_record(
     path: str,
     located: LocatedRecord,
@@ -669,6 +679,7 @@ def check_record(
     for where in times_not_in_utc(fields):
         context.report("TIME_IN_UTC", not_in_utc_message(where))
     _check_no_template_guidance(context, split.front_matter_text)
+    _check_no_empty_optional_fields(context, text)
     if check_title:
         _check_title(context, fields, split.body)
     _check_sections(context, split.body)
