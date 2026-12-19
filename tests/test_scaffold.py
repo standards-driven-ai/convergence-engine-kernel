@@ -421,3 +421,34 @@ class TestNoWorkspaceLink:
 
         create(tmp_path)
         assert [finding for finding in lint(tmp_path, notices=True) if finding.check_id.startswith("GRANT")] == []
+
+
+class TestRenderedKernelDefinitionsAreIgnored:
+    """Every agent and skill the kernel ships is rendered into each harness's directory by engine-harness install, so both
+    the kernel's .gitignore and the scaffold's keep the rendered files out of commits."""
+
+    @pytest.mark.parametrize("which", ["kernel", "engine"])
+    def test_each_rendered_kernel_definition_is_git_ignored(self, tmp_path: Path, which: str) -> None:
+        if which == "kernel":
+            ignore = (KERNEL_ROOT / ".gitignore").read_text()
+        else:
+            (tmp_path / "engine").mkdir()
+            create(tmp_path / "engine")
+            ignore = (tmp_path / "engine" / ".gitignore").read_text()
+        repository = tmp_path / "probe"
+        repository.mkdir()
+        subprocess.run(["git", "init", "-q", str(repository)], check=True)
+        (repository / ".gitignore").write_text(ignore)
+        definitions = KERNEL_ROOT / ".kernel-agent-definitions"
+        rendered = [
+            f"{harness}/agents/{agent.stem}.md" for harness in (".claude", ".opencode") for agent in (definitions / "agents").glob("*.md")
+        ] + [
+            f"{harness}/skills/{skill.stem}/SKILL.md"
+            for harness in (".claude", ".opencode")
+            for skill in (definitions / "skills").glob("*.md")
+        ]
+        assert rendered
+        result = subprocess.run(
+            ["git", "check-ignore", "--no-index", "--verbose", "--non-matching", *rendered], cwd=repository, capture_output=True, text=True
+        )
+        assert [line.split("\t")[1] for line in result.stdout.splitlines() if line.startswith("::")] == []
