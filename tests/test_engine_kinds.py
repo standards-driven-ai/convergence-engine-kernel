@@ -206,7 +206,8 @@ class TestRelationshipFields:
             ),
             (f"tempers_postures:\n  - {{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Wrong}}\n", ["REFERENCE_TITLE"]),
             (f"refines_posture: [{{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Careful}}]\n", ["REFERENCE_OBJECT"]),
-            ("tempers_postures: []\n", ["REFERENCE_OBJECT"]),
+            # a field that holds nothing is also left out, by the migration step too
+            ("tempers_postures: []\n", ["EMPTY_OPTIONAL_FIELD", "REFERENCE_OBJECT", "SHAPE_CURRENT"]),
         ],
         ids=["a kind it may not point to", "a record that is not there", "a stale title", "a list where one is declared", "an empty list"],
     )

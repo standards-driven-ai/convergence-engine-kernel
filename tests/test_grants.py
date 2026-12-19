@@ -674,7 +674,8 @@ class TestLintInAWorkspace:
             "grants/2026-12-09-nothing.md",
             grant_text(THIRD_GRANT, "2026-12-09-nothing", DELEGATE, "granted", "", None).replace("statements:\n", "statements: []\n"),
         )
-        assert ids(run_lint(workspace)) == ["GRANT_STATEMENTS"]
+        # a required field that holds nothing is missing, and the migration step would leave it out
+        assert ids(run_lint(workspace)) == ["FIELDS_ALLOWED", "GRANT_STATEMENTS", "SHAPE_CURRENT"]
 
     def test_a_second_root_is_found(self, workspace: Path) -> None:
         write(
