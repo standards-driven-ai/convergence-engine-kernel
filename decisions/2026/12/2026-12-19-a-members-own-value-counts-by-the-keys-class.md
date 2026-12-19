@@ -64,7 +64,7 @@ A setting that changes what others read, or what the group measures, belongs to 
 
 ## Consequences
 
-- `backlog:group-and-personal-settings` is done and retired with this change.
+- The backlog item for group and personal settings is done, and is retired with this change.
 - The measurement switches move from each member's own section to the group's file; a member who had turned one on for themselves asks the group to.
 
 ## Authors and Contributors
