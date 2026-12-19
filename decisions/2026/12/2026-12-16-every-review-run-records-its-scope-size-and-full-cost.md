@@ -97,6 +97,7 @@ Version 2 is a new schema rather than new optional keys, because the fields are 
 - `.engine-review.yaml` gains `run_log.pause_threshold_minutes`, 10 unless set.
 - `report-costs` and `new-run-log` look for a session under the repository's main checkout and each folder above it, or, when one is named with `--session`, in any project folder, and count only reviewers whose transcript names the repository's root, so batteries over other repositories in the same session are left out.
 - The `review-battery` skill tags each reviewer `guard:{guardrail}` and passes the session to `new-run-log` in place of a cost file.
+- `engine-review classify-turns` classes each reviewer turn by what it was spent on, so the turns that drive cost can be reduced class by class and tracked over time (`backlog:fewer-review-turns`).
 - `cost-trends` reports, per engine, cost against change size and, where the run recorded it, against what reviewers read.
 - The `run_log_backfill` kind holds the backfills (`artifact-types/registry.md` § Run Log Backfill), written by `engine-review backfill-run-log`, which knows a reviewer launched before the tag by its description naming a guardrail the log says ran. Like every cost measure, it runs only for a member who measures battery costs.
 

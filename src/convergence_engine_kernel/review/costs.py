@@ -31,6 +31,7 @@ from typing import Any
 
 from convergence_engine_kernel.record_kinds import RUN_LOG_TOKEN_COUNTS
 from convergence_engine_kernel.review.reading_scope import ReadingTally, reading_split
+from convergence_engine_kernel.review.turn_classes import Turn, classify_turns
 
 CONFIG_DIRECTORY_VARIABLE = "CLAUDE_CONFIG_DIR"  # the harness's own variable, naming where it keeps its transcripts
 GUARD_PREFIX = "guard-"
@@ -75,6 +76,7 @@ class AgentRun:
     help_calls: int = 0  # shell commands that asked a tool for its `--help`
     activity: tuple[datetime, ...] = ()  # every moment its transcript records, for elapsed and paused time
     reading: dict[str, ReadingTally] | None = None  # the reading-scope split, when the change is known
+    turns: tuple[Turn, ...] | None = None  # each request, classed by what it was spent on, when the change is known
 
     @property
     def cache_write_tokens(self) -> int:
@@ -235,8 +237,12 @@ def parse_transcript(meta: dict[str, Any], lines: list[str]) -> AgentRun | None:
 
 
 def with_reading(run: AgentRun, lines: list[str], reviewed_root: str, changed_paths: frozenset[str]) -> AgentRun:
-    """The run with what it read, split by kind (the reading-scope measurement)."""
-    return replace(run, reading=reading_split(lines, reviewed_root, changed_paths))
+    """The run with what it read, split by kind (the reading-scope measurement), and what each turn was spent on."""
+    return replace(
+        run,
+        reading=reading_split(lines, reviewed_root, changed_paths),
+        turns=tuple(classify_turns(lines, reviewed_root, changed_paths)),
+    )
 
 
 def mentions_root(transcript_text: str, root: str) -> bool:

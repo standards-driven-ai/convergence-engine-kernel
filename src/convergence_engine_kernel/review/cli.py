@@ -16,7 +16,7 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
-from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs
+from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs, turn_classes
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
     explain_back,
@@ -214,6 +214,18 @@ def _changed_paths(root: Path, arguments: argparse.Namespace) -> frozenset[str]:
     """The reviewed change's paths, which the reading-scope measurement counts as the change."""
     scope = scope_change(root, arguments.base, arguments.head, since_reviewed_head=arguments.since_reviewed_head)
     return frozenset(scope.change_set.paths)
+
+
+def _classify_turns(root: Path, arguments: argparse.Namespace) -> int:
+    """What each reviewer turn of the session was spent on, by class, overall and per guardrail."""
+    measurement = _measure(root, arguments)
+    if measurement is None:
+        return 0
+    turns_by_guardrail: dict[str, list[turn_classes.Turn]] = {}
+    for run in measurement.runs:
+        turns_by_guardrail.setdefault(run.guardrail or run.agent, []).extend(run.turns or ())
+    print(turn_classes.render_turns(turns_by_guardrail), end="")
+    return 0
 
 
 def _report_costs(root: Path, arguments: argparse.Namespace) -> int:
@@ -494,6 +506,12 @@ def _parser() -> argparse.ArgumentParser:
     _range_arguments(cost)
     _since_reviewed_head_argument(cost)
     cost.add_argument("--all-agents", action="store_true", help="include agents that are not reviewers")
+    classifying = commands.add_parser(
+        "classify-turns", help="what each reviewer turn of a session was spent on, by class, overall and per guardrail"
+    )
+    _measurement_arguments(classifying)
+    _range_arguments(classifying)
+    _since_reviewed_head_argument(classifying)
     backfilling = commands.add_parser(
         "backfill-run-log", help="write the cost and time of a run logged before run logs recorded them, beside its log"
     )
@@ -576,6 +594,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_fixtures(root, arguments)
         if arguments.command == "new-run-log":
             return _new_run_log(root, arguments)
+        if arguments.command == "classify-turns":
+            return _classify_turns(root, arguments)
         if arguments.command == "backfill-run-log":
             return _backfill_run_log(root, arguments)
         return _write_reviewers(root, arguments.check)
