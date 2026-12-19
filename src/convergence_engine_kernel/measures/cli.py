@@ -1,8 +1,8 @@
 """engine-measure: record the measures a session observes, and report all seven.
 
 `record` appends one event to the main checkout's ignored measures log; `report` computes the measures from those
-events, the run logs, the git history and the context tool's call logs. Each measure is taken only when the member has
-turned its switch on (`advanced.measurement` in the group's configuration, `registry:measures`). Nothing leaves the
+events, the run logs, the git history and the context tool's call logs. Each measure is taken only when the group has
+turned its switch on (`measurement.*`, `registry:measures`). Nothing leaves the
 machine.
 """
 

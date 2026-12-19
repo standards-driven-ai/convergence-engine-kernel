@@ -54,7 +54,7 @@ def _cell(text: str) -> str:
 
 def _forbidden_lines(matches: list[ForbiddenStringMatch], configured: int) -> list[str]:
     lines = [
-        f"{configured} forbidden string(s) configured (`.engine-review.yaml` and the git-ignored `.engine-review.local.yaml`). "
+        f"{configured} forbidden string(s) configured (`review.forbidden_strings`, committed and git-ignored local). "
         "Matches are listed by the string's number; never repeat a string's text in a finding.",
         "",
     ]

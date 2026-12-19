@@ -10,7 +10,7 @@ import pytest
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_engine_identity, check_record
 from convergence_engine_kernel.lint.cli import main as lint_main
-from convergence_engine_kernel.lint.config import config_from_mapping, read_config
+from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, config_from_mapping, read_config
 from convergence_engine_kernel.lint.repository_checks import (
     IndexRegistry,
     check_index_registry,
@@ -21,7 +21,7 @@ from convergence_engine_kernel.lint.repository_checks import (
 )
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, parse_kind, referenceable_uuid_versions
 from convergence_engine_kernel.records.create import create_decision
-from tests.conftest import check_ids, fixed_uuid, lint
+from tests.conftest import add_settings, check_ids, fixed_uuid, lint, settings_path
 
 KINDS = kernel_kinds()
 DECISION, BACKLOG, REGISTRY, GUARDRAIL = KINDS["decision"], KINDS["backlog_item"], KINDS["registry"], KINDS["guardrail"]
@@ -585,7 +585,7 @@ class TestConfig:
         config = config_from_mapping({"checks": {"SECTIONS": "warning"}}, KINDS)
         assert config.severities["SECTIONS"] == "warning"
         assert config.severities["UUID_FORM"] == "blocking"
-        assert config.forbidden_term_exempt_files == (".engine-lint.yaml",)
+        assert config.forbidden_term_exempt_files == (ENGINE_LINT_SETTINGS,)
         assert config.pending_citations == frozenset()
 
     def test_pending_citations_are_read_as_kind_and_slug(self) -> None:
@@ -611,7 +611,14 @@ class TestConfig:
         with pytest.raises(MalformedRecord):
             config_from_mapping(raw, KINDS)
 
-    def test_a_missing_configuration_is_refused(self, tmp_path: Path) -> None:
+    def test_without_lint_settings_the_kernels_defaults_apply(self, tmp_path: Path) -> None:
+        config = read_config(tmp_path, KINDS)
+        assert "decisions" in config.governed_dirs
+        assert config.engine_identity_file is None
+
+    def test_lint_settings_that_do_not_parse_are_refused(self, tmp_path: Path) -> None:
+        settings_path(tmp_path, "lint").parent.mkdir(parents=True)
+        settings_path(tmp_path, "lint").write_text("governed_dirs: [unclosed\n", encoding="utf-8")
         with pytest.raises(MalformedRecord):
             read_config(tmp_path, KINDS)
 
@@ -645,14 +652,12 @@ class TestContentOutsideKinds:
     def test_an_exempt_path(self, engine_repository: Path) -> None:
         self.write(engine_repository, "docs/guide.md")
         self.write(engine_repository, "fixtures/case/description.md")
-        config = engine_repository / ".engine-lint.yaml"
-        config.write_text(config.read_text() + 'content_exempt_paths: ["docs/guide.md", "fixtures"]\n', encoding="utf-8")
+        add_settings(engine_repository, "lint", {"content_exempt_paths": ["docs/guide.md", "fixtures"]})
         assert self.ids(engine_repository) == []
 
     def test_an_exempt_directory_is_not_a_prefix_match(self, engine_repository: Path) -> None:
         self.write(engine_repository, "fixtures-old/case.md")
-        config = engine_repository / ".engine-lint.yaml"
-        config.write_text(config.read_text() + 'content_exempt_paths: ["fixtures"]\n', encoding="utf-8")
+        add_settings(engine_repository, "lint", {"content_exempt_paths": ["fixtures"]})
         assert self.ids(engine_repository) == [("CONTENT_OUTSIDE_KINDS", "fixtures-old/case.md")]
 
 
@@ -715,17 +720,15 @@ class TestRepository:
 
     def test_a_check_set_to_off_reports_nothing(self, engine_repository: Path) -> None:
         (engine_repository / "engine.yaml").unlink()
-        config_path = engine_repository / ".engine-lint.yaml"
-        config_path.write_text(config_path.read_text().replace("checks:\n", 'checks:\n  ENGINE_IDENTITY: "off"\n'))
+        add_settings(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "ENGINE_IDENTITY": "off"}})
         assert lint(engine_repository) == []
 
     def test_cli_exit_codes(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert lint_main([str(engine_repository)]) == 0
-        config_path = engine_repository / ".engine-lint.yaml"
-        config_path.write_text(config_path.read_text().replace("checks:\n", "checks:\n  ENGINE_IDENTITY: warning\n"))
+        add_settings(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "ENGINE_IDENTITY": "warning"}})
         (engine_repository / "engine.yaml").unlink()
         assert lint_main([str(engine_repository)]) == 0
         assert lint_main([str(engine_repository), "--strict"]) == 1
-        config_path.unlink()
+        settings_path(engine_repository, "lint").write_text("governed_dirs: [unclosed\n", encoding="utf-8")
         assert lint_main([str(engine_repository)]) == 2
         assert "WARN ENGINE_IDENTITY" in capsys.readouterr().out

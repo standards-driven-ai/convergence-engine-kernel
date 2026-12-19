@@ -23,6 +23,7 @@ from convergence_engine_kernel.harness.installations import (
     merged_claude_code_settings,
     require_harnesses,
 )
+from tests.conftest import settings_path
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_TEMPLATE = KERNEL_ROOT / "templates" / "engine-repository" / "dot-opencode" / "plugins" / "engine-stop-guard.js.tmpl"
@@ -105,7 +106,9 @@ class TestConfiguration:
         for raw in ({"install_scope": "global"}, {"install_scope": "project"}, {"other": 1}, ["global"]):
             with pytest.raises(MalformedRecord):
                 harness_config_from(raw)
-        (repository / ".engine-harness.yaml").write_text("models: [\n", encoding="utf-8")
+        unparsable = settings_path(repository, "harness")
+        unparsable.parent.mkdir(parents=True, exist_ok=True)
+        unparsable.write_text("models: [\n", encoding="utf-8")
         with pytest.raises(MalformedRecord, match="does not parse"):
             read_harness_config(repository)
 

@@ -19,6 +19,7 @@ from convergence_engine_kernel.machine_settings import MACHINE_SETTINGS_KEYS
 from convergence_engine_kernel.modules import selection
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.review import config as review_config
+from convergence_engine_kernel.settings.keys import kernel_settings_keys
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 from tests.conftest import check_ids, fixed_uuid
 
@@ -202,7 +203,7 @@ registry_slug: configuration-keys
 
 # Configuration Keys
 
-## .engine-review.yaml
+## review
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
@@ -217,70 +218,119 @@ registry_slug: configuration-keys
 class TestConfigurationDescribed:
     described = parse_key_descriptions(REGISTRY)
 
-    def test_the_registry_is_read_per_file(self) -> None:
-        assert set(self.described) == {".engine-review.yaml"}
-        assert self.described[".engine-review.yaml"]["headless.command"] == "The command"
+    def test_the_registry_is_read_per_heading(self) -> None:
+        assert set(self.described) == {"review"}
+        assert self.described["review"]["headless.command"] == "The command"
 
     def test_a_row_without_a_description_is_flagged(self) -> None:
         findings = check_registry_descriptions(self.described, "registries/configuration-keys.md")
-        assert [finding.message for finding in findings] == [".engine-review.yaml: `undescribed` has no description"]
+        assert [finding.message for finding in findings] == ["review: `undescribed` has no description"]
 
     def test_described_keys_pass(self) -> None:
         configuration = {"base": "main", "headless": {"command": ["x"]}, "surfaces": {"records": ["a/**"]}}
-        assert check_configuration_described(".engine-review.yaml", configuration, self.described) == []
+        assert check_configuration_described("review", configuration, self.described) == []
 
     def test_an_unknown_or_undescribed_top_level_key_is_flagged(self) -> None:
-        findings = check_configuration_described(".engine-review.yaml", {"base": "main", "extra": 1, "undescribed": 2}, self.described)
+        findings = check_configuration_described("review", {"base": "main", "extra": 1, "undescribed": 2}, self.described)
         assert sorted(finding.message for finding in findings) == [
             "`extra` is not described in `registry:configuration-keys`",
             "`undescribed` is not described in `registry:configuration-keys`",
         ]
 
     def test_a_child_of_a_parent_with_listed_children_must_be_listed(self) -> None:
-        findings = check_configuration_described(".engine-review.yaml", {"headless": {"command": [], "other": 1}}, self.described)
+        findings = check_configuration_described("review", {"headless": {"command": [], "other": 1}}, self.described)
         assert [finding.message for finding in findings] == ["`headless.other` is not described in `registry:configuration-keys`"]
 
     def test_children_the_repository_names_are_not_checked(self) -> None:
-        assert check_configuration_described(".engine-review.yaml", {"surfaces": {"anything": []}}, self.described) == []
+        assert check_configuration_described("review", {"surfaces": {"anything": []}}, self.described) == []
 
-    def test_a_file_the_registry_does_not_cover_is_flagged(self) -> None:
-        findings = check_configuration_described(".engine-lint.yaml", {"checks": {}}, self.described)
+    def test_a_heading_the_registry_does_not_hold_is_flagged(self) -> None:
+        findings = check_configuration_described("lint", {"checks": {}}, self.described)
         assert [finding.check_id for finding in findings] == ["CONFIGURATION_DESCRIBED"]
+
+    def test_a_file_sitting_elsewhere_is_named_by_its_path(self) -> None:
+        path = ".engine-settings/engine-managed/review.yaml"
+        findings = check_configuration_described("review", {"extra": 1}, self.described, path)
+        assert [(finding.path, finding.message) for finding in findings] == [
+            (path, "`extra` is not described in `registry:configuration-keys` under review")
+        ]
+
+
+def described_under_its_name_now(reader_keys: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
+    """The keys a reader accepts, each `(heading, key)` as the reader names it, that the kernel's registry does not
+    describe under the name the key has now (`settings-keys.yaml` `renamed`, for a key the reader still takes under its
+    old name and the settings carry to it)."""
+    renamed = kernel_settings_keys().renamed
+    missing = []
+    for heading, key in reader_keys:
+        now = renamed.get(f"{heading}.{key}")
+        section, key_now = now.split(".", 1) if now else (heading, key)
+        if not TestTheKernelRegistry.described.get(section, {}).get(key_now):
+            missing.append((heading, key))
+    return missing
+
+
+def named(heading: str, keys: tuple[str, ...] | frozenset[str], parent: str = "") -> tuple[tuple[str, str], ...]:
+    return tuple((heading, f"{parent}.{key}" if parent else key) for key in sorted(keys))
 
 
 class TestTheKernelRegistry:
+    """`tests/test_settings.py` checks every key in `settings-keys.yaml` against the registry both ways. These check what
+    that does not: the keys each reader accepts, the children of a mapping, and the files that are not settings."""
+
     described = parse_key_descriptions((kernel_data_root() / CONFIGURATION_KEYS_REGISTRY).read_text(encoding="utf-8"))
 
     @pytest.mark.parametrize(
-        ("file_name", "keys"),
+        "reader_keys",
         [
-            (".engine-lint.yaml", lint_config._KEYS),
-            (".engine-review.yaml", review_config._KEYS),
-            (".engine-review.yaml", tuple(f"closed_questions.{key}" for key in review_config._CLOSED_QUESTION_KEYS)),
-            (".engine-review.yaml", tuple(f"engine_guardrails.{key}" for key in review_config.ENGINE_CHECKS_KEYS)),
-            (".engine-review.local.yaml", review_config._LOCAL_KEYS),
-            (".engine-stop-guard.yaml", stop_guard_conditions._CONFIG_KEYS),
-            (".engine-harness.yaml", ("models", "model_grades", "standard_grade")),
-            (".engine-harness.local.yaml", ("unavailable_models",)),
-            (".engine-review.yaml in a subdirectory", review_config.CASCADING_KEYS),
-            ("selected-modules.yaml", tuple(selection._SELECTION_KEYS | selection._OPTIONAL_SELECTION_KEYS)),
-            ("machine.yaml", MACHINE_SETTINGS_KEYS),
-            ("workspaces.yaml", ("workspaces",)),
+            named("lint", lint_config._KEYS),
+            named("review", review_config._KEYS),
+            named("review", review_config._CLOSED_QUESTION_KEYS, "closed_questions"),
+            named("review", review_config.ENGINE_CHECKS_KEYS, "engine_guardrails"),
+            named("review", review_config._LOCAL_KEYS),
+            named("stop-guard", stop_guard_conditions._CONFIG_KEYS),
+            named("machine", MACHINE_SETTINGS_KEYS),
+            named("selected-modules.yaml", selection._SELECTION_KEYS | selection._OPTIONAL_SELECTION_KEYS),
+            named("workspaces.yaml", ("workspaces",)),
         ],
+        ids=["lint", "review", "closed questions", "engine guardrails", "local review", "stop-guard", "machine", "selection", "workspaces"],
     )
-    def test_every_key_a_reader_accepts_is_described(self, file_name: str, keys: tuple[str, ...]) -> None:
-        assert [key for key in keys if not self.described[file_name].get(key)] == []
+    def test_every_key_a_reader_accepts_is_described(self, reader_keys: tuple[tuple[str, str], ...]) -> None:
+        assert described_under_its_name_now(reader_keys) == []
 
-    def test_a_subdirectory_file_takes_exactly_the_keys_that_cascade(self) -> None:
-        assert set(self.described[".engine-review.yaml in a subdirectory"]) == set(review_config.CASCADING_KEYS)
+    def test_a_key_the_registry_does_not_describe_is_found(self) -> None:
+        keys = (("review", "base"), ("review", "nothing"), ("nowhere", "base"))
+        assert described_under_its_name_now(keys) == [("review", "nothing"), ("nowhere", "base")]
+
+    def test_a_key_a_reader_takes_under_its_old_name_is_found_under_its_name_now(self) -> None:
+        assert described_under_its_name_now((("review", "signing_trial"), ("lint", "personal_data_permitted"))) == []
+
+    def test_every_child_of_a_mapping_is_described(self) -> None:
+        settings = kernel_settings_keys().keys.values()
+        children = [(setting.section, f"{setting.key}.{child}") for setting in settings for child in setting.children]
+        assert children
+        assert described_under_its_name_now(tuple(children)) == []
+
+    def test_the_registry_says_a_key_cascades_exactly_when_it_does(self) -> None:
+        cascading = {name for name, setting in kernel_settings_keys().keys.items() if setting.cascades}
+        said_to_cascade = {
+            f"{section}.{key}"
+            for section, rows in self.described.items()
+            for key, description in rows.items()
+            if "It cascades" in description
+        }
+        assert cascading
+        assert said_to_cascade == cascading
 
     def test_every_row_is_described(self) -> None:
         assert check_registry_descriptions(self.described, CONFIGURATION_KEYS_REGISTRY) == []
 
-    def test_the_kernels_own_configuration_is_described(self) -> None:
+    def test_the_kernels_own_settings_are_described(self) -> None:
         from convergence_engine_kernel.yaml_loading import load_yaml
 
         root = Path(__file__).resolve().parents[1]
-        for file_name in (".engine-lint.yaml", ".engine-review.yaml"):
-            configuration = load_yaml((root / file_name).read_text(encoding="utf-8"))
-            assert check_configuration_described(file_name, configuration, self.described) == []
+        files = sorted((root / ".engine-settings").rglob("*.yaml"))
+        assert files
+        for path in files:
+            configuration = load_yaml(path.read_text(encoding="utf-8"))
+            assert check_configuration_described(path.stem, configuration, self.described, str(path.relative_to(root))) == []

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.lint.checks import ForbiddenTerm, RecordSummary
+from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS
 from convergence_engine_kernel.lint.runner import STRUCTURE_KEYS
 from convergence_engine_kernel.lint.text_checks import (
     build_citation_index,
@@ -18,7 +19,7 @@ from convergence_engine_kernel.lint.text_checks import (
     check_stale_pending,
 )
 from convergence_engine_kernel.yaml_loading import C_LOADER, PURE_PYTHON_LOADER, SAFE_LOADER, load_yaml
-from tests.conftest import check_ids, fixed_uuid, lint
+from tests.conftest import add_settings, check_ids, fixed_uuid, lint
 
 RECORDS = [
     RecordSummary("d.md", "decision", "decision", "2026-11-25-a", fixed_uuid(1, 4)),
@@ -58,7 +59,7 @@ class TestProseCitations:
 
     def test_a_pending_citation_that_now_resolves_is_found(self) -> None:
         index = build_citation_index(["backlog"], RECORDS, pending=[("backlog", "a-gap"), ("backlog", "later")])
-        assert [finding.message.split("`")[1] for finding in check_stale_pending(index.pending, index, ".engine-lint.yaml")] == [
+        assert [finding.message.split("`")[1] for finding in check_stale_pending(index.pending, index, ENGINE_LINT_SETTINGS)] == [
             "backlog:a-gap"
         ]
 
@@ -185,8 +186,7 @@ class TestInARepository:
         assert sorted(check_ids(lint(engine_repository))) == ["DATE_BESIDE_REFERENCE", "LINK_RESOLVES", "REF_RESOLVES", "SECRET_SHAPE"]
 
     def test_exempt_directories_skip_citations_and_links_only(self, engine_repository: Path) -> None:
-        config = engine_repository / ".engine-lint.yaml"
-        config.write_text(config.read_text() + 'prose_citation_exempt_dirs: ["papers"]\ncontent_exempt_paths: ["papers"]\n')
+        add_settings(engine_repository, "lint", {"prose_citation_exempt_dirs": ["papers"], "content_exempt_paths": ["papers"]})
         (engine_repository / "papers").mkdir()
         (engine_repository / "papers" / "old.md").write_text(
             "`decision:framework-2026-11-20-gone` (2026-11-20) [x](gone.md) sk-" + "c" * 32 + "\n"
@@ -194,12 +194,11 @@ class TestInARepository:
         assert check_ids(lint(engine_repository)) == ["SECRET_SHAPE"]
 
     def test_a_pending_citation_resolves_until_its_record_exists(self, engine_repository: Path) -> None:
-        config = engine_repository / ".engine-lint.yaml"
         (engine_repository / "notes").mkdir()
         (engine_repository / "notes" / "README.md").write_text("`registry:pending-vocabulary`\n")
         assert check_ids(lint(engine_repository)) == ["REF_RESOLVES"]
-        config.write_text(config.read_text() + 'pending_citations: ["registry:pending-vocabulary", "registry:registries"]\n')
-        assert [finding.path for finding in lint(engine_repository)] == [".engine-lint.yaml"]
+        add_settings(engine_repository, "lint", {"pending_citations": ["registry:pending-vocabulary", "registry:registries"]})
+        assert [finding.path for finding in lint(engine_repository)] == [ENGINE_LINT_SETTINGS]
 
     def test_a_bare_slug_is_found_in_prose_but_not_where_it_is_a_configuration_key_or_tool(self, engine_repository: Path) -> None:
         (engine_repository / "notes").mkdir()

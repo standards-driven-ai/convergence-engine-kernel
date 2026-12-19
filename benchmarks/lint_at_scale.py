@@ -32,7 +32,8 @@ def record_uuid(number: int) -> str:
 
 def write_repository(root: Path, count: int) -> None:
     (root / "decisions/2026/11").mkdir(parents=True)
-    (root / ".engine-lint.yaml").write_text(CONFIG)
+    (root / ".engine-settings/engine-managed").mkdir(parents=True)
+    (root / ".engine-settings/engine-managed/lint.yaml").write_text(CONFIG)
     rows = []
     for number in range(count):
         slug, title = f"2026-11-25-synthetic-record-{number}", f"Synthetic record {number}"

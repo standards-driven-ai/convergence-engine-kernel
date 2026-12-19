@@ -1,0 +1,2 @@
+# The kernel's defaults for the models section (registry:configuration-keys § models).
+grade_fallback_order: more-capable-first

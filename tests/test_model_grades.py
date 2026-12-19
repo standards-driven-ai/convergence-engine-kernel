@@ -34,6 +34,7 @@ from convergence_engine_kernel.procedures.definitions import DONE, SKIPPED, reso
 from convergence_engine_kernel.procedures.store import load_procedures
 from convergence_engine_kernel.review.config import AgentModels
 from convergence_engine_kernel.review.reviewers import plan_reviewer_files
+from tests.conftest import settings_path
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 GRADES = ("frontier", "advanced", "proficient", "light")
@@ -60,6 +61,20 @@ model_grade: frontier
 
 Lead.
 """
+
+
+def engine_harness_settings(root: Path) -> Path:
+    """The engine-managed harness settings file in `root`, its directory made."""
+    path = settings_path(root, "harness")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def local_harness_settings(root: Path) -> Path:
+    """The person's git-ignored harness settings file in `root`, its directory made."""
+    path = settings_path(root, "harness", "local")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def front_matter(text: str) -> dict[str, Any]:
@@ -165,7 +180,7 @@ class TestResolve:
         )
         assert resolved.describe() == (
             "claude-code default proficient: claude-opus-5-5 (nothing available at proficient, so advanced; passed over "
-            "claude-sonnet-5-5, listed unavailable in .engine-harness.local.yaml)"
+            "claude-sonnet-5-5, listed under harness.unavailable_models in the local settings)"
         )
 
     def test_less_capable_first_falls_to_the_next_grade_down(self) -> None:
@@ -196,10 +211,12 @@ class TestResolve:
             fallback_grades(GRADES, "advanced", "sideways")
 
     def test_the_fallback_orders_are_the_registry_options_values_and_its_default_is_more_capable_first(self) -> None:
-        from convergence_engine_kernel.group_configuration.reading import kernel_options
+        from convergence_engine_kernel.settings.keys import kernel_settings_keys
+        from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
 
-        option = kernel_options()[GRADE_FALLBACK_ORDER_KEY]
-        assert option.values == GRADE_FALLBACK_ORDERS and option.default == MORE_CAPABLE_FIRST
+        setting = kernel_settings_keys().named(GRADE_FALLBACK_ORDER_KEY)
+        assert set(setting.values) == set(GRADE_FALLBACK_ORDERS)
+        assert kernel_defaults_by_section()(setting.section)[setting.key] == MORE_CAPABLE_FIRST
 
     def test_nothing_available_anywhere_is_refused(self) -> None:
         with pytest.raises(MalformedRecord, match="no model is available at any grade in opencode"):
@@ -315,13 +332,13 @@ class TestInstall:
         assert any(each.requested == "frontier" and each.grade == "advanced" for each in installation.fallbacks)
 
     def test_a_persons_unavailable_model_falls_back_and_is_reported(self, repository: Path, home: Path) -> None:
-        (repository / ".engine-harness.local.yaml").write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
+        local_harness_settings(repository).write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
         installation = install(repository, [CLAUDE_CODE])
         assert rendered_model(repository) == OPUS
         assert any(each.passed_over == (FABLE,) for each in installation.fallbacks)
 
     def test_a_repository_replaces_a_list_and_shifts_standard(self, repository: Path, home: Path) -> None:
-        (repository / ".engine-harness.yaml").write_text(
+        engine_harness_settings(repository).write_text(
             "standard_grade: {default: proficient}\nmodel_grades: {default: {opencode: {frontier: [ollama/qwen2.5:3b]}}}\n"
         )
         install(repository, [CLAUDE_CODE, OPENCODE])
@@ -329,13 +346,13 @@ class TestInstall:
         assert rendered_model(repository, name="consideration-runner") == SONNET
 
     def test_a_malformed_repository_list_is_refused(self, repository: Path, home: Path) -> None:
-        (repository / ".engine-harness.yaml").write_text("model_grades: {default: {claude-code: {frontier: [opus]}}}\n")
+        engine_harness_settings(repository).write_text("model_grades: {default: {claude-code: {frontier: [opus]}}}\n")
         with pytest.raises(MalformedRecord, match="opus is not a full model ID"):
             install(repository, [CLAUDE_CODE])
 
     def test_the_local_file_holds_only_unavailable_models(self, repository: Path, home: Path) -> None:
-        (repository / ".engine-harness.local.yaml").write_text("model_grades: {default: {claude-code: {frontier: [claude-opus-5-5]}}}\n")
-        with pytest.raises(MalformedRecord, match="holds unavailable_models only"):
+        local_harness_settings(repository).write_text("model_grades: {default: {claude-code: {frontier: [claude-opus-5-5]}}}\n")
+        with pytest.raises(MalformedRecord, match="`model_grades` is not set here"):
             install(repository, [CLAUDE_CODE])
 
     def test_the_main_checkouts_local_file_and_a_worktrees_add_up(self, tmp_path: Path) -> None:
@@ -345,8 +362,8 @@ class TestInstall:
             subprocess.run(
                 ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *arguments], cwd=main, check=True, capture_output=True
             )
-        (main / ".engine-harness.local.yaml").write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
-        (tmp_path / "tree" / ".engine-harness.local.yaml").write_text("unavailable_models: {opencode: [moonshotai/kimi-k3.1-pro]}\n")
+        local_harness_settings(main).write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
+        local_harness_settings(tmp_path / "tree").write_text("unavailable_models: {opencode: [moonshotai/kimi-k3.1-pro]}\n")
         models = read_grade_models(tmp_path / "tree")
         assert models.unavailable == {CLAUDE_CODE: frozenset({FABLE}), OPENCODE: frozenset({KIMI})}
         assert models.resolve(CLAUDE_CODE, "frontier").model == OPUS
@@ -354,11 +371,11 @@ class TestInstall:
 
 class TestModelsCommand:
     def test_each_grade_is_printed_with_its_fallback(self, repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        (repository / ".engine-harness.local.yaml").write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
+        local_harness_settings(repository).write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
         assert harness_cli.main(["--root", str(repository), "models", "--harness", "claude-code"]) == 0
         assert capsys.readouterr().out.splitlines() == [
             "claude-code default frontier: claude-opus-5-5 (nothing available at frontier, so advanced; passed over claude-fable-5-2, "
-            "listed unavailable in .engine-harness.local.yaml)",
+            "listed under harness.unavailable_models in the local settings)",
             "claude-code default advanced: claude-opus-5-5",
             "claude-code default proficient: claude-sonnet-5-5",
             "claude-code default light: claude-haiku-5-5",
@@ -366,12 +383,12 @@ class TestModelsCommand:
         ]
 
     def test_a_discipline_is_named(self, repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        (repository / ".engine-harness.yaml").write_text("standard_grade: {writing: light}\n")
+        engine_harness_settings(repository).write_text("standard_grade: {writing: light}\n")
         assert harness_cli.main(["--root", str(repository), "models", "--harness", "claude-code", "--discipline", "writing"]) == 0
         assert capsys.readouterr().out.splitlines()[-1] == "claude-code writing standard (light): claude-haiku-5-5"
 
     def test_nothing_available_exits_2(self, repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        (repository / ".engine-harness.local.yaml").write_text("unavailable_models: {opencode: [moonshotai/kimi-k3.1-pro]}\n")
+        local_harness_settings(repository).write_text("unavailable_models: {opencode: [moonshotai/kimi-k3.1-pro]}\n")
         assert harness_cli.main(["--root", str(repository), "models", "--harness", "opencode"]) == 2
         assert "no model is available at any grade in opencode" in capsys.readouterr().err
 
@@ -379,7 +396,7 @@ class TestModelsCommand:
         self, repository: Path, home: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("HOME", str(home))
-        (repository / ".engine-harness.local.yaml").write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
+        local_harness_settings(repository).write_text("unavailable_models: {claude-code: [claude-fable-5-2]}\n")
         assert harness_cli.main(["--root", str(repository), "install", "--harness", "claude-code"]) == 0
         assert "capability grade claude-code default frontier: claude-opus-5-5 (nothing available at frontier" in capsys.readouterr().err
 

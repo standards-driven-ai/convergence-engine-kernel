@@ -2,8 +2,8 @@
 
 A hybrid guardrail plans in code: it finds every item in the change, settles what code can, and asks one narrow question per
 remaining item. It concludes from the answers: each becomes a finding, an item for the guardrail's agent, or an
-unsettled advisory. The kernel's own are `kernel_hybrid_guardrails()`; an engine's own, named by `engine_guardrails` in
-its `.engine-review.yaml`, run beside them (`engine_guardrails.py`).
+unsettled advisory. The kernel's own are `kernel_hybrid_guardrails()`; an engine's own, named by its
+`review.engine_guardrails` setting, run beside them (`engine_guardrails.py`).
 """
 
 from collections.abc import Sequence

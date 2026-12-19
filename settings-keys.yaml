@@ -1,0 +1,150 @@
+# What the settings resolver needs to know about each key (guideline:configuration § The Settings Directory). A key is
+# named `{section}.{key}`; its section is the file that holds it, in whichever `.engine-settings/` directory a layer reads.
+# What each key means, its values and its default in words: registry:configuration-keys, under its section's heading.
+# Every key's default is in the kernel's own defaults, `settings-defaults/`.
+#
+# Per key:
+#   set_in        the layers that may set it, lowest first (layers: below); a value set in any other layer is refused
+#   values        the values it takes, for a key with a fixed set; `values_from` names a kernel vocabulary instead
+#   combines      `replaces` (the default): a higher layer's value replaces a lower one's; a mapping is merged child by
+#                 child, and a child set to null is removed. `adds`: a list, each layer adding its entries to those below
+#   cascades      a folder's own file may set it for that folder and everything beneath it
+#   governing     it governs the change under review, so the stricter of its value before a change and within it applies;
+#                 `strictest_last` lists its values from loosest to strictest
+#   capability    turning it on needs a member's mark naming a grant that holds this capability; checked each time it is read
+#   member_values `never` (the default), `always` (a personal setting), or `when-group-allows` (the group's own value carries
+#                 `member_settings_take_precedence: true`). A member's value for a key that takes none is refused
+#   tier          how setup presents it (registry:configuration-option-tiers); `advanced` when not given
+#   children      the keys inside a mapping whose children are fixed, each described like a key
+
+layers:
+  kernel: "The kernel's defaults, `settings-defaults/` in the kernel"
+  engine: "`.engine-settings/engine-managed/` at the repository's root, then at a project's root: how the engines' tools work here"
+  module: "`settings/group-managed/` in a selected standard module"
+  group-preset: "`.engine-settings/presets/{preset_slug}/` in the group workspace"
+  group: "`.engine-settings/group-managed/` in the group workspace"
+  member: "`.engine-settings/members/{member_uuid}/` in the group workspace"
+  preset: "`.engine-settings/presets/{preset_slug}/` at the repository's root"
+  repository: "`.engine-settings/group-managed/` at the repository's root; in the group workspace this is the group's own"
+  folder: "`.engine-settings/group-managed/` in a folder of the repository, for the keys that cascade"
+  local: "`.engine-settings/local/`, git-ignored: the main checkout's, then a linked worktree's"
+  machine: "`machine.yaml` in this machine's configuration directory, outside every repository"
+
+# Names a key had before the settings directory; the resolver refuses them and names the new one.
+renamed:
+  set_at_initialization.ratification: initialization.ratification
+  set_at_initialization.posture: initialization.posture
+  other.decision_citation: records.decision_citation
+  advanced.grade_fallback_order: models.grade_fallback_order
+  advanced.measurement.battery_costs: measurement.battery_costs
+  advanced.measurement.intake_attestations: measurement.intake_attestations
+  advanced.measurement.requests_and_outcomes: measurement.requests_and_outcomes
+  advanced.measurement.questions_standards_answered: measurement.questions_standards_answered
+  advanced.measurement.decisions_sent_for_ratification: measurement.decisions_sent_for_ratification
+  advanced.measurement.review_send_backs: measurement.review_send_backs
+  advanced.measurement.blind_reader_agreement: measurement.blind_reader_agreement
+  advanced.measurement.unused_standards: measurement.unused_standards
+  review.signing_trial: repository.signing_trial
+  review.closed_questions.workspace_content_permitted_by: repository.workspace_content_permitted
+  lint.personal_data_permitted: repository.personal_data_permitted
+  lint.grants_required_from_on: repository.grants_required_from_on
+  lint.grant_expiry_required: repository.grant_expiry_required
+
+sections:
+  review:
+    base: {set_in: [engine], governing: true}
+    generated_files: {set_in: [engine], governing: true}
+    surfaces: {set_in: [engine], governing: true}
+    guardrails: {set_in: [engine], governing: true}
+    agent_models:
+      set_in: [engine]
+      governing: true
+      children: [default, by_agent, by_harness, by_agent_in_harness]
+    forbidden_strings: {set_in: [engine, local], combines: adds, governing: true}
+    engine_guardrails:
+      set_in: [engine]
+      governing: true
+      children: [python_path, entry_point]
+    closed_questions:
+      set_in: [engine]
+      children: [model, input_price_per_million_tokens, confidence, maximum_questions_per_request, maximum_parallel_requests,
+                 reask_with_options_reversed]
+    default_mode: {set_in: [group, preset, repository], values_from: battery-modes}
+    change_signer: {set_in: [preset, repository, folder], values: [none, person], cascades: true, governing: true, strictest_last: [none, person]}
+
+  lint:
+    governed_dirs: {set_in: [engine]}
+    index_registries: {set_in: [engine]}
+    engine_identity_file: {set_in: [engine]}
+    workspace_identity_file: {set_in: [engine]}
+    members_and_grants_workspace_uuid: {set_in: [engine]}
+    forbidden_terms: {set_in: [engine], combines: adds}
+    scanned_suffixes: {set_in: [engine]}
+    excluded_dirs: {set_in: [engine]}
+    forbidden_term_exempt_files: {set_in: [engine]}
+    prose_citation_exempt_dirs: {set_in: [engine]}
+    content_exempt_paths: {set_in: [engine]}
+    pending_citations: {set_in: [engine]}
+    extensions: {set_in: [engine]}
+    decisions_require_principles: {set_in: [engine], values: [false, true]}
+    module_placement_root: {set_in: [engine]}
+    checks: {set_in: [engine]}
+
+  stop-guard:
+    conditions: {set_in: [engine]}
+
+  harness:
+    model_grades: {set_in: [engine]}
+    standard_grade: {set_in: [engine]}
+    models: {set_in: [engine]}
+    unavailable_models: {set_in: [local]}
+
+  repository:
+    personal_data_permitted: {set_in: [repository], values: [false, true], governing: true, strictest_last: [true, false]}
+    grants_required_from_on: {set_in: [repository]}
+    grant_expiry_required: {set_in: [repository], values: [false, true]}
+    signing_trial:
+      set_in: [repository]
+      children: [started_on, ends_on]
+    workspace_content_permitted:
+      set_in: [repository]
+      values: [false, true]
+      governing: true
+      strictest_last: [true, false]
+      capability: permit-workspace-content
+
+  records:
+    decision_citation:
+      set_in: [module, group-preset, group, member, preset, repository, folder]
+      values: [member-uuid-only, name-and-member-uuid]
+      cascades: true
+      member_values: when-group-allows
+      tier: other
+
+  models:
+    grade_fallback_order: {set_in: [module, group-preset, group], values: [more-capable-first, less-capable-first]}
+
+  measurement:
+    battery_costs: {set_in: [group], values: [false, true]}
+    intake_attestations: {set_in: [group], values: [false, true]}
+    requests_and_outcomes: {set_in: [group], values: [false, true]}
+    questions_standards_answered: {set_in: [group], values: [false, true]}
+    decisions_sent_for_ratification: {set_in: [group], values: [false, true]}
+    review_send_backs: {set_in: [group], values: [false, true]}
+    blind_reader_agreement: {set_in: [group], values: [false, true]}
+    unused_standards: {set_in: [group], values: [false, true]}
+
+  initialization:
+    ratification:
+      set_in: [group, member]
+      values: [read-the-record, state-to-an-agent]
+      member_values: always
+      tier: set-at-initialization
+    posture: {set_in: [group], values: [permissive, restrictive], tier: set-at-initialization}
+
+  local:
+    workspace_directory: {set_in: [local]}
+
+  machine:
+    group_workspace_uuid: {set_in: [machine]}
+    host_uuid: {set_in: [machine]}

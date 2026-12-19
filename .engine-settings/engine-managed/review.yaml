@@ -1,0 +1,24 @@
+# How the review battery works in the kernel's own repository: only what differs from the kernel's defaults
+# (settings-defaults/review.yaml). A mapping is changed child by child; a child set to null is removed. Every key:
+# registry:configuration-keys § review. After changing it, run `task review -- write-reviewers`.
+
+base: origin/main
+
+surfaces:
+  records: [artifact-types/**, backlog/**, decisions/**, guardrails/**, registries/**]
+  tooling:
+    - src/**
+    - tests/**
+    - .githooks/**
+    - .github/**
+    - pyproject.toml
+    - Taskfile.yml
+    - .engine-settings/**
+    - settings-defaults/**
+    - settings-keys.yaml
+    - .gitignore
+    - .python-version
+  guidance: [README.md, CLAUDE.md, guidelines/**, patterns/**, .claude/**, .agent-definitions/**]
+
+guardrails:
+  standard-form: [guidance]

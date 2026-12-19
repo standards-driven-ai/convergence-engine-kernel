@@ -21,8 +21,8 @@ This engine is built on the convergence engine kernel, pinned at one commit in `
 - **The record header:** the kernel's `artifact-types/registry.md` § The Record Header; each kind's fields are in the kernel's `record-kinds.yaml`. Claude Code's own files (`CLAUDE.md`, `.claude/`) keep their own formats.
 - **Reference, don't restate.** Every fact has one home; cite it as `kind:slug` rather than copying it.
 - **Commit as you go**, on the branch. The pre-commit hook runs lint, the reviewer-file check, ruff and ty (`task pre-commit`), and CI runs it on every pull request. A pull request is the review gate.
-- **Review battery.** Run the `review-battery` skill once, when the work is ready to merge: committed, and ratified or signed off where that is required (the kernel's `guideline:review-battery` § When the Battery Runs). `.engine-review.yaml` selects the guardrails; after changing it or this engine's own `guardrails/`, run `task review -- write-reviewers`.
-- **This engine's own guardrails** live in `guardrails/${engine_package}/`: hybrid guardrails in `hybrid.py`, which `engine-review run-hybrid` runs beside the kernel's (`engine_guardrails` in `.engine-review.yaml`). How to write one: the kernel's `guideline:engine-guardrails`.
+- **Review battery.** Run the `review-battery` skill once, when the work is ready to merge: committed, and ratified or signed off where that is required (the kernel's `guideline:review-battery` § When the Battery Runs). `review.guardrails` (`.engine-settings/engine-managed/review.yaml`) selects the guardrails; after changing a `review.*` setting or this engine's own `guardrails/`, run `task review -- write-reviewers`.
+- **This engine's own guardrails** live in `guardrails/${engine_package}/`: hybrid guardrails in `hybrid.py`, which `engine-review run-hybrid` runs beside the kernel's (`review.engine_guardrails`). How to write one: the kernel's `guideline:engine-guardrails`.
 - **Considering anything.** When anyone asks for something to be considered or evaluated, run the kernel procedure `procedure:consideration` (the kernel's `guideline:consideration`); its agents are installed by `task install`, on the models the kernel's `guideline:model-pinning` sets.
 - **Run uv through `task`, or from the repository root.** uv's cache lives in `.uv-cache/` (git-ignored) so git applies this tree's configuration when uv fetches the pinned kernel. Python is 3.14 (`.python-version`), whatever the machine's global pin.
 - **Sign-off.** A member signs a Decision with the capability its kind's declaration names (`ratify-decision`), under a grant that holds it. A signed Decision carries the member's `ratified` mark, written and checked by `task record -- ratify` (the kernel's `guideline:members-and-grants`).
@@ -54,7 +54,7 @@ The kernel's routing guidance, at the pinned commit: ${kernel_web_url}/blob/${ke
 | Vocabularies (the kernel's are read at its pinned commit) | `registries/registry.md` |
 | Open items | `backlog/` |
 | Record templates (copied from the kernel) | `templates/records/` |
-| Lint configuration | `.engine-lint.yaml` |
-| Review battery: guardrails selected, reviewer models | `.engine-review.yaml`; the generated `.agent-definitions/agents/guard-*.md` |
+| Lint configuration | `.engine-settings/engine-managed/lint.yaml`; read any setting with `engine-config get KEY` |
+| Review battery: guardrails selected, reviewer models | `.engine-settings/engine-managed/review.yaml`; the generated `.agent-definitions/agents/guard-*.md` |
 | Tasks | `Taskfile.yml` (`task --list`) |
 | Record kinds, the header and the shared terms | The kernel at the pinned commit: ${kernel_web_url}/tree/${kernel_rev} |

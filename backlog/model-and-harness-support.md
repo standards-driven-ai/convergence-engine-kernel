@@ -21,7 +21,7 @@ related_records:
 Built, and no longer part of this item:
 
 - Agents and skills defined once and rendered per harness, Claude Code and OpenCode (`decision:2026-12-05-agents-and-skills-are-defined-once-and-rendered-per-harness`, `guideline:harness-support` § Agent and Skill Definitions); an agent's `harness_models` names its model on one harness.
-- Model pins per discipline, harness and capability grade (`guideline:model-pinning`, `model-grades.yaml`): OpenCode's advanced grade is `moonshotai/kimi-k3.1-pro`; blind reader B runs on `zhipuai/glm-5.4` there.
+- Model pins per discipline, harness and capability grade (`guideline:model-pinning`, `settings-defaults/harness.yaml`): OpenCode's advanced grade is `moonshotai/kimi-k3.1-pro`; blind reader B runs on `zhipuai/glm-5.4` there.
 - The stop guard's OpenCode plugin, and the per-harness feature matrix (`guideline:harness-support`); blind readers headless on OpenCode (note 13).
 
 Remaining:

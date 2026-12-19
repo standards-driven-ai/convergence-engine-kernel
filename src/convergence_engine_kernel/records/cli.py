@@ -9,7 +9,7 @@ from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing,
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
-from convergence_engine_kernel.lint.config import CONFIG_FILE, config_from_mapping, read_config
+from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
 from convergence_engine_kernel.lint.runner import known_capabilities, vocabularies_for
 from convergence_engine_kernel.markdown import table_values
@@ -224,7 +224,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     ratify.add_argument(
         "--grant-workspace-uuid",
         default=None,
-        help="the workspace holding the grant (default: members_and_grants_workspace_uuid in .engine-lint.yaml, else this repository)",
+        help="the workspace holding the grant (default: the setting lint.members_and_grants_workspace_uuid, else this repository)",
     )
     ratify.add_argument(
         "--stated-at", default=None, help="for a stated approval: when it was stated, with an offset (ISO 8601); written in UTC"
@@ -445,20 +445,14 @@ def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> 
         return 2
     try:
         # The kinds in force where the record sits, read as lint reads them: a project's own inside a project, configured by
-        # its own .engine-lint.yaml when it has one. Standard modules that cannot be loaded stop it, as they stop lint.
+        # its own engine-managed/lint.yaml over the repository's. Standard modules that cannot be loaded stop it, as they stop lint.
         project = project_of(arguments.record, project_directories(root))
         modules = load_selected_modules(root, project)
         kinds = modules.kinds
         project_root = root / project if project is not None else root
         own_roots = [project_root, root] if project is not None else [root]
-        configured_at = project_root if (project_root / CONFIG_FILE).is_file() else root
         provider_check_ids = modules.check_ids | held_check_ids(project_root, module_standings())
-        # A workspace not yet linted by the kernel has no .engine-lint.yaml; its defaults apply.
-        config = (
-            read_config(configured_at, kinds, provider_check_ids)
-            if (configured_at / CONFIG_FILE).is_file()
-            else config_from_mapping({}, kinds, provider_check_ids)
-        )
+        config = read_config(root, kinds, provider_check_ids, project=project)
         workspace_uuid = arguments.grant_workspace_uuid
         if workspace_uuid is None and arguments.grant_uuid is not None:
             workspace_uuid = config.members_and_grants_workspace_uuid
@@ -477,7 +471,7 @@ def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> 
             config,
             kinds,
             vocabularies_for(modules, own_roots),
-            machine_workspace_reader(),
+            machine_workspace_reader(root),
             modules.module_slug_by_signed_kind,
             project,
         )

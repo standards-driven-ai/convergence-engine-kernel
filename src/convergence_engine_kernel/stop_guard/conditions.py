@@ -1,4 +1,4 @@
-"""The conditions the guard asks: the kernel's own, and those a repository declares in `.engine-stop-guard.yaml`.
+"""The conditions the guard asks: the kernel's own, and those a repository declares in its stop-guard settings.
 
 A condition is a function `(root, session_id) -> obligations`. It reads local files only, with no network and no
 model call, so the guard stays quick and gives the same answer twice. The kernel's one condition, `procedure-runs`,
@@ -20,11 +20,11 @@ from convergence_engine_kernel.procedures.operations import OpenRun, UnreadableR
 from convergence_engine_kernel.procedures.runs import OWES_BRANCH, OWES_ITEMS, OWES_REPETITION, PATH_SEPARATOR
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.git import git
+from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.stop_guard.obligations import ConditionOutcome, Obligation
 from convergence_engine_kernel.tool_commands import runnable
-from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-CONFIG_FILE = ".engine-stop-guard.yaml"
+CONFIG_FILE = "stop-guard"  # how messages name the settings section
 CONFIGURATION_SLUG = "configuration"  # where a malformed CONFIG_FILE is reported
 PROCEDURE_RUNS_SLUG = "procedure-runs"
 _CONFIG_KEYS = ("conditions",)
@@ -160,14 +160,8 @@ def declarations_from(raw: Any) -> list[ConditionDeclaration]:
 
 
 def read_declarations(root: Path) -> list[ConditionDeclaration]:
-    path = root / CONFIG_FILE
-    if not path.is_file():
-        return []
-    try:
-        raw = load_yaml(path.read_text(encoding="utf-8"))
-    except YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
-    return declarations_from(raw)
+    """The conditions the stop-guard section declares, through the settings' layers."""
+    return declarations_from(read_settings(root).section("stop-guard"))
 
 
 def import_condition(declaration: ConditionDeclaration) -> Condition:

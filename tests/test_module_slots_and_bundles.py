@@ -19,6 +19,7 @@ from convergence_engine_kernel.modules.loading import load_selected_modules, mod
 from convergence_engine_kernel.modules.operations import add_module, apply_engine_defaults, lock_modules
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE
 from tests.conftest import fixed_uuid
+from tests.test_grants import write_lint
 from tests.test_modules import GIT, WORKSPACE_LINT, SourceRepository, manifest
 
 VOCABULARY_UUID = fixed_uuid(801, 4)
@@ -155,7 +156,7 @@ def source(pristine_source: Path) -> SourceRepository:
 def workspace(tmp_path: Path) -> Path:
     path = tmp_path / "workspace"
     (path / "platform-a").mkdir(parents=True)
-    (path / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+    write_lint(path, WORKSPACE_LINT)
     return path
 
 

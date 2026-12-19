@@ -30,6 +30,7 @@ from convergence_engine_kernel.modules.projects import in_force, project_directo
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE
 from convergence_engine_kernel.modules.slots import EMPTY_VOCABULARY, SlotDefinition, SlotVocabulary, slot_problems
 from tests.conftest import fixed_uuid
+from tests.test_grants import write_lint
 from tests.test_modules import FIXTURE, WORKSPACE_LINT, SourceRepository, example, manifest
 
 PYTHON_UUID = fixed_uuid(701, 4)
@@ -101,7 +102,7 @@ def workspace(tmp_path: Path) -> Path:
     path = tmp_path / "workspace"
     for project in ("platform-a", "platform-b", "use-cases"):
         (path / project).mkdir(parents=True)
-    (path / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+    write_lint(path, WORKSPACE_LINT)
     (path / "registries").mkdir()
     (path / "registries" / "slots.md").write_text(SLOT_REGISTRY_TEXT, encoding="utf-8")
     return path

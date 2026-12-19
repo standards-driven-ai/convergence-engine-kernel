@@ -12,12 +12,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
-from convergence_engine_kernel.lint.config import CONFIG_FILE
+from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.versions import history, queries
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 from convergence_engine_kernel.versions.citations import citations_of
 from convergence_engine_kernel.versions.index import VersionIndex, range_index, refresh
-from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 EXIT_ACT = 1
 EXIT_UNAVAILABLE = 2
@@ -31,13 +30,12 @@ def prepare(root: Path) -> None:
 
 
 def _index_registries(root: Path) -> frozenset[str]:
-    """The index registries named in the lint configuration: their rows follow the records they list."""
-    path = root / CONFIG_FILE
+    """The index registries the lint settings name: their rows follow the records they list. None when the settings do not
+    resolve, which lint reports."""
     try:
-        raw = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    except YAMLError:
+        registries = read_settings(root).get("lint.index_registries").value
+    except KernelError:
         return frozenset()
-    registries = raw.get("index_registries", {}) if isinstance(raw, dict) else {}
     return frozenset(registries) if isinstance(registries, dict) else frozenset()
 
 

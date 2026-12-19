@@ -14,7 +14,7 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.chain import chain_problems, grant_records
 from convergence_engine_kernel.grants.model import mark_from_fields
 from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, read_members_and_grants
-from convergence_engine_kernel.grants.workspaces import records_at
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, records_at
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
 from convergence_engine_kernel.kernel_data import (
     REVIEW_FINDINGS_PATTERN,
@@ -31,8 +31,7 @@ from convergence_engine_kernel.markdown import section_text
 from convergence_engine_kernel.modules.loading import kinds_in_force
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.config import (
-    CONFIG_FILE,
-    LOCAL_CONFIG_FILE,
+    REVIEW_SETTINGS,
     ClosedQuestionSettings,
     CommittedDisclosureSettings,
     ForbiddenString,
@@ -40,6 +39,8 @@ from convergence_engine_kernel.review.config import (
     committed_base,
     committed_disclosure_settings,
     config_from_mappings,
+    config_from_settings,
+    review_mappings,
 )
 from convergence_engine_kernel.review.context import review_context
 from convergence_engine_kernel.review.diff import parse_diff
@@ -83,8 +84,11 @@ from convergence_engine_kernel.review.reviewers import (
 from convergence_engine_kernel.review.run_log import RunLog, minute_in_utc, render_run_log, run_log_path
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection, select_guardrails, selected_guardrails
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
-from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_requirement
+from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, SignOffRequirement, sign_off_requirement
 from convergence_engine_kernel.review.surfaces import matches_any
+from convergence_engine_kernel.settings import read_settings
+from convergence_engine_kernel.settings.merging import merged
+from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
 from convergence_engine_kernel.statements.gate import (
     OFFICIAL_REPOSITORY_GOVERNANCE,
     Members,
@@ -94,46 +98,21 @@ from convergence_engine_kernel.statements.gate import (
 )
 
 
-def _load_yaml(path: Path) -> object:
-    try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
-    except yaml.YAMLError as error:
-        raise MalformedRecord(f"{path.name} does not parse: {str(error).splitlines()[0]}") from error
-
-
-def local_config_paths(root: Path) -> list[Path]:
-    """The git-ignored local files: the main checkout's, which every worktree shares, then this worktree's own, which adds to it
-    and never replaces it."""
-    directories = dict.fromkeys(directory.resolve() for directory in (main_checkout(root), root))
-    return [directory / LOCAL_CONFIG_FILE for directory in directories if (directory / LOCAL_CONFIG_FILE).is_file()]
-
-
 def read_review_config(root: Path) -> ReviewConfig:
-    path = root / CONFIG_FILE
-    if not path.is_file():
-        raise MalformedRecord(f"{CONFIG_FILE} not found in {root}; the review battery needs it to know what to select")
-    return config_from_mappings(
-        _load_yaml(path),
-        tuple(_load_yaml(local) for local in local_config_paths(root)),
-        read_vocabulary("battery-modes"),
-    )
+    """The review battery's configuration, through the settings' layers: the kernel's defaults, the repository's
+    `engine-managed/` and `group-managed/` files and the git-ignored local ones (`guideline:configuration` § Layers)."""
+    return config_from_settings(read_settings(root), read_vocabulary("battery-modes"))
 
 
 def target_branch(root: Path, base: str | None) -> str:
-    """The branch a change is reviewed against: `base` when the caller names it, else `base` in the configuration committed on the
-    repository's default branch, never the working tree's, which the change under review controls. Refused when unresolvable."""
+    """The branch a change is reviewed against: `base` when the caller names it, else `review.base` as the settings committed
+    on the repository's default branch resolve it, never the working tree's, which the change under review controls."""
     if base is not None:
         return base
     default = default_branch(root)
     if default is None:
         raise InvalidArgument("the repository's default branch cannot be resolved (no origin/HEAD, no local default branch); pass --base")
-    committed = file_at(root, default, CONFIG_FILE)
-    if committed is None:
-        raise InvalidArgument(f"{CONFIG_FILE} is not committed on the default branch {default}, so it names no base; pass --base")
-    try:
-        return committed_base(yaml.safe_load(committed))
-    except yaml.YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} on the default branch {default} does not parse: {str(error).splitlines()[0]}") from None
+    return committed_base({"base": read_settings(root, default).get("review.base").value})
 
 
 @dataclass(frozen=True)
@@ -229,22 +208,10 @@ def change_records_signed(files: tuple[ChangedFile, ...]) -> tuple[tuple[str, ..
 
 
 def committed_sign_off(root: Path, commit: str, paths: list[str]) -> SignOffRequirement:
-    """The sign-off the Change's paths require, read from the configuration files as committed at `commit`, the merge base, so
-    a change never loosens its own requirement. A path a file moved from counts as much as the one it moved to."""
-
-    def read(file_path: str) -> Mapping[str, Any] | None:
-        committed = file_at(root, commit, file_path)
-        if committed is None:
-            return None
-        try:
-            parsed = yaml.safe_load(committed)
-        except yaml.YAMLError as error:
-            raise MalformedRecord(f"{file_path} at the base commit {commit[:12]} does not parse: {str(error).splitlines()[0]}") from None
-        if not isinstance(parsed, Mapping):
-            raise MalformedRecord(f"{file_path} at the base commit {commit[:12]} must be a mapping")
-        return parsed
-
-    return sign_off_requirement(CONFIG_FILE, paths, read)
+    """The sign-off the Change's paths require, read from the settings as committed at `commit`, the merge base, so a change
+    never loosens its own requirement. A path a file moved from counts as much as the one it moved to."""
+    settings = read_settings(root, commit)
+    return sign_off_requirement(paths, lambda path: settings.get(CHANGE_SIGNER, path))
 
 
 @dataclass(frozen=True)
@@ -274,7 +241,7 @@ def gate_merge(root: Path, base: str | None, head: str, read_workspace: Workspac
     start = merge_base(root, target_branch(root, base), head)
     if not members_and_grants_govern_at(root, start):
         return []
-    members = members_before(root, start, read_workspace or machine_workspace_reader(), kinds)
+    members = members_before(root, start, read_workspace or machine_workspace_reader(root), kinds)
     return gate_request(root, start, head, kinds_in_force(root), members)
 
 
@@ -291,7 +258,7 @@ def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader |
     start = merge_base(root, base, WORKING_TREE)
     if not members_and_grants_govern_at(root, start):
         raise InvalidArgument(OFFICIAL_REPOSITORY_GOVERNANCE)
-    return members_before(root, start, read_workspace or machine_workspace_reader(), kinds)
+    return members_before(root, start, read_workspace or machine_workspace_reader(root), kinds)
 
 
 def lint_lines(root: Path, since: str) -> list[str]:
@@ -352,12 +319,14 @@ def planned_reviewer_files(root: Path) -> list[PlannedFile]:
     return plan_reviewer_files(selected, config.agent_models, reviewer_templates(), findings_contract())
 
 
-def reviewer_files_for_new_engine(config_text: str) -> list[PlannedFile]:
-    """The reviewer files a new engine starts with, from its `.engine-review.yaml` and the kernel's guardrails alone."""
+def reviewer_files_for_new_engine(engine_review_text: str) -> list[PlannedFile]:
+    """The reviewer files a new engine starts with, from the kernel's review defaults with the engine's own
+    `engine-managed/review.yaml` over them, and the kernel's guardrails alone."""
     try:
-        raw = yaml.safe_load(config_text)
+        engine_review = yaml.safe_load(engine_review_text) or {}
     except yaml.YAMLError as error:
-        raise MalformedRecord(f"the engine template {CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedRecord(f"the engine template's review settings do not parse: {str(error).splitlines()[0]}") from error
+    raw = merged(kernel_defaults_by_section()("review"), engine_review)
     config = config_from_mappings(raw, (), read_vocabulary("battery-modes"))
     kernel_root = kernel_data_root()
     selected = selected_guardrails(config, available_guardrails(kernel_root, kernel_root))
@@ -457,20 +426,26 @@ def base_commit(root: Path, base: str) -> str:
 
 
 def _framework_marker_in(root: Path, head: str) -> bool:
-    return (root / FRAMEWORK_MARKER).is_file() if head == WORKING_TREE else object_exists(root, f"{head}:{FRAMEWORK_MARKER}")
+    """Whether the repository is an official one at `head`: it holds the settings directory and is no workspace."""
+    if head == WORKING_TREE:
+        return (root / FRAMEWORK_MARKER).is_dir() and not (root / WORKSPACE_IDENTITY_FILE).is_file()
+    return object_exists(root, f"{head}:{FRAMEWORK_MARKER}") and not object_exists(root, f"{head}:{WORKSPACE_IDENTITY_FILE}")
 
 
 def base_disclosure_settings(root: Path, commit: str) -> CommittedDisclosureSettings:
-    """The disclosure settings the base `commit` holds; refused when the commit is missing or its configuration does not parse."""
+    """The disclosure settings the base `commit` holds; refused when the commit is missing or its settings do not resolve.
+    A commit before the settings directory holds no permission and no strings of its own."""
     if not object_exists(root, f"{commit}^{{commit}}"):
         raise DisclosureRefused(f"the base commit {commit[:12]} is not in this checkout (a shallow clone?), so nothing is sent")
-    committed = file_at(root, commit, CONFIG_FILE)
+    if not object_exists(root, f"{commit}:{FRAMEWORK_MARKER}"):
+        return committed_disclosure_settings(None)
     try:
-        settings = committed_disclosure_settings(yaml.safe_load(committed) if committed is not None else None)
-    except (yaml.YAMLError, MalformedRecord) as error:
+        raw, _local = review_mappings(read_settings(root, commit))
+        settings = committed_disclosure_settings(raw)
+    except (yaml.YAMLError, MalformedRecord, InvalidArgument) as error:
         first_line = str(error).splitlines()[0]
         raise DisclosureRefused(
-            f"{CONFIG_FILE} at the base commit {commit[:12]} does not parse, so nothing is sent: {first_line}"
+            f"the review settings at the base commit {commit[:12]} do not resolve, so nothing is sent: {first_line}"
         ) from None
     return settings
 
@@ -490,11 +465,11 @@ def disclosure_gate(
     still_permitted = config.closed_questions is not None and config.closed_questions.workspace_content_permitted_by is not None
     permission = settings.workspace_content_permitted_by if still_permitted else None
     if permission is not None:
-        _require_entitled(root, commit, permission, read_workspace or machine_workspace_reader())
+        _require_entitled(root, commit, permission, read_workspace or machine_workspace_reader(root))
     listed = [forbidden.text for forbidden in forbidden_strings_in_force(settings, config)]
     return DisclosureGate(
         commit,
-        object_exists(root, f"{commit}:{FRAMEWORK_MARKER}") and _framework_marker_in(root, head),
+        _framework_marker_in(root, commit) and _framework_marker_in(root, head),
         permission,
         tuple(dict.fromkeys(listed)),
     )
@@ -527,9 +502,7 @@ def _require_entitled(root: Path, commit: str, permission: RatificationMark, rea
 
 def _closed_question_settings(config: ReviewConfig, gate: DisclosureGate) -> ClosedQuestionSettings:
     if config.closed_questions is None:
-        raise MalformedRecord(
-            f"{CONFIG_FILE} has no `closed_questions` settings, so no hybrid guardrail can ask the closed-question service"
-        )
+        raise MalformedRecord(f"{REVIEW_SETTINGS}.closed_questions is not set, so no hybrid guardrail can ask the closed-question service")
     refusal = sending_refusal(gate)
     if refusal is not None:
         raise DisclosureRefused(refusal)

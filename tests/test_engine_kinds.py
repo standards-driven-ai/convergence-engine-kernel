@@ -16,7 +16,8 @@ from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.record_kinds import kernel_declared_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.review.battery import lint_lines
-from tests.conftest import fixed_uuid
+from convergence_engine_kernel.settings import read_settings
+from tests.conftest import add_settings, fixed_uuid
 
 POSTURE_UUID = fixed_uuid(701, 4)
 
@@ -71,8 +72,8 @@ def declare(root: Path, *kinds: dict[str, Any]) -> None:
 
 
 def govern(root: Path, directory: str) -> None:
-    config = root / ".engine-lint.yaml"
-    config.write_text(config.read_text(encoding="utf-8").replace("governed_dirs:\n", f"governed_dirs:\n  - {directory}\n", 1))
+    governed_dirs = read_settings(root).get("lint.governed_dirs").value
+    add_settings(root, "lint", {"governed_dirs": [directory, *governed_dirs]})
 
 
 def write_posture(

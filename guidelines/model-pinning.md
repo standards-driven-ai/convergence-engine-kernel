@@ -22,7 +22,7 @@ Which model an agent runs on in each harness. Read it when writing an agent defi
 
 ## The Kernel's Defaults
 
-In `model-grades.yaml`, shipped with the kernel. `standard` is `advanced` for every discipline.
+In `settings-defaults/harness.yaml`, shipped with the kernel. `standard` is `advanced` for every discipline.
 
 | Grade | Claude Code | OpenCode |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Kimi K3.1 Pro is named through the `moonshotai` provider. Its ID is in the model
 
 ## Changing the Pins
 
-A repository replaces any list, and any discipline's standard grade, in its `.engine-harness.yaml`:
+A repository replaces any list, and any discipline's standard grade, in its `.engine-settings/engine-managed/harness.yaml` (`harness.standard_grade`, `harness.model_grades`):
 
 ```yaml
 standard_grade:
@@ -46,12 +46,12 @@ model_grades:
       light: [claude-haiku-5-5, claude-sonnet-5-5]
 ```
 
-A new harness gets its grades pinned in `model-grades.yaml` when it is added.
+A new harness gets its grades pinned in `settings-defaults/harness.yaml` when it is added.
 
 ## Availability and Fallback
 
-- **A person lists what their plan or provider lacks** in the git-ignored `.engine-harness.local.yaml`, at the main checkout's root (a worktree's own file adds to it): `unavailable_models: {claude-code: [claude-fable-5-2]}`. Claude Code's settings and model-configuration documentation describes no way to read a plan's models before a request (TODO(verify): the pages searched and the date are not recorded).
-- **A grade with nothing available falls to a more capable grade first**: to each grade above it in turn, nearest first, then to each below it. `proficient` without Sonnet runs on `advanced`; `frontier`, with nothing above it, runs on `advanced` without Fable. A group that would rather spend less sets `advanced.grade_fallback_order` in `group-configuration.yaml` to `less-capable-first`, which tries the grades below first, then those above (`registry:configuration-keys` § group-configuration.yaml). When no grade offers a model, install stops and names what to pin.
+- **A person lists what their plan or provider lacks** in the git-ignored `.engine-settings/local/harness.yaml` (`harness.unavailable_models`), at the main checkout's root (a worktree's own file adds to it): `unavailable_models: {claude-code: [claude-fable-5-2]}`. Claude Code's settings and model-configuration documentation describes no way to read a plan's models before a request (TODO(verify): the pages searched and the date are not recorded).
+- **A grade with nothing available falls to a more capable grade first**: to each grade above it in turn, nearest first, then to each below it. `proficient` without Sonnet runs on `advanced`; `frontier`, with nothing above it, runs on `advanced` without Fable. A group that would rather spend less sets `models.grade_fallback_order` to `less-capable-first`, which tries the grades below first, then those above (`registry:configuration-keys` § models). When no grade offers a model, install stops and names what to pin.
 - **Every fallback is recorded.** `engine-harness install` names it in its output and in the rendered file's front matter; `engine-harness models` prints each grade's models and any fallback, for the run to record (a procedure records its step `completed-on-fallback-model`). A delegation that fails because a model is missing is a fallback found late: list the model, install again and record the step again.
 
 ## Agent Definitions
@@ -64,4 +64,4 @@ A definition whose model is named by whoever starts it names none of these: the 
 
 ## Guardrail Reviewers
 
-Reviewers are pinned in `.engine-review.yaml` (`agent_models`): `default`, `by_agent`, `by_harness`, a harness's own model for every reviewer there, and `by_agent_in_harness`, one reviewer's own model in one harness. The two readers of a blind-reading guardrail run on different models in every harness, or `engine-review write-reviewers` refuses to write them. On OpenCode every reviewer runs on `moonshotai/kimi-k3.1-pro`, except the second explain-back reader, `guard-explain-back-reader-b`, on GLM-5.4 (`zhipuai/glm-5.4`). Both IDs are in the model catalog OpenCode reads (models.dev, providers `moonshotai` and `zhipuai`, read 2026-12-08T10:30:00Z). No session has run either.
+Reviewers are pinned in `review.agent_models`: `default`, `by_agent`, `by_harness`, a harness's own model for every reviewer there, and `by_agent_in_harness`, one reviewer's own model in one harness. The two readers of a blind-reading guardrail run on different models in every harness, or `engine-review write-reviewers` refuses to write them. On OpenCode every reviewer runs on `moonshotai/kimi-k3.1-pro`, except the second explain-back reader, `guard-explain-back-reader-b`, on GLM-5.4 (`zhipuai/glm-5.4`). Both IDs are in the model catalog OpenCode reads (models.dev, providers `moonshotai` and `zhipuai`, read 2026-12-08T10:30:00Z). No session has run either.

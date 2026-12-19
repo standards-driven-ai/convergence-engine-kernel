@@ -13,7 +13,6 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.errors import KernelError
-from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.review import cost_phases, cost_trends, costs
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
@@ -50,6 +49,7 @@ from convergence_engine_kernel.review.module_checks import (
 )
 from convergence_engine_kernel.review.session_agents import AgentTask, launch_line, opencode_headless_line
 from convergence_engine_kernel.review.sign_off import sign_off_line
+from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.statements.gate import OFFICIAL_REPOSITORY_GOVERNANCE
 from convergence_engine_kernel.tool_commands import runnable
 
@@ -157,15 +157,15 @@ def offset_time(text: str) -> datetime.datetime:
     return parsed
 
 
-BATTERY_COSTS = "advanced.measurement.battery_costs"
+BATTERY_COSTS = "measurement.battery_costs"
 
 
 def _battery_costs_measured(root: Path, member_uuid: str | None) -> bool:
     """Whether the member running the battery opted in to its cost report (`guideline:configuration` § Measurement Settings)."""
-    settings = read_group_settings(root)
+    settings = read_settings(root, member_uuid=member_uuid)
     if settings.unresolved:
         print(f"engine-review: the group's settings were not read, so defaults apply: {settings.unresolved}", file=sys.stderr)
-    resolved = settings.configuration.setting(BATTERY_COSTS, member_uuid)
+    resolved = settings.get(BATTERY_COSTS)
     if resolved.value is not True:
         print(f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); the run log carries no cost block")
     return resolved.value is True
@@ -416,10 +416,8 @@ def _parser() -> argparse.ArgumentParser:
     )
     fixtures.add_argument("--answers", help="agentic: the directory of saved answers to score, as the first run printed")
     log = commands.add_parser("new-run-log", help="write the run log of the battery just run; prints its path")
-    log.add_argument("--mode", help="the run's battery mode (default: default_mode in .engine-review.yaml)")
-    log.add_argument(
-        "--base", default=None, help="the branch the change merges into (default: `base` in .engine-review.yaml on the default branch)"
-    )
+    log.add_argument("--mode", help="the run's battery mode (default: the setting review.default_mode)")
+    log.add_argument("--base", default=None, help="the branch the change merges into (default: `review.base` on the default branch)")
     log.add_argument("--lint-finding", type=lint_count, action="append", default=[], help="CHECK_ID=COUNT found before fixes; repeat")
     log.add_argument("--cost", help="a YAML file holding the `cost` block report-costs printed, when the run was measured")
     log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
@@ -446,9 +444,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _range_arguments(command: argparse.ArgumentParser) -> None:
-    command.add_argument(
-        "--base", default=None, help="the branch the change merges into (default: `base` in .engine-review.yaml on the default branch)"
-    )
+    command.add_argument("--base", default=None, help="the branch the change merges into (default: `review.base` on the default branch)")
     command.add_argument("--head", default=WORKING_TREE, help=f"the revision to review, or {WORKING_TREE} (default) for the files on disk")
 
 

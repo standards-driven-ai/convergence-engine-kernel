@@ -37,7 +37,6 @@ from convergence_engine_kernel.stop_guard.adapters import (
 )
 from convergence_engine_kernel.stop_guard.cli import main as stop_guard_main
 from convergence_engine_kernel.stop_guard.conditions import (
-    CONFIG_FILE,
     CONFIGURATION_SLUG,
     PROCEDURE_RUNS_SLUG,
     ConditionDeclaration,
@@ -70,7 +69,7 @@ from convergence_engine_kernel.stop_guard.obligations import (
     released_notice,
 )
 from convergence_engine_kernel.stop_guard.state_store import STATE_DIRECTORY, read_state, state_path, write_state
-from tests.conftest import fixed_uuid
+from tests.conftest import fixed_uuid, settings_path
 
 FIXTURES = Path(__file__).parent / "fixtures" / "stop_guard"
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +86,13 @@ RELEASE: dict[str, Any] = {
     "skip_reasons": {"member-stopped": "A member stopped the run", "precondition-unmet": "A precondition does not hold"},
     "steps": [{"step_slug": "draft"}, {"step_slug": "publish", "after": ["draft"]}],
 }
+
+
+def stop_guard_settings(root: Path) -> Path:
+    """The engine-managed stop-guard settings file in `root`, its directory made."""
+    path = settings_path(root, "stop-guard")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def obligation(key: str, actionable: bool = True) -> Obligation:
@@ -409,7 +415,7 @@ class TestDeclaredConditions:
             declarations_from(raw)
 
     def test_a_configuration_that_does_not_parse_is_refused(self, tmp_path: Path) -> None:
-        (tmp_path / CONFIG_FILE).write_text("conditions: [", encoding="utf-8")
+        stop_guard_settings(tmp_path).write_text("conditions: [", encoding="utf-8")
         with pytest.raises(MalformedRecord, match="does not parse"):
             read_declarations(tmp_path)
 
@@ -431,7 +437,7 @@ class TestDeclaredConditions:
         assert answered == ConditionOutcome("fine", (obligation(SESSION),))
 
     def test_an_engines_conditions_are_asked_after_the_kernels(self, tmp_path: Path) -> None:
-        (tmp_path / CONFIG_FILE).write_text(
+        stop_guard_settings(tmp_path).write_text(
             yaml.safe_dump({"conditions": [{"condition_slug": "engine-work", "callable": "tests.test_stop_guard:engine_condition"}]}),
             encoding="utf-8",
         )
@@ -444,7 +450,7 @@ class TestDeclaredConditions:
         "callable_path", ["tests.no_such_module:condition", "tests.test_stop_guard:missing", "tests.test_stop_guard:not_callable"]
     )
     def test_a_condition_that_cannot_load_is_reported_and_the_rest_still_asked(self, tmp_path: Path, callable_path: str) -> None:
-        (tmp_path / CONFIG_FILE).write_text(
+        stop_guard_settings(tmp_path).write_text(
             yaml.safe_dump({"conditions": [{"condition_slug": "unloadable", "callable": callable_path}]}), encoding="utf-8"
         )
         kernel, unloadable = ask_every_condition(tmp_path, SESSION)
@@ -452,7 +458,7 @@ class TestDeclaredConditions:
         assert unloadable.condition_slug == "unloadable" and unloadable.error is not None and callable_path in unloadable.error
 
     def test_a_malformed_configuration_is_reported_and_the_kernels_conditions_still_asked(self, tmp_path: Path) -> None:
-        (tmp_path / CONFIG_FILE).write_text("unknown: 1\n", encoding="utf-8")
+        stop_guard_settings(tmp_path).write_text("unknown: 1\n", encoding="utf-8")
         kernel, configuration = ask_every_condition(tmp_path, SESSION)
         assert kernel.condition_slug == PROCEDURE_RUNS_SLUG and configuration.condition_slug == CONFIGURATION_SLUG
         assert configuration.error is not None
@@ -607,7 +613,7 @@ class TestCommand:
         assert f"[procedure-runs] {run_path} (release): step `draft` is pending" in printed and "close it:" in printed
 
     def test_check_names_a_failed_condition(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        (tmp_path / CONFIG_FILE).write_text("unknown: 1\n", encoding="utf-8")
+        stop_guard_settings(tmp_path).write_text("unknown: 1\n", encoding="utf-8")
         assert stop_guard_main(["--root", str(tmp_path), "check", "--session-id", SESSION]) == 1
         assert "[configuration] failed:" in capsys.readouterr().out
 
@@ -720,7 +726,7 @@ class TestSubagents:
         assert stop_verdict(root, SESSION, False).decision == BLOCK
 
     def test_a_failed_condition_never_holds_a_subagent(self, tmp_path: Path) -> None:
-        (tmp_path / CONFIG_FILE).write_text("unknown: 1\n", encoding="utf-8")
+        stop_guard_settings(tmp_path).write_text("unknown: 1\n", encoding="utf-8")
         assert stop_verdict(tmp_path, self.IDENTITY, False, subagent=True).decision == ALLOW
         assert stop_verdict(tmp_path, SESSION, False).decision == BLOCK
 

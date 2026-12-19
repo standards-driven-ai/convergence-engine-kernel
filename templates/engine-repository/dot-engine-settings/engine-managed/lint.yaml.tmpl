@@ -1,0 +1,9 @@
+# How engine-lint works in this engine: only what differs from the kernel's defaults (the kernel's
+# settings-defaults/lint.yaml, at the commit pinned in pyproject.toml). Every key: the kernel's
+# registry:configuration-keys § lint. Severities: blocking, warning, notice, off.
+engine_identity_file: engine.yaml
+
+# BARE_SLUG starts as a warning here: engine-lint does not yet read this engine's own vocabularies, so one of their
+# values that equals a record's slug would be flagged. Make it blocking once it reports nothing it should not.
+checks:
+  BARE_SLUG: warning

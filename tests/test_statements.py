@@ -10,16 +10,20 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, register_workspace
-from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
+from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.machine_settings import set_group_workspace
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_and_grants_govern, members_for_signing
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.selection import ChangedFile
+from convergence_engine_kernel.settings.keys import kernel_settings_keys
+from convergence_engine_kernel.settings.old_layout import new_layout
+from convergence_engine_kernel.settings.sources import kernel_defaults_by_section, workspace_directory_file
 from convergence_engine_kernel.statements.coverage import public_keys, signing_key_problems
 from convergence_engine_kernel.statements.model import (
     CoveredRecord,
@@ -37,7 +41,16 @@ pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="need
 
 FOUNDER, EDITOR = fixed_uuid(901, 4), fixed_uuid(902, 4)
 NOW = datetime.datetime(2026, 12, 8, 4, 10, 7, tzinfo=datetime.UTC)
-LINT = 'governed_dirs: [members, decisions, changes]\nindex_registries: {}\nscanned_suffixes: [".md"]\nexcluded_dirs: [".git"]\n'
+LINT_MAPPING = {
+    "governed_dirs": ["members", "decisions", "changes"],
+    "index_registries": {},
+    "scanned_suffixes": [".md"],
+    "excluded_dirs": [".git"],
+}
+# The lint settings that resolve to exactly LINT_MAPPING, as `engine-migrate` writes them.
+LINT = yaml.safe_dump(
+    new_layout({".engine-lint.yaml": LINT_MAPPING}, kernel_settings_keys(), kernel_defaults_by_section())[ENGINE_LINT_SETTINGS]
+)
 DECISION = "decisions/2026/12/2026-12-08-a-ruling.md"
 ROOT_SLUG = "2026-12-07-the-root"
 ROOT_GRANT_TEXT = (
@@ -88,7 +101,7 @@ class Repository:
         self.founder_key, founder_public = make_key(keys, "founder")
         self.editor_key, editor_public = make_key(keys, "editor")
         self.stranger_key, self.stranger_public = make_key(keys, "stranger")
-        self.write(".engine-lint.yaml", LINT)
+        self.write(ENGINE_LINT_SETTINGS, LINT)
         if holds_members:
             self.write("workspace.yaml", workspace_identity(OWN_WORKSPACE))
             self.write("members/founder.md", member(FOUNDER, "founder", [founder_public]))
@@ -160,8 +173,8 @@ def group_workspace(root: Path, founder_keys: list[str]) -> Path:
     run_git(root, "init", "-q", "-b", "main")
     run_git(root, "add", "-A")
     run_git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "the group")
-    register_workspace(GROUP_WORKSPACE, root)
-    set_group_workspace(GROUP_WORKSPACE)
+    register_workspace(GROUP_WORKSPACE, root, workspace_directory_file(None))
+    set_group_workspace(GROUP_WORKSPACE, workspace_directory_file(None))
     return root
 
 
@@ -403,11 +416,24 @@ class TestMemberRecordsAndKeys:
 
 
 class TestGoverningFiles:
-    @pytest.mark.parametrize("path", [".engine-lint.yaml", "notes/.engine-review.yaml", "record-kinds.yaml", ".gitattributes"])
-    def test_a_change_to_how_records_are_read_needs_the_root(self, repository: Repository, path: str) -> None:
-        repository.write(path, (LINT if path == ".engine-lint.yaml" else "") + "# changed\n")
-        assert any(problem.startswith(f"{path}: a file that decides how records are read") for problem in repository.gate())
+    @pytest.mark.parametrize(
+        ("path", "needs"),
+        [
+            (ENGINE_LINT_SETTINGS, "a governing settings file"),
+            (".engine-settings/group-managed/repository.yaml", "a governing settings file"),
+            ("notes/.engine-settings/group-managed/review.yaml", "a governing settings file"),
+            ("record-kinds.yaml", "a file that decides how records are read"),
+            (".gitattributes", "a file that decides how records are read"),
+        ],
+    )
+    def test_a_change_to_how_records_are_read_needs_the_root(self, repository: Repository, path: str, needs: str) -> None:
+        repository.write(path, (LINT if path == ENGINE_LINT_SETTINGS else "") + "# changed\n")
+        assert any(problem.startswith(f"{path}: {needs}") for problem in repository.gate())
         repository.sign(FOUNDER, repository.founder_key)
+        assert repository.gate() == []
+
+    def test_a_change_to_the_harnesss_model_names_needs_no_statement(self, repository: Repository) -> None:
+        repository.write(".engine-settings/engine-managed/harness.yaml", "models: {}\n")
         assert repository.gate() == []
 
     def test_another_member_cannot_sign_for_the_root(self, repository: Repository) -> None:
@@ -443,13 +469,14 @@ def test_a_members_and_grants_workspace_setting_that_is_not_one_is_refused(text:
 
 
 def never_reach_for_a_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fails the test if anything reads this machine's settings, its workspace directory or a workspace's records."""
+    """Fails the test if the members-and-grants checks read the workspace directory or a workspace's records. Reading the
+    settings may still look for the machine's group workspace, for the group's own settings; a governing key is never read
+    through it (tests/test_settings.py)."""
 
     def refuse(*_arguments: object) -> None:
         pytest.fail("an official repository's gate reached for a workspace")
 
     for target in (
-        "convergence_engine_kernel.machine_settings.read_machine_settings",
         "convergence_engine_kernel.lint.grant_checks.read_workspace_directory",
         "convergence_engine_kernel.lint.grant_checks.read_workspace_records",
         "convergence_engine_kernel.statements.gate.records_at",
@@ -510,17 +537,17 @@ class TestWhereTheMembersAreRead:
         self, repository: Repository, tmp_path: Path
     ) -> None:
         group_workspace(tmp_path / "group", [repository.stranger_public])
-        repository.write(".engine-lint.yaml", LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
+        repository.write(ENGINE_LINT_SETTINGS, LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
         repository.write(DECISION, decision(FOUNDER))
         repository.sign(FOUNDER, repository.stranger_key)
         problems = repository.gate()  # its reader of a named workspace fails the test if it is called
         assert any("not signed by a key member" in problem for problem in problems)
 
     def test_a_request_removing_the_named_members_and_grants_workspace_is_still_checked_against_it(self, official: Repository) -> None:
-        official.write(".engine-lint.yaml", LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
+        official.write(ENGINE_LINT_SETTINGS, LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
         official.commit("name the members-and-grants workspace")
         official.merge()
-        official.write(".engine-lint.yaml", LINT)
+        official.write(ENGINE_LINT_SETTINGS, LINT)
         official.commit("the request")
         asked: list[str] = []
 
@@ -533,10 +560,10 @@ class TestWhereTheMembersAreRead:
         assert asked == [GROUP_WORKSPACE]
 
     def test_a_merge_base_lint_configuration_that_does_not_parse_refuses(self, official: Repository) -> None:
-        official.write(".engine-lint.yaml", "governed_dirs: [unclosed\n")
+        official.write(ENGINE_LINT_SETTINGS, "governed_dirs: [unclosed\n")
         official.commit("a broken configuration")
         official.merge()
-        official.write(".engine-lint.yaml", LINT)
+        official.write(ENGINE_LINT_SETTINGS, LINT)
         official.commit("the request")
         with pytest.raises(MalformedRecord, match="at the merge base does not parse"):
             gate_merge(official.root, "main", "HEAD", lambda _uuid: pytest.fail("no workspace is named"))

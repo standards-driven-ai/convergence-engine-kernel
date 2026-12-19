@@ -9,73 +9,105 @@ governed_by:
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
   - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
+  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
+  - {record_kind: decision, record_uuid: 8a5608f6-980c-4278-941b-43c0af264442, record_title: "A member's own value counts by the setting's class: never, always, or when the group allows"}
 ---
 
 # Configuration
 
-How a setting is added to, changed in or explained from a configuration file the kernel reads, how a file in a subdirectory overrides it, and how the group's and each member's settings are kept and read. Read it before adding or renaming a key, before setting a key for part of a repository, before reading or setting a member's preference, before acting in a workspace, and when someone asks what a setting does. Why every key is described: `decision:2026-12-06-every-configuration-key-carries-a-description`.
+How the settings the kernel's tools read are kept, layered, read and changed: where each lives, which value applies, who may change it, and how a repository moves to the settings directory. Read it before adding or renaming a setting, before setting one for part of a repository, before reading or setting a member's preference, before acting in a workspace, and when someone asks what a setting does. Why it is shaped so: `decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`.
 
 ## Every Key Is Described
 
-1. **Every key a configuration file accepts has a row in its registry**: the kernel's in `registry:configuration-keys`, under the file that holds it; an engine's own files in a registry of its own. The row gives the key, the values it takes, its default (or that it is required) and a description.
+1. **Every key a configuration file accepts has a row in its registry**: the kernel's in `registry:configuration-keys`, under its section; an engine's own sections in a registry of its own. The row gives the key, the values it takes, its default (or that it is required) and a description.
 2. **A description is written for someone without the context of its making.** It says what the setting controls and what each value does, in plain words, short enough to show as a tooltip beside the key. A key whose name could be read another way says so: `change_signer` takes `person` or `none`, not a member's name.
 3. **A key inside another key's mapping is written `parent.child`** and described like any other. A parent whose children are names the repository chooses (a surface, a guardrail, a check ID) is described once, and its description names what its children are.
 4. **A key is added or renamed in the same change as its row.** A reader that accepts a key nobody described is incomplete.
 
-`engine-lint` flags any key in a repository's configuration files that has no row, or a row with no description (`CONFIGURATION_DESCRIBED`); the kernel's tests check that every key its readers accept has a row.
+`engine-lint` flags any key in a repository's settings files that the kernel does not describe, and in the kernel a row with no description (`CONFIGURATION_DESCRIBED`); the kernel's tests check that every key in `settings-keys.yaml` has a row and every row a key.
 
 ## Presented or Advanced
 
-1. **A setting is advanced unless a member needs it up front.** An advanced setting exists, is described in its registry and can be found, but setup does not present it. Each option of the group's configuration is in one of three tiers (`registry:configuration-option-tiers`): asked at setup, given a default setup points to, or advanced.
+1. **A setting is advanced unless a member needs it up front.** An advanced setting exists, is described in its registry and can be found, but setup does not present it. Each setting is in one of three tiers (`registry:configuration-option-tiers`), among its facts (`tier`): asked at setup, given a default setup points to, or advanced.
 2. **Setup presents only what must be chosen at the start**, points to where the rest can be reviewed, and walks through them only on request.
 3. **A fixed safety value ships as a safe default** (a stall-detection threshold, for example) and is configurable as an advanced setting. Why: `decision:2026-11-24-most-configuration-options-are-advanced`.
 
-## Configuration Cascades by Directory
+## The Settings Directory
 
-1. **A configuration file at the repository root sets a key for every path; a file of the same name in a subdirectory sets it for that subdirectory and everything beneath it**, until a deeper file sets it again for its own subtree. So a repository (a group's workspace among them) keeps its global settings at the root, and a project or section opts into or out of them where it lives.
-2. **Only keys that cascade may be set below the root.** A file's registry lists them under its own heading, `{file} in a subdirectory`; a subdirectory's file holding any other key is refused by the tool that reads it and flagged by lint (`CONFIGURATION_DESCRIBED`). Today two keys cascade: `change_signer` in `.engine-review.yaml`, and `other.decision_citation` in `group-configuration.yaml`.
-3. **The deepest file that sets a key wins for each path**, and a value replaces the one above it whole; a mapping is never merged key by key. A key no governing file sets takes its registry default.
-4. **A setting that governs something spanning several subtrees says how their values combine.** Each file takes its own setting and none overrides another: a Change touching paths under several subtrees needs a member's signature only for the files whose own resolved `change_signer` is `person`; its files in a subdirectory that allows unsigned Changes need none (`decision:2026-12-07-configuration-cascades-by-directory`).
-5. **A setting that governs the change under review is read as committed at its merge base**, so a change never loosens what applies to it; the files it adds or edits apply from the next change.
-6. **One resolver serves every cascading key**: `src/convergence_engine_kernel/configuration_cascade.py`. A new cascading key is declared by its reader and described under its file's subdirectory heading, in the same change.
+1. **Every repository keeps its settings in `.engine-settings/`**, one file per section, `{section}.yaml`, in a folder named for who manages it:
+   - **`engine-managed/`**: how the engine's tools work here: what the review battery reviews and with which guardrails, what lint checks, the stop guard's conditions, the harness's model names. Every repository has them, an engine, the kernel, the standards repository and a workspace alike. They change with the engine or the kernel, rarely, and the root signs them (§ Permissions), so most people never change them. Each file names only what differs from the kernel's defaults.
+   - **`group-managed/`**: the owners' choices. In the group workspace's root they are the group's; at any other repository's root, that repository's owners' (in a workspace the group, in an official repository its maintainers): `repository.*`, a battery mode, who signs a Change. In a folder, that folder's values for the keys that cascade.
+   - **`members/{member_uuid}/`**: a member's own values, in the group workspace only (§ A Member's Own Value).
+   - **`presets/{preset_slug}/`**: a named set of choices; at most one preset holds each section.
+   - **`local/`**: this checkout's own values, git-ignored and never committed: private forbidden strings and terms, models a plan cannot run, paths on this machine.
+2. **The kernel's defaults are `settings-defaults/{section}.yaml`** in the kernel, and what the resolver needs to know of each key (`set_in`, how it `combines`, whether it `cascades` or is `governing`, its `capability`, its `member_values` class, its `tier`) is `settings-keys.yaml`. A key is named `{section}.{key}`; one renamed is listed under `renamed`, and its old name is refused naming the new one.
+3. **An engine's own settings** sit in a section named for the engine (`group-managed/steward.yaml`), described in the engine's own registry; the kernel's lint does not check them.
 
-Why it works this way: `decision:2026-12-07-configuration-cascades-by-directory`.
+## Layers
 
-## Group Configuration
+1. **A setting resolves through its layers, lowest first**, each layer that sets it changing the value beneath:
+   1. the kernel's default;
+   2. `engine-managed/`, the repository's, then a project's;
+   3. the selected standard modules' `settings/group-managed/`;
+   4. the group's presets, the group's `group-managed/`, and the member's own;
+   5. the repository's presets and its root `group-managed/` (in the group workspace, that is the group's, step 4);
+   6. each folder's `group-managed/` from the root down to the path, for a key that cascades;
+   7. `local/`, the main checkout's then a linked worktree's;
+   8. this machine's settings (§ This Machine's Settings).
+2. **A key is set only in the layers its facts list.** A value anywhere else is refused, by the reader and by lint (`SETTINGS_FILE`), never passed over; every file is checked whole whichever key is asked for.
+3. **How values combine.** A mapping changes child by child, and a child set to null is removed; a scalar or a list replaces the value beneath. A guard list (`review.forbidden_strings`, `lint.forbidden_terms`) gains each layer's entries and loses none, so a lower layer's guard cannot be removed above it.
+4. **A key that cascades** is set for a folder and everything beneath it by that folder's `.engine-settings/group-managed/{section}.yaml`, until a deeper folder sets it again. A setting that spans several folders says how their values combine: a Change needs a signature only for the files whose own `review.change_signer` is `person` (`decision:2026-12-07-configuration-cascades-by-directory`).
+5. **The repository applying a setting may limit it.** A repository that holds no personal data (`repository.personal_data_permitted` off) cites every member by `member_uuid` alone, whatever `records.decision_citation` says. The kernel, an engine and the standards repository never hold personal data.
 
-The group's settings and each member's own. Why it is shaped so: `decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`.
+## Reading a Setting
 
-1. **One file, `group-configuration.yaml`, at the root of the group workspace**: the workspace that holds the group's members and grants. It holds the group's settings under a section per tier (`set_at_initialization`, `other`, `advanced`), each member's own under `members.{member_uuid}` in the same sections, and each engine's own options under `engines.{engine_slug}`.
-2. **Every option is a row of `registry:configuration-keys` § group-configuration.yaml**: its key (the tier's section first), its values in backticks, its default in backticks, the record that rules it, and a description. The reader takes the values and the default from that row, so an option is added, changed or given a new default there and nowhere else. An engine registers its own options the same way in its own registry, under its own slug; it never redefines a kernel option's default.
-3. **A setting resolves in this order, each step replacing the one before when it sets the option:**
-   1. the registry's default;
-   2. the group's setting, at the file's top level;
-   3. the member's own, under `members.{member_uuid}`;
-   4. for an option that cascades, the deepest `group-configuration.yaml` in a subdirectory of the group workspace that sets it for the path in question. A section's setting binds every member working there.
-4. **The repository applying a setting may limit it.** A repository that holds no personal data cites every member by `member_uuid` alone, whatever `other.decision_citation` says. A repository may hold personal data only when its `.engine-lint.yaml` sets `personal_data_permitted: true`; the kernel, an engine and the standards repository never do.
-5. **Read a setting with the reader, never by opening the file:** `task config -- get KEY [--member-uuid …] [--path …]` prints the value and where it was set; `task config -- list [--member-uuid …]` prints every option. The reader reads the group workspace as merged on its default branch, found in this order: the one the repository's `.engine-lint.yaml` names in `members_and_grants_workspace_uuid`, through this machine's workspace directory (`guideline:members-and-grants` § Where Members and Grants Are Read); the repository itself, when it is a workspace (it holds `workspace.yaml`) naming no other; else the group workspace this machine acts for (§ This Machine's Settings), so an engine or the steward acting for a group reads that group's settings wherever it runs. An official repository depends on none of them (`guideline:members-and-grants` § Where Members and Grants Are Read, 1). A workspace it cannot find, or a machine that names none, is reported with what to run, and every setting takes its default. Code reads a setting through `convergence_engine_kernel.group_configuration.reading.read_group_settings`.
-6. **The reader is strict.** A key no option describes is refused, naming the migrate command (`guideline:shapes-and-migrations` § Reading a File); a value outside an option's values is refused, naming them; a subdirectory's file holding an option that does not cascade is refused. Lint reports the same in every `group-configuration.yaml` it finds (`CONFIGURATION_DESCRIBED`, `GROUP_CONFIGURATION`).
-7. **Setup asks the first tier.** In the group workspace, and only there (never in an official repository, which holds no group's files), `task config -- setup [--member-uuid …]` asks each `set_at_initialization` option, showing its description, values and default, and writes the answers for the group, or for one member with `--member-uuid`. An agent passes the member's answers with `--set KEY=VALUE`; without them, setup prints the questions and writes nothing. Every other option keeps its default until someone sets it, and setup points to where they are listed.
+1. **Ask the resolver, never open a file:** `engine-config get KEY [KEY …]` (from the kernel, `task config -- get …`) answers every key named in one call, with the file whose value applies; `--section NAME` adds a whole section; `--member-uuid`, `--path` and `--explain` (every layer that set it) as needed; `--json` for tools. `engine-config list [--section …]` prints every setting, and `--descriptions` adds each one's description (long). `engine-config describe KEY` prints one key's description and facts.
+2. **An agent asks once for everything it knows it needs**, the first time its work needs a value, and again only when the session or a merge it pulled changes a settings file.
+3. **A tool reads through the same resolver**, with no agent: `convergence_engine_kernel.settings.read_settings(root)` returns the settings, and `.get(name)`, `.values(names)` and `.section(section)` answer as `engine-config` does.
+4. **The group workspace is found, never assumed**: the one `lint.members_and_grants_workspace_uuid` names, through this machine's workspace directory (`guideline:members-and-grants` § Where Members and Grants Are Read); the repository itself, when it is a workspace naming no other; else the one this machine acts for (§ This Machine's Settings). Another repository's group workspace is read as merged on its default branch. The group workspace's own settings are read where it is read, as any repository's own files are: a change to them counts within that change, and a governing key still takes the stricter of the base and the change (§ A Change Cannot Loosen Its Own Rules). A workspace that cannot be found is reported with what to run, and its layers are empty.
+
+## A Member's Own Value
+
+1. **Each key has a member class** (`member_values`): `never`, a member's value is refused; `always`, a personal setting, the member's own value wins over the group's; `when-group-allows`, the member's own value wins only when the group's value carries `member_settings_take_precedence: true` (`decision:2026-12-19-a-members-own-value-counts-by-the-keys-class`).
+2. **A layer above the member still binds it**: the repository's or a folder's value applies over a member's own.
+3. **A governing key takes a member's value only through a grant.** When one is added, a member's own value for it counts only for a member whose grant holds the key's capability, and the value that applies to a change is that of the member who signs it, so every machine reaches the same verdict. Until then the facts refuse a governing key that a member may set.
+4. **Setup asks the first tier.** In the group workspace, and only there, `engine-config setup [--member-uuid …]` asks each `set-at-initialization` setting and writes the answers to `group-managed/` or the member's own folder. An agent passes the member's answers with `--set KEY=VALUE`; without them, setup prints the questions and writes nothing.
+
+## Permissions
+
+1. **A value that loosens a rule is turned on only by a grant.** Such a key names its `capability`; it is set as `{value: …, enabled_by: mark}`, the mark of a member whose grant holds that capability, and the mark is checked against the grants wherever the setting is read. Without a valid mark the value is refused. Only a repository that members and grants govern can turn one on.
+2. **Who Changes a Settings File.** A file that sets the rules a change is reviewed under is root-signed, by its directory: every `engine-managed/` file but `harness.yaml`, the `group-managed/` files `review.yaml`, `repository.yaml` and `measurement.yaml` at any depth, and every preset. In a workspace, a change to one needs a statement from the root, or from a member the root delegated it to with a grant holding `change-governing-settings` (`guideline:members-and-grants`). An official repository is governed by its host's permissions and signed commits for now.
+3. **Measurement is the group's.** The `measurement.*` switches are set only in the group's `group-managed/measurement.yaml`, which the root signs, so a measurement the root turns on is not turned off below it.
+4. **A governing key is never read through the group workspace this machine acts for**, only through one the repository names or the repository itself, so a machine's setting never changes the rules a repository's changes are reviewed under.
+
+## A Change Cannot Loosen Its Own Rules
+
+1. **A setting that governs the change under review is read as committed at its merge base**, and for a governing key the stricter of its value there and within the change applies, so a change never loosens what applies to it; what it changes applies from the next change.
+2. **A commit in the layout before the settings directory holds no settings of its own**, so the strictest defaults apply when it is read (§ Moving to the Settings Directory).
 
 ## Configuration in a Workspace
 
-How a session acting in a workspace (a group's workspace or any other repository that holds a group's or a person's work) comes by the settings that govern its work. Why: `decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`.
+How a session acting in a workspace comes by the settings that govern its work.
 
-1. **The configuration is found, never assumed.** The group's settings are found by the reader (§ Group Configuration, 5): the group workspace the repository's `.engine-lint.yaml` names, else the repository itself when it is a workspace, else the one this machine acts for. The repository's own configuration files are those at its root and, for a path, the deeper copies that govern it (§ Configuration Cascades by Directory). A setting no file sets takes its registry default; a workspace the reader cannot find is reported, never guessed at.
-2. **Each tool reads the values it needs itself**, through the reader, when it runs. An agent never copies a value into a tool's arguments or into a file, and never relies on what it remembers of a setting.
-3. **An agent pulls the configuration the first time its work needs a value**, not at the start of the session: `task config -- get KEY [--member-uuid …] [--path …]` for one setting, `task config -- list` when the work turns on several. It reads again when the session itself, or a merge it pulled, changes a configuration file.
-4. **A workspace is linted by the session that changes it.** A session that creates, changes or deletes any file in a workspace runs `engine-lint` over that workspace before it commits there, and fixes or reports every blocking finding, as it would in the repository it started in. A session that only reads a workspace does not lint it.
+1. **Each tool reads the values it needs itself**, through the resolver, when it runs. An agent never copies a value into a tool's arguments or into a file, and never relies on what it remembers of a setting.
+2. **A workspace is linted by the session that changes it.** A session that creates, changes or deletes any file in a workspace runs `engine-lint` over that workspace before it commits there, and fixes or reports every blocking finding. A session that only reads a workspace does not lint it.
 
 ## This Machine's Settings
 
 Which group workspace a machine acts for, and the identifier records name it by, are the machine's, not any repository's. Why: `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`.
 
-1. **They live in `machine.yaml`**, in the machine configuration directory beside the workspace directory `workspaces.yaml` (`guideline:members-and-grants` § Where Members and Grants Are Read, 3), never in a repository. Its keys: `registry:configuration-keys` § machine.yaml. No environment variable names the group workspace, and an engine's `.engine-lint.yaml` never does (`guideline:members-and-grants` § Where Members and Grants Are Read, 1).
-2. **The group workspace is named by its `workspace_uuid`** and found through the workspace directory, so the setting holds no path: `engine-config machine set-group-workspace <checkout or workspace_uuid>` (from the kernel, `task config -- machine set-group-workspace …`). Given a checkout, it reads the UUID from the checkout's `workspace.yaml` on its default branch and lists the checkout in the workspace directory when it is not there; given a UUID, the workspace must be listed already. A name the directory cannot find is refused and nothing is written.
-3. **The host UUID is minted once per machine**, as a random version 4 UUID, so it names the machine without saying anything about it or its owner: `engine-config machine mint-host-uuid` prints it, minting it the first time; `set-group-workspace` mints it too when there is none. It never changes.
+1. **They live in `machine.yaml`**, beside the workspace directory `local.workspace_directory` names (by default `~/.config/convergence-engine/workspaces.yaml`), never in a repository. Its keys: `registry:configuration-keys` § machine. No environment variable names a setting.
+2. **The group workspace is named by its `workspace_uuid`** and found through the workspace directory: `engine-config machine set-group-workspace <checkout or workspace_uuid>`. Given a checkout, it reads the UUID from the checkout's `workspace.yaml` and lists the checkout in the workspace directory when it is not there; given a UUID, the workspace must be listed already. A name the directory cannot find is refused and nothing is written.
+3. **The host UUID is minted once per machine**, as a random version 4 UUID: `engine-config machine mint-host-uuid`; `set-group-workspace` mints it too when there is none. It never changes.
 4. **`engine-config machine show`** prints the file, the group workspace named and where it was found, and the host UUID.
-5. **An engine reads them through the kernel, never by opening the file.** It reads the group's settings with `read_group_settings` like any tool; one that acts for the group finds the workspace with `convergence_engine_kernel.machine_settings.machine_group_workspace()`, and names the host with `host_uuid()`. Each refuses, naming the command to run, when the setting is absent, names a workspace this machine cannot find, or the file is malformed.
+5. **An engine reads them through the kernel**: `convergence_engine_kernel.machine_settings.machine_group_workspace(directory)` and `host_uuid(directory)`, with `directory` from `settings.sources.workspace_directory_file(root)`. Each refuses, naming the command to run, when the setting is absent, names a workspace this machine cannot find, or the file is malformed.
 
 ## Measurement Settings
 
-A measure of engine performance that spends tokens or time has its own switch under `advanced.measurement` in `group-configuration.yaml`, off by default; `advanced.measurement.battery_costs` is the review battery's cost report. A lightweight measure, such as a misroute, is recorded locally by default. Nothing is sent anywhere unless the group opts in (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). The measures of intake, review and standards use each have a switch here too, off by default (`registry:measures`); a member turns on the ones they want in their own `members.{member_uuid}` section, and `engine-measure --member-uuid` records and reports only those.
+A measure of engine performance that spends tokens or time has its own switch, `measurement.{measure}`, off by default; `measurement.battery_costs` is the review battery's cost report. A lightweight measure, such as a misroute, is recorded locally by default. Nothing is sent anywhere unless the group opts in (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). The group turns a switch on for everyone (§ Permissions, 3), and `engine-measure` records and reports only the measures switched on (`registry:measures`).
+
+## Moving to the Settings Directory
+
+1. **A repository's own files move in the pull request that moves its kernel pin**: `engine-migrate` (step 5 of the pin move) moves `.engine-review.yaml`, `.engine-lint.yaml`, `.engine-stop-guard.yaml`, `.engine-harness.yaml`, a folder's copy of the review file and a group workspace's `group-configuration.yaml` into `.engine-settings/`, writing in `engine-managed/` only what differs from the kernel's defaults, and adds `.engine-settings/local/` to `.gitignore`. It never overwrites a file of the new layout; it stops and names it. So the repository's settings and the kernel that reads them change together, with no straddle.
+2. **The working tree in the old layout is refused**, by every reader and by lint, naming `engine-migrate`.
+3. **Two things are read through the move until they move:** a group workspace still in the old layout, which other repositories' kernels read before it moves its pin; and a checkout's git-ignored local files (`.engine-review.local.yaml`, `.engine-harness.local.yaml`), which no pull request carries. Each checkout moves its own by running `engine-migrate`. The group workspace moves its pin last, and the reading of the old layout is then removed (`backlog:remove-the-old-settings-layout-reader`).

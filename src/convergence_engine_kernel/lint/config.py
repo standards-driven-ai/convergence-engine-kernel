@@ -1,4 +1,5 @@
-"""Reading and validating `.engine-lint.yaml`."""
+"""Validating the lint section's settings (`registry:configuration-keys` § lint), as the settings' layers resolve them,
+with the repository's own facts (whether it may hold personal data, and when its marks must name grants) beside them."""
 
 import datetime
 from dataclasses import dataclass
@@ -13,7 +14,9 @@ from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN
 from convergence_engine_kernel.record_kinds import RecordKinds
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-CONFIG_FILE = ".engine-lint.yaml"
+CONFIG_FILE = "lint"  # how messages name the section
+ENGINE_LINT_SETTINGS = ".engine-settings/engine-managed/lint.yaml"  # where a repository changes the lint section
+_REPOSITORY_KEYS = ("personal_data_permitted", "grants_required_from_on", "grant_expiry_required")
 _KEYS = (
     "governed_dirs",
     "index_registries",
@@ -148,7 +151,7 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
         forbidden_terms=[ForbiddenTerm(term=entry["term"], say_instead=entry["say_instead"]) for entry in terms_raw],
         scanned_suffixes=_string_list(raw, "scanned_suffixes"),
         excluded_dirs=_string_list(raw, "excluded_dirs"),
-        forbidden_term_exempt_files=(CONFIG_FILE, *_string_list(raw, "forbidden_term_exempt_files")),
+        forbidden_term_exempt_files=(ENGINE_LINT_SETTINGS, *_string_list(raw, "forbidden_term_exempt_files")),
         prose_citation_exempt_dirs=_string_list(raw, "prose_citation_exempt_dirs"),
         pending_citations=_pending_citations(raw),
         severities=severities,
@@ -184,7 +187,7 @@ def _grant_settings(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str | None:
-    """The members_and_grants_workspace_uuid a `.engine-lint.yaml`'s text names; None when the file is absent or names
+    """The members_and_grants_workspace_uuid a lint settings file's text names; None when the file is absent or names
     none. MalformedRecord, naming `source`, when it does not parse or the value is not a workspace's UUID."""
     if text is None:
         return None
@@ -200,12 +203,15 @@ def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str |
     return workspace_uuid
 
 
-def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[str] = frozenset()) -> LintConfig:
-    path = root / CONFIG_FILE
-    if not path.is_file():
-        raise MalformedRecord(f"{CONFIG_FILE} not found in {root}; lint needs it to know what is governed")
-    try:
-        raw = load_yaml(path.read_text(encoding="utf-8"))
-    except YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
+def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[str] = frozenset(), project: str | None = None) -> LintConfig:
+    """The lint configuration through the settings' layers: the kernel's defaults, the repository's `engine-managed/`
+    and, for a project, the project's own over them (`guideline:configuration` § Layers)."""
+    from convergence_engine_kernel.settings import read_settings  # the settings read members and grants, which lint checks
+
+    settings = read_settings(root, project=project)
+    raw = settings.section("lint")
+    for key in _REPOSITORY_KEYS:
+        value = settings.get(f"repository.{key}").value
+        if value is not None:
+            raw[key] = value
     return config_from_mapping(raw, kinds, provider_check_ids)

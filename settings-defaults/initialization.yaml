@@ -1,0 +1,3 @@
+# The kernel's defaults for the initialization section (registry:configuration-keys § initialization): what setup asks.
+ratification: read-the-record
+posture: restrictive
