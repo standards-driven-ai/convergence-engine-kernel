@@ -313,6 +313,15 @@ def opted_in(repository: Path) -> None:
     git(repository, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "opt in")
 
 
+def reviewed_change(repository: Path) -> None:
+    """Make the repository a reviewed change: a review configuration, committed, and a change begun past `main`."""
+    (repository / ".engine-review.yaml").write_text(yaml.safe_dump(base_config(agent_models={"default": OPUS})))
+    git(repository, "init", "-q", "-b", "main")
+    git(repository, "add", "-A")
+    git(repository, "commit", "-q", "-m", "start")
+    begin_change(repository)
+
+
 class TestReportCosts:
     def test_it_prints_the_table_the_cost_block_and_the_time(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -320,11 +329,7 @@ class TestReportCosts:
         repository = tmp_path / "repo"
         repository.mkdir()
         opted_in(repository)
-        (repository / ".engine-review.yaml").write_text(yaml.safe_dump(base_config(agent_models={"default": OPUS})))
-        git(repository, "init", "-q", "-b", "main")
-        git(repository, "add", "-A")
-        git(repository, "commit", "-q", "-m", "start")
-        begin_change(repository)
+        reviewed_change(repository)
         config_dir = tmp_path / "config"
         session = costs.project_directory(config_dir, repository) / "s1"
         (session / "subagents").mkdir(parents=True)
