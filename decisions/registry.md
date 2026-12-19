@@ -110,3 +110,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-16-no-record-cites-a-pull-request` | No record cites a pull request, and a record not yet merged is cited by identity alone |
 | `decision:2026-12-16-the-hooks-refuse-a-forbidden-string-a-commit-or-push-adds` | The pre-commit and pre-push hooks refuse a forbidden string a commit or a push adds |
 | `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear` | A kernel pin move refreshes only the scaffold files the engine left unchanged, and stops at anything without a clear path |
+| `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them` | An experiment's subjects receive only what the experiment gives them |

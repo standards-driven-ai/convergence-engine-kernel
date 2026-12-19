@@ -1,0 +1,30 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2827d-00c4-7350-9f38-c69ce3a7a683
+ran_at: 2026-12-17T05:32:00Z
+branch: backlog/migration-onto-engines
+mode: agentic
+reviewed_head: 138d920738ba286aa43071d9b32ddda7ef48e8cf
+reviewed_since: ccf6e073932231afa18b4f0ab6ee226a8762155e
+lint:
+  findings: {}
+guardrails:
+  # Backlog-only change: ruling B5 runs lint and only privacy-and-forbidden-names and external-claims; the rest were held, not run.
+  ran:
+  - external-claims
+  - privacy-and-forbidden-names
+  not_applicable:
+  - decision-retrospective
+  - explain-back
+  - hidden-choice
+  - intake-completeness
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+catches:
+  - {by: external-claims, class: violation, note: "the design engine's backlog item was named by a bare slug; now cited by repository, UUID and commit read, with its own words quoted"}

@@ -1,8 +1,10 @@
 """Rendering harness-neutral definitions into each harness's own files. Pure.
 
-- Claude Code: an agent is `agents/{name}.md` with `name`, `description`, `tools` (an allowlist) and `model`; a skill is
+- Claude Code: an agent is `agents/{name}.md` with `name`, `description`, `tools` (an allowlist), `model` and
+  `omitClaudeMd` (starts it without the person's, the project's and the local CLAUDE.md files); a skill is
   `skills/{name}/SKILL.md` with `name` and `description` (code.claude.com/docs/en/sub-agents § Frontmatter reference,
-  code.claude.com/docs/en/skills § Frontmatter reference and § Choose where skills load; read 2026-12-05).
+  code.claude.com/docs/en/skills § Frontmatter reference and § Choose where skills load; read 2026-12-05;
+  `omitClaudeMd` read 2026-12-18).
 - OpenCode: an agent is `agents/{name}.md`, its ID the path, with `description`, `mode: subagent`, `model` as
   `provider/model` and `permissions`, ordered rules of which the last match wins; a skill is `skills/{name}/SKILL.md`
   with `name` and `description` (OpenCode v2.4.4 docs `services/site/src/docs/content/agents.mdx`, `skills.mdx` and
@@ -125,6 +127,8 @@ def _claude_code_agent(definition: AgentDefinition, name: str, model_lines: list
     if definition.tools is not None:
         fields.append("tools: " + ", ".join(tool for each in definition.tools for tool in _CLAUDE_CODE_TOOLS[each]))
     fields += model_lines
+    if definition.omits_instruction_files:
+        fields.append("omitClaudeMd: true")
     gaps: tuple[Gap, ...] = ()
     if definition.shell_commands is not None:
         note = (
@@ -149,8 +153,15 @@ def _opencode_agent(definition: AgentDefinition, name: str, model_lines: list[st
             commands = definition.shell_commands if tool == SHELL and definition.shell_commands is not None else ("*",)
             rules += [_permission(_OPENCODE_ACTIONS[tool], command, "allow") for command in commands]
         fields += ["permissions:", *rules]
-    text = _front_matter(source, (), fields, resolved) + "\n" + definition.instructions
-    return Rendered(AGENTS / f"{name}.md", text, (), resolved)
+    gaps: tuple[Gap, ...] = ()
+    if definition.omits_instruction_files:
+        note = (
+            "OpenCode adds project instructions to every agent's system prompt and documents no field to leave them "
+            "out (opencode.ai/docs/agents § System, read 2026-12-18)."
+        )
+        gaps = (Gap(OPENCODE, str(source), "omits_instruction_files", note),)
+    text = _front_matter(source, gaps, fields, resolved) + "\n" + definition.instructions
+    return Rendered(AGENTS / f"{name}.md", text, gaps, resolved)
 
 
 def model_slug(model: str) -> str:

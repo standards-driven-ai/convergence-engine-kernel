@@ -1,0 +1,38 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a28bf1-86ca-768c-8722-e9645d1e278b
+ran_at: 2026-12-19T01:36:00Z
+branch: kernel/experiment-subjects
+mode: agentic
+reviewed_head: 269de4450b93fa2b4acfd9994e053401e1f4dec1
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: intake-completeness, class: violation, note: "the description named a superseded slug and had no Request section; both added"}
+  - {by: versioning-semantics, class: violation, note: "the stop-guard Decision is now cited under revises, not related_records"}
+  - {by: ruling-conformance, class: violation, note: "the consideration Decision moved to revises; three standards name the new Decision in governed_by"}
+  - {by: standards-conformance, class: violation, note: "omits_project_instructions renamed omits_instruction_files, since it leaves out the person's files too"}
+  - {by: reference-integrity, class: violation, note: "the subject definition's description no longer restates facts other records own"}
+  - {by: reference-semantics, class: violation, note: "uncited absence claims dated and located; a circular model-field citation now points to the rule"}
+  - {by: external-claims, class: violation, note: "web citations given title and owner; absence claims scoped to the search; unattested observations marked TODO(verify)"}
+  - {by: standard-form, class: violation, note: "the stop guard's command table and the model-field list moved into patterns (pattern:stop-guard-commands, pattern:agent-definition-source)"}
+  - {by: decision-retrospective, class: advisory, note: "backlog:experiment-subject-gaps watches the Decision's revisit triggers and gaps"}
+  - {by: token-efficiency, class: advisory, note: "the duplicated workflow call left stop-guard for consideration"}
