@@ -4,6 +4,8 @@ guideline_slug: repository-routing
 title: "Repository Routing"
 record_schema_version: 2
 standing: active
+governed_by:
+  - {record_kind: decision, record_uuid: 4d8d9934-2c72-4f5a-a6c9-20214fd34478, record_title: "Never merge covers the default branch only"}
 ---
 
 # Repository Routing
@@ -73,7 +75,7 @@ A record cites, or relates to, a record in its own repository, or one of the pin
 
 - Commit each coherent step once it passes its checks, on a branch in a worktree; never in the main checkout.
 - Push the branch to the owning repository's own `origin`, never to another repository's, and open a pull request (a draft while work continues) into the branch that repository's open work targets. Keep pushing as commits land.
-- Never merge. The maintainer merges, and says when.
+- Never merge into the default branch: the maintainer merges there, or directs an agent to, for each merge. An agent may merge into an integration branch, one that gathers work for a later pull request into the default branch. Every merge an agent makes deletes the branch in the same command (`guideline:session-conduct` § Merging). Why: `decision:2026-12-15-never-merge-covers-the-default-branch-only`.
 - Create every new repository with a README, so its first push has a base.
 
 ## Licence

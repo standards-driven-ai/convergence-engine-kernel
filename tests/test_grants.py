@@ -49,7 +49,7 @@ from convergence_engine_kernel.lint.grant_checks import WorkspaceReader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.create import create_grant, create_member, grant_capabilities
+from convergence_engine_kernel.records.create import create_grant, create_member, grant_capabilities, unchecked_qualified_capabilities
 from convergence_engine_kernel.records.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
 from tests.conftest import fixed_uuid
 
@@ -1073,6 +1073,19 @@ class TestCreate:
     def test_a_grant_needs_registered_capabilities(self, role: str | None, capabilities: list[str]) -> None:
         with pytest.raises(InvalidArgument):
             grant_capabilities(role, capabilities, KERNEL_CAPABILITIES)
+
+    def test_a_qualified_capability_is_checked_against_the_module_of_its_slug_selected_here(self) -> None:
+        selected = {"use-case": frozenset({"confirm-use-case"}), "glossary": frozenset()}
+        assert grant_capabilities(None, ["use-case/confirm-use-case"], KERNEL_CAPABILITIES, selected) == ["use-case/confirm-use-case"]
+        for misspelt in ("use-case/confirm-usecase", "glossary/confirm-use-case"):
+            with pytest.raises(InvalidArgument, match="would entitle nothing"):
+                grant_capabilities(None, [misspelt], KERNEL_CAPABILITIES, selected)
+
+    def test_a_qualified_capability_of_a_module_not_selected_here_is_written_unchecked(self) -> None:
+        named = ["use-case/confirm-use-case", "other/confirm-it", "ratify-decision"]
+        assert grant_capabilities(None, named, KERNEL_CAPABILITIES, {"use-case": frozenset({"confirm-use-case"})}) == named
+        assert unchecked_qualified_capabilities(named, frozenset({"use-case"})) == ["other/confirm-it"]
+        assert unchecked_qualified_capabilities(named, frozenset()) == ["use-case/confirm-use-case", "other/confirm-it"]
 
     @pytest.mark.parametrize("member_uuid, basis", [("not-a-uuid", "granted"), (OUTSIDER, "inherited")])
     def test_a_grant_needs_a_member_and_a_basis(self, tmp_path: Path, member_uuid: str, basis: str) -> None:

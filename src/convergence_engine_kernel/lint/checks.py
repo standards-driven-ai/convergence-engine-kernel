@@ -488,6 +488,29 @@ def _check_no_template_guidance(context: _RecordContext, front_matter_text: str)
         )
 
 
+# One pull or merge request, by its URL, its number or `owner/repository#number`: never a citation (pattern:citation-form).
+# A pull request in general ("the pull request from it") names none and is not one.
+_PULL_REQUEST_CITATION = re.compile(
+    r"https?://\S+?/(?:pull|pulls|merge_requests)/\d+"
+    r"|\b(?i:pull|merge)[ -](?i:requests?)\s+[#!]?\d+"
+    r"|\bPRs?\s*#?\d+\b"
+    r"|\b[\w.-]+/[\w.-]+#\d+\b"
+)
+
+
+def pull_request_citations(text: str) -> list[str]:
+    """Each place the text cites one pull or merge request, as written."""
+    return [match.group(0) for match in _PULL_REQUEST_CITATION.finditer(text)]
+
+
+def _check_pull_request_citations(context: _RecordContext, text: str) -> None:
+    for citation in dict.fromkeys(pull_request_citations(text)):
+        context.report(
+            "PULL_REQUEST_CITATION",
+            f"cites a pull request ({citation}); cite the records it changes instead (pattern:citation-form § Shape)",
+        )
+
+
 def _check_title(context: _RecordContext, fields: dict[str, Any], body: str) -> None:
     main_headings = headings(body, 1)
     if len(main_headings) != 1:
@@ -645,9 +668,11 @@ def check_record(
     text: str,
     vocabularies: Vocabularies,
     reference_versions: Mapping[str, int],
-    check_title: bool = True,
+    in_change: bool = True,
 ) -> RecordCheckResult:
-    """Every check on one record. `check_title` is False for a record the change under review leaves untouched."""
+    """Every check on one record. `in_change` is False for a record the change under review leaves untouched: its title and
+    its citations are not checked. A ratified sealed record is never checked for a pull request citation, since it can never
+    be edited to remove one."""
     split = split_front_matter(text)
     if split.front_matter_text is None:
         return RecordCheckResult([Finding("FRONT_MATTER", path, "a record starts with YAML front matter between --- lines")], None)
@@ -675,8 +700,10 @@ def check_record(
     for where in times_not_in_utc(fields):
         context.report("TIME_IN_UTC", not_in_utc_message(where))
     _check_no_template_guidance(context, split.front_matter_text)
-    if check_title:
+    if in_change:
         _check_title(context, fields, split.body)
+        if not (located.kind.is_sealed and "ratified" in fields):  # a ratified sealed record can never be edited to fix it
+            _check_pull_request_citations(context, text)
     _check_sections(context, split.body)
     _check_decision_form(context, fields, split.body)
     return RecordCheckResult(context.findings, _summary(context, fields, split.body))
@@ -725,6 +752,18 @@ def _slug_list(value: Any) -> bool:
 
 def _run_log_commit_problem(name: str, value: Any) -> str | None:
     return None if is_full_commit(value) else f"{name} must be a full, lowercase commit hash"
+
+
+def _run_log_follows_problem(record: dict[str, Any]) -> str | None:
+    if "follows_run_log_uuid" in record and uuid_version(record["follows_run_log_uuid"]) != RUN_LOG_UUID_VERSION:
+        return f"follows_run_log_uuid is a lowercase version {RUN_LOG_UUID_VERSION} UUID"
+    if "whole_rerun_reason" not in record:
+        return None
+    if not is_text(record["whole_rerun_reason"]):
+        return "whole_rerun_reason is one line"
+    if "follows_run_log_uuid" not in record or "reviewed_since" in record:
+        return "whole_rerun_reason is only on a whole run (no reviewed_since) that follows an earlier run (follows_run_log_uuid)"
+    return None
 
 
 def _run_log_lint_problem(lint: Any) -> str | None:
@@ -811,6 +850,7 @@ def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Fi
         None if is_text(record["branch"]) else "branch is one line",
         None if record["mode"] in battery_modes else f"mode `{record['mode']}` is not in registry:battery-modes",
         *(_run_log_commit_problem(name, record[name]) for name in ("reviewed_head", "reviewed_since") if name in record),
+        _run_log_follows_problem(record),
         _run_log_lint_problem(record["lint"]),
         _run_log_guardrails_problem(record["guardrails"]),
         None if "cost" not in record else _run_log_cost_problem(record["cost"]),

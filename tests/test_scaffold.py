@@ -3,6 +3,7 @@
 import datetime
 import json
 import os
+import re
 import subprocess
 import tomllib
 from pathlib import Path, PurePosixPath
@@ -47,6 +48,7 @@ EXPECTED_FILES = sorted(
         ".engine-review.yaml",
         ".gitattributes",
         ".githooks/pre-commit",
+        ".githooks/pre-push",
         ".github/workflows/pre-commit.yml",
         ".gitignore",
         ".opencode/plugins/engine-stop-guard.js",
@@ -182,7 +184,7 @@ class TestGeneratedRepository:
         create(tmp_path)
         for path in tmp_path.rglob("*"):
             if path.is_file():
-                assert "${" not in path.read_text(), path
+                assert re.search(r"\$\{(?!\{)", path.read_text()) is None, path  # `${{ … }}` is a GitHub Actions expression
                 assert not path.name.endswith(".tmpl") and not path.name.startswith("dot-")
 
     def test_patterns_are_records_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
@@ -220,11 +222,15 @@ class TestGeneratedRepository:
         assert [step.get("uses") for step in engine["jobs"]["pre-commit"]["steps"]] == [
             step.get("uses") for step in kernel["jobs"]["pre-commit"]["steps"]
         ]
-        assert engine["jobs"]["pre-commit"]["steps"][-1]["run"] == "task pre-commit"
+        assert engine["jobs"]["pre-commit"]["steps"][-1]["run"] == "task pre-commit -- --lint-since HEAD^1"
+        assert [step.get("with") for step in engine["jobs"]["pre-commit"]["steps"]] == [
+            step.get("with") for step in kernel["jobs"]["pre-commit"]["steps"]
+        ]
+        assert '--since "$lint_since"' in (tmp_path / ".githooks" / "pre-commit").read_text()
 
     def test_the_hook_is_executable_and_other_files_are_not(self, tmp_path: Path) -> None:
         create(tmp_path)
-        assert os.access(tmp_path / ".githooks" / "pre-commit", os.X_OK)
+        assert os.access(tmp_path / ".githooks" / "pre-commit", os.X_OK) and os.access(tmp_path / ".githooks" / "pre-push", os.X_OK)
         assert not os.access(tmp_path / "README.md", os.X_OK)
 
     def test_templates_are_the_kernels_own(self, tmp_path: Path) -> None:
@@ -415,3 +421,34 @@ class TestNoWorkspaceLink:
 
         create(tmp_path)
         assert [finding for finding in lint(tmp_path, notices=True) if finding.check_id.startswith("GRANT")] == []
+
+
+class TestRenderedKernelDefinitionsAreIgnored:
+    """Every agent and skill the kernel ships is rendered into each harness's directory by engine-harness install, so both
+    the kernel's .gitignore and the scaffold's keep the rendered files out of commits."""
+
+    @pytest.mark.parametrize("which", ["kernel", "engine"])
+    def test_each_rendered_kernel_definition_is_git_ignored(self, tmp_path: Path, which: str) -> None:
+        if which == "kernel":
+            ignore = (KERNEL_ROOT / ".gitignore").read_text()
+        else:
+            (tmp_path / "engine").mkdir()
+            create(tmp_path / "engine")
+            ignore = (tmp_path / "engine" / ".gitignore").read_text()
+        repository = tmp_path / "probe"
+        repository.mkdir()
+        subprocess.run(["git", "init", "-q", str(repository)], check=True)
+        (repository / ".gitignore").write_text(ignore)
+        definitions = KERNEL_ROOT / ".kernel-agent-definitions"
+        rendered = [
+            f"{harness}/agents/{agent.stem}.md" for harness in (".claude", ".opencode") for agent in (definitions / "agents").glob("*.md")
+        ] + [
+            f"{harness}/skills/{skill.stem}/SKILL.md"
+            for harness in (".claude", ".opencode")
+            for skill in (definitions / "skills").glob("*.md")
+        ]
+        assert rendered
+        result = subprocess.run(
+            ["git", "check-ignore", "--no-index", "--verbose", "--non-matching", *rendered], cwd=repository, capture_output=True, text=True
+        )
+        assert [line.split("\t")[1] for line in result.stdout.splitlines() if line.startswith("::")] == []

@@ -26,7 +26,7 @@ Engine repositories are meant to be released publicly. One engine's privacy chec
 
 ## Context to Resume
 
-One unknown: how its terms cover other people's circumstances without becoming personal content themselves. That engine's check reads its terms from a workspace's personal details, which engine repositories never have, so it was left out of the scaffold. Until then the agent guide forbids personal data, and the forbidden-terms check covers ruled-out words.
+One unknown: how its terms cover other people's circumstances without becoming personal content themselves. That engine's check reads its terms from a workspace's personal details, which engine repositories never have, so it was left out of the scaffold. Until then the agent guide forbids personal data, and the forbidden-terms check covers ruled-out words. The pre-commit and pre-push hooks now refuse a forbidden string from the git-ignored local list, and refuse when the list cannot be read (`guideline:review-battery` § Forbidden Strings in the Hooks); what remains is terms read from a named workspace, and failing closed when none is named rather than passing an empty list.
 
 ## Intended Shape
 

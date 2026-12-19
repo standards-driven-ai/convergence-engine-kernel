@@ -1,15 +1,22 @@
 """The change under review and the guardrails it selects."""
 
 import datetime
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import PurePosixPath
 
 from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.record_kinds import RecordLocator
 from convergence_engine_kernel.review.config import ReviewConfig
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.guardrails import Guardrail
 from convergence_engine_kernel.review.sign_off import DEFAULT_SIGN_OFF_REQUIREMENT, SignOffRequirement
 from convergence_engine_kernel.review.surfaces import covered_paths
+
+BACKLOG_ITEM_KIND = "backlog_item"
+# A backlog-only change runs lint and these guardrails only (guideline:review-battery § Selecting Guardrails).
+BACKLOG_ONLY_GUARDRAILS = frozenset({"privacy-and-forbidden-names", "external-claims"})
 
 
 @dataclass(frozen=True)
@@ -37,6 +44,7 @@ class ChangeSet:
     since_reviewed_head: str | None = (
         None  # on a re-run, the head the battery last reviewed: the diff runs from it, not from the merge base
     )
+    backlog_only: bool = False  # every path the request changes is a backlog item: lint and BACKLOG_ONLY_GUARDRAILS only
 
     @property
     def diff_start(self) -> str:
@@ -60,6 +68,13 @@ class Selection:
     not_selected: tuple[str, ...]  # available, but this repository's configuration does not select it
     held_by_sign_off: tuple[str, ...] = ()  # among not_applicable: held because a member signs the Change, outside a signing trial
     not_blocking: tuple[str, ...] = ()  # among selected: run beside a member's signature during a signing trial; recorded, never blocking
+    held_by_backlog_only: tuple[str, ...] = ()  # among not_applicable: held because the request changes only backlog items
+
+
+def is_backlog_only(paths: Iterable[str], kinds: RecordLocator) -> bool:
+    """Whether every path is a backlog item at its kind's home; the backlog's README is not one, and no path is not backlog-only."""
+    located = [kinds.locate(PurePosixPath(path)) for path in paths]
+    return bool(located) and all(record is not None and record.kind.name == BACKLOG_ITEM_KIND for record in located)
 
 
 class UnsignedOnlyRun(Enum):
@@ -98,10 +113,14 @@ def select_guardrails(change_set: ChangeSet, config: ReviewConfig, available: di
     not_applicable: list[str] = []
     held: list[str] = []
     not_blocking: list[str] = []
+    held_by_backlog_only: list[str] = []
     for slug, applies_to in sorted(config.selected_guardrails.items()):
         covered = covered_paths(change_set.selecting_paths, applies_to, config.surfaces)
         marked = available[slug].unsigned_changes_only
-        if marked and unsigned_only is UnsignedOnlyRun.HELD:
+        if change_set.backlog_only and slug not in BACKLOG_ONLY_GUARDRAILS:
+            held_by_backlog_only.append(slug)
+            not_applicable.append(slug)
+        elif marked and unsigned_only is UnsignedOnlyRun.HELD:
             held.append(slug)
             not_applicable.append(slug)
         elif covered:
@@ -111,4 +130,4 @@ def select_guardrails(change_set: ChangeSet, config: ReviewConfig, available: di
         else:
             not_applicable.append(slug)
     not_selected = tuple(sorted(slug for slug in available if slug not in config.selected_guardrails))
-    return Selection(selected, tuple(not_applicable), not_selected, tuple(held), tuple(not_blocking))
+    return Selection(selected, tuple(not_applicable), not_selected, tuple(held), tuple(not_blocking), tuple(held_by_backlog_only))

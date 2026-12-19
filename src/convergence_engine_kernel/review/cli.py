@@ -39,6 +39,7 @@ from convergence_engine_kernel.review.fixtures import (
     scored_answers,
     task_file_name,
 )
+from convergence_engine_kernel.review.forbidden_hook import check_lines, check_pushed, check_staged
 from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkout, repository_root
 from convergence_engine_kernel.review.hybrid import compare, evaluation
 from convergence_engine_kernel.review.hybrid.report import run_json, run_markdown
@@ -86,7 +87,11 @@ def _print_scope(root: Path, base: str | None, head: str, since_reviewed_head: s
         blocking = "\trecorded, not blocking: beside a member's signature during the signing trial" if beside_signature else ""
         print(f"run\t{slug}\t{guardrail.review_pass}\t{len(paths)} path(s){blocking}")
     for slug in scope.selection.not_applicable:
-        reason = "\ta member signs the Change, outside a signing trial" if slug in scope.selection.held_by_sign_off else ""
+        reason = ""
+        if slug in scope.selection.held_by_sign_off:
+            reason = "\ta member signs the Change, outside a signing trial"
+        elif slug in scope.selection.held_by_backlog_only:
+            reason = "\ta backlog-only change: lint and the privacy and external-claims guardrails only"
         print(f"not applicable\t{slug}{reason}")
     for slug in scope.selection.not_selected:
         print(f"not selected\t{slug}")
@@ -351,10 +356,25 @@ def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
     findings = dict(arguments.lint_finding)
     now = datetime.datetime.now(datetime.UTC)
     path = write_run_log(
-        root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since_reviewed_head=arguments.since_reviewed_head
+        root,
+        arguments.base,
+        arguments.mode,
+        findings,
+        cost,
+        now,
+        head=arguments.head,
+        since_reviewed_head=arguments.since_reviewed_head,
+        whole_rerun_reason=arguments.whole_rerun_reason,
     )
     print(path.relative_to(root))
     return 0
+
+
+def _check_forbidden_strings(root: Path, pushed: bool) -> int:
+    check = check_pushed(root, sys.stdin.read()) if pushed else check_staged(root)
+    lines = check_lines(check, "what this push adds" if pushed else "what this commit adds")
+    print("\n".join(lines), file=sys.stderr if check.found else sys.stdout)
+    return 1 if check.found else 0
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -373,6 +393,13 @@ def _parser() -> argparse.ArgumentParser:
     _range_arguments(context)
     _since_reviewed_head_argument(context)
     _range_arguments(commands.add_parser("gate", help="before a merge: refuse any mark not covered by a statement its member signed"))
+    forbidden = commands.add_parser(
+        "check-forbidden-strings",
+        help="the hooks' check: refuse a commit or push that adds a forbidden string, reported by number, never by its text",
+    )
+    added = forbidden.add_mutually_exclusive_group(required=True)
+    added.add_argument("--staged", action="store_true", help="the pre-commit hook: the staged changes")
+    added.add_argument("--pushed", action="store_true", help="the pre-push hook: every pushed commit, from git's lines on standard input")
     reviewers = commands.add_parser("write-reviewers", help="write the selected guardrails' agent definitions and the review-battery skill")
     reviewers.add_argument("--check", action="store_true", help="write nothing; fail if any file is out of date or stale")
     blind = commands.add_parser(
@@ -424,6 +451,10 @@ def _parser() -> argparse.ArgumentParser:
     log.add_argument("--cost", help="a YAML file holding the `cost` block report-costs printed, when the run was measured")
     log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
     _since_reviewed_head_argument(log)
+    log.add_argument(
+        "--whole-rerun-reason",
+        help="on a whole run after an earlier run of this change (a rebase, for example): why it reviewed everything again, in one line",
+    )
     cost = commands.add_parser("report-costs", help="tokens and time of a session's review agents, from the harness's transcripts")
     cost.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
     cost.add_argument("--session", help="the session ID (default: the most recent)")
@@ -470,6 +501,8 @@ def main(argv: list[str] | None = None) -> int:
             return _print_scope(root, arguments.base, arguments.head, arguments.since_reviewed_head)
         if arguments.command == "write-context":
             return _write_context(root, arguments.base, arguments.head, arguments.session_id, arguments.since_reviewed_head)
+        if arguments.command == "check-forbidden-strings":
+            return _check_forbidden_strings(root, arguments.pushed)
         if arguments.command == "gate":
             return _gate(root, arguments.base, arguments.head)
         if arguments.command == "explain-back":

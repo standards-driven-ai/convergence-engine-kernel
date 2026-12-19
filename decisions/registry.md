@@ -98,4 +98,16 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict` | Each message-queue file is named by a UUID minted for it and written once, so merges never conflict |
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |
 | `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace` | In a workspace, a record owns the files it lists in owned_files |
+| `decision:2026-12-15-the-review-battery-is-never-cut-short-and-waits-at-its-third-run` | The review battery is never skipped or cut short to save budget, runs at most three times, waits only when its third run still finds a violation, and reviews a backlog-only change with lint and two guardrails |
+| `decision:2026-12-15-a-grants-qualified-capability-is-checked-where-written-when-its-module-is-selected` | A grant's qualified capability is checked where it is written when its module is selected there, and warned of otherwise |
+| `decision:2026-12-15-copied-record-templates-take-the-pinned-kernels-guidance` | Copied record templates take the pinned kernel's guidance on every migration, outside the frozen steps |
+| `decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command` | An agent that merges a pull request deletes its branch in the same command, in every engine |
+| `decision:2026-12-15-every-new-name-gets-a-naming-pass-before-it-is-committed` | Every new name gets a naming pass before it is committed |
+| `decision:2026-12-15-never-merge-covers-the-default-branch-only` | Never merge covers the default branch only |
+| `decision:2026-12-15-a-members-observations-are-sources-in-a-workspace-and-restated-in-general-terms-elsewhere` | A member's observations are sources in a workspace, and are restated in general terms elsewhere |
+| `decision:2026-12-15-a-fired-trigger-makes-a-backlog-item-ready` | A trigger that has fired makes a backlog item ready, and is not kept as a trigger |
+| `decision:2026-12-15-a-vendor-fact-is-cited-to-the-vendor-wherever-it-is-used` | A vendor fact is cited to the vendor wherever it is used |
+| `decision:2026-12-16-no-record-cites-a-pull-request` | No record cites a pull request, and a record not yet merged is cited by identity alone |
+| `decision:2026-12-16-the-hooks-refuse-a-forbidden-string-a-commit-or-push-adds` | The pre-commit and pre-push hooks refuse a forbidden string a commit or a push adds |
+| `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear` | A kernel pin move refreshes only the scaffold files the engine left unchanged, and stops at anything without a clear path |
 | `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them` | An experiment's subjects receive only what the experiment gives them |

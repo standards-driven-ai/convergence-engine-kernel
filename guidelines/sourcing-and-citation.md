@@ -8,6 +8,8 @@ governed_by:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
   - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
+  - {record_kind: decision, record_uuid: bda7b6b3-0567-4c60-8e59-ea4f3543d601, record_title: "A member's observations are sources in a workspace, and are restated in general terms elsewhere"}
+  - {record_kind: decision, record_uuid: c64fdee2-7737-43f4-bb13-b883bc24dc4d, record_title: "A vendor fact is cited to the vendor wherever it is used"}
 ---
 
 # Sourcing and Citation
@@ -34,7 +36,16 @@ The owning source is the party that controls the fact: a vendor's own documentat
 
 - Aggregators, mirrors, search snippets, secondhand articles, other sessions' notes and model memory are **discovery** channels: used to find a fact, never to confirm one.
 - When a secondhand source reports a primary one, trace it to the primary before citing. If the primary cannot be reached, cite the secondhand source, say that it is secondhand, and mark the statement `TODO(verify)`.
+- **A vendor fact is cited to the vendor wherever it is used,** without exception. A record carries the vendor's citation as the fact's home only where it is the fact's natural home. Elsewhere, citing a record that carries the vendor citation does not stand in for citing the vendor: the record using the fact cites the vendor itself, and may cite the home record too. Why: `decision:2026-12-15-a-vendor-fact-is-cited-to-the-vendor-wherever-it-is-used`.
 - Verify at the surface actually in use. General documentation may describe a capability a particular interface lacks; the surface a member would act on is the one that counts.
+
+## Observations
+
+- **An observation a member provides may become a source in a workspace**, kept and cited there like any other source.
+- **It is citable only within adjoined workspaces:** the workspace that holds it, and those allowed to reference it, whose every reader can also read it (`decision:2026-11-26-a-record-may-reference-another-workspace`).
+- **An official repository (the kernel, an engine, the standards) never cites a session observation.** It restates the point in general terms that stand without it.
+
+Why: `decision:2026-12-15-a-members-observations-are-sources-in-a-workspace-and-restated-in-general-terms-elsewhere`.
 
 ## Citation Form
 

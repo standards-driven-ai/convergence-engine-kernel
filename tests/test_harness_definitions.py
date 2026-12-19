@@ -136,7 +136,7 @@ class TestParsing:
 
     def test_the_kernels_own_definitions_parse_and_render_for_every_harness(self) -> None:
         definitions = read_definitions(KERNEL_ROOT)
-        assert {each.name for each in definitions.skills} == {"review-battery"}
+        assert {each.name for each in definitions.skills} == {"migrate-to-kernel-version", "review-battery"}
         reviewers = [each for each in definitions.agents if each.name.startswith("guard-")]
         consideration = [each for each in definitions.agents if each.name.startswith("consideration-")]
         assert reviewers and all(each.shell_commands for each in reviewers)
