@@ -3,6 +3,7 @@
 import datetime
 import json
 import os
+import re
 import subprocess
 import tomllib
 from pathlib import Path, PurePosixPath
@@ -183,7 +184,7 @@ class TestGeneratedRepository:
         create(tmp_path)
         for path in tmp_path.rglob("*"):
             if path.is_file():
-                assert "${" not in path.read_text(), path
+                assert re.search(r"\$\{(?!\{)", path.read_text()) is None, path  # `${{ … }}` is a GitHub Actions expression
                 assert not path.name.endswith(".tmpl") and not path.name.startswith("dot-")
 
     def test_patterns_are_records_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:

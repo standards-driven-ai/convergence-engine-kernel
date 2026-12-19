@@ -33,12 +33,27 @@ jobs:
       # what GitHub produced, read from its API on 2026-12-16: a kernel pull request's test merge commit ("Merge <head>
       # into <base>") and the merge commits of the last three merged kernel pull requests all list the base first, the
       # head second. If GitHub listed the head first, `HEAD^1` would be the request's head: lint would check the base's
-      # newer records instead of the request's, and pass without saying so.
+      # newer records instead of the request's, and pass without saying so; the next step fails the run instead.
       # `fetch-depth` is the action's own input (its action.yml at this commit, read 2026-12-16).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 2
+      # The tripwire for the gap above: fails the run, before lint, if the merge's second parent is not the pull request's
+      # head, so lint never checks the wrong records silently. "Note that GITHUB_SHA for this event is the last merge commit
+      # of the pull request merge branch. If you want to get the commit ID for the last commit to the head branch of the pull
+      # request, use github.event.pull_request.head.sha instead" (Events that trigger workflows, GitHub,
+      # https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows § pull_request, read
+      # 2026-12-19). Two commits deep holds both parents. Only a pull_request run has a head to compare, hence the condition.
+      - name: The merge's second parent is the pull request's head
+        if: github.event_name == 'pull_request'
+        env:
+          PULL_REQUEST_HEAD: $${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$$(git rev-parse HEAD^2)" != "$$PULL_REQUEST_HEAD" ]; then
+            echo "The merge's second parent is not the pull request's head, so HEAD^1 is not the base: lint would check the wrong records." >&2
+            exit 1
+          fi
       # astral-sh/setup-uv v10.3.3, published 2026-10-28: https://github.com/astral-sh/setup-uv/releases/tag/v10.3.3
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
         with:

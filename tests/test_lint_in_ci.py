@@ -70,3 +70,33 @@ def test_ci_passes_the_base_from_a_checkout_two_commits_deep() -> None:
     assert checkout["with"]["fetch-depth"] == 2
     assert steps[-1]["run"] == "task pre-commit -- --lint-since HEAD^1"
     assert '"$lint_since"' in (KERNEL_ROOT / ".githooks" / "pre-commit").read_text()
+
+
+TRIPWIRE = "The merge's second parent is the pull request's head"
+
+
+def tripwire_step(workflow_path: Path) -> dict[str, object]:
+    steps = yaml.safe_load(workflow_path.read_text())["jobs"]["pre-commit"]["steps"]
+    names = [step.get("name") for step in steps]
+    assert names.index(TRIPWIRE) < len(steps) - 1  # before lint
+    return dict(steps[names.index(TRIPWIRE)])
+
+
+class TestTheParentOrderTripwire:
+    @pytest.mark.parametrize("which", ["kernel", "engine"])
+    def test_it_passes_when_the_second_parent_is_the_head_and_fails_otherwise(
+        self, merged_request: Path, engine_repository: Path, which: str
+    ) -> None:
+        workflow = (KERNEL_ROOT if which == "kernel" else engine_repository) / ".github" / "workflows" / "pre-commit.yml"
+        step = tripwire_step(workflow)
+        assert step["if"] == "github.event_name == 'pull_request'"
+        assert step["env"] == {"PULL_REQUEST_HEAD": "${{ github.event.pull_request.head.sha }}"}
+        head, base = git(merged_request, "rev-parse", "HEAD^2").strip(), git(merged_request, "rev-parse", "HEAD^1").strip()
+        for given, expected in ((head, 0), (base, 1)):
+            result = subprocess.run(
+                ["sh", "-c", str(step["run"])],
+                cwd=merged_request,
+                env={"PATH": "/usr/bin:/bin", "PULL_REQUEST_HEAD": given},
+                capture_output=True,
+            )
+            assert result.returncode == expected
