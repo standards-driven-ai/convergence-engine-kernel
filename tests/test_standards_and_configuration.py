@@ -20,7 +20,7 @@ from convergence_engine_kernel.machine_settings import MACHINE_SETTINGS_KEYS
 from convergence_engine_kernel.modules import selection
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.review import config as review_config
-from convergence_engine_kernel.standings import living_standing
+from convergence_engine_kernel.standings import living_standing, part_standings
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 from tests.conftest import check_ids, fixed_uuid
 
@@ -61,6 +61,39 @@ class TestStandardsBacked:
 
     def test_other_kinds_are_not_standards(self) -> None:
         assert check_standards_backed([summary("backlog/b.md", "backlog_item"), summary("decisions/d.md", "decision")], {}, []) == []
+
+
+def backing(part: str | None) -> RecordReference:
+    return RecordReference("governed_by", "decision", "00000000-0000-4000-8000-000000000001", "A ruling", backs_section=part)
+
+
+PARTED = "# G\n\n## Rules\n\nOne.\n\n### Detail\n\nTwo.\n\n## Exceptions\n\nThree.\n"
+
+
+class TestPartsBacked:
+    def findings(self, *references: RecordReference) -> list[str]:
+        found = check_standards_backed([summary("guidelines/g.md", "guideline", references)], {"guidelines/g.md": PARTED}, [])
+        return [finding.message for finding in found]
+
+    def test_a_decision_backing_the_whole_standard_backs_every_part(self) -> None:
+        assert self.findings(backing(None), backing("Exceptions")) == []
+
+    def test_with_only_part_backing_every_top_level_part_is_named(self) -> None:
+        assert self.findings(backing("Rules"), backing("Exceptions")) == []
+        [message] = self.findings(backing("Rules"))
+        assert "§ Exceptions" in message and "§ Rules" not in message  # § Detail takes § Rules' backing
+
+    def test_a_part_that_is_not_a_heading_is_refused(self) -> None:
+        [message] = self.findings(backing(None), backing("Nowhere"))
+        assert "Nowhere" in message
+
+    def test_each_named_part_is_in_force_once_one_of_its_decisions_is_ratified(self) -> None:
+        assert part_standings("active", {"Rules": [True], "Exceptions": [False], "Both": [False, True]}) == {
+            "Rules": "active",
+            "Exceptions": "draft",
+            "Both": "active",
+        }
+        assert part_standings("retired", {"Rules": [False]}) == {"Rules": "retired"}
 
 
 def standard(kind_name: str, standing: str, path: str = "guidelines/g.md") -> RecordSummary:

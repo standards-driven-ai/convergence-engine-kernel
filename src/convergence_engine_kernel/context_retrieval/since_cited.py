@@ -13,8 +13,9 @@ that holds the pinned commit (`KernelHistory`). Its Changes are those up to the 
 the pinned one, the copy the installed kernel carries. Without such a clone it is held elsewhere, and the view says how
 to give one.
 
-A living record cited in the body as a plain ID (`kind:slug` or its UUID) names no version, so it is listed once as
-"no version cited", without its text: the reader can follow it with `show`, or cite it with a version.
+A living record cited by a plain ID (`kind:slug` or its UUID), in the body or in a front-matter field, names no version,
+so it is listed once as "no version cited", without its text: the reader can follow it with `show`, or cite it with a
+version.
 """
 
 import datetime
@@ -189,13 +190,18 @@ def _is_living(reader: Reader, target: store.Document) -> bool:
     return kind is not None and kind.living
 
 
-def prose_views(reader: Reader, document: store.Document, cited_by_reference: frozenset[str]) -> list[CitedView]:
-    """Each living record the body cites as a plain ID and no reference object cites, once, as naming no version."""
-    edges = [
-        edge
-        for edge in store.outbound(reader.conn, document.file_id)
-        if edge.relation in (CITES, CITES_BY_UUID) and edge.section != FRONT_MATTER_SECTION and edge.target is not None
-    ]
+def plain_id_views(
+    reader: Reader, document: store.Document, cited_by_reference: frozenset[str], fields: tuple[str, ...]
+) -> list[CitedView]:
+    """Each living record cited by a plain ID (`kind:slug` or a UUID), in the body or in a front-matter field, that no
+    reference object cites: once, as naming no version. With `fields`, only those front-matter fields are read."""
+
+    def wanted(edge: store.Edge) -> bool:
+        if edge.section == FRONT_MATTER_SECTION:
+            return not fields or edge.relation in fields
+        return not fields and edge.relation in (CITES, CITES_BY_UUID)
+
+    edges = [edge for edge in store.outbound(reader.conn, document.file_id) if edge.target is not None and wanted(edge)]
     targets = store.documents_by_ids(reader.conn, {edge.target for edge in edges if edge.target is not None})
     views: dict[str, CitedView] = {}
     for edge in edges:
@@ -204,8 +210,10 @@ def prose_views(reader: Reader, document: store.Document, cited_by_reference: fr
             continue
         if target.record_uuid in cited_by_reference or target.record_uuid in views or not _is_living(reader, target):
             continue
-        citation = Citation(PROSE_FIELD, target.record_uuid, target.title, None, None)
-        detail = f"cited in the body as `{edge.raw}` (§ {edge.section}), a plain ID, which names no version"
+        in_front_matter = edge.section == FRONT_MATTER_SECTION
+        citation = Citation(edge.relation if in_front_matter else PROSE_FIELD, target.record_uuid, target.title, None)
+        where = f"in {edge.relation}" if in_front_matter else f"in the body (§ {edge.section})"
+        detail = f"cited {where} as `{edge.raw}`, a plain ID, which names no version"
         views[target.record_uuid] = CitedView(citation, target, NO_VERSION_CITED, detail)
     return list(views.values())
 
@@ -280,8 +288,7 @@ def since_cited(
     named = tuple(fields)
     citations = citations_in(front_matter, named)
     views = [_first_view(reader, root, citation, source_of) for citation in citations]
-    if not named:
-        views += prose_views(reader, document, frozenset(citation.record_uuid for citation in citations))
+    views += plain_id_views(reader, document, frozenset(citation.record_uuid for citation in citations), named)
     texts: dict[_Source, dict[str, str]] = {}
     for source in (own, pinned):
         if source is None:

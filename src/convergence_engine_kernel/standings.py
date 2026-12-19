@@ -13,7 +13,8 @@ A record has ever been in force when it is marked and on the default branch; mar
 removed, so ending a successor never revives the record it replaced.
 
 A living record stores where it stands once in force: active, superseded or retired. Whether an active one is in force
-yet is computed, by `living_standing`, from the marks of the Decisions that back it
+yet is computed, by `living_standing`, from the marks of the Decisions that back it, and part by part, by
+`part_standings`, for a part whose own Decisions are named in `backs_section`
 (decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it).
 """
 
@@ -41,6 +42,13 @@ def living_standing(stored: str, backing_decisions_ratified: Sequence[bool]) -> 
     if stored != Standing.ACTIVE or not backing_decisions_ratified or any(backing_decisions_ratified):
         return stored
     return Standing.DRAFT
+
+
+def part_standings(stored: str, backing_by_part: Mapping[str, Sequence[bool]]) -> dict[str, str]:
+    """Where each part of a living standard stands that names its own backing Decisions (`backs_section`): in force once
+    one of them is ratified, draft until then. A part naming none, and every heading under a named part, takes the
+    standing of the part above it, and at the top the standard's own (`living_standing`)."""
+    return {part: living_standing(stored, ratified) for part, ratified in backing_by_part.items()}
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,8 @@
 """The citations a result makes and the version each names: pure functions over a record's front matter.
 
-A citation is a reference object. It names the version it read in its own `version` (`versions.version_form`), else it
-was read at a commit: its own `read_at_commit`, else the result's, one read-at commit for the whole result with an
-exception on any single citation read at another.
+A citation is a reference object; it names the version it read in its own `version` (`versions.version_form`). The
+read-at commit (`read_at_commit`) is retired: `engine-migrate` turns one into the version it named
+(`versions.numbering`).
 """
 
 import re
@@ -12,7 +12,7 @@ from typing import Any
 
 from convergence_engine_kernel.versions.version_form import VERSION_FIELD, VERSION_FORM, parsed_version
 
-READ_AT_COMMIT_FIELD = "read_at_commit"
+RETIRED_READ_AT_FIELD = "read_at_commit"
 _FULL_COMMIT = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
 
@@ -22,8 +22,7 @@ class Citation:
     record_uuid: str
     record_title: str
     workspace_uuid: str | None
-    read_at_commit: str | None
-    version: str | None = None  # `v{n}` or `v{base}+{tag}`; when given, no read-at commit applies
+    version: str | None = None  # `v{n}` or `v{base}+{tag}`
 
 
 def is_full_commit(value: Any) -> bool:
@@ -40,8 +39,7 @@ def _reference_objects(field: str, value: Any) -> Iterator[tuple[str, dict[str, 
 
 
 def citations_of(fields: dict[str, Any]) -> list[Citation]:
-    """Every reference object in a record's front matter, with the version or read point that applies to it."""
-    result_read_at = fields.get(READ_AT_COMMIT_FIELD)
+    """Every reference object in a record's front matter, with the version it names."""
     found = []
     for name, value in fields.items():
         for field, entry in _reference_objects(name, value):
@@ -52,19 +50,16 @@ def citations_of(fields: dict[str, Any]) -> list[Citation]:
                     record_uuid=str(entry["record_uuid"]),
                     record_title=str(entry.get("record_title", "")),
                     workspace_uuid=entry.get("workspace_uuid"),
-                    read_at_commit=None if version else (entry.get(READ_AT_COMMIT_FIELD) or result_read_at),
                     version=str(version) if version else None,
                 )
             )
     return found
 
 
-def read_point_problem(entry: dict[str, Any]) -> str | None:
-    """What is wrong with one reference object's version or read point, by its form alone."""
-    if READ_AT_COMMIT_FIELD in entry and VERSION_FIELD in entry:
-        return f"names at most one of {READ_AT_COMMIT_FIELD} and {VERSION_FIELD}"
-    if READ_AT_COMMIT_FIELD in entry and not is_full_commit(entry[READ_AT_COMMIT_FIELD]):
-        return f"{READ_AT_COMMIT_FIELD} must be a full, lowercase commit hash"
+def version_problem(entry: dict[str, Any]) -> str | None:
+    """What is wrong with one reference object's version, by its form alone."""
+    if RETIRED_READ_AT_FIELD in entry:
+        return f"{RETIRED_READ_AT_FIELD} is retired: name the version read in {VERSION_FIELD} (`engine-migrate` writes it)"
     if VERSION_FIELD in entry and parsed_version(entry[VERSION_FIELD]) is None:
         return f"{VERSION_FIELD} is {VERSION_FORM}"
     return None

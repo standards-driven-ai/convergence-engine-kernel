@@ -116,20 +116,12 @@ def commit_at(index: VersionIndex, moment: datetime.datetime) -> str | None:
     return None if found is None else found[0]
 
 
-def read_at_commit(index: VersionIndex, root: Path, head: str = "HEAD") -> str:
-    """The commit a session working at `head` reads at: the newest line commit `head` contains."""
-    outside = history.count_line_commits_outside(root, index.tip, head)
-    found = store.line_commit_at(index.conn, index.tip_seq - outside)
-    if found is None:
-        raise NotOnLine(f"{head} contains no commit of {index.branch_ref}'s first-parent line")
-    return found[0]
-
-
 def version_seq(index: VersionIndex, record_uuid: str, number: int) -> int | None:
-    """Where on the line a version of the record is read: where the Change that made it reached the line. A first version
-    is read where the Change that added it reached the line, or, made before Change records existed, at its last state
-    (just before the Change that made the second, or the tip), so it needs no Change to be cited. None for a number the
-    record never had."""
+    """Where on the line the n-th version of the record is read: each `v{n}` names exactly one state, where that version
+    began. `v2` onward begin where the Change that made them reached the line. `v1` is the record's first version: where
+    the Change that added it reached the line, or, for a record made before Change records, its state when versioning
+    began for it, the first Change that covered it, or just before the first altering Change (the tip while nothing has
+    covered it). So `v1` needs no Change to be cited. None for a number the record never had."""
     rows = [row for row in store.record_versions(index.conn, record_uuid) if row.effect != MIGRATING_EFFECT]
     altering = [row.seq for row in rows if row.effect == ALTERING_EFFECT]
     if not 1 <= number <= len(altering) + 1:
@@ -167,31 +159,23 @@ class CitationProblem:
 def cited_commit(index: VersionIndex, root: Path, citation: Citation) -> ReadPoint:
     """The merged commit a citation's version names: the one place a citation's version form is read.
 
-    A citation names its version (`version_form`): `v{n}` is read where the Change that made it reached the line (`version_seq`),
-    and `v{base}+{tag}` as the number its Change gave the record once merged, by the tag alone. A citation with no
-    version is read at its own or the result's `read_at_commit`.
+    A citation names its version (`version_form`): `v{n}` is read where that version began (`version_seq`), and
+    `v{base}+{tag}` as the number its Change gave the record once merged, by the tag alone.
     """
-    if citation.version is not None:
-        version = parsed_version(citation.version)
-        if version is None:
-            return VersionNotResolvable(f"{citation.version} is not {VERSION_FORM}")
-        if isinstance(version, PendingVersion):
-            number = pending_number(index, citation.record_uuid, version)
-            if isinstance(number, CitationProblem):
-                return VersionPending(number.detail) if number.pending else VersionNotResolvable(number.detail)
-        else:
-            number = version.number
-        found_seq = version_seq(index, citation.record_uuid, number)
-        if found_seq is None:
-            return VersionNotResolvable(f"it has no version {number}: v{record_number(index, citation.record_uuid)} is its newest")
-        seq = found_seq
-    elif not citation.read_at_commit:
+    if citation.version is None:
         return NoVersionCited()
+    version = parsed_version(citation.version)
+    if version is None:
+        return VersionNotResolvable(f"{citation.version} is not {VERSION_FORM}")
+    if isinstance(version, PendingVersion):
+        number = pending_number(index, citation.record_uuid, version)
+        if isinstance(number, CitationProblem):
+            return VersionPending(number.detail) if number.pending else VersionNotResolvable(number.detail)
     else:
-        try:
-            seq = line_position(index, root, citation.read_at_commit)
-        except NotOnLine as error:
-            return VersionNotResolvable(str(error))
+        number = version.number
+    seq = version_seq(index, citation.record_uuid, number)
+    if seq is None:
+        return VersionNotResolvable(f"it has no version {number}: v{record_number(index, citation.record_uuid)} is its newest")
     found = store.line_commit_at(index.conn, seq)
     return CitedCommit(found[0], seq) if found else VersionNotResolvable(f"position {seq} is not on {index.branch_ref}'s line")
 
@@ -203,7 +187,7 @@ def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | Cita
         case VersionPending(detail=detail):
             return CitationState(citation, "pending", detail)
         case NoVersionCited():
-            return CitationState(citation, "invalid", "names no version: give the citation a version, or the result a read_at_commit")
+            return CitationState(citation, "invalid", "names no version: give the citation a version (`engine-versions cite`)")
         case VersionNotResolvable(detail=detail):
             return CitationState(citation, "invalid", detail)
 

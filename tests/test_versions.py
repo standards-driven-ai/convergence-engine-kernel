@@ -17,7 +17,7 @@ from convergence_engine_kernel.versions.change_records import (
     misplaced_change_record,
     record_uuid_of,
 )
-from convergence_engine_kernel.versions.citations import Citation, citations_of, is_full_commit, read_point_problem
+from convergence_engine_kernel.versions.citations import Citation, citations_of, is_full_commit, version_problem
 from convergence_engine_kernel.versions.cli import main as versions_main
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh
@@ -48,8 +48,8 @@ def alter(repository: Repository, number: int, method: str, effect: str = "alter
     )
 
 
-def citation(read_at_commit: str | None = None, version: str | None = None, record_uuid: str = RECORD) -> Citation:
-    return Citation("cites_decisions", record_uuid, "record", None, read_at_commit, version)
+def citation(version: str | None = None, record_uuid: str = RECORD) -> Citation:
+    return Citation("cites_decisions", record_uuid, "record", None, version)
 
 
 class TestChangeRecords:
@@ -105,14 +105,14 @@ class TestNumbers:
         assert queries.record_number(found, RECORD) == 1
         assert [version.change_uuid for version in queries.record_versions(found, RECORD)] == [change_uuid(1)]
         assert queries.changes_since(found, RECORD, seq) == []
-        assert queries.citation_state(found, tmp_path, citation(read_at)).status == "current"
+        assert queries.citation_state(found, tmp_path, citation("v1")).status == "current"
         alter(repository, 3, "merge", effect="corrected")
         alter(repository, 4, "merge")
         found = refresh(tmp_path)
         assert queries.record_number(found, RECORD) == 2
         assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 1, 2]
         assert [row.effect for row in queries.changes_since(found, RECORD, seq)] == ["corrected", "altered"]
-        assert queries.citation_state(found, tmp_path, citation(read_at)).status == "out-of-date"
+        assert queries.citation_state(found, tmp_path, citation("v1")).status == "out-of-date"
 
     def test_two_records_are_counted_apart(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -297,16 +297,6 @@ class TestDefaultBranchAtADate:
 
 
 class TestReadAt:
-    def test_work_on_a_branch_reads_at_the_newest_merged_commit_it_contains(self, tmp_path: Path) -> None:
-        repository = seeded(tmp_path)
-        merged = repository.head()
-        repository.start_branch("work")
-        repository.commit("Branch work")
-        repository.git("checkout", "-q", "main")
-        alter(repository, 2, "merge")
-        repository.git("checkout", "-q", "work")
-        assert queries.read_at_commit(refresh(tmp_path), tmp_path) == merged
-
     def test_a_branch_commit_is_not_on_the_line(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         repository.start_branch("work")
@@ -317,26 +307,13 @@ class TestReadAt:
 
 class TestCitationsUnderEachMergeMethod:
     @pytest.mark.parametrize("method", MERGE_METHODS)
-    def test_a_merged_read_at_commit_keeps_resolving_and_goes_out_of_date_on_an_alteration(self, tmp_path: Path, method: str) -> None:
+    def test_a_merged_version_keeps_resolving_and_goes_out_of_date_on_an_alteration(self, tmp_path: Path, method: str) -> None:
         repository = seeded(tmp_path)
-        read_at = repository.head()
         alter(repository, 2, method, effect="corrected")
-        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(read_at)).status == "current"
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation("v1")).status == "current"
         alter(repository, 3, method)
-        state = queries.citation_state(refresh(tmp_path), tmp_path, citation(read_at))
+        state = queries.citation_state(refresh(tmp_path), tmp_path, citation("v1"))
         assert (state.status, state.cited_number, state.current_number) == ("out-of-date", 1, 2)
-
-    @pytest.mark.parametrize("method", ("squash", "rebase"))
-    def test_a_branch_commit_cited_before_a_squash_or_rebase_names_nothing_merged(self, tmp_path: Path, method: str) -> None:
-        repository = seeded(tmp_path)
-        repository.start_branch("request-2")
-        repository.write(RECORD_PATH, record_text(RECORD, "record", "Changed."))
-        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
-        branch_commit = repository.commit("Request", change_uuid(2))
-        repository.git("checkout", "-q", "main")
-        repository.request("other", "merge", change_uuid(3), [Covered(OTHER, "added")], {OTHER_PATH: record_text(OTHER, "other", "x")})
-        repository.merge("request-2", method)
-        assert queries.citation_state(refresh(tmp_path), tmp_path, citation(branch_commit)).status == "invalid"
 
     @pytest.mark.parametrize("method", MERGE_METHODS)
     def test_a_citation_by_the_requests_own_change_resolves_after_any_merge(self, tmp_path: Path, method: str) -> None:
@@ -346,51 +323,44 @@ class TestCitationsUnderEachMergeMethod:
         repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
         repository.commit("Request", change_uuid(2))
         assert (
-            queries.citation_state(refresh(tmp_path), tmp_path, citation(None, "v1+" + change_uuid(2).replace("-", "")[-6:])).status
-            == "pending"
+            queries.citation_state(refresh(tmp_path), tmp_path, citation("v1+" + change_uuid(2).replace("-", "")[-6:])).status == "pending"
         )
         repository.merge("request-2", method)
-        state = queries.citation_state(refresh(tmp_path), tmp_path, citation(None, "v1+" + change_uuid(2).replace("-", "")[-6:]))
+        state = queries.citation_state(refresh(tmp_path), tmp_path, citation("v1+" + change_uuid(2).replace("-", "")[-6:]))
         assert (state.status, state.cited_number) == ("current", 2)
         alter(repository, 3, method)
         assert (
-            queries.citation_state(refresh(tmp_path), tmp_path, citation(None, "v1+" + change_uuid(2).replace("-", "")[-6:])).status
+            queries.citation_state(refresh(tmp_path), tmp_path, citation("v1+" + change_uuid(2).replace("-", "")[-6:])).status
             == "out-of-date"
         )
 
     def test_a_record_held_elsewhere_is_unchecked(self, tmp_path: Path) -> None:
         seeded(tmp_path)
-        assert queries.citation_state(refresh(tmp_path), tmp_path, citation("a" * 40, record_uuid=OTHER)).status == "unchecked"
+        assert queries.citation_state(refresh(tmp_path), tmp_path, citation("v1", record_uuid=OTHER)).status == "unchecked"
 
-    def test_a_citation_with_no_read_point_is_invalid(self, tmp_path: Path) -> None:
+    def test_a_citation_with_no_version_is_invalid(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         assert queries.citation_state(refresh(tmp_path), tmp_path, citation()).status == "invalid"
 
 
 class TestCitationsOfAResult:
-    def test_the_results_read_at_commit_applies_unless_a_citation_names_its_own(self) -> None:
-        own, result = "b" * 40, "a" * 40
+    def test_each_reference_object_gives_its_version(self) -> None:
         fields = {
-            "read_at_commit": result,
             "cites_decisions": [
                 {"record_kind": "decision", "record_uuid": RECORD, "record_title": "x"},
-                {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "read_at_commit": own},
                 {"record_kind": "decision", "record_uuid": OTHER, "record_title": "y", "version": "v4+00ab12"},
             ],
         }
-        found = citations_of(fields)
-        assert [(item.read_at_commit, item.version) for item in found] == [(result, None), (own, None), (None, "v4+00ab12")]
+        assert [item.version for item in citations_of(fields)] == [None, "v4+00ab12"]
 
-    def test_a_read_point_is_a_full_lowercase_hash_and_only_one_kind(self) -> None:
+    def test_a_version_has_the_version_form_and_a_read_at_commit_is_retired(self) -> None:
         assert is_full_commit("a" * 40) and is_full_commit("b" * 64)
         assert not is_full_commit("a" * 7) and not is_full_commit("A" * 40)
-        assert read_point_problem({"read_at_commit": "a" * 40}) is None
-        assert read_point_problem({"read_at_commit": "abc1234"}) is not None
-        assert read_point_problem({"read_at_commit": "a" * 40, "version": "v2"}) is not None
+        assert version_problem({"read_at_commit": "a" * 40}) is not None
         for good in ("v1", "v12", "v3+0a1b2c", "v3+0a1b2c3d"):
-            assert read_point_problem({"version": good}) is None
+            assert version_problem({"version": good}) is None
         for bad in ("v0", "3", "v3+", "v3+0a1b2", "v3+0A1B2C", "v3-0a1b2c", "V3", 3):
-            assert read_point_problem({"version": bad}) is not None
+            assert version_problem({"version": bad}) is not None
 
 
 class TestAgreement:
@@ -514,22 +484,19 @@ class TestPullRequestCheck:
 
 
 class TestCommandLine:
-    def test_number_list_and_read_at(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_number_and_list(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repository = seeded(tmp_path)
         alter(repository, 2, "merge")
         assert versions_main(["--root", str(tmp_path), "number", RECORD]) == 0
         assert versions_main(["--root", str(tmp_path), "list", RECORD]) == 0
-        assert versions_main(["--root", str(tmp_path), "read-at"]) == 0
         lines = capsys.readouterr().out.splitlines()
         assert lines[0] == "2"
         assert lines[1].startswith("1 added") and lines[2].startswith("2 altered")
-        assert lines[3] == repository.head()
 
     def test_stale_exits_one_for_an_out_of_date_citation_and_zero_when_current(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
-        read_at = repository.head()
-        cited = f"  - {{record_kind: decision, record_uuid: {RECORD}, record_title: record}}\n"
-        result = f"---\nread_at_commit: {read_at}\ncites_decisions:\n{cited}---\n"
+        cited = f"  - {{record_kind: decision, record_uuid: {RECORD}, record_title: record, version: v1}}\n"
+        result = f"---\ncites_decisions:\n{cited}---\n"
         repository.write("results/result.md", result)
         assert versions_main(["--root", str(tmp_path), "stale", "results/result.md"]) == 0
         alter(repository, 2, "merge")

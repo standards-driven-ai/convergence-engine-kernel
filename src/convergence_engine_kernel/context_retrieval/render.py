@@ -87,7 +87,7 @@ def render_find(
     return "\n".join(lines) + "\n"
 
 
-def render_show(reader: Reader, document: store.Document) -> str:
+def render_show(reader: Reader, document: store.Document, root: Path | None = None) -> str:
     conn = reader.conn
     outbound = store.outbound(conn, document.file_id)
     inbound = store.inbound(conn, document)
@@ -97,6 +97,9 @@ def render_show(reader: Reader, document: store.Document) -> str:
         f"Title: {document.title}",
         f"Kind: {document.kind or '-'}\tStanding: {reader.standing(document) or '-'}\tUUID: {document.record_uuid or '-'}",
     ]
+    parts = reader.part_standings(root, document) if root is not None else {}
+    if parts:
+        lines.append("Parts backed by their own Decisions: " + "; ".join(f"§ {part}: {standing}" for part, standing in parts.items()))
     former = store.former_ids_of(conn, document.path)
     if former:
         lines.append(f"Former IDs: {', '.join(former)}")

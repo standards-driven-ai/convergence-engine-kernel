@@ -86,8 +86,9 @@ from convergence_engine_kernel.lint.principle_checks import (
 )
 from convergence_engine_kernel.lint.read_point_checks import (
     VersionLookup,
-    check_read_points,
-    has_read_points,
+    check_versions,
+    has_versions,
+    retired_read_point_findings,
     unchecked_findings,
 )
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
@@ -1065,18 +1066,20 @@ def _check_citation_graph(
     return findings
 
 
-def _check_read_points(files: RepositoryFiles, local: list[RecordSummary]) -> list[Finding]:
-    """Citations name a version the record has had, a pending one whose Change is here or merged, or a merged commit.
+def _check_citation_versions(files: RepositoryFiles, local: list[RecordSummary]) -> list[Finding]:
+    """Citations name a version the record has had, or a pending one whose Change is here or merged; no result keeps
+    the retired read-at commit.
 
-    Needs the version index, so it runs only when a record carries a read point; where git cannot answer (a shallow
-    clone, no default branch), each such record is reported as unchecked instead.
+    Needs the version index, so it runs only when a citation names a version; where git cannot answer (a shallow clone,
+    no default branch), each such record is reported as unchecked instead.
     """
-    if not has_read_points(local):
-        return []
+    retired = retired_read_point_findings(local)
+    if not has_versions(local):
+        return retired
     try:
         index = refresh_version_index(files.root)
     except HistoryUnavailable as error:
-        return unchecked_findings(local, str(error))
+        return retired + unchecked_findings(local, str(error))
     open_covering: dict[str, set[str]] = {}
     for path in sorted(path for path in files.paths if is_change_record_path(path)):
         declaration = change_declaration(files.text(path))
@@ -1095,12 +1098,7 @@ def _check_read_points(files: RepositoryFiles, local: list[RecordSummary]) -> li
         merged_changes=merged_changes,
         open_changes=lambda record_uuid: frozenset(open_covering.get(record_uuid, ())),
     )
-    return check_read_points(
-        local,
-        frozenset(summary.record_uuid for summary in local),
-        lambda commit: version_store.line_seq(index.conn, commit) is not None,
-        lookup,
-    )
+    return retired + check_versions(local, frozenset(summary.record_uuid for summary in local), lookup)
 
 
 def _check_union_tables(files: RepositoryFiles, texts: dict[str, str]) -> list[Finding]:
@@ -1242,7 +1240,7 @@ def lint_scope(
     findings.extend(_check_text(files, texts, config, kinds, vocabularies, local, installed, deleted))
     findings.extend(_check_terms(files, texts, config))
     findings.extend(_run_providers(root, config, modules, files, local))
-    findings.extend(_check_read_points(files, local))
+    findings.extend(_check_citation_versions(files, local))
     findings.extend(_check_union_tables(files, texts))
     findings.extend(_check_shapes_current(files))
     record_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731

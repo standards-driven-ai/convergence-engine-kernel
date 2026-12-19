@@ -131,7 +131,7 @@ def run_show(index: OpenIndex, args: argparse.Namespace) -> int:
         print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
         return EXIT_NOT_FOUND
     for document in found:
-        _deliver(index.root, "show", args.subject, render.render_show(reader, document), [document.path], False)
+        _deliver(index.root, "show", args.subject, render.render_show(reader, document, index.root), [document.path], False)
     return 0
 
 
@@ -150,8 +150,9 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
 SINCE_CITED_DESCRIPTION = """\
 For each reference object in the subject's front matter that cites a living record, it gives:
 
-- the text at the version the citation names: for `v{n}`, the commit where the Change that made it reached the default
-  branch (a first version made before any Change: its last state); for a read-at commit, that commit (guideline:versioning § Citations);
+- the text at the version the citation names, `v{n}`: the state where that version began, the commit where the Change
+  that made it reached the default branch; for a record made before Change records, `v1` is its state when versioning
+  began for it (guideline:versioning § Citations);
 - the current text, this checkout's file;
 - a unified diff from the one to the other, or "unchanged";
 - the Changes between, from the version index: each Change covering the record that reached the default branch after
@@ -159,13 +160,13 @@ For each reference object in the subject's front matter that cites a living reco
   correcting (any other effect by its own name; a migration's touch is left out). An edit in this checkout not yet
   merged shows in the diff with no Change listed.
 
-Where there is no version to compare, it says why and gives the current text alone: the citation and its result name
-no version; the version is pending (`v{base}+{tag}`, whose Change is not yet on the default branch); or it is not
-resolvable (a number the record never had, a commit off the default branch's first-parent line, or a file git cannot
-find there). A sealed record gets no view, since its text never changes; a record held by a workspace or another
-repository is left to its holder. A record of the pinned kernel is read in the kernel's history when --kernel-clone
-names a local clone holding the pinned commit: its Changes up to that commit, its current text the pinned one. A living
-record cited in the body as a plain ID is listed as naming no version, without its text.
+Where there is no version to compare, it says why and gives the current text alone: the citation names no version;
+the version is pending (`v{base}+{tag}`, whose Change is not yet on the default branch); or it is not resolvable (a
+number the record never had, or a file git cannot find there). A sealed record gets no view, since its text never
+changes; a record held by a workspace or another repository is left to its holder. A record of the pinned kernel is
+read in the kernel's history when --kernel-clone names a local clone holding the pinned commit: its Changes up to that
+commit, its current text the pinned one. A living record cited by a plain ID, in the body or in a front-matter field,
+is listed as naming no version, without its text.
 Where history is missing (a shallow clone), it fails closed and names the command to run, as engine-versions does.
 """
 

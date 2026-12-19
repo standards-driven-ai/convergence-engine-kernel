@@ -1,10 +1,10 @@
-"""Pure checks on the version each citation names: a merged version, a pending one, or a merged commit read at.
+"""Pure checks on the version each citation names (guideline:versioning § Citations).
 
-A read-at commit is on the default branch's first-parent line, so it names a state already merged; a branch commit is
-refused, because a later squash or rebase of that branch would leave it naming nothing. A version is `v{n}`, a number
-the record has had, or `v{base}+{tag}`, the version a Change makes before it merges, named by the end of its UUID
-(guideline:versioning § Citations). A pending version is reported until `engine-versions number-citations` writes its
-number; one whose Change is nowhere to be found, abandoned or not merged, is refused.
+A version is `v{n}`, a number the record has had, or `v{base}+{tag}`, the version a Change makes before it merges,
+named by the end of its UUID. A pending version is reported until `engine-versions number-citations` writes its
+number; one whose Change is nowhere to be found, abandoned or not merged, is refused on every branch, so nothing
+unresolved reaches the default branch. The retired read point, `read_at_commit`, is refused until `engine-migrate`
+turns it into a version.
 """
 
 from collections.abc import Callable, Mapping
@@ -55,45 +55,33 @@ def _version_findings(summary: RecordSummary, reference: RecordReference, label:
     return [Finding("CITATION_UNRESOLVED", summary.path, message)]
 
 
-def _reference_findings(
-    summary: RecordSummary, reference: RecordReference, is_on_line: Callable[[str], bool], lookup: VersionLookup
-) -> list[Finding]:
-    label = f"{reference.field}: {reference.record_title}"
-    if reference.version is not None:
-        return _version_findings(summary, reference, label, lookup)
-    commit = reference.read_at_commit or summary.read_at_commit
-    if commit is not None and not is_on_line(commit):
-        message = (
-            f"{label}: {commit} is not a merged commit on the default branch's first-parent line; cite one that is, never a branch commit"
-        )
-        return [Finding("READ_AT_COMMIT", summary.path, message)]
-    return []
+def retired_read_point_findings(local: list[RecordSummary]) -> list[Finding]:
+    """A result that still names one read-at commit for its citations: retired, so `engine-migrate` turns it into versions."""
+    message = "read_at_commit is retired: each citation names the version it read in `version`; `engine-migrate` writes them"
+    return [Finding("READ_AT_COMMIT", summary.path, message) for summary in local if summary.read_at_commit is not None]
 
 
-def check_read_points(
-    local: list[RecordSummary], local_uuids: frozenset[str], is_on_line: Callable[[str], bool], lookup: VersionLookup
-) -> list[Finding]:
-    """Every citation of a record this repository holds names a version it has had, a pending version whose Change is
-    here or merged, or a merged commit.
+def check_versions(local: list[RecordSummary], local_uuids: frozenset[str], lookup: VersionLookup) -> list[Finding]:
+    """Every citation of a record this repository holds names a version it has had, or a pending version whose Change
+    is here or merged.
 
     A record held elsewhere (another workspace, the pinned kernel) is checked where it is held.
     """
     findings: list[Finding] = []
     for summary in local:
-        if summary.read_at_commit is not None and not is_on_line(summary.read_at_commit):
-            message = f"read_at_commit {summary.read_at_commit} is not a merged commit on the default branch's first-parent line"
-            findings.append(Finding("READ_AT_COMMIT", summary.path, message))
         for reference in summary.references:
-            if reference.workspace_uuid is None and reference.record_uuid in local_uuids:
-                findings.extend(_reference_findings(summary, reference, is_on_line, lookup))
+            if reference.version is not None and reference.workspace_uuid is None and reference.record_uuid in local_uuids:
+                findings.extend(_version_findings(summary, reference, f"{reference.field}: {reference.record_title}", lookup))
     return findings
 
 
-def has_read_points(local: list[RecordSummary]) -> bool:
-    return any(summary.read_at_commit or any(ref.read_at_commit or ref.version for ref in summary.references) for summary in local)
+def has_versions(local: list[RecordSummary]) -> bool:
+    return any(ref.version for summary in local for ref in summary.references)
 
 
 def unchecked_findings(local: list[RecordSummary], reason: str) -> list[Finding]:
     return [
-        Finding("READ_AT_UNCHECKED", summary.path, f"read points not checked: {reason}") for summary in local if has_read_points([summary])
+        Finding("READ_AT_UNCHECKED", summary.path, f"citation versions not checked: {reason}")
+        for summary in local
+        if has_versions([summary])
     ]

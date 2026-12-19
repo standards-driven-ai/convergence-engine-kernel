@@ -127,3 +127,125 @@ def open_change_coverage(root: Path, paths: Iterable[str], index: VersionIndex) 
         if declaration is not None and store.change_seq(index.conn, declaration.change_uuid) is None:
             found[declaration.change_uuid] = frozenset(item.record_uuid for item in declaration.covered)
     return found
+
+
+# ---------- the retired read point ----------
+
+NumberAt = Callable[[str, str], int | None]  # a record's number at a commit on the line; None where it cannot be told
+_RESULT_READ_AT = re.compile(r"^read_at_commit:[ \t]*['\"]?(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})['\"]?[ \t]*\n", re.MULTILINE)
+_OWN_READ_AT = re.compile(r"(?P<key>\bread_at_commit:[ \t]*)['\"]?(?P<commit>[0-9a-f]{40}|[0-9a-f]{64})['\"]?")
+_FLOW_OBJECT = re.compile(r"\{[^{}]*\brecord_uuid:[^{}]*\}")
+_HAS_VERSION = re.compile(r"\bversion:")
+_WORKSPACE = re.compile(r"\bworkspace_uuid:")
+
+
+@dataclass(frozen=True)
+class Versioned:
+    text: str
+    rewritten: int
+    unresolved: int  # read points left in place: a record held elsewhere, or a commit off the line
+
+
+def _versioned_flow(entry: str, result_commit: str | None, number_at: NumberAt) -> tuple[str, int, int]:
+    record = _RECORD_UUID.search(entry)
+    if record is None or _WORKSPACE.search(entry):
+        return entry, 0, int(bool(_OWN_READ_AT.search(entry)) or result_commit is not None)
+    own = _OWN_READ_AT.search(entry)
+    commit = own.group("commit") if own else None if _HAS_VERSION.search(entry) else result_commit
+    if commit is None:
+        return entry, 0, 0
+    number = number_at(record.group("uuid"), commit)
+    if number is None:
+        return entry, 0, 1
+    if own:
+        return _OWN_READ_AT.sub(f"version: {MergedVersion(number)}", entry, count=1), 1, 0
+    return entry[:-1].rstrip() + f", version: {MergedVersion(number)}}}", 1, 0
+
+
+def _block_items(lines: list[str]) -> list[tuple[int, int]]:
+    """Each block-style list item holding a `record_uuid:` line: its first line and the line after its last."""
+    items = []
+    for start, line in enumerate(lines):
+        item = _ITEM_START.match(line)
+        if item is None or "{" in line:
+            continue
+        indent = len(item.group("indent"))
+        end = start + 1
+        while (
+            end < len(lines)
+            and lines[end].strip()
+            and len(lines[end]) - len(lines[end].lstrip()) > indent
+            and not lines[end].lstrip().startswith("- ")
+        ):
+            end += 1
+        if any(_RECORD_UUID.search(lines[n]) for n in range(start, end)):
+            items.append((start, end))
+    return items
+
+
+def versioned_read_points(front_matter: str, number_at: NumberAt) -> Versioned:
+    """The front matter with each retired read-at commit turned into the version it named: a citation's own becomes its
+    `version`, and the result's is written into each citation that names neither, then removed. A read point that
+    cannot be told (a record held elsewhere, a commit off the line) is left, and counted."""
+    result = _RESULT_READ_AT.search(front_matter)
+    result_commit = result.group("commit") if result else None
+    rewritten = unresolved = 0
+    lines = front_matter.splitlines(keepends=True)
+    for position, line in enumerate(lines):
+
+        def flow(match: re.Match[str]) -> str:
+            nonlocal rewritten, unresolved
+            text, done, left = _versioned_flow(match.group(0), result_commit, number_at)
+            rewritten, unresolved = rewritten + done, unresolved + left
+            return text
+
+        lines[position] = _FLOW_OBJECT.sub(flow, line)
+    for start, end in reversed(_block_items(lines)):
+        block = "".join(lines[start:end])
+        record = _RECORD_UUID.search(block)
+        own = _OWN_READ_AT.search(block)
+        if record is None or (own is None and (_HAS_VERSION.search(block) or result_commit is None)):
+            continue
+        number = None if _WORKSPACE.search(block) else number_at(record.group("uuid"), own.group("commit") if own else str(result_commit))
+        if number is None:
+            unresolved += 1
+            continue
+        rewritten += 1
+        if own:
+            lines[start:end] = _OWN_READ_AT.sub(f"version: {MergedVersion(number)}", block, count=1).splitlines(keepends=True)
+        else:
+            indent = " " * (len(lines[start]) - len(lines[start].lstrip()) + 2)
+            lines.insert(end, f"{indent}version: {MergedVersion(number)}\n")
+    text = "".join(lines)
+    if result is not None and not unresolved:
+        text = _RESULT_READ_AT.sub("", text, count=1)
+    return Versioned(text, rewritten, unresolved)
+
+
+def has_read_points(text: str) -> bool:
+    split = split_front_matter(text)
+    return split.front_matter_text is not None and "read_at_commit:" in split.front_matter_text
+
+
+def versioned_text(text: str, number_at: NumberAt) -> Versioned:
+    split = split_front_matter(text)
+    if split.front_matter_text is None or "read_at_commit:" not in split.front_matter_text:
+        return Versioned(text, 0, 0)
+    found = versioned_read_points(split.front_matter_text, number_at)
+    changed = found.text != split.front_matter_text
+    return Versioned("---\n" + found.text + "---\n" + split.body if changed else text, found.rewritten, found.unresolved)
+
+
+def number_at_commit(index: VersionIndex, root: Path) -> NumberAt:
+    """A record's number at a commit, from the version index: None for a record this repository's history does not
+    hold, or a commit off the default branch's first-parent line."""
+
+    def number_at(record_uuid: str, commit: str) -> int | None:
+        if not store.record_is_known(index.conn, record_uuid):
+            return None
+        try:
+            return queries.record_number(index, record_uuid, queries.line_position(index, root, commit))
+        except queries.NotOnLine:
+            return None
+
+    return number_at

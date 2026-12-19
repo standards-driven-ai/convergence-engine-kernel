@@ -20,6 +20,7 @@ from convergence_engine_kernel.modules.engine_slots import (
     standards_slot_problems,
 )
 from convergence_engine_kernel.record_kinds import (
+    BACKS_SECTION_FIELD,
     ENGINE_FIELDS,
     ENGINE_UUID_VERSION,
     GRANT_KIND,
@@ -48,7 +49,7 @@ from convergence_engine_kernel.record_kinds import (
 )
 from convergence_engine_kernel.standings import Relationships
 from convergence_engine_kernel.utc_times import UTC_TIME_EXAMPLE, as_aware_time, not_in_utc_message, times_not_in_utc
-from convergence_engine_kernel.versions.citations import is_full_commit, read_point_problem
+from convergence_engine_kernel.versions.citations import is_full_commit, version_problem
 
 CAPABILITY_PATTERN = SLUG_PATTERN
 CITATION_PATTERN = re.compile(r"^`?(?P<prefix>[a-z][a-z0-9-]*):(?P<slug>[a-z0-9][a-z0-9.-]*)`?$")
@@ -81,8 +82,8 @@ class RecordReference:
     section: str | None = None
     part: str | None = None
     workspace_uuid: str | None = None
-    read_at_commit: str | None = None
     version: str | None = None  # the version it read: `v{n}`, or `v{base}+{tag}` while its Change is unmerged
+    backs_section: str | None = None  # on a standard's Decision: the heading of the standard's own part it backs
 
 
 @dataclass(frozen=True)
@@ -106,7 +107,7 @@ class RecordSummary:
     mark: Mapping[str, Any] | None = None  # a well-formed `ratified` mark, as written
     scope: str | None = None
     concerns: tuple[str, ...] = ()
-    read_at_commit: str | None = None  # the result-wide read point of its citations
+    read_at_commit: str | None = None  # the retired result-wide read point, reported until `engine-migrate` removes it
     standing: str | None = None  # a living record's stored standing
     selected_module_slug: str | None = None  # the selected standard module it sits in; None for this repository's and the kernel's
 
@@ -176,6 +177,8 @@ def _vocabulary_list_problem(value: Any, allowed: frozenset[str]) -> str | None:
 
 def reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_extra: tuple[str, ...]) -> str | None:
     allowed_keys = set(REFERENCE_OBJECT_FIELDS + REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra)
+    if isinstance(entry, dict) and READ_AT_COMMIT_FIELD in entry:
+        return version_problem(entry)
     if not isinstance(entry, dict) or not set(REFERENCE_OBJECT_FIELDS) <= set(entry) or not set(entry) <= allowed_keys:
         optional = REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra
         return f"holds exactly {', '.join(REFERENCE_OBJECT_FIELDS)}, and optionally {', '.join(optional)}"
@@ -193,7 +196,9 @@ def reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_ex
             return f"{key} must be one line of text"
     if "workspace_uuid" in entry and uuid_version(entry["workspace_uuid"]) != 4:
         return "workspace_uuid must be the workspace's lowercase version 4 UUID"
-    return read_point_problem(entry)
+    if BACKS_SECTION_FIELD in entry and (record_kind != "decision" or not is_text(entry[BACKS_SECTION_FIELD])):
+        return f"{BACKS_SECTION_FIELD} names, on a Decision's entry only, one heading of this record that the Decision backs"
+    return version_problem(entry)
 
 
 def _as_reference(field_name: str, entry: dict[str, Any]) -> RecordReference:
@@ -205,8 +210,8 @@ def _as_reference(field_name: str, entry: dict[str, Any]) -> RecordReference:
         section=entry.get("section"),
         part=entry.get("part"),
         workspace_uuid=entry.get("workspace_uuid"),
-        read_at_commit=entry.get("read_at_commit"),
         version=str(entry["version"]) if "version" in entry else None,
+        backs_section=str(entry[BACKS_SECTION_FIELD]) if BACKS_SECTION_FIELD in entry else None,
     )
 
 
@@ -619,7 +624,7 @@ def _summary(context: _RecordContext, fields: dict[str, Any], body: str) -> Reco
         mark=fields["ratified"] if "ratified" in fields and not mark_failed else None,
         scope=fields["scope"] if isinstance(fields.get("scope"), str) else None,
         concerns=_strings(fields.get("concerns")),
-        read_at_commit=fields.get(READ_AT_COMMIT_FIELD) if is_full_commit(fields.get(READ_AT_COMMIT_FIELD)) else None,
+        read_at_commit=str(fields[READ_AT_COMMIT_FIELD]) if READ_AT_COMMIT_FIELD in fields else None,
         standing=fields["standing"] if isinstance(fields.get("standing"), str) else None,
     )
 

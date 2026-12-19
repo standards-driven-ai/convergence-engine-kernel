@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.lint.checks import STANDARD_KINDS, RecordReference, RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.markdown import table_references
+from convergence_engine_kernel.markdown import lines_outside_fences, table_references
 from convergence_engine_kernel.record_kinds import RELATIONSHIP_FIELDS
 
 _DECISION_SLUG = re.compile(r"`decision:([a-z0-9][a-z0-9.-]*)`")
@@ -164,12 +164,31 @@ def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], in
         is_standard = summary.kind_name in STANDARD_RECORD_KINDS or (summary.kind_name == "registry" and summary.path not in indexes)
         if not is_standard:
             continue
-        names_decision = any(reference.record_kind == "decision" for reference in summary.references)
-        if not names_decision and not _DECISION_SLUG.search(texts.get(summary.path, "")):
+        decisions = [reference for reference in summary.references if reference.record_kind == "decision"]
+        text = texts.get(summary.path, "")
+        if not decisions and not _DECISION_SLUG.search(text):
             findings.append(
                 Finding("STANDARD_BACKED", summary.path, f"a {summary.kind_name} is a standard, so it names the Decision that backs it")
             )
+            continue
+        findings += [Finding("STANDARD_BACKED", summary.path, problem) for problem in part_backing_problems(decisions, text)]
     return findings
+
+
+def part_backing_problems(decisions: list[RecordReference], text: str) -> list[str]:
+    """Every part of a standard is backed: each `backs_section` names a heading of it, and where no Decision backs the
+    whole standard, every top-level part (`##`) is named by one. A heading under a named part takes that part's backing."""
+    lines = lines_outside_fences(split_front_matter(text).body)
+    headings = {line.lstrip("#").strip() for line in lines if line.startswith("#")}
+    named = {reference.backs_section for reference in decisions if reference.backs_section is not None}
+    problems = [f"backs_section `{part}` is not a heading of this standard" for part in sorted(named - headings)]
+    if any(reference.backs_section is None for reference in decisions) or _DECISION_SLUG.search(text):
+        return problems
+    top = [line[3:].strip() for line in lines if line.startswith("## ")]
+    unbacked = [part for part in top if part not in named]
+    if unbacked:
+        problems.append(f"no Decision backs § {', § '.join(unbacked)}: name one in backs_section, or one that backs the whole standard")
+    return problems
 
 
 # A living record stores only where it stands once in force; whether it is in force yet is computed from the marks of the

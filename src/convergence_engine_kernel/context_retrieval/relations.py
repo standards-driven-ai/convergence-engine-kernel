@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
+from pathlib import Path
 from posixpath import basename, dirname
 
 from convergence_engine_kernel.context_retrieval import store
@@ -23,10 +24,18 @@ from convergence_engine_kernel.context_retrieval.considerations import (
     StatedConsideration,
     considerations,
 )
-from convergence_engine_kernel.context_retrieval.extraction import UUID, citation_pattern, is_literal_needle
+from convergence_engine_kernel.context_retrieval.extraction import FRONT_MATTER_SECTION, UUID, citation_pattern, is_literal_needle
 from convergence_engine_kernel.context_retrieval.stems import query_words, stem_variants
-from convergence_engine_kernel.record_kinds import DECLARATION_FILE, RELATIONSHIP_FIELDS
-from convergence_engine_kernel.standings import Relationships, SealedRecord, StandingReport, compute_standings, living_standing
+from convergence_engine_kernel.record_kinds import BACKS_SECTION_FIELD, DECLARATION_FILE, RELATIONSHIP_FIELDS
+from convergence_engine_kernel.standings import (
+    Relationships,
+    SealedRecord,
+    StandingReport,
+    compute_standings,
+    living_standing,
+    part_standings,
+)
+from convergence_engine_kernel.versions.change_records import front_matter_fields
 
 # A record states what governs it (outbound), or a guardrail states what it enforces (inbound to the governed record).
 GOVERNED_BY_RELATIONS = ("governed_by", "enforced_by")
@@ -48,6 +57,12 @@ GOVERNS_TIERS = (
     (STATED, "Stated: typed governance relations, the kind's declared governance, and later records that changed them (certain)"),
     (BY_KIND, "By kind: the kind's declaration, definition and template (found by name)"),
     (NAMES_IT, "Names it: governing records that cite it (a guess; read to confirm)"),
+)
+IN_FRONT_MATTER = "in front matter"
+IN_BODY = "in the body"
+CITES_TIERS = (
+    (IN_FRONT_MATTER, "In front matter: a record it cites in a field, as a reference object, an ID or a UUID"),
+    (IN_BODY, "In the body: a record it cites in its text, as an ID or a UUID, placed with the content it bears on"),
 )
 LINKED = "link"
 LITERAL = "literal"
@@ -137,6 +152,23 @@ class Reader:
             later = ", ".join(basename(folder) for folder in consideration.later)
             label = f"{label}, earlier pass of {later}" if label else f"earlier pass of {later}"
         return label
+
+    def part_standings(self, root: Path, document: store.Document) -> dict[str, str]:
+        """Each part of a living standard that names its own backing Decisions (`backs_section`), with its standing."""
+        if not document.status:
+            return {}
+        fields = front_matter_fields((root / document.path).read_text(encoding="utf-8")) or {}
+        backing: dict[str, list[bool]] = {}
+        for value in fields.values():
+            for entry in value if isinstance(value, list) else [value]:
+                if (
+                    isinstance(entry, dict)
+                    and entry.get("record_kind") == DECISION_KIND
+                    and isinstance(entry.get(BACKS_SECTION_FIELD), str)
+                ):
+                    found = store.documents_where(self.conn, "d.record_uuid = ?", (str(entry.get("record_uuid")),))
+                    backing.setdefault(entry[BACKS_SECTION_FIELD], []).append(bool(found) and found[0].ratified)
+        return part_standings(document.status, backing)
 
     def backing_decisions_ratified(self, document: store.Document) -> list[bool]:
         """Whether each Decision a living record names is ratified, by the links it holds to them."""
@@ -329,6 +361,26 @@ def title_phrase_files(conn: sqlite3.Connection, title: str) -> set[int]:
     if len(words) < TITLE_PHRASE_MINIMUM_WORDS:
         return set()
     return {hit.file_id for hit in store.search(conn, [" ".join(words)])}
+
+
+def cites(reader: Reader, document: store.Document) -> Answer:
+    """Every record the document cites, in its front matter or in its body, with the section a citation names."""
+    outbound = [edge for edge in store.outbound(reader.conn, document.file_id) if edge.target is not None]
+    targets = reader.documents(edge.target for edge in outbound if edge.target is not None)
+    members = []
+    for edge in outbound:
+        target = targets[edge.target] if edge.target is not None else None
+        if target is None or target.record_uuid is None or target.file_id == document.file_id:
+            continue
+        tier = IN_FRONT_MATTER if edge.section == FRONT_MATTER_SECTION else IN_BODY
+        where = edge.relation if tier == IN_FRONT_MATTER else f"§ {edge.section or 'top'}"
+        members.append(Member(target.path, tier, f"{where}: {edge.raw}", resolved_section(reader, target, edge.target_section)))
+    answer = Answer(f"Records {label(document)} ({document.path}) cites", CITES_TIERS, collect(members, document.path))
+    answer.coverage = [
+        "Complete over the citations that resolve to a record: every field, and every ID or UUID written in its text.",
+        *subject_coverage(reader, document),
+    ]
+    return answer
 
 
 def cited_by(reader: Reader, document: store.Document) -> Answer:

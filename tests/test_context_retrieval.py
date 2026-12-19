@@ -594,6 +594,16 @@ def test_edit_record_gathers_the_record_its_governors_and_its_kind(repository: P
     assert "Rules are short." in out and "Nothing." not in out  # one section, not the whole contract
 
 
+def test_cites_lists_what_a_record_cites_in_fields_and_in_its_text(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    answer = relations.cites(reader, relations.require_subject(reader, "rule:keep-it-short"))
+    tiers = {member.path: member.tier for member in answer.members}
+    assert tiers["decisions/2026/02/2026-02-01-beta.md"] == relations.IN_FRONT_MATTER
+    assert tiers["decisions/2026/01/2026-01-01-alpha.md"] == relations.IN_BODY
+    assert "rules/keep-it-short.md" not in tiers
+    conn.close()
+
+
 def test_change_impact_lists_without_contents(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--root", str(repository), "gather", "change-impact", "decision:2026-02-01-beta"]) == 0
     out = capsys.readouterr().out

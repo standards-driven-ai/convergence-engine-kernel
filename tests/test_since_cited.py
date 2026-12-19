@@ -35,10 +35,6 @@ def reference(kind: str, record_uuid: str, title: str, read_point: str = "") -> 
     return f'  - {{record_kind: {kind}, record_uuid: {record_uuid}, record_title: "{title}"{read_point}}}\n'
 
 
-def at_commit(commit: str) -> str:
-    return f", read_at_commit: {commit}"
-
-
 def tag(change: str) -> str:
     return change.replace("-", "")[-6:]
 
@@ -62,9 +58,8 @@ def change_target(repository: Repository, number: int, method: str, effect: str,
     return repository.request(f"request-{number}", method, change_uuid(number), [Covered(TARGET, effect, "guideline")], edits, title)
 
 
-def write_citing(repository: Repository, references: str, result_read_at: str | None = None) -> None:
-    result = f"read_at_commit: {result_read_at}\n" if result_read_at else ""
-    repository.write(CITING_PATH, guideline_text(CITING, "citing", "Cites.", f"{result}governed_by:\n{references}"))
+def write_citing(repository: Repository, references: str) -> None:
+    repository.write(CITING_PATH, guideline_text(CITING, "citing", "Cites.", f"governed_by:\n{references}"))
     repository.commit("Cite")
 
 
@@ -124,27 +119,28 @@ def test_the_catalog_marks_living_kinds_only() -> None:
 # ---------- the one read-point function ----------
 
 
-def citation(read_at_commit: str | None = None, version: str | None = None) -> Citation:
-    return Citation("governed_by", TARGET, "target", None, read_at_commit, version)
+def citation(version: str | None = None) -> Citation:
+    return Citation("governed_by", TARGET, "target", None, version)
 
 
 class TestCitedCommit:
-    def test_a_merged_commit_is_cited_where_it_sits(self, tmp_path: Path) -> None:
+    def test_each_number_is_cited_where_that_version_began(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         first = repository.head()
         second = change_target(repository, 2, "merge", "altered", "New.", "Alter")
+        change_target(repository, 3, "merge", "corrected", "Newer.", "Correct")
         index = refresh(tmp_path)
-        assert queries.cited_commit(index, tmp_path, citation(first)) == queries.CitedCommit(first, 1)
-        found = queries.cited_commit(index, tmp_path, citation(second))
+        assert queries.cited_commit(index, tmp_path, citation("v1")) == queries.CitedCommit(first, 1)
+        found = queries.cited_commit(index, tmp_path, citation("v2"))
         assert isinstance(found, queries.CitedCommit) and found.commit == second and found.seq > 1
 
     def test_a_merged_change_is_cited_at_the_commit_where_it_reached_the_line(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         merged = change_target(repository, 2, "squash", "altered", "New.", "Alter")
         index = refresh(tmp_path)
-        found = queries.cited_commit(index, tmp_path, citation(version=f"v1+{tag(change_uuid(2))}"))
+        found = queries.cited_commit(index, tmp_path, citation(f"v1+{tag(change_uuid(2))}"))
         assert isinstance(found, queries.CitedCommit) and found.commit == merged
-        assert queries.cited_commit(index, tmp_path, citation(version="v2")) == found  # the number it took once merged
+        assert queries.cited_commit(index, tmp_path, citation("v2")) == found  # the number it took once merged
 
     def test_no_read_point_is_no_version_cited(self, tmp_path: Path) -> None:
         seeded(tmp_path)
@@ -152,19 +148,14 @@ class TestCitedCommit:
 
     def test_an_unmerged_change_is_pending(self, tmp_path: Path) -> None:
         seeded(tmp_path)
-        found = queries.cited_commit(refresh(tmp_path), tmp_path, citation(version=f"v1+{tag(change_uuid(9))}"))
+        found = queries.cited_commit(refresh(tmp_path), tmp_path, citation(f"v1+{tag(change_uuid(9))}"))
         assert isinstance(found, queries.VersionPending) and tag(change_uuid(9)) in found.detail
 
-    def test_a_branch_commit_or_an_unknown_one_is_not_resolvable(self, tmp_path: Path) -> None:
-        repository = seeded(tmp_path)
-        repository.start_branch("side")
-        repository.write("notes.md", "side\n")
-        side = repository.commit("Side")
-        repository.git("checkout", "-q", "main")
+    def test_a_number_the_record_never_had_or_a_malformed_version_is_not_resolvable(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
         index = refresh(tmp_path)
-        for cited in (side, "f" * 40):
-            found = queries.cited_commit(index, tmp_path, citation(cited))
-            assert isinstance(found, queries.VersionNotResolvable) and "first-parent line" in found.detail
+        for cited in ("v2", "v0", "latest"):
+            assert isinstance(queries.cited_commit(index, tmp_path, citation(cited)), queries.VersionNotResolvable)
 
 
 # ---------- the versioned view ----------
@@ -172,7 +163,7 @@ class TestCitedCommit:
 
 def test_an_unchanged_record_has_an_empty_diff_and_no_changes(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit(repository.head())))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     view = only_view(tmp_path)
     assert view.status == since_cited.VERSIONED
     assert view.changes == () and view.diff == ""
@@ -185,7 +176,7 @@ def test_an_altering_and_a_correcting_change_since_the_read_point_are_both_liste
     read_at = repository.head()
     altering = change_target(repository, 2, method, "altered", "Line one.\n\nLine three.", "Alter the target")
     correcting = change_target(repository, 3, method, "corrected", "Line one.\n\nLine 3.", "Correct the target")
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit(read_at)))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     view = only_view(tmp_path)
     assert view.status == since_cited.VERSIONED and view.cited_commit == read_at
     assert [(c.change_uuid, c.title, c.mark, c.commit) for c in view.changes] == [
@@ -201,19 +192,9 @@ def test_an_altering_and_a_correcting_change_since_the_read_point_are_both_liste
 def test_changes_at_or_before_the_read_point_are_not_listed(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     change_target(repository, 2, "merge", "altered", "Two.", "Alter")
-    read_at = repository.head()
     change_target(repository, 3, "merge", "corrected", "Three.", "Correct")
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit(read_at)))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v2")))
     assert [c.change_uuid for c in only_view(tmp_path).changes] == [change_uuid(3)]
-
-
-def test_the_results_read_point_applies_to_a_citation_naming_none(tmp_path: Path) -> None:
-    repository = seeded(tmp_path)
-    read_at = repository.head()
-    change_target(repository, 2, "merge", "altered", "Two.", "Alter")
-    write_citing(repository, reference("guideline", TARGET, "target"), result_read_at=read_at)
-    view = only_view(tmp_path)
-    assert view.cited_commit == read_at and [c.change_uuid for c in view.changes] == [change_uuid(2)]
 
 
 def test_a_merged_pending_version_reads_at_its_change_and_lists_only_later_ones(tmp_path: Path) -> None:
@@ -236,7 +217,7 @@ def test_a_pending_version_says_so_and_gives_the_current_text_only(tmp_path: Pat
     assert view.current_text is not None and "Line two." in view.current_text
 
 
-def test_no_read_point_says_no_version_is_cited_and_gives_the_current_text_only(tmp_path: Path) -> None:
+def test_no_version_says_no_version_is_cited_and_gives_the_current_text_only(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     write_citing(repository, reference("guideline", TARGET, "target"))
     view = only_view(tmp_path)
@@ -244,16 +225,16 @@ def test_no_read_point_says_no_version_is_cited_and_gives_the_current_text_only(
     assert view.cited_text is None and view.changes == () and view.current_text is not None
 
 
-def test_a_read_point_off_the_line_is_not_resolvable(tmp_path: Path) -> None:
+def test_a_number_the_record_never_had_is_not_resolvable(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit("f" * 40)))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v9")))
     view = only_view(tmp_path)
     assert view.status == since_cited.NOT_RESOLVABLE and view.cited_text is None
 
 
 def test_a_sealed_target_gets_no_versioned_view_and_needs_no_history(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
-    write_citing(repository, reference("decision", SEALED, "sealed", at_commit(repository.head())))
+    write_citing(repository, reference("decision", SEALED, "sealed", at_version("v1")))
     index = open_current_index(tmp_path)
     reader = relations.Reader(index.conn, index.catalog)
 
@@ -274,20 +255,18 @@ def test_a_record_held_elsewhere_is_left_to_its_holder(tmp_path: Path) -> None:
 
 def test_a_record_the_default_branch_never_held_has_no_history_here(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
-    read_at = repository.head()
     repository.start_branch("side")
     repository.write("guidelines/new.md", guideline_text(standing_uuid(20), "new", "New."))
-    write_citing(repository, reference("guideline", standing_uuid(20), "new", at_commit(read_at)))
+    write_citing(repository, reference("guideline", standing_uuid(20), "new", at_version("v1")))
     view = only_view(tmp_path)
     assert view.status == since_cited.NO_HISTORY and view.current_text is not None
 
 
 def test_a_record_renamed_since_it_was_cited_is_read_at_its_former_path(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
-    read_at = repository.head()
     repository.git("mv", TARGET_PATH, "guidelines/moved.md")
     repository.commit("Move", change_uuid(4))
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit(read_at)))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     view = only_view(tmp_path)
     assert view.status == since_cited.VERSIONED and view.diff == ""
     assert view.cited_text is not None and "Line two." in view.cited_text
@@ -330,7 +309,7 @@ def test_the_command_prints_the_changes_the_diff_and_both_texts(tmp_path: Path, 
     change_target(repository, 3, "merge", "corrected", "Line one.\n\nLine 3.", "Correct the target")
     write_citing(
         repository,
-        reference("guideline", TARGET, "target", at_commit(read_at)) + reference("decision", SEALED, "sealed", at_commit(read_at)),
+        reference("guideline", TARGET, "target", at_version("v1")) + reference("decision", SEALED, "sealed", at_version("v1")),
     )
     assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH]) == 0
     out = capsys.readouterr().out
@@ -345,7 +324,7 @@ def test_the_command_prints_the_changes_the_diff_and_both_texts(tmp_path: Path, 
 
 def test_the_command_says_when_the_text_is_unchanged(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repository = seeded(tmp_path)
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit(repository.head())))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--field", "governed_by"]) == 0
     out = capsys.readouterr().out
     assert "Changes since: 0." in out and "none, the text is unchanged" in out
@@ -377,7 +356,7 @@ def test_the_command_refuses_or_finds_nothing(tmp_path: Path, arguments: list[st
 
 def test_a_shallow_clone_fails_closed_naming_the_fix(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repository = seeded(tmp_path / "origin")
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit(repository.head())))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     shallow = tmp_path / "shallow"
     subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{tmp_path / 'origin'}", str(shallow)], check=True)
     with pytest.raises(HistoryUnavailable, match="shallow"):
@@ -388,7 +367,7 @@ def test_a_shallow_clone_fails_closed_naming_the_fix(tmp_path: Path, capsys: pyt
 
 def test_a_shallow_clone_still_answers_for_sealed_targets(tmp_path: Path) -> None:
     repository = seeded(tmp_path / "origin")
-    write_citing(repository, reference("decision", SEALED, "sealed", at_commit(repository.head())))
+    write_citing(repository, reference("decision", SEALED, "sealed", at_version("v1")))
     shallow = tmp_path / "shallow"
     subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{tmp_path / 'origin'}", str(shallow)], check=True)
     assert [view.status for view in answer(shallow).views] == [since_cited.NOT_LIVING]
@@ -410,7 +389,7 @@ def test_gather_adds_the_since_cited_view_only_when_asked(tmp_path: Path, capsys
     repository = seeded(tmp_path)
     read_at = repository.head()
     change_target(repository, 2, "merge", "altered", "Line one.\n\nLine three.", "Alter the target")
-    write_citing(repository, reference("guideline", TARGET, "target", at_commit(read_at)))
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     assert cli.main(["--root", str(tmp_path), "gather", "edit-record", CITING_PATH]) == 0
     plain = capsys.readouterr().out
     assert "# Since cited" not in plain

@@ -10,7 +10,12 @@ from convergence_engine_kernel.versions import queries
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.cli import main as versions_main
 from convergence_engine_kernel.versions.index import refresh
-from convergence_engine_kernel.versions.numbering import numbered_front_matter, open_change_coverage, version_to_cite
+from convergence_engine_kernel.versions.numbering import (
+    numbered_front_matter,
+    open_change_coverage,
+    version_to_cite,
+    versioned_read_points,
+)
 from convergence_engine_kernel.versions.version_form import (
     MergedVersion,
     PendingVersion,
@@ -32,7 +37,7 @@ def tag(change: str, length: int = 6) -> str:
 
 
 def citation(version: str) -> Citation:
-    return Citation("cites_decisions", RECORD, "record", None, None, version)
+    return Citation("cites_decisions", RECORD, "record", None, version)
 
 
 def citing_text(*versions: str, record_uuid: str = RECORD) -> str:
@@ -89,7 +94,7 @@ class TestResolvingVersions:
         found = queries.cited_commit(index, tmp_path, citation("v3"))
         assert isinstance(found, queries.VersionNotResolvable) and "v2 is its newest" in found.detail
 
-    def test_a_version_made_before_any_change_record_is_cited_with_no_change(self, tmp_path: Path) -> None:
+    def test_a_record_made_before_change_records_has_its_state_when_versioning_began_as_v1(self, tmp_path: Path) -> None:
         repository = Repository(tmp_path)
         repository.write(RECORD_PATH, record_text(RECORD, "record", "Before Changes."))
         before = repository.commit("Add the record, before Change records")
@@ -192,3 +197,44 @@ class TestVersionToCite:
         assert version_to_cite(index, RECORD, coverage, change_uuid(8)) == f"v1+{tag(change_uuid(8))}"
         with pytest.raises(InvalidArgument):
             version_to_cite(index, RECORD, coverage, change_uuid(9))
+
+
+class TestRetiredReadPoints:
+    COMMIT, ELSEWHERE_COMMIT = "a" * 40, "b" * 40
+
+    def number_at(self, record_uuid: str, commit: str) -> int | None:
+        return {(RECORD, self.COMMIT): 3, (OTHER, self.COMMIT): 1}.get((record_uuid, commit))
+
+    def test_a_citations_own_read_point_becomes_its_version_in_flow_and_block_style(self) -> None:
+        front_matter = (
+            "cites_decisions:\n"
+            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", read_at_commit: {self.COMMIT}}}\n'
+            f"  - record_kind: decision\n    record_uuid: {OTHER}\n    record_title: o\n    read_at_commit: '{self.COMMIT}'\n"
+        )
+        found = versioned_read_points(front_matter, self.number_at)
+        assert (found.rewritten, found.unresolved) == (2, 0)
+        assert 'record_title: "r", version: v3}' in found.text and "    version: v1\n" in found.text
+        assert "read_at_commit" not in found.text
+
+    def test_the_results_read_point_is_written_into_each_citation_naming_none_then_removed(self) -> None:
+        front_matter = (
+            f"title: x\nread_at_commit: {self.COMMIT}\ncites_decisions:\n"
+            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r"}}\n'
+            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", version: v1}}\n'
+            f"  - record_kind: decision\n    record_uuid: {OTHER}\n    record_title: o\n"
+        )
+        found = versioned_read_points(front_matter, self.number_at)
+        assert found.rewritten == 2 and "read_at_commit" not in found.text
+        assert 'record_title: "r", version: v3}' in found.text and 'record_title: "r", version: v1}' in found.text
+        assert f"    record_uuid: {OTHER}\n    record_title: o\n    version: v1\n" in found.text
+
+    def test_a_read_point_that_cannot_be_told_is_left_and_counted(self) -> None:
+        front_matter = (
+            f"read_at_commit: {self.ELSEWHERE_COMMIT}\ncites_decisions:\n"
+            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r"}}\n'
+            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", workspace_uuid: {OTHER}, '
+            f"read_at_commit: {self.COMMIT}}}\n"
+        )
+        found = versioned_read_points(front_matter, self.number_at)
+        assert (found.rewritten, found.unresolved) == (0, 2)
+        assert found.text == front_matter  # the result's read point stays while any citation still needs it

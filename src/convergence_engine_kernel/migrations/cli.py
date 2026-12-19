@@ -5,6 +5,9 @@ rewriting every reference to them (migrations/moves.py); then it brings each fil
 (migrations/steps.py). `--check` changes nothing and exits 1 when a file is still in an older shape or home. Running it
 twice changes nothing.
 
+A citation's retired read-at commit (`read_at_commit`, its own or the result's) becomes the version it named, `v{n}`,
+read from the version index; one it cannot tell (a record held elsewhere, a commit off the line) is left and reported.
+
 `--number-pending-citations` also writes `v{n}` for each pending version `v{base}+{tag}` whose Change has reached the
 default branch (`engine-versions number-citations`; guideline:versioning § Citations). It is off by default. It stands
 for a setting until the unified settings land, and moves there then.
@@ -19,9 +22,14 @@ from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
-from convergence_engine_kernel.versions.history import tracked_paths
 from convergence_engine_kernel.versions.index import refresh
-from convergence_engine_kernel.versions.numbering import merged_number, number_citations
+from convergence_engine_kernel.versions.numbering import (
+    has_read_points,
+    merged_number,
+    number_at_commit,
+    number_citations,
+    versioned_text,
+)
 
 # Never the repository's own: git's data, environments, caches, Claude Code's files, and standard modules fetched into the cache.
 SKIPPED_DIRECTORIES = frozenset({".git", ".venv", ".uv-cache", ".claude", "__pycache__", ".engine-modules"})
@@ -67,10 +75,30 @@ def _move_records(root: Path, paths: list[str], check: bool) -> int:
     return len(moves)
 
 
+def _version_read_points(root: Path, check: bool) -> int:
+    """Each retired read-at commit turned into the version it named (or, with `check`, the files still holding one)."""
+    markdown = [path for path in _all_files(root) if path.endswith(".md")]
+    holding = [path for path in markdown if has_read_points((root / path).read_text(encoding="utf-8"))]
+    if not holding:
+        return 0
+    if check:
+        for relative in holding:
+            print(f"engine-migrate: {relative} needs its read_at_commit turned into versions")
+        return len(holding)
+    number_at = number_at_commit(refresh(root, None), root)
+    for relative in holding:
+        found = versioned_text((root / relative).read_text(encoding="utf-8"), number_at)
+        if found.rewritten:
+            replace_atomically(root / relative, found.text)
+        left = f"; {found.unresolved} left to do by hand (a record held elsewhere, or a commit off the line)" if found.unresolved else ""
+        print(f"engine-migrate: {relative}: {found.rewritten} read_at_commit turned into versions{left}")
+    return len(holding)
+
+
 def _number_pending_citations(root: Path, check: bool) -> int:
     """Pending citation versions whose Change has merged, numbered (or only counted, with `check`)."""
     index = refresh(root, None)
-    found = number_citations(root, tracked_paths(root, "*.md"), merged_number(index), write=not check)
+    found = number_citations(root, _all_files(root), merged_number(index), write=not check)
     for relative, count in found.items():
         print(f"engine-migrate: {relative} {'needs' if check else 'applied'} {count} pending citation version(s) numbered")
     return len(found)
@@ -88,12 +116,13 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     root = Path(arguments.root).resolve()
     outstanding = _move_records(root, _all_files(root), arguments.check)
-    if arguments.number_pending_citations:
-        try:
+    try:
+        outstanding += _version_read_points(root, arguments.check)
+        if arguments.number_pending_citations:
             outstanding += _number_pending_citations(root, arguments.check)
-        except KernelError as error:
-            print(f"engine-migrate: {error}", file=sys.stderr)
-            return 2
+    except KernelError as error:
+        print(f"engine-migrate: {error}", file=sys.stderr)
+        return 2
     for name in migrated_paths(_all_files(root)):
         text = (root / name).read_text(encoding="utf-8")
         needed = pending_steps(name, text)

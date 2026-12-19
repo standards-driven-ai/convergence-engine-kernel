@@ -11,13 +11,13 @@ from typing import Any
 
 from convergence_engine_kernel.context_retrieval import store
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member
-from convergence_engine_kernel.context_retrieval.relations import Reader, cited_by, governs, label, reach
+from convergence_engine_kernel.context_retrieval.relations import Reader, cited_by, cites, governs, label, reach
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 RECIPES_FILE = "context-recipes.yaml"
 SUBJECT_STEP = "subject"
-ANSWERS: dict[str, Callable[[Reader, store.Document], Answer]] = {"governs": governs, "cited-by": cited_by, "reach": reach}
+ANSWERS: dict[str, Callable[[Reader, store.Document], Answer]] = {"governs": governs, "cites": cites, "cited-by": cited_by, "reach": reach}
 CONTENTS = frozenset({"whole", "listing"})
 CHARACTERS_PER_TOKEN = 4  # a rough English average; sizes are labelled approximate
 

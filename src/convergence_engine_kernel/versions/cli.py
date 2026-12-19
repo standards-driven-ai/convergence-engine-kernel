@@ -74,7 +74,6 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         "number": lambda: _number(root, index, arguments.record_uuid, arguments.at),
         "list": lambda: _list(index, arguments.record_uuid),
         "stale": lambda: _stale(root, index, arguments.paths),
-        "read-at": lambda: _say(queries.read_at_commit(index, root, arguments.head)),
         "at-date": lambda: _at_date(index, arguments.moment),
         "agreement": lambda: _print_agreement(queries.agreement_problems(index, _index_registries(root))),
         "cite": lambda: _say(numbering.version_to_cite(index, arguments.record_uuid, _open_changes(root, index), arguments.change)),
@@ -144,7 +143,6 @@ def build_parser() -> argparse.ArgumentParser:
     number.add_argument("--at", help="a commit on the default branch's first-parent line (default: its tip)")
     commands.add_parser("list", help="every Change that reached the default branch for a record").add_argument("record_uuid")
     commands.add_parser("stale", help="the out-of-date citations of results").add_argument("paths", nargs="+")
-    commands.add_parser("read-at", help="the commit to cite as read at, for work at HEAD").add_argument("--head", default="HEAD")
     commands.add_parser("at-date", help="the default branch at a moment (ISO 8601; UTC when no offset)").add_argument("moment")
     commands.add_parser("agreement", help="where Changes on the default branch and their commits disagree")
     cite = commands.add_parser("cite", help="the version to write when citing a record now: v{n}, or v{n}+{tag} for an open Change's")

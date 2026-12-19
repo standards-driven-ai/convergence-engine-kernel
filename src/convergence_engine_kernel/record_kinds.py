@@ -433,10 +433,13 @@ GRANT_UUID_VERSION = UUID_VERSION_OF_CLASS[IdentityClass.STANDING]
 # A field that may cite records of several kinds holds reference objects with these keys.
 REFERENCE_OBJECT_FIELDS = ("record_kind", "record_uuid", "record_title")
 # At most one of `section` and `part`; `workspace_uuid` names another workspace that holds the record. A citation names
-# the version it read in `version` (`v{n}`, or `v{base}+{tag}` while the Change making it is unmerged), or the commit it
-# was read at in `read_at_commit` when not the result's own (guideline:versioning § Citations).
-REFERENCE_OBJECT_OPTIONAL_FIELDS = ("section", "part", "workspace_uuid", "read_at_commit", "version")
-# The result-wide read point: the commit every citation in the record was read at, unless it names its own.
+# the version it read in `version`: `v{n}`, or `v{base}+{tag}` while the Change making it is unmerged
+# (guideline:versioning § Citations). On a standard, a Decision's entry may name in `backs_section` the heading of the
+# standard's own part it backs; an entry naming none backs the whole standard
+# (decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it).
+REFERENCE_OBJECT_OPTIONAL_FIELDS = ("section", "part", "workspace_uuid", "version", "backs_section")
+BACKS_SECTION_FIELD = "backs_section"
+# The retired read point, on a citation or once for a whole result; `engine-migrate` turns it into a version.
 READ_AT_COMMIT_FIELD = "read_at_commit"
 # A field named for one kind ends in one of these and holds the bare value, never `kind:value`.
 SINGLE_KIND_FIELD_SUFFIXES = ("_slug", "_slugs", "_uuid", "_uuids")
