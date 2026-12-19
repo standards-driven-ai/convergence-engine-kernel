@@ -86,11 +86,15 @@ def _decide(root: Path, session_id: str, continuing: bool, subagent: bool, as_js
 
 
 def _claude_code_output(root: Path, hook: str, payload_text: str) -> str | None:
+    # An experiment's subject is neither told of procedure runs nor held to any (`guideline:stop-guard` § Subagents).
     if hook == CLAUDE_CODE_SUBAGENT_START:
-        return claude_code_subagent_start_output(claude_code_subagent_start_input(payload_text))
+        started = claude_code_subagent_start_input(payload_text)
+        return None if started.is_experiment_subject else claude_code_subagent_start_output(started.identity)
     if hook == CLAUDE_CODE_SUBAGENT_STOP:
-        identity, continuing = claude_code_subagent_stop_input(payload_text)
-        return claude_code_stop_output(stop_verdict(root, identity, continuing, subagent=True))
+        stopping, continuing = claude_code_subagent_stop_input(payload_text)
+        if stopping.is_experiment_subject:
+            return None
+        return claude_code_stop_output(stop_verdict(root, stopping.identity, continuing, subagent=True))
     session_id, continuing = claude_code_stop_input(payload_text)
     return claude_code_stop_output(stop_verdict(root, session_id, continuing))
 
