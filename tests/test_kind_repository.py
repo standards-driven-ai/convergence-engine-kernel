@@ -9,7 +9,7 @@ from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.exception_checks import UNWAIVABLE_CHECK_IDS
 from convergence_engine_kernel.record_kinds import kernel_kinds
-from tests.conftest import check_ids, lint
+from tests.conftest import add_settings, check_ids, lint
 
 A_MEMBER = "---\nmember_uuid: 00000000-0000-4000-8000-000000000001\n---\n\n# Someone\n"
 
@@ -36,25 +36,18 @@ class TestKindRepository:
         assert "KIND_REPOSITORY" not in check_ids(lint(engine_repository))
 
     def test_a_workspace_holds_its_own_kinds(self, engine_repository: Path) -> None:
-        config = engine_repository / ".engine-lint.yaml"
-        config.write_text(config.read_text(encoding="utf-8") + "workspace_identity_file: workspace.yaml\n", encoding="utf-8")
+        add_settings(engine_repository, "lint", {"workspace_identity_file": "workspace.yaml"})
         write(engine_repository, "members/someone.md", A_MEMBER)
         assert "KIND_REPOSITORY" not in check_ids(lint(engine_repository))
 
     @pytest.mark.parametrize("severity", ["warning", "notice", "off"])
     def test_the_check_cannot_be_lowered(self, engine_repository: Path, severity: str) -> None:
-        config = engine_repository / ".engine-lint.yaml"
-        config.write_text(
-            config.read_text(encoding="utf-8").replace("\nchecks:\n", f'\nchecks:\n  KIND_REPOSITORY: "{severity}"\n', 1), encoding="utf-8"
-        )
+        add_settings(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "KIND_REPOSITORY": severity}})
         with pytest.raises(MalformedRecord, match="KIND_REPOSITORY fails closed"):
             read_config(engine_repository, kernel_kinds())
 
     def test_it_may_be_stated_as_blocking(self, engine_repository: Path) -> None:
-        config = engine_repository / ".engine-lint.yaml"
-        config.write_text(
-            config.read_text(encoding="utf-8").replace("\nchecks:\n", "\nchecks:\n  KIND_REPOSITORY: blocking\n", 1), encoding="utf-8"
-        )
+        add_settings(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "KIND_REPOSITORY": "blocking"}})
         assert read_config(engine_repository, kernel_kinds()).severities["KIND_REPOSITORY"] == "blocking"
 
     def test_no_waiver_covers_it(self) -> None:

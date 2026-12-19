@@ -13,8 +13,6 @@ from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import headings, section_text
 
 CONFIGURATION_KEYS_REGISTRY = "registries/configuration-keys.md"
-# A heading `{file} in a subdirectory` lists the keys a copy of `{file}` below the root may set: the keys that cascade.
-SUBDIRECTORY_HEADING_SUFFIX = " in a subdirectory"
 
 KeyDescriptions = Mapping[str, Mapping[str, str]]  # configuration file -> key -> description
 
@@ -76,11 +74,3 @@ def check_configuration_described(file_name: str, configuration: Any, described:
         Finding("CONFIGURATION_DESCRIBED", where, f"`{key}` is not described in `registry:configuration-keys`{under}")
         for key in _undescribed(keys, configuration, "")
     ]
-
-
-def subdirectory_heading(path: str, described: KeyDescriptions) -> str | None:
-    """The registry heading describing `path` when it is a copy, below the root, of a file whose keys cascade."""
-    if "/" not in path:
-        return None
-    heading = path.rsplit("/", 1)[1] + SUBDIRECTORY_HEADING_SUFFIX
-    return heading if heading in described else None

@@ -2,7 +2,7 @@
 
 import datetime
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -25,7 +25,9 @@ from convergence_engine_kernel.lint.runner import kernel_vocabularies
 from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
 from convergence_engine_kernel.records.create import create_change
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
-from convergence_engine_kernel.review.sign_off import SignOffRequirement
+from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, OWNERS_REVIEW_SETTINGS, SignOffRequirement
+from convergence_engine_kernel.settings import ResolvedSetting, read_settings
+from tests.conftest import write_as_old_file, write_settings
 from tests.test_grants import (
     DELEGATE,
     DELEGATED_GRANT,
@@ -44,8 +46,8 @@ from tests.test_grants import (
 )
 
 PASSED = {"guardrails": ["hidden-choice"], "passed_at": "2026-12-07T11:36:00Z", "source": "https://example.invalid/pull/1"}
-PERSON = SignOffRequirement("person", "policies/a.md", "policies/.engine-review.yaml")
-NONE = SignOffRequirement("none", "notes/a.md", ".engine-review.yaml")
+PERSON = SignOffRequirement("person", "policies/a.md", f"policies/{OWNERS_REVIEW_SETTINGS}")
+NONE = SignOffRequirement("none", "notes/a.md", OWNERS_REVIEW_SETTINGS)
 SIGNATURE = {"member_uuid": ROOT_HOLDER, "capability": "ratify-change"}
 
 
@@ -85,7 +87,7 @@ class TestSignOffAgainstTheRequirement:
     def test_a_pass_stands_in_only_where_no_signature_is_required(self) -> None:
         assert change_sign_off_findings("c.md", {"guardrail_passed": PASSED}, NONE) == []
         findings = change_sign_off_findings("c.md", {"guardrail_passed": PASSED}, PERSON)
-        assert ids(findings) == ["CHANGE_SIGN_OFF"] and "policies/.engine-review.yaml" in findings[0].message
+        assert ids(findings) == ["CHANGE_SIGN_OFF"] and f"policies/{OWNERS_REVIEW_SETTINGS}" in findings[0].message
 
     def test_a_change_carries_one_sign_off_never_both(self) -> None:
         findings = change_sign_off_findings("c.md", {"ratified": SIGNATURE, "guardrail_passed": PASSED}, NONE)
@@ -110,36 +112,41 @@ def change_text(paths: list[str], sign_off: str = "") -> str:
     return f"---\nchange_uuid: u\nchanged_paths: {yaml.safe_dump(paths, default_flow_style=True).strip()}\n{sign_off}---\n"
 
 
+def change_signer_in(root: Path, by_folder: Mapping[str, str]) -> Callable[[str], ResolvedSetting]:
+    """Each path's `review.change_signer` as the settings resolve it, the owners' review settings of each folder of
+    `by_folder` ("" for the root) setting it."""
+    for folder, signer in by_folder.items():
+        write_settings(root, "review", {"change_signer": signer}, directory="group-managed", under=folder)
+    settings = read_settings(root)
+    return lambda path: settings.get(CHANGE_SIGNER, path)
+
+
 class TestCheckAcrossARepository:
-    FILES: Mapping[str, Mapping[str, Any]] = {
-        ".engine-review.yaml": {"change_signer": "none"},
-        "policies/.engine-review.yaml": {"change_signer": "person"},
-    }
+    SIGNERS: Mapping[str, str] = {"": "none", "policies": "person"}
     PASS_LINE = f"guardrail_passed: {yaml.safe_dump(PASSED, default_flow_style=True).strip()}\n"
 
-    def findings(self, text: str, files: Mapping[str, Mapping[str, Any]] | None = None) -> list[Any]:
-        configuration = self.FILES if files is None else files
-        return check_change_sign_offs([summary("changes/c.md")], lambda _path: text, configuration.get)
+    def findings(self, root: Path, text: str, signers: Mapping[str, str] | None = None) -> list[Any]:
+        change_signer = change_signer_in(root, self.SIGNERS if signers is None else signers)
+        return check_change_sign_offs([summary("changes/c.md")], lambda _path: text, change_signer)
 
-    def test_a_pass_is_enough_outside_the_signing_subtree(self) -> None:
-        assert self.findings(change_text(["notes/a.md"], self.PASS_LINE)) == []
+    def test_a_pass_is_enough_outside_the_signing_subtree(self, tmp_path: Path) -> None:
+        assert self.findings(tmp_path, change_text(["notes/a.md"], self.PASS_LINE)) == []
 
-    def test_a_change_across_subtrees_needs_a_signature_for_its_paths_that_require_one(self) -> None:
-        assert ids(self.findings(change_text(["notes/a.md", "policies/b.md"], self.PASS_LINE))) == ["CHANGE_SIGN_OFF"]
+    def test_a_change_across_subtrees_needs_a_signature_for_its_paths_that_require_one(self, tmp_path: Path) -> None:
+        assert ids(self.findings(tmp_path, change_text(["notes/a.md", "policies/b.md"], self.PASS_LINE))) == ["CHANGE_SIGN_OFF"]
 
-    def test_a_subtree_opting_out_lets_a_pass_stand_in_under_a_signing_root(self) -> None:
-        files = {".engine-review.yaml": {"change_signer": "person"}, "notes/.engine-review.yaml": {"change_signer": "none"}}
-        assert self.findings(change_text(["notes/a.md"], self.PASS_LINE), files) == []
-        assert ids(self.findings(change_text(["src/a.py"], self.PASS_LINE), files)) == ["CHANGE_SIGN_OFF"]
+    def test_a_subtree_opting_out_lets_a_pass_stand_in_under_a_signing_root(self, tmp_path: Path) -> None:
+        signers = {"": "person", "notes": "none"}
+        assert self.findings(tmp_path, change_text(["notes/a.md"], self.PASS_LINE), signers) == []
+        assert ids(self.findings(tmp_path, change_text(["src/a.py"], self.PASS_LINE), signers)) == ["CHANGE_SIGN_OFF"]
 
-    def test_a_configuration_that_cannot_be_resolved_is_reported(self) -> None:
-        files = {"notes/.engine-review.yaml": {"change_signer": "robot"}}
-        findings = self.findings(change_text(["notes/a.md"], self.PASS_LINE), files)
+    def test_a_setting_that_cannot_be_resolved_is_reported(self, tmp_path: Path) -> None:
+        findings = self.findings(tmp_path, change_text(["notes/a.md"], self.PASS_LINE), {"notes": "robot"})
         assert ids(findings) == ["CHANGE_SIGN_OFF"] and "cannot be resolved" in findings[0].message
 
-    def test_other_kinds_are_left_alone(self) -> None:
+    def test_other_kinds_are_left_alone(self, tmp_path: Path) -> None:
         other = RecordSummary("decisions/d.md", "decision", "decision", "d", "u")
-        assert check_change_sign_offs([other], lambda _path: "", self.FILES.get) == []
+        assert check_change_sign_offs([other], lambda _path: "", change_signer_in(tmp_path, self.SIGNERS)) == []
 
 
 COVERED_UUID = "0193a1b2-0000-7000-8000-000000000001"
@@ -189,9 +196,9 @@ excluded_dirs: [".git"]
 @pytest.fixture
 def workspace(tmp_path: Path) -> Path:
     root = tmp_path / "workspace"
-    write(root, ".engine-lint.yaml", WORKSPACE_LINT)
-    write(root, ".engine-review.yaml", "change_signer: person\n")
-    write(root, "notes/.engine-review.yaml", "change_signer: none\n")
+    write_as_old_file(root, ".engine-lint.yaml", yaml.safe_load(WORKSPACE_LINT))
+    write_settings(root, "review", {"change_signer": "person"}, directory="group-managed")
+    write_settings(root, "review", {"change_signer": "none"}, directory="group-managed", under="notes")
     write(root, "workspace.yaml", WORKSPACE_IDENTITY)
     write(root, "members/founder.md", member_text(ROOT_HOLDER, "founder"))
     write(root, "members/editor.md", member_text(DELEGATE, "editor"))

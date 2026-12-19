@@ -26,5 +26,5 @@ dist/
 
 # Secrets and private values; never committed
 .env
-.engine-review.local.yaml
-.engine-harness.local.yaml
+# This checkout's own settings: private strings, paths on this machine; never committed
+.engine-settings/local/

@@ -10,7 +10,7 @@ repository's records of the kinds the standard module declares, relative to `roo
 each finding, each check ID one its manifest declares. It runs in the kernel's environment, so it imports only the
 standard library, the kernel's own dependencies and what sits under its `python_path`.
 
-A provider runs only when `.engine-lint.yaml` lists it under `extensions:`. One rule holds for every provider: its code
+A provider runs only when `lint.extensions` lists it. One rule holds for every provider: its code
 is a folder in a standard module, pinned by commit, never an installed distribution. A selected standard module's provider runs from the
 cache, bound to the locked commit and digest; a standard module the repository holds itself (an engine's own checks) runs from
 the commit being linted (`artifact-types/registry.md` § Standard Module Manifest).

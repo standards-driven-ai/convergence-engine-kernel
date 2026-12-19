@@ -16,7 +16,7 @@ Does the change read as intended to readers who were not told the intent?
 
 ## Checklist
 
-- Two readers, each on a different model (`.engine-review.yaml` `agent_models`), explain the reviewed diff, and nothing else, without seeing its stated intent.
+- Two readers, each on a different model (`review.agent_models`), explain the reviewed diff, and nothing else, without seeing its stated intent.
 - The kernel pairs two smaller models: reader A on `claude-haiku-5-5`, reader B on `claude-sonnet-5-5` (`decision:2026-11-27-the-blind-readers-run-on-haiku-and-sonnet`). If they read a change well, a larger model will too, at lower cost. A model that will do downstream processing of a kind of change should also show here that it understands that kind.
 - The session compares both explanations with the change's stated intent and with each other.
 

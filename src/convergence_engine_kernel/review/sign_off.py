@@ -1,19 +1,20 @@
 """Whether a member must sign a Change before it merges, resolved for each path it touches.
 
-`change_signer` cascades by directory (`configuration_cascade`): each changed path takes the setting of its deepest
-directory that sets it, and no path's setting overrides another's. A Change needs a member's signature for the paths
-whose own setting requires one, and for no others (`decision:2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned`).
+`review.change_signer` cascades by folder (`guideline:configuration` § Layers): each changed path takes the setting the
+resolver gives it, from its deepest folder that sets it, and no path's setting overrides another's. A Change needs a
+member's signature for the paths whose own setting requires one, and for no others
+(`decision:2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned`).
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from convergence_engine_kernel.configuration_cascade import CascadingConfiguration, ReadConfiguration
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.settings.resolution import KERNEL_DEFAULTS, ResolvedSetting
 
-CHANGE_SIGNER = "change_signer"
-DEFAULT_CHANGE_SIGNER = "person"
-CHANGE_SIGNERS = ("none", "person")  # `person` means a member signs, `none` that nobody must
+CHANGE_SIGNER = "review.change_signer"
+# The owners' review settings, at the repository's root and in each folder (guideline:configuration § Layers).
+OWNERS_REVIEW_SETTINGS = ".engine-settings/group-managed/review.yaml"
+DEFAULT_CHANGE_SIGNER = "person"  # `person` means a member signs, `none` that nobody must
 
 
 @dataclass(frozen=True)
@@ -33,23 +34,19 @@ class SignOffRequirement:
 DEFAULT_SIGN_OFF_REQUIREMENT = SignOffRequirement(DEFAULT_CHANGE_SIGNER, "", "")
 
 
-def sign_off_requirement(file_name: str, paths: Iterable[str], read: ReadConfiguration) -> SignOffRequirement:
-    """Each path's own `change_signer`, resolved through the configuration files that govern it, and what that asks of
-    the Change: a signature for the paths that require one."""
+def sign_off_requirement(paths: Iterable[str], change_signer: Callable[[str], ResolvedSetting]) -> SignOffRequirement:
+    """Each path's own `review.change_signer`, as `change_signer` resolves it for that path, and what that asks of the
+    Change: a signature for the paths that require one."""
     unique_paths = sorted(set(paths))
     if not unique_paths:
         return DEFAULT_SIGN_OFF_REQUIREMENT
-    configuration = CascadingConfiguration(file_name, (CHANGE_SIGNER,), read)
-    by_path = configuration.resolve_key(CHANGE_SIGNER, unique_paths, DEFAULT_CHANGE_SIGNER)
-    for setting in by_path.values():
-        if setting.value not in CHANGE_SIGNERS:
-            where = setting.defined_in or "the default"
-            raise MalformedRecord(f"{where}: `{setting.value}` must be one of {', '.join(CHANGE_SIGNERS)}")
+    by_path = {path: change_signer(path) for path in unique_paths}
     to_sign = tuple(path for path, setting in by_path.items() if setting.value == "person")
     unsigned = tuple(path for path, setting in by_path.items() if setting.value != "person")
     deciding_path = to_sign[0] if to_sign else unique_paths[0]
     deciding = by_path[deciding_path]
-    return SignOffRequirement(deciding.value, deciding_path, deciding.defined_in, to_sign, unsigned)
+    defined_in = "" if deciding.defined_in == KERNEL_DEFAULTS else deciding.defined_in
+    return SignOffRequirement(deciding.value, deciding_path, defined_in, to_sign, unsigned)
 
 
 def sign_off_line(requirement: SignOffRequirement) -> str:

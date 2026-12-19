@@ -2,16 +2,22 @@
 
 import datetime
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml
 
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.scaffold.create import create_engine_repository
+from convergence_engine_kernel.settings.keys import kernel_settings_keys
+from convergence_engine_kernel.settings.merging import merged
+from convergence_engine_kernel.settings.old_layout import new_layout
+from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
 
 KERNEL_REV = "0123456789abcdef0123456789abcdef01234567"
 
@@ -21,10 +27,60 @@ collect_ignore_glob = ["fixtures/standard-modules/*"]
 
 @pytest.fixture(autouse=True)
 def isolated_machine_configuration(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Every test reads an empty machine configuration directory of its own, never the machine's real settings."""
-    directory = tmp_path_factory.mktemp("machine-configuration")
-    monkeypatch.setenv("ENGINE_WORKSPACE_DIRECTORY", str(directory / "workspaces.yaml"))
+    """Every test runs in a home of its own, so `local.workspace_directory`'s default names an empty machine configuration
+    directory, never the machine's real settings. Returns that directory."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    directory = home / ".config" / "convergence-engine"
+    directory.mkdir(parents=True)
     return directory
+
+
+@pytest.fixture
+def workspace_directory(isolated_machine_configuration: Path) -> Path:
+    """The workspace directory file `local.workspace_directory` names by default in a test."""
+    return isolated_machine_configuration / "workspaces.yaml"
+
+
+def settings_path(root: Path, section: str, directory: str = "engine-managed", under: str = "") -> Path:
+    """`{under}/.engine-settings/{directory}/{section}.yaml` in `root`."""
+    return (root / under if under else root) / ".engine-settings" / directory / f"{section}.yaml"
+
+
+def write_settings(root: Path, section: str, values: Mapping[str, Any], directory: str = "engine-managed", under: str = "") -> Path:
+    """Write one settings file whole, replacing any there."""
+    path = settings_path(root, section, directory, under)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(dict(values), sort_keys=False), encoding="utf-8")
+    return path
+
+
+def add_settings(root: Path, section: str, values: Mapping[str, Any], directory: str = "engine-managed", under: str = "") -> Path:
+    """Merge `values` into one settings file, keeping what it already sets; a null removes a key."""
+    path = settings_path(root, section, directory, under)
+    current = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+    combined = dict(current or {})
+    for key, value in values.items():
+        if value is None:
+            combined.pop(key, None)
+        else:
+            combined[key] = value
+    return write_settings(root, section, combined, directory, under)
+
+
+def write_as_old_file(root: Path, old_file: str, mapping: Mapping[str, Any] | None) -> list[Path]:
+    """Write what an old-layout file (`.engine-review.yaml`, `.engine-lint.yaml`, `group-configuration.yaml`, …, a path
+    relative to `root`) held, as the settings directory holds it, so the settings resolve to exactly `mapping`: the move
+    `engine-migrate` makes. Each file it writes replaces any there; the paths written."""
+    files = new_layout({old_file: dict(mapping or {})}, kernel_settings_keys(), kernel_defaults_by_section())
+    written = []
+    for relative, values in files.items():
+        path = root / relative
+        current = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() and "/group-managed/" in relative else None
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(merged(current or {}, values) if current else values, sort_keys=False), encoding="utf-8")
+        written.append(path)
+    return written
 
 
 def fixed_uuid(number: int, version: int) -> str:

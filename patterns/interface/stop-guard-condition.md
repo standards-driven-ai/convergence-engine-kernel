@@ -19,7 +19,7 @@ A condition an engine adds to the kernel's stop guard: a callable that names the
 
 ### The Declaration
 
-`.engine-stop-guard.yaml`, at the repository root, holds `conditions`: a list, asked in order, each `{condition_slug, callable}`, the callable as `module.path:function`, importable in the repository's environment.
+`.engine-settings/engine-managed/stop-guard.yaml`, at the repository root, holds `conditions` (`stop-guard.conditions`): a list, asked in order, each `{condition_slug, callable}`, the callable as `module.path:function`, importable in the repository's environment.
 
 ### The Callable
 

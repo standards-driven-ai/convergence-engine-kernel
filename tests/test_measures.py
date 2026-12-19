@@ -6,13 +6,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.measures import events, report, sources, switches
 from convergence_engine_kernel.measures.cli import main as measure_main
 from convergence_engine_kernel.measures.events import MeasureEvent, validated_fields
 from convergence_engine_kernel.measures.report import AddedDecision, RunLogSummary, StandardUse
+from tests.conftest import settings_path, write_settings
 
 NOW = datetime.datetime(2026, 12, 7, 12, 0, tzinfo=datetime.UTC)
 
@@ -157,16 +157,16 @@ class TestReport:
         text = report.render_report([event("blind-readers", agreed="yes")], [], [], [], None, ["review-send-backs"])
         assert text.count("## ") == 7
         assert "blind readings compared" not in text
-        assert "off: turn it on with advanced.measurement.blind_reader_agreement" in text
+        assert "off: turn it on with measurement.blind_reader_agreement" in text
         assert "branches reviewed: 0" in text
 
 
 class TestSwitches:
     def test_a_switch_key_is_the_measure_slug_with_underscores(self) -> None:
-        assert switches.switch_key("blind-reader-agreement") == "advanced.measurement.blind_reader_agreement"
+        assert switches.switch_key("blind-reader-agreement") == "measurement.blind_reader_agreement"
 
     def test_only_a_switch_that_is_exactly_true_is_on(self) -> None:
-        values = {"advanced.measurement.intake_attestations": True, "advanced.measurement.review_send_backs": "true"}
+        values = {"measurement.intake_attestations": True, "measurement.review_send_backs": "true"}
         on = switches.switches_on(["intake-attestations", "review-send-backs", "unused-standards"], values.get)
         assert on == frozenset({"intake-attestations"})
 
@@ -206,15 +206,23 @@ def repository(tmp_path: Path) -> Path:
     (root / ".engine-context-retrieval" / "calls.jsonl").write_text(json.dumps({"paths": ["registries/terms.md"]}) + "\nbad\n")
     git(root.parent, "init", "-q", "-b", "main", str(root))
     every_measure = {slug.replace("-", "_"): True for slug in report.MEASURE_TITLES}
-    (root / "group-configuration.yaml").write_text(
-        yaml.safe_dump({"members": {MEMBER: {"advanced": {"measurement": every_measure}}}}, sort_keys=False)
-    )
+    write_settings(root, "measurement", every_measure, "group-managed")
     (root / "workspace.yaml").write_text(
         "workspace_uuid: 00000000-0000-4000-8000-000000000077\nworkspace_slug: group\nworkspace_name: Group\n"
     )
-    git(root, "add", "guidelines", "registries", "decisions", "guard-log", "notes.md", "group-configuration.yaml", "workspace.yaml")
-    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+    commit(root, "guidelines", "registries", "decisions", "guard-log", "notes.md", ".engine-settings", "workspace.yaml")
     return root
+
+
+def commit(root: Path, *paths: str) -> None:
+    """Commit `paths` on the default branch, where the group's own settings are read from."""
+    git(root, "add", "--all", *paths)
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x")
+
+
+def turn_off_the_groups_switches(root: Path) -> None:
+    settings_path(root, "measurement", "group-managed").unlink()
+    commit(root, ".engine-settings")
 
 
 class TestSources:
@@ -259,11 +267,20 @@ class TestCommand:
         assert "the two readers agreed: 0 (0%)" in out
         assert "  guideline:unused" in out
 
-    def test_without_the_members_switch_nothing_is_recorded_or_reported(self, repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        root = ["--root", str(repository)]  # the group's own settings: every switch off by default
+    def test_without_the_groups_switch_nothing_is_recorded_or_reported(self, repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        turn_off_the_groups_switches(repository)  # every switch off by default
+        root = ["--root", str(repository), "--member-uuid", MEMBER]
         assert measure_main([*root, "record", "blind-readers", "--agreed", "no"]) == 0
         assert not (repository / ".engine-measures" / "events.jsonl").exists()
         assert measure_main([*root, "report"]) == 0
         out = capsys.readouterr().out
-        assert "not recorded: advanced.measurement.blind_reader_agreement is off" in out
-        assert out.count("off: turn it on with advanced.measurement.") == 7
+        assert "not recorded: measurement.blind_reader_agreement is off" in out
+        assert out.count("off: turn it on with measurement.") == 7
+
+    def test_a_members_own_switch_is_refused(self, repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        turn_off_the_groups_switches(repository)
+        write_settings(repository, "measurement", {"blind_reader_agreement": True}, f"members/{MEMBER}")
+        commit(repository, ".engine-settings")
+        assert measure_main(["--root", str(repository), "--member-uuid", MEMBER, "record", "blind-readers", "--agreed", "no"]) == 2
+        assert "`blind_reader_agreement` is not set here; it is set in: group" in capsys.readouterr().err
+        assert not (repository / ".engine-measures" / "events.jsonl").exists()

@@ -76,7 +76,7 @@ Each source follows `pattern:agent-definition-source`. `engine-review write-revi
 | `omits_instruction_files` | `omitClaudeMd: true`: starts without the person's, the project's and the local `CLAUDE.md` files; managed policy files still load [20] | not carried [21] |
 | Skill file | `skills/{name}/SKILL.md` with `name`, `description` | the same file under `.opencode/` |
 
-- **Models.** A harness that should run a model under another name, a local model in OpenCode say, maps it in `.engine-harness.yaml`: `models: {opencode: {claude-opus-5-5: ollama/qwen2.5:3b}}`. A model a harness has no name for stops the install with an error; it is never dropped for the harness's default.
+- **Models.** A harness that should run a model under another name, a local model in OpenCode say, maps it in `harness.models` (`.engine-settings/engine-managed/harness.yaml`): `models: {opencode: {claude-opus-5-5: ollama/qwen2.5:3b}}`. A model a harness has no name for stops the install with an error; it is never dropped for the harness's default.
 - **Gaps.** A field a harness cannot carry is named in a `# Not carried by …` comment in the rendered file's front matter and in `engine-harness install`'s output (left out under `--quiet`), and listed in the matrix above.
 - **What install owns.** Each rendered file opens with a comment beginning `# Rendered by`; install rewrites only such files (and those `engine-review write-reviewers` once wrote straight into `.claude/`), stops rather than overwrite any other file in the way, and removes a rendered file whose source is gone. The rendered files are git-ignored: each session renders its own.
 

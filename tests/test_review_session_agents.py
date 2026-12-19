@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
-import yaml
 
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.review import costs
@@ -25,8 +24,9 @@ from convergence_engine_kernel.review.session_agents import (
     opencode_headless_line,
     require_agent_definitions,
 )
-from tests.conftest import fixed_uuid
-from tests.test_review import HAIKU, OPUS, base_config, begin_change, git
+from convergence_engine_kernel.settings import read_settings
+from tests.conftest import add_settings, fixed_uuid, write_as_old_file, write_settings
+from tests.test_review import HAIKU, OPUS, base_config, begin_change, git, write_review_settings
 
 MODES = frozenset({"agentic", "hybrid", "shadow"})
 PERMISSION = {
@@ -74,7 +74,6 @@ class TestOptionalConfiguration:
         "overrides, message",
         [
             ({"default_mode": "fast"}, "default_mode"),
-            ({"change_signer": "robot"}, "change_signer"),
             ({"headless": {"command": ["claude", "-p"]}}, "headless"),
             ({"closed_questions": {"model": "judge-1"}}, "needs model and input_price"),
             ({"closed_questions": {**PRICE, "input_price_per_million_tokens": 0.042}}, "quoted"),
@@ -105,6 +104,21 @@ class TestOptionalConfiguration:
     def test_each_breach_is_refused(self, overrides: dict[str, Any], message: str) -> None:
         with pytest.raises(MalformedRecord, match=message):
             config_from_mappings(base_config(**overrides), (), MODES)
+
+
+class TestChangeSigner:
+    """`review.change_signer` is checked by the settings as they resolve it, whichever folder sets it."""
+
+    def test_each_allowed_value_is_read(self, tmp_path: Path) -> None:
+        for signer in ("none", "person"):
+            write_settings(tmp_path, "review", {"change_signer": signer}, directory="group-managed")
+            assert read_settings(tmp_path).get("review.change_signer").value == signer
+
+    @pytest.mark.parametrize("under", ["", "notes"])
+    def test_any_other_value_is_refused(self, tmp_path: Path, under: str) -> None:
+        write_settings(tmp_path, "review", {"change_signer": "robot"}, directory="group-managed", under=under)
+        with pytest.raises(MalformedRecord, match="change_signer"):
+            read_settings(tmp_path).get("review.change_signer", "notes/a.md")
 
 
 def transcript_line(kind: str, at: str, request: str | None = None, usage: dict[str, Any] | None = None) -> str:
@@ -211,7 +225,7 @@ def blind_engine(engine_repository: Path) -> Path:
         agent_models={"default": OPUS, "by_agent": {"guard-explain-back-reader-a": HAIKU}},
         generated_files=["uv.lock"],
     )
-    (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(config))
+    write_review_settings(engine_repository, config)
     git(engine_repository, "init", "-q", "-b", "main")
     write_reviewer_files(engine_repository)
     git(engine_repository, "add", "-A")
@@ -295,16 +309,15 @@ class TestExplainBack:
         assert opencode_headless_line(blind_engine, task) is None
         assert opencode_headless_line(blind_engine, AgentTask("guard-explain-back-reader-b", task.task_path, task.answer_path)) is None
 
-    def test_a_configuration_still_naming_headless_is_refused(self, blind_engine: Path) -> None:
-        config = blind_engine / ".engine-review.yaml"
-        config.write_text(yaml.safe_dump({**yaml.safe_load(config.read_text()), "headless": {"command": ["claude", "-p"]}}))
+    def test_review_settings_still_naming_headless_are_refused(self, blind_engine: Path) -> None:
+        add_settings(blind_engine, "review", {"headless": {"command": ["claude", "-p"]}})
         assert review_main(["--root", str(blind_engine), "explain-back"]) == 2
 
 
 def opted_in(repository: Path) -> None:
     """A repository holding its own members and grants, whose group opted in to the battery's cost report."""
     git(repository, "init", "-q", "-b", "main")
-    (repository / "group-configuration.yaml").write_text("advanced:\n  measurement:\n    battery_costs: true\n")
+    write_as_old_file(repository, "group-configuration.yaml", {"advanced": {"measurement": {"battery_costs": True}}})
     identity = "workspace_uuid: 00000000-0000-4000-8000-000000000077\nworkspace_slug: group\nworkspace_name: Group\n"
     (repository / "workspace.yaml").write_text(identity)
     git(repository, "add", "-A")

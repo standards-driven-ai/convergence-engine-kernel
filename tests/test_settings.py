@@ -1,0 +1,701 @@
+"""The settings: the resolver's facts, how layers combine, a setting resolved through every layer, the move from the old
+layout, the `engine-config` commands, lint's checks of a settings file, and the tools that read through the resolver."""
+
+import subprocess
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.kernel_data import read_vocabulary
+from convergence_engine_kernel.migrations.cli import main as migrate_main
+from convergence_engine_kernel.review.cli import main as review_main
+from convergence_engine_kernel.settings import read_settings
+from convergence_engine_kernel.settings.cli import main as config_main
+from convergence_engine_kernel.settings.descriptions import kernel_descriptions
+from convergence_engine_kernel.settings.keys import ADDS, SettingKey, kernel_settings_keys, parse_settings_keys
+from convergence_engine_kernel.settings.merging import NOTHING, combined, least_overlay, merged
+from convergence_engine_kernel.settings.old_layout import new_layout
+from convergence_engine_kernel.settings.resolution import (
+    KERNEL_DEFAULTS,
+    Place,
+    ResolvedSetting,
+    Settings,
+    SettingsSources,
+    settings_file_place,
+    stricter_of,
+)
+from convergence_engine_kernel.settings.sources import OldSettingsLayout, kernel_defaults, kernel_defaults_by_section
+from convergence_engine_kernel.statements.coverage import is_governing_file, is_governing_settings_file
+from tests.conftest import check_ids, fixed_uuid, lint
+
+MEMBER = fixed_uuid(41, 4)
+OTHER_MEMBER = fixed_uuid(42, 4)
+GROUP_WORKSPACE = fixed_uuid(43, 4)
+VOCABULARIES = {"battery-modes": read_vocabulary("battery-modes")}
+
+
+def reader(files: Mapping[str, Any]) -> Any:
+    return lambda relative: files.get(relative)
+
+
+def settings(
+    repository: Mapping[str, Any] | None = None,
+    group: Mapping[str, Any] | None = None,
+    *,
+    member_uuid: str | None = None,
+    is_group_workspace: bool = False,
+    through_machine: bool = False,
+    local: Mapping[str, Any] | None = None,
+    presets: tuple[str, ...] = (),
+    group_presets: tuple[str, ...] = (),
+    governed: bool = False,
+    check_mark: Any = None,
+    keys: Any = None,
+) -> Settings:
+    """Settings read from dictionaries of files by path: the repository's, the group workspace's and the local ones."""
+    sources = SettingsSources(
+        kernel=kernel_defaults(),
+        repository=Place("this repository", reader(repository or {}), presets),
+        is_group_workspace=is_group_workspace,
+        group=Place("the group workspace", reader(group), group_presets) if group is not None else None,
+        group_found_through_machine=through_machine,
+        local=(("local", reader(local)),) if local is not None else (),
+        members_and_grants_govern=governed,
+        check_mark=check_mark,
+    )
+    return Settings(sources, keys or kernel_settings_keys(), member_uuid)
+
+
+def engine_managed(section: str) -> str:
+    return f".engine-settings/engine-managed/{section}.yaml"
+
+
+def group_managed(section: str, under: str = "") -> str:
+    return f"{under}/.engine-settings/group-managed/{section}.yaml" if under else f".engine-settings/group-managed/{section}.yaml"
+
+
+def member_file(member_uuid: str, section: str) -> str:
+    return f".engine-settings/members/{member_uuid}/{section}.yaml"
+
+
+class TestTheFacts:
+    def test_every_section_has_its_kernel_defaults_and_each_default_is_a_known_key(self) -> None:
+        keys = kernel_settings_keys()
+        defaults = kernel_defaults_by_section()
+        for section in keys.sections():
+            assert set(defaults(section)) <= set(keys.in_section(section)), section
+
+    def test_every_key_is_described_in_the_registry_under_its_section(self) -> None:
+        keys = kernel_settings_keys()
+        described = kernel_descriptions()
+        missing = [name for name, setting in keys.keys.items() if setting.key not in described.get(setting.section, {})]
+        assert missing == []
+
+    def test_every_described_key_is_a_setting(self) -> None:
+        keys = kernel_settings_keys()
+        extra = [
+            f"{section}.{key}"
+            for section, rows in kernel_descriptions().items()
+            for key in rows
+            if f"{section}.{key}" not in keys.keys and key.split(".", 1)[0] not in keys.in_section(section)
+        ]
+        assert extra == []
+
+    def test_an_old_name_is_refused_naming_the_new_one(self) -> None:
+        with pytest.raises(InvalidArgument, match=r"now `records\.decision_citation`"):
+            kernel_settings_keys().named("other.decision_citation")
+
+    def test_an_unknown_name_is_refused(self) -> None:
+        with pytest.raises(InvalidArgument):
+            kernel_settings_keys().named("review.colour")
+
+    @pytest.mark.parametrize(
+        ("facts", "message"),
+        [
+            ({"set_in": ["nowhere"]}, "set_in lists layers among"),
+            ({"set_in": ["repository", "group"]}, "lowest first"),
+            ({"set_in": ["group"], "member_values": "sometimes"}, "member_values is one of"),
+            ({"set_in": ["group"], "strictest_last": ["a", "b"]}, "strictest_last"),
+            ({"set_in": ["group", "member"], "member_values": "always", "governing": True}, "whose value applies"),
+            ({"set_in": ["group"], "colour": "red"}, "holds only"),
+        ],
+    )
+    def test_malformed_facts_are_refused(self, facts: dict[str, Any], message: str) -> None:
+        with pytest.raises(MalformedRecord, match=message):
+            parse_settings_keys({"sections": {"review": {"base": facts}}}, VOCABULARIES)
+
+    def test_a_rename_to_no_setting_is_refused(self) -> None:
+        raw = {"sections": {"review": {"base": {"set_in": ["engine"]}}}, "renamed": {"old.base": "review.head"}}
+        with pytest.raises(MalformedRecord, match=r"review\.head"):
+            parse_settings_keys(raw, VOCABULARIES)
+
+
+def key(combines: str = "replaces") -> SettingKey:
+    return SettingKey("review.x", "review", "x", ("engine",), (), combines, False, False, (), None, "never", "advanced", ())
+
+
+class TestCombining:
+    def test_a_mapping_merges_child_by_child_and_a_null_child_is_removed(self) -> None:
+        assert merged({"a": 1, "b": {"c": 2, "d": 3}}, {"b": {"c": 5, "d": None}, "e": 6}) == {"a": 1, "b": {"c": 5}, "e": 6}
+
+    def test_a_scalar_or_a_list_replaces(self) -> None:
+        assert merged([1, 2], [3]) == [3]
+        assert merged({"a": 1}, "x") == "x"
+
+    def test_a_key_that_adds_keeps_every_entry_beneath(self) -> None:
+        assert combined(key(ADDS), ["a", "b"], ["b", "c"]) == ["a", "b", "c"]
+        assert combined(key(), ["a", "b"], ["b", "c"]) == ["b", "c"]
+
+    def test_the_least_overlay_names_only_what_changes(self) -> None:
+        beneath = {"records": ["a/**"], "tooling": ["src/**"], "guidance": ["g/**"]}
+        wanted = {"records": ["a/**"], "tooling": ["src/**", "tests/**"]}
+        overlay = least_overlay(key(), beneath, wanted)
+        assert overlay == {"tooling": ["src/**", "tests/**"], "guidance": None}
+        assert merged(beneath, overlay) == wanted
+
+    def test_nothing_is_written_when_the_value_beneath_is_wanted(self) -> None:
+        assert least_overlay(key(), {"a": 1}, {"a": 1}) is NOTHING
+        assert least_overlay(key(ADDS), ["a"], ["a"]) is NOTHING
+        assert least_overlay(key(ADDS), ["a"], ["a", "b"]) == ["b"]
+
+
+class TestResolution:
+    def test_an_unset_key_takes_the_kernels_default(self) -> None:
+        found = settings().get("review.change_signer")
+        assert (found.value, found.defined_in) == ("person", KERNEL_DEFAULTS)
+
+    def test_an_engine_value_lies_over_the_default_child_by_child(self) -> None:
+        found = settings({engine_managed("review"): {"guardrails": {"standard-form": ["guidance"]}}}).get("review.guardrails")
+        assert found.value["standard-form"] == ["guidance"]
+        assert found.value["explain-back"] == ["all"]
+        assert found.defined_in == engine_managed("review")
+        assert [source.layer for source in found.sources] == ["kernel", "engine"]
+
+    def test_many_keys_are_answered_at_once(self) -> None:
+        found = settings({engine_managed("review"): {"base": "origin/main"}}).values(["review.base", "review.default_mode"])
+        assert {name: resolved.value for name, resolved in found.items()} == {
+            "review.base": "origin/main",
+            "review.default_mode": "agentic",
+        }
+
+    def test_a_section_reads_as_one_mapping(self) -> None:
+        section = settings({engine_managed("stop-guard"): {"conditions": [{"condition_slug": "x", "callable": "a.b:c"}]}}).section(
+            "stop-guard"
+        )
+        assert section == {"conditions": [{"condition_slug": "x", "callable": "a.b:c"}]}
+
+    def test_a_key_set_where_its_facts_do_not_allow_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord, match="`base` is not set here; it is set in: engine"):
+            settings({group_managed("review"): {"base": "main"}}).get("review.base")
+
+    def test_an_unknown_or_renamed_key_in_a_file_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord, match="`colour` is not a key of the review section"):
+            settings({engine_managed("review"): {"colour": "red"}}).get("review.base")
+        with pytest.raises(MalformedRecord, match=r"now `repository\.signing_trial`"):
+            settings({engine_managed("review"): {"signing_trial": {}}}).get("review.base")
+
+    def test_a_value_outside_the_keys_values_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord, match=r"`review\.default_mode` is one of"):
+            settings({group_managed("review"): {"default_mode": "loud"}}).get("review.default_mode")
+
+    def test_the_repository_layer_lies_over_the_group(self) -> None:
+        found = settings({group_managed("review"): {"default_mode": "hybrid"}}, {group_managed("review"): {"default_mode": "shadow"}})
+        assert found.get("review.default_mode").value == "hybrid"
+        assert settings({}, {group_managed("review"): {"default_mode": "shadow"}}).get("review.default_mode").value == "shadow"
+
+    def test_in_the_group_workspace_its_own_group_managed_is_the_groups(self) -> None:
+        own = {group_managed("measurement"): {"battery_costs": True}}
+        assert settings(own, is_group_workspace=True).get("measurement.battery_costs").value is True
+        with pytest.raises(MalformedRecord, match="it is set in: group"):
+            settings(own).get("measurement.battery_costs")
+
+    def test_the_group_workspaces_own_choices_bind_it_and_no_other_repository(self) -> None:
+        own = {group_managed("repository"): {"personal_data_permitted": True}, group_managed("review"): {"change_signer": "none"}}
+        in_itself = settings({}, own, is_group_workspace=True)
+        assert in_itself.get("repository.personal_data_permitted").value is True
+        assert in_itself.get("review.change_signer").value == "none"
+        elsewhere = settings({}, own)
+        assert elsewhere.get("repository.personal_data_permitted").value is False
+        assert elsewhere.get("review.change_signer").value == "person"
+
+    def test_a_folder_binds_the_paths_beneath_it_for_a_key_that_cascades(self) -> None:
+        files = {
+            group_managed("review"): {"change_signer": "none"},
+            group_managed("review", "policies"): {"change_signer": "person"},
+        }
+        assert settings(files).get("review.change_signer", "policies/deep/file.md").value == "person"
+        assert settings(files).get("review.change_signer", "other/file.md").value == "none"
+        assert settings(files).get("review.change_signer").value == "none"
+
+    def test_a_folder_holding_a_key_that_does_not_cascade_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord, match="not set here"):
+            settings({group_managed("review", "policies"): {"default_mode": "hybrid"}}).get("review.default_mode", "policies/a.md")
+
+    def test_a_member_value_counts_only_where_the_keys_class_allows(self) -> None:
+        group = {member_file(MEMBER, "initialization"): {"ratification": "state-to-an-agent"}}
+        assert settings({}, group, member_uuid=MEMBER).get("initialization.ratification").value == "state-to-an-agent"
+        assert settings({}, group, member_uuid=OTHER_MEMBER).get("initialization.ratification").value == "read-the-record"
+        never = {member_file(MEMBER, "measurement"): {"battery_costs": True}}
+        with pytest.raises(MalformedRecord, match="it is set in: group"):
+            settings({}, never, member_uuid=MEMBER).get("measurement.battery_costs")
+
+    def test_a_member_citation_counts_only_when_the_group_lets_it(self) -> None:
+        member = {member_file(MEMBER, "records"): {"decision_citation": "name-and-member-uuid"}}
+        permitted = {group_managed("repository"): {"personal_data_permitted": True}}
+        assert settings(permitted, member, member_uuid=MEMBER).get("records.decision_citation").value == "member-uuid-only"
+        allowing = {
+            **member,
+            group_managed("records"): {"decision_citation": {"value": "member-uuid-only", "member_settings_take_precedence": True}},
+        }
+        assert settings(permitted, allowing, member_uuid=MEMBER).get("records.decision_citation").value == "name-and-member-uuid"
+
+    def test_a_member_value_of_a_key_the_group_allows_counts_only_when_it_does(self) -> None:
+        facts = {
+            "sections": {
+                "review": {
+                    "default_mode": {"set_in": ["group", "member"], "values_from": "battery-modes", "member_values": "when-group-allows"}
+                }
+            }
+        }
+        keys = parse_settings_keys(facts, VOCABULARIES)
+        member = {member_file(MEMBER, "review"): {"default_mode": "hybrid"}}
+        plain = {**member, group_managed("review"): {"default_mode": "shadow"}}
+        allowing = {**member, group_managed("review"): {"default_mode": {"value": "shadow", "member_settings_take_precedence": True}}}
+        held_back = settings({}, plain, member_uuid=MEMBER, keys=keys).get("review.default_mode")
+        assert held_back.value == "shadow" and "passed over" in held_back.notes[0]
+        assert settings({}, allowing, member_uuid=MEMBER, keys=keys).get("review.default_mode").value == "hybrid"
+
+    def test_member_settings_take_precedence_is_refused_on_a_key_of_another_class(self) -> None:
+        group = {group_managed("initialization"): {"ratification": {"value": "read-the-record", "member_settings_take_precedence": True}}}
+        with pytest.raises(MalformedRecord, match="holds only value here"):
+            settings({}, group).get("initialization.ratification")
+
+    def test_a_key_that_adds_gains_the_local_entries(self) -> None:
+        found = settings(
+            {engine_managed("review"): {"forbidden_strings": ["Acme"]}},
+            local={".engine-settings/local/review.yaml": {"forbidden_strings": ["Jane"]}},
+        )
+        assert found.get("review.forbidden_strings").value == ["Acme", "Jane"]
+
+    def test_the_machine_layer_is_read_last(self) -> None:
+        sources = SettingsSources(kernel=kernel_defaults(), repository=Place("r", reader({})), machine={"host_uuid": MEMBER})
+        assert Settings(sources, kernel_settings_keys()).get("machine.host_uuid").value == MEMBER
+
+    def test_two_presets_holding_one_section_are_refused(self) -> None:
+        files = {
+            ".engine-settings/presets/careful/review.yaml": {"change_signer": "person"},
+            ".engine-settings/presets/quick/review.yaml": {"change_signer": "none"},
+        }
+        with pytest.raises(MalformedRecord, match="two presets hold the review section"):
+            settings(files, presets=("careful", "quick")).get("review.change_signer")
+        assert settings(files, presets=("quick",)).get("review.change_signer").value == "none"
+
+    def test_a_governing_key_is_never_read_through_the_machines_group_workspace(self) -> None:
+        facts = {
+            "sections": {
+                "review": {
+                    "change_signer": {
+                        "set_in": ["group"],
+                        "values": ["none", "person"],
+                        "governing": True,
+                        "strictest_last": ["none", "person"],
+                    },
+                    "default_mode": {"set_in": ["group"], "values_from": "battery-modes"},
+                }
+            }
+        }
+        keys = parse_settings_keys(facts, VOCABULARIES)
+        group = {group_managed("review"): {"change_signer": "none", "default_mode": "hybrid"}}
+        passed_over = settings({}, group, through_machine=True, keys=keys).get("review.change_signer")
+        assert passed_over.value == "person" and "never read through this machine" in passed_over.notes[0]
+        assert settings({}, group, through_machine=False, keys=keys).get("review.change_signer").value == "none"
+        assert settings({}, group, through_machine=True, keys=keys).get("review.default_mode").value == "hybrid"
+
+    def test_a_repository_without_personal_data_cites_a_member_by_uuid_alone(self) -> None:
+        group = {
+            group_managed("records"): {"decision_citation": {"value": "member-uuid-only", "member_settings_take_precedence": True}},
+            member_file(MEMBER, "records"): {"decision_citation": "name-and-member-uuid"},
+        }
+        capped = settings({}, group, member_uuid=MEMBER).get("records.decision_citation")
+        assert capped.value == "member-uuid-only" and capped.defined_in.startswith("this repository")
+        permitted = {group_managed("repository"): {"personal_data_permitted": True}}
+        assert settings(permitted, group, member_uuid=MEMBER).get("records.decision_citation").value == "name-and-member-uuid"
+
+    def test_a_malformed_member_uuid_is_refused(self) -> None:
+        with pytest.raises(InvalidArgument):
+            settings(member_uuid="someone")
+
+    def test_an_unknown_section_is_refused(self) -> None:
+        with pytest.raises(InvalidArgument):
+            settings().section("colour")
+        with pytest.raises(InvalidArgument):
+            settings().every(["colour"])
+
+
+PERMITTED = ".engine-settings/group-managed/repository.yaml"
+MARK = {"member_uuid": MEMBER, "capability": "permit-workspace-content", "ratified_on": "2026-12-19"}
+
+
+class TestPermissions:
+    def test_a_value_that_needs_a_grant_is_refused_without_a_mark(self) -> None:
+        with pytest.raises(MalformedRecord, match="turned on only with `enabled_by`"):
+            settings({PERMITTED: {"workspace_content_permitted": True}}, governed=True).get("repository.workspace_content_permitted")
+
+    def test_turning_it_off_needs_no_mark(self) -> None:
+        found = settings({PERMITTED: {"workspace_content_permitted": False}}).get("repository.workspace_content_permitted")
+        assert found.value is False and found.enabled_by is None
+
+    def test_a_mark_whose_grant_holds_turns_it_on_and_is_kept(self) -> None:
+        checked: list[Any] = []
+
+        def check_mark(_setting: SettingKey, mark: Any) -> list[str]:
+            checked.append(mark)
+            return []
+
+        files = {PERMITTED: {"workspace_content_permitted": {"value": True, "enabled_by": MARK}}}
+        found = settings(files, governed=True, check_mark=check_mark).get("repository.workspace_content_permitted")
+        assert found.value is True and found.enabled_by == MARK and checked == [MARK]
+
+    def test_a_mark_whose_grant_does_not_hold_is_refused(self) -> None:
+        files = {PERMITTED: {"workspace_content_permitted": {"value": True, "enabled_by": MARK}}}
+        with pytest.raises(MalformedRecord, match="does not entitle it: no grant"):
+            settings(files, governed=True, check_mark=lambda _setting, _mark: ["no grant"]).get("repository.workspace_content_permitted")
+
+    def test_a_mark_is_refused_where_no_members_or_grants_govern(self) -> None:
+        files = {PERMITTED: {"workspace_content_permitted": {"value": True, "enabled_by": MARK}}}
+        with pytest.raises(MalformedRecord, match="no members or grants govern"):
+            settings(files, check_mark=lambda _setting, _mark: []).get("repository.workspace_content_permitted")
+
+    def test_the_stricter_of_before_and_within_applies_to_a_governing_key(self) -> None:
+        setting = kernel_settings_keys().named("review.change_signer")
+        before = ResolvedSetting(setting.name, "person", "before")
+        within = ResolvedSetting(setting.name, "none", "within")
+        assert stricter_of(before, within, setting) is before
+        assert stricter_of(within, before, setting) is before
+
+    @pytest.mark.parametrize(
+        ("path", "governing"),
+        [
+            (".engine-settings/engine-managed/review.yaml", True),
+            (".engine-settings/engine-managed/harness.yaml", False),
+            (".engine-settings/group-managed/review.yaml", True),
+            (".engine-settings/group-managed/measurement.yaml", True),
+            (".engine-settings/group-managed/records.yaml", False),
+            ("policies/.engine-settings/group-managed/review.yaml", True),
+            (".engine-settings/presets/quick/review.yaml", True),
+            (".engine-settings/members/x/initialization.yaml", False),
+            (".engine-settings/local/review.yaml", False),
+            ("notes/review.yaml", False),
+        ],
+    )
+    def test_a_settings_file_is_governing_by_its_directory(self, path: str, governing: bool) -> None:
+        assert is_governing_settings_file(path) is governing
+        assert is_governing_file(path) is governing
+
+
+class TestPlacement:
+    @pytest.mark.parametrize(
+        ("path", "in_group_workspace", "place"),
+        [
+            (".engine-settings/engine-managed/lint.yaml", False, ("engine", "lint")),
+            (".engine-settings/group-managed/review.yaml", False, ("repository", "review")),
+            (".engine-settings/group-managed/review.yaml", True, ("group", "review")),
+            ("a/.engine-settings/group-managed/review.yaml", False, ("folder", "review")),
+            (".engine-settings/local/review.yaml", False, ("local", "review")),
+            (".engine-settings/presets/quick/review.yaml", True, ("group-preset", "review")),
+            (f".engine-settings/members/{MEMBER}/records.yaml", True, ("member", "records")),
+            ("docs/review.yaml", False, None),
+        ],
+    )
+    def test_a_file_is_read_in_the_layer_its_directory_names(self, path: str, in_group_workspace: bool, place: Any) -> None:
+        assert settings_file_place(path, in_group_workspace) == place
+
+    @pytest.mark.parametrize(
+        ("path", "in_group_workspace", "problem"),
+        [
+            (f".engine-settings/members/{MEMBER}/records.yaml", False, "only in the group workspace"),
+            (".engine-settings/members/someone/records.yaml", True, "not a member"),
+            (".engine-settings/wiring/review.yaml", False, "no layer reads"),
+            (".engine-settings/engine-managed/review.yml", False, "{section}.yaml"),
+        ],
+    )
+    def test_a_file_where_no_layer_reads_is_a_problem(self, path: str, in_group_workspace: bool, problem: str) -> None:
+        found = settings_file_place(path, in_group_workspace)
+        assert isinstance(found, str) and problem in found
+
+
+class TestTheMove:
+    def move(self, old: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+        return new_layout(old, kernel_settings_keys(), kernel_defaults_by_section())
+
+    def test_an_engines_review_file_keeps_only_what_differs_and_splits_the_owners_choices(self) -> None:
+        defaults = dict(kernel_defaults_by_section()("review"))
+        old = {**defaults, "base": "origin/main", "default_mode": "hybrid", "signing_trial": {"start": "2026-12-01"}}
+        old["closed_questions"] = {**(defaults.get("closed_questions") or {}), "workspace_content_permitted_by": MARK}
+        files = self.move({".engine-review.yaml": old})
+        assert files[engine_managed("review")] == {"base": "origin/main"}
+        assert files[group_managed("review")] == {"default_mode": "hybrid"}
+        assert files[group_managed("repository")] == {
+            "signing_trial": {"start": "2026-12-01"},
+            "workspace_content_permitted": {"value": True, "enabled_by": MARK},
+        }
+
+    def test_what_the_move_writes_resolves_to_what_the_old_file_held(self) -> None:
+        defaults = dict(kernel_defaults_by_section()("review"))
+        guardrails = {name: sections for name, sections in defaults["guardrails"].items() if name != "explain-back"}
+        old = {**defaults, "guardrails": guardrails, "generated_files": ["a.md"]}
+        files = self.move({".engine-review.yaml": old})
+        moved = settings(files)
+        assert moved.get("review.guardrails").value == guardrails
+        assert moved.get("review.generated_files").value == ["a.md"]
+
+    def test_a_key_the_old_file_left_out_keeps_the_old_readers_meaning(self) -> None:
+        files = self.move({".engine-lint.yaml": {"governed_dirs": ["decisions"]}})
+        assert settings(files).get("lint.index_registries").value == {}
+        assert settings(files).get("lint.governed_dirs").value == ["decisions"]
+
+    def test_the_lint_files_repository_keys_move_to_the_owners(self) -> None:
+        files = self.move({".engine-lint.yaml": {"personal_data_permitted": True}})
+        assert files[group_managed("repository")] == {"personal_data_permitted": True}
+
+    def test_the_local_files_move_to_local(self) -> None:
+        files = self.move(
+            {
+                ".engine-review.local.yaml": {"forbidden_strings": ["Jane"]},
+                ".engine-harness.local.yaml": {"unavailable_models": {"claude-code": ["x"]}},
+            }
+        )
+        assert files[".engine-settings/local/review.yaml"] == {"forbidden_strings": ["Jane"]}
+        assert files[".engine-settings/local/harness.yaml"] == {"unavailable_models": {"claude-code": ["x"]}}
+
+    def test_the_groups_file_moves_by_its_new_names(self) -> None:
+        old = {
+            "set_at_initialization": {"ratification": "state-to-an-agent"},
+            "advanced": {"measurement": {"battery_costs": True}},
+            "members": {MEMBER: {"other": {"decision_citation": "name-and-member-uuid"}}},
+            "engines": {"steward": {"other": {"manual_compaction": True}}},
+        }
+        files = self.move({"group-configuration.yaml": old})
+        assert files[group_managed("initialization")] == {"ratification": "state-to-an-agent"}
+        assert files[group_managed("measurement")] == {"battery_costs": True}
+        assert files[member_file(MEMBER, "records")] == {"decision_citation": "name-and-member-uuid"}
+        assert files[group_managed("steward")] == {"manual_compaction": True}
+
+    def test_a_members_own_value_a_setting_no_longer_takes_is_refused_by_the_move_and_dropped_when_read_through_it(self) -> None:
+        old = {"group-configuration.yaml": {"members": {MEMBER: {"advanced": {"measurement": {"battery_costs": True}}}}}}
+        with pytest.raises(MalformedRecord, match=r"no longer takes; set it for the group"):
+            self.move(old)
+        assert new_layout(old, kernel_settings_keys(), kernel_defaults_by_section(), drop_refused_member_values=True) == {}
+
+    def test_an_old_group_key_with_no_new_name_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord, match="no name in the settings directory"):
+            self.move({"group-configuration.yaml": {"other": {"colour": "red"}}})
+
+
+def commit_all(root: Path) -> None:
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"],
+        check=True,
+        capture_output=True,
+    )
+
+
+def write(path: Path, values: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(values))
+
+
+def group_workspace(root: Path, files: Mapping[str, Any] | None = None) -> Path:
+    root.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True, capture_output=True)
+    (root / "workspace.yaml").write_text(f"workspace_uuid: {GROUP_WORKSPACE}\nworkspace_slug: group\nworkspace_name: Group\n")
+    for relative, values in (files or {}).items():
+        write(root / relative, values)
+    commit_all(root)
+    return root
+
+
+class TestReadingARepository:
+    def test_the_old_layout_in_the_working_tree_is_refused_naming_the_move(self, tmp_path: Path) -> None:
+        (tmp_path / ".engine-review.yaml").write_text("base: main\n")
+        with pytest.raises(OldSettingsLayout, match="engine-migrate"):
+            read_settings(tmp_path)
+
+    def test_an_old_local_file_is_read_as_the_new_layout_says_it(self, tmp_path: Path) -> None:
+        (tmp_path / ".engine-review.local.yaml").write_text("forbidden_strings: [Jane]\n")
+        assert read_settings(tmp_path).get("review.forbidden_strings").value == ["Jane"]
+
+    def test_the_group_workspace_reads_its_own_settings_where_it_is_read(self, tmp_path: Path) -> None:
+        # As any repository's own files are: a change's own settings count, and a revision reads that revision's.
+        root = group_workspace(tmp_path / "group", {group_managed("measurement"): {"battery_costs": True}})
+        write(root / group_managed("measurement"), {"battery_costs": False})
+        assert read_settings(root).get("measurement.battery_costs").value is False
+        assert read_settings(root, "HEAD").get("measurement.battery_costs").value is True
+
+    def test_a_group_workspace_still_in_the_old_layout_is_read_through_the_move(self, tmp_path: Path) -> None:
+        group_workspace(tmp_path / "group", {"group-configuration.yaml": {"advanced": {"measurement": {"battery_costs": True}}}})
+        engine = tmp_path / "engine"
+        write(engine / engine_managed("lint"), {"members_and_grants_workspace_uuid": GROUP_WORKSPACE})
+        write(tmp_path / "home-directory.yaml", {"workspaces": [{"workspace_uuid": GROUP_WORKSPACE, "path": str(tmp_path / "group")}]})
+        write(engine / ".engine-settings/local/local.yaml", {"workspace_directory": str(tmp_path / "home-directory.yaml")})
+        assert read_settings(engine).get("measurement.battery_costs").value is True
+
+    def test_a_named_workspace_not_found_leaves_the_defaults_and_says_why(self, tmp_path: Path) -> None:
+        write(tmp_path / engine_managed("lint"), {"members_and_grants_workspace_uuid": GROUP_WORKSPACE})
+        found = read_settings(tmp_path)
+        assert found.unresolved is not None and "not in this machine's workspace directory" in found.unresolved
+        assert found.get("measurement.battery_costs").defined_in == KERNEL_DEFAULTS
+
+
+class TestCommands:
+    def test_get_answers_many_keys_in_one_call(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        write(tmp_path / engine_managed("review"), {"base": "origin/main"})
+        assert config_main(["--root", str(tmp_path), "get", "review.base", "review.change_signer"]) == 0
+        assert capsys.readouterr().out.splitlines() == [
+            f"review.base\torigin/main\t{engine_managed('review')}",
+            f"review.change_signer\tperson\t{KERNEL_DEFAULTS}",
+        ]
+
+    def test_get_as_json_with_every_layer(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        write(tmp_path / engine_managed("review"), {"base": "origin/main"})
+        assert config_main(["--root", str(tmp_path), "get", "review.base", "--json", "--explain"]) == 0
+        document = yaml.safe_load(capsys.readouterr().out)
+        found = document["settings"]["review.base"]
+        assert found["value"] == "origin/main"
+        assert [layer["layer"] for layer in found["layers"]] == ["kernel", "engine"]
+
+    def test_get_a_section(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert config_main(["--root", str(tmp_path), "get", "--section", "measurement"]) == 0
+        names = [line.split("\t")[0] for line in capsys.readouterr().out.splitlines()]
+        assert (
+            names == list(kernel_settings_keys().in_section("measurement").keys())
+            and all(name.startswith("measurement.") for name in names)
+        ) or names == [setting.name for setting in kernel_settings_keys().in_section("measurement").values()]
+
+    def test_get_with_nothing_named_or_an_unknown_key_is_refused(self, tmp_path: Path) -> None:
+        assert config_main(["--root", str(tmp_path), "get"]) == 2
+        assert config_main(["--root", str(tmp_path), "get", "review.colour"]) == 2
+        assert config_main(["--root", str(tmp_path), "get", "review.base", "--member-uuid", "someone"]) == 2
+
+    def test_list_prints_every_setting_without_descriptions_by_default(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert config_main(["--root", str(tmp_path), "list"]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert [line.split("\t")[0] for line in lines] == list(kernel_settings_keys().keys)
+        assert all(len(line.split("\t")) == 3 for line in lines)
+
+    def test_list_with_descriptions(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert config_main(["--root", str(tmp_path), "list", "--section", "review", "--descriptions"]) == 0
+        line = capsys.readouterr().out.splitlines()[0]
+        assert line.startswith("review.base\t") and len(line.split("\t")) == 4 and line.split("\t")[3]
+
+    def test_describe_prints_a_keys_facts(self, capsys: pytest.CaptureFixture[str]) -> None:
+        assert config_main(["describe", "review.change_signer", "--json"]) == 0
+        facts = yaml.safe_load(capsys.readouterr().out)["settings"][0]
+        assert facts["governing"] is True and facts["strictest_last"] == ["none", "person"]
+        assert facts["description"]
+
+    def test_setup_without_answers_and_no_terminal_asks_and_writes_nothing(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        root = group_workspace(tmp_path / "group")
+        monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+        assert config_main(["--root", str(root), "setup"]) == 2
+        assert "initialization.ratification" in capsys.readouterr().err
+        assert not (root / ".engine-settings").exists()
+
+    def test_setup_writes_the_answers_for_a_member(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        root = group_workspace(tmp_path / "group")
+        monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+        arguments = ["--root", str(root), "setup", "--member-uuid", MEMBER, "--set", "initialization.ratification=state-to-an-agent"]
+        assert config_main(arguments) == 0
+        written = root / member_file(MEMBER, "initialization")
+        assert yaml.safe_load(written.read_text()) == {"ratification": "state-to-an-agent"}
+        assert written.read_text().startswith("# Written by `engine-config setup`")
+
+    def test_setup_refuses_a_key_it_does_not_ask(self, tmp_path: Path) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert config_main(["--root", str(root), "setup", "--set", "measurement.battery_costs=true"]) == 2
+
+    def test_setup_asks_on_a_terminal(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        root = group_workspace(tmp_path / "group")
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+        monkeypatch.setattr("builtins.input", lambda _prompt: "")
+        assert config_main(["--root", str(root), "setup"]) == 0
+        assert yaml.safe_load((root / group_managed("initialization")).read_text()) == {
+            "ratification": "read-the-record",
+            "posture": "restrictive",
+        }
+
+
+class TestEngineMigrate:
+    def test_the_old_files_move_and_the_local_directory_is_ignored(self, tmp_path: Path) -> None:
+        (tmp_path / ".engine-review.yaml").write_text("base: origin/main\ndefault_mode: hybrid\n")
+        (tmp_path / ".engine-review.local.yaml").write_text("forbidden_strings: [Jane]\n")
+        (tmp_path / ".gitignore").write_text(".engine-review.local.yaml\n.venv/\n")
+        assert migrate_main([str(tmp_path)]) == 0
+        assert not (tmp_path / ".engine-review.yaml").exists() and not (tmp_path / ".engine-review.local.yaml").exists()
+        assert yaml.safe_load((tmp_path / engine_managed("review")).read_text())["base"] == "origin/main"
+        assert yaml.safe_load((tmp_path / ".engine-settings/local/review.yaml").read_text()) == {"forbidden_strings": ["Jane"]}
+        ignored = (tmp_path / ".gitignore").read_text().splitlines()
+        assert ".engine-settings/local/" in ignored and ".engine-review.local.yaml" not in ignored
+        assert read_settings(tmp_path).get("review.default_mode").value == "hybrid"
+        assert migrate_main([str(tmp_path), "--check"]) == 0
+
+    def test_check_reports_the_old_files_and_changes_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        (tmp_path / ".engine-lint.yaml").write_text("governed_dirs: [decisions]\n")
+        assert migrate_main([str(tmp_path), "--check"]) == 1
+        assert ".engine-lint.yaml needs settings-into-one-directory" in capsys.readouterr().out
+        assert (tmp_path / ".engine-lint.yaml").exists()
+
+    def test_a_new_file_that_exists_already_is_never_overwritten(self, tmp_path: Path) -> None:
+        (tmp_path / ".engine-review.yaml").write_text("base: origin/main\n")
+        write(tmp_path / engine_managed("review"), {"base": "main"})
+        assert migrate_main([str(tmp_path)]) == 1
+        assert (tmp_path / ".engine-review.yaml").exists()
+        assert yaml.safe_load((tmp_path / engine_managed("review")).read_text()) == {"base": "main"}
+
+
+class TestLint:
+    def test_the_scaffolded_settings_lint_clean(self, engine_repository: Path) -> None:
+        assert lint(engine_repository) == []
+
+    def test_an_unknown_key_a_wrong_value_and_a_misplaced_file_are_found(self, engine_repository: Path) -> None:
+        write(engine_repository / group_managed("review"), {"default_mode": "loud"})
+        write(engine_repository / engine_managed("review"), {"colour": "red"})
+        write(engine_repository / ".engine-settings/wiring/review.yaml", {})
+        findings = [finding for finding in lint(engine_repository) if finding.check_id in {"SETTINGS_FILE", "CONFIGURATION_DESCRIBED"}]
+        messages = " ".join(finding.message for finding in findings)
+        assert "`colour` is not a key" in messages and "`default_mode` is one of" in messages and "no layer reads" in messages
+
+    def test_an_old_layout_file_is_found_naming_the_move(self, engine_repository: Path) -> None:
+        (engine_repository / "policies").mkdir()
+        (engine_repository / "policies" / ".engine-review.yaml").write_text("change_signer: none\n")
+        findings = [finding for finding in lint(engine_repository) if finding.check_id == "SETTINGS_FILE"]
+        assert findings and "engine-migrate" in findings[0].message
+
+    def test_a_file_that_does_not_parse_is_found(self, engine_repository: Path) -> None:
+        (engine_repository / group_managed("records")).parent.mkdir(parents=True, exist_ok=True)
+        (engine_repository / group_managed("records")).write_text("decision_citation: [\n")
+        assert "SETTINGS_FILE" in check_ids(lint(engine_repository))
+
+
+class TestMeasurement:
+    def test_the_cost_report_waits_for_the_groups_switch(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert review_main(["--root", str(root), "report-costs", "--member-uuid", OTHER_MEMBER]) == 0
+        out = capsys.readouterr().out
+        assert "not measured" in out and "measurement.battery_costs" in out and "cost:" not in out
+
+    def test_with_the_switch_on_it_is_measured(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        root = group_workspace(tmp_path / "group", {group_managed("measurement"): {"battery_costs": True}})
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "no-sessions"))
+        # Measured, so it goes on to look for the session's transcripts.
+        assert review_main(["--root", str(root), "report-costs", "--member-uuid", MEMBER]) == 1
+        assert "not measured" not in capsys.readouterr().out

@@ -1,0 +1,106 @@
+---
+decision_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb
+decision_slug: 2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory
+title: "Every setting is read through one layered resolver, from one settings directory per repository"
+record_schema_version: 1
+scope: repository
+decided_on: 2026-12-19
+concerns: [repository-structure, change-control, efficiency]
+decision_form: weighed
+revises:
+  - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order", section: Decision}
+  - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding", section: Decision}
+  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in", section: Decision}
+  - {record_kind: decision, record_uuid: 9763ff34-76f3-48b7-93af-43bc1e4de430, record_title: "The kernel finds the group workspace from a machine setting, and group files are never written into engine repositories", section: Decision}
+related_records:
+  - {record_kind: guideline, record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, record_title: "Configuration"}
+  - {record_kind: registry, record_uuid: 19bc8e43-66df-4e1a-b870-5a64572d3074, record_title: "Configuration Keys"}
+---
+
+# Every setting is read through one layered resolver, from one settings directory per repository
+
+## Challenge Statement
+
+The kernel read its settings from eight files of three shapes: `.engine-review.yaml` and its git-ignored local copy, `.engine-lint.yaml`, `.engine-stop-guard.yaml`, `.engine-harness.yaml` and its local copy, the group's `group-configuration.yaml`, and the kernel's own `model-grades.yaml`, each with its own reader and its own rules for what a lower file may change. Three problems followed.
+
+- **A kernel advance meant rewriting an engine's files.** An engine's `.engine-review.yaml` was a full copy of the scaffold's template, so a guardrail the kernel added, or a default it changed, reached an engine only when someone edited that engine's copy, and every such edit risked dropping the engine's own changes.
+- **No one place knew the order.** Whether the group's value, a member's, a folder's or the repository's own applied was decided separately in each reader, so the same key could resolve differently on two machines or in two tools.
+- **Nothing recorded who may change what.** A value that loosens a rule (sending a workspace's content to a service) was turned on by a field one reader checked, and the files that set the rules a change is reviewed under were protected by name, one name at a time.
+
+## Decision
+
+1. **One settings directory per repository, `.engine-settings/`**, holding one file per section (`{section}.yaml`) in these folders, each named for who manages it (`guideline:configuration` § The Settings Directory):
+   - `engine-managed/`: how the engine's tools work in this repository: what the battery reviews, what lint checks, the stop guard's conditions, the harness's model names. Only what differs from the kernel's defaults is written.
+   - `group-managed/`: the owners' choices. At the group workspace's root, the group's; at any other repository's root, that repository's owners' (`repository.*` among them); in a folder, that folder's for the keys that cascade.
+   - `members/{member_uuid}/`: a member's own values, in the group workspace only.
+   - `presets/{preset_slug}/`: a named set of choices, at most one preset per section.
+   - `local/`: this checkout's own values, git-ignored: private forbidden strings and terms, models a plan cannot run, paths on this machine.
+2. **The kernel's defaults are files too**, `settings-defaults/{section}.yaml` in the kernel, and the facts the resolver needs about each key (where it may be set, how it combines, whether it governs, which grant turns it on, whether a member's value counts) are one file, `settings-keys.yaml`. `registry:configuration-keys` keeps one description per key, by section.
+3. **One resolver reads every setting**, through the layers lowest first: the kernel's defaults; `engine-managed/` (a project's after the repository's); the selected standard modules; the group's presets, its `group-managed/` and the member's own; the repository's presets and its `group-managed/`; each folder's down to the path; `local/`; the machine's settings. A mapping is merged child by child and a null child removes one; anything else replaces; a guard list (`forbidden_strings`, `forbidden_terms`) gains each layer's entries and loses none. A key set where its facts do not allow it is refused, never passed over.
+4. **One way to ask**: `engine-config get KEY [KEY …]` answers every key named in one call, `--section` answers a section, `list` every setting without descriptions unless asked, `describe` one key's facts and description, and `--json` is for tools. A tool reads through the same resolver from Python, so no agent is needed for a tool to read its settings.
+5. **Permissions.** A value that loosens a rule is turned on only with the mark of a member whose grant holds the key's capability (`{value, enabled_by: mark}`), checked against the grants wherever it is read. A file that sets the rules a change is reviewed under is root-signed, matched by its directory, and the root may delegate signing it with a grant holding `change-governing-settings`. The measurement switches are set by the group alone, in a root-signed file, so a measurement the root turns on cannot be turned off below it. A governing key is never read through the group workspace this machine acts for.
+6. **The move rides the pin move.** `engine-migrate` moves a repository's old files into the directory in the pull request that moves its kernel pin, so the repository's files and the kernel that reads them change together. The working tree in the old layout is refused, naming the command; a commit in it holds no settings of its own, so the strictest defaults apply there. The one straddle is the group workspace, read by other repositories' kernels: the new reader also reads a group workspace still in the old layout, until every group workspace has moved (`backlog:remove-the-old-settings-layout-reader`).
+7. **No environment variable names a setting.** The workspace directory is `local.workspace_directory`, defaulting to `~/.config/convergence-engine/workspaces.yaml`.
+
+## Rationale
+
+The resolver is justified by correctness more than by tokens: one place knows the order, so every tool and every machine gets the same answer, and an engine writes only what it changes, so a kernel advance reaches every key the engine left alone without anyone editing its files. Folders named for who manages them make the rarely changed files visibly separate from the owners' choices: most people never change `engine-managed/`, and the name says so. Putting permissions into the grant system, rather than a second list of who may change what, keeps one authority for every capability. Making the move part of the pin move removes the straddle for every file a repository owns; only the group workspace, which other repositories read before it moves, needs a reader of both layouts, for a bounded time.
+
+**When to revisit:** if engines need settings sections of their own checked by the kernel's lint; if presets need to combine; if a second straddle appears that a pin move cannot remove.
+
+## Options Considered
+
+### One settings directory, layered by one resolver (chosen)
+
+Every setting in `.engine-settings/`, by section and by who manages it, read through one resolver over the kernel's default files.
+
+**Advantages**
+
+- A kernel advance reaches every key an engine left unset, with no edit to the engine.
+- One answer for a key on every machine and in every tool, with `--explain` naming each layer that set it.
+- An agent asks for every value it needs in one call, and a tool reads the same values with no agent.
+- Who may change a file follows from its folder, and a loosening value carries the grant that permits it.
+
+**Disadvantages**
+
+- Every repository's settings files move once, in its pin-move pull request.
+- Longer paths in listings and diffs.
+- The group workspace needs a reader of both layouts until it moves.
+
+### Keep the files; let an engine override a copy assembled by a tool
+
+A tool assembles `.engine-review.yaml` from the kernel's template and an engine's overrides.
+
+**Advantages**
+
+- No file moves.
+
+**Disadvantages**
+
+- A generated file must be regenerated and committed at every advance, and a hand edit to it is lost.
+- Each reader still decides its own order; the group's file and the machine's stay separate mechanisms.
+- With layering, no case remains that needs the assembled file.
+
+### One settings file per repository
+
+Every key of every section in one file.
+
+**Advantages**
+
+- One file to open.
+
+**Disadvantages**
+
+- Who manages a key is not visible from where it sits, so the root-signed parts cannot be told from the owners' choices by path.
+- Sessions rarely open a settings file; a single file saves nothing they spend.
+
+## Consequences
+
+- `.engine-review.yaml`, `.engine-lint.yaml`, `.engine-stop-guard.yaml`, `.engine-harness.yaml`, their local copies, `group-configuration.yaml` and `model-grades.yaml` are gone; `engine-migrate` moves each repository's.
+- `engine-config` replaces the group configuration's reader; the steward's code that reads the group's options adapts at its pin move.
+- The keys are renamed `{section}.{key}`; an old name is refused naming the new one.
+- The flags that stand in for settings not yet built (`engine-migrate --existing-records-follow-templates`, `--number-pending-citations`, `--kernel-clone`) become settings when their pull requests land.
+
+## Authors and Contributors
+
+- **Authors:** `d34b098e-07cd-4331-9010-6bf509f0f0dc`

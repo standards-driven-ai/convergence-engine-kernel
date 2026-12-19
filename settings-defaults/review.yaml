@@ -1,26 +1,26 @@
-# engine-review configuration for the kernel's own repository: what the review battery selects and how it runs.
-# The keys and what each holds: guideline:review-battery § Selecting Guardrails.
+# The kernel's defaults for the review section (registry:configuration-keys § review). A repository's own
+# .engine-settings/ names only what it changes; a mapping is changed child by child, and a child set to null is removed
+# (guideline:configuration § Layers). A kernel advance changes these, and every repository that left a key unset follows.
 
-base: origin/main
+base: main
 
-# Written by tools; left out of every reviewer's diff (the guardrail records own what the reviewer files say).
+# Written by tools; left out of every reviewer's diff.
 generated_files: [uv.lock, .agent-definitions/agents/guard-*.md, .agent-definitions/skills/review-battery.md]
 
 surfaces:
-  records: [artifact-types/**, backlog/**, decisions/**, guardrails/**, registries/**]
+  records: [backlog/**, decisions/**, "guardrails/*.md", patterns/**, registries/**, engine.yaml]
   templates: [templates/**]
   tooling:
-    - src/**
-    - tests/**
     - .githooks/**
+    - "guardrails/*/**"
     - .github/**
     - pyproject.toml
     - Taskfile.yml
-    - .engine-lint.yaml
-    - .engine-review.yaml
+    - .engine-settings/**
+    - .opencode/**
     - .gitignore
     - .python-version
-  guidance: [README.md, CLAUDE.md, guidelines/**, patterns/**, .claude/**, .agent-definitions/**]
+  guidance: [README.md, CLAUDE.md, guidelines/**, .claude/**, .agent-definitions/**]
 
 guardrails:
   privacy-and-forbidden-names: [all]
@@ -28,6 +28,7 @@ guardrails:
   reference-integrity: [records, templates, guidance]
   reference-semantics: [records, templates, guidance]
   ratification-backing: [records, guidance]
+  standard-form: [records, guidance]
   ruling-conformance: [all]
   versioning-semantics: [records, tooling]
   explain-back: [all]
@@ -36,11 +37,6 @@ guardrails:
   intake-completeness: [all]
   hidden-choice: [all]
   external-claims: [all]
-  standard-form: [guidance]
-
-# person: a member signs each Change before it merges, so guardrail:hidden-choice is held; none: nobody must, and it gates.
-# A .engine-review.yaml in a subdirectory may set it for that subtree; each file takes its own setting, and a Change needs a signature only for the files whose setting requires one.
-change_signer: person
 
 agent_models:
   default: claude-opus-5-5
@@ -56,6 +52,6 @@ agent_models:
     opencode:
       guard-explain-back-reader-b: zhipuai/glm-5.4
 
-# Public strings only. Private ones (a name whose presence here would itself disclose it) go under the same key in
-# the git-ignored .engine-review.local.yaml at the main checkout's root; a worktree's own file adds to it.
 forbidden_strings: []
+default_mode: agentic
+change_signer: person

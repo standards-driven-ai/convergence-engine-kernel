@@ -1,0 +1,10 @@
+# The kernel's defaults for the measurement section (registry:configuration-keys § measurement): every measure that costs
+# tokens or time is off until the group turns it on.
+battery_costs: false
+intake_attestations: false
+requests_and_outcomes: false
+questions_standards_answered: false
+decisions_sent_for_ratification: false
+review_send_backs: false
+blind_reader_agreement: false
+unused_standards: false

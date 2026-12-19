@@ -1,0 +1,11 @@
+# How the review battery works in this engine: only what differs from the kernel's defaults (the kernel's
+# settings-defaults/review.yaml, at the commit pinned in pyproject.toml), so a kernel advance reaches every key left unset
+# here. A mapping is changed child by child; a child set to null is removed (the kernel's guideline:configuration
+# § Layers). Every key: the kernel's registry:configuration-keys § review. After changing it, run
+# `task review -- write-reviewers`.
+
+# This engine's own hybrid guardrails, run beside the kernel's: a function imported from guardrails/ (the kernel's
+# guideline:engine-guardrails).
+engine_guardrails:
+  python_path: guardrails
+  entry_point: ${engine_package}.hybrid:hybrid_guardrails

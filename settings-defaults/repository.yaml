@@ -1,0 +1,5 @@
+# The kernel's defaults for the repository section (registry:configuration-keys § repository): the facts and permissions
+# of one repository, each at its strictest.
+personal_data_permitted: false
+grant_expiry_required: false
+workspace_content_permitted: false

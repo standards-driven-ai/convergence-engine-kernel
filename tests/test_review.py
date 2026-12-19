@@ -27,6 +27,8 @@ from convergence_engine_kernel.review.guardrails import Guardrail, available_gua
 from convergence_engine_kernel.review.reviewers import ReviewerTemplates, agent_names, plan_reviewer_files
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, select_guardrails
 from convergence_engine_kernel.review.surfaces import covered_paths, glob_matches, path_surfaces
+from convergence_engine_kernel.settings.sources import OldSettingsLayout
+from tests.conftest import settings_path, write_as_old_file, write_settings
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 OPUS = "claude-opus-5-5"
@@ -47,6 +49,15 @@ def base_config(**overrides: Any) -> dict[str, Any]:
     }
     config.update(overrides)
     return config
+
+
+def write_review_settings(root: Path, config: dict[str, Any]) -> None:
+    """Set the review settings to resolve to exactly `config`."""
+    write_as_old_file(root, ".engine-review.yaml", config)
+
+
+def write_local_forbidden_strings(checkout: Path, strings: list[str]) -> None:
+    write_settings(checkout, "review", {"forbidden_strings": strings}, directory="local")
 
 
 def guardrail(slug: str, review_pass: str = "checklist", body: str = "Q?\n\n## Checklist\n\n- c\n\n## Findings\n\nF.") -> Guardrail:
@@ -369,16 +380,22 @@ OWN_GUARDRAIL = (
 )
 
 
+def reviewed_config(**overrides: Any) -> dict[str, Any]:
+    return (
+        base_config(
+            surfaces={"records": ["decisions/**", "registries/**"], "guidance": ["README.md"]},
+            guardrails={"standards-conformance": ["records"], "token-efficiency": ["guidance"], "own-check": ["all"]},
+            agent_models={"default": OPUS},
+            generated_files=["uv.lock"],
+        )
+        | overrides
+    )
+
+
 @pytest.fixture
 def reviewed_engine(engine_repository: Path) -> Path:
     """An engine selecting two kernel guardrails and one of its own, committed on `main`, with one change on disk."""
-    config = base_config(
-        surfaces={"records": ["decisions/**", "registries/**"], "guidance": ["README.md"]},
-        guardrails={"standards-conformance": ["records"], "token-efficiency": ["guidance"], "own-check": ["all"]},
-        agent_models={"default": OPUS},
-        generated_files=["uv.lock"],
-    )
-    (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(config))
+    write_review_settings(engine_repository, reviewed_config())
     shutil.rmtree(engine_repository / ".agent-definitions")  # start without the scaffold's reviewer files
     (engine_repository / "guardrails" / "own-check.md").write_text(OWN_GUARDRAIL)
     index = engine_repository / "guardrails" / "registry.md"  # the scaffold's guardrail index lists each guardrail
@@ -410,7 +427,7 @@ class TestBattery:
         assert scope.change_set.files[0].after_text is not None and "## Added" in scope.change_set.files[0].after_text
 
     def test_the_context_carries_lint_and_the_match_but_never_the_string(self, reviewed_engine: Path) -> None:
-        (reviewed_engine / ".engine-review.local.yaml").write_text(yaml.safe_dump({"forbidden_strings": [SECRET_NAME]}))
+        write_local_forbidden_strings(reviewed_engine, [SECRET_NAME])
         path = write_review_context(reviewed_engine, scope_change(reviewed_engine, None), reviewed_engine / "out" / "context.md")
         text = path.read_text()
         assert SECRET_NAME.lower() not in text.lower()
@@ -419,17 +436,16 @@ class TestBattery:
         assert "## Lint" in text and "No findings." in text
 
     def test_the_local_file_is_shared_from_the_main_checkout(self, reviewed_engine: Path, tmp_path: Path) -> None:
-        (reviewed_engine / ".engine-review.local.yaml").write_text(yaml.safe_dump({"forbidden_strings": [SECRET_NAME]}))
+        write_local_forbidden_strings(reviewed_engine, [SECRET_NAME])
         linked = tmp_path / "linked"
         git(reviewed_engine, "worktree", "add", "-q", str(linked), "-b", "other")
         assert read_review_config(linked).forbidden_strings == (ForbiddenString(SECRET_NAME, (), True),)
 
     def test_a_version_bump_only_file_is_left_out_of_review_but_still_selects(self, reviewed_engine: Path) -> None:
-        config = reviewed_engine / ".engine-review.yaml"
-        raw = yaml.safe_load(config.read_text())
+        raw = reviewed_config()
         raw["surfaces"]["tooling"] = ["pyproject.toml"]
         raw["guardrails"]["standards-conformance"] = ["records", "tooling"]
-        config.write_text(yaml.safe_dump(raw))
+        write_review_settings(reviewed_engine, raw)
         pyproject = reviewed_engine / "pyproject.toml"
         git(reviewed_engine, "add", "-A")
         git(reviewed_engine, "commit", "-q", "-m", "select tooling")
@@ -441,9 +457,14 @@ class TestBattery:
         assert "pyproject.toml" not in scope.change_set.paths
         assert "standards-conformance" in scope.selection.selected
 
-    def test_a_repository_without_a_configuration_is_refused(self, engine_repository: Path) -> None:
-        (engine_repository / ".engine-review.yaml").unlink()
-        with pytest.raises(MalformedRecord, match=r"\.engine-review\.yaml not found"):
+    def test_a_repository_without_review_settings_of_its_own_reads_the_kernels_defaults(self, engine_repository: Path) -> None:
+        settings_path(engine_repository, "review").unlink()
+        config = read_review_config(engine_repository)
+        assert config.base == "main" and "explain-back" in config.selected_guardrails
+
+    def test_a_repository_still_holding_the_old_review_file_is_refused(self, engine_repository: Path) -> None:
+        (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(base_config()))
+        with pytest.raises(OldSettingsLayout, match="engine-migrate"):
             read_review_config(engine_repository)
 
     def test_reviewer_files_are_written_checked_and_pruned(self, reviewed_engine: Path) -> None:
@@ -553,10 +574,7 @@ class TestReRun:
 
 
 def set_working_tree_base(engine: Path, base: str) -> None:
-    config = engine / ".engine-review.yaml"
-    raw = yaml.safe_load(config.read_text())
-    raw["base"] = base
-    config.write_text(yaml.safe_dump(raw))
+    write_review_settings(engine, reviewed_config(base=base))
 
 
 class TestTrustedBase:
@@ -616,14 +634,15 @@ class TestTrustedBase:
         with pytest.raises(InvalidArgument, match="merge-base"):
             scope_change(reviewed_engine, None)
 
-    def test_a_default_branch_without_the_configuration_is_refused(self, reviewed_engine: Path) -> None:
+    def test_a_default_branch_without_review_settings_takes_the_kernels_base_not_the_changes(self, reviewed_engine: Path) -> None:
         git(reviewed_engine, "commit", "-q", "-am", "the change")
         git(reviewed_engine, "checkout", "-q", "main")
-        git(reviewed_engine, "rm", "-q", ".engine-review.yaml")
-        git(reviewed_engine, "commit", "-q", "-m", "no configuration")
+        git(reviewed_engine, "rm", "-q", str(settings_path(reviewed_engine, "review").relative_to(reviewed_engine)))
+        git(reviewed_engine, "commit", "-q", "-m", "no review settings")
         git(reviewed_engine, "checkout", "-q", "change")
-        with pytest.raises(InvalidArgument, match="not committed on the default branch"):
-            scope_change(reviewed_engine, None)
+        git(reviewed_engine, "rebase", "-q", "main")
+        set_working_tree_base(reviewed_engine, "change")
+        assert scope_change(reviewed_engine, None).change_set.base == "main"
 
     def test_a_default_branch_whose_base_is_not_a_branch_name_is_refused(self, reviewed_engine: Path) -> None:
         git(reviewed_engine, "commit", "-q", "-am", "the change")
@@ -636,25 +655,23 @@ class TestTrustedBase:
             scope_change(reviewed_engine, None)
 
     def test_the_context_counts_the_base_commits_forbidden_strings(self, reviewed_engine: Path) -> None:
-        config = reviewed_engine / ".engine-review.yaml"
-        raw = yaml.safe_load(config.read_text())
         git(reviewed_engine, "commit", "-q", "-am", "the change")
         git(reviewed_engine, "checkout", "-q", "main")
-        config.write_text(yaml.safe_dump({**raw, "forbidden_strings": [SECRET_NAME]}))
+        write_review_settings(reviewed_engine, reviewed_config(forbidden_strings=[SECRET_NAME]))
         git(reviewed_engine, "commit", "-q", "-am", "forbid a string")
         git(reviewed_engine, "checkout", "-q", "change")
         git(reviewed_engine, "rebase", "-q", "main")
-        config.write_text(yaml.safe_dump(raw))  # the change withdraws it
+        write_review_settings(reviewed_engine, reviewed_config())  # the change withdraws it
         path = write_review_context(reviewed_engine, scope_change(reviewed_engine, None), reviewed_engine / "out" / "context.md")
         text = path.read_text()
         assert SECRET_NAME.lower() not in text.lower()
         assert "1 forbidden string(s) configured" in text and "String 1 (committed configuration): `README.md:" in text
 
     def test_a_worktrees_local_file_adds_to_the_main_checkouts(self, reviewed_engine: Path, tmp_path: Path) -> None:
-        (reviewed_engine / ".engine-review.local.yaml").write_text(yaml.safe_dump({"forbidden_strings": [SECRET_NAME]}))
+        write_local_forbidden_strings(reviewed_engine, [SECRET_NAME])
         linked = tmp_path / "linked"
         git(reviewed_engine, "worktree", "add", "-q", str(linked), "-b", "other")
-        (linked / ".engine-review.local.yaml").write_text(yaml.safe_dump({"forbidden_strings": ["Quillfeather", SECRET_NAME]}))
+        write_local_forbidden_strings(linked, ["Quillfeather", SECRET_NAME])
         assert read_review_config(linked).forbidden_strings == (
             ForbiddenString(SECRET_NAME, (), True),
             ForbiddenString("Quillfeather", (), True),

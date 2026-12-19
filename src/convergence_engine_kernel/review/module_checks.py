@@ -1,6 +1,6 @@
 """Use case: run a standard module's closed-question guardrails on records, outside the battery or inside it.
 
-The service answers where `.engine-review.yaml` configures it, a client can be made, and the disclosure gates permit
+The service answers where `review.closed_questions` configures it, a client can be made, and the disclosure gates permit
 the repository's content. What it does not answer is owed to a review agent in the session: reported, written out
 with its review-agent form, and, given a session, recorded as a run of `answer-owed-closed-questions`, so the stop
 guard and the battery see it as work owed. It is never a pass.
@@ -103,7 +103,7 @@ def service_route(root: Path, config: ReviewConfig | str, client_factory: Client
     if isinstance(config, str):
         return config
     if config.closed_questions is None:
-        return "no closed-question service is configured (`closed_questions` in .engine-review.yaml)"
+        return "no closed-question service is configured (`review.closed_questions`)"
     try:
         gate = disclosure_gate(root, base_commit(root, config.base), config)
         refusal = sending_refusal(gate)

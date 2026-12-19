@@ -3,12 +3,10 @@
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
-from convergence_engine_kernel.errors import KernelError, MalformedRecord
+from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
-from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.harness.definitions import (
     AGENT_DEFINITIONS,
     DEFINITIONS_DIRECTORY,
@@ -21,8 +19,6 @@ from convergence_engine_kernel.harness.definitions import (
 )
 from convergence_engine_kernel.harness.installations import (
     CLAUDE_CODE,
-    CONFIG_FILE,
-    LOCAL_CONFIG_FILE,
     OPENCODE_PLUGIN_TEMPLATE,
     HarnessConfig,
     claude_code_settings_path,
@@ -34,14 +30,12 @@ from convergence_engine_kernel.harness.installations import (
 )
 from convergence_engine_kernel.harness.model_grades import (
     GRADE_FALLBACK_ORDER_KEY,
-    KERNEL_PINS_FILE,
     MODEL_GRADES_KEY,
     STANDARD_GRADE_KEY,
     UNAVAILABLE_MODELS_KEY,
     GradeModels,
     ResolvedGrade,
     grade_pins_from,
-    merged_pins,
     standard_grades_from,
     unavailable_models_from,
 )
@@ -57,8 +51,7 @@ from convergence_engine_kernel.harness.renderers import (
 )
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_kernel_file
 from convergence_engine_kernel.markdown import table_values
-from convergence_engine_kernel.review.git import main_checkout
-from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
+from convergence_engine_kernel.settings import read_settings
 
 CREATED = "created"
 UPDATED = "updated"
@@ -82,25 +75,10 @@ class Installation:
     fallbacks: list[ResolvedGrade]  # grades rendered on a less preferred model or grade; each rendered file names its own
 
 
-def _read_yaml(path: Path, name: str) -> Any:
-    try:
-        return load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
-    except YAMLError as error:
-        raise MalformedRecord(f"{name} does not parse: {str(error).splitlines()[0]}") from error
-
-
 def read_harness_config(root: Path) -> HarnessConfig:
-    return harness_config_from(_read_yaml(root / CONFIG_FILE, CONFIG_FILE))
-
-
-def _local_config_paths(root: Path) -> list[Path]:
-    """The person's local files: the main checkout's, then a worktree's own, which adds to it."""
-    try:
-        checkout = main_checkout(root)
-    except KernelError:  # not a git repository: only its own file
-        checkout = root
-    directories = dict.fromkeys(directory.resolve() for directory in (checkout, root))
-    return [directory / LOCAL_CONFIG_FILE for directory in directories]
+    """The harness section's model names, through the settings' layers."""
+    harness = read_settings(root).section("harness")
+    return harness_config_from({key: value for key, value in harness.items() if key == "models"})
 
 
 def capability_grades() -> tuple[str, ...]:
@@ -109,31 +87,25 @@ def capability_grades() -> tuple[str, ...]:
 
 
 def read_grade_models(root: Path) -> GradeModels:
-    """The kernel's grade pins and standard grades with the repository's replacements, the models its person lists
-    unavailable, and the direction the group has a grade with nothing available fall (`advanced.grade_fallback_order`)."""
+    """The kernel's grade pins and standard grades with the repository's changes over them, the models the person's local
+    files list unavailable, and the direction the group has a grade with nothing available fall (`models.grade_fallback_order`)."""
     grades = capability_grades()
-    kernel_raw = load_yaml(read_kernel_file(KERNEL_PINS_FILE))
-    if not isinstance(kernel_raw, dict) or set(kernel_raw) != {STANDARD_GRADE_KEY, MODEL_GRADES_KEY}:
-        raise MalformedRecord(f"the kernel's {KERNEL_PINS_FILE} holds {STANDARD_GRADE_KEY} and {MODEL_GRADES_KEY} only")
-    kernel = grade_pins_from(kernel_raw[MODEL_GRADES_KEY], f"{KERNEL_PINS_FILE}: {MODEL_GRADES_KEY}", grades)
-    standards = standard_grades_from(kernel_raw[STANDARD_GRADE_KEY], f"{KERNEL_PINS_FILE}: {STANDARD_GRADE_KEY}", grades)
-    repository_raw = _read_yaml(root / CONFIG_FILE, CONFIG_FILE)
-    repository_raw = repository_raw if isinstance(repository_raw, dict) else {}
-    repository = grade_pins_from(repository_raw.get(MODEL_GRADES_KEY), f"{CONFIG_FILE}: {MODEL_GRADES_KEY}", grades)
-    standards |= standard_grades_from(repository_raw.get(STANDARD_GRADE_KEY), f"{CONFIG_FILE}: {STANDARD_GRADE_KEY}", grades)
+    settings = read_settings(root)
+    pins = settings.get(f"harness.{MODEL_GRADES_KEY}")
+    standards = settings.get(f"harness.{STANDARD_GRADE_KEY}")
     unavailable: dict[str, frozenset[str]] = {}
-    for path in _local_config_paths(root):
-        local = _read_yaml(path, LOCAL_CONFIG_FILE)
-        if local is None:
+    for source in settings.get(f"harness.{UNAVAILABLE_MODELS_KEY}").sources:
+        if source.layer != "local":
             continue
-        if not isinstance(local, dict) or set(local) - {UNAVAILABLE_MODELS_KEY}:
-            raise MalformedRecord(f"{path} holds {UNAVAILABLE_MODELS_KEY} only")
-        for harness, models in unavailable_models_from(
-            local.get(UNAVAILABLE_MODELS_KEY), f"{LOCAL_CONFIG_FILE}: {UNAVAILABLE_MODELS_KEY}"
-        ).items():
+        for harness, models in unavailable_models_from(source.value, f"{source.file}: {UNAVAILABLE_MODELS_KEY}").items():
             unavailable[harness] = unavailable.get(harness, frozenset()) | models
-    fallback_order = read_group_settings(root).configuration.setting(GRADE_FALLBACK_ORDER_KEY).value
-    return GradeModels(merged_pins(kernel, repository), standards, unavailable, grades, str(fallback_order))
+    return GradeModels(
+        grade_pins_from(pins.value, f"harness.{MODEL_GRADES_KEY} ({pins.defined_in})", grades),
+        standard_grades_from(standards.value, f"harness.{STANDARD_GRADE_KEY} ({standards.defined_in})", grades),
+        unavailable,
+        grades,
+        str(settings.get(GRADE_FALLBACK_ORDER_KEY).value),
+    )
 
 
 @dataclass(frozen=True)

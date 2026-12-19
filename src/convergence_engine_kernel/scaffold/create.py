@@ -11,7 +11,6 @@ from convergence_engine_kernel.identity import MINTER_OF_CLASS, IdentityClass, m
 from convergence_engine_kernel.kernel_data import ENGINE_REPOSITORY_TEMPLATES, RECORD_TEMPLATES, kernel_data_root
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.battery import reviewer_files_for_new_engine
-from convergence_engine_kernel.review.config import CONFIG_FILE as REVIEW_CONFIG_FILE
 from convergence_engine_kernel.scaffold.plan import (
     EngineIdentity,
     PlannedFile,
@@ -22,6 +21,9 @@ from convergence_engine_kernel.scaffold.plan import (
 )
 
 Locker = Callable[[Path], None]
+
+
+ENGINE_REVIEW_SETTINGS = ".engine-settings/engine-managed/review.yaml"
 
 
 def read_engine_repository_templates() -> dict[PurePosixPath, str]:
@@ -88,7 +90,7 @@ def create_engine_repository(
     )
     # The installer's own settings, so a new engine has every Claude Code hook, the one that keeps them current included.
     planned[PurePosixPath(CLAUDE_CODE_SETTINGS)] = PlannedFile(settings_text(merged_claude_code_settings({})), executable=False)
-    review_config = planned[PurePosixPath(REVIEW_CONFIG_FILE)].content
+    review_config = planned[PurePosixPath(ENGINE_REVIEW_SETTINGS)].content
     planned |= {PurePosixPath(file.path): PlannedFile(file.text, executable=False) for file in reviewer_files_for_new_engine(review_config)}
     existing = {relative for relative in planned if (into / relative).exists()}
     clashing = collisions(planned, existing, replace)

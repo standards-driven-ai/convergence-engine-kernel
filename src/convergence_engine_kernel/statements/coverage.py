@@ -5,9 +5,10 @@ Pure. Each requirement names a changed path and the members any one of whom may 
   names after the request, and, as a requirement of its own, the member it named before when that differs or it is removed;
 - a changed member record, its keys added or retired among it: that member; a new member record, or one whose every key
   is replaced (re-founding lost keys): the root. A member record is retired, never removed;
-- the files that decide how records are read and checked (the review and lint configuration, wherever they sit, the
-  kinds' declaration, `.gitattributes`, and the selection of standard modules and its lock, at the root or in a project,
-  which decide the kinds in force): the root.
+- the files that decide how records are read and checked (the governing settings files, by their directory, wherever they
+  sit; the kinds' declaration, `.gitattributes`, and the selection of standard modules and its lock, at the root or in a
+  project, which decide the kinds in force): the root, or for a settings file a member the root delegated it to with a
+  grant holding `change-governing-settings` (`guideline:configuration` § Permissions).
 """
 
 from collections.abc import Callable, Iterable, Mapping
@@ -21,7 +22,13 @@ from convergence_engine_kernel.record_kinds import MEMBER_KIND, RecordLocator
 
 ReadBytes = Callable[[str], bytes | None]
 UNNAMED_SIGNER = "(a mark naming no member)"
+# `.engine-lint.yaml` and `.engine-review.yaml` are the settings files before `.engine-settings/`; removing one is governed too.
 GOVERNING_FILE_NAMES = (".engine-lint.yaml", ".engine-review.yaml", ".gitattributes", "record-kinds.yaml", SELECTION_FILE, LOCK_FILE)
+SETTINGS_DIRECTORY = ".engine-settings"
+# The settings files the root, or a member it delegated to, must sign: every engine-managed file but the harness's model
+# names, the group-managed files that set rules for a change or measure the group, and every preset.
+GOVERNING_ENGINE_MANAGED_EXCEPT = frozenset({"harness.yaml"})
+GOVERNING_GROUP_MANAGED = frozenset({"review.yaml", "repository.yaml", "measurement.yaml"})
 PUBLIC_KEY_TYPES = (
     "ssh-ed25519",
     "sk-ssh-ed25519@openssh.com",
@@ -100,14 +107,33 @@ def _member_requirements(path: str, old: bytes | None, new: bytes | None, roots:
     return [Requirement(path, frozenset({member}), "a change to the member's own record, keys included")]
 
 
+def is_governing_settings_file(path: str) -> bool:
+    """A settings file whose change needs the root's statement, matched by its directory, wherever it sits."""
+    parts = PurePosixPath(path).parts
+    if SETTINGS_DIRECTORY not in parts:
+        return False
+    inside = parts[parts.index(SETTINGS_DIRECTORY) + 1 :]
+    if len(inside) == 2 and inside[0] == "engine-managed":
+        return inside[1] not in GOVERNING_ENGINE_MANAGED_EXCEPT
+    if len(inside) == 2 and inside[0] == "group-managed":
+        return inside[1] in GOVERNING_GROUP_MANAGED
+    return len(inside) >= 2 and inside[0] == "presets"
+
+
 def is_governing_file(path: str) -> bool:
-    return PurePosixPath(path).name in GOVERNING_FILE_NAMES
+    return PurePosixPath(path).name in GOVERNING_FILE_NAMES or is_governing_settings_file(path)
 
 
 def requirements(
-    paths: Iterable[str], before: ReadBytes, after: ReadBytes, kinds: RecordLocator, roots: frozenset[str]
+    paths: Iterable[str],
+    before: ReadBytes,
+    after: ReadBytes,
+    kinds: RecordLocator,
+    roots: frozenset[str],
+    settings_delegates: frozenset[str] = frozenset(),
 ) -> tuple[list[Requirement], list[Refusal]]:
-    """Every statement the changed `paths` need, and every change no statement can make acceptable."""
+    """Every statement the changed `paths` need, and every change no statement can make acceptable. `settings_delegates`
+    are the members the root delegated governing settings files to."""
     needed: list[Requirement] = []
     refused: list[Refusal] = []
     for path in paths:
@@ -123,6 +149,8 @@ def requirements(
                     refused.append(item)
         elif located is not None and located.kind.signed_by is not None:
             needed += _mark_requirements(path, old, new)
+        elif is_governing_settings_file(path):
+            needed.append(Requirement(path, roots | settings_delegates, "a governing settings file, which the root or its delegate signs"))
         elif is_governing_file(path):
             needed.append(Requirement(path, roots, "a file that decides how records are read or checked, which the root signs"))
     return needed, refused

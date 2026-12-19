@@ -15,7 +15,7 @@ from convergence_engine_kernel.lint.term_checks import (
     overridable_terms,
 )
 from convergence_engine_kernel.record_kinds import kernel_kinds
-from tests.conftest import fixed_uuid
+from tests.conftest import add_settings, fixed_uuid
 
 KERNEL_TERMS = """| Term | Meaning | Overridable |
 | --- | --- | --- |
@@ -93,8 +93,7 @@ def test_overriding_a_term_that_may_not_be_overridden_blocks(engine_repository: 
 
 
 def test_the_warning_may_be_made_blocking(engine_repository: Path) -> None:
-    config = engine_repository / ".engine-lint.yaml"
-    config.write_text(config.read_text(encoding="utf-8").replace("checks:\n", "checks:\n  TERM_OVERRIDE: blocking\n", 1))
+    add_settings(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "TERM_OVERRIDE": "blocking"}})
     assert read_config(engine_repository, kernel_kinds()).severities["TERM_OVERRIDE"] == "blocking"
 
 

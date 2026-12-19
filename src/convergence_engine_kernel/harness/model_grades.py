@@ -3,11 +3,11 @@ is not available. Pure.
 
 A role names a capability grade (`registry:capability-grades`) or `standard`, never a model. The kernel ships, for
 each discipline (`default` stands for every discipline not named), each harness's models at each grade, several
-allowed, in order of preference, and the grade that is standard for that discipline (`model-grades.yaml`). A
-repository replaces any list, and any discipline's standard grade, in its `.engine-harness.yaml`; a person lists the
-models their plan or provider lacks in the git-ignored `.engine-harness.local.yaml`. A grade offers every pinned model
+allowed, in order of preference, and the grade that is standard for that discipline (`settings-defaults/harness.yaml`).
+A repository replaces any list, and any discipline's standard grade, in its `engine-managed/harness.yaml`; a person lists
+the models their plan or provider lacks in the git-ignored `local/harness.yaml`. A grade offers every pinned model
 not listed unavailable, the first being the default and the lead free to choose another; a grade with none falls to
-each more capable grade in turn, then each less capable one (or the reverse, as the group's `advanced.grade_fallback_order`
+each more capable grade in turn, then each less capable one (or the reverse, as the group's `models.grade_fallback_order`
 sets), and every step of that is reported, so it is recorded wherever the model is used (`guideline:model-pinning`).
 """
 
@@ -20,15 +20,14 @@ from convergence_engine_kernel.harness.installations import CLAUDE_CODE, HARNESS
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.config import FULL_MODEL_ID
 
-KERNEL_PINS_FILE = "model-grades.yaml"
 MODEL_GRADES_KEY = "model_grades"
 STANDARD_GRADE_KEY = "standard_grade"
 UNAVAILABLE_MODELS_KEY = "unavailable_models"
 DEFAULT_DISCIPLINE = "default"
 STANDARD = "standard"  # names whichever grade is standard for the discipline
 # The group's option naming the direction a grade with nothing available falls first, and its values
-# (registry:configuration-keys § group-configuration.yaml).
-GRADE_FALLBACK_ORDER_KEY = "advanced.grade_fallback_order"
+# (registry:configuration-keys § models).
+GRADE_FALLBACK_ORDER_KEY = "models.grade_fallback_order"
 MORE_CAPABLE_FIRST = "more-capable-first"
 LESS_CAPABLE_FIRST = "less-capable-first"
 GRADE_FALLBACK_ORDERS = (MORE_CAPABLE_FIRST, LESS_CAPABLE_FIRST)
@@ -169,7 +168,7 @@ class ResolvedGrade:
         if self.fell_through:
             notes.append(f"nothing available at {', '.join(self.fell_through)}, so {self.grade}")
         if self.passed_over:
-            notes.append(f"passed over {', '.join(self.passed_over)}, listed unavailable in .engine-harness.local.yaml")
+            notes.append(f"passed over {', '.join(self.passed_over)}, listed under harness.unavailable_models in the local settings")
         return line + (f" ({'; '.join(notes)})" if notes else "")
 
 
@@ -181,13 +180,14 @@ class GradeModels:
     standard_grades: dict[str, str]
     unavailable: dict[str, frozenset[str]]
     grades: tuple[str, ...]  # registry:capability-grades, most capable first
-    fallback_order: str = MORE_CAPABLE_FIRST  # the group's advanced.grade_fallback_order
+    fallback_order: str = MORE_CAPABLE_FIRST  # the group's models.grade_fallback_order
 
     def standard_grade(self, discipline: str) -> str:
         grade = self.standard_grades.get(discipline, self.standard_grades.get(DEFAULT_DISCIPLINE))
         if grade is None:
             raise MalformedRecord(
-                f"no grade is standard for {discipline}; set {STANDARD_GRADE_KEY}.{DEFAULT_DISCIPLINE} in .engine-harness.yaml"
+                f"no grade is standard for {discipline}; "
+                f"set harness.{STANDARD_GRADE_KEY}.{DEFAULT_DISCIPLINE} in the engine-managed settings"
             )
         return grade
 
@@ -214,8 +214,9 @@ class GradeModels:
             if available:
                 return ResolvedGrade(harness, discipline, requested, candidate, available, tuple(passed_over), tuple(order[:tried]))
         raise MalformedRecord(
-            f"no model is available at any grade in {harness} for {discipline}; pin one under {MODEL_GRADES_KEY} in .engine-harness.yaml"
-            + (f", or remove one of {', '.join(passed_over)} from .engine-harness.local.yaml" if passed_over else "")
+            f"no model is available at any grade in {harness} for {discipline}; "
+            f"pin one under harness.{MODEL_GRADES_KEY} in the engine-managed settings"
+            + (f", or remove one of {', '.join(passed_over)} from harness.unavailable_models in the local settings" if passed_over else "")
         )
 
     def resolve_every_grade(self, harness: str, discipline: str = DEFAULT_DISCIPLINE) -> list[ResolvedGrade]:

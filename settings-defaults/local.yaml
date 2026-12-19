@@ -1,0 +1,2 @@
+# The kernel's defaults for the local section (registry:configuration-keys § local): paths on this machine.
+workspace_directory: ~/.config/convergence-engine/workspaces.yaml

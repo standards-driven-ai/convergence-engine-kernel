@@ -18,6 +18,7 @@ from convergence_engine_kernel.modules.operations import add_modules, lock_repor
 from convergence_engine_kernel.modules.selection import SELECTION_FILE
 from convergence_engine_kernel.records.create import create_pattern
 from tests.conftest import fixed_uuid
+from tests.test_grants import write_lint
 from tests.test_modules import (
     INVENTORY_UUID,
     LAYERED_UUID,
@@ -54,7 +55,7 @@ def standards(tmp_path: Path, pristine_source: Path) -> SourceRepository:
 def workspace(tmp_path: Path) -> Path:
     path = tmp_path / "workspace"
     (path / "use-cases").mkdir(parents=True)
-    (path / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+    write_lint(path, WORKSPACE_LINT)
     return path
 
 
@@ -281,9 +282,7 @@ class TestTheCommandLine:
 class TestHoldingRepository:
     @pytest.fixture
     def held(self, standards: SourceRepository) -> Path:
-        (standards.path / ".engine-lint.yaml").write_text(
-            "governed_dirs: [standard-modules]\nscanned_suffixes: []\nexcluded_dirs: [.git]\n", encoding="utf-8"
-        )
+        write_lint(standards.path, "governed_dirs: [standard-modules]\nscanned_suffixes: []\nexcluded_dirs: [.git]\n")
         return standards.path
 
     def test_a_modules_own_kinds_are_linted_where_it_is_written(self, held: Path) -> None:
@@ -396,9 +395,7 @@ class TestNeverEndingASelectedModulesRecord:
             {"decisions/2026/12/2026-12-08-why-layers.md": module_decision},
         )
         select(workspace, standards, "layered-functions", release(standards, "layered-functions"))
-        (workspace / ".engine-lint.yaml").write_text(
-            "governed_dirs: [decisions]\nscanned_suffixes: []\nexcluded_dirs: [.git, .engine-modules]\n", encoding="utf-8"
-        )
+        write_lint(workspace, "governed_dirs: [decisions]\nscanned_suffixes: []\nexcluded_dirs: [.git, .engine-modules]\n")
         (workspace / "decisions/2026/12").mkdir(parents=True)
         target = f'{{record_kind: decision, record_uuid: {fixed_uuid(910, 4)}, record_title: "Why layers"}}'
         own = workspace / "decisions/2026/12/2026-12-08-our-layers.md"

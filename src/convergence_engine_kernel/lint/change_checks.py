@@ -19,13 +19,11 @@ from convergence_engine_kernel.lint.checks import RecordSummary, source_problem
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_line, sign_off_requirement
+from convergence_engine_kernel.settings.resolution import ResolvedSetting
 from convergence_engine_kernel.versions.change_records import COVERING_EFFECTS, COVERS_FIELD
 
 CHANGE_KIND = "change"
-REVIEW_CONFIG_FILE = ".engine-review.yaml"
 GUARDRAIL_PASSED_FIELDS = ("guardrails", "passed_at", "source")
-
-ReadConfiguration = Callable[[str], Mapping[str, Any] | None]
 
 
 def _utc_time(value: Any) -> datetime.datetime | None:
@@ -109,8 +107,11 @@ def change_sign_off_findings(path: str, fields: Mapping[str, Any], requirement: 
     return []
 
 
-def check_change_sign_offs(summaries: Iterable[RecordSummary], texts: Callable[[str], str], read: ReadConfiguration) -> list[Finding]:
-    """Each Change's sign-off against what its `changed_paths` require, read from the repository's review configuration."""
+def check_change_sign_offs(
+    summaries: Iterable[RecordSummary], texts: Callable[[str], str], change_signer: Callable[[str], ResolvedSetting]
+) -> list[Finding]:
+    """Each Change's sign-off against what its `changed_paths` require, each path's `review.change_signer` as the settings
+    resolve it."""
     findings: list[Finding] = []
     for summary in summaries:
         if summary.kind_name != CHANGE_KIND:
@@ -120,7 +121,7 @@ def check_change_sign_offs(summaries: Iterable[RecordSummary], texts: Callable[[
         if not isinstance(paths, list) or not all(isinstance(changed, str) for changed in paths):
             continue  # the record checks report the field
         try:
-            requirement = sign_off_requirement(REVIEW_CONFIG_FILE, paths, read)
+            requirement = sign_off_requirement(paths, change_signer)
         except (MalformedRecord, YAMLError) as error:
             findings.append(Finding("CHANGE_SIGN_OFF", summary.path, f"its sign-off cannot be resolved: {str(error).splitlines()[0]}"))
             continue

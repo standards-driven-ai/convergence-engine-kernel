@@ -17,6 +17,7 @@ from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.hybrid.guardrails import GuardrailContext, kernel_hybrid_guardrails
 from convergence_engine_kernel.review.hybrid.standard_form import GUIDELINE_QUESTION, PATTERN_QUESTION, StandardFormGuardrail
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet
+from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.vocabulary_extensions import VocabularyAddition, merged_vocabulary
 from tests.conftest import check_ids, fixed_uuid, lint
 
@@ -208,8 +209,7 @@ class TestPatternRecords:
             create_pattern(engine_repository, "event-name", "An Event's Name", "event-schema", read_vocabulary("pattern-types"))
 
     def test_a_pattern_in_another_types_directory_is_reported(self, engine_repository: Path) -> None:
-        config = engine_repository / ".engine-lint.yaml"
-        config.write_text(config.read_text(encoding="utf-8").replace("governed_dirs:\n", "governed_dirs:\n  - patterns\n", 1))
+        assert "patterns" in read_settings(engine_repository).get("lint.governed_dirs").value
         path = create_pattern(engine_repository, "event-name", "An Event's Name", "naming-format", read_vocabulary("pattern-types"))
         moved = engine_repository / "patterns" / "interface" / "event-name.md"
         moved.parent.mkdir()

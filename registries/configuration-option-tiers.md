@@ -10,7 +10,7 @@ governed_by:
 
 # Configuration Option Tiers
 
-The tier of every option of `group-configuration.yaml`, which decides how setup presents it: an option's tier is the first part of its key in `registry:configuration-keys` § group-configuration.yaml, written with underscores (`decision:2026-11-24-most-configuration-options-are-advanced`).
+The tier of every setting, which decides how setup presents it: a setting's tier is its `tier` in `settings-keys.yaml`, `advanced` where none is given (`guideline:configuration` § Presented or Advanced; `decision:2026-11-24-most-configuration-options-are-advanced`).
 
 | Value | Meaning |
 | --- | --- |

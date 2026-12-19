@@ -99,3 +99,5 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |
 | `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace` | In a workspace, a record owns the files it lists in owned_files |
 | `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them` | An experiment's subjects receive only what the experiment gives them |
+| `decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory` | Every setting is read through one layered resolver, from one settings directory per repository |
+| `decision:2026-12-19-a-members-own-value-counts-by-the-keys-class` | A member's own value counts by the setting's class: never, always, or when the group allows |

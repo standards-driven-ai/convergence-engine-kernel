@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
@@ -59,9 +58,9 @@ from convergence_engine_kernel.review.hybrid.report import run_json, run_markdow
 from convergence_engine_kernel.review.hybrid.run import WITHHELD_REASON, HybridRun, RequestRecord, run_hybrid
 from convergence_engine_kernel.review.hybrid.subjects import Subject, merge_subjects, split_subject
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet
-from tests.conftest import fixed_uuid
+from tests.conftest import add_settings, fixed_uuid, settings_path
 from tests.test_grants import grant_text, member_text
-from tests.test_review import OPUS, SECRET_NAME, base_config, begin_change, commit_on_main, git
+from tests.test_review import OPUS, SECRET_NAME, base_config, begin_change, commit_on_main, git, write_review_settings
 from tests.test_review_session_agents import PERMISSION
 
 YES_NO = YesNoQuestion("Is it so?")
@@ -193,7 +192,7 @@ class TestDisclosure:
 
     def test_a_workspace_is_sent_only_with_its_owners_permission(self) -> None:
         refusal = sending_refusal(DisclosureGate("b" * 40, False, None, ()))
-        assert refusal is not None and "workspace_content_permitted_by" in refusal and "bbbbbbbbbbbb" in refusal
+        assert refusal is not None and "repository.workspace_content_permitted" in refusal and "bbbbbbbbbbbb" in refusal
         assert sending_refusal(DisclosureGate("b" * 40, False, self.MARK, ())) is None
 
     def test_the_committed_settings_are_read_alone(self) -> None:
@@ -568,16 +567,22 @@ class TestEvaluation:
 CLOSED_QUESTIONS_CONFIG = {"model": "judge-1", "input_price_per_million_tokens": "0.5", "maximum_questions_per_request": 4}
 
 
+def hybrid_config(**overrides: Any) -> dict[str, Any]:
+    return (
+        base_config(
+            surfaces={"guidance": ["README.md"]},
+            guardrails={"token-efficiency": ["guidance"], "standards-conformance": ["guidance"]},
+            agent_models={"default": OPUS},
+            closed_questions=CLOSED_QUESTIONS_CONFIG,
+            forbidden_strings=["Unspoken"],
+        )
+        | overrides
+    )
+
+
 @pytest.fixture
 def hybrid_engine(engine_repository: Path) -> Path:
-    config = base_config(
-        surfaces={"guidance": ["README.md"]},
-        guardrails={"token-efficiency": ["guidance"], "standards-conformance": ["guidance"]},
-        agent_models={"default": OPUS},
-        closed_questions=CLOSED_QUESTIONS_CONFIG,
-        forbidden_strings=["Unspoken"],
-    )
-    (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(config))
+    write_review_settings(engine_repository, hybrid_config())
     git(engine_repository, "init", "-q", "-b", "main")
     git(engine_repository, "add", "-A")
     git(engine_repository, "commit", "-q", "-m", "start")
@@ -587,25 +592,35 @@ def hybrid_engine(engine_repository: Path) -> Path:
     return engine_repository
 
 
+WORKSPACE_IDENTITY = f"workspace_uuid: {fixed_uuid(73, 4)}\nworkspace_slug: group\nworkspace_name: Group\n"
+
+
 def set_permission(engine: Path, permission: dict[str, Any] | None = None) -> None:
-    config = engine / ".engine-review.yaml"
-    raw = yaml.safe_load(config.read_text())
-    raw["closed_questions"]["workspace_content_permitted_by"] = permission or PERMISSION
-    config.write_text(yaml.safe_dump(raw))
+    """The owners' permission to send the workspace's content, turned on by `permission` (by default, a mark under the
+    owner's root grant in `OWNER_RECORDS`)."""
+    enabled = {"value": True, "enabled_by": permission or GRANTED_PERMISSION}
+    add_settings(engine, "repository", {"workspace_content_permitted": enabled}, directory="group-managed")
+
+
+def make_workspace(engine: Path) -> None:
+    """Give the repository a workspace identity, which makes its content a workspace's, not framework content."""
+    (engine / "workspace.yaml").write_text(WORKSPACE_IDENTITY)
 
 
 def workspace_at_base(
     engine: Path, permitted: bool = False, permission: dict[str, Any] | None = None, records: dict[str, str] | None = None
 ) -> None:
-    """Commit on `main` what makes the repository a workspace (no lint configuration), with or without its owner's permission
+    """Commit on `main` what makes the repository a workspace (its identity file), with or without its owner's permission
     and the members and grants behind it."""
     readme = engine / "README.md"
     edited = readme.read_text()
     git(engine, "checkout", "-q", "--", "README.md")
     git(engine, "checkout", "-q", "main")
-    git(engine, "rm", "-q", ".engine-lint.yaml")
+    make_workspace(engine)
+    git(engine, "add", "workspace.yaml")
     if permitted:
         set_permission(engine, permission)
+        git(engine, "add", str(settings_path(engine, "repository", "group-managed").relative_to(engine)))
     for relative, text in (records or {}).items():
         (engine / relative).parent.mkdir(parents=True, exist_ok=True)
         (engine / relative).write_text(text)
@@ -702,11 +717,10 @@ class TestHybridReview:
             )
 
     def test_without_closed_question_settings_it_is_refused(self, hybrid_engine: Path) -> None:
-        config = hybrid_engine / ".engine-review.yaml"
-        raw = yaml.safe_load(config.read_text())
+        raw = hybrid_config()
         del raw["closed_questions"]
-        config.write_text(yaml.safe_dump(raw))
-        with pytest.raises(MalformedRecord, match="no `closed_questions` settings"):
+        write_review_settings(hybrid_engine, raw)
+        with pytest.raises(MalformedRecord, match=r"review\.closed_questions is not set"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()))
 
     def test_a_workspace_without_its_owners_permission_sends_nothing(self, hybrid_engine: Path) -> None:
@@ -717,7 +731,7 @@ class TestHybridReview:
         assert client.requests == []
 
     def test_a_workspace_whose_base_commit_holds_the_permission_is_sent(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine, permitted=True)
+        workspace_at_base(hybrid_engine, permitted=True, records=OWNER_RECORDS)
         client = FakeClient()
         battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert len(client.requests) == 1
@@ -725,7 +739,8 @@ class TestHybridReview:
     def test_a_permission_under_a_grant_that_does_not_entitle_it_sends_nothing(self, hybrid_engine: Path) -> None:
         workspace_at_base(hybrid_engine, permitted=True, permission=GRANTED_PERMISSION)
         client = FakeClient()
-        with pytest.raises(DisclosureRefused, match="does not entitle"):
+        # The settings refuse the permission as they resolve it, before the gate reads the base commit's.
+        with pytest.raises((DisclosureRefused, MalformedRecord), match="does not entitle"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
 
@@ -738,7 +753,8 @@ class TestHybridReview:
     def test_a_permission_under_a_grant_in_an_unreachable_workspace_sends_nothing(self, hybrid_engine: Path) -> None:
         elsewhere = {**GRANTED_PERMISSION, "grant": {**GRANTED_PERMISSION["grant"], "workspace_uuid": fixed_uuid(72, 4)}}
         workspace_at_base(hybrid_engine, permitted=True, permission=elsewhere)
-        with pytest.raises(DisclosureRefused, match="cannot be checked"):
+        # The settings check the mark against its grant as they resolve it, so the configuration is refused first.
+        with pytest.raises((DisclosureRefused, MalformedRecord), match="cannot be checked"):
             battery.disclosure_gate(
                 hybrid_engine,
                 git_output(hybrid_engine, "rev-parse", "main"),
@@ -747,7 +763,7 @@ class TestHybridReview:
             )
 
     def test_a_change_adding_the_permission_does_not_open_the_gate(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine)
+        workspace_at_base(hybrid_engine, records=OWNER_RECORDS)
         set_permission(hybrid_engine)
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="base commit"):
@@ -755,31 +771,33 @@ class TestHybridReview:
         assert client.requests == []
 
     def test_a_committed_change_adding_the_permission_does_not_open_the_gate(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine)
+        workspace_at_base(hybrid_engine, records=OWNER_RECORDS)
         set_permission(hybrid_engine)
-        git(hybrid_engine, "commit", "-q", "-am", "permit myself")
+        git(hybrid_engine, "add", "-A")
+        git(hybrid_engine, "commit", "-q", "-m", "permit myself")
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="base commit"):
             battery.run_hybrid_review(hybrid_engine, "main", "HEAD", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
 
-    def test_a_change_adding_the_framework_marker_does_not_open_the_gate(self, hybrid_engine: Path) -> None:
+    def test_a_change_removing_the_workspace_identity_does_not_open_the_gate(self, hybrid_engine: Path) -> None:
         workspace_at_base(hybrid_engine)
-        (hybrid_engine / ".engine-lint.yaml").write_text("{}\n")
+        (hybrid_engine / "workspace.yaml").unlink()
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="workspace"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
 
-    def test_a_change_removing_the_framework_marker_closes_the_gate(self, hybrid_engine: Path) -> None:
-        (hybrid_engine / ".engine-lint.yaml").unlink()
+    def test_a_change_adding_a_workspace_identity_closes_the_gate(self, hybrid_engine: Path) -> None:
+        make_workspace(hybrid_engine)
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="workspace"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
 
-    def test_a_committed_change_removing_the_framework_marker_closes_the_gate(self, hybrid_engine: Path) -> None:
-        git(hybrid_engine, "rm", "-q", ".engine-lint.yaml")
+    def test_a_committed_change_adding_a_workspace_identity_closes_the_gate(self, hybrid_engine: Path) -> None:
+        make_workspace(hybrid_engine)
+        git(hybrid_engine, "add", "workspace.yaml")
         git(hybrid_engine, "commit", "-q", "-m", "no longer framework")
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="workspace"):
@@ -787,21 +805,16 @@ class TestHybridReview:
         assert client.requests == []
 
     def test_a_change_withdrawing_the_permission_closes_the_gate(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine, permitted=True)
-        config = hybrid_engine / ".engine-review.yaml"
-        raw = yaml.safe_load(config.read_text())
-        del raw["closed_questions"]["workspace_content_permitted_by"]
-        config.write_text(yaml.safe_dump(raw))
+        workspace_at_base(hybrid_engine, permitted=True, records=OWNER_RECORDS)
+        add_settings(hybrid_engine, "repository", {"workspace_content_permitted": None}, directory="group-managed")
+        # A change may close the gate it is reviewed under (`guideline:configuration` § A Change Cannot Loosen Its Own Rules).
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="workspace"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
 
     def test_a_change_removing_a_forbidden_string_still_has_it_withheld(self, hybrid_engine: Path) -> None:
-        config = hybrid_engine / ".engine-review.yaml"
-        raw = yaml.safe_load(config.read_text())
-        raw["forbidden_strings"] = []
-        config.write_text(yaml.safe_dump(raw))
+        write_review_settings(hybrid_engine, hybrid_config(forbidden_strings=[]))
         readme = hybrid_engine / "README.md"
         readme.write_text(readme.read_text() + "Unspoken.\n")
         client = FakeClient()
@@ -809,10 +822,7 @@ class TestHybridReview:
         assert review.run.withheld == 1 and client.requests == []
 
     def test_a_forbidden_string_the_change_adds_is_withheld_too(self, hybrid_engine: Path) -> None:
-        config = hybrid_engine / ".engine-review.yaml"
-        raw = yaml.safe_load(config.read_text())
-        raw["forbidden_strings"] = ["Newly Listed"]
-        config.write_text(yaml.safe_dump(raw))
+        write_review_settings(hybrid_engine, hybrid_config(forbidden_strings=["Newly Listed"]))
         readme = hybrid_engine / "README.md"
         readme.write_text(readme.read_text() + "Newly listed.\n")
         client = FakeClient()
@@ -826,8 +836,8 @@ class TestHybridReview:
         assert client.requests == []
 
     def test_a_base_commit_whose_settings_do_not_parse_sends_nothing(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine, permitted=True)
-        config = hybrid_engine / ".engine-review.yaml"
+        workspace_at_base(hybrid_engine, permitted=True, records=OWNER_RECORDS)
+        config = settings_path(hybrid_engine, "review")
         good = config.read_text()
         readme = hybrid_engine / "README.md"
         edited = readme.read_text()
@@ -841,9 +851,9 @@ class TestHybridReview:
         readme.write_text(edited)
         client = FakeClient()
         # The sign-off its paths require is read from the same base, so the run stops there first.
-        with pytest.raises((DisclosureRefused, MalformedRecord), match="base commit"):
+        with pytest.raises((DisclosureRefused, MalformedRecord), match=r"review\.yaml at [0-9a-f]{12} does not parse"):
             battery.run_hybrid_review(hybrid_engine, "main", "WORKTREE", None, None, CHECKS, fake_factory(client))
-        with pytest.raises(MalformedRecord, match="on the default branch main does not parse"):
+        with pytest.raises(MalformedRecord, match=r"review\.yaml at main does not parse"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
 
@@ -852,8 +862,7 @@ class TestHybridReview:
             battery.disclosure_gate(hybrid_engine, "0" * 40, battery.read_review_config(hybrid_engine))
 
     def test_an_evaluation_whose_base_cannot_be_resolved_sends_nothing(self, hybrid_engine: Path) -> None:
-        config = hybrid_engine / ".engine-review.yaml"
-        config.write_text(config.read_text().replace("base: main", "base: no-such-branch"))
+        add_settings(hybrid_engine, "review", {"base": "no-such-branch"})
         commit_on_main(hybrid_engine, "name a base that does not exist")
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="cannot be resolved"):
@@ -868,11 +877,11 @@ class TestHybridReview:
         assert client.requests == []
 
     def test_an_evaluation_ignores_a_base_the_working_tree_names(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine)
+        workspace_at_base(hybrid_engine, records=OWNER_RECORDS)
         set_permission(hybrid_engine)
-        config = hybrid_engine / ".engine-review.yaml"
-        config.write_text(config.read_text().replace("base: main", "base: change"))
-        git(hybrid_engine, "commit", "-q", "-am", "permit myself, measured against myself")
+        add_settings(hybrid_engine, "review", {"base": "change"})
+        git(hybrid_engine, "add", "-A")
+        git(hybrid_engine, "commit", "-q", "-m", "permit myself, measured against myself")
         client = FakeClient()
         with pytest.raises(DisclosureRefused, match="workspace"):
             battery.evaluate_reference(
@@ -890,14 +899,13 @@ class TestHybridReview:
         readme = hybrid_engine / "README.md"
         readme.write_text(readme.read_text() + "Unspoken.\n")
         git(hybrid_engine, "commit", "-q", "-am", "a listed detail, committed")
-        config = hybrid_engine / ".engine-review.yaml"
-        config.write_text(config.read_text().replace("base: main", "base: change"))
+        add_settings(hybrid_engine, "review", {"base": "change"})
         client = FakeClient()
         review = battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert review.run.withheld == 1 and client.requests == []
 
     def test_an_evaluation_reads_the_gate_from_the_base_commit(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine)
+        workspace_at_base(hybrid_engine, records=OWNER_RECORDS)
         git(hybrid_engine, "commit", "-q", "-am", "change")
         set_permission(hybrid_engine)
         reference = evaluation.Reference("r", "main", "change", None, ())

@@ -11,7 +11,7 @@ governed_by:
 
 # Battery Modes
 
-How a review-battery run answers its guardrails: `default_mode` in `.engine-review.yaml`, or the mode passed to the `review-battery` skill (`guideline:review-battery` § Battery Modes; why there are three: `decision:2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates`).
+How a review-battery run answers its guardrails: `review.default_mode`, or the mode passed to the `review-battery` skill (`guideline:review-battery` § Battery Modes; why there are three: `decision:2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates`).
 
 | Value | Meaning |
 | --- | --- |

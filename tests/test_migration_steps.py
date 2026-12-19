@@ -56,7 +56,8 @@ class TestMatching:
 
     def test_the_mark_step_reads_every_record_and_configuration(self) -> None:
         step = STEP_BY_SLUG["mark-without-quote"]
-        assert all(reads(step, path) for path in ("decisions/a.md", ".engine-review.yaml", "config/x.yml"))
+        paths = ("decisions/a.md", ".engine-review.yaml", ".engine-settings/group-managed/repository.yaml", "config/x.yml")
+        assert all(reads(step, path) for path in paths)
         assert not reads(step, "decisions/a.md.bak")
 
     def test_a_mark_without_a_stated_approval_or_a_quote_in_prose_is_left_alone(self) -> None:

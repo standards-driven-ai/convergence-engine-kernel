@@ -18,7 +18,7 @@ related_records:
 
 ## What
 
-A template or sample workspace that the kernel generates, as `engine-scaffold create` generates an engine repository today: the folders, `workspace.yaml`, `group-configuration.yaml`, members, grants and backlog that a group's workspace needs, filled with invented example records.
+A template or sample workspace that the kernel generates, as `engine-scaffold create` generates an engine repository today: the folders, `workspace.yaml`, `.engine-settings/`, members, grants and backlog that a group's workspace needs, filled with invented example records.
 
 ## Why It Matters
 

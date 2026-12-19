@@ -2,7 +2,7 @@
 
 Effect: reads the repository's files. A standard module held in the repository (an engine's own checks, say) is pinned by the
 commit being linted, as a selected standard module is pinned by its lock, so its provider may run in that repository's lint
-when `.engine-lint.yaml` lists it. A manifest that is not in shape offers nothing here; `MODULE_MANIFEST` reports it.
+when `lint.extensions` lists it. A manifest that is not in shape offers nothing here; `MODULE_MANIFEST` reports it.
 """
 
 import os
@@ -109,7 +109,7 @@ def manifest_paths_in(paths: Iterable[str]) -> tuple[str, ...]:
 
 
 def held_check_ids(root: Path, standings: frozenset[str]) -> frozenset[str]:
-    """The check IDs of every provider the repository's own standard modules offer, which `.engine-lint.yaml` may set."""
+    """The check IDs of every provider the repository's own standard modules offer, which `lint.checks` may set."""
     found = []
     for directory, subdirectories, file_names in os.walk(root):
         subdirectories[:] = [name for name in subdirectories if not name.startswith(".") and name not in SKIPPED_DIRECTORIES]

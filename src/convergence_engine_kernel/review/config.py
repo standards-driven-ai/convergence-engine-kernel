@@ -1,18 +1,23 @@
-"""Reading and validating `.engine-review.yaml` and the git-ignored `.engine-review.local.yaml` beside it."""
+"""Validating the review section's settings (`registry:configuration-keys` § review), as the settings' layers resolve them.
+
+The typed reader takes the section as one mapping in the shape its keys have always had, with the repository's signing
+trial and its permission to send workspace content beside them, and the git-ignored local forbidden strings apart."""
 
 import datetime
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.lint.checks import RatificationMark, mark_problems, ratification_mark
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
-from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, CHANGE_SIGNERS
 
-CONFIG_FILE = ".engine-review.yaml"
-LOCAL_CONFIG_FILE = ".engine-review.local.yaml"
+if TYPE_CHECKING:
+    from convergence_engine_kernel.settings import Settings
+
+REVIEW_SETTINGS = "review"  # how messages name the section
+LOCAL_REVIEW_SETTINGS = "local review"
 EVERY_PATH_SURFACE = "all"
 _KEYS = (
     "base",
@@ -32,9 +37,6 @@ ENGINE_CHECKS_KEYS = ("python_path", "entry_point")
 _ENTRY_POINT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*$")
 # The capability a workspace owner exercises in permitting its content to be sent for closed questions.
 PERMIT_WORKSPACE_CONTENT = "permit-workspace-content"
-# The keys a subdirectory's `.engine-review.yaml` may set for its own subtree (guideline:configuration § Configuration Cascades by
-# Directory). The root file's value is read the same way, per changed path, by `review.sign_off`.
-CASCADING_KEYS = (CHANGE_SIGNER,)
 _LOCAL_KEYS = ("forbidden_strings",)
 # A full model ID ends in a version number; an alias (`opus`, `inherit`) resolves to whatever model is current.
 # OpenCode names a model `provider/model` (opencode.ai/docs/models, read 2026-12-05).
@@ -141,25 +143,27 @@ def _mapping(value: Any, where: str) -> dict[str, Any]:
 
 def _surfaces(raw: Any) -> dict[str, tuple[str, ...]]:
     surfaces: dict[str, tuple[str, ...]] = {}
-    for name, globs in _mapping(raw, f"{CONFIG_FILE}: surfaces").items():
+    for name, globs in _mapping(raw, f"{REVIEW_SETTINGS}: surfaces").items():
         if name == EVERY_PATH_SURFACE or not SLUG_PATTERN.match(name):
-            raise MalformedRecord(f"{CONFIG_FILE}: surface `{name}` must be a slug other than `{EVERY_PATH_SURFACE}`, which is built in")
-        surfaces[name] = _string_list(globs, f"{CONFIG_FILE}: surfaces.{name}")
+            raise MalformedRecord(
+                f"{REVIEW_SETTINGS}: surface `{name}` must be a slug other than `{EVERY_PATH_SURFACE}`, which is built in"
+            )
+        surfaces[name] = _string_list(globs, f"{REVIEW_SETTINGS}: surfaces.{name}")
         if not surfaces[name]:
-            raise MalformedRecord(f"{CONFIG_FILE}: surfaces.{name} lists no globs")
+            raise MalformedRecord(f"{REVIEW_SETTINGS}: surfaces.{name} lists no globs")
     return surfaces
 
 
 def _selected_guardrails(raw: Any, surfaces: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
     selected: dict[str, tuple[str, ...]] = {}
-    for slug, applies_to in _mapping(raw, f"{CONFIG_FILE}: guardrails").items():
-        names = _string_list(applies_to, f"{CONFIG_FILE}: guardrails.{slug}")
+    for slug, applies_to in _mapping(raw, f"{REVIEW_SETTINGS}: guardrails").items():
+        names = _string_list(applies_to, f"{REVIEW_SETTINGS}: guardrails.{slug}")
         unknown = [name for name in names if name != EVERY_PATH_SURFACE and name not in surfaces]
         if unknown:
-            raise MalformedRecord(f"{CONFIG_FILE}: guardrails.{slug} names undefined surfaces: {', '.join(unknown)}")
+            raise MalformedRecord(f"{REVIEW_SETTINGS}: guardrails.{slug} names undefined surfaces: {', '.join(unknown)}")
         selected[slug] = names
     if not selected:
-        raise MalformedRecord(f"{CONFIG_FILE}: guardrails selects no guardrail")
+        raise MalformedRecord(f"{REVIEW_SETTINGS}: guardrails selects no guardrail")
     return selected
 
 
@@ -170,24 +174,28 @@ def _model_id(value: Any, where: str) -> str:
 
 
 def _agent_models(raw: Any) -> AgentModels:
-    models = _mapping(raw, f"{CONFIG_FILE}: agent_models")
+    models = _mapping(raw, f"{REVIEW_SETTINGS}: agent_models")
     if set(models) - {"default", "by_agent", "by_harness", "by_agent_in_harness"} or "default" not in models:
-        raise MalformedRecord(f"{CONFIG_FILE}: agent_models holds default and, optionally, by_agent, by_harness and by_agent_in_harness")
-    by_agent = _mapping(models.get("by_agent", {}), f"{CONFIG_FILE}: agent_models.by_agent")
-    by_harness = _mapping(models.get("by_harness", {}), f"{CONFIG_FILE}: agent_models.by_harness")
+        raise MalformedRecord(
+            f"{REVIEW_SETTINGS}: agent_models holds default and, optionally, by_agent, by_harness and by_agent_in_harness"
+        )
+    by_agent = _mapping(models.get("by_agent", {}), f"{REVIEW_SETTINGS}: agent_models.by_agent")
+    by_harness = _mapping(models.get("by_harness", {}), f"{REVIEW_SETTINGS}: agent_models.by_harness")
     for harness, name in by_harness.items():
         if harness != "opencode" or not isinstance(name, str) or not _OPENCODE_MODEL.match(name):
-            raise MalformedRecord(f"{CONFIG_FILE}: agent_models.by_harness maps opencode to a provider/model name")
+            raise MalformedRecord(f"{REVIEW_SETTINGS}: agent_models.by_harness maps opencode to a provider/model name")
     by_agent_in_harness: dict[str, dict[str, str]] = {}
-    for harness, by_reviewer in _mapping(models.get("by_agent_in_harness", {}), f"{CONFIG_FILE}: agent_models.by_agent_in_harness").items():
-        where = f"{CONFIG_FILE}: agent_models.by_agent_in_harness.{harness}"
+    for harness, by_reviewer in _mapping(
+        models.get("by_agent_in_harness", {}), f"{REVIEW_SETTINGS}: agent_models.by_agent_in_harness"
+    ).items():
+        where = f"{REVIEW_SETTINGS}: agent_models.by_agent_in_harness.{harness}"
         reviewers = _mapping(by_reviewer, where)
         if harness != "opencode" or not all(isinstance(name, str) and _OPENCODE_MODEL.match(name) for name in reviewers.values()):
             raise MalformedRecord(f"{where}: only opencode is mapped, each reviewer to a provider/model name")
         by_agent_in_harness[harness] = dict(reviewers)
     return AgentModels(
-        default=_model_id(models["default"], f"{CONFIG_FILE}: agent_models.default"),
-        by_agent={name: _model_id(model, f"{CONFIG_FILE}: agent_models.by_agent.{name}") for name, model in by_agent.items()},
+        default=_model_id(models["default"], f"{REVIEW_SETTINGS}: agent_models.default"),
+        by_agent={name: _model_id(model, f"{REVIEW_SETTINGS}: agent_models.by_agent.{name}") for name, model in by_agent.items()},
         by_harness=dict(by_harness),
         by_agent_in_harness=by_agent_in_harness,
     )
@@ -242,7 +250,7 @@ _CLOSED_QUESTION_KEYS = (
 
 @dataclass(frozen=True)
 class CommittedDisclosureSettings:
-    """The keys of a committed `.engine-review.yaml` that the disclosure gates read, parsed without the rest."""
+    """The committed settings the disclosure gates read, parsed without the rest."""
 
     workspace_content_permitted_by: RatificationMark | None
     forbidden_strings: tuple[ForbiddenString, ...]
@@ -252,19 +260,19 @@ def committed_disclosure_settings(raw: Any) -> CommittedDisclosureSettings:
     """None (no file) holds no permission and no strings; anything else must parse as these keys do in the full configuration."""
     if raw is None:
         return CommittedDisclosureSettings(None, ())
-    config = _mapping(raw, CONFIG_FILE)
-    closed_questions = _mapping(config.get("closed_questions") or {}, f"{CONFIG_FILE}: closed_questions")
+    config = _mapping(raw, REVIEW_SETTINGS)
+    closed_questions = _mapping(config.get("closed_questions") or {}, f"{REVIEW_SETTINGS}: closed_questions")
     permitted = closed_questions.get("workspace_content_permitted_by")
     return CommittedDisclosureSettings(
-        None if permitted is None else permission_mark(permitted, f"{CONFIG_FILE}: closed_questions.workspace_content_permitted_by"),
-        forbidden_strings_from(config.get("forbidden_strings", []), CONFIG_FILE, False),
+        None if permitted is None else permission_mark(permitted, f"{REVIEW_SETTINGS}: closed_questions.workspace_content_permitted_by"),
+        forbidden_strings_from(config.get("forbidden_strings", []), REVIEW_SETTINGS, False),
     )
 
 
 def _closed_questions(raw: Any) -> ClosedQuestionSettings | None:
     if raw is None:
         return None
-    where = f"{CONFIG_FILE}: closed_questions"
+    where = f"{REVIEW_SETTINGS}: closed_questions"
     settings = _mapping(raw, where)
     unknown = sorted(set(settings) - set(_CLOSED_QUESTION_KEYS))
     if unknown or "model" not in settings or "input_price_per_million_tokens" not in settings:
@@ -302,7 +310,7 @@ def _closed_questions(raw: Any) -> ClosedQuestionSettings | None:
 def _signing_trial(raw: Any) -> SigningTrial | None:
     if raw is None:
         return None
-    where = f"{CONFIG_FILE}: signing_trial"
+    where = f"{REVIEW_SETTINGS}: signing_trial"
     trial = _mapping(raw, where)
     if set(trial) != {"started_on", "ends_on"}:
         raise MalformedRecord(f"{where} holds exactly started_on and ends_on")
@@ -322,59 +330,84 @@ def _choice(value: Any, allowed: tuple[str, ...] | frozenset[str], where: str) -
 
 def _base(value: Any) -> str:
     if not isinstance(value, str) or not value:
-        raise MalformedRecord(f"{CONFIG_FILE}: base must name the branch pull requests merge into")
+        raise MalformedRecord(f"{REVIEW_SETTINGS}: base must name the branch pull requests merge into")
     return value
 
 
 def committed_base(raw: Any) -> str:
-    """`base` alone from a committed `.engine-review.yaml`: the branch every change in the repository is reviewed against."""
-    config = _mapping(raw, CONFIG_FILE)
+    """`review.base` alone from committed review settings: the branch every change in the repository is reviewed against."""
+    config = _mapping(raw, REVIEW_SETTINGS)
     if "base" not in config:
-        raise MalformedRecord(f"{CONFIG_FILE}: base must name the branch pull requests merge into")
+        raise MalformedRecord(f"{REVIEW_SETTINGS}: base must name the branch pull requests merge into")
     return _base(config["base"])
 
 
 def _engine_guardrails(raw: Any) -> EngineGuardrails | None:
     if raw is None:
         return None
-    settings = _mapping(raw, f"{CONFIG_FILE}: engine_guardrails")
+    settings = _mapping(raw, f"{REVIEW_SETTINGS}: engine_guardrails")
     if set(settings) != set(ENGINE_CHECKS_KEYS):
-        raise MalformedRecord(f"{CONFIG_FILE}: engine_guardrails holds exactly {', '.join(ENGINE_CHECKS_KEYS)}")
+        raise MalformedRecord(f"{REVIEW_SETTINGS}: engine_guardrails holds exactly {', '.join(ENGINE_CHECKS_KEYS)}")
     python_path, entry_point = settings["python_path"], settings["entry_point"]
     if not isinstance(python_path, str) or not python_path or python_path.startswith("/") or ".." in python_path.split("/"):
-        raise MalformedRecord(f"{CONFIG_FILE}: engine_guardrails.python_path is a directory inside the repository")
+        raise MalformedRecord(f"{REVIEW_SETTINGS}: engine_guardrails.python_path is a directory inside the repository")
     if not isinstance(entry_point, str) or not _ENTRY_POINT.match(entry_point):
-        raise MalformedRecord(f"{CONFIG_FILE}: engine_guardrails.entry_point is `package.module:function`")
+        raise MalformedRecord(f"{REVIEW_SETTINGS}: engine_guardrails.entry_point is `package.module:function`")
     return EngineGuardrails(python_path, entry_point)
 
 
 def config_from_mappings(raw: Any, local_raws: tuple[Any, ...], battery_modes: frozenset[str] = frozenset({"agentic"})) -> ReviewConfig:
     """`local_raws` are the parsed local files (the main checkout's, then a linked worktree's), each adding its strings."""
-    config = _mapping(raw, CONFIG_FILE)
+    config = _mapping(raw, REVIEW_SETTINGS)
     unknown = sorted(set(config) - set(_KEYS))
     missing = [key for key in ("base", "surfaces", "guardrails", "agent_models") if key not in config]
     if unknown or missing:
-        raise MalformedRecord(f"{CONFIG_FILE}: unknown keys {unknown or 'none'}; missing keys {missing or 'none'}")
-    local_files = [_mapping(local_raw, LOCAL_CONFIG_FILE) for local_raw in local_raws]
+        raise MalformedRecord(f"{REVIEW_SETTINGS}: unknown keys {unknown or 'none'}; missing keys {missing or 'none'}")
+    local_files = [_mapping(local_raw, LOCAL_REVIEW_SETTINGS) for local_raw in local_raws]
     if any(set(local) - set(_LOCAL_KEYS) for local in local_files):
-        raise MalformedRecord(f"{LOCAL_CONFIG_FILE} holds only {', '.join(_LOCAL_KEYS)}")
+        raise MalformedRecord(f"{LOCAL_REVIEW_SETTINGS} holds only {', '.join(_LOCAL_KEYS)}")
     local_strings = tuple(
-        string for local in local_files for string in forbidden_strings_from(local.get("forbidden_strings", []), LOCAL_CONFIG_FILE, True)
+        string
+        for local in local_files
+        for string in forbidden_strings_from(local.get("forbidden_strings", []), LOCAL_REVIEW_SETTINGS, True)
     )
     surfaces = _surfaces(config["surfaces"])
-    if CHANGE_SIGNER in config:  # resolved per changed path from the base commit's files (review.sign_off); checked here as well
-        _choice(config[CHANGE_SIGNER], CHANGE_SIGNERS, f"{CONFIG_FILE}: {CHANGE_SIGNER}")
     return ReviewConfig(
         base=_base(config["base"]),
-        generated_files=_string_list(config.get("generated_files", []), f"{CONFIG_FILE}: generated_files"),
+        generated_files=_string_list(config.get("generated_files", []), f"{REVIEW_SETTINGS}: generated_files"),
         surfaces=surfaces,
         selected_guardrails=_selected_guardrails(config["guardrails"], surfaces),
         agent_models=_agent_models(config["agent_models"]),
         forbidden_strings=tuple(
-            dict.fromkeys(forbidden_strings_from(config.get("forbidden_strings", []), CONFIG_FILE, False) + local_strings)
+            dict.fromkeys(forbidden_strings_from(config.get("forbidden_strings", []), REVIEW_SETTINGS, False) + local_strings)
         ),
-        default_mode=_choice(config.get("default_mode", "agentic"), battery_modes, f"{CONFIG_FILE}: default_mode (registry:battery-modes)"),
+        default_mode=_choice(
+            config.get("default_mode", "agentic"), battery_modes, f"{REVIEW_SETTINGS}: default_mode (registry:battery-modes)"
+        ),
         signing_trial=_signing_trial(config.get("signing_trial")),
         closed_questions=_closed_questions(config.get("closed_questions")),
         engine_guardrails=_engine_guardrails(config.get("engine_guardrails")),
     )
+
+
+def review_mappings(settings: Settings) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
+    """The review section, as resolved through the settings' layers, in the shape `config_from_mappings` reads: the
+    repository's own values (the permission and the signing trial from the repository section among them), and the
+    git-ignored local files' forbidden strings apart, so a private string is never shown as a committed one."""
+    review = settings.section("review")
+    strings = settings.get("review.forbidden_strings")
+    local_entries = [entry for source in strings.sources if source.layer == "local" for entry in source.value or []]
+    review["forbidden_strings"] = [entry for entry in strings.value or [] if entry not in local_entries]
+    trial = settings.get("repository.signing_trial").value
+    if trial is not None:
+        review["signing_trial"] = trial
+    permission = settings.get("repository.workspace_content_permitted")
+    if permission.value is True and "closed_questions" in review:
+        review["closed_questions"] = {**review["closed_questions"], "workspace_content_permitted_by": permission.enabled_by}
+    return review, ({"forbidden_strings": local_entries},) if local_entries else ()
+
+
+def config_from_settings(settings: Settings, battery_modes: frozenset[str] = frozenset({"agentic"})) -> ReviewConfig:
+    """The review battery's configuration, read through the settings' layers (`guideline:configuration` § Layers)."""
+    raw, local_raws = review_mappings(settings)
+    return config_from_mappings(raw, local_raws, battery_modes)

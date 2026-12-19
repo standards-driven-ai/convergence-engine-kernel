@@ -7,7 +7,8 @@ import pytest
 
 from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.owned_file_checks import check_owned_files_in_folder, owned_file_paths
-from tests.conftest import fixed_uuid
+from convergence_engine_kernel.settings import read_settings
+from tests.conftest import add_settings, fixed_uuid
 from tests.test_engine_kinds import declare, findings, govern, posture_kind
 
 DESIGN_UUID = fixed_uuid(801, 4)
@@ -50,8 +51,7 @@ def write_design(root: Path, owned: list[str]) -> None:
 
 
 def make_workspace(root: Path) -> None:
-    config = root / ".engine-lint.yaml"
-    config.write_text(config.read_text(encoding="utf-8") + "workspace_identity_file: workspace.yaml\n", encoding="utf-8")
+    add_settings(root, "lint", {"workspace_identity_file": "workspace.yaml"})
 
 
 def content_findings(root: Path) -> list[tuple[str, str]]:
@@ -75,8 +75,8 @@ class TestInAWorkspace:
 
     def test_a_record_outside_the_governed_directories_is_not_read_so_owns_nothing(self, repository: Path) -> None:
         make_workspace(repository)
-        ungoverned = repository / ".engine-lint.yaml"
-        ungoverned.write_text(ungoverned.read_text(encoding="utf-8").replace("  - designs\n", "", 1), encoding="utf-8")
+        governed_dirs = read_settings(repository).get("lint.governed_dirs").value
+        add_settings(repository, "lint", {"governed_dirs": [directory for directory in governed_dirs if directory != "designs"]})
         write(repository, f"{FOLDER}/test-specifications/unit-loans.md")
         write_design(repository, [f"{FOLDER}/test-specifications/unit-loans.md"])
         assert ("CONTENT_OUTSIDE_KINDS", f"{FOLDER}/test-specifications/unit-loans.md") in content_findings(repository)

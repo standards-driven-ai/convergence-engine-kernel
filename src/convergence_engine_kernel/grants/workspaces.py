@@ -5,7 +5,6 @@ Effects: reads and writes this machine's workspace directory and runs git in the
 absent, or that is not the workspace its UUID names, is reported as unresolved, never guessed at.
 """
 
-import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,17 +20,9 @@ from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-WORKSPACE_DIRECTORY_VARIABLE = "ENGINE_WORKSPACE_DIRECTORY"
-DEFAULT_WORKSPACE_DIRECTORY = Path("~/.config/convergence-engine/workspaces.yaml")
 WORKSPACE_IDENTITY_FILE = "workspace.yaml"
 WORKSPACE_FIELDS = ("workspace_uuid", "workspace_slug", "workspace_name")
 MEMBERS_AND_GRANTS_DIRECTORIES = ("members", "grants")
-
-
-def workspace_directory_file() -> Path:
-    """This machine's workspace directory: the file the environment names, else the default."""
-    named = os.environ.get(WORKSPACE_DIRECTORY_VARIABLE)
-    return Path(named).expanduser() if named else DEFAULT_WORKSPACE_DIRECTORY.expanduser()
 
 
 def parse_workspace_directory(raw: Any, source: str) -> dict[str, Path]:
@@ -159,10 +150,10 @@ def _leading_comments(text: str) -> str:
     return "".join(lines[:first_content])
 
 
-def register_workspace(workspace_uuid: str, checkout: Path) -> bool:
-    """List a workspace in this machine's workspace directory; False when it is listed there already at that path. A
-    workspace listed at another path is refused. The file keeps its leading comments, one entry per line beneath them."""
-    directory_file = workspace_directory_file()
+def register_workspace(workspace_uuid: str, checkout: Path, directory_file: Path) -> bool:
+    """List a workspace in this machine's workspace directory, `directory_file` (`local.workspace_directory`); False when
+    it is listed there already at that path. A workspace listed at another path is refused. The file keeps its leading
+    comments, one entry per line beneath them."""
     with exclusive_lock(directory_file.parent):
         listed = read_workspace_directory(directory_file)
         if listed.get(workspace_uuid) == checkout:

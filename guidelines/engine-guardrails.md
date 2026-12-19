@@ -16,7 +16,7 @@ Where an engine keeps guardrails of its own, beside those the kernel provides th
 
 Every engine the scaffold creates has `guardrails/{engine package}/`, a Python package named for the engine (`software-design` gives `software_design_guardrails`), so no two engines' packages share a name. It sits beside the engine's guardrail records (`guardrails/{slug}.md`), which say what each guardrail enforces; the package holds the code that carries them out:
 
-- **`hybrid.py`**, whose `hybrid_guardrails()` returns the engine's hybrid guardrails, keyed by slug. `engine_guardrails` in `.engine-review.yaml` names it (`python_path: guardrails`, `entry_point: {engine package}.hybrid:hybrid_guardrails`).
+- **`hybrid.py`**, whose `hybrid_guardrails()` returns the engine's hybrid guardrails, keyed by slug. `review.engine_guardrails` names it (`python_path: guardrails`, `entry_point: {engine package}.hybrid:hybrid_guardrails`).
 - **Rule-based lint checks over the engine's records**, once `engine-lint` loads check providers from a standard module an engine holds (`backlog:review-battery-remaining-tools`). Until then, a rule an engine needs enforced is written as a hybrid guardrail whose plan settles every item in code and asks no question.
 
 A guardrail every engine needs belongs in the kernel, not here; move one up as soon as it needs nothing engine-specific.
@@ -24,7 +24,7 @@ A guardrail every engine needs belongs in the kernel, not here; move one up as s
 ## Writing a Hybrid Guardrail
 
 1. Implement the kernel's `HybridGuardrail` (`convergence_engine_kernel.review.hybrid.guardrails`): a `slug`, the guardrail it carries out; `plan(change_set, context)`, which finds every item in the change on the guardrail's surfaces, settles what code can as findings, and asks one narrow closed question per remaining item; and `conclude(answered, threshold, change_set)`, which turns the answers into findings, items for the guardrail's agent, or unsettled advisories (`conclude_each` does this for most guardrails). The kernel's `hidden_choice.py` is a worked example.
-2. Add it to the mapping `hybrid_guardrails()` returns. The guardrail must be selected in `.engine-review.yaml`.
+2. Add it to the mapping `hybrid_guardrails()` returns. The guardrail must be selected in `review.guardrails`.
 3. A guardrail that reads files beyond the change reads them relative to the working directory, which is the repository root whenever the battery runs.
 4. Test it with fixtures (`pattern:guardrail-fixture`; `guideline:review-battery` § Testing a Guardrail): `task review -- run-fixtures --guardrail {slug} --fixtures {directory} --mode hybrid`.
 

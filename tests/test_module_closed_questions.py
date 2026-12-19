@@ -30,10 +30,10 @@ from convergence_engine_kernel.review.module_checks import (
     module_check_lines,
     owed_item_slugs,
 )
-from tests.conftest import fixed_uuid
+from tests.conftest import fixed_uuid, write_as_old_file
 from tests.test_modules import manifest
-from tests.test_review import OPUS, base_config, begin_change, git
-from tests.test_review_session_agents import PERMISSION
+from tests.test_review import OPUS, base_config, begin_change, git, write_review_settings
+from tests.test_review_hybrid import OWNER_RECORDS, make_workspace, set_permission
 
 STANDINGS = frozenset({"draft", "active", "superseded", "retired"})
 MODULE = "standard-modules/general/plain-words"
@@ -94,16 +94,20 @@ def write(root: Path, relative: str, text: str) -> None:
     (root / relative).write_text(text, encoding="utf-8")
 
 
-@pytest.fixture
-def repository(tmp_path: Path) -> Path:
-    """Framework content (it has a lint configuration), holding the standard module, with the service configured."""
-    config = base_config(
+def repository_config() -> dict[str, Any]:
+    return base_config(
         agent_models={"default": OPUS},
         closed_questions={"model": "judge-1", "input_price_per_million_tokens": "0.5"},
         forbidden_strings=["Unspoken"],
     )
-    write(tmp_path, ".engine-review.yaml", yaml.safe_dump(config))
-    write(tmp_path, ".engine-lint.yaml", "governed_dirs: [records]\n")
+
+
+@pytest.fixture
+def repository(tmp_path: Path) -> Path:
+    """Framework content (it has a settings directory and no workspace identity), holding the standard module, with the
+    service configured."""
+    write_review_settings(tmp_path, repository_config())
+    write_as_old_file(tmp_path, ".engine-lint.yaml", {"governed_dirs": ["records"]})
     write(tmp_path, f"{MODULE}/module.yaml", manifest("plain-words", fixed_uuid(77, 4), provides={"closed_question_providers": [PROVIDER]}))
     write(tmp_path, f"{MODULE}/guardrails/plain_words/__init__.py", "")
     write(tmp_path, f"{MODULE}/guardrails/plain_words/questions.py", PROGRAM)
@@ -115,15 +119,16 @@ def repository(tmp_path: Path) -> Path:
 
 
 def configure(root: Path, **changes: Any) -> None:
-    """Change `.engine-review.yaml` on `main`, where the gates read it; a key set to None is removed."""
-    raw = yaml.safe_load((root / ".engine-review.yaml").read_text())
+    """Change the fixture's review settings on `main`, where the gates read them; a key set to None is removed."""
+    raw = repository_config()
     for key, value in changes.items():
         if value is None:
             raw.pop(key, None)
         else:
             raw[key] = value
-    write(root, ".engine-review.yaml", yaml.safe_dump(raw))
-    git(root, "commit", "-q", "-am", "configure")
+    write_review_settings(root, raw)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "configure")
 
 
 def check(root: Path, *paths: str, client: FakeClient | None = None, session: str | None = None) -> ModuleCheckReport:
@@ -225,7 +230,8 @@ class TestOwedToTheSessionsReviewAgent:
         assert owed_reasons(report) == [("line 1", WITHHELD_FROM_SERVICE)]
 
     def test_content_that_may_not_be_sent_is_owed(self, repository: Path) -> None:
-        git(repository, "rm", "-q", ".engine-lint.yaml")
+        make_workspace(repository)
+        git(repository, "add", "-A")
         git(repository, "commit", "-q", "-m", "a workspace, its owner's permission not given")
         client = FakeClient()
         report = check(repository, client=client)
@@ -233,11 +239,12 @@ class TestOwedToTheSessionsReviewAgent:
         assert report.run.owed[0].reason.startswith("this repository's content may not go to the closed-question service")
 
     def test_a_permitted_workspace_is_sent(self, repository: Path) -> None:
-        git(repository, "rm", "-q", ".engine-lint.yaml")
-        configure(
-            repository,
-            closed_questions={"model": "judge-1", "input_price_per_million_tokens": "0.5", "workspace_content_permitted_by": PERMISSION},
-        )
+        make_workspace(repository)
+        for relative, text in OWNER_RECORDS.items():
+            write(repository, relative, text)
+        set_permission(repository)
+        git(repository, "add", "-A")
+        git(repository, "commit", "-q", "-m", "a workspace whose owner permits sending its content")
         report = check(repository)
         assert report.run.by_service == 2
 

@@ -27,8 +27,8 @@ Sections rarely hold one kind of file. Without patterns a group either signs the
 
 ## Context to Resume
 
-The resolver is `src/convergence_engine_kernel/configuration_cascade.py`; `review/sign_off.py` resolves each path by its own setting, and a Change needs a signature only for the paths whose setting requires one. Pattern syntax should follow `surfaces` in `.engine-review.yaml` (`review/surfaces.py`: `dir/**`, a slash-less glob for a root file), so a reader learns one syntax.
+The resolver is `src/convergence_engine_kernel/settings/resolution.py`; `review/sign_off.py` resolves each path by its own setting, and a Change needs a signature only for the paths whose setting requires one. Pattern syntax should follow `review.surfaces` (`review/surfaces.py`: `dir/**`, a slash-less glob for a root file), so a reader learns one syntax.
 
 ## Intended Shape
 
-Defined target: a cascading key in `.engine-review.yaml`, valid at the root and in any subdirectory's file, such as `change_signer_by_pattern: [{paths: ["*.md", "policies/**"], signer: person}]`, its globs relative to the file's own directory. For each changed path the deepest file wins as today; within one file the first matching pattern decides, and a path no pattern matches takes the file's `change_signer`. Each path still takes its own setting. Described under both `.engine-review.yaml` headings in `registry:configuration-keys`, tested positive and negative per pattern, nested, and across a mixed Change.
+Defined target: a cascading key in the `review` section, valid in the root's and any folder's `.engine-settings/group-managed/review.yaml`, such as `change_signer_by_pattern: [{paths: ["*.md", "policies/**"], signer: person}]`, its globs relative to the file's own directory. For each changed path the deepest file wins as today; within one file the first matching pattern decides, and a path no pattern matches takes the file's `change_signer`. Each path still takes its own setting. Described in `registry:configuration-keys` § review and in `settings-keys.yaml`, tested positive and negative per pattern, nested, and across a mixed Change.

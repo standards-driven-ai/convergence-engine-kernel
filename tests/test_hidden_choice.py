@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.lint.checks import check_record
@@ -38,9 +37,9 @@ from convergence_engine_kernel.review.hybrid.hidden_choice import NO_DESCRIPTION
 from convergence_engine_kernel.review.reviewers import AGENTS_DIRECTORY
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection, select_guardrails
 from convergence_engine_kernel.review.session_agents import launch_prompt
-from convergence_engine_kernel.review.sign_off import SignOffRequirement
+from convergence_engine_kernel.review.sign_off import OWNERS_REVIEW_SETTINGS, SignOffRequirement
 from tests.test_lint import VERSIONS
-from tests.test_review import KERNEL_ROOT, OPUS, base_config, begin_change, git
+from tests.test_review import KERNEL_ROOT, OPUS, base_config, begin_change, git, write_review_settings
 
 FIXTURES = KERNEL_ROOT / "tests" / "fixtures" / "guardrails" / "hidden-choice"
 HELD = Guardrail("hidden-choice", "Hidden Choice", "checklist", "Q?", "kernel", unsigned_changes_only=True)
@@ -57,7 +56,7 @@ DURING, AFTER = datetime.date(2026, 12, 30), datetime.date(2026, 12, 31)
 
 
 def requirement(sign_off: str) -> SignOffRequirement:
-    return SignOffRequirement(sign_off, "README.md", ".engine-review.yaml")
+    return SignOffRequirement(sign_off, "README.md", OWNERS_REVIEW_SETTINGS)
 
 
 class TestSignOff:
@@ -96,7 +95,7 @@ class TestSignOff:
 
     def test_a_change_with_paths_whose_own_setting_needs_no_signature_is_reviewed_and_gated(self) -> None:
         config = config_from_mappings(base_config(guardrails={"hidden-choice": ["all"]}), (), frozenset({"agentic"}))
-        mixed = SignOffRequirement("person", "src/a.py", ".engine-review.yaml", ("src/a.py",), ("notes/b.md",))
+        mixed = SignOffRequirement("person", "src/a.py", OWNERS_REVIEW_SETTINGS, ("src/a.py",), ("notes/b.md",))
         change = replace(change_set("README.md"), sign_off=mixed)
         assert select_guardrails(change, config, {"hidden-choice": HELD}, today=DURING).selected.keys() == {"hidden-choice"}
         signed = replace(change, signed=True)
@@ -137,8 +136,8 @@ class TestSignOff:
     def test_scope_marks_a_guardrail_run_beside_a_signature(
         self, choice_engine: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        config = yaml.safe_load((choice_engine / ".engine-review.yaml").read_text())
-        (choice_engine / ".engine-review.yaml").write_text(yaml.safe_dump({**config, "signing_trial": TRIAL}))
+        write_review_settings(choice_engine, {**choice_config(), "signing_trial": TRIAL})
+        git(choice_engine, "add", "-A")  # the trial's new settings file is the change under review
         monkeypatch.setattr(datetime, "date", FixedDate)
         assert cli.main(["--root", str(choice_engine), "scope"]) == 0
         run = [line for line in capsys.readouterr().out.splitlines() if line.startswith("run\thidden-choice")]
@@ -180,9 +179,9 @@ class TestSigningTrial:
         assert "outside a signing trial: hidden-choice." in review_context(change_set("README.md"), {}, held, [], 0, ["No findings."])
 
     def test_the_context_names_the_requirement_and_the_file_that_set_it(self) -> None:
-        change = replace(change_set("docs/a.md"), sign_off=SignOffRequirement("none", "docs/a.md", "docs/.engine-review.yaml"))
+        change = replace(change_set("docs/a.md"), sign_off=SignOffRequirement("none", "docs/a.md", f"docs/{OWNERS_REVIEW_SETTINGS}"))
         text = review_context(change, {}, TestSignOff().selection("none"), [], 0, ["No findings."])
-        assert "Sign-off: none (set by docs/.engine-review.yaml for docs/a.md)." in text
+        assert f"Sign-off: none (set by docs/{OWNERS_REVIEW_SETTINGS} for docs/a.md)." in text
 
 
 class TestHybridGuardrail:
@@ -278,15 +277,18 @@ class TestFixtures:
         assert "| nv | finding | no verdict | no |" in report and "| tn | none | none | yes |" in report
 
 
-@pytest.fixture
-def choice_engine(engine_repository: Path) -> Path:
-    config = base_config(
+def choice_config() -> dict[str, Any]:
+    return base_config(
         surfaces={"guidance": ["README.md"]},
         guardrails={"hidden-choice": ["all"], "explain-back": ["all"]},
         agent_models={"default": OPUS, "by_agent": {"guard-explain-back-reader-a": "claude-haiku-5-5"}},
         closed_questions={"model": "judge-1", "input_price_per_million_tokens": "0"},
     )
-    (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(config))
+
+
+@pytest.fixture
+def choice_engine(engine_repository: Path) -> Path:
+    write_review_settings(engine_repository, choice_config())
     git(engine_repository, "init", "-q", "-b", "main")
     battery.write_reviewer_files(engine_repository)
     git(engine_repository, "add", "-A")

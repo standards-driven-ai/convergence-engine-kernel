@@ -65,12 +65,12 @@ def service_asking(client: ClosedQuestionClient, threshold: float, personal_deta
 def configured_framing_service(
     root: Path, client_factory: ClientFactory = closed_question_client, retry: RetryPolicy | None = None
 ) -> FramingService:
-    """The service the engine's `.engine-review.yaml` configures, where both gates allow sending; otherwise a stand-in
+    """The service the engine's `review.closed_questions` configures, where both gates allow sending; otherwise a stand-in
     that leaves every check to a review agent, saying why."""
     try:
         config = read_review_config(root)
         if config.closed_questions is None:
-            return unavailable_service("the engine's .engine-review.yaml configures no closed-question service")
+            return unavailable_service("the engine configures no closed-question service (review.closed_questions)")
         gate = disclosure_gate(root, COMMITTED_HEAD, config)
         refusal = sending_refusal(gate)
         if refusal is not None:

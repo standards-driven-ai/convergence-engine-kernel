@@ -86,7 +86,7 @@ CHECK_IDS = (
     "GRANT_MISSING",
     "GRANT_UNRESOLVED",
     "CONFIGURATION_DESCRIBED",
-    "GROUP_CONFIGURATION",
+    "SETTINGS_FILE",
     # Terms an engine overrides in its own registries/terms.md
     "TERM_OVERRIDABLE",
     "TERM_OVERRIDE",
@@ -137,9 +137,9 @@ DEFAULT_SEVERITIES = {
 
 # A notice is reported and never fails, even under --strict: something to see, not something wrong.
 SEVERITIES = ("blocking", "warning", "notice", "off")
-# Checks that report a notice unless `.engine-lint.yaml` sets them otherwise; every other check is blocking.
+# Checks that report a notice unless `lint.checks` sets them otherwise; every other check is blocking.
 NOTICE_CHECK_IDS = frozenset({"WAIVED", "MODULE_DEPTH", "DECISION_PRINCIPLES", "TENSION_UNDECLARED", "PRINCIPLE_ENDED"})
-# Checks that fail closed: `.engine-lint.yaml` cannot lower them below blocking, since what they keep out (a workspace's
+# Checks that fail closed: `lint.checks` cannot lower them below blocking, since what they keep out (a workspace's
 # records, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
 FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY"})
 

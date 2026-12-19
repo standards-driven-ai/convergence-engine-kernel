@@ -21,8 +21,7 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, records_at
-from convergence_engine_kernel.lint.config import CONFIG_FILE as LINT_CONFIG_FILE
-from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
+from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds, RecordLocator
 from convergence_engine_kernel.review.git import WORKING_TREE, git, object_exists
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
@@ -40,6 +39,7 @@ from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 ReadBytes = Callable[[str], bytes | None]
 SYMBOLIC_LINK_MODE, SUBMODULE_MODE = "120000", "160000"
 CHANGE_KIND, RUN_LOG_DIRECTORY = "change", "guard-log"
+CHANGE_GOVERNING_SETTINGS = "change-governing-settings"
 OFFICIAL_REPOSITORY_GOVERNANCE = (
     "the members-and-grants gate does not apply in an official repository (one that is no workspace and names none): "
     "GitHub permissions and signed commits govern it for now"
@@ -55,10 +55,12 @@ class ChangedPath:
 
 @dataclass(frozen=True)
 class Members:
-    """The members as they stood before the request: their keys, and the holders of the root grant."""
+    """The members as they stood before the request: their keys, the holders of the root grant, and the members the root
+    delegated governing settings files to."""
 
     keys: Mapping[str, tuple[str, ...]]
     roots: frozenset[str]
+    settings_delegates: frozenset[str] = frozenset()
 
 
 def bytes_at(root: Path, revision: str, path: str) -> bytes | None:
@@ -99,7 +101,26 @@ def members_from(records: WorkspaceRecords, kinds: RecordKinds) -> Members:
             keys.setdefault(fields["member_uuid"], public_keys(fields.get("signing_keys")))
         elif located.kind.name == GRANT_KIND and fields.get("basis") == BOOTSTRAP_BASIS:
             roots.add(fields["member_uuid"])
-    return Members(keys, frozenset(roots))
+    return Members(keys, frozenset(roots), settings_delegates(records, kinds))
+
+
+def settings_delegates(records: WorkspaceRecords, kinds: RecordKinds, on: datetime.date | None = None) -> frozenset[str]:
+    """The members holding, in force on `on` (today by default), a grant whose chain holds and which allows
+    `change-governing-settings` and denies it nowhere."""
+    from convergence_engine_kernel.grants.chain import grant_problems, grant_records, validity_problem
+    from convergence_engine_kernel.grants.records import GrantVocabularies, read_members_and_grants
+    from convergence_engine_kernel.lint.runner import kernel_vocabularies
+
+    day = on or datetime.datetime.now(datetime.UTC).date()
+    grants, members = read_members_and_grants(records.texts, kinds, GrantVocabularies.of(kernel_vocabularies(kinds)))
+    chain = grant_records(grants, members)
+    delegates = set()
+    for grant in grants:
+        naming = [statement for statement in grant.statements if CHANGE_GOVERNING_SETTINGS in statement.capabilities]
+        allowed = any(statement.effect == "allow" for statement in naming) and not any(statement.effect == "deny" for statement in naming)
+        if allowed and validity_problem(grant, day, chain) is None and not grant_problems(grant, chain):
+            delegates.add(grant.member_uuid)
+    return frozenset(delegates)
 
 
 def was_a_workspace_at(root: Path, start: str) -> bool:
@@ -109,9 +130,9 @@ def was_a_workspace_at(root: Path, start: str) -> bool:
 
 
 def members_and_grants_workspace_named(root: Path, start: str) -> str | None:
-    """The members-and-grants workspace `.engine-lint.yaml` named at the merge base, so a request that changes it cannot move where
-    its own signatures are checked."""
-    data = bytes_at(root, start, LINT_CONFIG_FILE)
+    """The members-and-grants workspace `lint.members_and_grants_workspace_uuid` named at the merge base, so a request that
+    changes it cannot move where its own signatures are checked."""
+    data = bytes_at(root, start, ENGINE_LINT_SETTINGS)
     return members_and_grants_workspace_uuid_in(data.decode("utf-8", errors="replace") if data is not None else None, "at the merge base")
 
 
@@ -271,7 +292,7 @@ def gate_problems(gate: GateInput, kinds: RecordLocator) -> list[str]:
     problems = _link_problems(gate)
     statements = _new_statements(gate, problems)
     record_paths = [change.path for change in gate.changes if not change.path.startswith(f"{STATEMENTS_DIRECTORY}/")]
-    needed, refused = requirements(record_paths, gate.before, gate.after, kinds, gate.members.roots)
+    needed, refused = requirements(record_paths, gate.before, gate.after, kinds, gate.members.roots, gate.members.settings_delegates)
     problems += [f"{refusal.path}: {refusal.reason}" for refusal in refused]
     acceptable: dict[str, set[str]] = {}
     for requirement in needed:

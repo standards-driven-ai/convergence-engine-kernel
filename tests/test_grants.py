@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.chain import (
@@ -33,12 +34,10 @@ from convergence_engine_kernel.grants.model import (
     statement_problems,
 )
 from convergence_engine_kernel.grants.workspaces import (
-    WORKSPACE_DIRECTORY_VARIABLE,
     WorkspaceRecords,
     parse_workspace_directory,
     read_workspace_directory,
     read_workspace_records,
-    workspace_directory_file,
     workspace_identity_problems,
 )
 from convergence_engine_kernel.kernel_data import read_vocabulary
@@ -51,7 +50,8 @@ from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_grant, create_member, grant_capabilities
 from convergence_engine_kernel.records.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
-from tests.conftest import fixed_uuid
+from convergence_engine_kernel.settings.sources import workspace_directory_file
+from tests.conftest import add_settings, fixed_uuid, settings_path, write_as_old_file
 
 DAY = datetime.date(2026, 12, 7)
 ROOT_HOLDER, DELEGATE, OUTSIDER = fixed_uuid(501, 4), fixed_uuid(502, 4), fixed_uuid(503, 4)
@@ -539,6 +539,7 @@ workspace_identity_file: workspace.yaml
 scanned_suffixes: [".md", ".yaml"]
 excluded_dirs: [".git"]
 """
+OWNERS_LINT_KEYS = ("personal_data_permitted", "grants_required_from_on", "grant_expiry_required")
 WORKSPACE_IDENTITY = f'workspace_uuid: {WORKSPACE}\nworkspace_slug: the-group\nworkspace_name: "The group"\n'
 
 
@@ -571,10 +572,19 @@ def write(root: Path, relative: str, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def write_lint(root: Path, text: str) -> None:
+    """Set the lint settings, and the owners' choices the old lint file held, to exactly what `text` states in that
+    file's form, as `engine-migrate` would write them."""
+    owners_choices = settings_path(root, "repository", "group-managed")
+    if owners_choices.is_file():
+        add_settings(root, "repository", dict.fromkeys(OWNERS_LINT_KEYS), "group-managed")
+    write_as_old_file(root, ".engine-lint.yaml", yaml.safe_load(text))
+
+
 @pytest.fixture
 def workspace(tmp_path: Path) -> Path:
     root = tmp_path / "workspace"
-    write(root, ".engine-lint.yaml", WORKSPACE_LINT)
+    write_lint(root, WORKSPACE_LINT)
     write(root, "workspace.yaml", WORKSPACE_IDENTITY)
     write(root, "members/founder.md", member_text(ROOT_HOLDER, "founder"))
     write(root, "members/editor.md", member_text(DELEGATE, "editor"))
@@ -643,11 +653,11 @@ class TestLintInAWorkspace:
         ungranted_mark = f"{{member_uuid: {DELEGATE}, capability: ratify-decision, ratified_on: 2026-12-08, source: {SOURCE}}}"
         write(workspace, "decisions/2026/12/2026-12-08-a-ruling.md", decision_record("2026-12-08-a-ruling", ungranted_mark))
         assert run_lint(workspace) == []
-        write(workspace, ".engine-lint.yaml", WORKSPACE_LINT + "grants_required_from_on: 2026-12-08\n")
+        write_lint(workspace, WORKSPACE_LINT + "grants_required_from_on: 2026-12-08\n")
         findings = run_lint(workspace)
         assert ids(findings) == ["GRANT_MISSING"]
         assert read_config(workspace, kernel_kinds()).severities["GRANT_MISSING"] == "warning"
-        write(workspace, ".engine-lint.yaml", WORKSPACE_LINT + "grants_required_from_on: 2026-12-09\n")
+        write_lint(workspace, WORKSPACE_LINT + "grants_required_from_on: 2026-12-09\n")
         assert run_lint(workspace) == []
 
     def test_an_unregistered_capability_is_found(self, workspace: Path) -> None:
@@ -699,7 +709,7 @@ class TestLintInAWorkspace:
 
     def test_expiry_is_reported_only_where_required(self, workspace: Path) -> None:
         assert run_lint(workspace) == []
-        write(workspace, ".engine-lint.yaml", WORKSPACE_LINT + "grant_expiry_required: true\n")
+        write_lint(workspace, WORKSPACE_LINT + "grant_expiry_required: true\n")
         assert ids(run_lint(workspace)) == ["GRANT_EXPIRY"]
 
     def test_the_workspace_identity_is_checked(self, workspace: Path) -> None:
@@ -718,7 +728,9 @@ class TestLintInAWorkspace:
         ],
     )
     def test_a_malformed_grant_setting_is_refused(self, workspace: Path, setting: str) -> None:
-        write(workspace, ".engine-lint.yaml", WORKSPACE_LINT.replace("workspace_identity_file: workspace.yaml\n", "") + setting)
+        key, value = setting.split(": ", 1)
+        section, directory = ("repository", "group-managed") if key in OWNERS_LINT_KEYS else ("lint", "engine-managed")
+        add_settings(workspace, section, {key: yaml.safe_load(value)}, directory)
         with pytest.raises(MalformedRecord):
             read_config(workspace, kernel_kinds())
 
@@ -741,7 +753,7 @@ class TestAnOfficialRepository:
         """An official repository names no workspace and its marks name no grant; with no group workspace named on this
         machine and no workspace present, lint passes and reads no workspace."""
         root = tmp_path / "official"
-        write(root, ".engine-lint.yaml", "governed_dirs: [decisions]\nexcluded_dirs: ['.git']\n")
+        write_lint(root, "governed_dirs: [decisions]\nexcluded_dirs: ['.git']\n")
         stated_mark = (
             f"{{member_uuid: {ROOT_HOLDER}, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: '2026-12-08T10:00:00Z'}}"
         )
@@ -751,8 +763,8 @@ class TestAnOfficialRepository:
         def refuse(*_arguments: object) -> None:
             pytest.fail("lint in an official repository reached for a workspace")
 
-        monkeypatch.setattr("convergence_engine_kernel.machine_settings.read_machine_settings", refuse)
         monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_directory", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_records", refuse)
         assert lint_main([str(root)]) == 0
         out = capsys.readouterr().out
         assert "GRANT" not in out and "FAIL" not in out
@@ -761,9 +773,8 @@ class TestAnOfficialRepository:
 class TestAnotherWorkspace:
     def kernel_like(self, tmp_path: Path, mark_text: str) -> Path:
         root = tmp_path / "kernel"
-        write(
+        write_lint(
             root,
-            ".engine-lint.yaml",
             f"governed_dirs: [decisions]\nmembers_and_grants_workspace_uuid: {WORKSPACE}\nexcluded_dirs: ['.git']\n",
         )
         write(root, "decisions/2026/12/2026-12-08-a-ruling.md", decision_record("2026-12-08-a-ruling", mark_text))
@@ -791,7 +802,6 @@ class TestAnotherWorkspace:
     ) -> None:
         """A public repository's clone outside the group: no workspace directory and no workspace on this machine."""
         root = self.kernel_like(tmp_path, delegate_mark(workspace=f", workspace_uuid: {WORKSPACE}"))
-        monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(tmp_path / "no-such-directory.yaml"))
         assert lint_main([str(root)]) == 0
         out = capsys.readouterr().out
         assert "NOTE GRANT_UNRESOLVED" in out and "grants not checkable here" in out and "FAIL" not in out
@@ -806,15 +816,15 @@ class TestAnotherWorkspace:
         git(workspace, "init", "-q", "-b", "trunk")
         assert read_workspace_records(WORKSPACE, {WORKSPACE: workspace}).unresolved is not None
 
-    def test_the_directory_file(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_the_directory_file(self, tmp_path: Path, workspace_directory: Path) -> None:
+        assert workspace_directory_file(None) == workspace_directory
         directory = tmp_path / "workspaces.yaml"
-        monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
-        assert workspace_directory_file() == directory
+        (tmp_path / ".engine-settings" / "local").mkdir(parents=True)
+        (tmp_path / ".engine-settings" / "local" / "local.yaml").write_text(f"workspace_directory: {directory}\n")
+        assert workspace_directory_file(tmp_path) == directory
         assert read_workspace_directory(directory) == {}
         directory.write_text(f"workspaces:\n  - {{workspace_uuid: {WORKSPACE}, path: {tmp_path}}}\n")
         assert read_workspace_directory(directory) == {WORKSPACE: tmp_path}
-        monkeypatch.delenv(WORKSPACE_DIRECTORY_VARIABLE)
-        assert workspace_directory_file().name == "workspaces.yaml"
 
     @pytest.mark.parametrize(
         "raw",
@@ -919,7 +929,7 @@ class TestRatify:
         assert run_lint(workspace) == []
 
     def test_a_null_grant_after_the_cutoff_is_written_with_a_warning(self, workspace: Path) -> None:
-        write(workspace, ".engine-lint.yaml", WORKSPACE_LINT + "grants_required_from_on: 2026-12-08\n")
+        write_lint(workspace, WORKSPACE_LINT + "grants_required_from_on: 2026-12-08\n")
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
         stated = Ratification(DELEGATE, datetime.date(2026, 12, 8), None, stated_at="2026-12-08T10:00:00-08:00")
@@ -1108,9 +1118,9 @@ class TestRetiredReferences:
         assert [finding.check_id for finding in lint(engine_repository)] == ["REFERENCE_RESOLVES"]
 
 
-class TestRatifyWithoutLintConfiguration:
+class TestRatifyWithoutLintSettings:
     def test_a_workspace_the_kernel_does_not_lint_yet_signs_its_root(self, workspace: Path) -> None:
-        (workspace / ".engine-lint.yaml").unlink()
+        settings_path(workspace, "lint").unlink()
         path = "grants/2026-12-09-a-new-root.md"
         write(workspace, path, grant_text(THIRD_GRANT, "2026-12-09-a-new-root", ROOT_HOLDER, "bootstrap", ALL_STATEMENT, None))
         arguments = ["ratify", path, "--root", str(workspace), "--member-uuid", ROOT_HOLDER, "--source", SOURCE, "--date", "2026-12-09"]
