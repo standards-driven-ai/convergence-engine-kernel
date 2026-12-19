@@ -22,7 +22,7 @@ What `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experime
 
 - **Recognition by name.** The hooks recognize a subject only by the kernel's one definition name. An engine can't yet ship a subject definition of its own.
 - **Untyped workflow agents.** A workflow agent started without a type can't be told apart from other workflow agents. A subject is exempt only when its definition is named.
-- **OpenCode, instruction files.** OpenCode loads project instructions into every agent, and a definition can't leave them out (`guideline:harness-support` note 21).
+- **OpenCode, instruction files.** OpenCode loads project instructions into every agent, and its agents page names no per-agent field to leave them out (`guideline:harness-support` note 21).
 - **OpenCode, the plugin.** OpenCode's plugin doesn't read which agent a child session runs as, so it holds a subject like any child session.
 - **Hand edits in existing repositories.** An existing repository adds the two `experiment-subject.md` lines to its `.gitignore` by hand when it moves its kernel pin. No tool carries an edit to a scaffolded file the engine owns (see `backlog:kernel-pin-update`).
 

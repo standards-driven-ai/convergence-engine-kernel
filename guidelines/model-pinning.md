@@ -56,11 +56,7 @@ A new harness gets its grades pinned in `model-grades.yaml` when it is added.
 
 ## Agent Definitions
 
-An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-agent-definitions/agents/`, rendered in every repository that pins the kernel) names one of:
-
-- `model_grade`: a grade or `standard`, with `discipline` when its work belongs to one, and `lead_chooses_model: true` to render one more copy, `{name}-{model}`, for each further model the grade offers;
-- `model`: one model by the kernel's ID;
-- `harness_models`: a harness's own name for the model it runs this agent on there, which wins over the other two in that harness.
+An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-agent-definitions/agents/`, rendered in every repository that pins the kernel) names its model in one of three ways, whose fields are in `pattern:agent-definition-source` § Shape: a grade, one fixed model, or a harness's own model for it there, which wins over the other two in that harness.
 
 A definition whose model is named by whoever starts it names none of these: the kernel's `experiment-subject`, whose model each experiment's frame names (`guideline:consideration` § Roles and Grades).
 
