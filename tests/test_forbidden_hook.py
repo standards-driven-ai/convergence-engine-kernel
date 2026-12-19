@@ -90,6 +90,48 @@ class TestStaged:
         assert located(check_staged(engine_repository).found) == [(1, True, "notes.md", 1, None)]
 
 
+class TestExistingContentNeverBlocks:
+    """The hooks check what a commit or push adds; text already in the repository never blocks one, wherever it sits."""
+
+    @pytest.fixture
+    def carrying(self, engine: Path) -> Path:
+        """A string committed before it was listed: in a file's lines and in another file's path."""
+        commit_file(engine, "notes.md", f"one\nby {LOCAL_STRING}\nthree\n", "before the list")
+        commit_file(engine, f"{LOCAL_STRING.lower()}.md", "clean\n", "a path carrying it, before the list")
+        return engine
+
+    def test_editing_another_line_of_a_file_holding_a_string_passes(self, carrying: Path) -> None:
+        (carrying / "notes.md").write_text(f"one\nby {LOCAL_STRING}\nthree, edited\n")
+        git(carrying, "add", "notes.md")
+        assert check_staged(carrying).found == ()
+
+    def test_editing_a_file_whose_path_carries_a_string_passes(self, carrying: Path) -> None:
+        (carrying / f"{LOCAL_STRING.lower()}.md").write_text("edited\n")
+        git(carrying, "add", "-A")
+        assert check_staged(carrying).found == ()
+
+    def test_deleting_a_file_whose_path_carries_a_string_passes(self, carrying: Path) -> None:
+        git(carrying, "rm", "-q", f"{LOCAL_STRING.lower()}.md")
+        assert check_staged(carrying).found == ()
+
+    def test_renaming_within_paths_that_already_carry_it_passes(self, carrying: Path) -> None:
+        git(carrying, "mv", f"{LOCAL_STRING.lower()}.md", f"{LOCAL_STRING.lower()}-renamed.md")
+        assert check_staged(carrying).found == ()
+
+    def test_renaming_into_a_path_carrying_a_string_is_refused(self, carrying: Path) -> None:
+        git(carrying, "mv", "notes.md", f"docs-{LOCAL_STRING.lower()}.md")
+        assert located(check_staged(carrying).found) == [(1, True, f"docs-{LOCAL_STRING.lower()}.md", None, None)]
+
+    def test_pushing_an_edit_to_a_file_the_remote_already_holds_with_a_string_passes(self, carrying: Path, tmp_path: Path) -> None:
+        bare = tmp_path / "remote.git"
+        git(tmp_path, "init", "-q", "--bare", str(bare))
+        git(carrying, "remote", "add", "origin", str(bare))
+        git(carrying, "push", "-q", "--no-verify", "origin", "main")
+        pushed = git(carrying, "rev-parse", "HEAD").strip()
+        head = commit_file(carrying, "notes.md", f"one\nby {LOCAL_STRING}\nthree, edited\n", "edits another line")
+        assert check_pushed(carrying, f"refs/heads/main {head} refs/heads/main {pushed}\n").found == ()
+
+
 class TestWorktree:
     def test_a_linked_worktree_reads_the_main_checkouts_list_and_adds_its_own(self, engine: Path, tmp_path: Path) -> None:
         linked = tmp_path / "linked"

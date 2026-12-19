@@ -87,7 +87,9 @@ def check_staged(root: Path) -> ForbiddenStringCheck:
     """The pre-commit hook's check: the staged changes, against the strings HEAD commits plus the working tree's and local ones."""
     head = "HEAD" if object_exists(root, "HEAD^{commit}") else None
     strings = strings_in_force_at(root, head)
-    found = tuple(AddedForbiddenString(match, None) for match in forbidden_string_matches(staged_changes(root), strings))
+    found = tuple(
+        AddedForbiddenString(match, None) for match in forbidden_string_matches(staged_changes(root), strings, only_added_paths=True)
+    )
     return ForbiddenStringCheck(len(strings), found)
 
 
@@ -101,7 +103,7 @@ def check_pushed(root: Path, standard_input: str) -> ForbiddenStringCheck:
     found = tuple(
         AddedForbiddenString(match, commit)
         for commit in commits
-        for match in forbidden_string_matches(commit_changes(root, commit), strings)
+        for match in forbidden_string_matches(commit_changes(root, commit), strings, only_added_paths=True)
     )
     return ForbiddenStringCheck(len(strings), found)
 
