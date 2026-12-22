@@ -25,7 +25,7 @@ How a member is recorded, how a grant gives a member a capability, and how a rec
 1. **A grant gives one member capabilities, listed in full** (`registry:capabilities`, and a standard module's: item 5), in one or more statements. `role_slug` may name the role it was issued from (`registry:roles`), but the statements are the proof, so a later change to a role never changes what a past grant proved. Create one with `task record -- new grant --slug … --title … --member-uuid … (--role … | --capability …)`; its slug starts with the day it starts and never names the member.
 2. **A statement** is `{effect, capabilities, within, conditions}` (`GRANT_STATEMENTS`). `effect` is `allow` or `deny` (`registry:grant-effects`). `within` narrows where it holds; a record is covered only when it matches every key present, and a key left out or empty holds everywhere in the grant's domain:
    - `engine_uuids`: the record is in one of these engines;
-   - `recorded_by_engine_uuids`: the record is a Change recorded by one of these engines (`recorded_by_engine_uuid`), wherever it lives; a person's own Change names none, so no value covers it;
+   - `recorded_by_engine_uuids`: the record is a Change recorded by one of these engines (the `engine_uuid` of its `recorded_by`), wherever it lives; a person's own Change names none, so no value covers it;
    - `package_uuids`: the record's `scope` is one of these packages, so a repository-scoped record is not covered;
    - `scopes`: the record's scope is of one of these kinds (`registry:grant-scopes`), so `[repository]` covers an engine's own records and none of its packages';
    - `concerns`: every concern the record lists is here, and a record that lists none is not covered;

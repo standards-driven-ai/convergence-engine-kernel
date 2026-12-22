@@ -8,7 +8,7 @@ concerns: [change-control]
 covers_records: [{record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
 conforms_to:
   - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification", version: v1+935a29}
 ---
@@ -17,7 +17,7 @@ conforms_to:
 
 ## Change
 
-A grant statement's `within` may name `recorded_by_engine_uuids`, matched against the Change's `recorded_by_engine_uuid`; a mark keeps that engine in `covered_as`, and `["*"]` covers any engine's Change and never a person's own.
+A grant statement's `within` may name `recorded_by_engine_uuids`, matched against the Change's `recorded_by_engine_uuid`; a mark keeps that engine in `covered_as`, and `["*"]` covers any engine's Change and never a person's own. The Change's engine is read from the `engine_uuid` of its `recorded_by` since `change:a-record-names-what-made-it`; the grant key and the mark's `covered_as` key keep their names.
 
 ## Rationale
 
