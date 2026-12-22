@@ -8,7 +8,7 @@ concerns: [efficiency, change-control]
 covers_records: [{record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
 conforms_to:
   - {record_kind: guideline, record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, record_title: "Changes and Commits", section: "Which Change a Commit Belongs To", version: v1+957424}
   - {record_kind: guideline, record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, record_title: "Finding Context", section: "Rules", version: v1+720e4b}
