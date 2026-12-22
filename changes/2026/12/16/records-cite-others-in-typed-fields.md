@@ -18,7 +18,7 @@ conforms_to:
 
 ## Change
 
-`related_records` is removed from every kind and replaced by typed `cites_{kind}` fields, and `related_paths` is removed with it (a file that is not a record is named in prose until `backlog:citing-a-file-that-is-not-a-record`); a new relationship field is named for the one kind it points to (`RELATIONSHIP_FIELD_NAME`); `engine-migrate` moves each record's entries and raises its kind's schema version, and the kernel's own records are migrated, each covered as `migrated`, a new effect the version index ignores.
+`related_records` is removed from every kind and replaced by typed `cites_{kind}` fields, and `related_paths` is removed with it (a file that is not a record is named in prose until `backlog:citing-a-file-that-is-not-a-record`); a new relationship field is named for the one kind it points to (`RELATIONSHIP_FIELD_NAME`); `engine-migrate` moves each record's entries and raises its kind's schema version, and the kernel's own records are migrated, each covered as `migrated`, a new effect the version index ignores. In the same request, `guideline:record-kind-standard` § What Every Kind Meets, 2, names the field types whose values have a fixed form, `path`, `commit`, `sha256`, `fingerprint` and `lint_check`, beside `paths` (`decision:2026-12-22-a-waiver-names-what-it-waives-and-its-hashes-and-paths-are-typed`); one Change alters that guideline in the request, so its text is carried here.
 
 ## Rationale
 
