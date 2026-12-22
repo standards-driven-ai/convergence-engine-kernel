@@ -75,13 +75,17 @@ def check_versions(local: list[RecordSummary], local_uuids: frozenset[str], look
     return findings
 
 
-def has_versions(local: list[RecordSummary]) -> bool:
-    return any(ref.version for summary in local for ref in summary.references)
+def has_versions(local: list[RecordSummary], local_uuids: frozenset[str]) -> bool:
+    """Whether a citation names a version `check_versions` checks here: of a record this repository holds. A version of a
+    record held elsewhere, such as a reviewer's guardrail in the pinned kernel, is checked where it is held."""
+    return any(
+        ref.version and ref.workspace_uuid is None and ref.record_uuid in local_uuids for summary in local for ref in summary.references
+    )
 
 
-def unchecked_findings(local: list[RecordSummary], reason: str) -> list[Finding]:
+def unchecked_findings(local: list[RecordSummary], reason: str, local_uuids: frozenset[str]) -> list[Finding]:
     return [
         Finding("READ_AT_UNCHECKED", summary.path, f"citation versions not checked: {reason}")
         for summary in local
-        if has_versions([summary])
+        if has_versions([summary], local_uuids)
     ]

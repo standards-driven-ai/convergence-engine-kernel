@@ -32,6 +32,7 @@ Which agent harnesses the kernel's features work in. Claude Code and OpenCode ar
 | MCP servers | `supported` [10] | `supported` [11] | `unverified` | `unverified` |
 | Blind readers and fixture reviewers as subagents of the session (`guideline:review-battery` § Session Agents) | `supported` [12] | `supported` [13] | `unverified` | `unverified` |
 | Blind readers headless (`guideline:review-battery` § Session Agents) | `supported` [12] | `partial` [13] | `unverified` | `unverified` |
+| Names the agent and model running a command (§ What Made a Record) | `partial` [20] | `unverified` | `unverified` | `unverified` |
 
 **Supporting every feature:** Claude Code.
 
@@ -57,6 +58,7 @@ Which agent harnesses the kernel's features work in. Claude Code and OpenCode ar
 
 18. An agent's `tools` names whole tools: listing `Bash` gives the whole shell, and a specifier such as `Bash(git push *)` in `disallowedTools` still removes the whole tool (code.claude.com/docs/en/sub-agents § Restrict which tools a subagent can use, read 2026-12-05). The renderer gives `Bash` whole, names the gap in the rendered file's front matter and in `engine-harness install`'s output, and the agent's instructions are the only limit. A `PreToolUse` hook in the agent's own front matter could enforce the list (§ Conditional rules with hooks); the kernel ships none yet.
 19. Each command becomes a `shell` permission rule after a rule denying everything; the last matching rule wins, a pattern ending in ` *` also matches the bare command, and each command of a compound command is matched (OpenCode v2.4.4 docs `permissions.mdx`, read 2026-12-05). Tested against the documented rule shapes, not yet live.
+20. Claude Code gives a hook the model in use, `model`, the subagent's own inside a subagent, and the agent's name, `agent_type`, with `--agent` or inside a subagent; it documents no variable that gives a shell command either (code.claude.com, "Hooks reference" § Common input fields, https://code.claude.com/docs/en/hooks, read 2026-12-22). The kernel ships no hook that sets them (§ What Made a Record).
 
 ## Agent and Skill Definitions
 
@@ -80,6 +82,12 @@ Each source follows `pattern:agent-definition-source`. `engine-review write-revi
 - **Models.** A harness that should run a model under another name, a local model in OpenCode say, maps it in `.engine-harness.yaml`: `models: {opencode: {claude-opus-5-5: ollama/qwen2.5:3b}}`. A model a harness has no name for stops the install with an error; it is never dropped for the harness's default.
 - **Gaps.** A field a harness cannot carry is named in a `# Not carried by …` comment in the rendered file's front matter and in `engine-harness install`'s output (left out under `--quiet`), and listed in the matrix above.
 - **What install owns.** Each rendered file opens with a comment beginning `# Rendered by`; install rewrites only such files (and those `engine-review write-reviewers` once wrote straight into `.claude/`), stops rather than overwrite any other file in the way, and removes a rendered file whose source is gone. The rendered files are git-ignored: each session renders its own.
+
+## What Made a Record
+
+`engine-record new assumption|change|objection|backlog` names what made the record from two variables the harness sets for each command an agent runs: `ENGINE_AGENT_NAME`, the agent's name (its agent definition's slug, empty in a plain main session, which runs under `agent-definition:engine-lead`), and `ENGINE_AGENT_MODEL`, the kernel's ID for its model (`artifact-types/registry.md` § What Made a Record). Neither carries a vendor's name, so any harness may set them. With neither set and no `--member-uuid`, the tool refuses the record; an agent's own arguments never name its agent or model.
+
+- **The gap.** No harness sets them yet. In Claude Code, a hook knows both ([20]), but a hook can put them in a command's environment only by rewriting the command, and Claude Code evaluates permission rules against the rewritten command, while auto mode can deny a changed call that carries no permission decision (code.claude.com, "Hooks reference" § PreToolUse decision control, `updatedInput`, https://code.claude.com/docs/en/hooks, read 2026-12-22). A SessionStart hook may write variables to `CLAUDE_ENV_FILE`, which each later Bash command runs first, but SessionStart knows only the session's model at its start, and the page does not say whether a subagent's commands read that file (same page, § Persist environment variables, read 2026-12-22). Either way would weaken a permission rule or name the wrong agent or model, so the kernel ships neither, and until a harness sets them an agent-made record fails closed unless the person running the session sets both variables.
 
 ## Adding a Harness
 

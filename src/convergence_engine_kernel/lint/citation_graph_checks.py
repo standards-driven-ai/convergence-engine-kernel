@@ -19,6 +19,8 @@ from convergence_engine_kernel.lint.text_checks import CitationIndex
 from convergence_engine_kernel.markdown import numbered_lines_outside_fences
 
 CitedId = tuple[str, str]  # (cited_as, slug)
+# The field of a record whose body is written from the record it names (`engine-review write-reviewers`).
+COPIES_ITS_TEXT_FROM = "applies_guardrail"
 
 # Words that state a relation a typed field can carry: a later record's relation to an earlier one, governance, what a
 # guardrail enforces, and what a consideration builds on.
@@ -71,7 +73,10 @@ def _sentences(line: str) -> list[str]:
 
 
 def check_relations_in_prose(summary: RecordSummary, text: str, index: CitationIndex, context: RelationContext) -> list[Finding]:
-    """Each sentence of a record's body that states a relation to a record no typed field of it names."""
+    """Each sentence of a record's body that states a relation to a record no typed field of it names. A reviewer's
+    agent definition is skipped: its body is its guardrail's text, whose relations the guardrail's own fields carry."""
+    if any(reference.field == COPIES_ITS_TEXT_FROM for reference in summary.references):
+        return []
     typed = {reference.record_uuid for reference in summary.references}
     declared = context.kind_governed_by.get(summary.kind_name, frozenset())
     own = (summary.cited_as, summary.slug)
