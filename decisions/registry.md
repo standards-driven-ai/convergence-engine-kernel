@@ -109,3 +109,5 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing` | A record leaves out fields that hold nothing |
 | `decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once` | The context tool follows files to the Changes that made them, and answers many subjects in one normalized call |
 | `decision:2026-12-22-a-waiver-names-what-it-waives-and-its-hashes-and-paths-are-typed` | A waiver names what it waives by reference or check ID, and its hashes, commits and paths are typed |
+| `decision:2026-12-22-agent-definitions-are-living-records` | Agent definitions are living records, and a reviewer cites its guardrail at a version |
+| `decision:2026-12-22-a-record-names-what-made-it` | A record names what made it: an agent definition at a version and the model, or a member |
