@@ -8,7 +8,7 @@ concerns: [decision-records, change-control]
 covers_records: [{record_uuid: d71a421a-2164-481c-a0cf-3ff965078097, effect: added}, {record_uuid: 1ffb8b3b-ce20-415f-a8eb-3a0b0f2fcab1, effect: altered}, {record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
 conforms_to:
   - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations", version: v1}
 ---
