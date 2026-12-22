@@ -49,7 +49,7 @@ A new harness gets its grades pinned in `model-grades.yaml` when it is added.
 
 ## Availability and Fallback
 
-- **A person lists what their plan or provider lacks** in the git-ignored `.engine-harness.local.yaml`, at the main checkout's root (a worktree's own file adds to it): `unavailable_models: {claude-code: [claude-fable-5-2]}`. Claude Code's settings and model-configuration documentation describes no way to read a plan's models before a request (TODO(verify): the pages searched and the date are not recorded).
+- **A person lists what their plan or provider lacks** in the git-ignored `.engine-harness.local.yaml`, at the main checkout's root (a worktree's own file adds to it): `unavailable_models: {claude-code: [claude-fable-5-2]}`. Claude Code's model-configuration documentation describes no command, setting or environment variable that lists a plan's models before a request: the `/model` picker shows the models an account may select, inside an interactive session only, and `availableModels` and an organization's restrictions narrow that list without exposing it (code.claude.com, "Model configuration" § Restrict model selection and § Checking your current model, https://code.claude.com/docs/en/model-config, read 2026-12-22). A gateway can list its own models, which the picker reads when `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1` (same page, § Add a custom model option).
 - **A grade with nothing available falls to a more capable grade first**: to each grade above it in turn, nearest first, then to each below it. `proficient` without Sonnet runs on `advanced`; `frontier`, with nothing above it, runs on `advanced` without Fable. A group that would rather spend less sets `advanced.grade_fallback_order` in `group-configuration.yaml` to `less-capable-first`, which tries the grades below first, then those above (`registry:configuration-keys` § group-configuration.yaml). When no grade offers a model, install stops and names what to pin.
 - **Every fallback is recorded.** `engine-harness install` names it in its output and in the rendered file's front matter; `engine-harness models` prints each grade's models and any fallback, for the run to record (a procedure records its step `completed-on-fallback-model`). A delegation that fails because a model is missing is a fallback found late: list the model, install again and record the step again.
 
@@ -61,7 +61,7 @@ An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-ag
 - `model`: one model by the kernel's ID;
 - `harness_models`: a harness's own name for the model it runs this agent on there, which wins over the other two in that harness.
 
-`engine-harness install` renders each into every harness's agent file. In Claude Code a subagent runs on a pinned version only through its agent definition (TODO(verify): code.claude.com/docs/en/sub-agents).
+`engine-harness install` renders each into every harness's agent file. In Claude Code a subagent runs on a pinned version through its definition's `model` field, which takes a full model ID such as `claude-opus-5-5`; a model Claude passes when it starts a subagent wins over that field but takes only an alias, which runs whatever version the alias points to, and `CLAUDE_CODE_SUBAGENT_MODEL` sets one model for every subagent whose definition names none (code.claude.com, "Create custom subagents" § Choose a model, https://code.claude.com/docs/en/sub-agents, read 2026-12-22).
 
 ## Guardrail Reviewers
 
