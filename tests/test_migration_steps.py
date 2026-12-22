@@ -4,14 +4,26 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel import identity
 from convergence_engine_kernel.migrations import cli
 from convergence_engine_kernel.migrations.steps import STEPS, MigrationStep, migrated, migrated_paths, pending_steps, reads
 
 FIXTURES = Path(__file__).parent / "fixtures" / "migrations"
 STEP_BY_SLUG = {step.step_slug: step for step in STEPS}
+# The UUID the one minting step writes in its after fixture.
+FIXTURE_MINTED_UUID = "00000000-0000-4000-8000-0000000000ad"
+# A path each step limited to some directories reads.
+PATH_IT_READS = {"agent-definitions-as-records": ".agent-definitions/agents/record.md"}
+
+
+@pytest.fixture(autouse=True)
+def fixed_minting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(identity, "mint_standing_uuid", lambda: FIXTURE_MINTED_UUID)
 
 
 def a_path_it_reads(step: MigrationStep) -> str:
+    if step.step_slug in PATH_IT_READS:
+        return PATH_IT_READS[step.step_slug]
     return step.file_names[0] if step.file_names else f"record{step.file_suffixes[0]}"
 
 
@@ -436,3 +448,25 @@ class TestLeaveOutEmptyFields:
 
     def test_no_record_schema_version_rises(self) -> None:
         assert "record_schema_version: 3" in self.STEP.migrate(fixture(self.STEP.step_slug, "before"))
+
+
+class TestAgentDefinitionsAsRecords:
+    STEP = STEP_BY_SLUG["agent-definitions-as-records"]
+    HAND_WRITTEN = "---\nname: helper\ndescription: Helps.\n---\n\nHelp.\n"
+
+    @pytest.mark.parametrize("path", [".agent-definitions/agents/helper.md", "engines/x/.kernel-agent-definitions/agents/helper.md"])
+    def test_it_reads_definitions_in_either_home(self, path: str) -> None:
+        assert pending_steps(path, self.HAND_WRITTEN) == ["agent-definitions-as-records"]
+
+    @pytest.mark.parametrize("path", [".agent-definitions/skills/helper.md", "agents/helper.md", "docs/agents/helper.md"])
+    def test_a_skill_or_a_file_elsewhere_is_left_alone(self, path: str) -> None:
+        assert migrated(path, self.HAND_WRITTEN) == self.HAND_WRITTEN
+
+    def test_a_reviewer_write_reviewers_wrote_is_left_to_it(self) -> None:
+        generated = "---\nname: guard-x\ndescription: R.\n---\n\n<!-- Written by `engine-review write-reviewers` from guardrail:x -->\n"
+        assert not self.STEP.in_old_shape(generated)
+
+    def test_the_slug_and_title_come_from_the_name_and_the_uuid_is_minted(self) -> None:
+        text = self.STEP.migrate(self.HAND_WRITTEN)
+        assert text.startswith(f'---\nagent_definition_uuid: {FIXTURE_MINTED_UUID}\nagent_definition_slug: helper\ntitle: "Helper"\n')
+        assert "\nname:" not in text and "---\n\n# Helper\n\nHelp.\n" in text

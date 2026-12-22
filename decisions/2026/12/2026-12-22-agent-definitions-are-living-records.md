@@ -1,0 +1,72 @@
+---
+decision_uuid: 96e29958-62cb-4163-8571-bc576c083c5f
+decision_slug: 2026-12-22-agent-definitions-are-living-records
+title: "Agent definitions are living records, and a reviewer cites its guardrail at a version"
+record_schema_version: 2
+scope: repository
+decided_on: 2026-12-22
+concerns: [repository-structure, vocabulary]
+extends:
+  - {record_kind: decision, record_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, record_title: "Agents and skills are defined once and rendered for each harness"}
+---
+
+# Agent definitions are living records, and a reviewer cites its guardrail at a version
+
+## Challenge Statement
+
+An agent's harness-neutral source (`pattern:agent-definition-source`) was a Markdown file with a `name`, outside every record kind. Nothing could cite it: a record made by an agent could name the agent only as text (an Assumption's `assumed_by_agent_name`), with no identity and no version, so a reader could not tell which instructions the agent ran under, or whether they have changed since. A reviewer generated from a guardrail named its guardrail only in a comment, so whether a reviewer file was written from the guardrail as it stands now could be told only by rewriting it and comparing. The main session that leads an engine's work had no definition at all. The rulings for this were given as points in the maintainer's request (AS-2).
+
+## Decision
+
+1. **An agent definition is a record** of the living kind `agent_definition` (`record-kinds.yaml`, cited as `agent-definition`), at `.agent-definitions/agents/{slug}.md` in a repository and `.kernel-agent-definitions/agents/{slug}.md` for the kernel's own. Its header opens with `agent_definition_uuid`, `agent_definition_slug` (which replaces `name`, with the same value: the file's name and the agent's name in every harness) and `title`; its body opens with the title as its H1, then the instructions. It stores no standing: it is not a standard. Its other fields are those it had (`guideline:harness-support` § Agent and Skill Definitions). A skill's source stays outside the record kinds.
+2. **A reviewer cites its guardrail** in `applies_guardrail`, a reference object at the version `engine-versions cite` gives when `engine-review write-reviewers` writes it, `v{n}+{tag}` while an open Change covers the guardrail. A rewrite keeps the reviewer file's UUID; a new file takes a minted one.
+3. **The main session has a definition**, `agent-definition:engine-lead`, shipped with the kernel. It names no model: `guideline:model-pinning` pins the model a subagent runs on, and a main session runs on the model the person chooses.
+4. **Lint reaches the homes under a dot-directory** that a kind declares, without a repository listing them in `governed_dirs`, and reports what `engine-harness install` would refuse in a definition (`AGENT_DEFINITION`).
+5. **A pin move migrates hand-written definitions**: the step `agent-definitions-as-records` turns `name` into the record's identity, minting its UUID and taking its title from the name's words, and leaves each reviewer's file to `engine-review write-reviewers`, which rewrites it in the same pin move (`guideline:shapes-and-migrations` § Migrating).
+
+The rules a session follows are in `guideline:harness-support` § Agent and Skill Definitions and `pattern:agent-definition-source`.
+
+## Rationale
+
+A record kind is how the kernel gives anything an identity, a version and a place lint checks; an agent definition already had a home, a template-like shape and an owner, and lacked only the header. Making it a record lets another record cite the definition an agent ran under at the version it ran under, which is what the record of who made a record needs (`decision:2026-12-22-a-record-names-what-made-it`), and lets a reviewer state which version of its guardrail it was written from, so a stale reviewer is visible from its own header. Keeping `agent_definition_slug` equal to the name the harnesses use keeps every rendered file as it was. Skills are left out because nothing yet needs to cite one.
+
+**When to revisit:** if a skill comes to need citing, or if a harness requires an agent name that cannot be a record slug.
+
+## Options Considered
+
+### Agent definitions as a living record kind (chosen)
+
+The definition gains the record header and a kind; the harness parser reads the header and renders as before.
+
+**Advantages**
+
+- Any record can cite the definition an agent ran under, at a version, through the reference objects every tool already reads.
+- A reviewer's header shows the guardrail version it was written from, so drift is visible without regenerating.
+- Lint checks definitions where they are written, rather than only when `engine-harness install` runs.
+
+**Disadvantages**
+
+- Every hand-written definition in every engine changes shape at its next pin move; the step mints UUIDs, so it is the one migration step that is not a pure function of the text.
+- Prose that names an agent by its slug must now cite it as `agent-definition:{slug}`.
+
+### Keep definitions outside the record kinds and cite them by name
+
+**Advantages**
+
+- No migration and no change to the parser.
+
+**Disadvantages**
+
+- A name carries no version, so a record cannot say which instructions the agent ran under.
+- A reviewer still cannot show which guardrail version it was written from.
+
+## Consequences
+
+- `engine-harness install` reads the record header; the rendered files do not change.
+- `engine-review write-reviewers` reads the version index to write `applies_guardrail`, and its `--check` reports a reviewer file stale once its guardrail's version moves.
+- The kernel's consideration agents and reviewers are records; `agent-definition:engine-lead` is added.
+- `guidelines/consideration.md` and the consideration lead's instructions cite the definitions by kind.
+
+## Authors and Contributors
+
+- **Authors:** `d34b098e-07cd-4331-9010-6bf509f0f0dc`

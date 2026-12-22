@@ -36,9 +36,9 @@ A role names a capability grade (`registry:capability-grades`) or `standard`, ne
 
 | Role | Grade | Agent definition |
 | --- | --- | --- |
-| Lead: researches, frames every experiment, responds, writes the joint report | `frontier` | `consideration-lead` |
-| Critic | `frontier` | `consideration-critic` |
-| Runner | `standard` for the work's discipline | `consideration-runner` |
+| Lead: researches, frames every experiment, responds, writes the joint report | `frontier` | `agent-definition:consideration-lead` |
+| Critic | `frontier` | `agent-definition:consideration-critic` |
+| Runner | `standard` for the work's discipline | `agent-definition:consideration-runner` |
 | Runner on a named grade | `frontier`, `advanced`, `proficient` or `light` | `consideration-runner-{grade}` |
 | Subject: the model an experiment measures | named by the frame | none |
 

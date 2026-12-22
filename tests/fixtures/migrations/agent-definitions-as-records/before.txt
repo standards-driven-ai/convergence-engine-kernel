@@ -1,0 +1,9 @@
+---
+name: schema-checker
+description: "Checks that each changed item schema follows the engine's item-schema pattern."
+model_grade: standard
+tools: [read, grep, shell]
+shell_commands: ["task context -- *"]
+---
+
+Read the review context first, then each changed schema file.

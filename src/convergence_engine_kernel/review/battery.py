@@ -15,7 +15,7 @@ from convergence_engine_kernel.grants.chain import chain_problems, grant_records
 from convergence_engine_kernel.grants.model import mark_from_fields
 from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, read_members_and_grants
 from convergence_engine_kernel.grants.workspaces import records_at
-from convergence_engine_kernel.identity import mint_time_ordered_uuid
+from convergence_engine_kernel.identity import mint_standing_uuid, mint_time_ordered_uuid
 from convergence_engine_kernel.kernel_data import (
     REVIEW_FINDINGS_PATTERN,
     REVIEWER_TEMPLATES,
@@ -75,6 +75,7 @@ from convergence_engine_kernel.review.reviewers import (
     BLIND_READING,
     CHECKLIST,
     PlannedFile,
+    ReviewerIdentities,
     ReviewerTemplates,
     agent_names,
     is_generated,
@@ -92,6 +93,7 @@ from convergence_engine_kernel.statements.gate import (
     members_and_grants_govern_at,
     members_before,
 )
+from convergence_engine_kernel.versions.numbering import FIRST_VERSION, versions_to_cite
 
 
 def _load_yaml(path: Path) -> object:
@@ -346,10 +348,25 @@ def findings_contract() -> str:
     return found
 
 
+def existing_reviewer_uuids(root: Path) -> dict[str, str]:
+    """The UUID each agent definition in the repository holds, by its file's name, which a rewrite keeps."""
+    directory = root / AGENTS_DIRECTORY
+    found = {}
+    for path in sorted(directory.glob("*.md")) if directory.is_dir() else []:
+        uuid = (fields_of(path.read_text(encoding="utf-8")) or {}).get("agent_definition_uuid")
+        if isinstance(uuid, str):
+            found[path.stem] = uuid
+    return found
+
+
+def reviewer_identities(root: Path) -> ReviewerIdentities:
+    return ReviewerIdentities(existing_reviewer_uuids(root), mint_standing_uuid, versions_to_cite(root))
+
+
 def planned_reviewer_files(root: Path) -> list[PlannedFile]:
     config = read_review_config(root)
     selected = selected_guardrails(config, available_guardrails(root, kernel_data_root()))
-    return plan_reviewer_files(selected, config.agent_models, reviewer_templates(), findings_contract())
+    return plan_reviewer_files(selected, config.agent_models, reviewer_templates(), findings_contract(), reviewer_identities(root))
 
 
 def reviewer_files_for_new_engine(config_text: str) -> list[PlannedFile]:
@@ -361,7 +378,8 @@ def reviewer_files_for_new_engine(config_text: str) -> list[PlannedFile]:
     config = config_from_mappings(raw, (), read_vocabulary("battery-modes"))
     kernel_root = kernel_data_root()
     selected = selected_guardrails(config, available_guardrails(kernel_root, kernel_root))
-    return plan_reviewer_files(selected, config.agent_models, reviewer_templates(), findings_contract())
+    identities = ReviewerIdentities({}, mint_standing_uuid, lambda record_uuid: FIRST_VERSION)
+    return plan_reviewer_files(selected, config.agent_models, reviewer_templates(), findings_contract(), identities)
 
 
 def stale_reviewer_files(root: Path, planned: list[PlannedFile]) -> list[Path]:

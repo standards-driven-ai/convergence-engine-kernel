@@ -28,6 +28,7 @@ from convergence_engine_kernel.group_configuration.reading import kernel_options
 from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
+from convergence_engine_kernel.lint.agent_definition_checks import check_agent_definitions
 from convergence_engine_kernel.lint.change_checks import (
     check_change_conformance,
     check_change_coverage,
@@ -299,6 +300,23 @@ def _in_dirs(relative: str, directories: tuple[str, ...]) -> bool:
     return any(relative.startswith(directory.rstrip("/") + "/") for directory in directories)
 
 
+def dot_directory_homes(kinds: RecordKinds) -> tuple[str, ...]:
+    """The fixed directories of every Markdown home under a directory whose name starts with a dot, such as an agent
+    definition's `.agent-definitions/agents/`. A repository's `governed_dirs` never needs to list them: everything else under
+    a dot-directory is skipped as content, so these alone are governed there, wherever a kind declares them."""
+    found = []
+    for kind in kinds.kinds:
+        for home in kind.homes:
+            directory = home.split("{", 1)[0].rpartition("/")[0]  # the fixed folders before any named part
+            if home.endswith(".md") and directory.startswith("."):
+                found.append(directory)
+    return tuple(dict.fromkeys(found))
+
+
+def _governed_dirs(config: LintConfig, kinds: RecordKinds) -> tuple[str, ...]:
+    return (*config.governed_dirs, *dot_directory_homes(kinds))
+
+
 def _check_records(
     files: RepositoryFiles,
     texts: dict[str, str],
@@ -313,7 +331,7 @@ def _check_records(
     governed = sorted(
         path
         for path in files.paths
-        if path.endswith(".md") and _in_dirs(path, config.governed_dirs) and not is_claude_code_file(PurePosixPath(path))
+        if path.endswith(".md") and _in_dirs(path, _governed_dirs(config, kinds)) and not is_claude_code_file(PurePosixPath(path))
     )
     roots = module_roots(files.paths)
     for relative in governed:
@@ -384,7 +402,7 @@ def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: Reco
     for relative in sorted(path for path in files.paths if path.endswith(".md")):
         path = PurePosixPath(relative)
         if (
-            _in_dirs(relative, config.governed_dirs)
+            _in_dirs(relative, _governed_dirs(config, kinds))
             or path.name == "README.md"
             or path.name.endswith(".template.md")
             or is_claude_code_file(path)
@@ -1234,6 +1252,7 @@ def lint_scope(
     )
     findings.extend(check_change_conformance(local, change_text))
     findings.extend(check_change_coverage(local, lambda path: texts[path] if path in texts else files.text(path)))
+    findings.extend(check_agent_definitions(local, change_text))
     findings.extend(_check_run_logs(files, vocabularies))
     findings.extend(_check_procedures(files, modules))
     findings.extend(_check_conflict_markers(files, excluded_subtrees))

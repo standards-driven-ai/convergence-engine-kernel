@@ -1,11 +1,17 @@
 ---
-name: guard-decision-retrospective
+agent_definition_uuid: 547b7564-fa9d-4c48-a27f-8459f8822275
+agent_definition_slug: guard-decision-retrospective
+title: "Reviewer for Decision Retrospective"
+record_schema_version: 1
 description: "Reviewer for guardrail:decision-retrospective (Decision Retrospective). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: 2d4ad43e-ec64-4816-b96d-44740f15c02a, record_title: "Decision Retrospective", version: v1+509997}
 ---
+
+# Reviewer for Decision Retrospective
 
 <!-- Written by `engine-review write-reviewers` from guardrail:decision-retrospective and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

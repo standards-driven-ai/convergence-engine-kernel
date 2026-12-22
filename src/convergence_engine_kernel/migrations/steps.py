@@ -14,8 +14,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from convergence_engine_kernel import identity
 from convergence_engine_kernel.empty_fields import empty_fields, header_without_empty_fields
 from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.front_matter import yaml_quoted
 from convergence_engine_kernel.relationship_fields import english_plural
 from convergence_engine_kernel.tool_commands import runnable
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
@@ -761,6 +763,55 @@ def waivers_name_what_they_waive(guardrails: Mapping[str, str] | None) -> Migrat
     )
 
 
+# A hand-written agent definition becomes an agent definition record (decision:2026-12-22-agent-definitions-are-living-records):
+# its `name` becomes `agent_definition_slug`, beneath a minted `agent_definition_uuid`, and it takes a title from its
+# name's words, stated in the header and as the body's H1, and version 1 of the kind's schema. The one step that is not
+# pure: it mints the UUID, through `identity.mint_standing_uuid` looked up when it runs, which a test replaces. A file
+# `engine-review write-reviewers` wrote is left to that command, which rewrites it in the same pin move (the marker is
+# a frozen copy of `review/reviewers.py`'s).
+_AGENT_DEFINITION_DIRECTORIES = frozenset({".agent-definitions", ".kernel-agent-definitions"})
+_GENERATED_REVIEWER_MARKER = "<!-- Written by `engine-review write-reviewers`"
+_DEFINITION_HEADER = re.compile(r"\A---\n(?P<header>(?:(?!---\n)[^\n]*\n)*?)---\n")
+_DEFINITION_NAME_LINE = re.compile(r"^name:[ \t]*[\"']?(?P<name>[a-z0-9]+(?:-[a-z0-9]+)*)[\"']?[ \t]*\n", re.MULTILINE)
+
+
+def _is_agent_definition_path(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    return len(parts) >= 3 and parts[-2] == "agents" and parts[-3] in _AGENT_DEFINITION_DIRECTORIES
+
+
+def _hand_written_definition_by_name(text: str) -> bool:
+    header = _DEFINITION_HEADER.match(text)
+    return header is not None and _GENERATED_REVIEWER_MARKER not in text and bool(_DEFINITION_NAME_LINE.search(header["header"]))
+
+
+def _definition_as_record(text: str) -> str:
+    header = _DEFINITION_HEADER.match(text)
+    name = _DEFINITION_NAME_LINE.search(header["header"]) if header is not None else None
+    if header is None or name is None:
+        return text
+    title = " ".join(word.capitalize() for word in name["name"].split("-"))
+    identity_lines = (
+        f"agent_definition_uuid: {identity.mint_standing_uuid()}\n"
+        f"agent_definition_slug: {name['name']}\n"
+        f"title: {yaml_quoted(title)}\n"
+        "record_schema_version: 1\n"
+    )
+    rest = _DEFINITION_NAME_LINE.sub("", header["header"], count=1)
+    body = text[header.end() :].lstrip("\n")
+    return f"---\n{identity_lines}{rest}---\n\n# {title}\n\n{body}"
+
+
+AGENT_DEFINITIONS_AS_RECORDS = MigrationStep(
+    step_slug="agent-definitions-as-records",
+    file_names=(),
+    in_old_shape=_hand_written_definition_by_name,
+    migrate=_definition_as_record,
+    file_suffixes=(".md",),
+    applies_to=_is_agent_definition_path,
+)
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -792,6 +843,7 @@ STEPS = (
     LIVING_RECORDS_STORE_NO_DRAFT_STANDING,
     LEAVE_OUT_EMPTY_FIELDS,
     waivers_name_what_they_waive(None),
+    AGENT_DEFINITIONS_AS_RECORDS,
 )
 
 

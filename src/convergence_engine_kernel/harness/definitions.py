@@ -1,8 +1,12 @@
 """Harness-neutral agent and skill definitions: plain data in YAML front matter, instructions in the Markdown body. Pure.
 
-A repository keeps them in `.agent-definitions/agents/{name}.md` and `.agent-definitions/skills/{name}.md`;
+A repository keeps them in `.agent-definitions/agents/{slug}.md` and `.agent-definitions/skills/{name}.md`;
 `engine-harness install` renders each into every harness it installs for (`harness/renderers.py`). The fields, and what
 each harness makes of them, are in `guideline:harness-support` § Agent and Skill Definitions.
+
+An agent definition is a record of the `agent_definition` kind (`record-kinds.yaml`): its header starts with its
+identity, its slug is its file's name and the agent's name, and its body opens with its title as the H1, which the
+instructions follow (decision:2026-12-22-agent-definitions-are-living-records). A skill is not a record.
 """
 
 import re
@@ -13,6 +17,8 @@ from typing import Any
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.harness.installations import HARNESSES
+from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
 
 DEFINITIONS_DIRECTORY = PurePosixPath(".agent-definitions")
 # The kernel's own definitions, shipped to every repository that pins it (the consideration's agents among them).
@@ -24,8 +30,15 @@ READ, GLOB, GREP, SHELL, EDIT, WEB_FETCH, WEB_SEARCH = "read", "glob", "grep", "
 TOOLS = (READ, GLOB, GREP, SHELL, EDIT, WEB_FETCH, WEB_SEARCH)
 # A name both harnesses accept as an ID and as a file or directory name.
 _NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+AGENT_DEFINITION_KIND = "agent_definition"
+UUID_FIELD, SLUG_FIELD, TITLE_FIELD = "agent_definition_uuid", "agent_definition_slug", "title"
+SCHEMA_VERSION_FIELD = "record_schema_version"
+APPLIES_GUARDRAIL_FIELD = "applies_guardrail"
 _AGENT_FIELDS = (
-    "name",
+    UUID_FIELD,
+    SLUG_FIELD,
+    TITLE_FIELD,
+    SCHEMA_VERSION_FIELD,
     "description",
     "model",
     "harness_models",
@@ -34,6 +47,7 @@ _AGENT_FIELDS = (
     "lead_chooses_model",
     "tools",
     "shell_commands",
+    APPLIES_GUARDRAIL_FIELD,
 )
 _SKILL_FIELDS = ("name", "description")
 
@@ -59,7 +73,7 @@ class SkillDefinition:
     instructions: str
 
 
-def _fields(name: str, text: str, allowed: tuple[str, ...], where: str) -> tuple[dict[str, Any], str]:
+def _front_matter_fields(text: str, allowed: tuple[str, ...], where: str) -> tuple[dict[str, Any], str]:
     split = split_front_matter(text)
     if split.front_matter_text is None:
         raise MalformedRecord(f"{where} has no front matter")
@@ -68,14 +82,39 @@ def _fields(name: str, text: str, allowed: tuple[str, ...], where: str) -> tuple
         raise MalformedRecord(f"{where}: {parsed.error}")
     unknown = sorted(set(parsed.fields) - set(allowed))
     if unknown:
-        raise MalformedRecord(f"{where}: unknown field(s) {', '.join(unknown)}; a definition holds {', '.join(allowed)}")
-    if parsed.fields.get("name") != name or not _NAME.match(name):
-        raise MalformedRecord(f"{where}: name is the file's name, lowercase words joined by hyphens")
+        hint = OLDER_SHAPE_HINT if "name" in unknown and allowed is _AGENT_FIELDS else ""
+        raise MalformedRecord(f"{where}: unknown field(s) {', '.join(unknown)}; a definition holds {', '.join(allowed)};{hint}")
     if not isinstance(parsed.fields.get("description"), str) or not parsed.fields["description"].strip():
         raise MalformedRecord(f"{where}: description is a non-empty string")
-    if not split.body.strip():
+    return parsed.fields, split.body
+
+
+def _instructions(body: str, where: str) -> str:
+    if not body.strip():
         raise MalformedRecord(f"{where} has no instructions")
-    return parsed.fields, split.body.strip() + "\n"
+    return body.strip() + "\n"
+
+
+def _record_header(name: str, fields: dict[str, Any], body: str, where: str) -> str:
+    """The instructions after the record's H1, once its identity is checked: UUID, slug (the file's name) and title."""
+    if fields.get(SLUG_FIELD) != name or not _NAME.match(name):
+        raise MalformedRecord(f"{where}: {SLUG_FIELD} is the file's name, lowercase words joined by hyphens")
+    if uuid_version(fields.get(UUID_FIELD)) != 4:
+        raise MalformedRecord(f"{where}: {UUID_FIELD} is a version 4 UUID minted by engine-record")
+    title = fields.get(TITLE_FIELD)
+    if not isinstance(title, str) or not title.strip() or "\n" in title:
+        raise MalformedRecord(f"{where}: {TITLE_FIELD} is one line of text")
+    if SCHEMA_VERSION_FIELD in fields and (
+        not isinstance(fields[SCHEMA_VERSION_FIELD], int) or isinstance(fields[SCHEMA_VERSION_FIELD], bool)
+    ):
+        raise MalformedRecord(f"{where}: {SCHEMA_VERSION_FIELD} is a whole number")
+    applies = fields.get(APPLIES_GUARDRAIL_FIELD)
+    if APPLIES_GUARDRAIL_FIELD in fields and not isinstance(applies, dict):
+        raise MalformedRecord(f"{where}: {APPLIES_GUARDRAIL_FIELD} is a reference object naming a guardrail at a version")
+    lines = body.lstrip("\n").split("\n", 1)
+    if lines[0].rstrip() != f"# {title}":
+        raise MalformedRecord(f"{where}: the body opens with the title as its H1, `# {title}`, then the instructions")
+    return lines[1] if len(lines) > 1 else ""
 
 
 def _strings(value: Any, where: str) -> tuple[str, ...]:
@@ -86,7 +125,8 @@ def _strings(value: Any, where: str) -> tuple[str, ...]:
 
 def parse_agent_definition(name: str, text: str) -> AgentDefinition:
     where = f"{AGENT_DEFINITIONS}/{name}.md"
-    fields, instructions = _fields(name, text, _AGENT_FIELDS, where)
+    fields, body = _front_matter_fields(text, _AGENT_FIELDS, where)
+    instructions = _instructions(_record_header(name, fields, body, where), where)
     model = fields.get("model")
     if model is not None and (not isinstance(model, str) or not model.strip()):
         raise MalformedRecord(f"{where}: model is a model ID")
@@ -129,5 +169,8 @@ def parse_agent_definition(name: str, text: str) -> AgentDefinition:
 
 
 def parse_skill_definition(name: str, text: str) -> SkillDefinition:
-    fields, instructions = _fields(name, text, _SKILL_FIELDS, f"{SKILL_DEFINITIONS}/{name}.md")
-    return SkillDefinition(name, fields["description"], instructions)
+    where = f"{SKILL_DEFINITIONS}/{name}.md"
+    fields, body = _front_matter_fields(text, _SKILL_FIELDS, where)
+    if fields.get("name") != name or not _NAME.match(name):
+        raise MalformedRecord(f"{where}: name is the file's name, lowercase words joined by hyphens")
+    return SkillDefinition(name, fields["description"], _instructions(body, where))

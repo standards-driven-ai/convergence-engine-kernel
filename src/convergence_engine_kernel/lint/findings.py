@@ -108,6 +108,8 @@ CHECK_IDS = (
     "CHANGE_PATHS_MATCH_SQUASH",
     "CHANGE_SQUASH_ALLOWED",
     "CHANGE_REVIEWED",
+    # An agent definition's own fields, as engine-harness install reads them (pattern:agent-definition-source)
+    "AGENT_DEFINITION",
     # Assumptions and waivers (guideline:assumptions-objections-and-waivers)
     "ASSUMPTION_GATE",
     "WAIVER_TARGET",

@@ -24,7 +24,7 @@ from convergence_engine_kernel.review.context import diff_command, review_contex
 from convergence_engine_kernel.review.diff import FileChange, parse_diff
 from convergence_engine_kernel.review.forbidden import forbidden_string_matches
 from convergence_engine_kernel.review.guardrails import Guardrail, available_guardrails, merge_guardrails, parse_guardrail
-from convergence_engine_kernel.review.reviewers import ReviewerTemplates, agent_names, plan_reviewer_files
+from convergence_engine_kernel.review.reviewers import ReviewerIdentities, ReviewerTemplates, agent_names, plan_reviewer_files
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, select_guardrails
 from convergence_engine_kernel.review.surfaces import covered_paths, glob_matches, path_surfaces
 
@@ -50,7 +50,7 @@ def base_config(**overrides: Any) -> dict[str, Any]:
 
 
 def guardrail(slug: str, review_pass: str = "checklist", body: str = "Q?\n\n## Checklist\n\n- c\n\n## Findings\n\nF.") -> Guardrail:
-    return Guardrail(slug, slug.title(), review_pass, body, "kernel")
+    return Guardrail(slug, slug.title(), review_pass, body, "kernel", guardrail_uuid=f"uuid-of-{slug}")
 
 
 def changed(path: str, added: tuple[tuple[int, str], ...] = (), after_text: str | None = None) -> ChangedFile:
@@ -196,7 +196,7 @@ class TestSurfaces:
 class TestGuardrails:
     def test_a_guardrail_record_is_parsed(self) -> None:
         text = "---\nguardrail_uuid: x\nguardrail_slug: g\ntitle: G\nrecord_schema_version: 2\nstanding: active\nreview_pass: checklist\n---\n\n# G\n\nQ?\n"  # noqa: E501
-        assert parse_guardrail("g.md", text, "kernel") == Guardrail("g", "G", "checklist", "Q?", "kernel")
+        assert parse_guardrail("g.md", text, "kernel") == Guardrail("g", "G", "checklist", "Q?", "kernel", guardrail_uuid="x")
 
     def test_a_file_that_is_not_a_guardrail_is_refused(self) -> None:
         with pytest.raises(MalformedRecord, match="not a guardrail record"):
@@ -293,7 +293,17 @@ TEMPLATES = ReviewerTemplates(
     blind_reader="name: $agent_name model: $model slug: $guardrail_slug\n$reader_instructions",
     skill="the skill",
 )
+# A template's identity line alone, to see what each reviewer's record is given.
+IDENTITY_TEMPLATES = ReviewerTemplates(
+    checklist_reviewer="$agent_definition_uuid | $title_yaml | $applies_guardrail",
+    blind_reader="$agent_definition_uuid | $title_yaml | $applies_guardrail",
+    skill="the skill",
+)
+MINTED = "00000000-0000-4000-8000-0000000000c1"
+KEPT = "00000000-0000-4000-8000-0000000000c2"
+IDENTITIES = ReviewerIdentities({}, lambda: MINTED, lambda record_uuid: f"v3 of {record_uuid}")
 MODELS = AgentModels(OPUS, {"guard-explain-back-reader-a": HAIKU, "guard-explain-back-reader-b": SONNET})
+MODELS_NONE = AgentModels(OPUS, {})
 BLIND = guardrail("explain-back", "blind-reading", "Q?\n\n## Checklist\n\n## Findings\n\n## Reader Instructions\n\nExplain the diff.")
 
 
@@ -303,7 +313,7 @@ class TestReviewers:
         assert agent_names(BLIND) == ("guard-explain-back-reader-a", "guard-explain-back-reader-b")
 
     def test_each_guardrail_gets_its_reviewers_and_the_skill_comes_last(self) -> None:
-        planned = plan_reviewer_files([guardrail("privacy"), BLIND], MODELS, TEMPLATES, "## Contract")
+        planned = plan_reviewer_files([guardrail("privacy"), BLIND], MODELS, TEMPLATES, "## Contract", IDENTITIES)
         assert [file.path for file in planned] == [
             ".agent-definitions/agents/guard-explain-back-reader-a.md",
             ".agent-definitions/agents/guard-explain-back-reader-b.md",
@@ -318,24 +328,50 @@ class TestReviewers:
 
     def test_readers_on_one_model_are_refused(self) -> None:
         with pytest.raises(MalformedRecord, match="different model"):
-            plan_reviewer_files([BLIND], AgentModels(OPUS, {}), TEMPLATES, "")
+            plan_reviewer_files([BLIND], AgentModels(OPUS, {}), TEMPLATES, "", IDENTITIES)
 
     def test_a_model_for_an_agent_no_guardrail_has_is_refused(self) -> None:
         with pytest.raises(MalformedRecord, match="guard-explain-back-reader-a"):
-            plan_reviewer_files([guardrail("privacy")], MODELS, TEMPLATES, "")
+            plan_reviewer_files([guardrail("privacy")], MODELS, TEMPLATES, "", IDENTITIES)
 
     def test_a_blind_reading_guardrail_without_reader_instructions_is_refused(self) -> None:
         with pytest.raises(MalformedRecord, match="Reader Instructions"):
-            plan_reviewer_files([guardrail("explain-back", "blind-reading")], MODELS, TEMPLATES, "")
+            plan_reviewer_files([guardrail("explain-back", "blind-reading")], MODELS, TEMPLATES, "", IDENTITIES)
 
     def test_an_unknown_review_pass_is_refused(self) -> None:
         with pytest.raises(MalformedRecord, match="unknown review_pass"):
-            plan_reviewer_files([guardrail("odd", "glance")], AgentModels(OPUS, {}), TEMPLATES, "")
+            plan_reviewer_files([guardrail("odd", "glance")], AgentModels(OPUS, {}), TEMPLATES, "", IDENTITIES)
+
+    def test_a_reviewer_keeps_its_files_uuid_mints_a_new_one_and_cites_its_guardrail_at_the_version_given(self) -> None:
+        identities = ReviewerIdentities({"guard-privacy": KEPT}, lambda: MINTED, lambda record_uuid: f"v3+{record_uuid[-4:]}")
+        planned = plan_reviewer_files([guardrail("privacy"), BLIND], MODELS, IDENTITY_TEMPLATES, "", identities)
+        reader_a, _, privacy, _ = (file.text for file in planned)
+        assert privacy == (
+            f'{KEPT} | "Reviewer for Privacy" | '
+            '{record_kind: guardrail, record_uuid: uuid-of-privacy, record_title: "Privacy", version: v3+vacy}'
+        )
+        assert reader_a.startswith(
+            f'{MINTED} | "Blind Reader A for Explain-Back" | {{record_kind: guardrail, record_uuid: uuid-of-explain-back'
+        )
+
+    def test_the_version_cited_is_the_one_the_versions_module_gives(self) -> None:
+        one = plan_reviewer_files(
+            [guardrail("privacy")], MODELS_NONE, IDENTITY_TEMPLATES, "", ReviewerIdentities({}, lambda: MINTED, lambda _: "v1")
+        )
+        two = plan_reviewer_files(
+            [guardrail("privacy")], MODELS_NONE, IDENTITY_TEMPLATES, "", ReviewerIdentities({}, lambda: MINTED, lambda _: "v2")
+        )
+        assert "version: v1}" in one[0].text and "version: v2}" in two[0].text
+
+    def test_a_guardrail_without_a_uuid_cannot_be_cited_by_its_reviewer(self) -> None:
+        nameless = Guardrail("privacy", "Privacy", "checklist", "Q?", "kernel")
+        with pytest.raises(MalformedRecord, match="no guardrail_uuid"):
+            plan_reviewer_files([nameless], MODELS_NONE, IDENTITY_TEMPLATES, "", IDENTITIES)
 
     def test_a_template_placeholder_without_a_value_is_refused(self) -> None:
         broken = ReviewerTemplates("$missing", "", "")
         with pytest.raises(MalformedRecord, match="placeholder"):
-            plan_reviewer_files([guardrail("privacy")], AgentModels(OPUS, {}), broken, "")
+            plan_reviewer_files([guardrail("privacy")], AgentModels(OPUS, {}), broken, "", IDENTITIES)
 
 
 def git(root: Path, *arguments: str) -> str:

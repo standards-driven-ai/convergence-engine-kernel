@@ -33,7 +33,8 @@ from convergence_engine_kernel.harness.renderers import render_agent, render_age
 from convergence_engine_kernel.procedures.definitions import DONE, SKIPPED, resolve_procedure
 from convergence_engine_kernel.procedures.store import load_procedures
 from convergence_engine_kernel.review.config import AgentModels
-from convergence_engine_kernel.review.reviewers import plan_reviewer_files
+from convergence_engine_kernel.review.reviewers import ReviewerIdentities, plan_reviewer_files
+from tests.agent_definition_texts import as_record
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 GRADES = ("frontier", "advanced", "proficient", "light")
@@ -52,14 +53,15 @@ PINS: GradePins = {
     },
     "software-implementation": {CLAUDE_CODE: {"light": (HAIKU, SONNET)}},
 }
-LEAD = """---
+IDENTITIES = ReviewerIdentities({}, lambda: "00000000-0000-4000-8000-0000000000b1", lambda record_uuid: "v1")
+LEAD = as_record("""---
 name: lead
 description: Leads.
 model_grade: frontier
 ---
 
 Lead.
-"""
+""")
 
 
 def front_matter(text: str) -> dict[str, Any]:
@@ -304,7 +306,9 @@ class TestInstall:
         assert rendered_model(repository, name="consideration-runner-light") == HAIKU
 
     def test_a_repository_definition_replaces_a_kernel_one_of_the_same_name(self, repository: Path, home: Path) -> None:
-        own = LEAD.replace("name: lead", "name: consideration-critic").replace("model_grade: frontier", "model_grade: light")
+        own = LEAD.replace("agent_definition_slug: lead", "agent_definition_slug: consideration-critic").replace(
+            "model_grade: frontier", "model_grade: light"
+        )
         (repository / ".agent-definitions" / "agents" / "consideration-critic.md").write_text(own, encoding="utf-8")
         install(repository, [CLAUDE_CODE])
         assert rendered_model(repository, name="consideration-critic") == HAIKU
@@ -391,7 +395,7 @@ class TestReviewersOnOpenCode:
         from convergence_engine_kernel.review.guardrails import available_guardrails
 
         guardrails = [available_guardrails(KERNEL_ROOT, KERNEL_ROOT)["ratification-backing"]]
-        planned = plan_reviewer_files(guardrails, models, reviewer_templates(), findings_contract())
+        planned = plan_reviewer_files(guardrails, models, reviewer_templates(), findings_contract(), IDENTITIES)
         definition = parse_agent_definition("guard-ratification-backing", planned[0].text)
         assert definition.model == OPUS and dict(definition.harness_models) == {OPENCODE: KIMI}
 
@@ -415,9 +419,9 @@ class TestReviewersOnOpenCode:
         pairing = {"guard-explain-back-reader-a": HAIKU, "guard-explain-back-reader-b": SONNET}
         same = AgentModels(OPUS, pairing, {OPENCODE: KIMI})
         with pytest.raises(MalformedRecord, match=r"different model \(agent_models.by_agent_in_harness.opencode\)"):
-            plan_reviewer_files(guardrails, same, reviewer_templates(), findings_contract())
+            plan_reviewer_files(guardrails, same, reviewer_templates(), findings_contract(), IDENTITIES)
         apart = AgentModels(OPUS, pairing, {OPENCODE: KIMI}, {OPENCODE: {"guard-explain-back-reader-b": GLM}})
-        planned = plan_reviewer_files(guardrails, apart, reviewer_templates(), findings_contract())
+        planned = plan_reviewer_files(guardrails, apart, reviewer_templates(), findings_contract(), IDENTITIES)
         assert {parse_agent_definition(p.path.rsplit("/", 1)[-1][:-3], p.text).harness_models for p in planned[:2]} == {
             ((OPENCODE, KIMI),),
             ((OPENCODE, GLM),),
@@ -430,7 +434,7 @@ class TestReviewersOnOpenCode:
         guardrails = [available_guardrails(KERNEL_ROOT, KERNEL_ROOT)["ratification-backing"]]
         models = AgentModels(OPUS, {}, {}, {OPENCODE: {"guard-nobody": GLM}})
         with pytest.raises(MalformedRecord, match="guard-nobody"):
-            plan_reviewer_files(guardrails, models, reviewer_templates(), findings_contract())
+            plan_reviewer_files(guardrails, models, reviewer_templates(), findings_contract(), IDENTITIES)
 
 
 class TestConsiderationProcedure:

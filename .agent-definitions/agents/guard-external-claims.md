@@ -1,11 +1,17 @@
 ---
-name: guard-external-claims
+agent_definition_uuid: ddf9647e-ee94-41a7-9382-e39005900fdd
+agent_definition_slug: guard-external-claims
+title: "Reviewer for External Claims"
+record_schema_version: 1
 description: "Reviewer for guardrail:external-claims (External Claims). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, record_title: "External Claims", version: v1+509997}
 ---
+
+# Reviewer for External Claims
 
 <!-- Written by `engine-review write-reviewers` from guardrail:external-claims and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

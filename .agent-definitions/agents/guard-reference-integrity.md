@@ -1,11 +1,17 @@
 ---
-name: guard-reference-integrity
+agent_definition_uuid: 6f8c47f4-8b78-4dc5-9e22-91d375f97537
+agent_definition_slug: guard-reference-integrity
+title: "Reviewer for Reference Integrity"
+record_schema_version: 1
 description: "Reviewer for guardrail:reference-integrity (Reference Integrity). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: 8d03d0b5-789f-42bd-a6d8-5703d742cfa5, record_title: "Reference Integrity", version: v1+509997}
 ---
+
+# Reviewer for Reference Integrity
 
 <!-- Written by `engine-review write-reviewers` from guardrail:reference-integrity and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

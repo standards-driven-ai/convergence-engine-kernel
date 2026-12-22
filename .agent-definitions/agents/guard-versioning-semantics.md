@@ -1,11 +1,17 @@
 ---
-name: guard-versioning-semantics
+agent_definition_uuid: 38affd2b-60f4-4944-8424-5c6cb7c085a7
+agent_definition_slug: guard-versioning-semantics
+title: "Reviewer for Versioning Semantics"
+record_schema_version: 1
 description: "Reviewer for guardrail:versioning-semantics (Versioning Semantics). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: 1a3a3b44-4cb0-48b7-ae32-c6d6b33f2600, record_title: "Versioning Semantics", version: v1+509997}
 ---
+
+# Reviewer for Versioning Semantics
 
 <!-- Written by `engine-review write-reviewers` from guardrail:versioning-semantics and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

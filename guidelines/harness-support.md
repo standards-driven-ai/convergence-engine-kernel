@@ -64,10 +64,14 @@ The kernel owns one harness-neutral source for every agent and skill a repositor
 
 Each source follows `pattern:agent-definition-source`. `engine-review write-reviewers` writes the battery's reviewers and skill here; an engine may write its own beside them.
 
+- **An agent's source is a record** of the `agent_definition` kind, living and versioned (`decision:2026-12-22-agent-definitions-are-living-records`): its header opens with `agent_definition_uuid`, `agent_definition_slug` (the file's name, which is the agent's name in every harness) and `title`, and its body opens with the title as its H1, which the rendered file leaves out. A skill's source is not a record.
+- **A reviewer's record names its guardrail** in `applies_guardrail`, at the version `engine-versions cite` gives when it is written (`v{n}`, or `v{n}+{tag}` while an open Change here covers the guardrail). `engine-review write-reviewers` keeps the UUID of a reviewer file it rewrites and mints one for a new file.
+- **The main session has a definition too**: `agent-definition:engine-lead`, shipped in `.kernel-agent-definitions/agents/`, which a record made in a plain main session cites as what made it (`artifact-types/registry.md` § What Made a Record). It names no model: `guideline:model-pinning` § Agent Definitions pins the model a subagent runs on, and a main session runs on the model the person chooses. It is rendered like every definition, and run as the session itself: in Claude Code, `--agent engine-lead` starts a session as that agent (code.claude.com, "Hooks reference" § Common input fields, `agent_type`, https://code.claude.com/docs/en/hooks, read 2026-12-22).
+
 | Field | Claude Code (`.claude/`) | OpenCode (`.opencode/`) |
 | --- | --- | --- |
-| Agent file | `agents/{name}.md` | `agents/{name}.md`, `mode: subagent` |
-| `name`, `description` | `name`, `description` | the path is the ID; `description` |
+| Agent file | `agents/{slug}.md` | `agents/{slug}.md`, `mode: subagent` |
+| `agent_definition_slug`, `description` | `name`, `description` | the path is the ID; `description` |
 | `model` | the ID as it is, or an alias | `anthropic/{ID}` |
 | `tools` | `tools`: Read, Glob, Grep, Bash, Edit and Write, WebFetch, WebSearch | `permissions`: deny everything, then allow `read`, `glob`, `grep`, `shell`, `edit`, `webfetch`, `websearch` |
 | `shell_commands` | not carried [18] | one `shell` rule per command [19] |

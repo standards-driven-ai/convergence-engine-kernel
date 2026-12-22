@@ -1,11 +1,17 @@
 ---
-name: guard-reference-semantics
+agent_definition_uuid: f99232d2-c560-4412-81a8-1928dec1b56b
+agent_definition_slug: guard-reference-semantics
+title: "Reviewer for Reference Semantics"
+record_schema_version: 1
 description: "Reviewer for guardrail:reference-semantics (Reference Semantics). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: bdf356c7-87ce-4866-a136-874bd7d0c22b, record_title: "Reference Semantics", version: v1+509997}
 ---
+
+# Reviewer for Reference Semantics
 
 <!-- Written by `engine-review write-reviewers` from guardrail:reference-semantics and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

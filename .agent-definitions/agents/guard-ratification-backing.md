@@ -1,11 +1,17 @@
 ---
-name: guard-ratification-backing
+agent_definition_uuid: 0eee0a4c-8b95-40a0-b1fc-3a2565d0dc13
+agent_definition_slug: guard-ratification-backing
+title: "Reviewer for Ratification Backing"
+record_schema_version: 1
 description: "Reviewer for guardrail:ratification-backing (Ratification Backing). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: a0692a15-3187-404b-a228-43c17818ad63, record_title: "Ratification Backing", version: v1+509997}
 ---
+
+# Reviewer for Ratification Backing
 
 <!-- Written by `engine-review write-reviewers` from guardrail:ratification-backing and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

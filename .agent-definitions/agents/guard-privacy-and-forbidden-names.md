@@ -1,11 +1,17 @@
 ---
-name: guard-privacy-and-forbidden-names
+agent_definition_uuid: d8cb43b9-6acc-444f-bf1c-e124534f3b89
+agent_definition_slug: guard-privacy-and-forbidden-names
+title: "Reviewer for Privacy and Forbidden Names"
+record_schema_version: 1
 description: "Reviewer for guardrail:privacy-and-forbidden-names (Privacy and Forbidden Names). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: 3fae9897-5ac4-409c-a1c1-710365cf7e24, record_title: "Privacy and Forbidden Names", version: v1+509997}
 ---
+
+# Reviewer for Privacy and Forbidden Names
 
 <!-- Written by `engine-review write-reviewers` from guardrail:privacy-and-forbidden-names and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

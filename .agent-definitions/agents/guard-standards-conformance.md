@@ -1,11 +1,17 @@
 ---
-name: guard-standards-conformance
+agent_definition_uuid: 4009fe65-90e6-459f-8e38-517403563aaf
+agent_definition_slug: guard-standards-conformance
+title: "Reviewer for Standards Conformance"
+record_schema_version: 1
 description: "Reviewer for guardrail:standards-conformance (Standards Conformance). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: c8edda0d-c4a6-4d08-b6ec-b7b86411f25e, record_title: "Standards Conformance", version: v1+509997}
 ---
+
+# Reviewer for Standards Conformance
 
 <!-- Written by `engine-review write-reviewers` from guardrail:standards-conformance and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

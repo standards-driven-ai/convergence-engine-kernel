@@ -1,11 +1,17 @@
 ---
-name: guard-intake-completeness
+agent_definition_uuid: 1dc0951f-b0dd-4d4b-af15-547f5496781a
+agent_definition_slug: guard-intake-completeness
+title: "Reviewer for Intake Completeness"
+record_schema_version: 1
 description: "Reviewer for guardrail:intake-completeness (Intake Completeness). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: ece09fb1-77da-42ed-b88f-c8bf5d7605e3, record_title: "Intake Completeness", version: v1+509997}
 ---
+
+# Reviewer for Intake Completeness
 
 <!-- Written by `engine-review write-reviewers` from guardrail:intake-completeness and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

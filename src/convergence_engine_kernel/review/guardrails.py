@@ -21,6 +21,7 @@ class Guardrail:
     body: str  # everything after the H1: its question, checklist, findings and any further sections
     source: str  # "kernel", "repository", or "module:{module_slug}"
     unsigned_changes_only: bool = False  # gates only unsigned Changes; beside a signed one only during a signing trial, never blocking
+    guardrail_uuid: str | None = None  # what its reviewers' agent definitions cite in applies_guardrail
 
 
 def parse_guardrail(path_label: str, text: str, source: str) -> Guardrail:
@@ -35,6 +36,7 @@ def parse_guardrail(path_label: str, text: str, source: str) -> Guardrail:
         text_after_title(split.body),
         source,
         fields.get("unsigned_changes_only") is True,
+        fields["guardrail_uuid"] if isinstance(fields.get("guardrail_uuid"), str) else None,
     )
 
 

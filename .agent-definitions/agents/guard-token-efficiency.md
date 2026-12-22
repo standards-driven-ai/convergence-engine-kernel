@@ -1,11 +1,17 @@
 ---
-name: guard-token-efficiency
+agent_definition_uuid: 8390e387-6e18-4442-8665-c6957c90fca6
+agent_definition_slug: guard-token-efficiency
+title: "Reviewer for Token Efficiency"
+record_schema_version: 1
 description: "Reviewer for guardrail:token-efficiency (Token Efficiency). Applies its checklist to the change the review context describes."
 model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
+applies_guardrail: {record_kind: guardrail, record_uuid: 308708dc-a816-4efe-95c2-7a16070cb644, record_title: "Token Efficiency", version: v1+509997}
 ---
+
+# Reviewer for Token Efficiency
 
 <!-- Written by `engine-review write-reviewers` from guardrail:token-efficiency and guideline:review-battery in the kernel; change those and rewrite, never edit this file. -->
 

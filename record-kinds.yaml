@@ -307,6 +307,40 @@ kinds:
       - "decision:2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned"
       - "guideline:review-battery"
 
+  # An agent definition: the harness-neutral source of one agent, its header the plain data every harness renders and
+  # its body the agent's instructions (pattern:agent-definition-source). `engine-harness install` reads both homes, the
+  # kernel's shipped definitions in the second; a reviewer's names the guardrail it applies at the version it was
+  # written from (decision:2026-12-22-agent-definitions-are-living-records). Skills are not records.
+  - name: agent_definition
+    cited_as: agent-definition
+    record_schema_version: 1
+    identity_class: standing
+    shape: living
+    storage: markdown
+    repository: engine
+    homes: [".agent-definitions/agents/{slug}.md", ".kernel-agent-definitions/agents/{slug}.md"]
+    slug_form: words
+    template: templates/records/agent-definition.template.md
+    fields:
+      agent_definition_uuid: {type: uuid, required: true}
+      agent_definition_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      description: {type: text, required: true}
+      model: {type: text}
+      model_grade: {type: text}
+      discipline: {type: slug}
+      lead_chooses_model: {type: flag}
+      harness_models: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}
+      tools: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}
+      shell_commands: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}
+      applies_guardrail: {type: reference, reference_kinds: [guardrail]}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-22-agent-definitions-are-living-records"
+      - "pattern:agent-definition-source"
+      - "guideline:harness-support § Agent and Skill Definitions"
+
   - name: guideline
     cited_as: guideline
     record_schema_version: 3

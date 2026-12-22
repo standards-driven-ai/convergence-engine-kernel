@@ -1,10 +1,16 @@
 ---
-name: $agent_name
+agent_definition_uuid: $agent_definition_uuid
+agent_definition_slug: $agent_name
+title: $title_yaml
+record_schema_version: 1
 description: "One of the two blind readers for guardrail:$guardrail_slug. Explains what a diff does, file by file, without any statement of intent. Pass only the diff."
 model: $model
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *"]
+applies_guardrail: $applies_guardrail
 ---
+
+# $title
 
 <!-- Written by `engine-review write-reviewers` from guardrail:$guardrail_slug in the kernel; change it and rewrite, never edit this file. -->
 

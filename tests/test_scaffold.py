@@ -73,6 +73,7 @@ EXPECTED_FILES = sorted(
         "guidelines/registry.md",
         "pyproject.toml",
         "registries/registry.md",
+        "templates/records/agent-definition.template.md",
         "templates/records/assumption.template.md",
         "templates/records/backlog.template.md",
         "templates/records/change.template.md",

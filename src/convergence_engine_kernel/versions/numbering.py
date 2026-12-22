@@ -14,9 +14,9 @@ from pathlib import Path
 from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import split_front_matter
-from convergence_engine_kernel.versions import queries, store
+from convergence_engine_kernel.versions import history, queries, store
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
-from convergence_engine_kernel.versions.index import VersionIndex
+from convergence_engine_kernel.versions.index import VersionIndex, refresh
 from convergence_engine_kernel.versions.version_form import MergedVersion, PendingVersion, change_tag, parsed_version
 
 _RECORD_UUID = re.compile(r"\brecord_uuid:[ \t]*['\"]?(?P<uuid>[0-9a-f-]{36})['\"]?")
@@ -117,6 +117,25 @@ def version_to_cite(index: VersionIndex, record_uuid: str, open_changes: Mapping
     merged = [row.change_uuid for row in store.record_versions(index.conn, record_uuid)]
     others = [*merged, *(change for change, records in open_changes.items() if record_uuid in records)]
     return str(PendingVersion(current, change_tag(covering[0], others)))
+
+
+# A repository whose default branch has no commit yet has no Change that altered any record, so each is at its first version.
+FIRST_VERSION = str(MergedVersion(1))
+
+
+def versions_to_cite(root: Path) -> Callable[[str], str]:
+    """The version to write when citing a record now, as `engine-versions cite` prints it with no `--change`: from the
+    version index of the default branch, with the tag of the one open Change here that covers it. Where the repository's
+    default branch has no commit yet, every record is at its first version; a shallow clone is refused, since it would
+    give a wrong number."""
+    try:
+        index = refresh(root)
+    except history.HistoryUnavailable:
+        if history.is_shallow(root):
+            raise
+        return lambda record_uuid: FIRST_VERSION
+    open_changes = open_change_coverage(root, history.tracked_paths(root, "changes"), index)
+    return lambda record_uuid: version_to_cite(index, record_uuid, open_changes, None)
 
 
 def open_change_coverage(root: Path, paths: Iterable[str], index: VersionIndex) -> dict[str, frozenset[str]]:
