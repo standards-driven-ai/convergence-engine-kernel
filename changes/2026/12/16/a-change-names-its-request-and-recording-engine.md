@@ -9,6 +9,11 @@ covers_records: [{record_uuid: eff52fe4-81ef-4445-b9d5-4fda99dd7fd8, effect: add
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "Change", version: v1+0291ef}
+  - {record_kind: registry, record_uuid: eff52fe4-81ef-4445-b9d5-4fda99dd7fd8, record_title: "Change Origins", version: v1+0291ef}
+  - {record_kind: registry, record_uuid: 19bc8e43-66df-4e1a-b870-5a64572d3074, record_title: "Configuration Keys", version: v1+0291ef}
+  - {record_kind: guideline, record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, record_title: "Changes and Commits", section: "Merge Policy", version: v1+957424}
 ---
 
 # A Change names the records it covers, what asked for it and the engine that recorded it
@@ -20,12 +25,6 @@ The change kind gains `requested_in`, `request_uuid` and `recorded_by_engine_uui
 ## Rationale
 
 The maintainer ruled the new Change fields and that stored paths exist only where squash merging can destroy the commit-to-Change link.
-
-## Governing Standards
-
-- `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it` (unratified, directive).
-- `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on` (unratified, directive): `changed_paths` only where squash is on.
-- `artifact-types/registry.md` § Change, `registry:change-origins`, `registry:configuration-keys`.
 
 ## Consequences
 

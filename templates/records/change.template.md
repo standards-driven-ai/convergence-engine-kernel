@@ -29,11 +29,7 @@ $change_link_lines
 
 ## Rationale
 
-{Why it was made: the request it serves and the reasoning that connects the request to this change.}
-
-## Governing Standards
-
-{Each standard, Decision or ruling that derives the change, by citation, and how it was applied here.}
+{Why it was made: the request it serves and the reasoning that connects the request to this change; and, where it is not obvious, how each standard in `conforms_to` was applied.}
 
 ## Consequences
 

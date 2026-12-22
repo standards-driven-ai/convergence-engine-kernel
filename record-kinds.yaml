@@ -132,7 +132,7 @@ kinds:
       resolves_objections: {type: references, reference_kinds: [objection]}
       conforms_to: {type: references}
     reference_keys: [no_standard_reason]
-    sections: ["Change", "Rationale", "Governing Standards", "Consequences"]
+    sections: ["Change", "Rationale", "Consequences"]
     signed_by: ratify-change
     governed_by:
       - "decision:2026-11-25-record-header-and-identity-fields"
