@@ -201,11 +201,15 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
             section = args.section or (subject.partition(relations.DECLARATION_SECTION_SEPARATOR)[2].strip() or None)
             key = relations.label(document) + (f" § {section}" if section else "")
             applied = session_text(index.root, document.path, projects)
+            # Asked for by name, among others or against a session: its whole text, never an outline.
             text, read_ok = render.render_read(
-                index.root, reader, document, section, WHOLE_FILE_LIMIT, applied, sections_of.get(document.file_id, [])
+                index.root, reader, document, section, sys.maxsize, applied, sections_of.get(document.file_id, [])
             )
             ok = ok and read_ok
-            digest = call_log.text_digest(text)
+            if not read_ok:
+                blocks += [text, ""]
+                continue
+            digest = call_log.text_digest(text.partition("\n")[2])
             if key in delivered:
                 continue
             if known.get(key) == digest:

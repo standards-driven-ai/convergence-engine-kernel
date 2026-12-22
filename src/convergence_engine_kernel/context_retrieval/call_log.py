@@ -27,8 +27,9 @@ class Call:
 
 
 def text_digest(text: str) -> str:
-    """What identifies a delivered text: the item's text changed, the digest changed, and it is delivered again."""
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    """What identifies a delivered text: the item's text changed, the digest changed, and it is delivered again. Trailing
+    blank space is not the text, so the same text read by `read` and by `gather` has one digest."""
+    return hashlib.sha256(text.rstrip().encode("utf-8")).hexdigest()[:16]
 
 
 def append_call(

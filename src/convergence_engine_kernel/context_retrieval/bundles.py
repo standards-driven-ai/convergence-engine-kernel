@@ -74,16 +74,31 @@ def _cell(text: str | None) -> str:
     return (text or "").replace("|", "/").replace("\n", " ")
 
 
-def grouped_edges(edges: list[BundleEdge]) -> list[tuple[list[str], BundleEdge]]:
-    """Edges that differ only in their source, as one row naming every source: what keeps 100 subjects made by one
-    Change to one row."""
-    groups: dict[tuple[str, str, str | None, str | None], list[str]] = {}
+@dataclass(frozen=True)
+class EdgeRow:
+    """Edges shown as one row: every source and every target of edges that share the rest."""
+
+    sources: tuple[str, ...]
+    relationship: str
+    targets: tuple[str, ...]
+    version: str | None
+    note: str | None
+
+
+def grouped_edges(edges: list[BundleEdge]) -> list[EdgeRow]:
+    """Edges that differ only in their source as one row naming every source, then rows that differ only in their target
+    as one row naming every target: what keeps 100 subjects made by one Change, or one Change covering 100 records, to
+    one row each. Every edge is in exactly one row."""
+    by_target: dict[tuple[str, str, str | None, str | None], list[str]] = {}
     for edge in edges:
-        sources = groups.setdefault((edge.relationship, edge.target, edge.version, edge.note), [])
+        sources = by_target.setdefault((edge.relationship, edge.target, edge.version, edge.note), [])
         if edge.source not in sources:
             sources.append(edge.source)
+    rows: dict[tuple[tuple[str, ...], str, str | None, str | None], list[str]] = {}
+    for (relationship, target, version, note), sources in by_target.items():
+        rows.setdefault((tuple(sources), relationship, version, note), []).append(target)
     return [
-        (sources, BundleEdge("", relationship, target, version, note)) for (relationship, target, version, note), sources in groups.items()
+        EdgeRow(sources, relationship, tuple(targets), version, note) for (sources, relationship, version, note), targets in rows.items()
     ]
 
 
@@ -100,24 +115,30 @@ def render_manifest(bundle: Bundle) -> str:
         item.characters or 0 for item in bundle.items.values() if item.included != LISTED and item.key not in bundle.known
     )
     grouped = grouped_edges(bundle.edges)
+    if not text_characters:
+        texts = "The steps list every item; `read <item…>` gives the texts of those you need, in one call."
+    elif bundle.texts:
+        texts = f"Text the steps include: about {tokens(text_characters):,} tokens, below."
+    else:
+        texts = (
+            f"Text the steps include: about {tokens(text_characters):,} tokens, not included: add --text, "
+            "or `read <item…>` for the items you need, in one call."
+        )
     lines = [
         f"# {bundle.heading}",
         *bundle.notes,
         "",
-        f"{len(bundle.subjects)} subject(s), {len(bundle.items)} item(s), {len(bundle.edges)} edge(s) in {len(grouped)} row(s). "
-        f"Text the steps include: about {tokens(text_characters):,} tokens"
-        + ("." if bundle.texts else "; not included: add --text, or `read <item…>` for the items you need, in one call."),
+        f"{len(bundle.subjects)} subject(s), {len(bundle.items)} item(s), {len(bundle.edges)} edge(s) in {len(grouped)} row(s). {texts}",
         "",
         "## Edges",
         "",
         "| From | Relationship | To | Version |",
         "| --- | --- | --- | --- |",
     ]
-    for sources, edge in grouped:
-        relationship = edge.relationship + (f" ({edge.note})" if edge.note else "")
-        lines.append(
-            f"| {_cell(', '.join(f'`{s}`' for s in sources))} | {_cell(relationship)} | `{_cell(edge.target)}` | {_cell(edge.version)} |"
-        )
+    for row in grouped:
+        relationship = row.relationship + (f" ({row.note})" if row.note else "")
+        sources, targets = (", ".join(f"`{_cell(name)}`" for name in names) for names in (row.sources, row.targets))
+        lines.append(f"| {sources} | {_cell(relationship)} | {targets} | {_cell(row.version)} |")
     if not grouped:
         lines.append("| - | none | - | |")
     lines += [
