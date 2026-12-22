@@ -9,6 +9,8 @@ covers_records: [{record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, effect: alt
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: guideline, record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, record_title: "Finding Context", section: "Following a Citation to a Living Record", version: v1+720e4b}
 ---
 
 # The context tool shows what changed in a living record since it was cited
@@ -19,12 +21,7 @@ recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
 
 ## Rationale
 
-The maintainer ruled that the context tool give this view when it follows a relationship to a living record.
-
-## Governing Standards
-
-- `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited` (unratified).
-- `guideline:finding-context` § Following a Citation to a Living Record. The cited version is read by one function, `versions.queries.cited_commit`, because the citation's form awaits a ruling.
+The maintainer ruled that the context tool give this view when it follows a relationship to a living record. The cited version is read by one function, `versions.queries.cited_commit`, because the citation's form was not yet ruled when this was built.
 
 ## Consequences
 
