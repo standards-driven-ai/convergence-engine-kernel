@@ -20,11 +20,11 @@ conforms_to:
 
 ## Change
 
-The change kind gains `requested_in`, `request_uuid` and `recorded_by_engine_uuid`; `covers_records` takes its effects from `registry:change-effects`; `changed_paths` is stored only where squash merging is allowed; `changes_required` and `squash_merge_allowed` join `.engine-lint.yaml`.
+The change kind gains `requested_in`, `request_uuid` and `recorded_by_engine_uuid`; `covers_records` takes its effects from `registry:change-effects`; `changed_paths` is stored only where squash merging is allowed; `changes_required` and `squash_merge_allowed` join `.engine-lint.yaml`. In the same request, `artifact-types/registry.md` § The Record Header names the field types whose values have a fixed form (`path`, `commit`, `sha256`, `fingerprint`, `lint_check`), and its § Assumption, Objection and Waiver states a waiver's typed fields (`decision:2026-12-22-a-waiver-names-what-it-waives-and-its-hashes-and-paths-are-typed`).
 
 ## Rationale
 
-The maintainer ruled the new Change fields and that stored paths exist only where squash merging can destroy the commit-to-Change link.
+The maintainer ruled the new Change fields and that stored paths exist only where squash merging can destroy the commit-to-Change link. The waiver's typed fields were ruled later in the same request; one Change alters this registry in the request, so its text is carried here.
 
 ## Consequences
 
