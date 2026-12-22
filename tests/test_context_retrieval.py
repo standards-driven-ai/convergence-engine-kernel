@@ -347,6 +347,16 @@ def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path)
     conn.close()
 
 
+def test_a_single_path_field_is_read_as_a_link_like_a_paths_field() -> None:
+    reader, conn = reader_for(kernel_data_root())
+    waiver = next(kind for kind in reader.catalog.kinds if kind.name == "waiver")
+    assert "applies_to_path" in waiver.path_fields
+    assert "applies_to_path" in reader.catalog.followable_fields
+    # a hash beside it is a typed value, never a link
+    assert "content_sha256" not in waiver.path_fields
+    conn.close()
+
+
 def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
     reader, conn = reader_for(kernel_data_root())
     assert "governed_by" in reader.catalog.followable_fields

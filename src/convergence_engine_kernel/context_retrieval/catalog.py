@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 LINK_FIELD_TYPES = frozenset({"reference", "references"})
-PATH_FIELD_TYPES = frozenset({"paths"})
+PATH_FIELD_TYPES = frozenset({"path", "paths"})
 SLUG_FIELD_TYPES = frozenset({"slug", "slugs"})
 STANDING_FIELD = "standing"
 STATUS_FIELD_SUFFIX = "_status"
