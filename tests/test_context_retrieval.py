@@ -356,6 +356,7 @@ def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
     assert set(answer.paths) == {
         "decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md",
         "decisions/2026/12/2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited.md",
+        "decisions/2026/12/2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once.md",
     }
     conn.close()
 
