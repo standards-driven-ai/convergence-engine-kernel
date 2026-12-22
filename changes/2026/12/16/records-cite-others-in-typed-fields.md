@@ -10,7 +10,8 @@ requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
 conforms_to:
-  - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations"}
+  - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations", version: v1}
+  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "Decision", version: v1}
 ---
 
 # A record cites another in a field named for its kind, and related_records is migrated away
@@ -21,13 +22,7 @@ conforms_to:
 
 ## Rationale
 
-The maintainer ruled `related_records` and `related_paths` removed everywhere, replaced by typed relationship fields with a naming form, and migrated (`decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind`). Each kind's schema version rises with the move, and the kernel's records are migrated by `engine-migrate`, as `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations` requires of a shape change.
-
-## Governing Standards
-
-- `decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind` (unratified, directive), revising `decision:2026-12-09-each-relationship-is-a-typed-header-field`.
-- `decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`: sealed Decisions are migrated before the first release.
-- `guideline:shapes-and-migrations`: two steps, one for declarations and one for records. `RELATION_IN_PROSE` stays; `RELATION_SECTION` is not restored.
+The maintainer ruled `related_records` and `related_paths` removed everywhere, replaced by typed relationship fields with a naming form, and migrated (`decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind`). Each kind's schema version rises with the move, and the kernel's records are migrated by `engine-migrate`, as `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations` requires of a shape change. The migration is two steps, one for declarations and one for records. Sealed Decisions are migrated too, since foundation work may edit them before the first release. `RELATION_IN_PROSE` stays, and `RELATION_SECTION` is not restored.
 
 ## Consequences
 
