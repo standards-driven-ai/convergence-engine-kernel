@@ -2,12 +2,11 @@
 backlog_item_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0
 backlog_item_slug: source-records
 title: "Source records: a form, a source field, a template per form, and research management"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-04
-discovered_by: "Planning, 2026-12-04"
 trigger: "Urgent: the foundation pull requests merge; build in parallel with the software engines' buildouts, aiming for before launch"
 concerns: [sourcing, privacy]
 cites_backlog_items:
@@ -36,6 +35,8 @@ cites_backlog_items:
 - **Timing:** do not wait until after launch. Push the foundation through to the point the software engines are being built, then build this in parallel, aiming for before launch.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-04.
 
 - **Where it came from.** A joint proposal on classifying sources (researcher and critic, 2026-12-02), which describes private sources and so is never copied into an engine or kernel repository. Its recommendations were agreed on 2026-12-04 with these changes: the `source` field above is added; building before launch replaces the proposal's position that nothing needs building before launch; flat fields rather than a `classifications` map are acceptable; private information stays private. Examples of one-off sources that should have no form were also requested; none is recorded yet.
 - **The privacy rule the proposal set, agreed:** a session may read a source to check or to learn; nothing derived from a source leaves its workspace except through a cleared record or, where the engine defines none, a result ratified by a member who can speak for that workspace; a program's sign-off never counts; whatever a session that read a source hands on is workspace content until then. No model-run guardrail reads a source's content. It is sealed in the kernel with the kind.

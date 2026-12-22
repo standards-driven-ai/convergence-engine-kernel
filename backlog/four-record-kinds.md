@@ -2,12 +2,11 @@
 backlog_item_uuid: a2f3e875-c2d8-406d-93cb-8121208bebe8
 backlog_item_slug: four-record-kinds
 title: "The deferred parts of the Change, Assumption, objection and waiver kinds"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "Planning, 2026-12-08"
 trigger: "Each deferral's own trigger, listed below"
 concerns: [decision-records, change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ The four kinds are built: Change with its sign-off checks, and Assumption, objec
 Each deferral leaves a known gap until its trigger fires; listing them in one place keeps a trigger from passing unnoticed.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-08.
 
 - Ruled: a waiver is its own kind and covers a guardrail's finding as well as a lint finding; `accept-assumption` exists and `waive-check` is active (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`); the checks launch with the deferrals below.
 - The design these build from is `decision:2026-11-26-the-kernel-record-kinds-and-their-fields`, as later rulings on squash, paths files and signatures changed it (see its Consequences).

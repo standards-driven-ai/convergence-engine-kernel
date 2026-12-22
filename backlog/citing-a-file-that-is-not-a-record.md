@@ -2,12 +2,11 @@
 backlog_item_uuid: 2ea074a1-ef47-49e0-942d-975fc14d1f0a
 backlog_item_slug: citing-a-file-that-is-not-a-record
 title: "Citing a file that is not a record"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
-discovered_by: "Removing related_paths from every kind, 2026-12-15"
 trigger: "An engine needs to cite, as an input, a file that is not a record"
 concerns: [vocabulary, decision-records]
 cites_decisions:
@@ -25,6 +24,8 @@ A field in which a record names, as one of its inputs, a file that is not a reco
 A path in prose is invisible to the context tool's `trace` and to lint's check that the path exists, so a moved or deleted file is not caught where a record depends on it. No engine has needed that yet: the paths records held annotated what they concern rather than what they read.
 
 ## Context to Resume
+
+Found during: Removing related_paths from every kind, 2026-12-15.
 
 - `engine-migrate`'s step `records-with-typed-relationships` drops the field; what each record held stays in git's history, and a repository's pin-move pull request shows it in its diff.
 - In the kernel, 21 records held it: six patterns named the code that reads or writes their shape, three backlog items and twelve Decisions named the guidelines, configuration and code they concern.

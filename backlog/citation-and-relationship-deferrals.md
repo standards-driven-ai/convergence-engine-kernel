@@ -2,12 +2,11 @@
 backlog_item_uuid: 6ec580ef-ddfe-4f10-88c3-e94d44153424
 backlog_item_slug: citation-and-relationship-deferrals
 title: "The deferred parts of typed citations and the since-cited view"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
-discovered_by: "Building typed relationship fields and the since-cited view, 2026-12-15"
 trigger: "Each deferral's own trigger, listed below"
 concerns: [vocabulary, change-control]
 cites_decisions:
@@ -26,6 +25,8 @@ Parts of typed citations (`pattern:relationship-field-names`) and of the since-c
 Each leaves a known gap; listing them keeps a trigger from passing unnoticed.
 
 ## Context to Resume
+
+Found during: Building typed relationship fields and the since-cited view, 2026-12-15.
 
 - Typed citations: `decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind`; the view: `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited`.
 
