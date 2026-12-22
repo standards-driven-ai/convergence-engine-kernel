@@ -33,6 +33,7 @@ Every kind of file that holds context for agents is a record kind with a templat
 | `grant` | `grant_uuid` (v4), `grant_slug` | `grant:{slug}` | `grants/{YYYY-MM-DD}-{words}.md`, beside the members | `templates/records/grant.template.md` |
 | `principle` | `principle_uuid` (v4), `principle_slug` | `principle:{slug}` | `principles/{slug}.md`, listed in `principles/registry.md` where one exists | `templates/records/principle.template.md` |
 | `tension` | `tension_uuid` (v4), `tension_slug` | `tension:{slug}` | `tensions/{slug}.md` | `templates/records/tension.template.md` |
+| `agent_definition` | `agent_definition_uuid` (v4), `agent_definition_slug` | `agent-definition:{slug}` | `.agent-definitions/agents/{slug}.md`; the kernel's own, shipped with it, `.kernel-agent-definitions/agents/{slug}.md` | `templates/records/agent-definition.template.md`; a reviewer's is written by `engine-review write-reviewers` |
 | `engine` | `engine_uuid` (v4), `engine_slug`, `engine_name` | `engine:{slug}` | `engine.yaml` at an engine's root | Written by `engine-scaffold` |
 | `workspace` | `workspace_uuid` (v4), `workspace_slug`, `workspace_name` | By its UUID, in a reference object's `workspace_uuid` | `workspace.yaml` at a workspace's root | Written by hand, with a UUID from `engine-record mint-uuid standing` |
 | `run_log` | `run_log_uuid` (v7) | Not cited by name; a reference object names it | `guard-log/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml` | Written by `engine-review new-run-log` |
@@ -80,7 +81,7 @@ One change to one thing, with why it was made and the standards that derive it. 
   - `changed_paths` lists every path its commits change, its own record included, and `branch_commits` those commits as full hashes, **only where squash merging is allowed** (`squash_merge_allowed`); both are forbidden elsewhere, where git gives the paths from the commits that name it (`CHANGE_PATHS_POLICY`; `guideline:changes-and-commits` § Squash Merging). Either way the paths decide what sign-off it needs.
   - `requested_in` names what asked for it: a value of `registry:change-origins`, or a reference object to a record at least as readable as the Change. `request_uuid` carries the steward's request UUID and nothing else, only with `requested_in: member-request` (`CHANGE_REQUEST_LINK`).
   - `conforms_to` lists the standards it applied, each a reference object at its version; a Decision only with `no_standard_reason`, one line saying why no standard will carry its rule (`CHANGE_CONFORMS_TO`; `guideline:changes-and-commits` § What a Change Names). A Decision the Change creates is in `covers_records` as `added`.
-  - `recorded_by_engine_uuid` names the engine that recorded it, left out on a person's own Change; a grant's `within.recorded_by_engine_uuids` matches it (`guideline:members-and-grants`).
+  - `recorded_by` names what made it (§ What Made a Record); its `engine_uuid` names the engine that recorded it, left out on a person's own Change, and a grant's `within.recorded_by_engine_uuids` matches it (`guideline:members-and-grants`).
 - **Commits:** each commit names its one Change in a `Change-UUID` trailer, and the Change is read from its commits (`guideline:changes-and-commits`).
 - **Home:** `changes/{YYYY}/{MM}/{DD}/{slug}.md`, the folders of the UTC day its UUID was minted, so no folder holds more than one day of Changes (`DATED_FOLDER`; why: `decision:2026-11-26-the-kernel-record-kinds-and-their-fields` § Decision, Dated folders). The slug is words alone. Created with `task record -- new change --slug … --title … --concern … [--covers-record UUID=EFFECT] [--requested-in …]`, which mints the UUID, places the file and selects the Change for the worktree's commits.
 - **Sign-off, one of two, never both** (`CHANGE_SIGN_OFF`):
@@ -95,9 +96,19 @@ One change to one thing, with why it was made and the standards that derive it. 
 
 The records of exceptions to settled work, each sealed and signed under its own capability; how to write and use them is `guideline:assumptions-objections-and-waivers`.
 
-- **Assumption** (`accept-assumption`): a gap filled without the person who owns the answer. Exactly one of `assumed_by_agent_name` and `assumed_by_member_uuid` (`FIELDS_ALLOWED`); `gap_kind` from `registry:gap-kinds`; until accepted, `permitted_by` names what lets it stand (`ASSUMPTION_GATE`). Sections: Gap, Assumption, Alternatives, Why Reversible and Contained. Why: `decision:2026-12-08-an-assumption-records-a-gap-filled-without-its-owner`.
-- **Objection** (`raise-objection`): a second look at a Change or a Decision in force (`objects_to`), `urgent` when it is. Open until a later Change or Decision lists it in `resolves_objections`. Sections: Objection, Requested Outcome. Why: `decision:2026-12-08-an-objection-asks-for-a-second-look-and-blocks-nothing-else`.
+- **Assumption** (`accept-assumption`): a gap filled without the person who owns the answer. `assumed_at` is the moment it was assumed, in UTC to the second (`YYYY-MM-DDTHH:MM:SSZ`), whose date names its slug and month folder; `recorded_by` names the agent or member that filled the gap (§ What Made a Record); `gap_kind` from `registry:gap-kinds`; until accepted, `permitted_by` names what lets it stand (`ASSUMPTION_GATE`). Sections: Gap, Assumption, Alternatives, Why Reversible and Contained. Why: `decision:2026-12-08-an-assumption-records-a-gap-filled-without-its-owner`.
+- **Objection** (`raise-objection`): a second look at a Change or a Decision in force (`objects_to`), `urgent` when it is, and `recorded_by` what made it (§ What Made a Record). Open until a later Change or Decision lists it in `resolves_objections`. Sections: Objection, Requested Outcome. Why: `decision:2026-12-08-an-objection-asks-for-a-second-look-and-blocks-nothing-else`.
 - **Waiver** (`waive-check`): lets the findings of one check at one path (`applies_to_path`) pass, or one finding (`finding_fingerprint`), while the file matches `content_sha256`; optional `expires_on`. It names what it waives in exactly one of two fields (`FIELDS_ALLOWED`): `waives_guardrail`, a reference to the guardrail record, covering the findings reported as `guardrail:{slug}`, or `waives_lint_check`, a lint check ID. A signed waiver reports what it covers as `WAIVED` notices; a changed file lapses it (`WAIVER_LAPSED`); its guardrail must be one this repository holds, its check one a waiver may cover, and its file must exist (`WAIVER_TARGET`). Why the fields are typed: `decision:2026-12-22-a-waiver-names-what-it-waives-and-its-hashes-and-paths-are-typed`. Sections: Finding, Reason. Why: `decision:2026-12-08-a-waiver-lets-one-finding-pass`.
+
+## What Made a Record
+
+An Assumption, a Change, an objection and a backlog item name what made them in one field, `recorded_by`, which holds exactly one of two forms (`RECORDED_BY`; why: `decision:2026-12-22-a-record-names-what-made-it`):
+
+- **Made by an agent:** `{engine_uuid, agent_definition, model}`. `agent_definition` is a reference object to the agent definition the agent ran under (§ Agent Definition) at the version citing it gives when the record is made (`guideline:versioning` § Citations); a main session runs under `agent-definition:engine-lead`. `model` is the kernel's ID for the model that ran it, one the model pins in force list (`guideline:model-pinning`).
+- **Made by a member:** `{engine_uuid, member_uuid}`, the member who made it.
+- `engine_uuid`, in either form, is the engine that recorded the record, left out where no engine did.
+- **Written by the tools, never typed:** `engine-record new assumption|change|objection|backlog` reads the agent's name and model from `ENGINE_AGENT_NAME` (empty in a main session) and `ENGINE_AGENT_MODEL`, which the harness sets for each command an agent runs, resolves the definition and cites it; a member gives `--member-uuid`, which is refused while the harness names an agent. With neither, the record is refused (`guideline:harness-support` § What Made a Record). `--engine-uuid` defaults to the repository's own.
+- **Required** on an Assumption and a Change; on an objection and a backlog item written before the field existed it may be missing, and every new one carries it.
 
 ## Principle and Tension
 
@@ -119,7 +130,7 @@ A living standard stores where it stands once in force, and is in force once a D
 
 An idea, improvement, gap or debt, kept so it can be resumed without re-deriving its context.
 
-- **Fields:** `record-kinds.yaml`, kind `backlog_item`. `trigger` says what makes it worth doing, or `on-request`. It cites at least one record, in the `cites_` field of the record's kind (`cites_decisions`, `cites_backlog_items`, `cites_guidelines`, `cites_patterns`, `cites_guardrails`, `cites_registries`; `required_any_of`, `FIELDS_ALLOWED`); `engine-record new backlog --cites <UUID>` writes each in its field, its kind and title copied.
+- **Fields:** `record-kinds.yaml`, kind `backlog_item`. `trigger` says what makes it worth doing, or `on-request`. It cites at least one record, in the `cites_` field of the record's kind (`cites_decisions`, `cites_backlog_items`, `cites_guidelines`, `cites_patterns`, `cites_guardrails`, `cites_registries`; `required_any_of`, `FIELDS_ALLOWED`); `engine-record new backlog --cites <UUID>` writes each in its field, its kind and title copied. `recorded_by` names what made it (§ What Made a Record), and `discovered_by_record` may name the record whose work found it; where it came from in words goes in § Context to Resume.
 - **Slug:** words only, with no scope or category, unique in the repository.
 - **Sections:** as declared; Intended Shape when known.
 - **Retired** by deleting the file in the change that resolves it; the pull request names what resolved it. Citations and reference objects written before still resolve, against the item as last committed (`REF_RESOLVES`, `REFERENCE_RESOLVES`).
@@ -139,6 +150,14 @@ One narrow question the review battery answers about a change, with the checklis
 - **Fields:** `record-kinds.yaml`, kind `guardrail`. `governed_by` names what governs this guardrail alone; `enforces` the standards (guidelines, registries, Decisions) whose rules its checklist checks; `mechanism` the repository paths that carry it out beyond the checklist (a hybrid guardrail's code, a blind reader's template), each checked to exist (`REF_RESOLVES`). `unsigned_changes_only` makes it gate only Changes nobody signs, and run beside signed ones only during a signing trial, never blocking (`decision:2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned`).
 - **Sections:** the question, as the first paragraph; then the declared sections, in order. A `blind-reading` guardrail adds Reader Instructions, which its readers receive.
 - Which repository runs a guardrail, and on which of its paths, is that repository's `.engine-review.yaml`, never the record (`guideline:review-battery` § Selecting Guardrails).
+
+## Agent Definition
+
+The harness-neutral source of one agent, which `engine-harness install` renders into each harness (`decision:2026-12-22-agent-definitions-are-living-records`). Living and versioned, and not a standard, so it stores no standing.
+
+- **Fields:** `record-kinds.yaml`, kind `agent_definition`: `description`, and the optional fields `pattern:agent-definition-source` lists; a reviewer's `applies_guardrail` names its guardrail at the version it was written from. Lint checks the fields as the harness parser reads them (`AGENT_DEFINITION`).
+- **Body:** the title as the H1, then the agent's instructions, which every rendered file carries without the H1.
+- `agent-definition:engine-lead`, shipped with the kernel, is the main session that leads an engine's work.
 
 ## Guideline
 
