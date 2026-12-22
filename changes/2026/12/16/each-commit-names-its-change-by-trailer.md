@@ -9,6 +9,8 @@ covers_records: [{record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, effect: add
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: guideline, record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, record_title: "Changes and Commits", version: v1+957424}
 ---
 
 # Each commit names its one Change by trailer: the hook, the repair and the range checks
@@ -20,13 +22,6 @@ Every commit names its one Change in a `Change-UUID` trailer, added by the `comm
 ## Rationale
 
 The maintainer asked for full support for Change records and commit trailers, tested enough to switch on in every repository.
-
-## Governing Standards
-
-- `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers` (unratified, directive).
-- `decision:2026-12-15-each-commit-names-its-one-change-by-trailer` (unratified): the assignment rule.
-- `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on` (unratified, directive).
-- `guideline:changes-and-commits` states all of it.
 
 ## Consequences
 

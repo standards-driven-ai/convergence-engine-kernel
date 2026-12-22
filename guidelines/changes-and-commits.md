@@ -22,6 +22,8 @@ A Change names two different things in two fields, never one for both:
 - **The standards it applied**, in `conforms_to`, each a reference object at the version it was read (`guideline:versioning` § Citations; the version is read by `versions.queries.cited_commit` alone, while its form is settled). A standard comes between a Decision and a Change: a Decision is listed there only where no standard will carry its rule, such as a Change that creates standards or kernel work no standard covers, and then with `no_standard_reason`, one line saying why (`CHANGE_CONFORMS_TO`).
 - **The records it creates or changes**, in `covers_records`, each with its effect. A Decision made within the Change is listed there as `added`, which is how a Change cites the Decisions created in it.
 
+Its text never lists those standards again: where how a standard was applied is not obvious from the change itself, the Rationale says so.
+
 ## Merge Policy
 
 - **Every repository requires Changes**, workspaces included: `changes_required` is on unless a repository's `.engine-lint.yaml` turns it off. A repository meets the requirement when it moves its kernel pin to one with this support, so the pull request that moves the pin installs the hooks (`task install`) and records its first Change, which that pull request's commits name (`backlog:changes-required-in-every-repository`).
