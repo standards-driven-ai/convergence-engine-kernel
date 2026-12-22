@@ -2,12 +2,11 @@
 backlog_item_uuid: b0a2d6a9-f94d-46ee-8d01-fe99d36b94ab
 backlog_item_slug: blind-readers-on-other-harnesses
 title: "Run the blind readers headless on their pinned OpenCode models, and on harnesses added later"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "Planning, 2026-12-08"
 trigger: "A provider for the readers' pinned OpenCode models is configured, or another harness is added"
 concerns: [guardrails]
 cites_decisions:
@@ -29,6 +28,8 @@ The OpenCode command is settled and verified live on stand-in models (`guideline
 A reader is blind only if nothing but its task reaches it; a member's global instructions would break that, and the stand-in models say nothing about how the pinned ones read a diff.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-08.
 
 - `guideline:review-battery` § Session Agents; `guideline:harness-support` notes 12 and 13.
 - The test that showed what reaches a reader: a canary instruction ("begin every answer with the word …") in each instruction file, and a synthetic diff in `.claude/guard-reports/`, so nothing of the repository goes to a model.

@@ -52,6 +52,7 @@ from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_grant, create_member, grant_capabilities
 from convergence_engine_kernel.records.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
 from tests.conftest import fixed_uuid
+from tests.recorded_by_values import MADE_BY_MEMBER, MEMBER
 
 DAY = datetime.date(2026, 12, 7)
 ROOT_HOLDER, DELEGATE, OUTSIDER = fixed_uuid(501, 4), fixed_uuid(502, 4), fixed_uuid(503, 4)
@@ -530,12 +531,17 @@ class TestCoverage:
         assert isinstance(coverage, Coverage) and coverage.as_mapping() == {"concerns": [], "module_slug": "use-case"}
 
     def test_a_change_is_covered_as_recorded_by_its_engine(self) -> None:
-        fields = {"concerns": ["vocabulary"], "recorded_by_engine_uuid": ENGINE_B}
+        fields = {"concerns": ["vocabulary"], "recorded_by": {"engine_uuid": ENGINE_B, "member_uuid": MEMBER}}
         coverage = record_coverage("change", fields, ENGINE_A, "ratify-change", None)
         assert coverage == Coverage(ENGINE_A, None, ("vocabulary",), recorded_by_engine_uuid=ENGINE_B)
         assert isinstance(coverage, Coverage) and coverage.as_mapping()["recorded_by_engine_uuid"] == ENGINE_B
         assert covered_as_problems(coverage.as_mapping()) == []
         assert covered_as_problems({"concerns": [], "recorded_by_engine_uuid": "not-a-uuid"}) != []
+
+    @pytest.mark.parametrize("recorded_by", [{"member_uuid": MEMBER}, "an engine", None])
+    def test_a_change_no_engine_recorded_is_covered_as_recorded_by_none(self, recorded_by: object) -> None:
+        coverage = record_coverage("change", {"concerns": [], "recorded_by": recorded_by}, ENGINE_A, "ratify-change", None)
+        assert isinstance(coverage, Coverage) and coverage.recorded_by_engine_uuid is None
 
     @pytest.mark.parametrize("fields", [{"scope": "writing"}, {"concerns": "vocabulary"}])
     def test_what_cannot_be_covered_is_named(self, fields: dict[str, object]) -> None:
@@ -1110,10 +1116,10 @@ class TestRetiredReferences:
 
         registry_uuid = (engine_repository / "decisions" / "registry.md").read_text().splitlines()[1].split(": ")[1]
         first = create_backlog_item(
-            engine_repository, "first", "First", "on-request", ["gap"], ["guardrails"], "a test", [registry_uuid], DAY
+            engine_repository, "first", "First", "on-request", ["gap"], ["guardrails"], MADE_BY_MEMBER, [registry_uuid], DAY
         )
         first_uuid = first.read_text().splitlines()[1].split(": ")[1]
-        create_backlog_item(engine_repository, "second", "Second", "on-request", ["gap"], ["guardrails"], "a test", [first_uuid], DAY)
+        create_backlog_item(engine_repository, "second", "Second", "on-request", ["gap"], ["guardrails"], MADE_BY_MEMBER, [first_uuid], DAY)
         committed(engine_repository)
         first.unlink()
         assert lint(engine_repository) == []

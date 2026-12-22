@@ -2,17 +2,17 @@
 backlog_item_uuid: $backlog_item_uuid
 backlog_item_slug: $backlog_item_slug
 title: $title_yaml
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: $categories_yaml
 discovered_on: $discovered_on
-discovered_by: $discovered_by_yaml
+recorded_by: $recorded_by
 trigger: $trigger_yaml
 concerns: $concerns_yaml
 $cites_lines
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
-# discovered_by_record: {record_kind: <kind>, record_uuid: <…>, record_title: "<…>"}   the record whose work found it, in place of discovered_by
+# discovered_by_record: {record_kind: <kind>, record_uuid: <…>, record_title: "<…>"}   the record whose work found it
 # Each record it cites, at least one, in the field named for the cited kind; `engine-record new backlog --cites <UUID>` writes them:
 # cites_decisions: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   Decisions it rests on or would change
 # cites_backlog_items: [{record_kind: backlog_item, record_uuid: <…>, record_title: "<…>"}]   other backlog items it depends on or follows

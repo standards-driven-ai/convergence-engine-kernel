@@ -24,9 +24,9 @@ from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_assumption, create_objection, create_waiver
 from convergence_engine_kernel.records.held_guardrails import held_guardrails
 from tests.conftest import check_ids, fixed_uuid
+from tests.recorded_by_values import ENGINE_LEAD_UUID, MADE_BY_ENGINE_LEAD, MADE_BY_MEMBER, MEMBER
 
 DAY = datetime.date(2026, 12, 8)
-MEMBER = "d34b098e-07cd-4331-9010-6bf509f0f0dc"
 KERNEL_DECISION = "b499ba2b-011d-4832-8c2a-deb83085e136"  # a Decision the pinned kernel holds
 KERNEL_BACKLOG_ITEM = "a2f3e875-c2d8-406d-93cb-8121208bebe8"
 KERNEL_GUIDELINE = "1eb4b3e0-d182-4daf-90a5-63a09e7d92de"  # guideline:finding-context
@@ -51,44 +51,52 @@ def fields(path: Path) -> dict[str, object]:
 
 
 class TestCreateAssumption:
-    def test_an_agents_assumption_is_written_in_its_month_folder(self, tmp_path: Path) -> None:
-        path = create_assumption(tmp_path, DAY, "pick-a-limit", "A limit of ten", "missing-requirement", "implementer", None)
+    AT = datetime.datetime(2026, 12, 8, 23, 59, 30, 123456, tzinfo=datetime.UTC)
+
+    def test_an_agents_assumption_is_stamped_to_the_second_and_names_its_definition_and_model(self, tmp_path: Path) -> None:
+        path = create_assumption(tmp_path, self.AT, "pick-a-limit", "A limit of ten", "missing-requirement", MADE_BY_ENGINE_LEAD)
         assert path == tmp_path / "assumptions/2026/12/2026-12-08-pick-a-limit.md"
+        assert "assumed_at: 2026-12-08T23:59:30Z\n" in path.read_text()
         written = fields(path)
-        assert written["assumed_by_agent_name"] == "implementer" and "assumed_by_member_uuid" not in written
-        assert written["gap_kind"] == "missing-requirement" and written["assumed_on"] == DAY
+        assert written["gap_kind"] == "missing-requirement" and "assumed_on" not in written
+        made_by = written["recorded_by"]
+        assert isinstance(made_by, dict) and made_by["model"] == "claude-opus-5-5"
+        assert made_by["agent_definition"]["record_uuid"] == ENGINE_LEAD_UUID and made_by["agent_definition"]["version"] == "v1"
+
+    def test_the_slug_and_folder_take_the_utc_date_of_a_moment_given_in_another_zone(self, tmp_path: Path) -> None:
+        evening_in_new_york = datetime.datetime(2026, 12, 31, 20, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=-5)))
+        path = create_assumption(tmp_path, evening_in_new_york, "pick-a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER)
+        assert path == tmp_path / "assumptions/2027/01/2027-01-01-pick-a-limit.md"
+        assert "assumed_at: 2027-01-01T01:00:00Z\n" in path.read_text()
 
     def test_a_members_assumption_names_the_member(self, tmp_path: Path) -> None:
-        path = create_assumption(tmp_path, DAY, "pick-a-limit", "A limit of ten", "unclear-standard", None, MEMBER)
-        assert fields(path)["assumed_by_member_uuid"] == MEMBER
+        path = create_assumption(tmp_path, self.AT, "pick-a-limit", "A limit of ten", "unclear-standard", MADE_BY_MEMBER)
+        assert fields(path)["recorded_by"] == {"member_uuid": MEMBER}
 
-    @pytest.mark.parametrize(
-        "gap_kind, agent, member, expected",
-        [
-            ("missing-requirement", None, None, "exactly one"),
-            ("missing-requirement", "implementer", MEMBER, "exactly one"),
-            ("a-guess", "implementer", None, "gap-kinds"),
-            ("missing-requirement", None, "not-a-uuid", "not a UUID"),
-        ],
-    )
-    def test_what_is_refused(self, tmp_path: Path, gap_kind: str, agent: str | None, member: str | None, expected: str) -> None:
-        with pytest.raises(InvalidArgument, match=expected):
-            create_assumption(tmp_path, DAY, "pick-a-limit", "A limit of ten", gap_kind, agent, member)
+    def test_a_moment_without_an_offset_is_refused(self, tmp_path: Path) -> None:
+        with pytest.raises(InvalidArgument, match="offset"):
+            create_assumption(tmp_path, datetime.datetime(2026, 12, 8, 12), "a", "A", "missing-requirement", MADE_BY_MEMBER)
+
+    def test_a_gap_kind_not_registered_is_refused(self, tmp_path: Path) -> None:
+        with pytest.raises(InvalidArgument, match="gap-kinds"):
+            create_assumption(tmp_path, self.AT, "pick-a-limit", "A limit of ten", "a-guess", MADE_BY_MEMBER)
 
 
 class TestCreateObjection:
     def test_an_objection_names_the_decision_with_its_kind_and_title(self, tmp_path: Path) -> None:
-        path = create_objection(tmp_path, DAY, "look-again", "Look again", KERNEL_DECISION)
+        path = create_objection(tmp_path, DAY, "look-again", "Look again", KERNEL_DECISION, MADE_BY_MEMBER)
         assert path == tmp_path / "objections/2026/12/2026-12-08-look-again.md"
-        objects_to = fields(path)["objects_to"]
+        written = fields(path)
+        objects_to = written["objects_to"]
         assert isinstance(objects_to, dict)
         assert objects_to["record_kind"] == "decision" and objects_to["record_uuid"] == KERNEL_DECISION
         assert str(objects_to["record_title"]).startswith("The two blind readers")
+        assert written["recorded_by"] == {"member_uuid": MEMBER} and written["record_schema_version"] == 3
 
     @pytest.mark.parametrize("target", [KERNEL_BACKLOG_ITEM, "not-a-uuid", "00000000-0000-4000-8000-000000000000"])
     def test_only_a_change_or_a_decision_may_be_objected_to(self, tmp_path: Path, target: str) -> None:
         with pytest.raises(InvalidArgument, match="no Change or Decision"):
-            create_objection(tmp_path, DAY, "look-again", "Look again", target)
+            create_objection(tmp_path, DAY, "look-again", "Look again", target, MADE_BY_MEMBER)
 
 
 class TestCreateWaiver:
@@ -425,7 +433,7 @@ class TestCitesWhenCreated:
         change_uuid = fields(tmp_path / capsys.readouterr().out.strip())["change_uuid"]
         (tmp_path / "notes.md").write_text("text\n", encoding="utf-8")
         for arguments in (
-            ["assumption", "--slug", "a", "--title", "A", "--gap-kind", "missing-requirement", "--assumed-by-agent-name", "implementer"],
+            ["assumption", "--slug", "a", "--title", "A", "--gap-kind", "missing-requirement"],
             ["waiver", "--slug", "w", "--title", "W", "--check", "SECRET_SHAPE", "--path", "notes.md"],
         ):
             assert record_main(["new", "--root", str(tmp_path), *arguments, "--cites", str(change_uuid)]) == 0

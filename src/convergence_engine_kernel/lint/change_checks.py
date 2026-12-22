@@ -26,7 +26,7 @@ from convergence_engine_kernel.versions.citations import is_full_commit
 CHANGE_KIND = "change"
 REVIEW_CONFIG_FILE = ".engine-review.yaml"
 GUARDRAIL_PASSED_FIELDS = ("guardrails", "passed_at", "source")
-REQUEST_UUID_VERSION, ENGINE_UUID_VERSION = 7, 4
+REQUEST_UUID_VERSION = 7
 
 ReadConfiguration = Callable[[str], Mapping[str, Any] | None]
 
@@ -168,7 +168,8 @@ def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callabl
 
 
 def request_link_problems(fields: Mapping[str, Any], origins: frozenset[str], reference_problem: Callable[[Any], str | None]) -> list[str]:
-    """What is wrong with a Change's `requested_in`, `request_uuid` and `recorded_by_engine_uuid`, each as a phrase."""
+    """What is wrong with a Change's `requested_in` and `request_uuid`, each as a phrase; what recorded it is checked as
+    RECORDED_BY, with the other kinds that name what made them."""
     problems = []
     requested_in = fields.get("requested_in")
     if "requested_in" in fields and not (isinstance(requested_in, str) and requested_in in origins):
@@ -183,8 +184,6 @@ def request_link_problems(fields: Mapping[str, Any], origins: frozenset[str], re
             problems.append("request_uuid is the steward's request UUID (version 7), and nothing else")
         if requested_in != MEMBER_REQUEST:
             problems.append(f"request_uuid is given only with requested_in: {MEMBER_REQUEST}")
-    if "recorded_by_engine_uuid" in fields and uuid_version(fields["recorded_by_engine_uuid"]) != ENGINE_UUID_VERSION:
-        problems.append("recorded_by_engine_uuid is the recording engine's version 4 UUID")
     return problems
 
 

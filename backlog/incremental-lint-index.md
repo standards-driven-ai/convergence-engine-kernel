@@ -2,12 +2,11 @@
 backlog_item_uuid: 84d7052e-f0a4-4be9-bbf5-ac648be46c56
 backlog_item_slug: incremental-lint-index
 title: "An incremental lint index keyed on git blob IDs"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-11-27
-discovered_by: "The measurement of lint at 10,000 and 100,000 records (benchmarks/lint_at_scale.py)"
 trigger: "Lint of one repository takes more than 10 seconds in the pre-commit hook, or a repository holds more than 10,000 Assumptions"
 concerns: [efficiency, guardrails]
 cites_decisions:
@@ -32,6 +31,8 @@ A repository may hold 10,000 to 100,000 Assumptions. Measured on 2026-11-27 with
 The C loader, single read of each file and linear index check bring lint to roughly linear time, about a third of a millisecond per record. At 100,000 records that is still too slow for a pre-commit hook that runs on every commit, and almost all of it is spent re-reading records that did not change.
 
 ## Context to Resume
+
+Found during: The measurement of lint at 10,000 and 100,000 records (benchmarks/lint_at_scale.py).
 
 - Where the time goes at 10,000 records with the C loader (cProfile): about a quarter in YAML, mostly PyYAML's Python-side constructor; the rest in the per-record checks and the per-file text checks (citations, links, secrets). The checks across records (UUIDs, slugs, references, relationships, `compute_standings`) are a small share.
 - A faster parser alone does not change the shape: `yaml-rs` 0.1.6 (PyPI, released 2026-07-07, read 2026-11-27) parsed 10,000 front-matter blocks in 0.14 s against the C loader's 0.94 s, which would save under a quarter of a lint run. It is pre-1.0 and about a year old, so it was not adopted.

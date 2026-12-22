@@ -2,12 +2,11 @@
 backlog_item_uuid: e0152177-044e-41b9-9fa7-74b87a7187c6
 backlog_item_slug: registry-conflicts-merge-locally
 title: "Registry tables that merge by union must be merged locally, since GitHub's merge ignores the union driver"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "A test of a pull request merge on GitHub, 2026-12-08"
 trigger: "The next pull request that conflicts only in a union-merged table, or before a second member opens pull requests in parallel"
 concerns: [change-control, repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ Tables that only gain rows (today `decisions/registry.md`, in the kernel and eve
 The Decision's promise holds only for local merges. On GitHub, the second of two pull requests that each add a registry row shows a conflict and cannot be merged from the pull request page, which stalls parallel work at the planned rate of many merged requests a day.
 
 ## Context to Resume
+
+Found during: A test of a pull request merge on GitHub, 2026-12-08.
 
 - Workaround today: merge the base branch into the pull request's branch locally (the union driver resolves the table), run `engine-lint` (`TABLE_ORDER`) and `engine-record sort-tables` if needed, then push, so GitHub sees no conflict.
 - `artifact-types/registry.md` and the Decision both state that union merging prevents the conflict, without saying it applies only to local merges; whichever fix is chosen, both should say where the driver runs.

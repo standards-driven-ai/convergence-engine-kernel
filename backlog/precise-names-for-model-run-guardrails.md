@@ -2,12 +2,11 @@
 backlog_item_uuid: 42b21178-0908-4ece-87ff-d26906f32f9a
 backlog_item_slug: precise-names-for-model-run-guardrails
 title: "More precise names for the kinds of model-run guardrails"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-02
-discovered_by: "Planning, 2026-12-02"
 trigger: "Two or more kinds of model-run guardrail need telling apart in a standard or a tool"
 concerns: [vocabulary, guardrails]
 cites_decisions:
@@ -25,6 +24,8 @@ Name the kinds of model-run guardrails more precisely than the umbrella term.
 Different kinds of model-run guardrail cost and assure different things; one name hides that.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-02.
 
 - Model-run guardrails is an acceptable name for checks that are not closed questions and for the wider framing, though more precise names for the kinds of checks would be good eventually.
 - The names in force: `decision:2026-12-02-guardrails-are-rule-based-closed-question-or-model-run-and-posture-replaces-stance`.

@@ -2,12 +2,11 @@
 backlog_item_uuid: 953aeb6b-f8a0-45b5-af64-d3322edfec57
 backlog_item_slug: private-standards-push-guard
 title: "Private standards push only to approved locations"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-29
-discovered_by: "Planning, 2026-11-29"
 trigger: "The first group keeps private standards"
 concerns: [privacy, change-control]
 cites_backlog_items:
@@ -25,6 +24,8 @@ A visibility setting for standards, open or private, set for a whole organizatio
 It keeps an agent from accidentally releasing proprietary standards publicly.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-29.
 
 - An agent's git push of updates is stopped unless it goes to the pre-approved location, to prevent accidentally releasing proprietary information publicly. It could be a configuration setting applying to the entire organization.
 - An earlier note said this was harvested as a kernel backlog item; none existed until this one.

@@ -2,12 +2,11 @@
 backlog_item_uuid: 73c02da3-da8d-4cbb-8513-975e6456ea71
 backlog_item_slug: kernel-per-value-tables-to-registries
 title: "The kernel's per-value tables move to registries"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
-discovered_by: "an audit of per-value tables in six repositories"
 trigger: "the next change to guideline:harness-support, guideline:model-pinning or guideline:stop-guard"
 concerns: [vocabulary, documentation]
 cites_decisions:
@@ -31,6 +30,8 @@ Tables in the kernel's own guidelines whose first column is a closed set of valu
 A vocabulary tabled in a guideline is not checked as a vocabulary, and the grades table repeats a registry's values, which can drift apart from it.
 
 ## Context to Resume
+
+Found during: an audit of per-value tables in six repositories.
 
 The rule: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. Found by an audit of every per-value table in the kernel, the standards repository and four engines, which found no kernel registry these tables duplicate except `registry:capability-grades`.
 

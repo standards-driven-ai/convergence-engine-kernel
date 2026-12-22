@@ -127,7 +127,7 @@ kinds:
       branch_commits: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
       requested_in: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_REQUEST_LINK}
       request_uuid: {type: uuid}
-      recorded_by_engine_uuid: {type: uuid}
+      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
       ratified: {type: mark}
       guardrail_passed: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_SIGN_OFF}
       relies_on_assumptions: {type: references, reference_kinds: [assumption]}
@@ -151,23 +151,20 @@ kinds:
     repository: engine
     homes: ["assumptions/{YYYY}/{MM}/{slug}.md"]
     slug_form: dated-words
-    slug_date_field: assumed_on
+    slug_date_field: assumed_at
     template: templates/records/assumption.template.md
     fields:
       assumption_uuid: {type: uuid, required: true}
       assumption_slug: {type: slug, required: true}
       title: {type: text, required: true}
       scope: {type: scope, required: true}
-      assumed_on: {type: date, required: true}
-      assumed_by_agent_name: {type: text}
-      assumed_by_member_uuid: {type: uuid}
+      assumed_at: {type: time, required: true}
+      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
       gap_kind: {type: vocabulary, vocabulary: gap-kinds, required: true}
       answer_owned_by_member_uuid: {type: uuid}
       permitted_by: {type: references}
       ratified: {type: mark}
       cites_changes: {type: references, reference_kinds: [change]}
-    required_one_of:
-      - [assumed_by_agent_name, assumed_by_member_uuid]
     sections: ["Gap", "Assumption", "Alternatives", "Why Reversible and Contained"]
     signed_by: accept-assumption
     governed_by:
@@ -177,7 +174,7 @@ kinds:
 
   - name: objection
     cited_as: objection
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -193,6 +190,7 @@ kinds:
       scope: {type: scope, required: true}
       raised_on: {type: date, required: true}
       objects_to: {type: reference, reference_kinds: [change, decision], required: true}
+      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
       urgent: {type: flag}
       ratified: {type: mark}
       cites_decisions: {type: references, reference_kinds: [decision]}
@@ -239,7 +237,7 @@ kinds:
 
   - name: backlog_item
     cited_as: backlog
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: living
     storage: markdown
@@ -255,7 +253,7 @@ kinds:
       backlog_item_status: {type: vocabulary, vocabulary: backlog-item-statuses, required: true}
       categories: {type: vocabulary_list, vocabulary: backlog-kinds, required: true}
       discovered_on: {type: date, required: true}
-      discovered_by: {type: text}
+      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
       discovered_by_record: {type: reference}
       trigger: {type: text, required: true}
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
@@ -265,8 +263,6 @@ kinds:
       cites_patterns: {type: references, reference_kinds: [pattern]}
       cites_guardrails: {type: references, reference_kinds: [guardrail]}
       cites_registries: {type: references, reference_kinds: [registry]}
-    required_one_of:
-      - [discovered_by, discovered_by_record]
     required_any_of:
       - [cites_decisions, cites_backlog_items, cites_guidelines, cites_patterns, cites_guardrails, cites_registries]
     sections: ["What", "Why It Matters", "Context to Resume"]

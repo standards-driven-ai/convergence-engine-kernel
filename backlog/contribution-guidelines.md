@@ -2,12 +2,11 @@
 backlog_item_uuid: 25593ae8-2bac-4562-bfa8-f4b8af8deb3f
 backlog_item_slug: contribution-guidelines
 title: "Contribution guidelines, and review automated so the maintainer is not needed on every request"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "The kernel's early planning"
 trigger: "The first contribution from someone other than the maintainer, or the first engine opened to outside contributions"
 concerns: [change-control, documentation]
 cites_decisions:
@@ -25,6 +24,8 @@ Guidelines for contributing to the kernel, the standards repository and the engi
 Contributing is a choice some will make, and anyone may raise an issue without pushing a change through (`guideline:repository-routing` § Raising an Issue, Contributing a Change). Without stated expectations, every contribution needs the maintainer's judgment to accept or explain a refusal, and that does not scale past a few contributors.
 
 ## Context to Resume
+
+Found during: The kernel's early planning.
 
 - The path from manual review to automated review planned for naming, by counts of matching decisions per name type, is wanted for writing too; where that plan lives is not established here.
 - Some changes may always need a maintainer's review: in the naming plan, R7, R9 and R14 always stay with a person (`t3-final.md` § 5, Each rule's end state).

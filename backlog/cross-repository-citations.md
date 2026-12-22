@@ -2,12 +2,11 @@
 backlog_item_uuid: 4eabb7f9-2091-41db-b47e-a6e84e061b04
 backlog_item_slug: cross-repository-citations
 title: "Citing a record in another repository, and checking that it resolves"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "The kernel's early planning"
 trigger: "The first record that cites a record in another repository"
 concerns: [sourcing]
 cites_decisions:
@@ -26,6 +25,8 @@ A form for citing a record held in another repository, and a lint check that suc
 Slugs are unique within one repository only. Engines cite the pinned kernel and the standards they select, and a result may cite another result by UUID (`decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards`); an unresolved or ambiguous citation misleads silently.
 
 ## Context to Resume
+
+Found during: The kernel's early planning.
 
 Within one repository, lint already resolves prose citations (`REF_RESOLVES`) and reference objects (`REFERENCE_RESOLVES`, against this repository and the pinned kernel). A reference object with `workspace_uuid` may name a record elsewhere (`decision:2026-11-26-a-record-may-reference-another-workspace`), but nothing checks that it resolves. For prose across repositories, the identifier could instead name the kernel or standards repository that holds the record (the only repositories whose standards and Decisions an engine cites: `decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards`), or resolve through the context tool. The check needs a way to read the named repositories: the context tool over the repositories the manifests name, or a pinned copy.
 

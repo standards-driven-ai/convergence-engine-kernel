@@ -2,12 +2,11 @@
 backlog_item_uuid: a2e12579-cb6c-4d1e-878a-6ea61e3b6202
 backlog_item_slug: standard-kinds-are-declared-once
 title: "Which kinds are standards is declared once, in the kind declarations"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
-discovered_by: "the review of the record-kind boundaries"
 trigger: "a standard module or an engine declares a kind of standard, or a fifth list of standard kinds is needed"
 concerns: [repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ Which kinds are standards is listed in four places in the code, and they differ:
 Adding the checklist kind meant editing all four. A kind of standard a standard module or an engine declares is seen by none of them, so lint does not ask it for a backing Decision, the catalog does not list it and the measures do not count it.
 
 ## Context to Resume
+
+Found during: the review of the record-kind boundaries.
 
 Found reviewing `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. The kinds are read as data by `record_kinds.kernel_kinds()` and the context tool's catalog already.
 

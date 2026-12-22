@@ -18,7 +18,7 @@ from convergence_engine_kernel.declarations import (
     relationship_field_name_problems,
     structure_fields,
 )
-from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
+from convergence_engine_kernel.errors import KernelDataMissing, KernelError, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KEYS, STATEMENT_KEYS, WITHIN_KEYS
 from convergence_engine_kernel.grants.workspaces import workspace_identity_problems
@@ -92,6 +92,7 @@ from convergence_engine_kernel.lint.read_point_checks import (
     retired_read_point_findings,
     unchecked_findings,
 )
+from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
     check_index_registry,
@@ -150,6 +151,7 @@ from convergence_engine_kernel.record_kinds import (
     read_declaration,
     referenceable_uuid_versions,
 )
+from convergence_engine_kernel.records.recorded_by import definition_records
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
 from convergence_engine_kernel.versions import queries as version_queries
 from convergence_engine_kernel.versions import store as version_store
@@ -778,6 +780,16 @@ def _check_group_configuration(files: RepositoryFiles) -> list[Finding]:
     return findings
 
 
+def _pinned_models(root: Path) -> frozenset[str] | None:
+    """The model IDs a record may name as what made it; None where the pins cannot be read, which their checks report."""
+    from convergence_engine_kernel.harness.install import pinned_model_ids  # the harness reads the lint configuration
+
+    try:
+        return pinned_model_ids(root)
+    except KernelError:
+        return None
+
+
 def _engine_uuid(files: RepositoryFiles, config: LintConfig) -> str | None:
     """This engine's UUID, which a grant may narrow by; None outside an engine or when the identity file is unreadable."""
     if config.engine_identity_file is None or config.engine_identity_file not in files.paths:
@@ -1092,12 +1104,13 @@ def _check_citation_versions(files: RepositoryFiles, local: list[RecordSummary])
     no default branch), each such record is reported as unchecked instead.
     """
     retired = retired_read_point_findings(local)
-    if not has_versions(local):
+    local_uuids = frozenset(summary.record_uuid for summary in local)
+    if not has_versions(local, local_uuids):
         return retired
     try:
         index = refresh_version_index(files.root)
     except HistoryUnavailable as error:
-        return retired + unchecked_findings(local, str(error))
+        return retired + unchecked_findings(local, str(error), local_uuids)
     open_covering: dict[str, set[str]] = {}
     for path in sorted(path for path in files.paths if is_change_record_path(path)):
         declaration = change_declaration(files.text(path))
@@ -1116,7 +1129,7 @@ def _check_citation_versions(files: RepositoryFiles, local: list[RecordSummary])
         merged_changes=merged_changes,
         open_changes=lambda record_uuid: frozenset(open_covering.get(record_uuid, ())),
     )
-    return retired + check_versions(local, frozenset(summary.record_uuid for summary in local), lookup)
+    return retired + check_versions(local, local_uuids, lookup)
 
 
 def _check_union_tables(files: RepositoryFiles, texts: dict[str, str]) -> list[Finding]:
@@ -1253,6 +1266,16 @@ def lint_scope(
     findings.extend(check_change_conformance(local, change_text))
     findings.extend(check_change_coverage(local, lambda path: texts[path] if path in texts else files.text(path)))
     findings.extend(check_agent_definitions(local, change_text))
+    findings.extend(
+        check_recorded_by(
+            local,
+            change_text,
+            kinds,
+            _pinned_models(root),
+            lambda entry: reference_object_problem(entry, reference_versions, ()),
+            {definition.record_uuid: definition.title for definition in definition_records(root).values()},
+        )
+    )
     findings.extend(_check_run_logs(files, vocabularies))
     findings.extend(_check_procedures(files, modules))
     findings.extend(_check_conflict_markers(files, excluded_subtrees))

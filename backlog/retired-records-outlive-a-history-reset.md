@@ -2,12 +2,11 @@
 backlog_item_uuid: d368adb3-08a3-4c60-9f91-1db1ea8edc78
 backlog_item_slug: retired-records-outlive-a-history-reset
 title: "Retired records that outlive a history reset or a shallow clone"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The lint failures after the kernel's history was reset to one foundation commit"
 trigger: "A repository's history is reset or squashed again, or lint runs in a shallow clone (CI with a fetch depth) and reports a retired record as unresolved"
 concerns: [guardrails, decision-records]
 cites_decisions:
@@ -25,6 +24,8 @@ A backlog item, registry or other record retired by deleting its file stays cita
 The kernel's reset to one foundation commit left 20 failing findings on its default branch; each was repaired by hand, pointing the citation at the record that replaced the retired one or dropping it where it was only history. Any engine or standard module whose history is reset, and any CI job that clones shallowly, meets the same failures, with no warning before the reset.
 
 ## Context to Resume
+
+Found during: The lint failures after the kernel's history was reset to one foundation commit.
 
 - Resolution through history is described in `artifact-types/registry.md` § Text in Any File ("A shallow clone resolves only what its history holds"); it says nothing of a reset.
 - Options seen so far: (a) a guideline step that runs lint on the reset tree before a reset is pushed, and repoints or drops each reference it reports; (b) a committed list of retired records (UUID, slug, kind, title, the record that replaced it) that lint reads beside history, written by the tool that retires a record, so resolution no longer needs history at all; (c) CI fetches full history, which covers shallow clones but not a reset.

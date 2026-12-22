@@ -2,12 +2,11 @@
 backlog_item_uuid: 19556d23-3f29-4933-bf35-2675293e9d22
 backlog_item_slug: conflicts-among-combined-standards
 title: "Finding and ruling conflicts among combined standards"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "The kernel's early planning"
 trigger: "The first group that combines two or more standard modules or packages for one discipline"
 concerns: [standards-packages]
 cites_decisions:
@@ -25,6 +24,8 @@ A way to identify the conflicts among standards a group has combined from severa
 A group may now combine several standard modules or packages for one discipline, and its rulings settle conflicts between them (`decision:2026-11-25-standards-packages-are-selected-and-composed`). A conflict nobody notices is ruled differently by each session, which is the variance an engine exists to remove. Without a way to publish the result, every group that wants the same combination rules the same conflicts again.
 
 ## Context to Resume
+
+Found during: The kernel's early planning.
 
 - The first engine built stops on a conflict between packages and checks its playbooks with `PLAYBOOK_COMPLETE`. That covers one ruling package per action; it does not compare what two packages say about the same thing.
 - Overrides and their precedence: `guideline:repository-routing` § Selecting, Combining and Overriding Standards.

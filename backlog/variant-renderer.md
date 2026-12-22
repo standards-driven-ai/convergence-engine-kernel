@@ -2,12 +2,11 @@
 backlog_item_uuid: 41445465-279e-4ca7-9c49-688cf6ed20c1
 backlog_item_slug: variant-renderer
 title: "The variant renderer and its checks"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The versioning consideration's implementation plan"
 trigger: "The first real A/B test"
 concerns: [change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ Build the variant form `guideline:versioning` § Variants settles: the marks for
 Until it exists, lint, search and the context tool would see both arms of a live variant as one text, and nothing stops blocks crossing after a clean merge.
 
 ## Context to Resume
+
+Found during: The versioning consideration's implementation plan.
 
 The form is ruled in `decision:2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages`. Three rules came from tests: blocks nest or stand apart and never cross (git merged two overlapping variants cleanly into crossing blocks); a variant is not concluded while another live variant sits inside the text it would remove; a Change that edits one arm says so. A citation naming an arm goes out of date when its variant is concluded against that arm, a second staleness rule beside the version index's.
 

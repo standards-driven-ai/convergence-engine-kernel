@@ -2,12 +2,11 @@
 backlog_item_uuid: e3b81396-a8a3-497d-913c-047db8e01b0a
 backlog_item_slug: hidden-choice-reviews-only-unsigned-files
 title: "The hidden-choice guardrail reviews only the files of a Change that need no signature"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The transition audit, 2026-12-08"
 trigger: "Before a Change that mixes signed and unsigned paths is first reviewed, or at the guardrail's first value check-in"
 concerns: [guardrails, change-control]
 cites_guardrails:
@@ -27,6 +26,8 @@ cites_decisions:
 Files a person must sign are seen by that person, so asking the guardrail about them spends tokens and time on choices a signer will see anyway, and can raise findings on them that block an otherwise unsigned Change. The per-file resolution exists so that only files nobody sees are reviewed this way.
 
 ## Context to Resume
+
+Found during: The transition audit, 2026-12-08.
 
 - The mechanism is `src/convergence_engine_kernel/review/hybrid/hidden_choice.py`, one closed question per changed file; selection is in `src/convergence_engine_kernel/review/selection.py`.
 - The guardrail's Checklist (§ When it runs) and the Decision describe which Changes it runs on, not which files of a Change it reads; whichever is built, both should say.

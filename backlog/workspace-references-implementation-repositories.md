@@ -2,12 +2,11 @@
 backlog_item_uuid: 9cbb84e5-4b36-483d-9a0a-0d1146e7d6ed
 backlog_item_slug: workspace-references-implementation-repositories
 title: "A workspace references the repository that holds its implemented code"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-03
-discovered_by: "Planning, 2026-12-03"
 trigger: "A workspace's project is first implemented by an engine"
 concerns: [repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ Implemented code is not checked into a workspace. The workspace holds a referenc
 Engines working from a workspace need to find the code they change, on any machine, without committing one person's local path.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-03.
 
 - The workspace holds a reference to the repository for the implemented code, or to a directory within it for a monorepo, from which both the remote and the local copy are easy to find.
 

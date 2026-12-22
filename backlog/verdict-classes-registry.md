@@ -2,12 +2,11 @@
 backlog_item_uuid: 4442763f-12b1-4a1e-bd0e-0461bc0ab7c8
 backlog_item_slug: verdict-classes-registry
 title: "Register the verdict classes as a closed vocabulary in registries/"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The transition audit, 2026-12-08"
 trigger: "The next change to the review findings' verdict classes, or before an engine declares a guardrail of its own"
 concerns: [vocabulary, guardrails]
 cites_patterns:
@@ -25,6 +24,8 @@ The four verdict classes a finding carries (`violation`, `escalation`, `pending-
 Every other closed vocabulary has one home in `registries/`, which lint and the context tool read. With the classes held in a pattern and two code constants, a new class or a renamed one can drift between them, and an engine that declares its own guardrail has no registry to cite.
 
 ## Context to Resume
+
+Found during: The transition audit, 2026-12-08.
 
 - `pattern:review-findings` owns what each class means and what it blocks; the registry would hold the values, and the pattern would cite it.
 - The two code constants should read the registry, or a test should prove they match it, as other vocabularies do.

@@ -2,12 +2,11 @@
 backlog_item_uuid: 3da42025-4b58-4100-b6a5-3540106c5562
 backlog_item_slug: kernel-pin-update
 title: "Moving an engine to a newer kernel commit"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "The kernel's early planning"
 trigger: "The first kernel change an existing engine needs"
 concerns: [change-control]
 cites_decisions:
@@ -26,6 +25,8 @@ A way to move an engine's kernel pin forward: update the commit in `pyproject.to
 An engine receives kernel changes only when its pin moves. Without a defined path, pins drift apart and the copied templates go stale.
 
 ## Context to Resume
+
+Found during: The kernel's early planning.
 
 The scaffold copies the kernel's record templates into each engine (`templates/records/`) for reading; `engine-record` renders from the pinned kernel's own templates, so a stale copy misleads a reader but not the tool. A pin-update process, planned in a private working paper, is the intended home. Until the kernel publishes releases, a pin may move to an unmerged kernel commit only under `decision:2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit`.
 

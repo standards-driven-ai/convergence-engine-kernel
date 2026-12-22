@@ -265,8 +265,16 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         problems.extend(_header_problems(name, kind["identity_class"], kind["shape"], fields))
     if kind.get("slug_form") == "dated-words":
         date_field = kind.get("slug_date_field")
-        if not isinstance(date_field, str) or not isinstance(fields.get(date_field), dict) or fields[date_field].get("type") != "date":
-            problems.append(_problem(f"kind {label}: a dated slug names its date field, a declared date field, in slug_date_field"))
+        if (
+            not isinstance(date_field, str)
+            or not isinstance(fields.get(date_field), dict)
+            or fields[date_field].get("type") not in ("date", "time")
+        ):
+            problems.append(
+                _problem(
+                    f"kind {label}: a dated slug names its date field, a declared date or time field (its date part), in slug_date_field"
+                )
+            )
     in_month_folders = _is_text_list(homes) and any("{YYYY}/{MM}/" in home and "{DD}" not in home for home in homes)
     if in_month_folders and not isinstance(kind.get("slug_date_field"), str):
         problems.append(

@@ -2,12 +2,11 @@
 backlog_item_uuid: 4c39644f-0e75-448e-8b10-997b01966700
 backlog_item_slug: trade-off-criteria-template
 title: "A trade-off criteria template: Fixed Guarantees, Firm Qualities, Flexible Refinements"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "The kernel's early planning"
 trigger: "The first template or guideline that ranks trade-offs"
 concerns: [standards-packages, documentation]
 cites_decisions:
@@ -25,6 +24,8 @@ A template in the kernel for the criteria a standard or guideline weighs, in the
 When two criteria pull against each other, a session needs to know which yields; until the template exists, each standard states its tiers its own way.
 
 ## Context to Resume
+
+Found during: The kernel's early planning.
 
 - The tiers and their rules: `registry:trade-off-tiers`; the reasons for their names: `decision:2026-11-25-trade-off-criteria-fall-in-three-tiers`.
 - Its home within `templates/` is open: `templates/records/` holds record templates only.

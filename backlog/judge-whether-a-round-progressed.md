@@ -2,12 +2,11 @@
 backlog_item_uuid: f92939ae-add9-403d-ac80-9f4bc9a407bd
 backlog_item_slug: judge-whether-a-round-progressed
 title: "Judge whether a convergence round progressed, and raise a missed approach as a challenge"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-11-25
-discovered_by: "Planning, 2026-11-25"
 trigger: "Stall detection is built (the stall rule in the spend and fast-mode Decision)"
 concerns: [efficiency, guardrails]
 cites_decisions:
@@ -25,6 +24,8 @@ A way to tell whether a round of convergence work made progress: the agents' own
 Several naming runs came back unresolved, were told to continue, and then reached an answer. Each such stop costs a feedback cycle with the maintainer. Stopping too late spends tokens circling.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-25.
 
 - A run that is going nowhere should not circle forever, but if another round or two would reach a standards-conformant answer, it should run. Agent claims or a Jev test might tell stalling from progress.
 - The stall rule: `decision:2026-11-24-spend-is-chosen-by-the-group-and-fast-mode-passes-only-reversible-assumptions`. The revised tiers (quick, standard, relaxed) are the steward's.

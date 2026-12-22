@@ -2,12 +2,11 @@
 backlog_item_uuid: e545cdcb-6895-4522-8beb-f674df40b676
 backlog_item_slug: steward-facing-kernel-additions
 title: "Assurance levels, the context tool across engines, and a default standard for messages to members"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-06
-discovered_by: "The steward-messaging consideration, 2026-12-06"
 trigger: "Each part when its neighbour exists: capability records, the context tool, the standards repository"
 concerns: [session-conduct, standards-packages]
 cites_decisions:
@@ -29,6 +28,8 @@ Three kernel additions the steward needs, each waiting on a neighbour:
 Each is needed before the steward serves more than one member through more than one channel, reads across engines, or speaks to members other than the maintainer.
 
 ## Context to Resume
+
+Found during: The steward-messaging consideration, 2026-12-06.
 
 - Member, grant and capability records, which assurance levels need, exist (`guideline:members-and-grants`).
 - The context tool is being built; cross-engine reading uses the engine catalog (`guideline:finding-what-other-engines-provide`).

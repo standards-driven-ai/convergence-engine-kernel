@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel import identity
 from convergence_engine_kernel.declarations import check_declaration
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_record
 from convergence_engine_kernel.lint.config import config_from_mapping
@@ -18,7 +19,9 @@ from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import ChangeLinks, create_backlog_item, create_change
 from convergence_engine_kernel.versions.change_records import change_record_folder
 from tests.conftest import check_ids, lint
+from tests.recorded_by_values import MADE_BY_MEMBER
 from tests.test_declarations import with_field
+from tests.test_migration_steps import FIXTURE_MINTED_UUID, a_path_it_reads
 from tests.versions_repository import change_uuid, standing_uuid
 
 FIXTURES = Path(__file__).parent / "fixtures" / "migrations"
@@ -112,7 +115,7 @@ def _backlog_item_citing_the_registry(root: Path, extra: str) -> Path:
         "on-request",
         ["gap"],
         ["vocabulary"],
-        "a test",
+        MADE_BY_MEMBER,
         [registry_uuid],
         datetime.date(2026, 12, 8),
     )
@@ -142,6 +145,7 @@ class TestReadPointsInARepository:
             "alter-the-registry",
             "Alter the registry",
             ["vocabulary"],
+            MADE_BY_MEMBER,
             ChangeLinks(covers_records=((registry_uuid, "altered"),)),
             lambda: change,
         )
@@ -210,11 +214,12 @@ class TestUnionTables:
 
 class TestMigrations:
     @pytest.mark.parametrize("step", STEPS, ids=lambda step: step.step_slug)
-    def test_each_step_turns_its_before_fixture_into_its_after_fixture(self, step: MigrationStep) -> None:
+    def test_each_step_turns_its_before_fixture_into_its_after_fixture(self, step: MigrationStep, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(identity, "mint_standing_uuid", lambda: FIXTURE_MINTED_UUID)
         folder = FIXTURES / step.step_slug
         extension = "yaml" if (folder / "before.yaml").is_file() else "txt"  # a step reading every record keeps .txt fixtures
         before, after = (folder / f"before.{extension}").read_text(), (folder / f"after.{extension}").read_text()
-        name = step.file_names[0] if step.file_names else f"record{step.file_suffixes[0]}"
+        name = a_path_it_reads(step)
         assert step.migrate(before) == after and not step.in_old_shape(after)
         assert step.step_slug in pending_steps(name, before) and step.step_slug not in pending_steps(name, after)
         once = migrated(name, before)  # a later step may carry the file further, and the chain settles in one run

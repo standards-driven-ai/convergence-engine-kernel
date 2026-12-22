@@ -2,12 +2,11 @@
 backlog_item_uuid: 5ae25f4f-5710-4805-9d4e-3bae949c3e83
 backlog_item_slug: a-recorded-assumption-reaches-a-person
 title: "Where a request is silent, an agent asks or records an assumption by the group's preference, and a recorded assumption reaches a person"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07
-discovered_by: "General points harvested from reasons given for writing edits"
 trigger: "The Assumption record or member configuration is built"
 concerns: [session-conduct, decision-records]
 cites_decisions:
@@ -27,6 +26,8 @@ No request says everything, and there are usually many ways to do what it asks. 
 - The fast-mode rule (`decision:2026-11-24-spend-is-chosen-by-the-group-and-fast-mode-passes-only-reversible-assumptions`) says which assumptions may pass, but not that a passed assumption must still reach someone, nor that the choice to ask or to record is a group's configured preference.
 
 ## Context to Resume
+
+Found during: General points harvested from reasons given for writing edits.
 
 - Source: reasons given for edits that turned a fixed "the assumption is recorded" into a configurable choice between asking and recording, and required a recorded assumption to reach a person.
 - The Assumption kind exists (`guideline:assumptions-objections-and-waivers` § Assumptions); what remains is the configured choice between asking and recording, and surfacing each recorded Assumption to a person.

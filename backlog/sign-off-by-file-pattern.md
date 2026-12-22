@@ -2,12 +2,11 @@
 backlog_item_uuid: ee21bd8d-d06c-486c-9e8d-2fa0ed87a464
 backlog_item_slug: sign-off-by-file-pattern
 title: "Sign-off required by file-name pattern"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-07
-discovered_by: "Rulings on per-Change signatures and cascading configuration"
 trigger: "A group needs sign-off on some file types within a subtree and not others, such as Decisions and policies but not notes, that directories alone cannot separate"
 concerns: [change-control]
 cites_decisions:
@@ -26,6 +25,8 @@ cites_decisions:
 Sections rarely hold one kind of file. Without patterns a group either signs the notes beside its policies, spending a member's time where nothing needs it, or moves files into directories shaped by sign-off rather than by their subject. Known gap meanwhile: a group separates such files by directory, or signs the whole subtree.
 
 ## Context to Resume
+
+Found during: Rulings on per-Change signatures and cascading configuration.
 
 The resolver is `src/convergence_engine_kernel/configuration_cascade.py`; `review/sign_off.py` resolves each path by its own setting, and a Change needs a signature only for the paths whose setting requires one. Pattern syntax should follow `surfaces` in `.engine-review.yaml` (`review/surfaces.py`: `dir/**`, a slash-less glob for a root file), so a reader learns one syntax.
 

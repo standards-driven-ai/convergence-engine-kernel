@@ -2,12 +2,11 @@
 backlog_item_uuid: d89a9553-4017-476c-b866-d9a3f66a183f
 backlog_item_slug: field-extensions-and-declared-ancestors
 title: "Field extensions and declared ancestors for record kinds"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The record-type generalization consideration"
 trigger: "A standard module needs a field on a kind another repository or standard module declares"
 concerns: [repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ A way for a standard module or an engine to add fields to a kind another reposit
 Without it a discipline that needs one more field on a shared kind must declare a kind of its own beside the shared one, or do without the field. A contact that references a personal data record, and a goal with fields one engine alone needs, are the known cases.
 
 ## Context to Resume
+
+Found during: The record-type generalization consideration.
 
 `decision:2026-11-26-record-kinds-are-extended-by-declaration` names `field_extensions` in a declaration, but nothing reads it. A pattern type adds no fields to a pattern, so a question's fields stay prose until a program needs them. Open: whether an extended field is checked where the extension is declared or where the record sits, and how two extensions of one field are refused. A relationship field one engine needs on a kernel kind is a further case: every relationship is a typed field of its own (`decision:2026-12-09-each-relationship-is-a-typed-header-field`), so until extensions are read such a relationship has no field on that kind.
 

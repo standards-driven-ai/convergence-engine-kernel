@@ -2,12 +2,11 @@
 backlog_item_uuid: 6a52ec55-af6e-4420-9906-cbce0d08665f
 backlog_item_slug: record-references-by-slug
 title: "Whether a record is referenced by UUID and slug as well as title, for every kind at once"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-08
-discovered_by: "The third standards-organization consideration, on referencing principles"
 trigger: "on-request"
 concerns: [vocabulary]
 cites_decisions:
@@ -25,6 +24,8 @@ Decide, for every kind at once, whether a reference object names a record by UUI
 A slug reads better and changes less than a title, but changing it for principles alone would split one convention in two.
 
 ## Context to Resume
+
+Found during: The third standards-organization consideration, on referencing principles.
 
 - `decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them` § Decision, point 8.
 - A standard module is named by UUID and slug; a record by kind, UUID and title (`artifact-types/registry.md` § The Record Header, 6).

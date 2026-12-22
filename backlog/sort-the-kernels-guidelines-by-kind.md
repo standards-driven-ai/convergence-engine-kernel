@@ -2,12 +2,11 @@
 backlog_item_uuid: 1c7b19e2-ec67-480c-913c-8996a464f41e
 backlog_item_slug: sort-the-kernels-guidelines-by-kind
 title: "The kernel's own guidelines are sorted by the kind table"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
-discovered_by: "the review of the record-kind boundaries"
 trigger: "the kernel's per-value tables move to registries (backlog:kernel-per-value-tables-to-registries), or a kernel guideline is next split"
 concerns: [documentation]
 cites_decisions:
@@ -25,6 +24,8 @@ The kernel's own guidelines have not been read against every row of `guideline:w
 The kernel's guidelines are what every engine reads first and copies the form of; if they keep applied content inside guidance, the engines' splits have no example to follow.
 
 ## Context to Resume
+
+Found during: the review of the record-kind boundaries.
 
 The kind table and its rules: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. The earlier sort of the kernel's guidelines into guidelines and patterns: `decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice` § Decision, item 5.
 

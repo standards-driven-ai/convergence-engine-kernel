@@ -2,12 +2,11 @@
 backlog_item_uuid: c65921cc-96e7-4a8a-9f28-d33d09ee3920
 backlog_item_slug: deferrals-need-a-named-block
 title: "Deferrals need a named block"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-06
-discovered_by: "An audit of eight deferred asks across coordinated sessions, 2026-12-06"
 trigger: "The next question about why requested work was deferred, or a review finding of a deferral that names no block"
 concerns: [session-conduct]
 cites_decisions:
@@ -33,6 +32,8 @@ Defined target:
 Each unjustified deferral costs the maintainer a feedback round to find it, question it and restart the work, and some are never found. A deferral that names its block can be checked at once: either the block is real and the maintainer can lift it, or it is not and the work proceeds.
 
 ## Context to Resume
+
+Found during: An audit of eight deferred asks across coordinated sessions, 2026-12-06.
 
 - An audit of eight deferred asks found four causes: brief wording that permitted slicing or exiting early; YAGNI applied to needs the maintainer had stated; effort minimisation; and reports of "what's left" relayed without checking them against the request. Token pressure was possible but not shown in any case.
 - Optional follow-up: run intake as a procedure whose asks are `for_each` items, so the stop guard refuses to end a session with an ask not `done` or agreed deferred. The experiment is framed, not run.

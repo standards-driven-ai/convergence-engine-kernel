@@ -2,12 +2,11 @@
 backlog_item_uuid: f6a2890f-8126-4cef-b2d3-bcd6183d2739
 backlog_item_slug: files-go-to-the-home-their-kind-fits
 title: "Every file goes to the home whose stated definition fits its kind"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-03
-discovered_by: "A review of a group workspace on 2026-12-03, which found a research report filed as a source"
 trigger: "The next file found in a home whose definition does not fit it"
 concerns: [repository-structure, guardrails, session-conduct]
 cites_decisions:
@@ -25,6 +24,8 @@ A rule and a check. Each top-level folder of a repository (engine, kernel, stand
 On 2026-12-03 a group workspace was found holding a research report as a source. The workspace defines `sources/` as raw material as received; the report was research the project had learned, and the workspace had no home for that. The session filed it in the nearest folder instead of creating one or asking, and nobody expects research inside a source's description, so it was effectively buried. Nothing stated the rule, and nothing compared a file with its folder's definition.
 
 ## Context to Resume
+
+Found during: A review of a group workspace on 2026-12-03, which found a research report filed as a source.
 
 - The misfiled report has since moved to the workspace's new `knowledge/` home, with its identifier kept.
 - Record kinds already declare their homes (`record-kinds.yaml`, `homes:` on each kind), and lint already flags Markdown content outside every kind's home (`CONTENT_OUTSIDE_KINDS`, `decision:2026-12-06-content-uses-the-registered-record-kinds`) and a governed file at no kind's home (`UNRECOGNIZED_RECORD`). What neither covers is a non-record file in a folder that does not fit it. Folders that hold files which are not records (working papers, sources, published pointers in a workspace) state their definition only in prose, in the README contents table; the check needs that definition as data.

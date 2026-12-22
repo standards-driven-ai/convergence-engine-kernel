@@ -25,6 +25,7 @@ from convergence_engine_kernel.records.render import (
     without_template_guidance,
 )
 from tests.conftest import check_ids, fixed_uuid, lint
+from tests.recorded_by_values import MADE_BY_MEMBER
 
 DAY = datetime.date(2026, 11, 25)
 CITED_UUID = fixed_uuid(4242, 4)
@@ -50,7 +51,7 @@ def decision(root: Path, words: str = "first-ruling", title: str = "A ruling", m
 
 def backlog_item(root: Path, words: str = "a-check", cited: list[str] | None = None, mint: Callable[[], str] | None = None) -> Path:
     return create_backlog_item(
-        root, words, "A check", "on-request", ["gap"], ["guardrails"], "a test", cited or [index_uuid(root)], DAY, mint
+        root, words, "A check", "on-request", ["gap"], ["guardrails"], MADE_BY_MEMBER, cited or [index_uuid(root)], DAY, mint
     )
 
 
@@ -195,7 +196,7 @@ class TestCreate:
     ) -> None:
         cited_uuids = cited if cited is not None else [index_uuid(engine_repository)]
         with pytest.raises(InvalidArgument):
-            create_backlog_item(engine_repository, "a", "A", "on-request", categories, ["privacy"], "a test", cited_uuids, DAY)
+            create_backlog_item(engine_repository, "a", "A", "on-request", categories, ["privacy"], MADE_BY_MEMBER, cited_uuids, DAY)
         assert not (engine_repository / "backlog" / "a.md").exists()
 
     def test_find_record_reads_the_repository_then_the_kernel(self, engine_repository: Path) -> None:
@@ -256,7 +257,7 @@ class TestCli:
     def test_new_backlog_and_registry(self, engine_repository: Path) -> None:
         root = str(engine_repository)
         backlog = ["--slug", "b", "--title", "B", "--trigger", "on-request", "--category", "idea", "--category", "gap"]
-        backlog += ["--concern", "privacy", "--discovered-by", "a test", "--cites", index_uuid(engine_repository)]
+        backlog += ["--concern", "privacy", "--cites", index_uuid(engine_repository)]
         assert record_main(["new", "--root", root, "backlog", *backlog]) == 0
         assert "categories: [idea, gap]\n" in (engine_repository / "backlog" / "b.md").read_text()
         assert record_main(["new", "--root", root, "registry", "--slug", "r", "--title", "R"]) == 0

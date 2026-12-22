@@ -8,7 +8,14 @@ from typing import Any
 import pytest
 
 from convergence_engine_kernel.errors import MalformedRecord
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_engine_identity, check_record
+from convergence_engine_kernel.lint.checks import (
+    RecordReference,
+    RecordSummary,
+    Vocabularies,
+    check_engine_identity,
+    check_record,
+    date_part,
+)
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import config_from_mapping, read_config
 from convergence_engine_kernel.lint.repository_checks import (
@@ -56,8 +63,9 @@ def check_decision(text: str) -> list[str]:
 
 
 BACKLOG_HEADER = (
-    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 2\nscope: repository\nbacklog_item_status: open\n"  # noqa: E501
-    "categories: [gap]\ndiscovered_on: 2026-11-25\ndiscovered_by: a review\ntrigger: on-request\nconcerns: [privacy]\n"
+    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 3\nscope: repository\nbacklog_item_status: open\n"  # noqa: E501
+    f"categories: [gap]\ndiscovered_on: 2026-11-25\nrecorded_by: {{member_uuid: {fixed_uuid(3, 4)}}}\n"
+    "trigger: on-request\nconcerns: [privacy]\n"
     f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: One header}}]\n"
 )
 
@@ -213,15 +221,7 @@ class TestCheckRecord:
     @pytest.mark.parametrize(
         "change, expected",
         [
-            (("discovered_by: a review\n", ""), ["FIELDS_ALLOWED"]),
-            (
-                (
-                    "discovered_by: a review\n",
-                    "discovered_by: a review\n"
-                    f"discovered_by_record: {{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: X}}\n",
-                ),
-                ["FIELDS_ALLOWED"],
-            ),
+            (("trigger: on-request\n", "trigger: on-request\ndiscovered_by: a review\n"), ["FIELDS_ALLOWED"]),
             (("categories: [gap]", "categories: [wish]"), ["FIELD_VALUE"]),
             (("backlog_item_status: open", "backlog_item_status: closed"), ["FIELD_VALUE"]),
             (("cites_decisions: [", "related: ["), ["FIELDS_ALLOWED", "FIELDS_ALLOWED"]),
@@ -266,7 +266,10 @@ class TestCheckRecord:
 
     def test_a_backlog_item_may_name_the_record_that_found_it(self) -> None:
         found_by = f"discovered_by_record: {{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: One header}}\n"
-        assert check_backlog(BACKLOG_HEADER.replace("discovered_by: a review\n", found_by)) == []
+        assert check_backlog(BACKLOG_HEADER.replace("trigger: on-request\n", f"trigger: on-request\n{found_by}")) == []
+
+    def test_a_backlog_item_written_before_it_named_what_made_it_passes(self) -> None:
+        assert check_backlog(BACKLOG_HEADER.replace(f"recorded_by: {{member_uuid: {fixed_uuid(3, 4)}}}\n", "")) == []
 
     def test_a_standing_must_be_registered(self) -> None:
         def registry(standing: str) -> list[str]:
@@ -736,3 +739,19 @@ class TestRepository:
         config_path.unlink()
         assert lint_main([str(engine_repository)]) == 2
         assert "WARN ENGINE_IDENTITY" in capsys.readouterr().out
+
+
+class TestTheDatePartOfATime:
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            (datetime.date(2026, 12, 8), datetime.date(2026, 12, 8)),
+            ("2026-12-08T23:30:00Z", datetime.date(2026, 12, 8)),
+            (datetime.datetime(2026, 12, 8, 23, 30, tzinfo=datetime.timezone(datetime.timedelta(hours=-5))), datetime.date(2026, 12, 9)),
+            ("2026-12-08T23:30:00", None),
+            ("soon", None),
+            (7, None),
+        ],
+    )
+    def test_a_slug_date_reads_the_utc_date_of_a_moment(self, value: object, expected: datetime.date | None) -> None:
+        assert date_part(value) == expected

@@ -2,12 +2,11 @@
 backlog_item_uuid: 5611f608-152d-40f0-8e80-b553d3d6b271
 backlog_item_slug: public-member-keys-and-grants
 title: "Publish members' public keys and grants in a public repository"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "the launch round's check of lint in a public clone"
 trigger: "the first outside contributor who needs to sign"
 concerns: [change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ Publish the member records (with their public signing keys) and the grants of th
 The official repositories are linked to no workspace, so their marks name no grant and anyone's clone lints clean; entitlement behind those marks rests on signed statements, whose keys sit in member records no outsider can see. That is enough while only members inside the group sign; an outside contributor who must sign has no member record anyone can see and no grant anyone can check.
 
 ## Context to Resume
+
+Found during: the launch round's check of lint in a public clone.
 
 `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant` § Decision, Checking a grant, and its ruling on where signing keys are published: members who contribute to public repositories publish their public keys in public repositories; for private repositories, keys may be published somewhere private the members can reach. `guideline:members-and-grants` says how lint and the ratify tool read the workspace. A member's UUID is never derived from a key.
 

@@ -2,12 +2,11 @@
 backlog_item_uuid: 5b39cb82-cd42-4f02-918c-006b358e1917
 backlog_item_slug: engine-maturity-rating
 title: "A maturity rating for engines, in a few clearly demarcated grades"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-28
-discovered_by: "Planning, 2026-11-28"
 trigger: "A second engine is released, or users ask which engines to rely on"
 concerns: [standards-packages]
 cites_backlog_items:
@@ -25,5 +24,7 @@ A scale of a few clearly demarcated grades for an engine's maturity, from availa
 People choosing an engine need to know how far it can be relied on, and the grades give engine authors a clear path.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-28.
 
 - The idea: a maturity rating for engines, on a scale with a few clearly demarcated grades.

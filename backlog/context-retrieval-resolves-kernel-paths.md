@@ -2,12 +2,11 @@
 backlog_item_uuid: 75c0095b-e7b9-4e98-8397-afa7eaf0a74d
 backlog_item_slug: context-retrieval-resolves-kernel-paths
 title: "The context tool resolves a kernel path cited from an engine"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
-discovered_by: "Review agents in engine repositories"
 trigger: "The next review or session in an engine that cannot open a kernel path it cites"
 concerns: [sourcing]
 cites_decisions:
@@ -25,6 +24,8 @@ From an engine repository, `engine-context-retrieval` cannot resolve a path into
 Several review agents working in engines hit it: a reviewer told to ask the context tool before searching cannot follow a cited kernel standard, so it searches by hand, reads an unpinned copy, or skips the check.
 
 ## Context to Resume
+
+Found during: Review agents in engine repositories.
 
 - Where the subject is resolved: `resolve_subject` in `src/convergence_engine_kernel/context_retrieval/relations.py` (a path, a record ID, a former ID, a UUID, or a unique path ending), after the ` § ` section is cut off.
 - The pinned kernel is indexed beside the repository's files from the installed package's data (`installed_kernel_data` in `context_retrieval/index.py`); whether its paths are stored relative to that data root, and whether `documents_where` reaches the attached kernel index, is the first thing to establish.

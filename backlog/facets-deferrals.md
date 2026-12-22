@@ -2,12 +2,11 @@
 backlog_item_uuid: 49d256bb-15e3-4a5c-ba33-6bfdf1036aad
 backlog_item_slug: facets-deferrals
 title: "The facets Decision's deferrals, each with its target, trigger and known gap"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
-discovered_by: "The review battery's re-run over the facet type and instance change"
 trigger: "Any one of the triggers listed in the item fires"
 concerns: [standards-packages]
 cites_decisions:
@@ -37,6 +36,8 @@ The facets Decision defers nine pieces of work. Each is held here with its targe
 The Decision states each deferral's trigger, but a Decision is not reopened by itself. Without this item, nothing would watch for a trigger firing.
 
 ## Context to Resume
+
+Found during: The review battery's re-run over the facet type and instance change.
 
 - Why each one was deferred, and each trigger: `decision:2026-12-09-facets-make-standard-modules-composable` § Rationale ("When to revisit") and § Consequences.
 - What holds meanwhile: `guideline:standard-modules` § Facets; the shapes and refusals: `artifact-types/registry.md` § Facets and Conditional Parts.

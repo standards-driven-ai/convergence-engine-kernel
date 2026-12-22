@@ -140,6 +140,15 @@ def as_date(value: Any) -> datetime.date | None:
     return None
 
 
+def date_part(value: Any) -> datetime.date | None:
+    """The date a date field holds, or the UTC date of a time field's moment (`assumed_at`); None for anything else."""
+    date = as_date(value)
+    if date is not None:
+        return date
+    moment = as_aware_time(value) if _is_time(value) else None
+    return moment.astimezone(datetime.UTC).date() if moment is not None else None
+
+
 def _is_time(value: Any) -> bool:
     if isinstance(value, datetime.datetime):
         return True
@@ -439,7 +448,7 @@ def _check_identity(context: _RecordContext, fields: dict[str, Any], located: Lo
     slug_date = as_date(match.group("date"))
     if slug_date is None:
         context.report("SLUG_MATCHES_FILE", f"the date in `{slug}` is not a real date")
-    elif kind.slug_date_field in fields and as_date(fields[kind.slug_date_field]) != slug_date:
+    elif kind.slug_date_field in fields and date_part(fields[kind.slug_date_field]) != slug_date:
         context.report("SLUG_DATE", f"{kind.slug_date_field} must equal the slug's date, {slug_date.isoformat()}")
     elif located.folder_month is not None and located.folder_month != (slug_date.year, slug_date.month):
         context.report(
@@ -638,7 +647,7 @@ def _summary(context: _RecordContext, fields: dict[str, Any], body: str) -> Reco
         relationships=Relationships(**{name: _uuids(context.references, name) for name in RELATIONSHIP_FIELDS}),
         sealed=kind.is_sealed,
         ratified="ratified" in fields and not mark_failed,
-        decided_on=as_date(fields.get(kind.slug_date_field)) if kind.slug_date_field else None,
+        decided_on=date_part(fields.get(kind.slug_date_field)) if kind.slug_date_field else None,
         headings=frozenset(line.lstrip("#").strip() for line in lines_outside_fences(body) if line.startswith("#")),
         sources=_mark_sources(fields.get("ratified")),
         stated_paths=tuple(

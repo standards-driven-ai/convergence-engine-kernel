@@ -2,12 +2,11 @@
 backlog_item_uuid: 02169f49-f7c1-4446-9d97-5fa72cb20e8c
 backlog_item_slug: stop-conditions-for-messages
 title: "Stop-guard conditions for unread mail, an unarmed wait and unrecorded work"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-06
-discovered_by: "The steward-messaging consideration, 2026-12-06"
 trigger: "When the stop guard and engine-signal are both in the kernel"
 concerns: [session-conduct]
 cites_decisions:
@@ -29,6 +28,8 @@ Three conditions for the kernel's stop guard, each one the session can close:
 A session that stops with an unread `cancel` keeps doing work nobody wants; one that stops without its wait cannot be woken; one that stops with unrecorded work loses it if a successor takes over.
 
 ## Context to Resume
+
+Found during: The steward-messaging consideration, 2026-12-06.
 
 - The stop guard is in the kernel (`guideline:stop-guard`); these conditions join it. `engine-signal` is built: unread mail is a message with no acknowledgement in the engine's stream, and a message drafted and not sent is a draft in the engine's git-ignored `.engine-signal/drafts/`.
 - A trial on 2026-12-03 delivered one message and a burst of twelve through a stop condition before the session stopped, one continuation each, and released a session whose mail could not be closed.

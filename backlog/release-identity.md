@@ -2,12 +2,11 @@
 backlog_item_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c
 backlog_item_slug: release-identity
 title: "Release identity: a signed official list of engines and standards packages"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-25
-discovered_by: "The kernel's early planning"
 trigger: "Due at the first public release"
 concerns: [change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ At the first public release: an official list of engines and standards packages 
 A name or a UUID is a claim, not proof. Without a signed list, an unofficial copy can reuse an official engine's name or UUID.
 
 ## Context to Resume
+
+Found during: The kernel's early planning.
 
 Design: a private working paper; `decision:2026-11-27-a-release-starts-fresh-and-goes-through-a-dedicated-release-repository` holds what is ruled. Not established: attestation availability by plan and visibility; whether signed tags alone suffice.
 

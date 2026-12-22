@@ -2,12 +2,11 @@
 backlog_item_uuid: 80484e3c-2676-4c0b-b496-b47730ad8412
 backlog_item_slug: light-guardrails-by-kind-of-work
 title: "Test whether some kinds of work need only light guardrails instead of the full review battery"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-26
-discovered_by: "Planning, 2026-11-26"
 trigger: "The writing voice exists and can be checked by a short sample"
 concerns: [guardrails, efficiency]
 cites_decisions:
@@ -26,6 +25,8 @@ An experiment: for short work in a known shape (adapting material the maintainer
 Posts would come out in the voice without waiting minutes, at a tiny cost per check. If it holds, other kinds of work may be similar, and the kernel, engines and standards would need a way to tell kinds of work apart and give each its level of checking. If it does not hold, reliability wins.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-26.
 
 - To explore: a mode in which the full guardrail review battery, including all of the kernel's guardrails, does not run, and whether a small, requested writing sample can still be made to apply all of the guidance specific to a voice.
 - An exploration, not a ruling.

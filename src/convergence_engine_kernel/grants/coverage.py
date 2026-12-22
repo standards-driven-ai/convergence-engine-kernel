@@ -9,6 +9,7 @@ from typing import Any
 
 from convergence_engine_kernel.grants.model import Coverage
 from convergence_engine_kernel.record_kinds import REPOSITORY_SCOPE
+from convergence_engine_kernel.records.recorded_by import ENGINE_UUID_KEY, RECORDED_BY_FIELD
 
 RATIFY_RESULT = "ratify-result"
 
@@ -30,5 +31,11 @@ def record_coverage(
         concerns=tuple(concerns),
         result_kind=kind_name if capability == RATIFY_RESULT else None,
         module_slug=module_slug,
-        recorded_by_engine_uuid=recorded_by if isinstance(recorded_by := fields.get("recorded_by_engine_uuid"), str) else None,
+        recorded_by_engine_uuid=_recording_engine(fields.get(RECORDED_BY_FIELD)),
     )
+
+
+def _recording_engine(recorded_by: Any) -> str | None:
+    """The engine a Change's `recorded_by` names, which a grant's `recorded_by_engine_uuids` matches; None where none."""
+    engine_uuid = recorded_by.get(ENGINE_UUID_KEY) if isinstance(recorded_by, Mapping) else None
+    return engine_uuid if isinstance(engine_uuid, str) else None

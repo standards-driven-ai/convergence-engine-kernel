@@ -2,12 +2,11 @@
 backlog_item_uuid: bc6e07f1-79fb-468c-a5e2-7aa24fb0982e
 backlog_item_slug: results-and-records-of-actions
 title: "Distinguish an engine's results from the records of actions it took"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07
-discovered_by: "General points harvested from reasons given for writing edits"
 trigger: "The kernel defines `result` or `result kind` as a term, or the first engine whose work is an action declares what it produces"
 concerns: [vocabulary, repository-structure]
 cites_registries:
@@ -27,6 +26,8 @@ Not every engine stores a result. Some produce a result that is kept and built o
 Without the distinction, a description of an engine ("holds the results and the record of how they were made") reads as if every engine stores results, which is inaccurate for engines that act. An engine whose work is an action could also be pressed to invent a result kind it does not need, or to store its records where results live.
 
 ## Context to Resume
+
+Found during: General points harvested from reasons given for writing edits.
 
 - Source: reasons given for an edit that added "when applicable" to a description saying an engine holds its results.
 - The discipline definition already separates effect classes (`decision:2026-11-25-discipline-module-and-engine`), so an acting engine is foreseen; its output is what is undefined.

@@ -2,12 +2,11 @@
 backlog_item_uuid: 9d2e8263-1993-4cea-ad44-225e851236ba
 backlog_item_slug: declared-capabilities-reach-the-grant-checks
 title: "Capabilities an engine or standard module declares reach the grant checks"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
-discovered_by: "Review battery on the module-signing change, 2026-12-09"
 trigger: "An engine's own capability (such as prioritize-requests or ratify-ruling) must be granted, or two selected standard modules sign kinds under one capability name"
 concerns: [decision-records]
 cites_decisions:
@@ -31,6 +30,8 @@ The grant checks know the kernel's capabilities and the `signed_by` of the selec
 Until an engine's capabilities are known, its sealed kinds cannot be signed under a grant, and its permissions (the steward's defaults) cannot be granted as `guideline:members-and-grants` § Grants describes. A group that wants a default role confirming use cases has no way to write one. The collision lets selecting a module silently give a member more than their grant was written for.
 
 ## Context to Resume
+
+Found during: Review battery on the module-signing change, 2026-12-09.
 
 - Where it came from: the review of `decision:2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug`, which leaves the engine's capabilities and the collision open (Consequences, When to revisit); the review found the other two.
 - An engine registers its own capabilities in its declaration (`registry:capabilities`); the kernel does not yet read them for grants, and a declaration has no key for them beyond a kind's `signed_by`.

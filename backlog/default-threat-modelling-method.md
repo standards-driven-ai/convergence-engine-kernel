@@ -2,12 +2,11 @@
 backlog_item_uuid: a1e586f1-e906-4e2b-a813-3219980dc425
 backlog_item_slug: default-threat-modelling-method
 title: "Decide a default threat-modelling method for technical designs"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "Planning, 2026-12-08"
 trigger: "Before a standard first requires a threat model of a technical design"
 concerns: [standards-packages, guardrails]
 cites_decisions:
@@ -25,6 +24,8 @@ No standard names a default method for threat-modelling a technical design, so e
 Two sessions modelling the same design with different methods would find different threats and could not be compared, and a reviewer could not check a threat model against a method nobody named. Until a default exists, a design's threat model is whatever its author chose.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-08.
 
 - No default is set now, on purpose: no design standard yet requires a threat model.
 - Weigh each method by what it finds, its cost per design, whether an agent can apply it consistently, and whether a guardrail can check its result. Every claim about a method is cited to its owning source when this is taken up.

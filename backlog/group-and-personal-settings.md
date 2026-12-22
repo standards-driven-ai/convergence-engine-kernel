@@ -2,12 +2,11 @@
 backlog_item_uuid: a276030a-ba46-4fb9-a6a8-0d6fdb1c3420
 backlog_item_slug: group-and-personal-settings
 title: "Classify every setting as group or personal, and let a member override only personal ones"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "Planning, 2026-12-08"
 trigger: "Before a second member joins a group"
 concerns: [repository-structure, session-conduct]
 cites_decisions:
@@ -26,6 +25,8 @@ The group holds every setting. Settings about how the workspace works, how infor
 Until it is built, one member can change for everyone how records are written (for example, how members are cited), and nothing tells a member which settings are theirs to choose.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-08.
 
 - **Ruled 2026-12-08** (the conflicts that held this back in the launch round):
   - **Measurement switches are group settings.** The `advanced.measurement.*` switches record information, so a member cannot set them. This departs from `decision:2026-11-26-measurement-is-an-advanced-opt-in` ("switched per member"), which is merged, so building it needs a Decision that revises it.

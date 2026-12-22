@@ -2,12 +2,11 @@
 backlog_item_uuid: 7e271003-4b09-454a-b754-b44f5a66676b
 backlog_item_slug: principle-alignment-check
 title: "The alignment check: principles in tension, settled by the product's posture"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The third standards-organization consideration, on principles in tension"
 trigger: "The first real tension declared with a posture"
 concerns: [standards-packages]
 cites_decisions:
@@ -25,6 +24,8 @@ The check that, for one lock and the posture of the product it serves, every ten
 Conflicting principles selected for one project are a warning sign unless the product's posture separates them cleanly. The check is specified and cannot run yet: no tension has yet been declared with a posture.
 
 ## Context to Resume
+
+Found during: The third standards-organization consideration, on principles in tension.
 
 - `decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them` § Decision, points 5 to 7.
 - The cheap sources of declarations are built: `principles_set_aside` and the `TENSION_UNDECLARED` notice.

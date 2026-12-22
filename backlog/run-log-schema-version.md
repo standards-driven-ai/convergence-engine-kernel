@@ -2,12 +2,11 @@
 backlog_item_uuid: 40ed9b92-cf0c-4b23-b16f-4f2f21dd8495
 backlog_item_slug: run-log-schema-version
 title: "Run logs carry a record schema version, with a template and a migration step"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
-discovered_by: "The review battery's re-run over the re-run scoping change (guardrail:versioning-semantics)"
 trigger: "The first change to the run log's shape that needs a run log to state its version, or that needs committed run logs migrated"
 concerns: [guardrails]
 cites_decisions:
@@ -25,6 +24,8 @@ The `run_log` kind declares `record_schema_version: 1` in `record-kinds.yaml`, b
 Until this is done, a kernel pinned before a shape change refuses a newer run log by its unknown key, not by its version.
 
 ## Context to Resume
+
+Found during: The review battery's re-run over the re-run scoping change (guardrail:versioning-semantics).
 
 - The question came from `guardrail:versioning-semantics` and `guardrail:ruling-conformance` on the battery's re-run over `decision:2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed`.
 - Why the kind stayed at version 1 when it gained `reviewed_head` and `reviewed_since`: `decision:2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed` § Consequences.

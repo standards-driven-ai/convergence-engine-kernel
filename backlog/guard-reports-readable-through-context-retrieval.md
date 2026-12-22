@@ -2,12 +2,11 @@
 backlog_item_uuid: fd6fd6e8-37e9-4e98-b0b4-3f56d5c776b4
 backlog_item_slug: guard-reports-readable-through-context-retrieval
 title: "Guardrail reviewers cannot read the pull request description through engine-context-retrieval"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
-discovered_by: "A kernel session, on a maintainer's direction, 2026-12-09"
 trigger: "The next change to engine-context-retrieval's index or to the checklist reviewers' allowed commands"
 concerns: [guardrails]
 cites_guidelines:
@@ -25,6 +24,8 @@ The review battery drafts the pull request description (`guideline:review-batter
 A reviewer that checks the change against what the description says it does (a claim the description makes, a scope it states) either works without it or reaches outside its allowed commands, which the battery forbids.
 
 ## Context to Resume
+
+Found during: A kernel session, on a maintainer's direction, 2026-12-09.
 
 - Found while preparing a kernel pull request; the blind readers must still never see the description (`guardrail:explain-back`), so any change keeps it out of their reach.
 

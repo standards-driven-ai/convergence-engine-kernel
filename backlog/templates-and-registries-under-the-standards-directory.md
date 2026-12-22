@@ -2,12 +2,11 @@
 backlog_item_uuid: 7c9213ce-096e-4ea8-b5c3-e647b54e89c9
 backlog_item_slug: templates-and-registries-under-the-standards-directory
 title: "Move templates and registries under the standards directory, as ruled"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-08
-discovered_by: "The transition audit, 2026-12-08"
 trigger: "Before a second engine is generated from the scaffold after launch, or when the kernel's standards directory is settled"
 concerns: [repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ cites_decisions:
 A ratified Decision is not yet carried out, so every engine generated now takes the old layout and will need moving, and a reader of the Decision finds the repositories contradicting it. The move is cheapest while there are few engine repositories.
 
 ## Context to Resume
+
+Found during: The transition audit, 2026-12-08.
 
 - The Decision's Consequences: the kernel's own layout follows when its standards directory is settled.
 - Paths to change: the `homes` of the `registry` kind in `record-kinds.yaml` (`registries/{slug}.md`), the scaffold's templates under `templates/engine-repository/`, `engine-record`'s template lookup, lint's reading of registries, and the context tool's index.

@@ -2,12 +2,11 @@
 backlog_item_uuid: d0786296-ae64-4cb3-83cb-120faf5a68d8
 backlog_item_slug: saved-version-index-in-ci
 title: "A saved version index in continuous integration, and the Change check on every pull request"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The versioning consideration's implementation plan"
 trigger: "A result cites a commit older than the range continuous integration fetches, or the first Change record is written"
 concerns: [change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ Two pieces wait for continuous integration: restoring a saved version index and 
 Continuous integration checks out one commit, so it cannot build the index from history or read a pull request's range. Without the Change check, a Change's declared records and its commits can disagree unnoticed until `task versions -- agreement` runs locally.
 
 ## Context to Resume
+
+Found during: The versioning consideration's implementation plan.
 
 `decision:2026-12-08-the-kernel-keeps-a-local-version-index`. A catch-up costs about 0.2 milliseconds a commit; a first build costs minutes at 1,000,000 commits, so CI never builds one from nothing. Until a saved index exists, a check reads only citations whose commit lies inside the range CI fetched and reports older ones as unchecked (`READ_AT_UNCHECKED`).
 

@@ -2,12 +2,11 @@
 backlog_item_uuid: f5c3f77a-15f7-4d50-a254-154b8db77268
 backlog_item_slug: sample-workspace-from-the-kernel
 title: "A template workspace the kernel generates, to start a group or test an engine from"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-08
-discovered_by: "The transition audit, 2026-12-08"
 trigger: "After launch"
 concerns: [repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ A template or sample workspace that the kernel generates, as `engine-scaffold cr
 A new group, or a test of an engine, starts today from an existing workspace or by hand, which copies one group's choices and risks carrying its private content. A generated workspace gives every group the same starting shape, gives tests a workspace that holds no personal data, and shows a newcomer what a workspace holds.
 
 ## Context to Resume
+
+Found during: The transition audit, 2026-12-08.
 
 - `engine-scaffold` has one command, `create`, for engine repositories (`decision:2026-11-25-engines-are-generated-from-one-scaffold`); nothing generates a workspace.
 - No link from an official repository to any real workspace is allowed, so the sample must be invented, never derived from a group's own workspace.

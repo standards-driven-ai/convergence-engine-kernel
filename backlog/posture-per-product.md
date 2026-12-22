@@ -2,12 +2,11 @@
 backlog_item_uuid: 5558c399-d7d2-4643-a4a1-5876bd7a948d
 backlog_item_slug: posture-per-product
 title: "A selectable posture per product that guides assumptions"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-27
-discovered_by: "Planning, 2026-11-27"
 trigger: "Software Product defines its first standards that need a posture"
 concerns: [standards-packages, vocabulary]
 cites_decisions:
@@ -25,6 +24,8 @@ Generalize the first engine's posture (formerly stance): a registered, selectabl
 The same group runs products at different stages; one posture for the group would push every product the same way.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-27.
 
 - The concept could be useful more generally, might be renamed, and might vary per product rather than per group; it is worth registering and applying.
 - The 2026-12-03 versioning ruling refers to a project posture weighing short-term wins and experiments against long-term results.

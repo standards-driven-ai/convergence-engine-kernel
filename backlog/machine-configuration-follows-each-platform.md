@@ -2,12 +2,11 @@
 backlog_item_uuid: 85cce464-8db3-4c9c-a5b6-147997b1f498
 backlog_item_slug: machine-configuration-follows-each-platform
 title: "The machine's configuration lives in each platform's settings folder"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-09
-discovered_by: "Reviewing where the kernel reads a machine's own configuration"
 trigger: "The first user on Linux with XDG_CONFIG_HOME set, or the first user on Windows"
 concerns: [repository-structure]
 cites_guidelines:
@@ -25,6 +24,8 @@ The machine's own configuration, today the workspace directory at `~/.config/con
 A Linux user who sets `XDG_CONFIG_HOME` expects every tool's settings there and will not find, or will duplicate, the kernel's; on Windows the fixed path lands in a dot-folder of the home directory that the platform's conventions do not use. The cache and the configuration then follow two different rules on one machine.
 
 ## Context to Resume
+
+Found during: Reviewing where the kernel reads a machine's own configuration.
 
 - The path and the variable: `workspace_directory_file` in `src/convergence_engine_kernel/grants/workspaces.py`; read by lint and by `engine-record ratify` (`guideline:members-and-grants` § Where Members and Grants Are Read).
 - The precedent that already follows the platform: `default_cache_path` in `src/convergence_engine_kernel/discovery/cache.py` (`XDG_CACHE_HOME`, else `~/.cache`).

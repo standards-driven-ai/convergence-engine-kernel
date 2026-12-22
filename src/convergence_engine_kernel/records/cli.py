@@ -48,6 +48,7 @@ from convergence_engine_kernel.records.create import (
     with_cites_lines,
 )
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
+from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_from_harness
 from convergence_engine_kernel.records.tables import sort_union_tables
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX
 from convergence_engine_kernel.review.battery import members_for_signing
@@ -150,7 +151,6 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     backlog.add_argument("--trigger", required=True, help="the condition that makes it worth doing, or on-request")
     backlog.add_argument("--category", action="append", required=True, help="a value from registry:backlog-kinds (repeat for each)")
     backlog.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
-    backlog.add_argument("--discovered-by", required=True, help="who or what found it, in one line (never a personal name)")
     backlog.add_argument(
         "--cites",
         action="append",
@@ -159,6 +159,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         help="the UUID of a record it cites; written in cites_{the record's kinds}, its kind and title copied (repeat)",
     )
     backlog.add_argument("--date", type=_date, default=None, help="the discovery date (default: today)")
+    _add_recorded_by_arguments(backlog)
 
     change = kinds.add_parser("change", help="a draft Change, at changes/{YYYY}/{MM}/{DD}/{slug}.md: one change to one thing")
     change.add_argument("--slug", required=True, help="words joined by hyphens; the folders name the UTC day its UUID is minted")
@@ -176,7 +177,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     )
     change.add_argument("--requested-in", default=None, help="what asked for it: a value from registry:change-origins")
     change.add_argument("--request-uuid", default=None, help="the steward's request UUID, with --requested-in member-request")
-    change.add_argument("--recorded-by-engine-uuid", default=None, help="the engine recording it; left out on a person's own Change")
+    _add_recorded_by_arguments(change)
     change.add_argument("--no-select", action="store_true", help="leave this worktree's selected Change as it is")
 
     assumption = kinds.add_parser(
@@ -185,9 +186,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     assumption.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
     assumption.add_argument("--title", required=True, help="the Assumption in a few words; becomes its H1")
     assumption.add_argument("--gap-kind", required=True, help="a value from registry:gap-kinds")
-    assumption.add_argument("--assumed-by-agent-name", default=None, help="the agent that filled the gap (or --assumed-by-member-uuid)")
-    assumption.add_argument("--assumed-by-member-uuid", default=None, help="the member who filled the gap without its owner")
-    assumption.add_argument("--date", type=_date, default=None, help="the day it was assumed (default: today)")
+    _add_recorded_by_arguments(assumption)
 
     objection = kinds.add_parser(
         "objection", help="a draft objection to a Change or a Decision, at objections/{YYYY}/{MM}/{date}-{slug}.md"
@@ -196,6 +195,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     objection.add_argument("--title", required=True, help="the objection in a few words; becomes its H1")
     objection.add_argument("--objects-to", required=True, help="the UUID of the Change or Decision objected to")
     objection.add_argument("--date", type=_date, default=None, help="the day it is raised (default: today)")
+    _add_recorded_by_arguments(objection)
 
     waiver = kinds.add_parser("waiver", help="a draft waiver of one check's findings at one path, at waivers/{YYYY}/{MM}/{date}-{slug}.md")
     waiver.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
@@ -375,6 +375,27 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     return parser
 
 
+def _add_recorded_by_arguments(parser: argparse.ArgumentParser) -> None:
+    """What made the record (artifact-types/registry.md § What Made a Record): the agent and model the harness names in
+    ENGINE_AGENT_NAME and ENGINE_AGENT_MODEL, or the member --member-uuid names; refused when neither is given."""
+    parser.add_argument(
+        "--member-uuid",
+        default=None,
+        help="the member who made it, for a member's own record; refused while the harness names an agent "
+        "(an agent's record takes its agent and model from ENGINE_AGENT_NAME and ENGINE_AGENT_MODEL)",
+    )
+    parser.add_argument(
+        "--engine-uuid",
+        default=None,
+        help="the engine recording it (default: this repository's, from engine.yaml; left out outside an engine)",
+    )
+
+
+def now() -> datetime.datetime:
+    """The clock an Assumption is stamped from; tests replace it."""
+    return datetime.datetime.now(datetime.UTC)
+
+
 def main(argv: list[str] | None = None) -> int:
     given = sys.argv[1:] if argv is None else argv
     # `new` offers the kinds in force at --root; `ratify` and `sign-statement` read the kinds in force at each path themselves.
@@ -458,23 +479,23 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             changed_paths=tuple(arguments.changed_path),
             requested_in=arguments.requested_in,
             request_uuid=arguments.request_uuid,
-            recorded_by_engine_uuid=arguments.recorded_by_engine_uuid,
         )
-        path = create_change(root, arguments.slug, arguments.title, arguments.concern, links)
+        path = create_change(root, arguments.slug, arguments.title, arguments.concern, _recorded_by(root, arguments), links)
         if not arguments.no_select:
             select_new_change(root, path)
     elif arguments.kind == "assumption":
         path = create_assumption(
             root,
-            arguments.date or today,
+            now(),
             arguments.slug,
             arguments.title,
             arguments.gap_kind,
-            arguments.assumed_by_agent_name,
-            arguments.assumed_by_member_uuid,
+            _recorded_by(root, arguments),
         )
     elif arguments.kind == "objection":
-        path = create_objection(root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to)
+        path = create_objection(
+            root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to, _recorded_by(root, arguments)
+        )
     elif arguments.kind == "waiver":
         path = create_waiver(
             root, arguments.date or today, arguments.slug, arguments.title, arguments.check, arguments.path, arguments.finding
@@ -487,7 +508,7 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             arguments.trigger,
             arguments.category,
             arguments.concern,
-            arguments.discovered_by,
+            _recorded_by(root, arguments),
             arguments.cites,
             arguments.date or today,
         )
@@ -519,6 +540,10 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
     else:
         path = _create_declared(root, modules, arguments, today)
     return path
+
+
+def _recorded_by(root: Path, arguments: argparse.Namespace) -> RecordedBy:
+    return recorded_by_from_harness(root, arguments.member_uuid, arguments.engine_uuid)
 
 
 def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:

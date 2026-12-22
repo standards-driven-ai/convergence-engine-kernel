@@ -31,6 +31,7 @@ from convergence_engine_kernel.lint.exception_checks import (
 )
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKind, folder_record_kind, home_path, kernel_kinds
 from convergence_engine_kernel.records.held_guardrails import held_guardrails
+from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_value
 from convergence_engine_kernel.records.render import (
     append_index_row,
     decision_slug,
@@ -180,13 +181,12 @@ BARE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")  # written bare in a f
 
 @dataclass(frozen=True)
 class ChangeLinks:
-    """What a new Change states beside its identity: the records it covers, what asked for it, and who recorded it."""
+    """What a new Change states beside its identity and what made it: the records it covers and what asked for it."""
 
     covers_records: tuple[tuple[str, str], ...] = ()  # (record_uuid, effect)
     changed_paths: tuple[str, ...] = ()
     requested_in: str | None = None  # a value of registry:change-origins
     request_uuid: str | None = None
-    recorded_by_engine_uuid: str | None = None
 
 
 def _change_link_lines(links: ChangeLinks) -> list[str]:
@@ -202,8 +202,6 @@ def _change_link_lines(links: ChangeLinks) -> list[str]:
         require_registered_list("--requested-in", [links.requested_in], read_vocabulary("change-origins"), "change-origins")
     if links.request_uuid is not None and (uuid_version(links.request_uuid) != 7 or links.requested_in != MEMBER_REQUEST):
         raise InvalidArgument(f"--request-uuid is the request's version 7 UUID, given only with --requested-in {MEMBER_REQUEST}")
-    if links.recorded_by_engine_uuid is not None and uuid_version(links.recorded_by_engine_uuid) != 4:
-        raise InvalidArgument("--recorded-by-engine-uuid is the recording engine's version 4 UUID")
     lines = []
     if links.covers_records:
         entries = ", ".join(f"{{record_uuid: {record_uuid}, effect: {effect}}}" for record_uuid, effect in links.covers_records)
@@ -215,8 +213,6 @@ def _change_link_lines(links: ChangeLinks) -> list[str]:
         lines.append(f"requested_in: {links.requested_in}")
     if links.request_uuid is not None:
         lines.append(f"request_uuid: {links.request_uuid}")
-    if links.recorded_by_engine_uuid is not None:
-        lines.append(f"recorded_by_engine_uuid: {links.recorded_by_engine_uuid}")
     return lines
 
 
@@ -225,11 +221,12 @@ def create_change(
     slug_words: str,
     title: str,
     concerns: list[str],
+    recorded_by: RecordedBy,
     links: ChangeLinks | None = None,
     mint: UuidMinter | None = None,
 ) -> Path:
-    """A draft Change at `changes/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted; it is signed
-    with `ratify`, or carries `guardrail_passed`, once ready to merge."""
+    """A draft Change at `changes/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted, naming what
+    made it; it is signed with `ratify`, or carries `guardrail_passed`, once ready to merge."""
     kind = kernel_kinds()["change"]
     slug = require_slug_words(slug_words)
     require_line("--title", title)
@@ -247,6 +244,7 @@ def create_change(
                 "title_yaml": yaml_quoted(title),
                 "title": title,
                 "concerns_yaml": yaml_flow_list(concerns),
+                "recorded_by": recorded_by_value(recorded_by),
                 "change_link_lines": "\n".join(link_lines),
             },
         )
@@ -262,7 +260,7 @@ def create_backlog_item(
     trigger: str,
     categories: list[str],
     concerns: list[str],
-    discovered_by: str,
+    recorded_by: RecordedBy,
     cited_uuids: list[str],
     discovered_on: datetime.date,
     mint: UuidMinter | None = None,
@@ -271,7 +269,6 @@ def create_backlog_item(
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     require_line("--trigger", trigger)
-    require_line("--discovered-by", discovered_by)
     require_registered_list("--category", categories, read_vocabulary("backlog-kinds"), "backlog-kinds")
     require_registered_list("--concern", concerns, read_vocabulary("concerns"), "concerns")
     _record_path(root, kind, slug)
@@ -286,7 +283,7 @@ def create_backlog_item(
                 "title": title,
                 "categories_yaml": yaml_flow_list(categories),
                 "discovered_on": discovered_on.isoformat(),
-                "discovered_by_yaml": yaml_quoted(discovered_by),
+                "recorded_by": recorded_by_value(recorded_by),
                 "trigger_yaml": yaml_quoted(trigger),
                 "concerns_yaml": yaml_flow_list(concerns),
                 "cites_lines": cited,
@@ -652,28 +649,24 @@ def create_declared(
 
 def create_assumption(
     root: Path,
-    assumed_on: datetime.date,
+    assumed_at: datetime.datetime,
     slug_words: str,
     title: str,
     gap_kind: str,
-    assumed_by_agent_name: str | None,
-    assumed_by_member_uuid: str | None,
+    recorded_by: RecordedBy,
     mint: UuidMinter | None = None,
 ) -> Path:
-    """A draft Assumption at `assumptions/{YYYY}/{MM}/{date}-{slug}.md`, made by exactly one agent or one member; the
-    Change that relies on it lists it in `relies_on_assumptions` (guideline:assumptions-objections-and-waivers)."""
+    """A draft Assumption at `assumptions/{YYYY}/{MM}/{date}-{slug}.md`, stamped with the moment it was assumed, in UTC
+    to the second, whose date names its slug and folder, and naming the one agent or member that made it; the Change that
+    relies on it lists it in `relies_on_assumptions` (guideline:assumptions-objections-and-waivers)."""
     kind = kernel_kinds()["assumption"]
+    if assumed_at.utcoffset() is None:
+        raise InvalidArgument("an Assumption's time is stamped with its offset, to be written in UTC")
+    moment = assumed_at.astimezone(datetime.UTC).replace(microsecond=0)
+    assumed_on = moment.date()
     slug = decision_slug(assumed_on, require_slug_words(slug_words))
     require_line("--title", title)
     require_registered("--gap-kind", gap_kind, read_vocabulary("gap-kinds"), "gap-kinds")
-    if (assumed_by_agent_name is None) == (assumed_by_member_uuid is None):
-        raise InvalidArgument("give exactly one of --assumed-by-agent-name and --assumed-by-member-uuid")
-    if assumed_by_member_uuid is not None:
-        if uuid_version(assumed_by_member_uuid) is None:
-            raise InvalidArgument(f"--assumed-by-member-uuid {assumed_by_member_uuid} is not a UUID")
-        assumed_by_line = f"assumed_by_member_uuid: {assumed_by_member_uuid}"
-    else:
-        assumed_by_line = f"assumed_by_agent_name: {yaml_quoted(require_line('--assumed-by-agent-name', assumed_by_agent_name or ''))}"
     _record_path(root, kind, slug, assumed_on)
     text = without_template_guidance(
         render_template(
@@ -683,8 +676,8 @@ def create_assumption(
                 "assumption_slug": slug,
                 "title_yaml": yaml_quoted(title),
                 "title": title,
-                "assumed_on": assumed_on.isoformat(),
-                "assumed_by_line": assumed_by_line,
+                "assumed_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "recorded_by": recorded_by_value(recorded_by),
                 "gap_kind": gap_kind,
             },
         )
@@ -701,10 +694,11 @@ def create_objection(
     slug_words: str,
     title: str,
     objects_to_uuid: str,
+    recorded_by: RecordedBy,
     mint: UuidMinter | None = None,
 ) -> Path:
-    """A draft objection at `objections/{YYYY}/{MM}/{date}-{slug}.md` to a Change or a Decision in this repository; the
-    raiser signs it with `ratify` under `raise-objection`."""
+    """A draft objection at `objections/{YYYY}/{MM}/{date}-{slug}.md` to a Change or a Decision in this repository, naming
+    what made it; the raiser signs it with `ratify` under `raise-objection`."""
     kind = kernel_kinds()["objection"]
     slug = decision_slug(raised_on, require_slug_words(slug_words))
     require_line("--title", title)
@@ -723,6 +717,7 @@ def create_objection(
                 "title": title,
                 "raised_on": raised_on.isoformat(),
                 "objects_to": objects_to,
+                "recorded_by": recorded_by_value(recorded_by),
             },
         )
     )

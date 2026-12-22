@@ -2,12 +2,11 @@
 backlog_item_uuid: bee12757-60eb-4b60-9bd4-b0d80668ac53
 backlog_item_slug: engine-signal-relays-an-origin
 title: "engine-signal passes a member's words back with their origin"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "Building engine-signal"
 trigger: "When an engine first needs to pass a member's relayed words back to the steward"
 concerns: [session-conduct]
 cites_decisions:
@@ -25,6 +24,8 @@ cites_decisions:
 Until then an engine that needs to pass a member's words back can only refer to the received message by its `message_uuid`; the words reach the steward only through that reference.
 
 ## Context to Resume
+
+Found during: Building engine-signal.
 
 - The header's `origin` is written by the tools, never by a model (`pattern:engine-message` § The Header). The tool must copy it from a message in this engine's own stream, never take it as an argument.
 - The framing check reads the origin's words as the member's, not as the engine's framing, so the closed question may need to say so.

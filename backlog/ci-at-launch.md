@@ -2,12 +2,11 @@
 backlog_item_uuid: 6204effe-199d-4da0-9fe8-b1dc7b1b2107
 backlog_item_slug: ci-at-launch
 title: "Turn on CI when the kernel is public"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-05
-discovered_by: "Planning, 2026-12-05"
 trigger: "Launch, when the kernel repository is public"
 concerns: [guardrails, change-control]
 cites_decisions:
@@ -25,5 +24,7 @@ Turn on continuous integration for the kernel and the engines once the kernel is
 Until launch only the maintainer's agents commit, and they run every check locally. After launch, outside contributions need CI.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-05.
 
 - CI waits for launch, when the kernel is public, and may fail until then. The checks run locally, and no one else is committing yet.

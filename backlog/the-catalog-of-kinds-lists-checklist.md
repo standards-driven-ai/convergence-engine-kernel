@@ -2,12 +2,11 @@
 backlog_item_uuid: e1c0856a-946a-47f6-97b6-6dd0bdfa9e86
 backlog_item_slug: the-catalog-of-kinds-lists-checklist
 title: "The standards repository's catalog of kinds lists the checklist kind"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
-discovered_by: "The review battery's re-run over the record-kind boundaries"
 trigger: "The standards repository holds a catalog of kinds"
 concerns: [repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ cites_decisions:
 Until the entry exists, a session proposing a new kind cannot find `checklist` in the catalog when it checks for overlap (§ When a New Kind Is Warranted, 3).
 
 ## Context to Resume
+
+Found during: The review battery's re-run over the record-kind boundaries.
 
 - The entry waits until the catalog exists: the admitting Decision's § Consequences says so, and its ratification mark backs that text.
 - The entry belongs to the standards repository, whose session writes it; this item keeps the kernel's side until it lands.

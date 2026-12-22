@@ -2,12 +2,11 @@
 backlog_item_uuid: 1116b820-1b0f-400e-94a6-c09163c64d54
 backlog_item_slug: module-trust
 title: "Trust rules before an outside publisher's standard module is selected"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-02
-discovered_by: "Designing how the kernel declares and loads standard modules"
 trigger: "The first standard module selected from a publisher other than the maintainer's"
 concerns: [standards-packages, guardrails]
 cites_decisions:
@@ -25,6 +24,8 @@ Rules a selecting repository applies before a standard module from an outside pu
 A selected standard module is text an agent obeys, and a standard module with a check provider runs code inside `engine-lint` with the kernel's permissions. Today the only publisher is the maintainer, and a pin is a reviewed change to the selecting repository, so the pin itself is the trust decision. Once others publish, a pin alone does not say whether that code or text should be trusted.
 
 ## Context to Resume
+
+Found during: Designing how the kernel declares and loads standard modules.
 
 - `decision:2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel` binds a provider to the standard module at the locked commit and digest, and runs it only where `.engine-lint.yaml` lists it under `extensions:`.
 - The joint consideration on organizing standards (2026-12-01, not yet ruled) reserved three rules for the first outside publisher: the 14-day minimum age, a declared "standards only, no programs" kind of standard module, and signed lists.

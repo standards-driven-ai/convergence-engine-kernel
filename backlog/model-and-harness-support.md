@@ -2,12 +2,11 @@
 backlog_item_uuid: bc4b2234-bff5-45cf-8537-1f7d94d529a0
 backlog_item_slug: model-and-harness-support
 title: "Engines that state the models they were tested with, and models accepted by sample cases"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "Planning, 2026-11-25"
 trigger: "The first live run of a non-Claude model on OpenCode, or the open-source release"
 concerns: [guardrails, repository-structure]
 cites_decisions:
@@ -35,6 +34,8 @@ Remaining:
 More people can test and use convergence engines if the engines are not tied to one provider. A stated test record tells a member what to expect before they rely on an untested model, and `guideline:harness-support` counts a harness supported only once its models have been tested with the engines.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-25.
 
 - First end-to-end test of Kimi on OpenCode (2026-12-08): not run. OpenCode v2.4.4 is installed, but its only provider here is OpenCode's own free models (`opencode models`); `--model moonshotai/kimi-k3.1-pro` is refused (`Model unavailable`). What a maintainer sets up, with no key in any file:
   - A Moonshot AI API key, given to OpenCode either through `opencode auth login`, choosing Moonshot AI (stored in OpenCode's own credential store) or as `MOONSHOT_API_KEY` in the shell that starts OpenCode. The models.dev catalog OpenCode reads names provider `moonshotai`, that variable, base URL `https://api.moonshot.ai/v1`, and model `kimi-k3.1-pro` (github.com/anomalyco/models.dev `providers/moonshotai/provider.toml` and `models/`, read 2026-12-08); opencode.ai/docs/providers has no Moonshot section (read 2026-12-08).

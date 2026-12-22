@@ -27,6 +27,14 @@ def isolated_machine_configuration(tmp_path_factory: pytest.TempPathFactory, mon
     return directory
 
 
+@pytest.fixture(autouse=True)
+def harness_names_the_main_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test runs as a plain main session on a pinned model, as a harness that names what makes a record would say
+    (artifact-types/registry.md § What Made a Record); a test of another case sets or removes the variables itself."""
+    monkeypatch.setenv("ENGINE_AGENT_NAME", "")
+    monkeypatch.setenv("ENGINE_AGENT_MODEL", "claude-opus-5-5")
+
+
 def fixed_uuid(number: int, version: int) -> str:
     return str(uuid.UUID(int=number, version=version))
 

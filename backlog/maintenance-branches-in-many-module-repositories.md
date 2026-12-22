@@ -2,12 +2,11 @@
 backlog_item_uuid: 9f7b72c0-869d-47f1-912c-48423741e0d4
 backlog_item_slug: maintenance-branches-in-many-module-repositories
 title: "The maintenance-branch procedure and its check for repositories of many standard modules"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The versioning consideration's implementation plan"
 trigger: "The first 1.0.0 release that has a successor"
 concerns: [change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ The procedure for a maintenance branch of a repository holding many standard mod
 A maintenance branch made from one standard module's tag carries every other standard module at that old state, so a patch could silently change another standard module's release.
 
 ## Context to Resume
+
+Found during: The versioning consideration's implementation plan.
 
 `guideline:versioning` § Old Release Lines. Not tested: the branch is named for the standard module and major, and a check confirms a patch release touches only that standard module's directory.
 

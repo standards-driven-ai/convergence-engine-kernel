@@ -39,6 +39,7 @@ from convergence_engine_kernel.harness.model_grades import (
     STANDARD_GRADE_KEY,
     UNAVAILABLE_MODELS_KEY,
     GradeModels,
+    GradePins,
     ResolvedGrade,
     grade_pins_from,
     merged_pins,
@@ -112,15 +113,7 @@ def read_grade_models(root: Path) -> GradeModels:
     """The kernel's grade pins and standard grades with the repository's replacements, the models its person lists
     unavailable, and the direction the group has a grade with nothing available fall (`advanced.grade_fallback_order`)."""
     grades = capability_grades()
-    kernel_raw = load_yaml(read_kernel_file(KERNEL_PINS_FILE))
-    if not isinstance(kernel_raw, dict) or set(kernel_raw) != {STANDARD_GRADE_KEY, MODEL_GRADES_KEY}:
-        raise MalformedRecord(f"the kernel's {KERNEL_PINS_FILE} holds {STANDARD_GRADE_KEY} and {MODEL_GRADES_KEY} only")
-    kernel = grade_pins_from(kernel_raw[MODEL_GRADES_KEY], f"{KERNEL_PINS_FILE}: {MODEL_GRADES_KEY}", grades)
-    standards = standard_grades_from(kernel_raw[STANDARD_GRADE_KEY], f"{KERNEL_PINS_FILE}: {STANDARD_GRADE_KEY}", grades)
-    repository_raw = _read_yaml(root / CONFIG_FILE, CONFIG_FILE)
-    repository_raw = repository_raw if isinstance(repository_raw, dict) else {}
-    repository = grade_pins_from(repository_raw.get(MODEL_GRADES_KEY), f"{CONFIG_FILE}: {MODEL_GRADES_KEY}", grades)
-    standards |= standard_grades_from(repository_raw.get(STANDARD_GRADE_KEY), f"{CONFIG_FILE}: {STANDARD_GRADE_KEY}", grades)
+    pins, standards = _pins_and_standard_grades(root, grades)
     unavailable: dict[str, frozenset[str]] = {}
     for path in _local_config_paths(root):
         local = _read_yaml(path, LOCAL_CONFIG_FILE)
@@ -133,7 +126,30 @@ def read_grade_models(root: Path) -> GradeModels:
         ).items():
             unavailable[harness] = unavailable.get(harness, frozenset()) | models
     fallback_order = read_group_settings(root).configuration.setting(GRADE_FALLBACK_ORDER_KEY).value
-    return GradeModels(merged_pins(kernel, repository), standards, unavailable, grades, str(fallback_order))
+    return GradeModels(pins, standards, unavailable, grades, str(fallback_order))
+
+
+def _pins_and_standard_grades(root: Path, grades: tuple[str, ...]) -> tuple[GradePins, dict[str, str]]:
+    """The kernel's grade pins and standard grades, with the repository's replacements from its `.engine-harness.yaml`."""
+    kernel_raw = load_yaml(read_kernel_file(KERNEL_PINS_FILE))
+    if not isinstance(kernel_raw, dict) or set(kernel_raw) != {STANDARD_GRADE_KEY, MODEL_GRADES_KEY}:
+        raise MalformedRecord(f"the kernel's {KERNEL_PINS_FILE} holds {STANDARD_GRADE_KEY} and {MODEL_GRADES_KEY} only")
+    kernel = grade_pins_from(kernel_raw[MODEL_GRADES_KEY], f"{KERNEL_PINS_FILE}: {MODEL_GRADES_KEY}", grades)
+    standards = standard_grades_from(kernel_raw[STANDARD_GRADE_KEY], f"{KERNEL_PINS_FILE}: {STANDARD_GRADE_KEY}", grades)
+    repository_raw = _read_yaml(root / CONFIG_FILE, CONFIG_FILE)
+    repository_raw = repository_raw if isinstance(repository_raw, dict) else {}
+    repository = grade_pins_from(repository_raw.get(MODEL_GRADES_KEY), f"{CONFIG_FILE}: {MODEL_GRADES_KEY}", grades)
+    standards |= standard_grades_from(repository_raw.get(STANDARD_GRADE_KEY), f"{CONFIG_FILE}: {STANDARD_GRADE_KEY}", grades)
+    return merged_pins(kernel, repository), standards
+
+
+def pinned_model_ids(root: Path) -> frozenset[str]:
+    """Every model ID the pins in force list, for any discipline, harness and grade: the kernel's `model-grades.yaml` with
+    the repository's replacements (guideline:model-pinning). A record names the model that made it from these."""
+    pins, _ = _pins_and_standard_grades(root, capability_grades())
+    return frozenset(
+        model for by_harness in pins.values() for by_grade in by_harness.values() for models in by_grade.values() for model in models
+    )
 
 
 @dataclass(frozen=True)

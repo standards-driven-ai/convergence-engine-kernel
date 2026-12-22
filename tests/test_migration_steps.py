@@ -470,3 +470,47 @@ class TestAgentDefinitionsAsRecords:
         text = self.STEP.migrate(self.HAND_WRITTEN)
         assert text.startswith(f'---\nagent_definition_uuid: {FIXTURE_MINTED_UUID}\nagent_definition_slug: helper\ntitle: "Helper"\n')
         assert "\nname:" not in text and "---\n\n# Helper\n\nHelp.\n" in text
+
+
+class TestRecordsNameWhatMadeThem:
+    STEP = STEP_BY_SLUG["records-name-what-made-them"]
+    ENGINE = "0f63a40f-56d9-494f-82af-fbef5e8bc1bb"
+    MEMBER = "d34b098e-07cd-4331-9010-6bf509f0f0dc"
+
+    def test_a_changes_recording_engine_moves_into_recorded_by_without_a_version_rise(self) -> None:
+        before = f"---\nchange_uuid: x\nrecord_schema_version: 2\nrecorded_by_engine_uuid: {self.ENGINE}\n---\n\n# C\n"
+        after = migrated("changes/2026/12/08/c.md", before)
+        assert after == f"---\nchange_uuid: x\nrecord_schema_version: 2\nrecorded_by: {{engine_uuid: {self.ENGINE}}}\n---\n\n# C\n"
+
+    def test_an_assumptions_member_moves_and_what_it_never_stated_is_left(self) -> None:
+        member = f"---\nassumption_uuid: x\nrecord_schema_version: 2\nassumed_on: 2026-12-08\nassumed_by_member_uuid: {self.MEMBER}\n---\n"
+        assert f"recorded_by: {{member_uuid: {self.MEMBER}}}\n" in migrated("a.md", member)
+        assert "assumed_on: 2026-12-08\n" in migrated("a.md", member)
+        agent = "---\nassumption_uuid: x\nrecord_schema_version: 2\nassumed_by_agent_name: implementer\n---\n"
+        assert not self.STEP.in_old_shape(agent) and migrated("a.md", agent) == agent
+
+    def test_an_objection_rises_with_nothing_else_changed(self) -> None:
+        before = "---\nobjection_uuid: x\nrecord_schema_version: 2\nurgent: true\n---\n\n# O\n"
+        assert migrated("o.md", before) == before.replace("record_schema_version: 2", "record_schema_version: 3")
+
+    @pytest.mark.parametrize("version", [1, 3])
+    def test_an_objection_at_another_version_is_left(self, version: int) -> None:
+        assert not self.STEP.in_old_shape(f"---\nobjection_uuid: x\nrecord_schema_version: {version}\n---\n")
+
+    def test_a_backlog_item_without_the_section_gains_it(self) -> None:
+        before = '---\nbacklog_item_uuid: x\nrecord_schema_version: 2\ndiscovered_by: "Planning"\n---\n\n# B\n\n## What\n\nW.\n'
+        after = migrated("b.md", before)
+        assert after.endswith("## What\n\nW.\n\n## Context to Resume\n\nFound during: Planning.\n") and "discovered_by" not in after
+
+    def test_a_backlog_item_with_no_discovered_by_only_rises(self) -> None:
+        before = "---\nbacklog_item_uuid: x\nrecord_schema_version: 2\n---\n\n# B\n"
+        assert migrated("b.md", before) == before.replace("version: 2", "version: 3")
+
+    def test_a_template_is_left_to_the_kernel(self) -> None:
+        template = "---\nchange_uuid: $change_uuid\nrecorded_by_engine_uuid: <…>\n---\n"
+        assert migrated("templates/records/change.template.md", template) == template
+
+    @pytest.mark.parametrize("kind", ["decision", "waiver", "guideline"])
+    def test_other_kinds_are_left(self, kind: str) -> None:
+        text = f"---\n{kind}_uuid: x\nrecord_schema_version: 2\ndiscovered_by: x\n---\n"
+        assert not self.STEP.in_old_shape(text)

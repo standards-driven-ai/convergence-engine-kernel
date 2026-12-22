@@ -70,7 +70,7 @@ BACKLOG_HEADER = (
     "backlog_item_uuid: 00000000-0000-4000-8000-000000000001",
     "backlog_item_slug: an-item",
     'title: "An item"',
-    "record_schema_version: 2",
+    "record_schema_version: 3",
     "scope: repository",
     "backlog_item_status: open",
     "categories: [gap]",
@@ -93,10 +93,10 @@ def lint_ids(*extra: str, replace: dict[str, str] | None = None) -> list[str]:
 class TestEmptyOptionalFieldCheck:
     @pytest.mark.parametrize("value", ["[]", "{}", '""', "null", "~", ""])
     def test_each_empty_form_of_an_optional_field_is_refused(self, value: str) -> None:
-        assert lint_ids(f"discovered_by: {value}".rstrip()) == ["EMPTY_OPTIONAL_FIELD"]
+        assert lint_ids(f"recorded_by: {value}".rstrip()) == ["EMPTY_OPTIONAL_FIELD"]
 
     def test_an_optional_field_holding_a_value_passes(self) -> None:
-        assert lint_ids('discovered_by: "a test"') == []
+        assert lint_ids("recorded_by: {member_uuid: 00000000-0000-4000-8000-000000000002}") == []
 
     def test_a_required_field_holding_nothing_is_reported_as_missing_not_as_empty(self) -> None:
         assert lint_ids(replace={"categories": "categories: []"}) == ["FIELDS_ALLOWED"]

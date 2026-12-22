@@ -116,6 +116,7 @@ class TestKernelDeclaration:
             "waiver",
             "backlog_item",
             "guardrail",
+            "agent_definition",
             "guideline",
             "pattern",
             "checklist",
@@ -166,6 +167,13 @@ class TestKernelDeclaration:
     def test_a_declared_engine_kind_is_read(self) -> None:
         kinds = kinds_from_declaration({"kinds": [a_kind()]}, "x")
         assert kinds["ruling"].slug_date_field == "ruled_on"
+
+    def test_a_dated_slug_may_take_its_date_from_a_time_field(self) -> None:
+        kind = a_kind(slug_date_field="ruled_at")
+        kind["fields"] = {**{k: v for k, v in kind["fields"].items() if k != "ruled_on"}, "ruled_at": {"type": "time", "required": True}}
+        assert problems(kind) == []
+        kind["fields"]["ruled_at"] = {"type": "text", "required": True}
+        assert "EXTENSION_DECLARATION" in problems(kind)
 
     def test_kinds_lint_does_not_read_yet_are_left_out(self) -> None:
         manifest = a_kind(

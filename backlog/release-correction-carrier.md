@@ -2,12 +2,11 @@
 backlog_item_uuid: 924c2be1-0fe2-49a8-ba31-c85fae2bb544
 backlog_item_slug: release-correction-carrier
 title: "Choose how a release says which of its changes are corrections"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "The third standards-organization consideration, on how a consumer learns what a release altered"
 trigger: "The first release of a shared standard that a consumer pins and moves"
 concerns: [standards-packages]
 cites_decisions:
@@ -25,6 +24,8 @@ Choose where a publisher says which of a release's changed statements are correc
 `engine-module lock` already lists each statement that changed, appeared or went when a pin moves, and treats every one as an alteration. Without a carrier a consumer re-checks corrections it need not.
 
 ## Context to Resume
+
+Found during: The third standards-organization consideration, on how a consumer learns what a release altered.
 
 - `decision:2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel` § Decision, What a release altered is found by comparing.
 - The tag's message arrives with two objects where the host honours a `tree:0` filter, and with the commit's whole tree where it does not (measured locally). Whether the shared host honours it is untested; that one test decides the carrier.

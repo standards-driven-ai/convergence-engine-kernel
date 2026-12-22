@@ -812,6 +812,83 @@ AGENT_DEFINITIONS_AS_RECORDS = MigrationStep(
 )
 
 
+# A record of a kind that names what made it holds one `recorded_by` (decision:2026-12-22-a-record-names-what-made-it):
+# a Change's `recorded_by_engine_uuid` becomes its `engine_uuid`, and an Assumption's `assumed_by_member_uuid` its
+# `member_uuid`; neither rises a version, since both kinds are raised to 2 in the same unreleased kernel. What a record
+# never stated is not invented: an Assumption's `assumed_by_agent_name` names no definition or model and its
+# `assumed_on` no time, so both stay for lint to report (FIELDS_ALLOWED, RECORDED_BY) and a person to fill. An objection
+# rises from 2 to 3 with nothing else changed, since none stated what made it; a backlog item rises from 2 to 3 and its
+# `discovered_by` text moves into its body, opening § Context to Resume as "Found during: …", since it says where the
+# item came from but names no agent, model or member.
+_CHANGE_RECORDING_ENGINE = re.compile(r"^recorded_by_engine_uuid:[ \t]*(?P<engine_uuid>\S+)[ \t]*$", re.MULTILINE)
+_ASSUMING_MEMBER = re.compile(r"^assumed_by_member_uuid:[ \t]*(?P<member_uuid>\S+)[ \t]*$", re.MULTILINE)
+_DISCOVERED_BY_LINE = re.compile(r"^discovered_by:[ \t]*(?P<value>[^\n]*)\n", re.MULTILINE)
+_RECORDED_BY_RAISES = {"objection_uuid": 2, "backlog_item_uuid": 2}
+_CONTEXT_TO_RESUME = re.compile(r"^## Context to Resume[ \t]*\n\n?", re.MULTILINE)
+
+
+def _identity_key(header: str) -> str:
+    return header.split(":", 1)[0]
+
+
+def _records_made_by_pending(text: str) -> bool:
+    header = _RECORD_HEADER.match(text)
+    if header is None:
+        return False
+    fields, key = header["header"], _identity_key(header["header"])
+    if key == "change_uuid":
+        return bool(_CHANGE_RECORDING_ENGINE.search(fields))
+    if key == "assumption_uuid":
+        return bool(_ASSUMING_MEMBER.search(fields))
+    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
+    return key in _RECORDED_BY_RAISES and version is not None and int(version["version"]) == _RECORDED_BY_RAISES[key]
+
+
+def _discovered_by_text(raw: str) -> str | None:
+    try:
+        value = load_yaml(raw) if raw.strip() else None
+    except YAMLError:
+        return None
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _body_with_where_found(body: str, found: str) -> str:
+    sentence = f"Found during: {found.rstrip('.')}.\n\n"
+    heading = _CONTEXT_TO_RESUME.search(body)
+    if heading is None:
+        return body.rstrip("\n") + f"\n\n## Context to Resume\n\n{sentence.rstrip()}\n"
+    return body[: heading.end()].rstrip("\n") + "\n\n" + sentence + body[heading.end() :]
+
+
+def _with_records_made_by(text: str) -> str:
+    header = _RECORD_HEADER.match(text)
+    assert header is not None  # in_old_shape held
+    fields, key = header["header"], _identity_key(header["header"])
+    body = text[header.end() :]
+    if key == "change_uuid":
+        fields = _CHANGE_RECORDING_ENGINE.sub(lambda match: f"recorded_by: {{engine_uuid: {match['engine_uuid']}}}", fields, count=1)
+    elif key == "assumption_uuid":
+        fields = _ASSUMING_MEMBER.sub(lambda match: f"recorded_by: {{member_uuid: {match['member_uuid']}}}", fields, count=1)
+    else:
+        fields = _RECORD_SCHEMA_VERSION_LINE.sub(f"record_schema_version: {_RECORDED_BY_RAISES[key] + 1}", fields, count=1)
+        discovered_by = _DISCOVERED_BY_LINE.search(fields)
+        if discovered_by is not None:
+            found = _discovered_by_text(discovered_by["value"])
+            fields = fields[: discovered_by.start()] + fields[discovered_by.end() :]
+            body = _body_with_where_found(body, found) if found is not None else body
+    return text[: header.start("header")] + fields + text[header.end("header") : header.end()] + body
+
+
+RECORDS_NAME_WHAT_MADE_THEM = MigrationStep(
+    step_slug="records-name-what-made-them",
+    file_names=(),
+    in_old_shape=_records_made_by_pending,
+    migrate=_with_records_made_by,
+    file_suffixes=(".md",),
+    applies_to=_is_not_a_template,
+)
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -844,6 +921,7 @@ STEPS = (
     LEAVE_OUT_EMPTY_FIELDS,
     waivers_name_what_they_waive(None),
     AGENT_DEFINITIONS_AS_RECORDS,
+    RECORDS_NAME_WHAT_MADE_THEM,
 )
 
 

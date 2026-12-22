@@ -2,12 +2,11 @@
 backlog_item_uuid: 422fb37a-a525-4ea3-9ba7-d8a62878c20e
 backlog_item_slug: standard-form-asks-the-kind-boundaries
 title: "The standard-form guardrail asks the kind boundaries"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-09
-discovered_by: "settling the record-kind boundaries"
 trigger: "the kernel/facets branch, which also changes guardrail:standard-form, has merged; or a converted guideline is found holding a checklist, a per-value table or a decision table out of form"
 concerns: [guardrails, documentation]
 cites_decisions:
@@ -25,6 +24,8 @@ cites_decisions:
 Without the question in review, a guideline split by § Choosing a Record's Kind can keep a checklist or a registry table inside it and nothing reports it, and two authors file the same content differently.
 
 ## Context to Resume
+
+Found during: settling the record-kind boundaries.
 
 The boundaries: `decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test`. The open change on branch `kernel/facets` also edits `guardrails/standard-form.md`, adding a question about facets in a standard module's core, so this waits for it to merge rather than make a conflicting edit. The hybrid form (`src/convergence_engine_kernel/review/hybrid/standard_form.py`) asks one closed question per changed guideline and pattern; checklists would need a question of their own.
 

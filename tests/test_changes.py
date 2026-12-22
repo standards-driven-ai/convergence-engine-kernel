@@ -20,6 +20,7 @@ from convergence_engine_kernel.lint.changes import (
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.records.create import create_backlog_item
 from tests.conftest import check_ids, lint
+from tests.recorded_by_values import MADE_BY_MEMBER
 
 REGISTRY = "registries/registry.md"
 DAY = datetime.date(2026, 11, 25)
@@ -101,7 +102,7 @@ class TestTitleScope:
 class TestRetiredRecords:
     def item(self, root: Path) -> Path:
         index_uuid = (root / REGISTRY).read_text().splitlines()[1].split(": ")[1]
-        return create_backlog_item(root, "a-gap", "A gap", "on-request", ["gap"], ["privacy"], "a test", [index_uuid], DAY)
+        return create_backlog_item(root, "a-gap", "A gap", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [index_uuid], DAY)
 
     def test_deleted_files_are_read_from_history_and_the_tree(self, committed_engine: Path) -> None:
         self.item(committed_engine)
@@ -130,7 +131,9 @@ class TestRetiredRecords:
 
     def referring_item(self, root: Path) -> Path:
         retired_uuid = (root / "backlog" / "a-gap.md").read_text().splitlines()[1].split(": ")[1]
-        return create_backlog_item(root, "a-follow-up", "A follow-up", "on-request", ["gap"], ["privacy"], "a test", [retired_uuid], DAY)
+        return create_backlog_item(
+            root, "a-follow-up", "A follow-up", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [retired_uuid], DAY
+        )
 
     @pytest.mark.parametrize("commit_the_retirement", [True, False])
     def test_a_reference_object_to_a_retired_item_still_resolves(self, committed_engine: Path, commit_the_retirement: bool) -> None:
@@ -222,8 +225,10 @@ class TestRetiredReferences:
 
     def items(self, root: Path) -> tuple[Path, Path]:
         index_uuid = uuid_of(root / REGISTRY)
-        done = create_backlog_item(root, "done-work", "Done work", "on-request", ["gap"], ["privacy"], "a test", [index_uuid], DAY)
-        citing = create_backlog_item(root, "follow-up", "Follow-up", "on-request", ["gap"], ["privacy"], "a test", [uuid_of(done)], DAY)
+        done = create_backlog_item(root, "done-work", "Done work", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [index_uuid], DAY)
+        citing = create_backlog_item(
+            root, "follow-up", "Follow-up", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [uuid_of(done)], DAY
+        )
         git(root, "add", "-A")
         git(root, "commit", "-q", "-m", "add")
         return done, citing
@@ -259,7 +264,9 @@ class TestRetiredReferences:
         git(committed_engine, "rm", "-q", str(done.relative_to(committed_engine)))
         git(committed_engine, "commit", "-q", "-m", "retire")
         index_uuid = uuid_of(committed_engine / REGISTRY)
-        again = create_backlog_item(committed_engine, "done-work", "Done work", "on-request", ["gap"], ["privacy"], "x", [index_uuid], DAY)
+        again = create_backlog_item(
+            committed_engine, "done-work", "Done work", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [index_uuid], DAY
+        )
         assert uuid_of(again) != first_uuid  # the newest deletion of the path holds another record
         git(committed_engine, "add", "-A")
         git(committed_engine, "commit", "-q", "-m", "again")

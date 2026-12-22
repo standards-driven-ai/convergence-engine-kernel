@@ -2,12 +2,11 @@
 backlog_item_uuid: 457af5e9-4046-4486-9287-98ca0b954c32
 backlog_item_slug: restating-keeps-the-scope-stated
 title: "An agent restating a member keeps the scope stated, and accuracy outranks any format"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07
-discovered_by: "General points harvested from reasons given for writing edits"
 trigger: "The next change to guideline:writing-records or to the kernel's session-conduct guidance"
 concerns: [session-conduct, sourcing]
 cites_guidelines:
@@ -31,6 +30,8 @@ The rule: a restatement keeps exactly the scope stated; accuracy takes precedenc
 Every engine restates its members: rulings into Decisions, facts into records, directions into results. A widened or narrowed restatement changes what binds, and an inaccuracy introduced for format reaches results that others rely on.
 
 ## Context to Resume
+
+Found during: General points harvested from reasons given for writing edits.
 
 - Source: reasons given for three edits correcting an over-broad paraphrase, an over-summarized claim and prose expanded from brief remarks.
 - Further evidence, 2026-12-09: in "Route asks: steward-route, two ratified routing rules, status claims removed" (`steward-convergence-engine` pull request #1, owned by the standards-driven-ai organization, https://github.com/standards-driven-ai/steward-convergence-engine/pull/1, read 2026-12-09), an agent turned a rule the maintainer stated into a ratified Decision whose meaning the maintainer did not intend (TODO(verify): record the maintainer's statement that the meaning was not intended, and cite it here). Under `state-to-an-agent` the statement counts as the ratification (`guideline:members-and-grants` § Ratifying a Record), so the mark was written without the process requiring the member to read the restated text.

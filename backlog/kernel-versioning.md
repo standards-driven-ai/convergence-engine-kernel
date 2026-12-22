@@ -2,12 +2,11 @@
 backlog_item_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d
 backlog_item_slug: kernel-versioning
 title: "Semantic versioning for the kernel"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "The kernel's early planning"
 trigger: "Open-sourcing the kernel"
 concerns: [change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ Release the kernel under semantic versions (`MAJOR.MINOR.PATCH`), so an engine p
 Today each engine pins the kernel at one commit (`registry:terms`, `kernel`), which says nothing about what changed between two commits. That suits a single maintainer moving fast; once others build engines on the kernel, they need to know whether a kernel update is safe to take.
 
 ## Context to Resume
+
+Found during: The kernel's early planning.
 
 - Until the kernel is open-sourced, commits are pinned: `decision:2026-11-25-the-kernel-is-pinned-by-commit-until-open-sourced`.
 - Pinning an unmerged commit and when to revisit it once releases exist: `decision:2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit` (When to revisit).

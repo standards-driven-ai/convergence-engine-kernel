@@ -2,12 +2,11 @@
 backlog_item_uuid: 7da022b9-d426-49bc-b562-c62a6ef6f4e4
 backlog_item_slug: module-lock-and-load-costs
 title: "The costs of locking and loading standard modules, and a refused add that forgets its source"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-08
-discovered_by: "Measuring how the kernel gathers and loads standard modules, in the third standards-organization consideration"
 trigger: "A lock of more than a few hundred standard modules, or the next change to engine-module add"
 concerns: [efficiency]
 cites_decisions:
@@ -25,6 +24,8 @@ Three costs and one defect measured while gathering standard modules: `engine-mo
 Locks of hundreds of standard modules become slow to write and to load, and a member whose `add` is refused must give the URL again.
 
 ## Context to Resume
+
+Found during: Measuring how the kernel gathers and loads standard modules, in the third standards-organization consideration.
 
 - `decision:2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel` § Consequences.
 - Measured on one machine, local disk, synthetic standard modules, 2026-12-04.

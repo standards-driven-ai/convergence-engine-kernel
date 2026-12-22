@@ -2,12 +2,11 @@
 backlog_item_uuid: 3eb332d9-8e05-4f7b-9f22-c7d43cb8f89e
 backlog_item_slug: review-standards-for-facets
 title: "Every pre-existing standard is reviewed for facets"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
-discovered_by: "Adding facets to the kernel"
 trigger: "The facets framework merges into the kernel"
 concerns: [standards-packages]
 cites_decisions:
@@ -25,6 +24,8 @@ Review every standard written before facets existed for conditions its core sile
 Until each is reviewed, a module selected for one project hands that project rules for conditions it does not have (a DynamoDB rule to a Postgres project, an API Gateway rule to a container service), and a shared rule can be reached only by selecting a module about something else. The framework makes the split possible; only the review makes the existing standards composable.
 
 ## Context to Resume
+
+Found during: Adding facets to the kernel.
 
 - What a facet type, a facet instance and a conditional part are, and how to write them: `guideline:standard-modules` § Facets; the shapes: `artifact-types/registry.md` § Facets and Conditional Parts; why: `decision:2026-12-09-facets-make-standard-modules-composable`.
 - Where to look first: every `## When …` section of a guideline or pattern (each is a conditional part already in all but form), every example given "in JSON" or for one product, and every statement naming a product its module is not about.

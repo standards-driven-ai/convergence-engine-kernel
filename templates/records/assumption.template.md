@@ -4,8 +4,8 @@ assumption_slug: $assumption_slug
 title: $title_yaml
 record_schema_version: 2
 scope: repository
-assumed_on: $assumed_on
-$assumed_by_line
+assumed_at: $assumed_at
+recorded_by: $recorded_by
 gap_kind: $gap_kind
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
 # answer_owned_by_member_uuid: <member_uuid>   the member who owns the answer, when known

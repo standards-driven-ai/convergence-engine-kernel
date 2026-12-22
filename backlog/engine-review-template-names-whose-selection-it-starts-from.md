@@ -2,12 +2,11 @@
 backlog_item_uuid: 8f6c7b76-bd18-43d4-8b21-9ae167dddac1
 backlog_item_slug: engine-review-template-names-whose-selection-it-starts-from
 title: "The engine review template's starting selection does not cite its owner"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
-discovered_by: "A kernel session, on a maintainer's direction, 2026-12-09"
 trigger: "The next change to templates/engine-repository/dot-engine-review.yaml.tmpl"
 concerns: [sourcing]
 cites_decisions:
@@ -25,6 +24,8 @@ cites_decisions:
 `decision:2026-12-08-statements-about-the-outside-world-are-cited-to-their-owner` puts configuration comments under the sourcing standard. Once the kernel's selection changes, an engine's copy says it is the kernel's selection when it no longer is.
 
 ## Context to Resume
+
+Found during: A kernel session, on a maintainer's direction, 2026-12-09.
 
 - The comment sits above `guardrails:` in the template, so every engine scaffolded from it carries the comment.
 

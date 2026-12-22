@@ -2,12 +2,11 @@
 backlog_item_uuid: 5a3a0977-0d88-47f7-8126-b851099fafd3
 backlog_item_slug: queue-detects-a-message-still-to-arrive
 title: "The message queue tells a receiver that a message has not arrived yet"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
-discovered_by: "Naming queue files by their own UUID, which dropped the stream's count"
 trigger: "When a receiver needs to know that a message in its stream has not arrived yet"
 concerns: [repository-structure]
 cites_decisions:
@@ -25,6 +24,8 @@ A receiver reading a stream of the message queue can tell that a message its sen
 Since each queue file is named by its own UUID (`decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict`), nothing counts a stream: a message that arrives by a later merge is listed in its place among the unread, and a receiver may act on a later message first without knowing an earlier one is still to come.
 
 ## Context to Resume
+
+Found during: Naming queue files by their own UUID, which dropped the stream's count.
 
 - The count was dropped because two hosts writing one stream could write the same sequence, and the merge would conflict (`decision:2026-12-09-queue-files-are-named-by-their-own-uuid-so-merges-never-conflict`); whatever replaces it must still never write a path another write could choose (`guideline:engine-messages` § Where Messages Are Kept).
 - An option already named: each message names the `message_uuid` of the message before it in its stream, so a message whose predecessor is absent marks a gap. Open question: two hosts writing one stream each name the same predecessor, so the chain forks; the receiver must accept a fork and still find a missing link.

@@ -30,8 +30,10 @@ from convergence_engine_kernel.lint.runner import kernel_vocabularies
 from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
 from convergence_engine_kernel.records.create import ChangeLinks, create_change
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
+from convergence_engine_kernel.records.recorded_by import MadeByMember
 from convergence_engine_kernel.review.sign_off import SignOffRequirement
 from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY
+from tests.recorded_by_values import MADE_BY_MEMBER, MEMBER
 from tests.test_grants import (
     DELEGATE,
     DELEGATED_GRANT,
@@ -271,7 +273,13 @@ class TestAChangeInAWorkspace:
         """A Change storing its paths, as one does where squash merging is allowed."""
         allow_squash(root)
         change = create_change(
-            root, "a-change", "A change", ["vocabulary"], ChangeLinks(changed_paths=paths), mint=lambda: time_ordered_uuid(day, 1)
+            root,
+            "a-change",
+            "A change",
+            ["vocabulary"],
+            MADE_BY_MEMBER,
+            ChangeLinks(changed_paths=paths),
+            mint=lambda: time_ordered_uuid(day, 1),
         )
         return change.relative_to(root).as_posix()
 
@@ -335,11 +343,12 @@ class TestAChangeInAWorkspace:
             covers_records=((ROOT_GRANT, "altered"),),
             requested_in="member-request",
             request_uuid=time_ordered_uuid(self.DAY, 9),
-            recorded_by_engine_uuid=ENGINE_UUID,
         )
-        path = create_change(workspace, "asked", "Asked for", ["vocabulary"], links, mint=lambda: time_ordered_uuid(self.DAY, 2))
+        made_by = MadeByMember(ENGINE_UUID, MEMBER)
+        path = create_change(workspace, "asked", "Asked for", ["vocabulary"], made_by, links, mint=lambda: time_ordered_uuid(self.DAY, 2))
         text = path.read_text()
-        assert f"request_uuid: {time_ordered_uuid(self.DAY, 9)}" in text and f"recorded_by_engine_uuid: {ENGINE_UUID}" in text
+        assert f"request_uuid: {time_ordered_uuid(self.DAY, 9)}" in text
+        assert f"recorded_by: {{engine_uuid: {ENGINE_UUID}, member_uuid: {MEMBER}}}" in text
         assert "requested_in: member-request" in text and "changed_paths" not in text and "\n\n\n" not in text
         assert "CHANGE_REQUEST_LINK" not in ids(run_lint(workspace))
 
@@ -349,14 +358,15 @@ class TestAChangeInAWorkspace:
             (ChangeLinks(requested_in="a-whim"), "change-origins"),
             (ChangeLinks(requested_in="correction", request_uuid=REQUEST_UUID), "--request-uuid"),
             (ChangeLinks(requested_in="member-request", request_uuid=ENGINE_UUID), "--request-uuid"),
-            (ChangeLinks(recorded_by_engine_uuid=REQUEST_UUID), "--recorded-by-engine-uuid"),
             (ChangeLinks(covers_records=(("not-a-uuid", "altered"),)), "--covers-record"),
             (ChangeLinks(covers_records=((ENGINE_UUID, "rewrote"),)), "the effect is one of"),
         ],
     )
     def test_malformed_links_are_refused_before_anything_is_written(self, workspace: Path, links: ChangeLinks, message: str) -> None:
         with pytest.raises(InvalidArgument, match=message):
-            create_change(workspace, "asked", "Asked for", ["vocabulary"], links, mint=lambda: time_ordered_uuid(self.DAY, 3))
+            create_change(
+                workspace, "asked", "Asked for", ["vocabulary"], MADE_BY_MEMBER, links, mint=lambda: time_ordered_uuid(self.DAY, 3)
+            )
         assert not (workspace / "changes").exists()
 
     def test_the_template_offers_both_sign_offs(self) -> None:
@@ -372,7 +382,7 @@ class TestRequestLinks:
         return request_link_problems(fields, self.ORIGINS, lambda reference: None if reference.get("record_uuid") else "names no record")
 
     def test_a_member_request_with_its_uuid_and_engine_passes(self) -> None:
-        assert self.problems(requested_in="member-request", request_uuid=REQUEST_UUID, recorded_by_engine_uuid=ENGINE_UUID) == []
+        assert self.problems(requested_in="member-request", request_uuid=REQUEST_UUID) == []
 
     def test_a_reference_object_passes_when_it_resolves(self) -> None:
         assert self.problems(requested_in={"record_uuid": ENGINE_UUID}) == []
@@ -389,7 +399,6 @@ class TestRequestLinks:
             ({"requested_in": "member-request", "request_uuid": ENGINE_UUID}, "version 7"),
             ({"requested_in": "correction", "request_uuid": REQUEST_UUID}, "only with requested_in: member-request"),
             ({"request_uuid": REQUEST_UUID}, "only with requested_in: member-request"),
-            ({"recorded_by_engine_uuid": REQUEST_UUID}, "version 4"),
         ],
     )
     def test_each_malformed_link_is_named(self, fields: dict[str, Any], phrase: str) -> None:

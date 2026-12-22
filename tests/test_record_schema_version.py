@@ -26,9 +26,10 @@ def schema_findings(root: Path) -> list[tuple[str, str]]:
 
 
 def test_every_kernel_kind_states_a_schema_version() -> None:
-    # governed_by on a standard (2), then the typed cites_ fields in place of related_records (one more)
-    typed = "assumption backlog_item change checklist consideration decision fact grant guardrail member objection principle tension waiver"
-    raised = {"guideline": 3, "pattern": 3, **dict.fromkeys(typed.split(), 2)}
+    # governed_by on a standard (2), then the typed cites_ fields in place of related_records (one more); then
+    # recorded_by on an objection and a backlog item (one more; on an Assumption and a Change it joins the typed fields' rise)
+    typed = "assumption change checklist consideration decision fact grant guardrail member principle tension waiver"
+    raised = {"guideline": 3, "pattern": 3, "backlog_item": 3, "objection": 3, **dict.fromkeys(typed.split(), 2)}
     raised["waiver"] = 3  # then a waiver names what it waives in typed fields
     assert all(kind["record_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
     assert {kind.name: kind.record_schema_version for kind in kernel_kinds().kinds if kind.record_schema_version != 1} == raised

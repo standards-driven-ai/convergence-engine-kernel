@@ -2,12 +2,11 @@
 backlog_item_uuid: 302fb527-d15b-4bb2-8e5c-1c2ba09d2638
 backlog_item_slug: rule-based-checks-in-rust
 title: "Port the rule-based checks to Rust, run side by side first"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-01
-discovered_by: "Planning, 2026-12-01"
 trigger: "Rule-based checks become slow enough to matter"
 concerns: [guardrails, efficiency]
 cites_decisions:
@@ -25,6 +24,8 @@ Port the kernel's rule-based checks from Python to Rust, and run both side by si
 Speed, and a second implementation that catches mistakes in either.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-01.
 
 - The checks might move to Rust someday for performance, running side by side with the Python checks for a while as an extra guard against mistakes.
 - Every engine has the Python checks: `decision:2026-12-02-guardrails-are-rule-based-closed-question-or-model-run-and-posture-replaces-stance`.

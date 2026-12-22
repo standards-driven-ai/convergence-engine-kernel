@@ -2,12 +2,11 @@
 backlog_item_uuid: 943e1298-250e-493d-b1a7-1acd80923843
 backlog_item_slug: review-battery-remaining-tools
 title: "The review battery's remaining tools and its adoption by engines"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-27
-discovered_by: "Moving the review battery into the kernel (`decision:2026-11-27-the-review-battery-is-a-kernel-tool`)"
 trigger: "When the first engine built moves its kernel pin to a kernel that holds `engine-review`"
 concerns: [guardrails]
 cites_decisions:
@@ -30,6 +29,8 @@ The battery's tools are in the kernel: scope, review context and reviewer files;
 Until the first engine built switches, it keeps a second copy of the battery tooling, which drifts from the kernel's.
 
 ## Context to Resume
+
+Found during: Moving the review battery into the kernel (`decision:2026-11-27-the-review-battery-is-a-kernel-tool`).
 
 The source is the first engine built's `tooling/src/engine_review/`. Settled: `decision:2026-11-27-the-review-battery-is-a-kernel-tool`, `decision:2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates` and `decision:2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned` (the last two drafts awaiting ratification).
 

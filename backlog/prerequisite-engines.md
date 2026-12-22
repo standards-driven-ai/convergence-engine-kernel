@@ -2,12 +2,11 @@
 backlog_item_uuid: 0b8eaab5-b5bc-4aee-ae2a-0de00d99b7f1
 backlog_item_slug: prerequisite-engines
 title: "Whether prerequisite work runs in dedicated engines or in standard modules, weighed on token cost and response time"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-23
-discovered_by: "Planning, 2026-11-23"
 trigger: "Engines that depend on the result of another engine are built and their token cost and response time can be measured"
 concerns: [repository-structure, efficiency]
 cites_decisions:
@@ -25,6 +24,8 @@ Decide whether work that other engines need first (a prerequisite) always runs i
 A general rule is easier to follow. Coordinating engines through the steward costs tokens and time. A less simple arrangement is acceptable for a noticeable gain in performance or cost.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-23.
 
 - Dedicated prerequisite engines might be better. A general rule is easier to follow, weighed against token efficiency and how long agents take to respond; being less simple is worthwhile only for a noticeable performance improvement or cost reduction. This is revisited once those details are known.
 - The discipline test and the module-or-engine outcomes: `decision:2026-11-25-discipline-module-and-engine`.
