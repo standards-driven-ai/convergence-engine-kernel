@@ -23,10 +23,6 @@ A record leaves out every top-level header field that holds nothing, and a requi
 
 The steward's request carried the ruling that empty fields are removed unless there is a meaningful argument against it; an investigation found none, so the rule is enforced and migrated in the kernel.
 
-## Governing Standards
-
-- `artifact-types/registry.md` § The Record Header, rule 9, at the version this request's Change B makes (`v1+0291ef`), states the rule; `decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing` records why.
-
 ## Consequences
 
 Every record has one form for "none". An engine whose own lint requires empty keys changes it before pinning this kernel. The migration found nothing to change in the kernel itself.
