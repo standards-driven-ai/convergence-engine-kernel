@@ -18,7 +18,7 @@ The three records that account for exceptions to settled work: a gap filled with
 ## Assumptions
 
 1. **What an Assumption is.** A gap the standards do not settle, filled without the person who owns the answer. Record one when two independent agents, given the same standards and request, could reasonably have filled it differently; when they could not, nothing needs recording.
-2. **Record it with the tool, beside the Change that relies on it:** `task record -- new assumption --slug … --title … --gap-kind … --assumed-by-agent-name …` (or `--assumed-by-member-uuid …`), in the repository of that Change, then list it in the Change's `relies_on_assumptions`. `gap_kind` is a value of `registry:gap-kinds`.
+2. **Record it with the tool, beside the Change that relies on it:** `task record -- new assumption --slug … --title … --gap-kind …`, in the repository of that Change, then list it in the Change's `relies_on_assumptions`. `gap_kind` is a value of `registry:gap-kinds`. The tool stamps `assumed_at`, the moment in UTC to the second, and writes `recorded_by`: the agent definition the agent ran under, at its version, and the model, which the harness supplies; a member filling a gap gives `--member-uuid …` instead (`artifact-types/registry.md` § What Made a Record).
 3. **Fill it in full:** the Gap (what is unsettled, where, and who owns the answer, in `answer_owned_by_member_uuid` when known), the Assumption, the Alternatives an independent agent could have chosen, and Why Reversible and Contained.
 4. **Until its owner accepts it, it names what lets it stand** in `permitted_by`: the Decision or setting that allows filling such a gap without asking, such as fast mode (`decision:2026-11-24-spend-is-chosen-by-the-group-and-fast-mode-passes-only-reversible-assumptions`). Without either, lint fails it (`ASSUMPTION_GATE`).
 5. **Acceptance is a mark.** The owner accepts it with `task record -- ratify` under `accept-assumption` (`guideline:members-and-grants` § Ratifying a Record).
@@ -27,7 +27,7 @@ The three records that account for exceptions to settled work: a gap filled with
 
 ## Objections
 
-1. **Any member holding `raise-objection` may object** to a Change or a Decision in force: `task record -- new objection --slug … --title … --objects-to UUID`, then sign it with `task record -- ratify` under `raise-objection`. An agent never raises one; it records a backlog item instead.
+1. **Any member holding `raise-objection` may object** to a Change or a Decision in force: `task record -- new objection --slug … --title … --objects-to UUID --member-uuid …`, which writes the member in `recorded_by`, then sign it with `task record -- ratify` under `raise-objection`. An agent never raises one; it records a backlog item instead.
 2. **The record objected to stays in force.** An objection blocks no work it does not concern; only the work it names may be held while it is open.
 3. **Urgent or not.** Mark it `urgent: true` when waiting would cause harm; it then goes to whoever may resolve it now. A non-urgent objection waits in the queue the members who may resolve it read.
 4. **It is resolved by a later record:** a Change or Decision that lists it in `resolves_objections` and says in its Rationale whether it is upheld or dismissed, and why. An objection no record resolves is open. A raiser who withdraws one resolves it the same way, with a Change saying so.
