@@ -17,7 +17,7 @@ conforms_to:
 
 ## Change
 
-A record leaves out every top-level header field that holds nothing, and a required field always holds a value. One function, `empty_fields.header_without_empty_fields`, is applied by every `engine-record` writer, the Change writer included; lint refuses an empty optional field (`EMPTY_OPTIONAL_FIELD`) and treats a required field holding nothing as missing (`FIELDS_ALLOWED`); and the migration step `leave-out-empty-fields` removes such fields from record headers, never templates, without raising `record_schema_version`. `guideline:shapes-and-migrations` states that such a step changes no meaning.
+A record leaves out every top-level header field that holds nothing, and a required field always holds a value. One function, `empty_fields.header_without_empty_fields`, is applied by every `engine-record` writer, the Change writer included; lint refuses an empty optional field (`EMPTY_OPTIONAL_FIELD`) and treats a required field holding nothing as missing (`FIELDS_ALLOWED`); and the migration step `leave-out-empty-fields` removes such fields from record headers, never templates, without raising `record_schema_version`. `guideline:shapes-and-migrations` states that such a step changes no meaning, and, in § Migrating, that a reviewer's agent definition is rewritten by `engine-review write-reviewers` in a pin move while the step `agent-definitions-as-records` turns a hand-written one into a record, the one step that mints a UUID (`change:agent-definitions-are-living-records`).
 
 ## Rationale
 
