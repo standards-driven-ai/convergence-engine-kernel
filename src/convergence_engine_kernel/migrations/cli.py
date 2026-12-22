@@ -21,7 +21,8 @@ from pathlib import Path
 from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
-from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
+from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps, steps_resolving_guardrails
+from convergence_engine_kernel.records.held_guardrails import held_guardrails
 from convergence_engine_kernel.versions.index import refresh
 from convergence_engine_kernel.versions.numbering import (
     has_read_points,
@@ -123,7 +124,9 @@ def main(argv: list[str] | None = None) -> int:
     except KernelError as error:
         print(f"engine-migrate: {error}", file=sys.stderr)
         return 2
-    for name in migrated_paths(_all_files(root)):
+    steps = steps_resolving_guardrails({slug: guardrail.reference_object() for slug, guardrail in held_guardrails(root).items()})
+    refused = 0
+    for name in migrated_paths(_all_files(root), steps):
         text = (root / name).read_text(encoding="utf-8")
         needed = pending_steps(name, text)
         if not needed:
@@ -131,11 +134,19 @@ def main(argv: list[str] | None = None) -> int:
         outstanding += 1
         if arguments.check:
             print(f"engine-migrate: {name} needs {', '.join(needed)}")
-        else:
-            replace_atomically(root / name, migrated(name, text))
-            print(f"engine-migrate: {name}: applied {', '.join(needed)}")
+            continue
+        try:
+            replace_atomically(root / name, migrated(name, text, steps))
+        except KernelError as error:
+            refused += 1
+            print(f"engine-migrate: {name}: not migrated: {error}", file=sys.stderr)
+            continue
+        print(f"engine-migrate: {name}: applied {', '.join(needed)}")
     if arguments.check:
         return 1 if outstanding else 0
+    if refused:
+        print(f"engine-migrate: {refused} file(s) could not be migrated; the others were", file=sys.stderr)
+        return 2
     print(f"engine-migrate: {outstanding} file(s) migrated")
     return 0
 

@@ -35,11 +35,15 @@ FIELD_TYPES = frozenset(
         "vocabulary_list",
         "reference",
         "references",
+        "path",
         "paths",
         "mark",
         "flag",
         "structure",
         "commit",
+        "sha256",
+        "fingerprint",
+        "lint_check",
     }
 )
 VOCABULARY_TYPES = frozenset({"vocabulary", "vocabulary_list"})

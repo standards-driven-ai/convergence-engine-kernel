@@ -253,6 +253,10 @@ class TestCheckDeclaration:
     def test_a_time_field_ends_in_at(self) -> None:
         assert problems(with_field("ran_at", {"type": "time"})) == []
 
+    @pytest.mark.parametrize("field_type", ["path", "commit", "sha256", "fingerprint", "lint_check"])
+    def test_each_value_checked_type_may_be_declared(self, field_type: str) -> None:
+        assert problems(with_field("checked_value", {"type": field_type})) == []
+
     def test_a_field_keeps_one_type_everywhere(self) -> None:
         assert problems(with_field("title", {"type": "text", "required": True}), existing=kernel_raw()["kinds"]) == []
         colliding = a_kind()

@@ -3,7 +3,9 @@
 # (EXTENSION_DECLARATION, DATE_FIELD_SUFFIX, FIELD_COLLISION). For people: artifact-types/registry.md.
 #
 # Field types: uuid, slug, text, date, time, scope, slugs, vocabulary, vocabulary_list, reference, references,
-# paths, mark, flag (`true` when present, left out otherwise), structure (a nested mapping or list; the field names
+# path (one repository path), paths, mark, flag (`true` when present, left out otherwise), commit (a full, lowercase commit
+# hash), sha256 (a SHA-256 digest in lowercase hex), fingerprint (a finding's fingerprint: 12 lowercase hex digits),
+# lint_check (a check ID lint registers), structure (a nested mapping or list; the field names
 # where its shape is defined, `defined_in`, and the check that enforces it, `checked_by`). A vocabulary
 # type names its registry under `vocabulary`; a reference field may limit the kinds it names under `reference_kinds`. Each
 # relationship is a reference field of its own (artifact-types/registry.md § The Record Header, rule 11), named by
@@ -203,7 +205,7 @@ kinds:
 
   - name: waiver
     cited_as: waiver
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -218,13 +220,16 @@ kinds:
       title: {type: text, required: true}
       scope: {type: scope, required: true}
       waived_on: {type: date, required: true}
-      waives_check: {type: text, required: true}
-      applies_to_path: {type: text, required: true}
-      finding_fingerprint: {type: text}
-      content_sha256: {type: text, required: true}
+      waives_guardrail: {type: reference, reference_kinds: [guardrail]}
+      waives_lint_check: {type: lint_check}
+      applies_to_path: {type: path, required: true}
+      finding_fingerprint: {type: fingerprint}
+      content_sha256: {type: sha256, required: true}
       expires_on: {type: date}
       ratified: {type: mark}
       cites_changes: {type: references, reference_kinds: [change]}
+    required_one_of:
+      - [waives_guardrail, waives_lint_check]
     sections: ["Finding", "Reason"]
     signed_by: waive-check
     governed_by:
@@ -621,8 +626,8 @@ kinds:
       ran_at: {type: time, required: true}
       branch: {type: text, required: true}
       mode: {type: vocabulary, vocabulary: battery-modes, required: true}
-      reviewed_head: {type: text}
-      reviewed_since: {type: text}
+      reviewed_head: {type: commit}
+      reviewed_since: {type: commit}
       lint: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       guardrails: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       catches: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}

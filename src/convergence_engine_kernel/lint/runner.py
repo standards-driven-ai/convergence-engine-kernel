@@ -1245,8 +1245,7 @@ def lint_scope(
     findings.extend(_check_shapes_current(files))
     record_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731
     findings.extend(check_assumption_gates(local, record_text))
-    guardrail_slugs = frozenset(summary.slug for summary in local if summary.kind_name == "guardrail")
-    waivers, waiver_findings = read_waivers(local, record_text, guardrail_slugs, files.exists)
+    waivers, waiver_findings = read_waivers(local, record_text, by_uuid, files.exists)
     findings = apply_waivers([*findings, *waiver_findings], waivers)
     kept = [finding for finding in findings if config.severities[finding.check_id] != "off"]
     return sorted(kept, key=lambda finding: (finding.path, finding.check_id, finding.message)), local

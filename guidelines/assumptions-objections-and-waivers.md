@@ -8,6 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91, record_title: "An Assumption records a gap filled without its owner, and its standing is computed"}
   - {record_kind: decision, record_uuid: 3fdda03b-f1e6-4f60-b232-80eb294b71c6, record_title: "An objection asks for a second look at a Change or a Decision, and blocks nothing else"}
   - {record_kind: decision, record_uuid: 1a37cb35-0951-4b92-ad35-0e31bcabe26e, record_title: "A waiver lets one lint or guardrail finding pass, signed, with an optional expiry"}
+  - {record_kind: decision, record_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999, record_title: "A waiver names what it waives by reference or check ID, and its hashes, commits and paths are typed", backs_section: "Waivers"}
 ---
 
 # Assumptions, Objections and Waivers
@@ -33,10 +34,10 @@ The three records that account for exceptions to settled work: a gap filled with
 
 ## Waivers
 
-1. **A waiver lets one finding pass** and changes nothing else: a lint finding (`waives_check` is its check ID) or a guardrail's finding (`waives_check` is `guardrail:{slug}`), at one path (`applies_to_path`).
-2. **Write it with the tool:** `task record -- new waiver --slug … --title … --check … --path … [--finding "…"]`. The tool records the file's SHA-256 in `content_sha256`, and with `--finding`, the finding's message as lint printed it, the fingerprint of that one finding; without it, the waiver covers every finding of that check at that path. Write the finding and why it is right to let it pass in its sections.
+1. **A waiver lets one finding pass** and changes nothing else: a lint finding (`waives_lint_check` is its check ID) or a guardrail's finding (`waives_guardrail` is a reference to the guardrail's record, and covers the findings reported as `guardrail:{slug}`), exactly one of the two, at one repository path (`applies_to_path`).
+2. **Write it with the tool:** `task record -- new waiver --slug … --title … --check … --path … [--finding "…"]`. `--check` is the check ID the finding carries: a lint check ID, written as `waives_lint_check`, or `guardrail:{slug}`, resolved to the guardrail record this repository holds and written as `waives_guardrail`. The tool records the file's SHA-256 in `content_sha256`, and with `--finding`, the finding's message as lint printed it, the fingerprint of that one finding (`finding_fingerprint`, 12 lowercase hex digits); without it, the waiver covers every finding of that check at that path. Write the finding and why it is right to let it pass in its sections.
 3. **It applies only once a member holding `waive-check` signs it** with `task record -- ratify`. Lint then reports each finding it covers as a notice (`WAIVED`).
 4. **It lapses when the file changes.** A waiver covers only the content that was signed; once the file differs, lint reports the finding again and the waiver as lapsed (`WAIVER_LAPSED`). Fix the finding or sign a new waiver.
-5. **A waiver names a check that exists and a file that exists** (`WAIVER_TARGET`). The checks that keep waivers honest cannot be waived.
+5. **A waiver names a check that exists and a file that exists.** Each field's form is its type's, checked once (`FIELD_VALUE`, `REFERENCE_OBJECT`, `REFERENCE_RESOLVES`, `FIELDS_ALLOWED`); `WAIVER_TARGET` reports a guardrail this repository does not hold, a file that is not here, and a check no waiver may cover: the checks that keep waivers honest and those that fail closed. A waiver with any of these faults covers nothing.
 6. **A guardrail's finding** covered by a signed waiver that is not lapsed is reported by the review as waived, naming the waiver, and does not hold the merge.
 7. **An optional `expires_on`** is the last day the waiver holds, in UTC. Lint never reads today's date, so an expired waiver still applies in lint; a query that passes the date reports it, and whoever reads that report fixes the finding or signs a new waiver.

@@ -11,7 +11,7 @@ from convergence_engine_kernel.empty_fields import empty_fields, holds_nothing
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
-from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.lint.findings import CHECK_IDS, Finding
 from convergence_engine_kernel.markdown import headings, lines_outside_fences
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, OLDER_SHAPE_HINT
 from convergence_engine_kernel.modules.engine_slots import (
@@ -58,6 +58,10 @@ _URL = re.compile(r"^https?://\S+$")
 # A session's ID or address: never part of a mark, which holds the time, the member and the words.
 SESSION_REFERENCE = re.compile(r"(?i)\bsession_[0-9a-z]{6,}|/sessions?/|[?&]session(?:_?id)?=")
 _KIND_PREFIX = re.compile(r"^[a-z][a-z0-9-]*:")
+# A SHA-256 digest, and a finding's fingerprint (the first 12 digits of one: lint/exception_checks.py), in lowercase hex.
+SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+FINGERPRINT_LENGTH = 12
+FINGERPRINT_PATTERN = re.compile(rf"^[0-9a-f]{{{FINGERPRINT_LENGTH}}}$")
 
 
 @dataclass(frozen=True)
@@ -152,8 +156,21 @@ def is_text(value: Any) -> bool:
     return isinstance(value, str) and value.strip() != "" and "\n" not in value.strip()
 
 
-def _is_repository_path(value: Any) -> bool:
+def is_repository_path(value: Any) -> bool:
     return is_text(value) and not value.startswith("/") and ".." not in value.split("/") and not _URL.match(value)
+
+
+def is_sha256(value: Any) -> bool:
+    return isinstance(value, str) and bool(SHA256_PATTERN.match(value))
+
+
+def is_fingerprint(value: Any) -> bool:
+    return isinstance(value, str) and bool(FINGERPRINT_PATTERN.match(value))
+
+
+def is_lint_check(value: Any) -> bool:
+    """A check ID the kernel's lint registers (lint/findings.py)."""
+    return isinstance(value, str) and value in CHECK_IDS
 
 
 def source_problem(value: Any) -> str | None:
@@ -162,7 +179,7 @@ def source_problem(value: Any) -> str | None:
         return "must name, on one line, where the member signed"
     if SESSION_REFERENCE.search(value):
         return "never names a session's ID or address: a mark holds the time, the member and the words"
-    if _URL.match(value) or CITATION_PATTERN.match(value) or ("/" in value and _is_repository_path(value)):
+    if _URL.match(value) or CITATION_PATTERN.match(value) or ("/" in value and is_repository_path(value)):
         return None
     return "must be a URL, a repository path, or a cited record (`kind:slug`), so it resolves"
 
@@ -372,7 +389,15 @@ def _value_problem(context: _RecordContext, declared: FieldDeclaration, value: A
         found = _vocabulary_list_problem(value, context.vocabularies.of(declared.vocabulary or ""))
         return f"{found} (registry:{declared.vocabulary})" if found else None
     if field_type == "paths":
-        return None if isinstance(value, list) and value and all(map(_is_repository_path, value)) else "must list repository paths"
+        return None if isinstance(value, list) and value and all(map(is_repository_path, value)) else "must list repository paths"
+    if field_type == "path":
+        return None if is_repository_path(value) else "must be one repository path"
+    if field_type == "sha256":
+        return None if is_sha256(value) else "must be a SHA-256 digest: 64 lowercase hex digits"
+    if field_type == "fingerprint":
+        return None if is_fingerprint(value) else f"must be a finding's fingerprint: {FINGERPRINT_LENGTH} lowercase hex digits"
+    if field_type == "lint_check":
+        return None if is_lint_check(value) else f"`{value}` is not a check ID lint registers"
     if field_type == "commit":
         return None if is_full_commit(value) else "must be a full, lowercase commit hash"
     return None

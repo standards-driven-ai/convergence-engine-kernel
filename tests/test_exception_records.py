@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
-from convergence_engine_kernel.lint.checks import RecordSummary
+from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_record
 from convergence_engine_kernel.lint.exception_checks import (
     Waiver,
     apply_waivers,
@@ -17,8 +17,13 @@ from convergence_engine_kernel.lint.exception_checks import (
     read_waivers,
 )
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.migrations import cli as migrate_cli
+from convergence_engine_kernel.migrations.steps import migrated, pending_steps, steps_resolving_guardrails
+from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_assumption, create_objection, create_waiver
+from convergence_engine_kernel.records.held_guardrails import held_guardrails
+from tests.conftest import check_ids, fixed_uuid
 
 DAY = datetime.date(2026, 12, 8)
 MEMBER = "d34b098e-07cd-4331-9010-6bf509f0f0dc"
@@ -26,6 +31,15 @@ KERNEL_DECISION = "b499ba2b-011d-4832-8c2a-deb83085e136"  # a Decision the pinne
 KERNEL_BACKLOG_ITEM = "a2f3e875-c2d8-406d-93cb-8121208bebe8"
 KERNEL_GUIDELINE = "1eb4b3e0-d182-4daf-90a5-63a09e7d92de"  # guideline:finding-context
 MARK = "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: waive-check, ratified_on: 2026-12-08}\n"
+GUARDRAIL_UUID = fixed_uuid(90, 4)
+GUARDRAIL_REFERENCE = f'{{record_kind: guardrail, record_uuid: {GUARDRAIL_UUID}, record_title: "Hidden Choice"}}'
+
+
+def hold_guardrail(root: Path, slug: str = "hidden-choice", title: str = "Hidden Choice") -> None:
+    (root / "guardrails").mkdir(exist_ok=True)
+    (root / "guardrails" / f"{slug}.md").write_text(
+        f'---\nguardrail_uuid: {GUARDRAIL_UUID}\nguardrail_slug: {slug}\ntitle: "{title}"\n---\n\n# {title}\n', encoding="utf-8"
+    )
 
 
 def fields(path: Path) -> dict[str, object]:
@@ -84,17 +98,39 @@ class TestCreateWaiver:
         written = fields(path)
         assert written["content_sha256"] == content_sha256("text\n")
         assert written["finding_fingerprint"] == finding_fingerprint("SECRET_SHAPE", "notes.md", "a secret's shape")
-        assert written["waives_check"] == "SECRET_SHAPE" and written["applies_to_path"] == "notes.md"
+        assert written["waives_lint_check"] == "SECRET_SHAPE" and written["applies_to_path"] == "notes.md"
+        assert "waives_guardrail" not in written and written["record_schema_version"] == 3
+
+    def test_a_guardrail_is_named_by_a_reference_to_its_record(self, tmp_path: Path) -> None:
+        (tmp_path / "notes.md").write_text("text\n", encoding="utf-8")
+        hold_guardrail(tmp_path)
+        path = create_waiver(tmp_path, DAY, "allow-it", "Allow it", "guardrail:hidden-choice", "notes.md", "a choice")
+        written = fields(path)
+        assert written["waives_guardrail"] == {"record_kind": "guardrail", "record_uuid": GUARDRAIL_UUID, "record_title": "Hidden Choice"}
+        assert "waives_lint_check" not in written
+        assert written["finding_fingerprint"] == finding_fingerprint("guardrail:hidden-choice", "notes.md", "a choice")
 
     def test_without_a_finding_it_names_no_fingerprint(self, tmp_path: Path) -> None:
         (tmp_path / "notes.md").write_text("text\n", encoding="utf-8")
-        path = create_waiver(tmp_path, DAY, "allow-it", "Allow it", "guardrail:hidden-choice", "notes.md", None)
-        written = fields(path)
-        assert "finding_fingerprint" not in written and written["waives_check"] == "guardrail:hidden-choice"
+        path = create_waiver(tmp_path, DAY, "allow-it", "Allow it", "SECRET_SHAPE", "notes.md", None)
+        assert "finding_fingerprint" not in fields(path)
 
-    def test_a_missing_file_is_refused(self, tmp_path: Path) -> None:
-        with pytest.raises(InvalidArgument, match="not a file"):
-            create_waiver(tmp_path, DAY, "allow-it", "Allow it", "SECRET_SHAPE", "absent.md", None)
+    @pytest.mark.parametrize(
+        "check, path, expected",
+        [
+            ("SECRET_SHAPE", "absent.md", "not a file"),
+            ("SECRET_SHAPE", "/notes.md", "not a repository path"),
+            ("guardrail:absent", "notes.md", "no guardrail this repository holds"),
+            ("NO_SUCH_CHECK", "notes.md", "neither a lint check"),
+            ("WAIVER_LAPSED", "notes.md", "neither a lint check"),
+        ],
+    )
+    def test_what_is_refused_writes_nothing(self, tmp_path: Path, check: str, path: str, expected: str) -> None:
+        (tmp_path / "notes.md").write_text("text\n", encoding="utf-8")
+        hold_guardrail(tmp_path)
+        with pytest.raises(InvalidArgument, match=expected):
+            create_waiver(tmp_path, DAY, "allow-it", "Allow it", check, path, None)
+        assert not (tmp_path / "waivers").exists()
 
 
 def summary(path: str, kind_name: str, slug: str = "2026-12-08-a") -> RecordSummary:
@@ -121,20 +157,29 @@ class TestAssumptionGate:
 
 TARGET = "notes.md"
 TARGET_TEXT = "text\n"
+WAIVES_SECRET_SHAPE = "waives_lint_check: SECRET_SHAPE\n"
+WAIVES_HIDDEN_CHOICE = f"waives_guardrail: {GUARDRAIL_REFERENCE}\n"
 
 
-def waiver_text(check: str = "SECRET_SHAPE", path: str = TARGET, digest: str | None = None, extra: str = MARK) -> str:
-    return (
-        f"---\nwaiver_uuid: u\nwaives_check: {check!r}\napplies_to_path: {path}\n"
-        f"content_sha256: {digest or content_sha256(TARGET_TEXT)}\n{extra}---\n\n# W\n"
-    )
+def waiver_text(waives: str = WAIVES_SECRET_SHAPE, path: str = TARGET, digest: str | None = None, extra: str = MARK) -> str:
+    digest = digest or content_sha256(TARGET_TEXT)
+    return f"---\nwaiver_uuid: u\n{waives}applies_to_path: {path}\ncontent_sha256: {digest}\n{extra}---\n\n# W\n"
+
+
+def guardrail_summary(slug: str = "hidden-choice", record_uuid: str = GUARDRAIL_UUID, kind_name: str = "guardrail") -> RecordSummary:
+    return RecordSummary(path=f"guardrails/{slug}.md", kind_name=kind_name, cited_as=kind_name, slug=slug, record_uuid=record_uuid)
 
 
 def waivers_of(
-    text: str, target_text: str = TARGET_TEXT, guardrails: frozenset[str] = frozenset({"hidden-choice"})
+    text: str,
+    target_text: str = TARGET_TEXT,
+    held: tuple[RecordSummary, ...] = (guardrail_summary(),),
+    installed: tuple[RecordSummary, ...] = (),
 ) -> tuple[list[Waiver], list[Finding]]:
     files = {"w.md": text, TARGET: target_text}
-    return read_waivers([summary("w.md", "waiver", "2026-12-08-allow-it")], files.__getitem__, guardrails, files.__contains__)
+    local = [summary("w.md", "waiver", "2026-12-08-allow-it"), *held]
+    known = {record.record_uuid: record for record in [*local, *installed]}
+    return read_waivers(local, files.__getitem__, known, files.__contains__)
 
 
 class TestWaivers:
@@ -162,30 +207,187 @@ class TestWaivers:
         waivers, problems = waivers_of(waiver_text(), target_text="edited\n")
         assert waivers == [] and [f.check_id for f in problems] == ["WAIVER_LAPSED"]
 
-    def test_a_guardrail_finding_may_be_waived_when_the_guardrail_is_held(self) -> None:
-        held, problems = waivers_of(waiver_text(check="guardrail:hidden-choice"))
-        assert len(held) == 1 and problems == []
-        _, unknown = waivers_of(waiver_text(check="guardrail:absent"))
-        assert [f.check_id for f in unknown] == ["WAIVER_TARGET"]
+    def test_a_guardrail_waiver_covers_the_findings_reported_under_its_slug(self) -> None:
+        waivers, problems = waivers_of(waiver_text(waives=WAIVES_HIDDEN_CHOICE))
+        assert problems == [] and [waiver.check_id for waiver in waivers] == ["guardrail:hidden-choice"]
+        covered = Finding("guardrail:hidden-choice", TARGET, "a choice")
+        other_guardrail = Finding("guardrail:privacy-and-forbidden-names", TARGET, "a name")
+        result = apply_waivers([covered, other_guardrail], waivers)
+        assert [f.check_id for f in result] == ["WAIVED", "guardrail:privacy-and-forbidden-names"]
+
+    def test_the_slug_is_read_from_the_guardrail_record_the_uuid_names(self) -> None:
+        waivers, _ = waivers_of(waiver_text(waives=WAIVES_HIDDEN_CHOICE), held=(guardrail_summary(slug="renamed-choice"),))
+        assert [waiver.check_id for waiver in waivers] == ["guardrail:renamed-choice"]
+
+    def test_a_guardrail_the_repository_does_not_hold_is_reported(self) -> None:
+        kernel_guardrail = guardrail_summary()
+        waivers, problems = waivers_of(waiver_text(waives=WAIVES_HIDDEN_CHOICE), held=(), installed=(kernel_guardrail,))
+        assert waivers == [] and [f.check_id for f in problems] == ["WAIVER_TARGET"]
+        assert "guardrail:hidden-choice, a guardrail this repository does not hold" in problems[0].message
+        _, unresolved = waivers_of(waiver_text(waives=WAIVES_HIDDEN_CHOICE), held=())
+        assert [f.check_id for f in unresolved] == ["WAIVER_TARGET"] and GUARDRAIL_UUID in unresolved[0].message
+
+    @pytest.mark.parametrize("waives", [WAIVES_SECRET_SHAPE.replace("SECRET_SHAPE", "WAIVER_LAPSED"), "waives_lint_check: WAIVED\n"])
+    def test_a_check_no_waiver_may_cover_is_reported(self, waives: str) -> None:
+        waivers, problems = waivers_of(waiver_text(waives=waives))
+        assert waivers == [] and [f.check_id for f in problems] == ["WAIVER_TARGET"]
+
+    def test_a_missing_file_is_reported(self) -> None:
+        waivers, problems = waivers_of(waiver_text(path="absent.md"))
+        assert waivers == [] and [f.check_id for f in problems] == ["WAIVER_TARGET"]
 
     @pytest.mark.parametrize(
-        "text",
+        "text, held",
         [
-            waiver_text(check="NO_SUCH_CHECK"),
-            waiver_text(check="WAIVER_LAPSED"),
-            waiver_text(path="absent.md"),
-            waiver_text(digest="abc"),
-            waiver_text(extra=MARK + "finding_fingerprint: x\n"),
+            # each fault is its type's, reported once by FIELD_VALUE, REFERENCE_OBJECT or FIELDS_ALLOWED
+            (waiver_text(waives="waives_lint_check: NO_SUCH_CHECK\n"), (guardrail_summary(),)),
+            (waiver_text(path="/notes.md"), (guardrail_summary(),)),
+            (waiver_text(digest="abc"), (guardrail_summary(),)),
+            (waiver_text(digest="A" * 64), (guardrail_summary(),)),
+            (waiver_text(extra=MARK + "finding_fingerprint: x\n"), (guardrail_summary(),)),
+            (waiver_text(extra=MARK + "finding_fingerprint: '0123456789AB'\n"), (guardrail_summary(),)),
+            (waiver_text(waives=""), (guardrail_summary(),)),
+            (waiver_text(waives=WAIVES_SECRET_SHAPE + WAIVES_HIDDEN_CHOICE), (guardrail_summary(),)),
+            (waiver_text(waives=WAIVES_HIDDEN_CHOICE.replace("record_kind: guardrail", "record_kind: decision")), (guardrail_summary(),)),
+            (waiver_text(waives=WAIVES_HIDDEN_CHOICE), (guardrail_summary(kind_name="decision"),)),
         ],
     )
-    def test_a_malformed_waiver_is_reported_and_covers_nothing(self, text: str) -> None:
-        waivers, problems = waivers_of(text)
-        assert waivers == [] and {f.check_id for f in problems} == {"WAIVER_TARGET"}
+    def test_a_waiver_whose_fields_fail_their_types_covers_nothing_and_is_not_reported_again(
+        self, text: str, held: tuple[RecordSummary, ...]
+    ) -> None:
+        waivers, problems = waivers_of(text, held=held)
+        assert waivers == [] and problems == []
 
     def test_the_waiver_checks_themselves_are_never_waived(self) -> None:
         waiver = Waiver("w.md", "2026-12-08-allow-it", "WAIVER_LAPSED", TARGET, None)
         lapsed = Finding("WAIVER_LAPSED", TARGET, "x")
         assert waiver.covers(lapsed) and apply_waivers([lapsed], [waiver]) == [lapsed]
+
+
+WAIVER_KIND = kernel_kinds()["waiver"]
+WAIVER_SLUG = "2026-12-08-allow-it"
+WAIVER_HEADER = (
+    f'waiver_uuid: {fixed_uuid(91, 4)}\nwaiver_slug: {WAIVER_SLUG}\ntitle: "Allow it"\nrecord_schema_version: 3\nscope: repository\n'
+    "waived_on: 2026-12-08\n"
+)
+WAIVER_BODY = "# Allow it\n\n## Finding\n\nA finding.\n\n## Reason\n\nA reason.\n"
+
+
+def waiver_record_findings(fields_text: str) -> list[str]:
+    text = f"---\n{WAIVER_HEADER}{fields_text}---\n\n{WAIVER_BODY}"
+    located = LocatedRecord(kind=WAIVER_KIND, expected_slug=WAIVER_SLUG)
+    result = check_record(f"waivers/2026/12/{WAIVER_SLUG}.md", located, text, Vocabularies({}), referenceable_uuid_versions(kernel_kinds()))
+    return check_ids(result.findings)
+
+
+class TestWaiverFieldTypes:
+    """Each field of a waiver holds a value of its declared type (FIELD_VALUE), and exactly one names what it waives."""
+
+    DIGEST = "0123456789abcdef" * 4
+    VALID = f"applies_to_path: notes.md\ncontent_sha256: {DIGEST}\n"
+
+    @pytest.mark.parametrize("waives", [WAIVES_SECRET_SHAPE, WAIVES_HIDDEN_CHOICE])
+    def test_a_well_typed_waiver_passes(self, waives: str) -> None:
+        assert waiver_record_findings(waives + self.VALID + "finding_fingerprint: '0123456789ab'\n") == []
+
+    @pytest.mark.parametrize(
+        "fields_text",
+        [
+            "waives_lint_check: NO_SUCH_CHECK\n" + VALID,
+            "waives_lint_check: secret_shape\n" + VALID,
+            WAIVES_SECRET_SHAPE + VALID.replace("notes.md", "/etc/notes.md"),
+            WAIVES_SECRET_SHAPE + VALID.replace("notes.md", "../notes.md"),
+            WAIVES_SECRET_SHAPE + VALID.replace("notes.md", "https://example.invalid/notes.md"),
+            WAIVES_SECRET_SHAPE + VALID.replace("notes.md", "[notes.md]"),
+            WAIVES_SECRET_SHAPE + VALID.replace(DIGEST, DIGEST.upper()),
+            WAIVES_SECRET_SHAPE + VALID.replace(DIGEST, DIGEST[:-1]),
+            WAIVES_SECRET_SHAPE + VALID + "finding_fingerprint: '0123456789AB'\n",
+            WAIVES_SECRET_SHAPE + VALID + "finding_fingerprint: '0123456789abc'\n",
+            WAIVES_SECRET_SHAPE + VALID + "finding_fingerprint: '0123456789ag'\n",
+        ],
+    )
+    def test_a_value_not_of_its_type_is_a_field_value_finding(self, fields_text: str) -> None:
+        assert waiver_record_findings(fields_text) == ["FIELD_VALUE"]
+
+    @pytest.mark.parametrize("waives", ["", WAIVES_SECRET_SHAPE + WAIVES_HIDDEN_CHOICE])
+    def test_exactly_one_field_names_what_is_waived(self, waives: str) -> None:
+        assert waiver_record_findings(waives + self.VALID) == ["FIELDS_ALLOWED"]
+
+    def test_a_guardrail_reference_names_only_a_guardrail(self) -> None:
+        to_a_decision = WAIVES_HIDDEN_CHOICE.replace("record_kind: guardrail", "record_kind: decision")
+        assert waiver_record_findings(to_a_decision + self.VALID) == ["REFERENCE_OBJECT"]
+
+    def test_the_retired_field_is_not_allowed(self) -> None:
+        assert "FIELDS_ALLOWED" in waiver_record_findings("waives_check: SECRET_SHAPE\n" + self.VALID)
+
+
+V2_WAIVER = (
+    "---\nwaiver_uuid: 00000000-0000-4000-8000-000000000081\nwaiver_slug: 2026-12-08-allow-it\ntitle: W\nrecord_schema_version: 2\n"
+    "scope: repository\nwaived_on: 2026-12-08\nwaives_check: {check}\napplies_to_path: notes.md\n"
+    f"content_sha256: {'0' * 64}\n---\n\n# W\n"
+)
+WAIVER_PATH = "waivers/2026/12/2026-12-08-allow-it.md"
+
+
+class TestWaiverMigration:
+    """`waivers-name-what-they-waive`: waiver schema 2 to 3."""
+
+    def test_a_lint_check_moves_to_waives_lint_check(self) -> None:
+        after = migrated(WAIVER_PATH, V2_WAIVER.format(check="SECRET_SHAPE"))
+        assert "waives_lint_check: SECRET_SHAPE\n" in after and "waives_check" not in after
+        assert "record_schema_version: 3\n" in after
+
+    @pytest.mark.parametrize("written", ["guardrail:hidden-choice", "'guardrail:hidden-choice'", '"guardrail:hidden-choice"'])
+    def test_a_guardrail_resolves_to_a_reference_to_its_record_by_slug(self, written: str) -> None:
+        steps = steps_resolving_guardrails({"hidden-choice": GUARDRAIL_REFERENCE})
+        after = migrated(WAIVER_PATH, V2_WAIVER.format(check=written), steps)
+        assert f"waives_guardrail: {GUARDRAIL_REFERENCE}\n" in after and "waives_check" not in after
+        assert "record_schema_version: 3\n" in after
+        assert pending_steps(WAIVER_PATH, after, steps) == []
+
+    def test_lints_chain_leaves_a_guardrail_waiver_pending_and_unchanged(self) -> None:
+        before = V2_WAIVER.format(check="'guardrail:hidden-choice'")
+        assert migrated(WAIVER_PATH, before) == before
+        assert pending_steps(WAIVER_PATH, before) == ["waivers-name-what-they-waive"]
+
+    @pytest.mark.parametrize("written", ["'guardrail:absent'", "42", "[A, B]"])
+    def test_a_guardrail_or_value_it_cannot_resolve_is_refused(self, written: str) -> None:
+        steps = steps_resolving_guardrails({"hidden-choice": GUARDRAIL_REFERENCE})
+        with pytest.raises(MalformedRecord, match="neither a lint check nor guardrail"):
+            migrated(WAIVER_PATH, V2_WAIVER.format(check=written), steps)
+
+    def test_a_waiver_already_migrated_and_other_records_are_left_alone(self) -> None:
+        current = V2_WAIVER.format(check="x").replace("waives_check: x", "waives_lint_check: SECRET_SHAPE").replace(": 2\n", ": 3\n")
+        decision = "---\ndecision_uuid: u\nwaives_check: SECRET_SHAPE\n---\n"
+        for text in (current, decision):
+            assert pending_steps(WAIVER_PATH, text) == []
+
+    def test_a_template_is_left_alone(self) -> None:
+        before = V2_WAIVER.format(check="SECRET_SHAPE")
+        assert pending_steps("templates/records/waiver.template.md", before) == []
+
+    def test_engine_migrate_resolves_from_the_repositorys_guardrails(self, tmp_path: Path) -> None:
+        hold_guardrail(tmp_path)
+        assert held_guardrails(tmp_path)["hidden-choice"].reference_object() == GUARDRAIL_REFERENCE
+        waiver = tmp_path / WAIVER_PATH
+        waiver.parent.mkdir(parents=True)
+        waiver.write_text(V2_WAIVER.format(check="'guardrail:hidden-choice'"), encoding="utf-8")
+        assert migrate_cli.main([str(tmp_path)]) == 0
+        assert f"waives_guardrail: {GUARDRAIL_REFERENCE}\n" in waiver.read_text(encoding="utf-8")
+
+    def test_engine_migrate_fails_loud_on_a_guardrail_it_cannot_resolve_and_migrates_the_rest(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        unresolved = tmp_path / WAIVER_PATH
+        unresolved.parent.mkdir(parents=True)
+        before = V2_WAIVER.format(check="'guardrail:absent'")
+        unresolved.write_text(before, encoding="utf-8")
+        resolved = unresolved.with_name("2026-12-08-allow-that.md")
+        resolved.write_text(V2_WAIVER.format(check="SECRET_SHAPE").replace("allow-it", "allow-that"), encoding="utf-8")
+        assert migrate_cli.main([str(tmp_path)]) == 2
+        assert unresolved.read_text(encoding="utf-8") == before
+        assert "waives_lint_check: SECRET_SHAPE" in resolved.read_text(encoding="utf-8")
+        assert f"{WAIVER_PATH}: not migrated" in capsys.readouterr().err
 
 
 class TestCitesWhenCreated:

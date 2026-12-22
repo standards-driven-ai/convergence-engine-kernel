@@ -20,8 +20,17 @@ from convergence_engine_kernel.kernel_data import (
     read_template,
     read_vocabulary,
 )
-from convergence_engine_kernel.lint.exception_checks import content_sha256, finding_fingerprint
+from convergence_engine_kernel.lint.checks import is_lint_check, is_repository_path
+from convergence_engine_kernel.lint.exception_checks import (
+    GUARDRAIL_PREFIX,
+    UNWAIVABLE_CHECK_IDS,
+    WAIVES_GUARDRAIL_FIELD,
+    WAIVES_LINT_CHECK_FIELD,
+    content_sha256,
+    finding_fingerprint,
+)
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKind, folder_record_kind, home_path, kernel_kinds
+from convergence_engine_kernel.records.held_guardrails import held_guardrails
 from convergence_engine_kernel.records.render import (
     append_index_row,
     decision_slug,
@@ -720,6 +729,19 @@ def create_objection(
     return _write_record(root, kind, slug, title, text, None, raised_on)
 
 
+def _waives_line(root: Path, waives_check: str) -> str:
+    """The field naming what a waiver covers: `waives_guardrail`, the guardrail record `guardrail:{slug}` names, or
+    `waives_lint_check`, a check ID lint registers that a waiver may cover."""
+    if waives_check.startswith(GUARDRAIL_PREFIX):
+        guardrail = held_guardrails(root).get(waives_check.removeprefix(GUARDRAIL_PREFIX))
+        if guardrail is None:
+            raise InvalidArgument(f"--check {waives_check} names no guardrail this repository holds")
+        return f"{WAIVES_GUARDRAIL_FIELD}: {guardrail.reference_object()}"
+    if not is_lint_check(waives_check) or waives_check in UNWAIVABLE_CHECK_IDS:
+        raise InvalidArgument(f"--check {waives_check} is neither a lint check a waiver may cover nor guardrail:{{slug}}")
+    return f"{WAIVES_LINT_CHECK_FIELD}: {waives_check}"
+
+
 def create_waiver(
     root: Path,
     waived_on: datetime.date,
@@ -731,15 +753,19 @@ def create_waiver(
     mint: UuidMinter | None = None,
 ) -> Path:
     """A draft waiver at `waivers/{YYYY}/{MM}/{date}-{slug}.md` of one check's findings at one path, bound to the file's
-    content now; with `finding_message`, of that one finding. It applies once a member signs it under `waive-check`."""
+    content now; with `finding_message`, of that one finding. `waives_check` is the check ID the findings carry: a lint
+    check's, or `guardrail:{slug}`. It applies once a member signs it under `waive-check`."""
     kind = kernel_kinds()["waiver"]
     slug = decision_slug(waived_on, require_slug_words(slug_words))
     require_line("--title", title)
     require_line("--check", waives_check)
     require_line("--path", applies_to_path)
+    if not is_repository_path(applies_to_path):
+        raise InvalidArgument(f"--path {applies_to_path} is not a repository path")
     target = root / applies_to_path
     if not target.is_file():
         raise InvalidArgument(f"--path {applies_to_path} is not a file in this repository")
+    waives_line = _waives_line(root, waives_check)
     _record_path(root, kind, slug, waived_on)
     text = without_template_guidance(
         render_template(
@@ -750,7 +776,7 @@ def create_waiver(
                 "title_yaml": yaml_quoted(title),
                 "title": title,
                 "waived_on": waived_on.isoformat(),
-                "waives_check": waives_check if BARE_PATH.match(waives_check) and ":" not in waives_check else yaml_quoted(waives_check),
+                "waives_line": waives_line,
                 "applies_to_path_yaml": applies_to_path if BARE_PATH.match(applies_to_path) else yaml_quoted(applies_to_path),
                 "content_sha256": content_sha256(target.read_text(encoding="utf-8", errors="replace")),
             },

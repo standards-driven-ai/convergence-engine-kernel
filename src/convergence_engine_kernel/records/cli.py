@@ -200,7 +200,11 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     waiver = kinds.add_parser("waiver", help="a draft waiver of one check's findings at one path, at waivers/{YYYY}/{MM}/{date}-{slug}.md")
     waiver.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
     waiver.add_argument("--title", required=True, help="what is waived, in a few words; becomes its H1")
-    waiver.add_argument("--check", required=True, help="a lint check ID, or guardrail:{slug}")
+    waiver.add_argument(
+        "--check",
+        required=True,
+        help="the check ID its findings carry: a lint check ID, or guardrail:{slug} for a guardrail this repository holds",
+    )
     waiver.add_argument("--path", required=True, help="the repository path the finding is reported at")
     waiver.add_argument("--finding", default=None, help="the finding's message as reported, to waive that one finding alone")
     waiver.add_argument("--date", type=_date, default=None, help="the day it is written (default: today)")

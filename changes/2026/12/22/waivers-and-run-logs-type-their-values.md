@@ -1,0 +1,30 @@
+---
+change_uuid: 01a29fe4-02f3-75e5-b97e-f4a9edefcbf5
+change_slug: waivers-and-run-logs-type-their-values
+title: "A waiver names what it waives by reference or check ID, and waiver and run-log values are typed"
+record_schema_version: 2
+scope: repository
+concerns: [vocabulary, guardrails]
+covers_records: [{record_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999, effect: added}, {record_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c, effect: altered}, {record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, effect: corrected}]
+requested_in: member-request
+request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations", version: v1+136a42}
+  - {record_kind: pattern, record_uuid: 31b1eafb-17a1-4f48-9445-67ebcfcb7ab0, record_title: "A Relationship Field's Name", version: v1+509997}
+  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "The Record Header", version: v1+0291ef}
+---
+
+# A waiver names what it waives by reference or check ID, and waiver and run-log values are typed
+
+## Change
+
+A waiver names what it waives in `waives_guardrail`, a reference to the guardrail record, or `waives_lint_check`, of the new field type `lint_check`, exactly one of them; `waives_check` is retired. Its `applies_to_path`, `content_sha256` and `finding_fingerprint` take the new types `path`, `sha256` and `fingerprint`, and a run log's `reviewed_head` and `reviewed_since` take `commit`. Lint checks each form once, by its type (`FIELD_VALUE`), and `WAIVER_TARGET` keeps only the faults no type states. `engine-record new waiver --check` resolves `guardrail:{slug}` to the guardrail record and checks a lint check ID before writing. The waiver's schema rises from 2 to 3 with the migration step `waivers-name-what-they-waive`; the run log's does not rise. Ruled in `decision:2026-12-22-a-waiver-names-what-it-waives-and-its-hashes-and-paths-are-typed`; `guideline:assumptions-objections-and-waivers` § Waivers and `guideline:review-battery` § Run Log follow it.
+
+## Rationale
+
+The steward's request carried the ruling that a waiver's check becomes a typed reference to what it waives, its path uses the kernel's path type, and its hashes and the run log's commits get typed values with a format check. `guideline:shapes-and-migrations` was applied to each field: renaming `waives_check` is a schema change, so the waiver rises and migrates (§ Changing a Shape, 1 and 3; § Migrating, 1); the run log's two fields already had to hold full, lowercase commit hashes (`RUN_LOG`), so the set of valid run logs is unchanged, no file is in an old shape for a step to recognise, and its schema does not rise. `waives_guardrail` is named by `pattern:relationship-field-names`: the verb `waives` and the one kind it points to. The new types are listed in § The Record Header, as `artifact-types/registry.md` lists the header's checks. `applies_to_path` is one `path`, not a `paths` list as the ruling's wording read literally, because a waiver binds one file's content by one digest.
+
+## Consequences
+
+A guardrail waiver resolves by the guardrail record's UUID, so lint and the context tool follow it and it survives a renamed slug. `engine-migrate` exits 2, naming the waiver, when a guardrail waiver names no guardrail in the repository's `guardrails/`, and migrates the other files. No waiver exists on any default branch and every run log already held full hashes, so the migration changed nothing in the kernel.

@@ -10,11 +10,12 @@ Each step has a before and an after fixture in `tests/fixtures/migrations/{step_
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from convergence_engine_kernel.empty_fields import empty_fields, header_without_empty_fields
+from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.relationship_fields import english_plural
 from convergence_engine_kernel.tool_commands import runnable
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
@@ -692,6 +693,74 @@ LEAVE_OUT_EMPTY_FIELDS = MigrationStep(
     applies_to=_is_not_a_template,
 )
 
+# A waiver names what it waives in a field of its own type (waiver schema 2 to 3): `waives_check: CHECK_ID` becomes
+# `waives_lint_check: CHECK_ID`, and `waives_check: guardrail:{slug}` becomes `waives_guardrail`, a reference object to the
+# guardrail record the repository holds under that slug. Only the repository knows its guardrails, so the step is given them
+# by slug, each as its reference object (`steps_resolving_guardrails`); one it is not given stays as it was. In lint's chain
+# it is given none, so a guardrail waiver stays pending and SHAPE_CURRENT names the migrate command; engine-migrate gives
+# it the repository's guardrails and refuses, naming the waiver and the slug, one it still cannot resolve.
+WAIVER_SCHEMA_VERSION_BEFORE_TYPED_TARGETS = 2
+_WAIVER_HEADER = re.compile(r"\A---\n(?P<header>waiver_uuid:[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
+_WAIVES_CHECK_LINE = re.compile(r"^waives_check:[ \t]*(?P<value>[^\n]*)$", re.MULTILINE)
+_PLAIN_CHECK_ID = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*")
+_GUARDRAIL_CHECK_PREFIX = "guardrail:"
+
+
+def _waiver_names_waives_check(text: str) -> bool:
+    header = _WAIVER_HEADER.match(text)
+    return header is not None and bool(_WAIVES_CHECK_LINE.search(header["header"]))
+
+
+def _waived_check(value: str) -> str | None:
+    try:
+        check = load_yaml(value) if value.strip() else None
+    except YAMLError:
+        return None
+    return check if isinstance(check, str) and check.strip() else None
+
+
+def _waives_field_line(check: str, guardrails: Mapping[str, str] | None) -> str | None:
+    """The line that replaces `waives_check`; None when a guardrail it names is not among `guardrails`."""
+    if not check.startswith(_GUARDRAIL_CHECK_PREFIX):
+        return f"waives_lint_check: {check if _PLAIN_CHECK_ID.fullmatch(check) else json.dumps(check)}"
+    reference = (guardrails or {}).get(check.removeprefix(_GUARDRAIL_CHECK_PREFIX))
+    return None if reference is None else f"waives_guardrail: {reference}"
+
+
+def _waiver_with_typed_target(text: str, guardrails: Mapping[str, str] | None) -> str:
+    header = _WAIVER_HEADER.match(text)
+    line = _WAIVES_CHECK_LINE.search(header["header"]) if header is not None else None
+    if header is None or line is None:
+        return text
+    check = _waived_check(line["value"])
+    replacement = None if check is None else _waives_field_line(check, guardrails)
+    if replacement is None:
+        if guardrails is None:
+            return text  # left for engine-migrate, which knows the repository's guardrails
+        raise MalformedRecord(
+            f"waives_check `{line['value'].strip()}` names neither a lint check nor guardrail:{{slug}} for a guardrail record "
+            "in this repository's guardrails/; add the guardrail or correct the waiver, then migrate again"
+        )
+    migrated_header = header["header"][: line.start()] + replacement + header["header"][line.end() :]
+    version = _RECORD_SCHEMA_VERSION_LINE.search(migrated_header)
+    if version is not None and int(version["version"]) == WAIVER_SCHEMA_VERSION_BEFORE_TYPED_TARGETS:
+        raised = f"record_schema_version: {WAIVER_SCHEMA_VERSION_BEFORE_TYPED_TARGETS + 1}"
+        migrated_header = _RECORD_SCHEMA_VERSION_LINE.sub(raised, migrated_header, count=1)
+    return text[: header.start("header")] + migrated_header + text[header.end("header") :]
+
+
+def waivers_name_what_they_waive(guardrails: Mapping[str, str] | None) -> MigrationStep:
+    """The waiver step, given the reference object of each guardrail the repository holds, by slug; None in lint's chain."""
+    return MigrationStep(
+        step_slug="waivers-name-what-they-waive",
+        file_names=(),
+        in_old_shape=_waiver_names_waives_check,
+        migrate=lambda text: _waiver_with_typed_target(text, guardrails),
+        file_suffixes=(".md",),
+        applies_to=_is_not_a_template,
+    )
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -722,7 +791,15 @@ STEPS = (
     MANIFESTS_STORE_NO_DRAFT_STANDING,
     LIVING_RECORDS_STORE_NO_DRAFT_STANDING,
     LEAVE_OUT_EMPTY_FIELDS,
+    waivers_name_what_they_waive(None),
 )
+
+
+def steps_resolving_guardrails(guardrails: Mapping[str, str]) -> tuple[MigrationStep, ...]:
+    """The chain as engine-migrate runs it: the waiver step given the repository's guardrails (each one's reference object,
+    by slug), so a guardrail waiver it cannot resolve is refused rather than left."""
+    waiver_step = waivers_name_what_they_waive(guardrails)
+    return tuple(waiver_step if step.step_slug == waiver_step.step_slug else step for step in STEPS)
 
 
 def migrated(path: str, text: str, steps: tuple[MigrationStep, ...] = STEPS) -> str:
