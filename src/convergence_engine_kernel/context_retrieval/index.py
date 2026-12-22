@@ -33,6 +33,7 @@ from convergence_engine_kernel.context_retrieval.files import (
     stamp,
 )
 from convergence_engine_kernel.declarations import home_field_names
+from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.kernel_data import kernel_data_root, packaged_kernel_data
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
 from convergence_engine_kernel.modules.facets import CONDITIONAL_PARTS_DIRECTORY
@@ -40,9 +41,15 @@ from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.modules.projects import project_of
 from convergence_engine_kernel.modules.selection import SELECTION_FILE
 from convergence_engine_kernel.record_kinds import DECLARATION_FILE
+from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
+from convergence_engine_kernel.versions.history import CHANGE_TRAILER, is_shallow, read_blobs
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 INDEXED_COMMIT = "indexed_commit"
+HISTORY_COMMIT = "history_commit"  # the HEAD whose history the commit tables hold
+HISTORY_SHALLOW = "history_shallow"  # "1" when that history was read in a shallow clone, so it stops at the boundary
+NAMED_BY_TRAILER = "trailer"
+NAMED_BY_RECORD_ADDED = "adds its record"  # a commit with no trailer belongs to the Changes whose records it adds
 CATALOG_KEY = "catalog_key"
 BLOB_LOOKUP_BATCH = 500
 PINNED_KERNEL_SCHEMA = "pinned_kernel"
@@ -227,7 +234,46 @@ def _apply(
     _record_renames(conn, root, catalogs.combined, store.meta(conn, INDEXED_COMMIT), head)
     if head:
         store.set_meta(conn, INDEXED_COMMIT, head)
+        refresh_history(conn, root, head)
     return RefreshReport(Path(), reindexed, removed, plan.full_comparison)
+
+
+def _commit_rows(root: Path, logged: list[git_state.LoggedCommit]) -> list[store.CommitRow]:
+    """Each commit with the Changes it names: by its trailers, or, with none, by the Change records it adds (a squash)."""
+    added = {
+        commit.commit: [f"{commit.commit}:{path}" for status, path in commit.paths if status == "A" and is_change_record_path(path)]
+        for commit in logged
+        if not commit.trailer_change_uuids
+    }
+    texts = read_blobs(root, [spec for specs in added.values() for spec in specs])
+    rows = []
+    for commit in logged:
+        named = [(change_uuid, NAMED_BY_TRAILER) for change_uuid in commit.trailer_change_uuids]
+        for spec in added.get(commit.commit, []):
+            declaration = change_declaration(texts.get(spec, ""))
+            if declaration is not None:
+                named.append((declaration.change_uuid, NAMED_BY_RECORD_ADDED))
+        paths = tuple(dict.fromkeys(path for _, path in commit.paths))
+        rows.append(store.CommitRow(commit.commit, commit.committed_at, commit.summary, tuple(named), paths))
+    return rows
+
+
+def refresh_history(conn: sqlite3.Connection, root: Path, head: str) -> None:
+    """Bring the commit tables up to HEAD: the commits since the HEAD last read when that is an ancestor of this one,
+    else every commit HEAD reaches. Git cannot answer only when the repository is broken, which stops the tool."""
+    stored = store.meta(conn, HISTORY_COMMIT)
+    if stored == head:
+        return
+    since = stored if stored and git_state.commit_exists(root, stored) and git_state.is_ancestor(root, stored, head) else None
+    if since is None:
+        store.clear_history(conn)
+    logged = git_state.commit_history(root, head, since, CHANGE_TRAILER)
+    renames = git_state.renames_in_history(root, head, since)
+    if logged is None or renames is None:
+        raise KernelError(f"git could not read the history of {head}, which the index of commits and their Changes needs")
+    store.insert_history(conn, _commit_rows(root, logged), [store.RenameRow(old, new, at) for old, new, at in renames])
+    store.set_meta(conn, HISTORY_COMMIT, head)
+    store.set_meta(conn, HISTORY_SHALLOW, "1" if is_shallow(root) else "0")
 
 
 def _home_pattern(home: str) -> re.Pattern[str] | None:

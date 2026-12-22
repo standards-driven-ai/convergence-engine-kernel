@@ -580,18 +580,31 @@ def test_sqlite_older_than_contentless_delete_is_refused() -> None:
 # ---------- recipes, the CLI and the miss log ----------
 
 
+def manifest_items(out: str) -> dict[str, str]:
+    """Each item of a normalized answer's Items table, with what `--text` gives for it."""
+    rows = out.split("## Items", 1)[1].split("Coverage:", 1)[0].splitlines()
+    cells = [row.split("|") for row in rows if row.startswith("| `")]
+    return {cell[1].strip().strip("`"): cell[6].strip() for cell in cells}
+
+
 def test_edit_record_gathers_the_record_its_governors_and_its_kind(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short"]) == 0
     out = capsys.readouterr().out
-    manifest = [line for line in out.splitlines() if line.startswith("| ") and not line.startswith(("| #", "| ---"))]
-    included = {line.split("|")[2].strip().strip("`").split("` (`")[-1].rstrip("`)"): line.split("|")[3].strip() for line in manifest}
-    assert included["rules/keep-it-short.md"] == "whole"
-    assert included["decisions/2026/02/2026-02-01-beta.md"] == "whole"  # a later record of alpha, so the whole file
-    assert included["docs/contract.md"] == "§ Rules"
-    assert included["artifact-types/registry.md"] == "§ Rule"
-    assert included["decisions/2026/04/2026-04-01-delta.md"] == "listed"
-    assert '<context-item n="1" path="rules/keep-it-short.md">' in out
+    included = manifest_items(out)
+    assert included["rule:keep-it-short"] == "whole"
+    assert included["decision:2026-02-01-beta"] == "whole"  # a later record of alpha, so the whole file
+    assert included["docs/contract.md § Rules"] == "§ Rules"
+    assert included["artifact-types/registry.md § Rule"] == "§ Rule"
+    assert included["decision:2026-04-01-delta"] == "listed"
+    assert "<context-item" not in out  # a manifest first, by default
+
+
+def test_edit_record_with_text_gives_each_item_once(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short", "--text"]) == 0
+    out = capsys.readouterr().out
+    assert '<context-item key="rule:keep-it-short" path="rules/keep-it-short.md">' in out
     assert "Rules are short." in out and "Nothing." not in out  # one section, not the whole contract
+    assert out.count('<context-item key="decision:2026-02-01-beta"') == 1
 
 
 def test_cites_lists_what_a_record_cites_in_fields_and_in_its_text(repository: Path) -> None:
@@ -605,9 +618,9 @@ def test_cites_lists_what_a_record_cites_in_fields_and_in_its_text(repository: P
 
 
 def test_change_impact_lists_without_contents(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["--root", str(repository), "gather", "change-impact", "decision:2026-02-01-beta"]) == 0
+    assert cli.main(["--root", str(repository), "gather", "change-impact", "decision:2026-02-01-beta", "--text"]) == 0
     out = capsys.readouterr().out
-    assert "<context-item" not in out and "decisions/2026/03/2026-03-01-gamma.md" in out
+    assert "<context-item" not in out and manifest_items(out)["decision:2026-03-01-gamma"] == "listed"
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,7 @@ Links are resolved when read, through indexed joins on the cited ID, UUID or pat
 file's rows. Full-text tables hold no text (`contentless_delete=1`), so a changed file's rows are deleted by row ID.
 """
 
+import json
 import math
 import sqlite3
 import time
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
 # Column weights for BM25: record ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)
@@ -43,7 +44,7 @@ TABLES = (
         start_line INTEGER NOT NULL, end_line INTEGER NOT NULL, PRIMARY KEY (file_id, ordinal)) WITHOUT ROWID""",
     """CREATE TABLE links (
         file_id INTEGER NOT NULL, section TEXT NOT NULL, relation TEXT NOT NULL, raw TEXT NOT NULL,
-        cited_id TEXT, cited_uuid TEXT, cited_path TEXT, target_section TEXT)""",
+        cited_id TEXT, cited_uuid TEXT, cited_path TEXT, target_section TEXT, version TEXT, effect TEXT)""",
     "CREATE INDEX links_by_file ON links (file_id)",
     "CREATE INDEX links_by_cited_id ON links (cited_id)",
     "CREATE INDEX links_by_cited_uuid ON links (cited_uuid)",
@@ -57,6 +58,16 @@ TABLES = (
     "CREATE INDEX search_rows_by_file ON search_rows (file_id)",
     "CREATE TABLE former_ids (former_id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (former_id, path)) WITHOUT ROWID",
     "CREATE INDEX former_ids_by_path ON former_ids (path)",
+    # History, read from git: each commit HEAD reaches, the Changes its trailers name, the paths it changed and renames.
+    "CREATE TABLE commits (commit_id TEXT PRIMARY KEY, committed_at INTEGER NOT NULL, summary TEXT NOT NULL) WITHOUT ROWID",
+    """CREATE TABLE commit_changes (
+        commit_id TEXT NOT NULL, change_uuid TEXT NOT NULL, named_by TEXT NOT NULL, PRIMARY KEY (commit_id, change_uuid)) WITHOUT ROWID""",
+    "CREATE INDEX commit_changes_by_change ON commit_changes (change_uuid)",
+    "CREATE TABLE commit_paths (commit_id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (commit_id, path)) WITHOUT ROWID",
+    "CREATE INDEX commit_paths_by_path ON commit_paths (path)",
+    """CREATE TABLE path_renames (
+        old_path TEXT NOT NULL, new_path TEXT NOT NULL, renamed_at INTEGER NOT NULL,
+        PRIMARY KEY (new_path, old_path, renamed_at)) WITHOUT ROWID""",
 )
 
 
@@ -92,6 +103,8 @@ class Edge:
     section: str
     target_section: str | None
     cited_id: str | None
+    version: str | None = None  # the version a reference object names
+    effect: str | None = None  # what a Change did to the record a `covers_records` entry names
 
 
 @dataclass(frozen=True)
@@ -218,8 +231,11 @@ def insert_extracted(conn: sqlite3.Connection, file_id: int, extracted: Extracte
         [(file_id, s.ordinal, s.heading, s.level, s.start_line, s.end_line) for s in extracted.sections],
     )
     conn.executemany(
-        "INSERT INTO links VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [(file_id, k.section, k.relation, k.raw, k.cited_id, k.cited_uuid, k.cited_path, k.target_section) for k in extracted.links],
+        "INSERT INTO links VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (file_id, k.section, k.relation, k.raw, k.cited_id, k.cited_uuid, k.cited_path, k.target_section, k.version, k.effect)
+            for k in extracted.links
+        ],
     )
     conn.executemany(
         "INSERT INTO file_tokens VALUES (?, ?)", [(token_id, file_id) for token_id in _token_ids(conn, sorted(extracted.tokens))]
@@ -267,23 +283,73 @@ def documents_where(conn: sqlite3.Connection, condition: str, parameters: Sequen
     return [_document(row) for row in conn.execute(query, parameters)]
 
 
+# A set of values travels as one JSON array parameter, read by `json_each`, so a query over a thousand subjects is still
+# one query (https://www.sqlite.org/json1.html#jeach, read 2026-12-22).
+IN_SET = "IN (SELECT value FROM json_each(?))"
+
+
+def json_set(values: Iterable[object]) -> str:
+    return json.dumps(sorted(set(values), key=str))
+
+
 def documents_by_ids(conn: sqlite3.Connection, file_ids: Iterable[int]) -> dict[int, Document]:
-    found: dict[int, Document] = {}
-    wanted = sorted(set(file_ids))
-    for start in range(0, len(wanted), 500):
-        chunk = wanted[start : start + 500]
-        for document in documents_where(conn, f"d.file_id IN ({','.join('?' * len(chunk))})", chunk):
-            found[document.file_id] = document
-    return found
+    return {document.file_id: document for document in documents_where(conn, f"d.file_id {IN_SET}", (json_set(file_ids),))}
 
 
 def documents_by_paths(conn: sqlite3.Connection, paths: Iterable[str]) -> dict[str, Document]:
-    found: dict[str, Document] = {}
-    wanted = sorted(set(paths))
-    for start in range(0, len(wanted), 500):
-        chunk = wanted[start : start + 500]
-        for document in documents_where(conn, f"f.path IN ({','.join('?' * len(chunk))})", chunk):
-            found[document.path] = document
+    return {document.path: document for document in documents_where(conn, f"f.path {IN_SET}", (json_set(paths),))}
+
+
+def documents_by_record_ids(conn: sqlite3.Connection, record_ids: Iterable[str]) -> dict[str, list[Document]]:
+    found: dict[str, list[Document]] = {}
+    for document in documents_where(conn, f"d.record_id {IN_SET}", (json_set(record_ids),)):
+        found.setdefault(str(document.record_id), []).append(document)
+    return found
+
+
+def documents_by_uuids(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> dict[str, list[Document]]:
+    found: dict[str, list[Document]] = {}
+    for document in documents_where(conn, f"d.record_uuid {IN_SET}", (json_set(record_uuids),)):
+        found.setdefault(str(document.record_uuid), []).append(document)
+    return found
+
+
+def documents_by_path_endings(conn: sqlite3.Connection, endings: Iterable[str]) -> dict[str, list[Document]]:
+    """For each ending, the documents whose path ends `/{ending}`, in one query."""
+    wanted = sorted(set(endings))
+    if not wanted:
+        return {}
+    escaped = json.dumps(["%/" + ending.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") for ending in wanted])
+    query = (
+        f"SELECT j.key, {_DOCUMENT_COLUMNS} FROM json_each(?) j JOIN files f ON f.path LIKE j.value ESCAPE '\\' "
+        "JOIN documents d ON d.file_id = f.file_id ORDER BY f.path"
+    )
+    found: dict[str, list[Document]] = {}
+    for row in conn.execute(query, (escaped,)):
+        found.setdefault(wanted[int(row[0])], []).append(_document(row[1:]))
+    return found
+
+
+def sections_of_many(conn: sqlite3.Connection, file_ids: Iterable[int]) -> dict[int, list[SectionSpan]]:
+    query = f"SELECT file_id, heading, level, start_line, end_line FROM sections WHERE file_id {IN_SET} ORDER BY file_id, ordinal"
+    found: dict[int, list[SectionSpan]] = {}
+    for file_id, heading, level, start, end in conn.execute(query, (json_set(file_ids),)):
+        found.setdefault(int(file_id), []).append(SectionSpan(str(heading), int(level), int(start), int(end)))
+    return found
+
+
+def former_ids_of_paths(conn: sqlite3.Connection, paths: Iterable[str]) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    query = f"SELECT path, former_id FROM former_ids WHERE path {IN_SET} ORDER BY former_id"
+    for path, former in conn.execute(query, (json_set(paths),)):
+        found.setdefault(str(path), []).append(str(former))
+    return found
+
+
+def paths_of_former_ids(conn: sqlite3.Connection, former_ids: Iterable[str]) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    for former, path in conn.execute(f"SELECT former_id, path FROM former_ids WHERE former_id {IN_SET}", (json_set(former_ids),)):
+        found.setdefault(str(former), []).append(str(path))
     return found
 
 
@@ -296,7 +362,8 @@ def paths_of_former_id(conn: sqlite3.Connection, former_id: str) -> list[str]:
 
 
 _RESOLVED_EDGES = """
-    SELECT l.file_id, coalesce(di.file_id, du.file_id, fp.file_id, ff.file_id), l.relation, l.raw, l.section, l.target_section, l.cited_id
+    SELECT l.file_id, coalesce(di.file_id, du.file_id, fp.file_id, ff.file_id), l.relation, l.raw, l.section, l.target_section, l.cited_id,
+        l.version, l.effect
     FROM links l
     LEFT JOIN documents di ON di.record_id = l.cited_id
     LEFT JOIN documents du ON du.record_uuid = l.cited_uuid
@@ -309,8 +376,8 @@ _RESOLVED_EDGES = """
 def _edges(conn: sqlite3.Connection, condition: str, parameters: Sequence[object]) -> list[Edge]:
     rows = conn.execute(f"{_RESOLVED_EDGES} WHERE {condition}", parameters)
     return [
-        Edge(int(s), None if t is None else int(t), str(r), str(w), str(n), None if g is None else str(g), c)
-        for s, t, r, w, n, g, c in rows
+        Edge(int(s), None if t is None else int(t), str(r), str(w), str(n), None if g is None else str(g), c, v, e)
+        for s, t, r, w, n, g, c, v, e in rows
     ]
 
 
@@ -333,6 +400,26 @@ def inbound(conn: sqlite3.Connection, document: Document) -> list[Edge]:
     return [edge for edge in edges if edge.target == document.file_id and edge.source != document.file_id]
 
 
+def outbound_many(conn: sqlite3.Connection, file_ids: Iterable[int]) -> list[Edge]:
+    return _edges(conn, f"l.file_id {IN_SET}", (json_set(file_ids),))
+
+
+def inbound_many(conn: sqlite3.Connection, documents: Iterable[Document]) -> list[Edge]:
+    """Every link naming any of the documents, by ID, former ID, UUID or path, in two queries however many there are;
+    a document's links to itself are left out."""
+    wanted = {document.file_id: document for document in documents}
+    if not wanted:
+        return []
+    paths = [document.path for document in wanted.values()]
+    former = former_ids_of_paths(conn, paths)
+    ids = [document.record_id for document in wanted.values() if document.record_id] + [i for found in former.values() for i in found]
+    uuids = [document.record_uuid for document in wanted.values() if document.record_uuid]
+    edges = _edges(
+        conn, f"l.cited_path {IN_SET} OR l.cited_id {IN_SET} OR l.cited_uuid {IN_SET}", (json_set(paths), json_set(ids), json_set(uuids))
+    )
+    return [edge for edge in edges if edge.target in wanted and edge.source != edge.target]
+
+
 def unresolved_from(conn: sqlite3.Connection, file_id: int) -> list[Edge]:
     """The file's record citations (by ID) that name no record here."""
     return [edge for edge in outbound(conn, file_id) if edge.target is None and edge.cited_id is not None]
@@ -340,6 +427,10 @@ def unresolved_from(conn: sqlite3.Connection, file_id: int) -> list[Edge]:
 
 def links_naming(conn: sqlite3.Connection, cited_id: str) -> list[Edge]:
     return _edges(conn, "l.cited_id = ?", (cited_id,))
+
+
+def links_naming_many(conn: sqlite3.Connection, cited_ids: Iterable[str]) -> list[Edge]:
+    return _edges(conn, f"l.cited_id {IN_SET}", (json_set(cited_ids),))
 
 
 def unresolved_count(conn: sqlite3.Connection) -> int:
@@ -360,6 +451,47 @@ def literal_files(conn: sqlite3.Connection, needle: str) -> set[int]:
             "ON ft.token_id = token_trigrams.rowid WHERE token_trigrams MATCH ?"
         )
         found |= {global_file_id(number, int(file_id)) for (file_id,) in conn.execute(query, (phrase,))}
+    return found
+
+
+def literal_files_many(conn: sqlite3.Connection, needles: Iterable[str]) -> dict[str, set[int]]:
+    """For each needle, the files holding it inside one of their literal tokens: one query per index answered over,
+    however many needles. Each token the trigram index offers is checked for each needle, as `grep -F` would."""
+    wanted = sorted(set(needles))
+    found: dict[str, set[int]] = {needle: set() for needle in wanted}
+    if not wanted:
+        return found
+    expression = " OR ".join('"' + needle.replace('"', '""') + '"' for needle in wanted)
+    for schema, number in index_sources(conn):
+        query = (
+            f"SELECT t.token, ft.file_id FROM {schema}.token_trigrams JOIN {schema}.tokens t ON t.token_id = token_trigrams.rowid "
+            f"JOIN {schema}.file_tokens ft ON ft.token_id = t.token_id WHERE token_trigrams MATCH ?"
+        )
+        for token, file_id in conn.execute(query, (expression,)):
+            for needle in wanted:
+                if needle in token:
+                    found[needle].add(global_file_id(number, int(file_id)))
+    return found
+
+
+MAXIMUM_COMPOUND_SELECT = 500  # SQLite's default SQLITE_MAX_COMPOUND_SELECT (https://www.sqlite.org/limits.html, read 2026-12-22)
+
+
+def phrase_files_many(conn: sqlite3.Connection, phrases: Iterable[str]) -> dict[str, set[int]]:
+    """For each phrase, the files holding it in any section: one compound query per index answered over, per 500
+    phrases (SQLite's limit on the parts of one compound query)."""
+    wanted = sorted(set(phrases))
+    found: dict[str, set[int]] = {phrase: set() for phrase in wanted}
+    for schema, number in index_sources(conn):
+        for start in range(0, len(wanted), MAXIMUM_COMPOUND_SELECT):
+            chunk = wanted[start : start + MAXIMUM_COMPOUND_SELECT]
+            parts = [
+                f"SELECT {position} AS phrase, sr.file_id FROM {schema}.search JOIN {schema}.search_rows sr "
+                "ON sr.row_id = search.rowid WHERE search MATCH ?"
+                for position in range(len(chunk))
+            ]
+            for position, file_id in conn.execute(" UNION ALL ".join(parts), [match_expression([phrase]) for phrase in chunk]):
+                found[chunk[int(position)]].add(global_file_id(number, int(file_id)))
     return found
 
 
@@ -413,7 +545,7 @@ _SHADOWED_VIEWS = {
     "files": "{file_id}, {prefix}path, blob, mtime_ns, size, skipped_because",
     "documents": "{file_id}, {record_id}, record_uuid, kind, title, status, sealed, ratified, {prefix}consideration, characters",
     "sections": "{file_id}, ordinal, heading, level, start_line, end_line",
-    "links": "{file_id}, section, relation, raw, cited_id, cited_uuid, {prefix}cited_path, target_section",
+    "links": "{file_id}, section, relation, raw, cited_id, cited_uuid, {prefix}cited_path, target_section, version, effect",
     "former_ids": "former_id, {prefix}path",
 }
 
@@ -547,6 +679,138 @@ def _search_across(conn: sqlite3.Connection, sources: list[tuple[str, int]], phr
             part = idf * weighted * (BM25_K1 + 1) / (weighted + _length_norm(length, average))
             scores[key] = scores.get(key, 0.0) - part
     return [(rows[key][0], rows[key][1], score) for key, score in scores.items()]
+
+
+# ---------- history: commits, the Changes their trailers name, the paths they changed ----------
+
+
+@dataclass(frozen=True)
+class CommitRow:
+    commit_id: str
+    committed_at: int  # seconds since the epoch
+    summary: str
+    change_uuids: tuple[tuple[str, str], ...]  # (Change UUID, how the commit names it)
+    paths: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RenameRow:
+    old_path: str
+    new_path: str
+    renamed_at: int
+
+
+HISTORY_TABLES = ("commits", "commit_changes", "commit_paths", "path_renames")
+
+
+def clear_history(conn: sqlite3.Connection) -> None:
+    for table in HISTORY_TABLES:
+        conn.execute(f"DELETE FROM {table}")
+
+
+def insert_history(conn: sqlite3.Connection, commits: Sequence[CommitRow], renames: Sequence[RenameRow]) -> None:
+    conn.executemany(
+        "INSERT OR IGNORE INTO commits (commit_id, committed_at, summary) VALUES (?, ?, ?)",
+        [(row.commit_id, row.committed_at, row.summary) for row in commits],
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO commit_changes (commit_id, change_uuid, named_by) VALUES (?, ?, ?)",
+        [(row.commit_id, change_uuid, named_by) for row in commits for change_uuid, named_by in row.change_uuids],
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO commit_paths (commit_id, path) VALUES (?, ?)",
+        [(row.commit_id, path) for row in commits for path in row.paths],
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO path_renames (old_path, new_path, renamed_at) VALUES (?, ?, ?)",
+        [(row.old_path, row.new_path, row.renamed_at) for row in renames],
+    )
+
+
+@dataclass(frozen=True)
+class PathCommit:
+    """A commit that changed a path one of the subjects names, or named before a rename, with the Change it names."""
+
+    subject: str
+    path: str
+    commit_id: str
+    committed_at: int
+    change_uuid: str | None
+
+
+def path_commits(conn: sqlite3.Connection, subject_paths: Iterable[tuple[str, str]]) -> list[PathCommit]:
+    """Every commit that changed each (subject, path), or a path its file had before a rename up to that rename, with
+    the Changes it names: one query, however many subjects."""
+    pairs = json.dumps(sorted({(subject, path) for subject, path in subject_paths}))
+    query = """
+        WITH RECURSIVE names(subject, path, until) AS (
+            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), 9223372036854775807 FROM json_each(?)
+            UNION SELECT names.subject, r.old_path, min(names.until, r.renamed_at) FROM names
+            JOIN main.path_renames r ON r.new_path = names.path AND r.renamed_at <= names.until
+        )
+        SELECT DISTINCT names.subject, names.path, c.commit_id, c.committed_at, cc.change_uuid FROM names
+        JOIN main.commit_paths cp ON cp.path = names.path
+        JOIN main.commits c ON c.commit_id = cp.commit_id AND c.committed_at <= names.until
+        LEFT JOIN main.commit_changes cc ON cc.commit_id = c.commit_id
+        ORDER BY c.committed_at DESC, c.commit_id, cc.change_uuid"""
+    return [PathCommit(str(s), str(p), str(c), int(t), None if u is None else str(u)) for s, p, c, t, u in conn.execute(query, (pairs,))]
+
+
+def paths_matching(conn: sqlite3.Connection, patterns: Iterable[str]) -> dict[str, set[str]]:
+    """For each pattern, the paths it names among the files indexed and every path a commit changed: the path itself,
+    every path under it as a directory, or every path it matches as a glob (`GLOB`, where `*` crosses `/`)."""
+    wanted = sorted(set(patterns))
+    query = """
+        WITH known(path) AS (SELECT path FROM files UNION SELECT path FROM main.commit_paths)
+        SELECT j.key, known.path FROM json_each(?) j JOIN known
+        ON known.path = j.value OR substr(known.path, 1, length(rtrim(j.value, '/')) + 1) = rtrim(j.value, '/') || '/'
+        OR known.path GLOB j.value"""
+    found: dict[str, set[str]] = {pattern: set() for pattern in wanted}
+    for position, path in conn.execute(query, (json.dumps(wanted),)):
+        found[wanted[int(position)]].add(str(path))
+    return found
+
+
+@dataclass(frozen=True)
+class ChangeCommit:
+    change_uuid: str
+    commit_id: str
+    committed_at: int
+    summary: str
+    named_by: str
+
+
+def commits_of_changes(conn: sqlite3.Connection, change_uuids: Iterable[str]) -> list[ChangeCommit]:
+    """Every commit naming each Change, newest first: one query."""
+    query = f"""SELECT cc.change_uuid, c.commit_id, c.committed_at, c.summary, cc.named_by FROM main.commit_changes cc
+        JOIN main.commits c ON c.commit_id = cc.commit_id WHERE cc.change_uuid {IN_SET}
+        ORDER BY c.committed_at DESC, c.commit_id"""
+    return [ChangeCommit(str(u), str(c), int(t), str(s), str(n)) for u, c, t, s, n in conn.execute(query, (json_set(change_uuids),))]
+
+
+def paths_of_commits(conn: sqlite3.Connection, commit_ids: Iterable[str]) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    query = f"SELECT commit_id, path FROM main.commit_paths WHERE commit_id {IN_SET} ORDER BY path"
+    for commit_id, path in conn.execute(query, (json_set(commit_ids),)):
+        found.setdefault(str(commit_id), []).append(str(path))
+    return found
+
+
+def commits_by_prefixes(conn: sqlite3.Connection, prefixes: Iterable[str]) -> dict[str, list[tuple[str, int, str]]]:
+    """For each abbreviated commit hash, the indexed commits it may name: (commit, committed at, summary)."""
+    wanted = sorted(set(prefixes))
+    query = """SELECT j.key, c.commit_id, c.committed_at, c.summary FROM json_each(?) j
+        JOIN main.commits c ON c.commit_id >= j.value AND c.commit_id < j.value || 'g'"""
+    found: dict[str, list[tuple[str, int, str]]] = {}
+    for position, commit_id, committed_at, summary in conn.execute(query, (json.dumps(wanted),)):
+        found.setdefault(wanted[int(position)], []).append((str(commit_id), int(committed_at), str(summary)))
+    return found
+
+
+def history_counts(conn: sqlite3.Connection) -> tuple[int, int]:
+    """(commits indexed, commits naming at least one Change)."""
+    row = conn.execute("SELECT (SELECT count(*) FROM main.commits), (SELECT count(DISTINCT commit_id) FROM main.commit_changes)").fetchone()
+    return int(row[0]), int(row[1])
 
 
 def sections_of(conn: sqlite3.Connection, file_id: int) -> list[SectionSpan]:

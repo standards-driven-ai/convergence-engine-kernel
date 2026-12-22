@@ -5,8 +5,10 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval import store
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member, tier_counts
+from convergence_engine_kernel.context_retrieval.bundles import LISTED, Bundle, BundleEdge, Item
+from convergence_engine_kernel.context_retrieval.made_by import document_item
 from convergence_engine_kernel.context_retrieval.relations import Reader
-from convergence_engine_kernel.context_retrieval.since_cited import VERSIONED, CitedView, SinceCited
+from convergence_engine_kernel.context_retrieval.since_cited import VERSIONED, CitedView, SinceCited, SinceCitedMany, view_key
 
 TITLE_WIDTH = 90
 SNIPPET_WIDTH = 240
@@ -28,6 +30,7 @@ def member_line(reader: Reader, member: Member, document: store.Document | None)
 
 def render_answer(reader: Reader, answer: Answer) -> str:
     documents = store.documents_by_paths(reader.conn, answer.paths)
+    reader.prime(documents.values())
     lines = [f"# {answer.heading}", *answer.notes]
     for tier, tier_label in answer.tiers:
         group = answer.in_tier(tier)
@@ -88,41 +91,65 @@ def render_find(
 
 
 def render_show(reader: Reader, document: store.Document, root: Path | None = None) -> str:
+    return render_show_many(reader, [document], root)
+
+
+def render_show_many(reader: Reader, documents: list[store.Document], root: Path | None = None) -> str:
+    """Each file's identity, standing and links in and out, read for all of them in one set of queries."""
     conn = reader.conn
-    outbound = store.outbound(conn, document.file_id)
-    inbound = store.inbound(conn, document)
-    others = reader.documents([e.target for e in outbound if e.target is not None] + [e.source for e in inbound])
-    lines = [
-        f"{document.record_id or '-'}\t{document.path}",
-        f"Title: {document.title}",
-        f"Kind: {document.kind or '-'}\tStanding: {reader.standing(document) or '-'}\tUUID: {document.record_uuid or '-'}",
-    ]
-    parts = reader.part_standings(root, document) if root is not None else {}
-    if parts:
-        lines.append("Parts backed by their own Decisions: " + "; ".join(f"§ {part}: {standing}" for part, standing in parts.items()))
-    former = store.former_ids_of(conn, document.path)
-    if former:
-        lines.append(f"Former IDs: {', '.join(former)}")
-    lines.append("Outgoing:")
-    for edge in outbound:
-        target = others.get(edge.target) if edge.target is not None else None
-        named = (target.record_id or target.path) if target else f"{edge.raw} (unresolved)"
-        detail = ", ".join(
-            filter(None, [f"in § {edge.section}" if edge.section else "", f"to § {edge.target_section}" if edge.target_section else ""])
-        )
-        if target is not None or edge.cited_id is not None:
-            lines.append(f"  {edge.relation}: {named}" + (f" ({detail})" if detail else ""))
-    lines.append("Incoming:")
-    for edge in inbound:
-        source = others[edge.source]
-        lines.append(f"  {edge.relation}: {source.record_id or source.path} (in § {edge.section or 'top'})")
-    if not inbound:
-        lines.append("  none")
-    return "\n".join(lines) + "\n"
+    outbound: dict[int, list[store.Edge]] = {}
+    for edge in store.outbound_many(conn, [d.file_id for d in documents]):
+        outbound.setdefault(edge.source, []).append(edge)
+    inbound: dict[int, list[store.Edge]] = {}
+    for edge in store.inbound_many(conn, documents):
+        inbound.setdefault(edge.target or 0, []).append(edge)
+    others = reader.documents(
+        [e.target for edges in outbound.values() for e in edges if e.target is not None]
+        + [e.source for edges in inbound.values() for e in edges]
+    )
+    reader.prime([*documents, *others.values()])
+    former_ids = store.former_ids_of_paths(conn, [d.path for d in documents])
+    parts_of = reader.part_standings_many(root, documents) if root is not None else {}
+    blocks = []
+    for document in documents:
+        lines = [
+            f"{document.record_id or '-'}\t{document.path}",
+            f"Title: {document.title}",
+            f"Kind: {document.kind or '-'}\tStanding: {reader.standing(document) or '-'}\tUUID: {document.record_uuid or '-'}",
+        ]
+        parts = parts_of.get(document.file_id, {})
+        if parts:
+            lines.append("Parts backed by their own Decisions: " + "; ".join(f"§ {part}: {standing}" for part, standing in parts.items()))
+        former = former_ids.get(document.path, [])
+        if former:
+            lines.append(f"Former IDs: {', '.join(former)}")
+        lines.append("Outgoing:")
+        for edge in outbound.get(document.file_id, []):
+            target = others.get(edge.target) if edge.target is not None else None
+            named = (target.record_id or target.path) if target else f"{edge.raw} (unresolved)"
+            detail = ", ".join(
+                filter(None, [f"in § {edge.section}" if edge.section else "", f"to § {edge.target_section}" if edge.target_section else ""])
+            )
+            if target is not None or edge.cited_id is not None:
+                lines.append(f"  {edge.relation}: {named}" + (f" ({detail})" if detail else ""))
+        lines.append("Incoming:")
+        for edge in inbound.get(document.file_id, []):
+            source = others[edge.source]
+            lines.append(f"  {edge.relation}: {source.record_id or source.path} (in § {edge.section or 'top'})")
+        if not inbound.get(document.file_id):
+            lines.append("  none")
+        blocks.append("\n".join(lines) + "\n")
+    return "\n".join(blocks)
 
 
 def render_read(
-    root: Path, reader: Reader, document: store.Document, section: str | None, whole_limit: int, session_text: str | None = None
+    root: Path,
+    reader: Reader,
+    document: store.Document,
+    section: str | None,
+    whole_limit: int,
+    session_text: str | None = None,
+    sections: list[store.SectionSpan] | None = None,
 ) -> tuple[str, bool]:
     """The text, or one section; a file over the limit gives its outline, unless its kind is read whole (a Decision).
     `session_text` is the record with its conditional parts in force appended, when any applies: read in place of the
@@ -130,7 +157,8 @@ def render_read(
     text = session_text if session_text is not None else (root / document.path).read_text(encoding="utf-8")
     identity = document.record_id or document.kind or "-"
     head = f"{document.path} | {document.title} | {identity} | {reader.standing(document) or '-'} | {len(text)} characters\n"
-    sections = store.sections_of(reader.conn, document.file_id)
+    if sections is None:
+        sections = store.sections_of(reader.conn, document.file_id)
     lines = text.splitlines()
     if section is not None:
         wanted = section.lower()
@@ -211,4 +239,65 @@ def render_since_cited(reader: Reader, document: store.Document, found: SinceCit
             f"- A record of the pinned kernel is read in the kernel's history: its Changes up to the pinned commit {found.kernel_tip},"
             " and its current text the pinned one."
         )
+    return "\n".join(lines) + "\n"
+
+
+def answers_bundle(reader: Reader, heading: str, answers: list[tuple[str, Answer]]) -> Bundle:
+    """Several subjects' answers as one normalized answer: an edge from each subject to each member, with its tier and
+    reason, and each member once. Coverage every answer shares is said once; the rest names its subject."""
+    bundle = Bundle(heading, [subject for subject, _ in answers])
+    documents = store.documents_by_paths(reader.conn, [path for _, answer in answers for path in answer.paths])
+    reader.prime(documents.values())
+    for subject, answer in answers:
+        labels = dict(answer.tiers)
+        for member in answer.members:
+            found = documents.get(member.path)
+            item = (
+                document_item(reader, found, LISTED, member.section)
+                if found
+                else Item(
+                    member.path + (f" § {member.section}" if member.section else ""), "file", member.path, member.path, member.section
+                )
+            )
+            bundle.add_item(item)
+            tier = labels.get(member.tier, member.tier).split(":")[0]
+            bundle.add_edge(BundleEdge(subject, tier, item.key, None, member.why))
+    shared = [line for line in answers[0][1].coverage if all(line in answer.coverage for _, answer in answers)] if answers else []
+    bundle.add_coverage(shared)
+    for subject, answer in answers:
+        bundle.add_coverage([f"`{subject}`: {line}" for line in answer.coverage if line not in shared])
+    return bundle
+
+
+def render_since_cited_many(reader: Reader, documents: list[store.Document], found: SinceCitedMany, fields: tuple[str, ...]) -> str:
+    """Every subject's citations of living records, each record at each cited version shown once with the subjects and
+    fields that cite it."""
+    where = f" in {', '.join(fields)}" if fields else ""
+    groups: dict[tuple[str, str | None, str | None, str], tuple[CitedView, list[str]]] = {}
+    for document in documents:
+        for view in found.by_subject.get(document.file_id, []):
+            key = view_key(view)
+            cited_by = f"`{document.record_id or document.path}` ({view.citation.field})"
+            if key in groups:
+                groups[key][1].append(cited_by)
+            else:
+                groups[key] = (view, [cited_by])
+    lines = [f"# Since cited: what {len(documents)} subject(s) cite{where}, each cited record and version once, and what changed since"]
+    for view, citing in groups.values():
+        block = _view_lines(view)
+        block.insert(2, f"Cited by: {', '.join(citing)}.")
+        lines += block
+    if not groups:
+        lines += ["", f"- none: no subject's front matter holds a reference object{where}"]
+    every = [view for views in found.by_subject.values() for view in views]
+    versioned = sum(view.status == VERSIONED for view, _ in groups.values())
+    lines += ["", f"Coverage ({len(every)} citation(s), {len(groups)} distinct record and version(s), {versioned} with a versioned view):"]
+    lines.append(f"- Every reference object in each subject's front matter{where}.")
+    if found.branch:
+        lines.append(
+            f"- Changes are those that reached {found.branch} up to {found.tip}. The current text is this checkout's file,"
+            " so an edit not yet merged shows in the diff with no Change listed."
+        )
+    if found.kernel_tip:
+        lines.append(f"- A record of the pinned kernel is read in the kernel's history, up to the pinned commit {found.kernel_tip}.")
     return "\n".join(lines) + "\n"

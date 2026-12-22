@@ -4,6 +4,7 @@ Each function runs one git command; None means git could not answer (not a repos
 """
 
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -85,3 +86,82 @@ def renamed_paths(root: Path, since: str | None = None) -> list[tuple[str, str]]
         else:
             index += 1
     return pairs
+
+
+def is_ancestor(root: Path, earlier: str, later: str) -> bool:
+    completed = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", earlier, later], capture_output=True, check=False)
+    return completed.returncode == 0
+
+
+COMMIT_MARK = "\x1e"
+FIELD = "\x1f"
+
+
+@dataclass(frozen=True)
+class LoggedCommit:
+    """One commit as `git log` gives it: its trailers' Change UUIDs, and each path it changed with git's status letters.
+
+    A merge's paths are those that differ from every parent (`--diff-merges=dense-combined`): what the merge itself
+    resolved, never what it brought in from the other side."""
+
+    commit: str
+    committed_at: int
+    summary: str
+    trailer_change_uuids: tuple[str, ...]
+    paths: tuple[tuple[str, str], ...]  # (status letters, path)
+
+
+def _logged(output: str) -> list[LoggedCommit]:
+    found = []
+    for block in output.split(COMMIT_MARK)[1:]:
+        commit, committed_at, trailers, summary, rest = block.split(FIELD, 4)
+        entries = [entry for entry in rest.split("\0") if entry.strip("\n")]
+        pairs = tuple((entries[i].strip("\n"), entries[i + 1]) for i in range(0, len(entries) - 1, 2))
+        uuids = tuple(value.strip() for value in trailers.split(",") if value.strip())
+        found.append(LoggedCommit(commit.strip(), int(committed_at), summary, uuids, pairs))
+    return found
+
+
+def commit_history(root: Path, head: str, since: str | None, trailer_key: str) -> list[LoggedCommit] | None:
+    """Every commit `head` reaches and `since` does not (every one when None), newest first, in one `git log`."""
+    log_format = f"--format={COMMIT_MARK}%H{FIELD}%ct{FIELD}%(trailers:key={trailer_key},valueonly,separator=%x2C){FIELD}%s{FIELD}"
+    revisions = [head] if since is None else [head, f"^{since}"]
+    output = _git(root, "log", "--no-renames", "--diff-merges=dense-combined", "--name-status", "-z", log_format, *revisions, "--")
+    return None if output is None else _logged(output)
+
+
+def renames_in_history(root: Path, head: str, since: str | None) -> list[tuple[str, str, int]] | None:
+    """(old path, new path, when) for every rename `head` reaches and `since` does not, in one `git log -M`."""
+    revisions = [head] if since is None else [head, f"^{since}"]
+    output = _git(root, "log", "-M", "--diff-filter=R", "--name-status", "-z", f"--format={COMMIT_MARK}%ct{FIELD}", *revisions, "--")
+    if output is None:
+        return None
+    found = []
+    for block in output.split(COMMIT_MARK)[1:]:
+        committed_at, _, rest = block.partition(FIELD)
+        entries = [entry.strip("\n") for entry in rest.split("\0") if entry.strip("\n")]
+        index = 0
+        while index + 2 < len(entries):
+            if entries[index].startswith("R"):
+                found.append((entries[index + 1], entries[index + 2], int(committed_at)))
+                index += 3
+            else:
+                index += 1
+    return found
+
+
+PATCH_MARK = "\x1d"
+
+
+def commit_patches(root: Path, commits: list[str]) -> dict[str, str] | None:
+    """Each commit's patch against its first parent, in one `git show`."""
+    if not commits:
+        return {}
+    output = _git(root, "show", "--no-color", "--diff-merges=first-parent", "--patch", f"--format={PATCH_MARK}%H", *commits, "--")
+    if output is None:
+        return None
+    patches = {}
+    for block in output.split(PATCH_MARK)[1:]:
+        commit, _, patch = block.partition("\n")
+        patches[commit.strip()] = patch.strip("\n") + "\n"
+    return patches
