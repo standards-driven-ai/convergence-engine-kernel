@@ -23,10 +23,6 @@ A citation names the version it read in `version`: `v{n}` once merged, or `v{bas
 
 The steward's request asked for the citation version form once it was ruled: numbers for merged versions, a Change tag for pending ones, a rewrite after merge, and the two since-cited gaps that waited on the form.
 
-## Governing Standards
-
-- `guideline:versioning` § Citations, at the version this request's Change B makes (`v1+0291ef`), states the form and the checks; `decision:2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change` records why.
-
 ## Consequences
 
 Citations are short and show their order. A citation of an unmerged Change carries a warning until the rewrite runs, and one whose Change was abandoned blocks lint on the default branch. Versions made before Change records are cited as `v1` with no Change.
