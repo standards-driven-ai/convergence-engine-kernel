@@ -16,7 +16,7 @@ from posixpath import basename, dirname
 
 from convergence_engine_kernel.context_retrieval import store
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member, collect
-from convergence_engine_kernel.context_retrieval.catalog import KindCatalog, ModuleDeclarer
+from convergence_engine_kernel.context_retrieval.catalog import KindCatalog, KindEntry, ModuleDeclarer
 from convergence_engine_kernel.context_retrieval.considerations import (
     EARLIER_PASS_FIELD,
     PRIOR_WORK_FIELD,
@@ -104,6 +104,33 @@ class Reader:
     conn: sqlite3.Connection
     catalog: KindCatalog
     declared_by_module: Mapping[str, ModuleDeclarer] = field(default_factory=dict)  # each kind a selected standard module declares
+    # What `standing` reads for many documents at once, filled by `prime`: each living record's backing Decisions, and
+    # the label of each record that ended a sealed one.
+    _backing: dict[int, list[bool]] = field(default_factory=dict)
+    _labels: dict[str, str] = field(default_factory=dict)
+
+    def prime(self, documents: Iterable[store.Document]) -> None:
+        """Read what `standing` needs for every document at once (three queries), so naming many costs no query each."""
+        documents = _unique(documents)
+        wanted = [d for d in documents if d.status and d.file_id not in self._backing]
+        if wanted:
+            edges = store.outbound_many(self.conn, [d.file_id for d in wanted])
+            targets = self.documents(edge.target for edge in edges if edge.target is not None)
+            backing: dict[int, set[int]] = {d.file_id: set() for d in wanted}
+            for edge in edges:
+                if edge.target is not None and targets[edge.target].kind == DECISION_KIND:
+                    backing[edge.source].add(edge.target)
+            self._backing.update({file_id: [targets[t].ratified for t in found] for file_id, found in backing.items()})
+        ended = {
+            u
+            for d in documents
+            if d.sealed and d.record_uuid in self.standings
+            for u in self.standings[d.record_uuid].ended_by
+            if u not in self._labels
+        }
+        if ended:
+            found = store.documents_by_uuids(self.conn, ended)
+            self._labels.update({u: found[u][0].record_id or found[u][0].path if u in found else u for u in ended})
 
     @cached_property
     def standings(self) -> dict[str, StandingReport]:
@@ -146,7 +173,10 @@ class Reader:
             report = self.standings[document.record_uuid]
             ended = f" by {', '.join(self.label_uuid(u) for u in report.ended_by)}" if report.ended_by else ""
             return f"{report.standing}{ended}"
-        label = living_standing(document.status, self.backing_decisions_ratified(document)) if document.status else ""
+        backing = self._backing.get(document.file_id)
+        if document.status and backing is None:
+            backing = self.backing_decisions_ratified(document)
+        label = living_standing(document.status, backing or []) if document.status else ""
         consideration = self.considerations.get(document.consideration or "")
         if consideration and consideration.later:
             later = ", ".join(basename(folder) for folder in consideration.later)
@@ -155,20 +185,32 @@ class Reader:
 
     def part_standings(self, root: Path, document: store.Document) -> dict[str, str]:
         """Each part of a living standard that names its own backing Decisions (`backs_section`), with its standing."""
-        if not document.status:
-            return {}
-        fields = front_matter_fields((root / document.path).read_text(encoding="utf-8")) or {}
-        backing: dict[str, list[bool]] = {}
-        for value in fields.values():
-            for entry in value if isinstance(value, list) else [value]:
-                if (
-                    isinstance(entry, dict)
-                    and entry.get("record_kind") == DECISION_KIND
-                    and isinstance(entry.get(BACKS_SECTION_FIELD), str)
-                ):
-                    found = store.documents_where(self.conn, "d.record_uuid = ?", (str(entry.get("record_uuid")),))
-                    backing.setdefault(entry[BACKS_SECTION_FIELD], []).append(bool(found) and found[0].ratified)
-        return part_standings(document.status, backing)
+        return self.part_standings_many(root, [document]).get(document.file_id, {})
+
+    def part_standings_many(self, root: Path, documents: Iterable[store.Document]) -> dict[int, dict[str, str]]:
+        """For each living standard, each part naming its own backing Decisions, with its standing: one query for all."""
+        parts: dict[int, list[tuple[str, str]]] = {}
+        for document in documents:
+            if not document.status:
+                continue
+            fields = front_matter_fields((root / document.path).read_text(encoding="utf-8")) or {}
+            for value in fields.values():
+                for entry in value if isinstance(value, list) else [value]:
+                    if (
+                        isinstance(entry, dict)
+                        and entry.get("record_kind") == DECISION_KIND
+                        and isinstance(entry.get(BACKS_SECTION_FIELD), str)
+                    ):
+                        parts.setdefault(document.file_id, []).append((entry[BACKS_SECTION_FIELD], str(entry.get("record_uuid"))))
+        held = store.documents_by_uuids(self.conn, {record_uuid for found in parts.values() for _, record_uuid in found})
+        statuses = {document.file_id: document.status for document in documents}
+        found_parts = {}
+        for file_id, entries in parts.items():
+            backing: dict[str, list[bool]] = {}
+            for part, record_uuid in entries:
+                backing.setdefault(part, []).append(record_uuid in held and held[record_uuid][0].ratified)
+            found_parts[file_id] = part_standings(str(statuses[file_id]), backing)
+        return found_parts
 
     def backing_decisions_ratified(self, document: store.Document) -> list[bool]:
         """Whether each Decision a living record names is ratified, by the links it holds to them."""
@@ -176,6 +218,8 @@ class Reader:
         return [target.ratified for target in targets.values() if target.kind == DECISION_KIND]
 
     def label_uuid(self, record_uuid: str) -> str:
+        if record_uuid in self._labels:
+            return self._labels[record_uuid]
         found = store.documents_where(self.conn, "d.record_uuid = ?", (record_uuid,))
         return found[0].record_id or found[0].path if found else record_uuid
 
@@ -187,36 +231,62 @@ class Reader:
         return store.documents_by_ids(self.conn, file_ids)
 
 
-def resolved_section(reader: Reader, document: store.Document, hint: str | None) -> str | None:
-    """The longest heading of the document the written hint starts with, ending on a word boundary; None when none does."""
+def _section_in(spans: list[store.SectionSpan], hint: str | None) -> str | None:
+    """The longest heading the written hint starts with, ending on a word boundary; None when none does."""
     if not hint:
         return None
-    headings = [s.heading for s in store.sections_of(reader.conn, document.file_id)]
-    matches = [h for h in headings if hint == h or (hint.startswith(h) and not hint[len(h)].isalnum())]
+    matches = [s.heading for s in spans if hint == s.heading or (hint.startswith(s.heading) and not hint[len(s.heading)].isalnum())]
     return max(matches, key=len) if matches else None
+
+
+def resolved_section(reader: Reader, document: store.Document, hint: str | None) -> str | None:
+    """The longest heading of the document the written hint starts with, ending on a word boundary; None when none does."""
+    return _section_in(store.sections_of(reader.conn, document.file_id), hint) if hint else None
 
 
 def label(document: store.Document) -> str:
     return document.record_id or document.path
 
 
+def _cleaned(reference: str) -> str:
+    reference = reference.strip().strip("`")
+    return reference.partition(DECLARATION_SECTION_SEPARATOR)[0].strip()
+
+
+def resolve_subjects(reader: Reader, references: Iterable[str]) -> dict[str, list[store.Document]]:
+    """The documents each subject names: a path, a record ID, a former ID, a UUID, or a unique path ending. Six queries
+    however many subjects, each form tried for all of them at once, and each subject takes the first form that names
+    something."""
+    conn = reader.conn
+    wanted = {reference: _cleaned(reference) for reference in references}
+    values = set(wanted.values())
+    by_path = store.documents_by_paths(conn, values)
+    by_id = store.documents_by_record_ids(conn, values)
+    by_uuid = store.documents_by_uuids(conn, values)
+    unnamed = {value for value in values if value not in by_path and value not in by_id and value not in by_uuid}
+    former_paths = store.paths_of_former_ids(conn, unnamed)
+    former_documents = store.documents_by_paths(conn, [path for paths in former_paths.values() for path in paths])
+    by_former = {
+        value: [former_documents[path] for path in paths if path in former_documents]
+        for value, paths in former_paths.items()
+        if any(path in former_documents for path in paths)
+    }
+    endings = store.documents_by_path_endings(conn, {value.lstrip("./") for value in unnamed - set(by_former)})
+    found: dict[str, list[store.Document]] = {}
+    for reference, value in wanted.items():
+        if value in by_path:
+            found[reference] = [by_path[value]]
+        else:
+            found[reference] = by_id.get(value) or by_uuid.get(value) or by_former.get(value) or []
+            if not found[reference]:
+                ending = endings.get(value.lstrip("./"), [])
+                found[reference] = ending if len(ending) == 1 else []
+    return found
+
+
 def resolve_subject(reader: Reader, reference: str) -> list[store.Document]:
     """The documents a subject names: a path, a record ID, a former ID, a UUID, or a unique path ending."""
-    reference = reference.strip().strip("`")
-    reference, _, _ = reference.partition(DECLARATION_SECTION_SEPARATOR)
-    reference = reference.strip()
-    conn = reader.conn
-    for condition in ("f.path = ?", "d.record_id = ?", "d.record_uuid = ?"):
-        found = store.documents_where(conn, condition, (reference,))
-        if found:
-            return found
-    former = [document for path in store.paths_of_former_id(conn, reference) if (document := reader.by_path(path))]
-    if former:
-        return former
-    suffix = store.documents_where(
-        conn, "f.path LIKE ? ESCAPE '\\'", ("%/" + reference.lstrip("./").replace("%", "\\%").replace("_", "\\_"),)
-    )
-    return suffix if len(suffix) == 1 else []
+    return resolve_subjects(reader, [reference])[reference]
 
 
 def require_subject(reader: Reader, reference: str) -> store.Document:
@@ -226,237 +296,430 @@ def require_subject(reader: Reader, reference: str) -> store.Document:
     return found[0]
 
 
+def _by_source(edges: Iterable[store.Edge]) -> dict[int, list[store.Edge]]:
+    grouped: dict[int, list[store.Edge]] = {}
+    for edge in edges:
+        grouped.setdefault(edge.source, []).append(edge)
+    return grouped
+
+
+def _by_target(edges: Iterable[store.Edge]) -> dict[int, list[store.Edge]]:
+    grouped: dict[int, list[store.Edge]] = {}
+    for edge in edges:
+        if edge.target is not None:
+            grouped.setdefault(edge.target, []).append(edge)
+    return grouped
+
+
+def _unique(documents: Iterable[store.Document]) -> list[store.Document]:
+    return list({document.file_id: document for document in documents}.values())
+
+
 # ---------- governs ----------
+
+
+def later_records_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, list[tuple[store.Document, str]]]:
+    """For each document, the records that supersede, revise, extend, retire or carry forward it, followed to the end:
+    one step of every chain at a time, two queries a step however many documents."""
+    origins = _unique(documents)
+    found: dict[int, list[tuple[store.Document, str]]] = {origin.file_id: [] for origin in origins}
+    seen = {origin.file_id: {origin.file_id} for origin in origins}
+    frontier = {origin.file_id: [origin] for origin in origins}
+    while any(frontier.values()):
+        current = _unique(document for documents_now in frontier.values() for document in documents_now)
+        edges = [edge for edge in store.inbound_many(reader.conn, current) if edge.relation in LATER_RELATIONS]
+        sources = reader.documents(edge.source for edge in edges)
+        by_target = _by_target(edges)
+        following: dict[int, list[store.Document]] = {}
+        for origin, documents_now in frontier.items():
+            for document in documents_now:
+                for edge in by_target.get(document.file_id, []):
+                    if edge.source in seen[origin]:
+                        continue
+                    seen[origin].add(edge.source)
+                    later = sources[edge.source]
+                    found[origin].append((later, f"{edge.relation} {label(document)}"))
+                    following.setdefault(origin, []).append(later)
+        frontier = following
+    return found
 
 
 def later_records(reader: Reader, document: store.Document) -> list[tuple[store.Document, str]]:
     """Records that supersede, revise, extend, retire or carry forward the document, followed to the end."""
-    found: list[tuple[store.Document, str]] = []
-    seen = {document.file_id}
-    frontier = [document]
-    while frontier:
-        current = frontier.pop(0)
-        edges = [edge for edge in store.inbound(reader.conn, current) if edge.relation in LATER_RELATIONS and edge.source not in seen]
-        sources = reader.documents(edge.source for edge in edges)
-        for edge in edges:
-            if edge.source in seen:
-                continue
-            seen.add(edge.source)
-            later = sources[edge.source]
-            found.append((later, f"{edge.relation} {label(current)}"))
-            frontier.append(later)
+    return later_records_many(reader, [document])[document.file_id]
+
+
+@dataclass(frozen=True)
+class KindGovernance:
+    """What the record-kinds declaration says governs every record of one kind, and what it names that is not here."""
+
+    members: list[Member]
+    missing: list[str]
+    governors: list[store.Document]
+
+
+def kind_declared_governors_many(reader: Reader, kinds: Iterable[str]) -> dict[str, KindGovernance]:
+    """For each kind (as cited), what its declaration says governs its records: three queries for every kind at once."""
+    entries = []
+    for cited_as in sorted(set(kinds)):
+        kind = reader.catalog.by_cited_as(cited_as)
+        declarer = reader.declared_by_module.get(kind.name) if kind else None
+        for item in kind.governed_by if kind else ():
+            reference, _, section = item.partition(DECLARATION_SECTION_SEPARATOR)
+            in_module = f"{declarer.directory}/{reference.strip()}" if declarer else None
+            entries.append((cited_as, kind, item, reference, section, in_module))
+    # A path a standard module's kind names is relative to that standard module; a record ID is found wherever it is held.
+    module_documents = store.documents_by_paths(reader.conn, [entry[5] for entry in entries if entry[5]])
+    resolved = resolve_subjects(reader, [entry[3] for entry in entries])
+    found: dict[str, KindGovernance] = {cited_as: KindGovernance([], [], []) for cited_as in set(kinds)}
+    for cited_as, kind, item, reference, section, in_module in entries:
+        matched = ([module_documents[in_module]] if in_module and in_module in module_documents else []) or resolved[reference]
+        governance = found[cited_as]
+        if matched:
+            name = kind.name if kind else ""
+            governance.members.append(Member(matched[0].path, STATED, f"declared for every {name} ({DECLARATION_FILE})", section or None))
+            governance.governors.append(matched[0])
+        else:
+            governance.missing.append(item)
     return found
 
 
 def kind_declared_governors(reader: Reader, document: store.Document) -> tuple[list[Member], list[str]]:
     """What the record-kinds declaration says governs every record of the document's kind; and what it names that is not here."""
-    kind = reader.catalog.by_cited_as(document.kind) if document.kind else None
-    members, missing = [], []
-    declarer = reader.declared_by_module.get(kind.name) if kind else None
-    for item in kind.governed_by if kind else ():
-        reference, _, section = item.partition(DECLARATION_SECTION_SEPARATOR)
-        # A path a standard module's kind names is relative to that standard module; a record ID is found wherever it is held.
-        in_module = store.documents_where(reader.conn, "f.path = ?", (f"{declarer.directory}/{reference.strip()}",)) if declarer else []
-        found = in_module or resolve_subject(reader, reference)
-        if found:
-            members.append(
-                Member(found[0].path, STATED, f"declared for every {kind.name if kind else ''} ({DECLARATION_FILE})", section or None)
-            )
-        else:
-            missing.append(item)
-    return members, missing
+    if not document.kind:
+        return [], []
+    governance = kind_declared_governors_many(reader, [document.kind])[document.kind]
+    return governance.members, governance.missing
 
 
 def _kind_titles(name: str, cited_as: str) -> set[str]:
     return {name.replace("_", " ").lower(), cited_as.replace("-", " ").lower()}
 
 
+def kind_members_many(reader: Reader, kinds: Iterable[str]) -> dict[str, list[Member]]:
+    """For each kind (as cited): its declaration, its definition's section in an artifact-types file, and its template.
+    Four queries for every kind at once."""
+    conn = reader.conn
+    wanted = [kind for cited_as in sorted(set(kinds)) if (kind := reader.catalog.by_cited_as(cited_as)) is not None]
+    module_directories = {module.directory for module in reader.declared_by_module.values()}
+    declarers = {kind.name: reader.declared_by_module.get(kind.name) for kind in wanted}
+    module_declarations = store.documents_by_paths(conn, [d.declaration for d in declarers.values() if d is not None])
+    own_declarations = [
+        found
+        for found in store.documents_where(conn, "f.path = ? OR f.path LIKE ?", (DECLARATION_FILE, f"%/{DECLARATION_FILE}"))
+        if not any(found.path.startswith(f"{directory}/") for directory in module_directories)
+    ]
+    definitions = [
+        (str(path), str(heading))
+        for path, heading in conn.execute(
+            "SELECT f.path, s.heading FROM sections s JOIN files f ON f.file_id = s.file_id "
+            "WHERE f.path LIKE 'artifact-types/%' OR f.path LIKE '%/artifact-types/%'"
+        )
+    ]
+    templates = store.documents_where(conn, "f.path LIKE 'templates/%' OR f.path LIKE '%/templates/%'")
+    found: dict[str, list[Member]] = {cited_as: [] for cited_as in set(kinds)}
+    for kind in wanted:
+        declarer = declarers[kind.name]
+        declarations = (
+            ([module_declarations[declarer.declaration]] if declarer and declarer.declaration in module_declarations else [])
+            if declarer is not None
+            else own_declarations
+        )
+        members = [Member(document.path, BY_KIND, f"declares the {kind.name} kind's fields") for document in declarations]
+        titles = _kind_titles(kind.name, kind.cited_as)
+        for path, heading in definitions:
+            words = heading.lower()
+            if words in titles or any(words.startswith(f"{t} and ") or words.endswith(f" and {t}") for t in titles):
+                members.append(Member(path, BY_KIND, f"defines the {kind.name} kind", heading))
+        names = {kind.name, kind.cited_as, kind.name.replace("_", "-")}
+        declared_template = f"{declarer.directory}/{kind.template}" if declarer is not None else kind.template
+        for template in templates:
+            if template.path == declared_template or basename(template.path).split(".", 1)[0] in names:
+                members.append(Member(template.path, BY_KIND, f"the {kind.name} kind's template"))
+        found[kind.cited_as] = members
+    return found
+
+
 def kind_members(reader: Reader, document: store.Document) -> list[Member]:
     """The kind's declaration, its definition's section in an artifact-types file, and its template."""
-    kind = reader.catalog.by_cited_as(document.kind) if document.kind else None
-    if kind is None:
-        return []
-    titles = _kind_titles(kind.name, kind.cited_as)
-    declarer = reader.declared_by_module.get(kind.name)
-    module_directories = {module.directory for module in reader.declared_by_module.values()}
-    if declarer is not None:
-        declarations = store.documents_where(reader.conn, "f.path = ?", (declarer.declaration,))
-    else:
-        declarations = [
-            found
-            for found in store.documents_where(reader.conn, "f.path = ? OR f.path LIKE ?", (DECLARATION_FILE, f"%/{DECLARATION_FILE}"))
-            if not any(found.path.startswith(f"{directory}/") for directory in module_directories)
-        ]
-    members = [Member(found.path, BY_KIND, f"declares the {kind.name} kind's fields") for found in declarations]
-    rows = reader.conn.execute(
-        "SELECT f.path, s.heading FROM sections s JOIN files f ON f.file_id = s.file_id "
-        "WHERE f.path LIKE 'artifact-types/%' OR f.path LIKE '%/artifact-types/%'"
+    return kind_members_many(reader, [document.kind])[document.kind] if document.kind else []
+
+
+def governs_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, Answer]:
+    """What governs each document, from set-based queries: their count grows with the longest chain of later records,
+    never with the number of documents."""
+    conn = reader.conn
+    subjects = _unique(documents)
+    outbound = _by_source(store.outbound_many(conn, [d.file_id for d in subjects]))
+    inbound = _by_target(store.inbound_many(conn, subjects))
+    targets = reader.documents(
+        [e.target for edges in outbound.values() for e in edges if e.target is not None]
+        + [e.source for edges in inbound.values() for e in edges]
     )
-    for path, heading in rows:
-        words = str(heading).lower()
-        if words in titles or any(words.startswith(f"{t} and ") or words.endswith(f" and {t}") for t in titles):
-            members.append(Member(str(path), BY_KIND, f"defines the {kind.name} kind", str(heading)))
-    names = {kind.name, kind.cited_as, kind.name.replace("_", "-")}
-    for template in store.documents_where(reader.conn, "f.path LIKE 'templates/%' OR f.path LIKE '%/templates/%'"):
-        declared_template = f"{declarer.directory}/{kind.template}" if declarer is not None else kind.template
-        if template.path == declared_template or basename(template.path).split(".", 1)[0] in names:
-            members.append(Member(template.path, BY_KIND, f"the {kind.name} kind's template"))
-    return members
+    sections = store.sections_of_many(conn, targets)
+    kinds = {d.kind for d in subjects if d.kind}
+    declared = kind_declared_governors_many(reader, kinds)
+    by_kind = kind_members_many(reader, kinds)
+    governors_of: dict[int, list[store.Document]] = {}
+    for document in subjects:
+        governors = [
+            targets[e.target]
+            for e in outbound.get(document.file_id, [])
+            if e.relation in (*GOVERNED_BY_RELATIONS, MECHANISM_RELATION) and e.target is not None
+        ]
+        governors += [targets[e.source] for e in inbound.get(document.file_id, []) if e.relation in GOVERNS_RELATIONS]
+        governors += declared[document.kind].governors if document.kind else []
+        governors_of[document.file_id] = governors
+    later = later_records_many(reader, [*subjects, *(g for governors in governors_of.values() for g in governors)])
+    coverage = _coverage_many(reader, subjects, outbound)
+    answers = {}
+    for document in subjects:
+        members: list[Member] = []
+        for edge in outbound.get(document.file_id, []):
+            if edge.relation in (*GOVERNED_BY_RELATIONS, MECHANISM_RELATION) and edge.target is not None:
+                target = targets[edge.target]
+                section = _section_in(sections.get(target.file_id, []), edge.target_section)
+                members.append(Member(target.path, STATED, f"{edge.relation}: {edge.raw}", section))
+        for edge in inbound.get(document.file_id, []):
+            if edge.relation in GOVERNS_RELATIONS:
+                members.append(Member(targets[edge.source].path, STATED, f"its {edge.relation} names this"))
+        governance = declared[document.kind] if document.kind else KindGovernance([], [], [])
+        members += governance.members
+        later_count = 0
+        for governor in [document, *governors_of[document.file_id]]:
+            for record, why in later[governor.file_id]:
+                members.append(Member(record.path, STATED, why))
+                later_count += 1
+        members += by_kind.get(document.kind, []) if document.kind else []
+        for edge in inbound.get(document.file_id, []):
+            citing = targets[edge.source]
+            if citing.kind in GOVERNING_KINDS and edge.relation not in GOVERNS_RELATIONS:
+                members.append(Member(citing.path, NAMES_IT, f"a {citing.kind} that cites it ({edge.relation}, § {edge.section or 'top'})"))
+        answer = Answer(
+            f"What governs {label(document)} ({document.path})", GOVERNS_TIERS, collect(members, document.path), empty_tiers_shown=(STATED,)
+        )
+        governing = len(governors_of[document.file_id])
+        answer.coverage = [
+            f"Stated is complete over what the files state: {governing} governing relation(s) and the kind's declaration, "
+            f"followed through {later_count} later record(s). By kind is found by name; Names it is a guess.",
+            *([f"The kind's declaration names what is not in the index: {', '.join(governance.missing)}."] if governance.missing else []),
+            *coverage[document.file_id],
+        ]
+        answers[document.file_id] = answer
+    return answers
 
 
 def governs(reader: Reader, document: store.Document) -> Answer:
-    conn = reader.conn
-    members: list[Member] = []
-    governors: list[store.Document] = []
-    outbound = store.outbound(conn, document.file_id)
-    inbound = store.inbound(conn, document)
-    targets = reader.documents([e.target for e in outbound if e.target is not None] + [e.source for e in inbound])
-    for edge in outbound:
-        if edge.relation in (*GOVERNED_BY_RELATIONS, MECHANISM_RELATION) and edge.target is not None:
-            governors.append(targets[edge.target])
-            target = targets[edge.target]
-            members.append(
-                Member(target.path, STATED, f"{edge.relation}: {edge.raw}", resolved_section(reader, target, edge.target_section))
-            )
-    for edge in inbound:
-        if edge.relation in GOVERNS_RELATIONS:
-            governors.append(targets[edge.source])
-            members.append(Member(targets[edge.source].path, STATED, f"its {edge.relation} names this"))
-    declared, missing = kind_declared_governors(reader, document)
-    members += declared
-    governors += [found for member in declared if (found := reader.by_path(member.path))]
-    later_count = 0
-    for governor in [document, *governors]:
-        for later, why in later_records(reader, governor):
-            members.append(Member(later.path, STATED, why))
-            later_count += 1
-    members += kind_members(reader, document)
-    for edge in inbound:
-        citing = targets[edge.source]
-        if citing.kind in GOVERNING_KINDS and edge.relation not in GOVERNS_RELATIONS:
-            members.append(Member(citing.path, NAMES_IT, f"a {citing.kind} that cites it ({edge.relation}, § {edge.section or 'top'})"))
-    answer = Answer(
-        f"What governs {label(document)} ({document.path})", GOVERNS_TIERS, collect(members, document.path), empty_tiers_shown=(STATED,)
-    )
-    answer.coverage = [
-        f"Stated is complete over what the files state: {len(governors)} governing relation(s) and the kind's declaration, "
-        f"followed through {later_count} later record(s). By kind is found by name; Names it is a guess.",
-        *([f"The kind's declaration names what is not in the index: {', '.join(missing)}."] if missing else []),
-        *subject_coverage(reader, document),
-    ]
-    return answer
+    return governs_many(reader, [document])[document.file_id]
 
 
-# ---------- cited-by and reach ----------
+# ---------- cites, cited-by and reach ----------
 
 
-def literal_needles(reader: Reader, document: store.Document) -> list[tuple[str, str]]:
+def literal_needles(reader: Reader, document: store.Document, former_ids: Iterable[str] | None = None) -> list[tuple[str, str]]:
     needles = [("ID", document.record_id), ("UUID", document.record_uuid), ("path", document.path)]
-    needles += [("former ID", former) for former in store.former_ids_of(reader.conn, document.path)]
+    former = store.former_ids_of(reader.conn, document.path) if former_ids is None else former_ids
+    needles += [("former ID", identifier) for identifier in former]
     return [(what, needle) for what, needle in needles if needle]
 
 
-def title_phrase_files(conn: sqlite3.Connection, title: str) -> set[int]:
+def title_phrase(title: str) -> str | None:
+    """The title as a phrase to search for; None when it is too short to tell one file from another."""
     words = re.findall(r"\w+", title)
-    if len(words) < TITLE_PHRASE_MINIMUM_WORDS:
-        return set()
-    return {hit.file_id for hit in store.search(conn, [" ".join(words)])}
+    return " ".join(words) if len(words) >= TITLE_PHRASE_MINIMUM_WORDS else None
+
+
+def title_phrase_files(conn: sqlite3.Connection, title: str) -> set[int]:
+    phrase = title_phrase(title)
+    return store.phrase_files_many(conn, [phrase])[phrase] if phrase else set()
+
+
+def cites_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, Answer]:
+    """Every record each document cites, in its front matter or in its body, with the section a citation names."""
+    conn = reader.conn
+    subjects = _unique(documents)
+    outbound = _by_source(store.outbound_many(conn, [d.file_id for d in subjects]))
+    targets = reader.documents(e.target for edges in outbound.values() for e in edges if e.target is not None)
+    sections = store.sections_of_many(conn, targets)
+    coverage = _coverage_many(reader, subjects, outbound)
+    answers = {}
+    for document in subjects:
+        members = []
+        for edge in outbound.get(document.file_id, []):
+            target = targets.get(edge.target) if edge.target is not None else None
+            if target is None or target.record_uuid is None or target.file_id == document.file_id:
+                continue
+            tier = IN_FRONT_MATTER if edge.section == FRONT_MATTER_SECTION else IN_BODY
+            where = edge.relation if tier == IN_FRONT_MATTER else f"§ {edge.section or 'top'}"
+            section = _section_in(sections.get(target.file_id, []), edge.target_section)
+            members.append(Member(target.path, tier, f"{where}: {edge.raw}", section))
+        answer = Answer(f"Records {label(document)} ({document.path}) cites", CITES_TIERS, collect(members, document.path))
+        answer.coverage = [
+            "Complete over the citations that resolve to a record: every field, and every ID or UUID written in its text.",
+            *coverage[document.file_id],
+        ]
+        answers[document.file_id] = answer
+    return answers
 
 
 def cites(reader: Reader, document: store.Document) -> Answer:
     """Every record the document cites, in its front matter or in its body, with the section a citation names."""
-    outbound = [edge for edge in store.outbound(reader.conn, document.file_id) if edge.target is not None]
-    targets = reader.documents(edge.target for edge in outbound if edge.target is not None)
-    members = []
-    for edge in outbound:
-        target = targets[edge.target] if edge.target is not None else None
-        if target is None or target.record_uuid is None or target.file_id == document.file_id:
-            continue
-        tier = IN_FRONT_MATTER if edge.section == FRONT_MATTER_SECTION else IN_BODY
-        where = edge.relation if tier == IN_FRONT_MATTER else f"§ {edge.section or 'top'}"
-        members.append(Member(target.path, tier, f"{where}: {edge.raw}", resolved_section(reader, target, edge.target_section)))
-    answer = Answer(f"Records {label(document)} ({document.path}) cites", CITES_TIERS, collect(members, document.path))
-    answer.coverage = [
-        "Complete over the citations that resolve to a record: every field, and every ID or UUID written in its text.",
-        *subject_coverage(reader, document),
-    ]
-    return answer
+    return cites_many(reader, [document])[document.file_id]
+
+
+def cited_by_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, Answer]:
+    """Every file that cites each document, by link and by literal: one query per index for every needle at once."""
+    conn = reader.conn
+    subjects = _unique(documents)
+    inbound = _by_target(store.inbound_many(conn, subjects))
+    former = store.former_ids_of_paths(conn, [d.path for d in subjects])
+    needles = {d.file_id: literal_needles(reader, d, former.get(d.path, [])) for d in subjects}
+    literal = store.literal_files_many(conn, [n for found in needles.values() for _, n in found if is_literal_needle(n)])
+    phrases = {d.file_id: phrase for d in subjects if (phrase := title_phrase(d.title))}
+    by_phrase = store.phrase_files_many(conn, phrases.values())
+    holders = reader.documents(
+        [e.source for edges in inbound.values() for e in edges]
+        + [i for files in literal.values() for i in files]
+        + [i for files in by_phrase.values() for i in files]
+    )
+    outbound = _by_source(store.outbound_many(conn, [d.file_id for d in subjects]))
+    coverage = _coverage_many(reader, subjects, outbound)
+    answers = {}
+    for document in subjects:
+        members = [
+            Member(holders[e.source].path, LINKED, f"{e.relation} in § {e.section or 'top'}", None)
+            for e in inbound.get(document.file_id, [])
+        ]
+        approximate = []
+        literal_hits: dict[int, list[str]] = {}
+        for what, needle in needles[document.file_id]:
+            if not is_literal_needle(needle):
+                approximate.append(what)
+                continue
+            for file_id in sorted(literal[needle]):
+                literal_hits.setdefault(file_id, []).append(f"holds the {what}")
+        phrase = phrases.get(document.file_id)
+        for file_id in sorted(by_phrase.get(phrase, set()) if phrase else set()):
+            literal_hits.setdefault(file_id, []).append("holds the title (phrase search)")
+        members += [
+            Member(holders[file_id].path, LITERAL, ", ".join(reasons)) for file_id, reasons in literal_hits.items() if file_id in holders
+        ]
+        answer = Answer(f"Files that cite {label(document)} ({document.path})", CITED_BY_TIERS, collect(members, document.path))
+        exact = "ID, UUID and path" if not approximate else f"ID, UUID and path, except the {', '.join(approximate)}"
+        answer.coverage = [
+            f"Complete: holds every file a `grep -F` for its {exact} finds, by construction (an index of literal tokens), "
+            "and every resolved link to it; the title is matched as a phrase, ignoring case and punctuation.",
+            *coverage[document.file_id],
+        ]
+        answers[document.file_id] = answer
+    return answers
 
 
 def cited_by(reader: Reader, document: store.Document) -> Answer:
+    return cited_by_many(reader, [document])[document.file_id]
+
+
+def cited_by_ids(reader: Reader, cited_ids: Iterable[str]) -> dict[str, Answer]:
+    """For IDs no file declares: the links that name each, and every file holding it, in two queries for them all."""
     conn = reader.conn
-    inbound = store.inbound(conn, document)
-    sources = reader.documents(edge.source for edge in inbound)
-    members = [Member(sources[e.source].path, LINKED, f"{e.relation} in § {e.section or 'top'}", None) for e in inbound]
-    approximate = []
-    literal_hits: dict[int, list[str]] = {}
-    for what, needle in literal_needles(reader, document):
-        if not is_literal_needle(needle):
-            approximate.append(what)
-            continue
-        for file_id in store.literal_files(conn, needle):
-            literal_hits.setdefault(file_id, []).append(f"holds the {what}")
-    for file_id in title_phrase_files(conn, document.title):
-        literal_hits.setdefault(file_id, []).append("holds the title (phrase search)")
-    holders = reader.documents(literal_hits)
-    members += [Member(holders[file_id].path, LITERAL, ", ".join(reasons)) for file_id, reasons in literal_hits.items()]
-    answer = Answer(f"Files that cite {label(document)} ({document.path})", CITED_BY_TIERS, collect(members, document.path))
-    exact = "ID, UUID and path" if not approximate else f"ID, UUID and path, except the {', '.join(approximate)}"
-    answer.coverage = [
-        f"Complete: holds every file a `grep -F` for its {exact} finds, by construction (an index of literal tokens), "
-        "and every resolved link to it; the title is matched as a phrase, ignoring case and punctuation.",
-        *subject_coverage(reader, document),
-    ]
-    return answer
+    wanted = sorted(set(cited_ids))
+    edges = store.links_naming_many(conn, wanted)
+    literal = store.literal_files_many(conn, wanted)
+    holders = reader.documents([e.source for e in edges] + [i for files in literal.values() for i in files])
+    coverage = index_coverage(conn)
+    answers = {}
+    for cited_id in wanted:
+        members = [
+            Member(holders[e.source].path, LINKED, f"{e.relation} in § {e.section or 'top'} (unresolved)")
+            for e in edges
+            if e.cited_id == cited_id
+        ]
+        members += [Member(holders[i].path, LITERAL, "holds the ID") for i in sorted(literal[cited_id]) if i in holders]
+        answer = Answer(f"Files that cite {cited_id}: no file declares this ID", CITED_BY_TIERS, collect(members))
+        answer.coverage = ["Complete: every link naming the ID and every file a `grep -F` for it finds.", coverage]
+        answers[cited_id] = answer
+    return answers
 
 
 def cited_by_id(reader: Reader, cited_id: str) -> Answer:
     """For an ID no file declares: the links that name it, and every file holding it."""
-    conn = reader.conn
-    edges = store.links_naming(conn, cited_id)
-    holders = reader.documents([e.source for e in edges] + list(store.literal_files(conn, cited_id)))
-    members = [Member(holders[e.source].path, LINKED, f"{e.relation} in § {e.section or 'top'} (unresolved)") for e in edges]
-    members += [Member(holders[i].path, LITERAL, "holds the ID") for i in store.literal_files(conn, cited_id)]
-    answer = Answer(f"Files that cite {cited_id}: no file declares this ID", CITED_BY_TIERS, collect(members))
-    answer.coverage = ["Complete: every link naming the ID and every file a `grep -F` for it finds.", index_coverage(conn)]
-    return answer
+    return cited_by_ids(reader, [cited_id])[cited_id]
+
+
+def records_of_kinds_governed_by_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, list[Member]]:
+    """For each document, every record of each kind whose declaration names it as governing it: two queries in all."""
+    subjects = {document.file_id for document in documents}
+    entries = [
+        (kind, item.partition(DECLARATION_SECTION_SEPARATOR)[0].strip()) for kind in reader.catalog.kinds for item in kind.governed_by
+    ]
+    resolved = resolve_subjects(reader, [reference for _, reference in entries])
+    governed: dict[int, list[KindEntry]] = {}
+    for kind, reference in entries:
+        for found in resolved[reference]:
+            if found.file_id in subjects and kind not in governed.setdefault(found.file_id, []):
+                governed[found.file_id].append(kind)
+    wanted = sorted({kind.cited_as for kinds in governed.values() for kind in kinds})
+    records: dict[str, list[store.Document]] = {}
+    for record in store.documents_where(reader.conn, f"d.kind {store.IN_SET}", (store.json_set(wanted),)) if wanted else []:
+        records.setdefault(str(record.kind), []).append(record)
+    return {
+        file_id: [
+            Member(record.path, "governs", f"governs every {kind.name} ({DECLARATION_FILE})")
+            for kind in governed.get(file_id, [])
+            for record in records.get(kind.cited_as, [])
+        ]
+        for file_id in subjects
+    }
 
 
 def records_of_kinds_governed_by(reader: Reader, document: store.Document) -> list[Member]:
     """Every record of each kind whose declaration names the document as governing it."""
-    members = []
-    for kind in reader.catalog.kinds:
-        for item in kind.governed_by:
-            reference = item.partition(DECLARATION_SECTION_SEPARATOR)[0].strip()
-            if document in resolve_subject(reader, reference):
-                for record in store.documents_where(reader.conn, "d.kind = ?", (kind.cited_as,)):
-                    members.append(Member(record.path, "governs", f"governs every {kind.name} ({DECLARATION_FILE})"))
-    return members
+    return records_of_kinds_governed_by_many(reader, [document])[document.file_id]
+
+
+def reach_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, Answer]:
+    conn = reader.conn
+    subjects = _unique(documents)
+    inbound = _by_target(store.inbound_many(conn, subjects))
+    outbound = _by_source(store.outbound_many(conn, [d.file_id for d in subjects]))
+    found = reader.documents(
+        [e.source for edges in inbound.values() for e in edges]
+        + [e.target for edges in outbound.values() for e in edges if e.target is not None]
+    )
+    governed_kinds = records_of_kinds_governed_by_many(reader, subjects)
+    later = later_records_many(reader, subjects)
+    citing = cited_by_many(reader, subjects)
+    answers = {}
+    for document in subjects:
+        into, out = inbound.get(document.file_id, []), outbound.get(document.file_id, [])
+        members = [
+            Member(found[e.source].path, "governs", f"names it in {e.relation}") for e in into if e.relation in GOVERNED_BY_RELATIONS
+        ]
+        members += [
+            Member(found[e.target].path, "governs", "it enforces this" if e.relation in GOVERNS_RELATIONS else "its mechanism")
+            for e in out
+            if e.target is not None and e.relation in (*GOVERNS_RELATIONS, MECHANISM_RELATION)
+        ]
+        members += governed_kinds[document.file_id]
+        members += [Member(found[e.source].path, "checks it", e.relation) for e in into if e.relation in GOVERNS_RELATIONS]
+        members += [
+            Member(found[e.target].path, "checks it", e.relation) for e in out if e.target is not None and e.relation == "enforced_by"
+        ]
+        members += [Member(record.path, "later record", why) for record, why in later[document.file_id]]
+        cited = citing[document.file_id]
+        answer = Answer(
+            f"What a change to {label(document)} ({document.path}) may reach", REACH_TIERS, collect(members + cited.members, document.path)
+        )
+        answer.coverage = [
+            "Complete over the stated relations, the kinds' declared governance and every file that cites it.",
+            *cited.coverage,
+        ]
+        answers[document.file_id] = answer
+    return answers
 
 
 def reach(reader: Reader, document: store.Document) -> Answer:
-    conn = reader.conn
-    inbound = store.inbound(conn, document)
-    outbound = store.outbound(conn, document.file_id)
-    found = reader.documents([e.source for e in inbound] + [e.target for e in outbound if e.target is not None])
-    members = [Member(found[e.source].path, "governs", f"names it in {e.relation}") for e in inbound if e.relation in GOVERNED_BY_RELATIONS]
-    members += [
-        Member(found[e.target].path, "governs", "it enforces this" if e.relation in GOVERNS_RELATIONS else "its mechanism")
-        for e in outbound
-        if e.target is not None and e.relation in (*GOVERNS_RELATIONS, MECHANISM_RELATION)
-    ]
-    members += records_of_kinds_governed_by(reader, document)
-    members += [Member(found[e.source].path, "checks it", e.relation) for e in inbound if e.relation in GOVERNS_RELATIONS]
-    members += [
-        Member(found[e.target].path, "checks it", e.relation) for e in outbound if e.target is not None and e.relation == "enforced_by"
-    ]
-    members += [Member(later.path, "later record", why) for later, why in later_records(reader, document)]
-    citing = cited_by(reader, document)
-    answer = Answer(
-        f"What a change to {label(document)} ({document.path}) may reach", REACH_TIERS, collect(members + citing.members, document.path)
-    )
-    answer.coverage = ["Complete over the stated relations, the kinds' declared governance and every file that cites it.", *citing.coverage]
-    return answer
+    return reach_many(reader, [document])[document.file_id]
 
 
 # ---------- trace ----------
@@ -470,6 +733,108 @@ def require_link_fields(reader: Reader, fields: Iterable[str]) -> None:
         raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")
 
 
+@dataclass
+class _Walk:
+    """One subject's trace in progress."""
+
+    origin: store.Document
+    seen: set[int]
+    frontier: list[store.Document]
+    members: list[Member] = field(default_factory=list)
+    outside: set[int] = field(default_factory=set)
+    held: list[str] = field(default_factory=list)
+    level: int = 0
+
+
+def trace_many(
+    reader: Reader,
+    documents: Iterable[store.Document],
+    depth: int | None,
+    within: tuple[str, ...],
+    through_indexes: bool = False,
+    follow: tuple[str, ...] = (),
+) -> dict[int, Answer]:
+    """Every file reachable from each document by following citations outward, as far as the caller's stopping rule
+    allows: one step of every walk at a time, two queries a step however many documents. `follow` keeps only the links
+    held in those typed fields, such as an endpoint specification's `serves_screens`, followed to their end."""
+    if depth is None and not within and not follow:
+        raise StoppingRuleMissing("trace needs a stopping rule: --depth N, --within GLOB, --follow FIELD, or a combination")
+    require_link_fields(reader, follow)
+    walks = [_Walk(origin, {origin.file_id}, [origin]) for origin in _unique(documents)]
+    while True:
+        active = [walk for walk in walks if walk.frontier and (depth is None or walk.level < depth)]
+        if not active:
+            break
+        expanding: dict[int, list[store.Document]] = {}
+        for walk in active:
+            walk.level += 1
+            for current in walk.frontier:
+                if current is not walk.origin and not through_indexes and basename(current.path) in INDEX_FILE_NAMES:
+                    walk.held.append(current.path)
+                else:
+                    expanding.setdefault(id(walk), []).append(current)
+        edges = [
+            edge
+            for edge in store.outbound_many(reader.conn, [d.file_id for docs in expanding.values() for d in docs])
+            if edge.target is not None and (not follow or edge.relation in follow)
+        ]
+        targets = reader.documents(edge.target for edge in edges if edge.target is not None)
+        by_source = _by_source(edges)
+        for walk in active:
+            following = []
+            for current in expanding.get(id(walk), []):
+                for edge in by_source.get(current.file_id, []):
+                    if edge.target is None or edge.target in walk.seen:
+                        continue
+                    target = targets[edge.target]
+                    if within and not any(fnmatch.fnmatch(target.path, pattern) for pattern in within):
+                        walk.outside.add(edge.target)
+                        continue
+                    walk.seen.add(edge.target)
+                    walk.members.append(Member(target.path, f"depth {walk.level}", f"{edge.relation} from {label(current)}"))
+                    following.append(target)
+            walk.frontier = following
+    living = living_members(reader, [member for walk in walks for member in walk.members]) if follow else []
+    coverage = _coverage_many(reader, [walk.origin for walk in walks])
+    answers = {}
+    for walk in walks:
+        document = walk.origin
+        tiers = tuple((f"depth {n}", f"Depth {n}") for n in range(1, walk.level + 1))
+        followed = f"its {', '.join(follow)} links" if follow else "citations"
+        answer = Answer(f"Reachable from {label(document)} ({document.path}) by following {followed} outward", tiers, walk.members)
+        rule = " and ".join(
+            filter(
+                None,
+                [
+                    f"depth {depth}" if depth is not None else "",
+                    f"within {', '.join(within)}" if within else "",
+                    f"following only {', '.join(follow)}" if follow else "",
+                ],
+            )
+        )
+        answer.coverage = [f"Complete within the stopping rule ({rule}): {len(walk.members)} file(s)."]
+        if walk.frontier and depth is not None:
+            answer.coverage.append(
+                f"Stopped at depth {depth} with {len(walk.frontier)} file(s) not followed further; raise --depth to follow them."
+            )
+        if walk.outside:
+            answer.coverage.append(f"Not followed: {len(walk.outside)} cited file(s) outside --within.")
+        if walk.held:
+            answer.coverage.append(
+                f"Index files listed but not followed ({len(walk.held)}): {', '.join(walk.held)}; add --through-indexes to follow them."
+            )
+        reached_living = [path for path in living if path in {member.path for member in walk.members}]
+        if reached_living:
+            answer.coverage.append(
+                f"Living records reached ({len(reached_living)}): their text may have changed since it was cited; "
+                f"`since-cited <record> --field <field>` on the record citing one gives the cited text, the current text, the diff "
+                "and the Changes between."
+            )
+        answer.coverage += coverage[document.file_id]
+        answers[document.file_id] = answer
+    return answers
+
+
 def trace(
     reader: Reader,
     document: store.Document,
@@ -478,73 +843,8 @@ def trace(
     through_indexes: bool = False,
     follow: tuple[str, ...] = (),
 ) -> Answer:
-    """Every file reachable by following citations outward, as far as the caller's stopping rule allows. `follow` keeps
-    only the links held in those typed fields, such as an endpoint specification's `serves_screens`, followed to their end."""
-    if depth is None and not within and not follow:
-        raise StoppingRuleMissing("trace needs a stopping rule: --depth N, --within GLOB, --follow FIELD, or a combination")
-    require_link_fields(reader, follow)
-    conn = reader.conn
-    seen = {document.file_id}
-    frontier = [document]
-    members: list[Member] = []
-    outside: set[int] = set()
-    held: list[str] = []
-    level = 0
-    while frontier and (depth is None or level < depth):
-        level += 1
-        following = []
-        for current in frontier:
-            if current is not document and not through_indexes and basename(current.path) in INDEX_FILE_NAMES:
-                held.append(current.path)
-                continue
-            edges = [
-                edge
-                for edge in store.outbound(conn, current.file_id)
-                if edge.target is not None and edge.target not in seen and (not follow or edge.relation in follow)
-            ]
-            targets = reader.documents(edge.target for edge in edges if edge.target is not None)
-            for edge in edges:
-                if edge.target is None or edge.target in seen:
-                    continue
-                target = targets[edge.target]
-                if within and not any(fnmatch.fnmatch(target.path, pattern) for pattern in within):
-                    outside.add(edge.target)
-                    continue
-                seen.add(edge.target)
-                members.append(Member(target.path, f"depth {level}", f"{edge.relation} from {label(current)}"))
-                following.append(target)
-        frontier = following
-    tiers = tuple((f"depth {n}", f"Depth {n}") for n in range(1, level + 1))
-    followed = f"its {', '.join(follow)} links" if follow else "citations"
-    answer = Answer(f"Reachable from {label(document)} ({document.path}) by following {followed} outward", tiers, members)
-    rule = " and ".join(
-        filter(
-            None,
-            [
-                f"depth {depth}" if depth is not None else "",
-                f"within {', '.join(within)}" if within else "",
-                f"following only {', '.join(follow)}" if follow else "",
-            ],
-        )
-    )
-    answer.coverage = [f"Complete within the stopping rule ({rule}): {len(members)} file(s)."]
-    if frontier and depth is not None:
-        answer.coverage.append(f"Stopped at depth {depth} with {len(frontier)} file(s) not followed further; raise --depth to follow them.")
-    if outside:
-        answer.coverage.append(f"Not followed: {len(outside)} cited file(s) outside --within.")
-    if held:
-        answer.coverage.append(
-            f"Index files listed but not followed ({len(held)}): {', '.join(held)}; add --through-indexes to follow them."
-        )
-    living = living_members(reader, members) if follow else []
-    if living:
-        answer.coverage.append(
-            f"Living records reached ({len(living)}): their text may have changed since it was cited; "
-            f"`since-cited <record> --field <field>` on the record citing one gives the cited text, the current text, the diff "
-            "and the Changes between."
-        )
-    answer.coverage += subject_coverage(reader, document)
-    return answer
+    """Every file reachable by following citations outward, as far as the caller's stopping rule allows."""
+    return trace_many(reader, [document], depth, within, through_indexes, follow)[document.file_id]
 
 
 def living_members(reader: Reader, members: list[Member]) -> list[str]:
@@ -554,7 +854,7 @@ def living_members(reader: Reader, members: list[Member]) -> list[str]:
     for member in members:
         found = documents.get(member.path)
         kind = reader.catalog.by_cited_as(found.kind) if found and found.kind else None
-        if kind is not None and kind.living:
+        if kind is not None and kind.living and member.path not in living:
             living.append(member.path)
     return living
 
@@ -657,7 +957,23 @@ def index_coverage(conn: sqlite3.Connection) -> str:
     return f"Index: {read} text file(s) read; not read: {not_read}; {unresolved} record citation(s) in the repository name no record."
 
 
+def _coverage_many(
+    reader: Reader, documents: list[store.Document], outbound: dict[int, list[store.Edge]] | None = None
+) -> dict[int, list[str]]:
+    """Each subject's unresolved record citations, and the index's coverage, from one read of their links."""
+    edges = outbound if outbound is not None else _by_source(store.outbound_many(reader.conn, [d.file_id for d in documents]))
+    index = index_coverage(reader.conn)
+    found = {}
+    for document in documents:
+        unresolved = sorted({e.raw for e in edges.get(document.file_id, []) if e.target is None and e.cited_id is not None})
+        line = f"Unresolved record citations in the subject: {len(unresolved)}" + (f" ({', '.join(unresolved)})." if unresolved else ".")
+        found[document.file_id] = [line, index]
+    return found
+
+
+def subject_coverage_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, list[str]]:
+    return _coverage_many(reader, _unique(documents))
+
+
 def subject_coverage(reader: Reader, document: store.Document) -> list[str]:
-    unresolved = sorted({edge.raw for edge in store.unresolved_from(reader.conn, document.file_id)})
-    lines = [f"Unresolved record citations in the subject: {len(unresolved)}" + (f" ({', '.join(unresolved)})." if unresolved else ".")]
-    return [*lines, index_coverage(reader.conn)]
+    return _coverage_many(reader, [document])[document.file_id]

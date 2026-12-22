@@ -20,7 +20,7 @@ version.
 
 import datetime
 import difflib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -146,11 +146,14 @@ def path_at(current_path: str, renames: list[tuple[str, str]]) -> str:
     return path
 
 
-def _first_view(reader: Reader, root: Path, citation: Citation, sources: Callable[[str], _Source | str]) -> CitedView:
-    """Where a citation stands before any text is read: its version resolved, or why it has none."""
+def _first_view(
+    reader: Reader, root: Path, citation: Citation, sources: Callable[[str], _Source | str], held: Mapping[str, list[store.Document]]
+) -> CitedView:
+    """Where a citation stands before any text is read: its version resolved, or why it has none. `held` maps each cited
+    UUID to the records here that hold it, read for every citation at once."""
     if citation.workspace_uuid:
         return CitedView(citation, None, HELD_ELSEWHERE, f"held by workspace {citation.workspace_uuid}, which answers for it")
-    found = store.documents_where(reader.conn, "d.record_uuid = ?", (citation.record_uuid,))
+    found = held.get(citation.record_uuid, [])
     if not found:
         return CitedView(citation, None, HELD_ELSEWHERE, "no record here holds this UUID; the repository that holds it answers for it")
     target = found[0]
@@ -191,18 +194,26 @@ def _is_living(reader: Reader, target: store.Document) -> bool:
 
 
 def plain_id_views(
-    reader: Reader, document: store.Document, cited_by_reference: frozenset[str], fields: tuple[str, ...]
+    reader: Reader,
+    document: store.Document,
+    cited_by_reference: frozenset[str],
+    fields: tuple[str, ...],
+    outbound: list[store.Edge] | None = None,
+    targets: Mapping[int, store.Document] | None = None,
 ) -> list[CitedView]:
     """Each living record cited by a plain ID (`kind:slug` or a UUID), in the body or in a front-matter field, that no
-    reference object cites: once, as naming no version. With `fields`, only those front-matter fields are read."""
+    reference object cites: once, as naming no version. With `fields`, only those front-matter fields are read.
+    `outbound` and `targets` are the document's links and what they name, when already read for many documents."""
 
     def wanted(edge: store.Edge) -> bool:
         if edge.section == FRONT_MATTER_SECTION:
             return not fields or edge.relation in fields
         return not fields and edge.relation in (CITES, CITES_BY_UUID)
 
-    edges = [edge for edge in store.outbound(reader.conn, document.file_id) if edge.target is not None and wanted(edge)]
-    targets = store.documents_by_ids(reader.conn, {edge.target for edge in edges if edge.target is not None})
+    links = store.outbound(reader.conn, document.file_id) if outbound is None else outbound
+    edges = [edge for edge in links if edge.target is not None and wanted(edge)]
+    if targets is None:
+        targets = store.documents_by_ids(reader.conn, {edge.target for edge in edges if edge.target is not None})
     views: dict[str, CitedView] = {}
     for edge in edges:
         target = targets.get(edge.target) if edge.target is not None else None
@@ -248,7 +259,7 @@ def _renamed_texts(root: Path, views: list[CitedView], texts: dict[str, str]) ->
     for view in views:
         if view.status != VERSIONED or view.target is None or view.cited_commit is None:
             continue
-        if _cited_object(view) not in texts:
+        if _cited_object(view) not in texts and _cited_object(view) not in specs:
             history_path = view.source.history_path(view.target.path) if view.source else view.target.path
             earlier = path_at(history_path, git_state.renamed_paths(root, view.cited_commit))
             specs[_cited_object(view)] = f"{view.cited_commit}:{earlier}"
@@ -256,21 +267,41 @@ def _renamed_texts(root: Path, views: list[CitedView], texts: dict[str, str]) ->
     return {current: read[earlier] for current, earlier in specs.items() if earlier in read}
 
 
-def since_cited(
+@dataclass(frozen=True)
+class SinceCitedMany:
+    """The since-cited view of every subject's citations: each subject's views, in its citations' order. Views of the same
+    record at the same version share one reading, so a record cited by many subjects is read once."""
+
+    by_subject: dict[int, list[CitedView]]
+    branch: str | None
+    tip: str | None
+    kernel_tip: str | None = None
+
+    def of(self, document: store.Document) -> SinceCited:
+        return SinceCited(self.by_subject.get(document.file_id, []), self.branch, self.tip, self.kernel_tip)
+
+
+def view_key(view: CitedView) -> tuple[str, str | None, str | None, str]:
+    """What makes two views one reading: the record, the version cited, where it is held, and the status found."""
+    return (view.citation.record_uuid, view.citation.version, view.citation.workspace_uuid, view.status)
+
+
+def since_cited_many(
     reader: Reader,
     root: Path,
-    document: store.Document,
+    documents: Iterable[store.Document],
     fields: Iterable[str],
     open_index: Callable[[], VersionIndex],
     kernel: KernelHistory | None = None,
     kernel_prefix: str | None = None,
-) -> SinceCited:
-    """Each citation in the record's front matter, with the versioned view of every living record it cites.
+) -> SinceCitedMany:
+    """Each citation in each record's front matter, with the versioned view of every living record it cites.
 
-    `open_index` gives the version index, brought up to date; it is called only when a living record is cited, so a
-    record citing only sealed ones never needs history. It raises `HistoryUnavailable` where history is missing. A
-    record whose path starts with `kernel_prefix` (or `kernel.path_prefix`) is the pinned kernel's, read in `kernel`'s
-    clone when one is given.
+    `open_index` gives the version index, brought up to date; it is called only when a living record is cited, so
+    records citing only sealed ones never need history. It raises `HistoryUnavailable` where history is missing. A record
+    whose path starts with `kernel_prefix` (or `kernel.path_prefix`) is the pinned kernel's, read in `kernel`'s clone
+    when one is given. The index is read in three queries for every subject at once; each distinct cited record and
+    version is resolved once, and every cited text is read in one `git cat-file --batch` per history.
     """
     own = _Source(root, _Once(open_index))
     pinned = _Source(kernel.clone, _Once(kernel.open_index), kernel.path_prefix) if kernel else None
@@ -284,23 +315,55 @@ def since_cited(
             "give one with --kernel-clone to read its history"
         )
 
-    front_matter = front_matter_fields((root / document.path).read_text(encoding="utf-8")) or {}
+    subjects = list({document.file_id: document for document in documents}.values())
     named = tuple(fields)
-    citations = citations_in(front_matter, named)
-    views = [_first_view(reader, root, citation, source_of) for citation in citations]
-    views += plain_id_views(reader, document, frozenset(citation.record_uuid for citation in citations), named)
+    citations = {d.file_id: citations_in(front_matter_fields((root / d.path).read_text(encoding="utf-8")) or {}, named) for d in subjects}
+    held = store.documents_by_uuids(reader.conn, {c.record_uuid for found in citations.values() for c in found})
+    outbound: dict[int, list[store.Edge]] = {}
+    for edge in store.outbound_many(reader.conn, [d.file_id for d in subjects]):
+        outbound.setdefault(edge.source, []).append(edge)
+    targets = store.documents_by_ids(reader.conn, {e.target for edges in outbound.values() for e in edges if e.target is not None})
+    first: dict[tuple[str, str | None, str | None], CitedView] = {}
+    by_subject: dict[int, list[CitedView]] = {}
+    for document in subjects:
+        views = []
+        for citation in citations[document.file_id]:
+            key = (citation.record_uuid, citation.version, citation.workspace_uuid)
+            if key not in first:
+                first[key] = _first_view(reader, root, citation, source_of, held)
+            views.append(replace(first[key], citation=citation))
+        cited = frozenset(citation.record_uuid for citation in citations[document.file_id])
+        views += plain_id_views(reader, document, cited, named, outbound.get(document.file_id, []), targets)
+        by_subject[document.file_id] = views
+    every = [view for views in by_subject.values() for view in views]
     texts: dict[_Source, dict[str, str]] = {}
     for source in (own, pinned):
         if source is None:
             continue
-        mine = [view for view in views if view.source is source]
+        mine = [view for view in every if view.source is source]
         specs = {_cited_object(view) for view in mine if view.status == VERSIONED}
         specs |= {change.record_object for view in mine for change in view.changes}
         read = history.read_blobs(source.root, specs) if specs else {}
         texts[source] = read | _renamed_texts(source.root, mine, read)
-    completed = [_completed(view, texts.get(view.source, {}) if view.source else {}) for view in views]
+    completed = {
+        file_id: [_completed(view, texts.get(view.source, {}) if view.source else {}) for view in views]
+        for file_id, views in by_subject.items()
+    }
     index = own.open_index.opened
     kernel_index = pinned.open_index.opened if pinned else None
-    return SinceCited(
+    return SinceCitedMany(
         completed, index.branch_ref if index else None, index.tip if index else None, kernel_index.tip if kernel_index else None
     )
+
+
+def since_cited(
+    reader: Reader,
+    root: Path,
+    document: store.Document,
+    fields: Iterable[str],
+    open_index: Callable[[], VersionIndex],
+    kernel: KernelHistory | None = None,
+    kernel_prefix: str | None = None,
+) -> SinceCited:
+    """Each citation in the record's front matter, with the versioned view of every living record it cites."""
+    return since_cited_many(reader, root, [document], fields, open_index, kernel, kernel_prefix).of(document)

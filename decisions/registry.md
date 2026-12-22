@@ -107,3 +107,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it` | A living standard takes its standing from the Decisions that back it |
 | `decision:2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change` | A citation names a merged version by its number, and a pending one by the end of its Change's UUID |
 | `decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing` | A record leaves out fields that hold nothing |
+| `decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once` | The context tool follows files to the Changes that made them, and answers many subjects in one normalized call |

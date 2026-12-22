@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from convergence_engine_kernel.context_retrieval import call_log, recipes, relations, render, since_cited, store
+from convergence_engine_kernel.context_retrieval import bundles, call_log, git_state, recipes, relations, render, since_cited, store
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY, index_directory
 from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index, project_directories_listed
@@ -44,9 +44,18 @@ def _reader(index: OpenIndex) -> relations.Reader:
     return relations.Reader(index.conn, index.catalog, index.declared_by_module)
 
 
-def _deliver(root: Path, command: str, subject: str, text: str, paths: list[str], to_file_when_long: bool) -> None:
+def _deliver(
+    root: Path,
+    command: str,
+    subject: str,
+    text: str,
+    paths: list[str],
+    to_file_when_long: bool,
+    session: str | None = None,
+    delivered: dict[str, str] | None = None,
+) -> None:
     """Print the answer; a long topic set goes to a file, with its head and the file's path printed."""
-    call_log.append_call(root, command, subject, paths, len(text))
+    call_log.append_call(root, command, subject, paths, len(text), session=session, delivered=delivered)
     lines = text.splitlines()
     if not to_file_when_long or len(lines) <= LONG_OUTPUT_LINES:
         print(text, end="")
@@ -69,40 +78,66 @@ def _deliver(root: Path, command: str, subject: str, text: str, paths: list[str]
     )
 
 
-def _answer_command(index: OpenIndex, args: argparse.Namespace, build: Callable[[relations.Reader, store.Document], Answer]) -> int:
+def _report_missing(missing: list[str]) -> None:
+    for subject in missing:
+        print(f"no record, UUID or path matches `{subject}`; try: engine-context-retrieval find {subject}", file=sys.stderr)
+
+
+def _resolved(reader: relations.Reader, subjects: list[str]) -> tuple[list[store.Document], list[str]]:
+    """The documents the subjects name, each once, in the order named; and the subjects that name nothing."""
+    found = relations.resolve_subjects(reader, subjects)
+    documents = list({d.file_id: d for subject in subjects for d in found[subject]}.values())
+    return documents, [subject for subject in subjects if not found[subject]]
+
+
+def _answer_command(
+    index: OpenIndex, args: argparse.Namespace, build: Callable[[relations.Reader, list[store.Document]], dict[int, Answer]]
+) -> int:
+    """One subject: its answer, as it has always read. Several: one normalized answer, each member once."""
     reader = _reader(index)
-    found = relations.resolve_subject(reader, args.subject)
-    if not found and args.command == "cited-by" and ":" in args.subject:
-        answer = relations.cited_by_id(reader, args.subject.strip("`"))
-        _deliver(index.root, args.command, args.subject, render.render_answer(reader, answer), answer.paths, False)
-        return 0 if answer.members else EXIT_NOT_FOUND
-    if not found:
-        print(f"no record, UUID or path matches `{args.subject}`; try: engine-context-retrieval find {args.subject}", file=sys.stderr)
-        return EXIT_NOT_FOUND
-    for document in found:
-        answer = build(reader, document)
-        _deliver(index.root, args.command, args.subject, render.render_answer(reader, answer), [document.path, *answer.paths], False)
-    return 0
+    subjects: list[str] = args.subject
+    documents, missing = _resolved(reader, subjects)
+    unknown_ids = [s.strip("`") for s in missing if args.command == "cited-by" and ":" in s]
+    missing = [s for s in missing if s.strip("`") not in unknown_ids]
+    answers = build(reader, documents) if documents else {}
+    by_id = relations.cited_by_ids(reader, unknown_ids) if unknown_ids else {}
+    named = [(relations.label(d), answers[d.file_id]) for d in documents] + list(by_id.items())
+    if len(subjects) == 1:
+        for _, answer in named:
+            paths = [p for d in documents for p in [d.path]] + answer.paths
+            _deliver(index.root, args.command, subjects[0], render.render_answer(reader, answer), paths, False)
+        _report_missing(missing)
+        if by_id and not documents:
+            return 0 if any(answer.members for answer in by_id.values()) else EXIT_NOT_FOUND
+        return EXIT_NOT_FOUND if missing else 0
+    if named:
+        bundle = render.answers_bundle(reader, f"{args.command} for {len(subjects)} subject(s)", named)
+        if missing:
+            bundle.add_coverage([f"Named nothing here ({len(missing)}): {', '.join(missing)}."])
+        paths = [d.path for d in documents] + [path for _, answer in named for path in answer.paths]
+        _deliver(index.root, args.command, " ".join(subjects), bundles.render_manifest(bundle), paths, False)
+    _report_missing(missing)
+    return EXIT_NOT_FOUND if missing or not named else 0
 
 
 def run_governs(index: OpenIndex, args: argparse.Namespace) -> int:
-    return _answer_command(index, args, relations.governs)
+    return _answer_command(index, args, relations.governs_many)
 
 
 def run_cited_by(index: OpenIndex, args: argparse.Namespace) -> int:
-    return _answer_command(index, args, relations.cited_by)
+    return _answer_command(index, args, relations.cited_by_many)
 
 
 def run_reach(index: OpenIndex, args: argparse.Namespace) -> int:
-    return _answer_command(index, args, relations.reach)
+    return _answer_command(index, args, relations.reach_many)
 
 
 def run_trace(index: OpenIndex, args: argparse.Namespace) -> int:
     return _answer_command(
         index,
         args,
-        lambda reader, document: relations.trace(
-            reader, document, args.depth, tuple(args.within), args.through_indexes, tuple(dict.fromkeys(args.follow))
+        lambda reader, documents: relations.trace_many(
+            reader, documents, args.depth, tuple(args.within), args.through_indexes, tuple(dict.fromkeys(args.follow))
         ),
     )
 
@@ -126,25 +161,80 @@ def run_find(index: OpenIndex, args: argparse.Namespace) -> int:
 
 def run_show(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index)
-    found = relations.resolve_subject(reader, args.subject)
-    if not found:
-        print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
-        return EXIT_NOT_FOUND
-    for document in found:
-        _deliver(index.root, "show", args.subject, render.render_show(reader, document, index.root), [document.path], False)
-    return 0
+    documents, missing = _resolved(reader, args.subject)
+    if documents:
+        text = render.render_show_many(reader, documents, index.root)
+        _deliver(index.root, "show", " ".join(args.subject), text, [d.path for d in documents], False)
+    _report_missing(missing)
+    return EXIT_NOT_FOUND if missing else 0
+
+
+COMMIT_KEY = re.compile(r"^[0-9a-f]{7,64}$")
 
 
 def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
+    """One subject: its text, or its outline when long. Several: each one's text once, in one answer. A commit's hash
+    gives its patch. With --known, an item the session already holds unchanged is named, not repeated."""
     reader = _reader(index)
-    found = relations.resolve_subject(reader, args.subject)
-    if not found:
-        print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
-        return EXIT_NOT_FOUND
-    applied = session_text(index.root, found[0].path, project_directories_listed(index.root))
-    text, ok = render.render_read(index.root, reader, found[0], args.section, WHOLE_FILE_LIMIT, applied)
-    _deliver(index.root, "read", args.subject, text, [found[0].path], False)
-    return 0 if ok else EXIT_NOT_FOUND
+    subjects: list[str] = args.subject
+    documents, missing = _resolved(reader, subjects)
+    commits = store.commits_by_prefixes(index.conn, [s for s in missing if COMMIT_KEY.match(s)])
+    commit_ids = {s: found[0][0] for s, found in commits.items() if len(found) == 1}
+    missing = [s for s in missing if s not in commit_ids]
+    known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
+    if len(subjects) == 1 and documents and not args.known:
+        document = documents[0]
+        applied = session_text(index.root, document.path, project_directories_listed(index.root))
+        text, ok = render.render_read(index.root, reader, document, args.section, WHOLE_FILE_LIMIT, applied)
+        _deliver(index.root, "read", subjects[0], text, [document.path], False)
+        return 0 if ok else EXIT_NOT_FOUND
+    sections_of = store.sections_of_many(index.conn, [d.file_id for d in documents])
+    projects = project_directories_listed(index.root)
+    reader.prime(documents)
+    found = relations.resolve_subjects(reader, subjects)
+    blocks: list[str] = []
+    delivered: dict[str, str] = {}
+    already: list[str] = []
+    ok = True
+    for subject in subjects:
+        for document in found.get(subject, []):
+            section = args.section or (subject.partition(relations.DECLARATION_SECTION_SEPARATOR)[2].strip() or None)
+            key = relations.label(document) + (f" § {section}" if section else "")
+            applied = session_text(index.root, document.path, projects)
+            # Asked for by name, among others or against a session: its whole text, never an outline.
+            text, read_ok = render.render_read(
+                index.root, reader, document, section, sys.maxsize, applied, sections_of.get(document.file_id, [])
+            )
+            ok = ok and read_ok
+            if not read_ok:
+                blocks += [text, ""]
+                continue
+            digest = call_log.text_digest(text.partition("\n")[2])
+            if key in delivered:
+                continue
+            if known.get(key) == digest:
+                already.append(key)
+                continue
+            delivered[key] = digest
+            blocks += [f'<context-item key="{key}" path="{document.path}">', text.rstrip(), "</context-item>", ""]
+    patches = git_state.commit_patches(index.root, list(commit_ids.values())) or {}
+    for subject, commit_id in commit_ids.items():
+        patch = patches.get(commit_id, "")
+        digest = call_log.text_digest(patch)
+        if known.get(subject) == digest:
+            already.append(subject)
+            continue
+        delivered[subject] = digest
+        blocks += [f'<context-item key="{subject}" commit="{commit_id}">', patch.rstrip(), "</context-item>", ""]
+    lines = [f"# Read: {len(delivered)} item(s) with their text"]
+    if already:
+        lines.append(f"Already delivered in session {args.known}, unchanged, not repeated ({len(already)}): {', '.join(already)}.")
+    if missing:
+        lines.append(f"Named nothing here ({len(missing)}): {', '.join(missing)}.")
+    text = "\n".join(lines) + "\n\n" + "\n".join(blocks)
+    _deliver(index.root, "read", " ".join(subjects), text, [d.path for d in documents], False, args.known, delivered)
+    _report_missing(missing)
+    return EXIT_NOT_FOUND if missing or not ok else 0
 
 
 SINCE_CITED_DESCRIPTION = """\
@@ -199,38 +289,62 @@ def _since_cited(
     )
 
 
+def _since_cited_many(
+    index: OpenIndex, reader: relations.Reader, subjects: list[store.Document], fields: tuple[str, ...], clone: Path | None
+) -> since_cited.SinceCitedMany:
+    kernel = kernel_history(index, clone, pinned_kernel_commit())
+    return since_cited.since_cited_many(
+        reader, index.root, subjects, fields, lambda: refresh_version_index(index.root), kernel, _kernel_prefix(index)
+    )
+
+
+def _render_since_cited(
+    reader: relations.Reader, documents: list[store.Document], found: since_cited.SinceCitedMany, fields: tuple[str, ...]
+) -> str:
+    if len(documents) == 1:
+        return render.render_since_cited(reader, documents[0], found.of(documents[0]), fields)
+    return render.render_since_cited_many(reader, documents, found, fields)
+
+
 def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index)
     fields = tuple(dict.fromkeys(args.field))
     relations.require_link_fields(reader, fields)
-    found = relations.resolve_subject(reader, args.subject)
-    if not found:
-        print(f"no record, UUID or path matches `{args.subject}`", file=sys.stderr)
+    documents, missing = _resolved(reader, args.subject)
+    if len(args.subject) == 1:
+        documents = documents[:1]
+    if not documents:
+        _report_missing(missing)
         return EXIT_NOT_FOUND
-    answer = _since_cited(index, reader, found[0], fields, args.kernel_clone)
-    text = render.render_since_cited(reader, found[0], answer, fields)
-    paths = [found[0].path, *(view.target.path for view in answer.views if view.target)]
-    _deliver(index.root, "since-cited", args.subject, text, paths, False)
-    return 0 if answer.views else EXIT_NOT_FOUND
+    found = _since_cited_many(index, reader, documents, fields, args.kernel_clone)
+    text = _render_since_cited(reader, documents, found, fields)
+    views = [view for views in found.by_subject.values() for view in views]
+    paths = [d.path for d in documents] + [view.target.path for view in views if view.target]
+    _deliver(index.root, "since-cited", " ".join(args.subject), text, paths, False)
+    _report_missing(missing)
+    return EXIT_NOT_FOUND if missing or not views else 0
 
 
 def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index)
     recipe = recipes.find_recipe(recipes.load_recipes(index.root), args.recipe)
-    found = relations.resolve_subject(reader, args.subject)
-    if not found:
-        print(f"recipe {recipe.name} expects {recipe.subject}; nothing matches `{args.subject}`", file=sys.stderr)
+    known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
+    options = recipes.GatherOptions(text=args.text, diffs=args.diffs, known=known)
+    gathered = recipes.gather(reader, index.root, recipe, list(args.subject), options)
+    if not gathered.bundle.items and gathered.missing:
+        print(f"recipe {recipe.name} expects {recipe.subject}; nothing matches `{' '.join(gathered.missing)}`", file=sys.stderr)
         return EXIT_NOT_FOUND
-    subject = found[0]
-    entries = recipes.materialize(index.root, reader, recipes.select(reader, recipe, subject))
-    text = recipes.render_bundle(reader, recipe, subject, entries, relations.subject_coverage(reader, subject))
-    paths = [entry.member.path for entry in entries]
-    if args.since_cited:
-        answer = _since_cited(index, reader, subject, (), args.kernel_clone)
-        text += "\n" + render.render_since_cited(reader, subject, answer, ())
-        paths += [view.target.path for view in answer.views if view.target and view.target.path not in paths]
-    _deliver(index.root, "gather", f"{recipe.name} {args.subject}", text, paths, False)
-    return 0
+    text = bundles.render_bundle(gathered.bundle)
+    paths = [item.path for item in gathered.bundle.items.values() if item.path]
+    if args.since_cited and gathered.subjects:
+        found = _since_cited_many(index, reader, gathered.subjects, (), args.kernel_clone)
+        text += "\n" + _render_since_cited(reader, gathered.subjects, found, ())
+        paths += [
+            view.target.path for views in found.by_subject.values() for view in views if view.target and view.target.path not in paths
+        ]
+    _deliver(index.root, "gather", f"{recipe.name} {' '.join(args.subject)}", text, paths, False, args.known, gathered.delivered)
+    _report_missing(gathered.missing)
+    return EXIT_NOT_FOUND if gathered.missing else 0
 
 
 def run_recipes(index: OpenIndex, args: argparse.Namespace) -> int:
@@ -280,19 +394,25 @@ COMMANDS: dict[str, Callable[[OpenIndex, argparse.Namespace], int]] = {
 }
 
 
+KNOWN_HELP = (
+    "a name for this session, chosen by the caller (one per conversation, such as a UUID minted at its start): an item "
+    "whose text a call naming it already delivered, unchanged, is named by ID only; this call's deliveries are logged under it"
+)
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="engine-context-retrieval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", help="the repository to answer over (default: the git repository holding the current directory)")
     sub = p.add_subparsers(dest="command", required=True)
-    subject_help = "a record ID (`kind:slug`), a former ID, a UUID or a path"
+    subject_help = "record IDs (`kind:slug`), former IDs, UUIDs or paths: one, or many in one call, answered together with each item once"
     for name, description in (
         ("governs", "everything that governs a file, in three tiers, with what each tier is certain of"),
         ("cited-by", "every file that cites it: by link, ID, UUID, path or title; holds what `grep -F` finds"),
         ("reach", "what a change to it may reach: what it governs and checks, its later records, what cites it"),
     ):
-        sub.add_parser(name, help=description).add_argument("subject", help=subject_help)
+        sub.add_parser(name, help=description).add_argument("subject", nargs="+", help=subject_help)
     trace = sub.add_parser("trace", help="files reached by following citations outward, as far as a stopping rule you state")
-    trace.add_argument("subject", help=subject_help)
+    trace.add_argument("subject", nargs="+", help=subject_help)
     trace.add_argument("--depth", type=int, help="how many citation steps to follow")
     trace.add_argument("--within", action="append", default=[], help="follow only into paths matching this glob (repeatable)")
     trace.add_argument("--through-indexes", action="store_true", help="also follow registry, README and CLAUDE files")
@@ -303,9 +423,15 @@ def parser() -> argparse.ArgumentParser:
         metavar="FIELD",
         help="follow only the links held in this typed field, such as serves_screens, to their end (repeatable)",
     )
-    gather = sub.add_parser("gather", help="one bundle of what a kind of work needs (see `recipes`)")
+    gather = sub.add_parser(
+        "gather",
+        help="one bundle of what a kind of work needs (see `recipes`): a manifest of edges and items, each item once",
+    )
     gather.add_argument("recipe")
-    gather.add_argument("subject", help=subject_help)
+    gather.add_argument("subject", nargs="+", help="what the recipe takes (see `recipes`): one, or many in one call")
+    gather.add_argument("--text", action="store_true", help="include the text of every item a step takes whole or by section")
+    gather.add_argument("--diffs", action="store_true", help="include each commit's patch (off by default: it costs tokens)")
+    gather.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
     gather.add_argument(
         "--since-cited",
         action="store_true",
@@ -328,17 +454,20 @@ def parser() -> argparse.ArgumentParser:
     find = sub.add_parser("find", help="every file holding a word, best first, 100 to a page with a count of the rest")
     find.add_argument("query")
     find.add_argument("--page", type=int, default=1)
-    sub.add_parser("show", help="a file's identity, standing and every link in and out").add_argument("subject", help=subject_help)
-    read = sub.add_parser("read", help="a file's text, or one section of it")
-    read.add_argument("subject", help=subject_help)
+    sub.add_parser("show", help="a file's identity, standing and every link in and out").add_argument(
+        "subject", nargs="+", help=subject_help
+    )
+    read = sub.add_parser("read", help="a file's text, or one section of it; many items' texts in one answer, each once")
+    read.add_argument("subject", nargs="+", help=subject_help + "; also a manifest's item keys, a commit's hash among them")
     read.add_argument("--section", help="a heading, or part of one")
+    read.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
     cited = sub.add_parser(
         "since-cited",
         help="for each living record it cites: the text at the version cited, the current text, the diff and the Changes between",
         description=SINCE_CITED_DESCRIPTION,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    cited.add_argument("subject", help=subject_help)
+    cited.add_argument("subject", nargs="+", help=subject_help)
     cited.add_argument("--field", action="append", default=[], metavar="FIELD", help="only the citations in this field (repeatable)")
     cited.add_argument(
         "--kernel-clone",

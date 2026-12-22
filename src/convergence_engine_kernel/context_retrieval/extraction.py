@@ -65,6 +65,8 @@ class LinkRow:
     cited_uuid: str | None = None
     cited_path: str | None = None
     target_section: str | None = None
+    version: str | None = None  # the version a reference object names
+    effect: str | None = None  # what a Change did to the record a `covers_records` entry names
 
 
 @dataclass(frozen=True)
@@ -150,6 +152,8 @@ def looks_like_path(token: str) -> bool:
 
 
 UUID_FIELD_SUFFIX = "_uuid"
+VERSION_KEY = "version"  # a reference object's version (guideline:versioning § Citations)
+EFFECT_KEY = "effect"  # a `covers_records` entry's effect (registry:change-effects)
 
 
 class _LinkReader:
@@ -164,12 +168,15 @@ class _LinkReader:
         if not isinstance(record_uuid, str):
             return None
         section = entry.get("section") or entry.get("part")
+        version, effect = entry.get(VERSION_KEY), entry.get(EFFECT_KEY)
         return LinkRow(
             FRONT_MATTER_SECTION,
             relation,
             record_uuid,
             cited_uuid=record_uuid,
             target_section=clean_section(str(section)) if section else None,
+            version=str(version) if isinstance(version, str) and version else None,
+            effect=str(effect) if isinstance(effect, str) and effect else None,
         )
 
     def cited_string(self, relation: str, value: str) -> LinkRow | None:

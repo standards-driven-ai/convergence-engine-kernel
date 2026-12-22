@@ -1,25 +1,47 @@
-"""Context recipes: what one kind of work needs, gathered in one call as a bundle of texts and listings.
+"""Context recipes: what one kind of work needs, gathered in one call for any number of subjects.
 
-A recipe is data (`context-recipes.yaml`): ordered steps, each taking one answer about the subject. The kernel's recipes
-come with the kernel; a repository's own file adds recipes under new names.
+A recipe is data (`context-recipes.yaml`): ordered steps, each taking one answer about the subjects. The kernel's recipes
+come with the kernel; a repository's own file adds recipes under new names. The answer is normalized (`bundles`): edges
+from each subject to what it needs, and each item once, whatever number of subjects reach it. Every step reads all the
+subjects in set-based queries, so the query count does not grow with the subjects.
 """
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.context_retrieval import store
+from convergence_engine_kernel.context_retrieval import call_log, made_by, store
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member
-from convergence_engine_kernel.context_retrieval.relations import Reader, cited_by, cites, governs, label, reach
+from convergence_engine_kernel.context_retrieval.bundles import LISTED, WHOLE, Bundle, BundleEdge, Item
+from convergence_engine_kernel.context_retrieval.relations import (
+    Reader,
+    cited_by_many,
+    cites_many,
+    governs_many,
+    label,
+    reach_many,
+    resolve_subjects,
+    subject_coverage_many,
+)
 from convergence_engine_kernel.kernel_data import kernel_data_root
+from convergence_engine_kernel.versions.index import refresh as refresh_version_index
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 RECIPES_FILE = "context-recipes.yaml"
 SUBJECT_STEP = "subject"
-ANSWERS: dict[str, Callable[[Reader, store.Document], Answer]] = {"governs": governs, "cites": cites, "cited-by": cited_by, "reach": reach}
+MADE_BY_STEP = "made-by"
+ANSWERS: dict[str, Callable[[Reader, list[store.Document]], dict[int, Answer]]] = {
+    "governs": governs_many,
+    "cites": cites_many,
+    "cited-by": cited_by_many,
+    "reach": reach_many,
+}
 CONTENTS = frozenset({"whole", "listing"})
-CHARACTERS_PER_TOKEN = 4  # a rough English average; sizes are labelled approximate
+EXPANSIONS = frozenset({"change"})  # `expand: change` adds the bundle of each Change a step reaches
+RECORDS_FORM = "records"  # a subject is a record ID, a former ID, a UUID or a path
+PATHS_FORM = "paths"  # a subject is a path, a directory or a glob, which need not be a record or exist now
+SUBJECT_FORMS = frozenset({RECORDS_FORM, PATHS_FORM})
 
 
 class RecipeError(ValueError):
@@ -32,6 +54,7 @@ class Step:
     tiers: tuple[str, ...]
     content: str
     why: str
+    expand: str | None = None
 
 
 @dataclass(frozen=True)
@@ -40,12 +63,7 @@ class Recipe:
     description: str
     subject: str
     steps: tuple[Step, ...]
-
-
-@dataclass(frozen=True)
-class BundleEntry:
-    member: Member
-    content: str | None  # None for a listing
+    subject_form: str = RECORDS_FORM
 
 
 def _text(value: Any, where: str) -> str:
@@ -58,15 +76,18 @@ def parse_step(raw: Any, recipe: str) -> Step:
     if not isinstance(raw, dict):
         raise RecipeError(f"a step of recipe {recipe} must be a mapping")
     take = _text(raw.get("take"), f"recipe {recipe}: take")
-    if take != SUBJECT_STEP and take not in ANSWERS:
-        raise RecipeError(f"recipe {recipe} takes unknown answer {take}; known: {', '.join([SUBJECT_STEP, *ANSWERS])}")
+    if take not in (SUBJECT_STEP, MADE_BY_STEP) and take not in ANSWERS:
+        raise RecipeError(f"recipe {recipe} takes unknown answer {take}; known: {', '.join([SUBJECT_STEP, MADE_BY_STEP, *ANSWERS])}")
+    expand = raw.get("expand")
+    if expand is not None and expand not in EXPANSIONS:
+        raise RecipeError(f"recipe {recipe}: expand must be one of {', '.join(sorted(EXPANSIONS))}")
     content = raw.get("content", "whole")
     if content not in CONTENTS:
         raise RecipeError(f"recipe {recipe}: content must be one of {', '.join(sorted(CONTENTS))}")
     tiers = raw.get("tiers") or []
     if not isinstance(tiers, list) or not all(isinstance(tier, str) for tier in tiers):
         raise RecipeError(f"recipe {recipe}: tiers must be a list of tier names")
-    return Step(take, tuple(tiers), str(content), _text(raw.get("why"), f"recipe {recipe}: why"))
+    return Step(take, tuple(tiers), str(content), _text(raw.get("why"), f"recipe {recipe}: why"), expand)
 
 
 def parse_recipes(text: str, source: str) -> dict[str, Recipe]:
@@ -82,11 +103,17 @@ def parse_recipes(text: str, source: str) -> dict[str, Recipe]:
         if not isinstance(raw, dict) or not isinstance(raw.get("steps"), list) or not raw["steps"]:
             raise RecipeError(f"recipe {name} needs at least one step")
         steps = tuple(parse_step(step, str(name)) for step in raw["steps"])
+        form = raw.get("subject_form", RECORDS_FORM)
+        if form not in SUBJECT_FORMS:
+            raise RecipeError(f"recipe {name}: subject_form must be one of {', '.join(sorted(SUBJECT_FORMS))}")
+        if form == PATHS_FORM and any(step.take != MADE_BY_STEP for step in steps):
+            raise RecipeError(f"recipe {name}: a recipe whose subjects are paths takes only {MADE_BY_STEP}")
         recipes[str(name)] = Recipe(
             str(name),
             _text(raw.get("description"), f"recipe {name}: description"),
             _text(raw.get("subject"), f"recipe {name}: subject"),
             steps,
+            str(form),
         )
     return recipes
 
@@ -111,74 +138,183 @@ def find_recipe(recipes: dict[str, Recipe], name: str) -> Recipe:
     return recipes[name]
 
 
-def select(reader: Reader, recipe: Recipe, subject: store.Document) -> list[tuple[Member, str]]:
-    """Each step's members with the step's content rule, a file taken whole never repeated, in step order."""
-    chosen: list[tuple[Member, str]] = []
-    answers: dict[str, Answer] = {}
+def select(
+    reader: Reader, recipe: Recipe, subject: store.Document, answers: Mapping[str, dict[int, Answer]]
+) -> list[tuple[Member, str, Step]]:
+    """Each step's members for one subject with the step's content rule, a file taken whole never repeated, in step order.
+    `answers` holds each answer the recipe takes, already read for every subject at once."""
+    chosen: list[tuple[Member, str, Step]] = []
     for step in recipe.steps:
+        if step.take == MADE_BY_STEP:
+            continue
         if step.take == SUBJECT_STEP:
             members = [Member(subject.path, SUBJECT_STEP, step.why)]
         else:
-            answer = answers.setdefault(step.take, ANSWERS[step.take](reader, subject))
-            members = [
-                Member(m.path, m.tier, f"{step.why}: {m.why}", m.section) for m in answer.members if not step.tiers or m.tier in step.tiers
-            ]
+            answer = answers[step.take][subject.file_id]
+            members = [Member(m.path, m.tier, m.why, m.section) for m in answer.members if not step.tiers or m.tier in step.tiers]
         for member in members:
             whole_already = any(
-                c.path == member.path and (c.section is None or c.section == member.section) and rule == "whole" for c, rule in chosen
+                c.path == member.path and (c.section is None or c.section == member.section) and rule == "whole" for c, rule, _ in chosen
             )
-            listed_already = any(c.path == member.path and c.section == member.section for c, _ in chosen)
+            listed_already = any(c.path == member.path and c.section == member.section for c, _, _ in chosen)
             if not whole_already and not listed_already:
-                chosen.append((member, step.content))
+                chosen.append((member, step.content, step))
     return chosen
 
 
-def section_text(root: Path, reader: Reader, document: store.Document, heading: str) -> str | None:
-    sections = store.sections_of(reader.conn, document.file_id)
+@dataclass
+class GatherOptions:
+    text: bool = False  # include the text of every item a step takes whole or by section
+    diffs: bool = False  # include each commit's patch
+    known: Mapping[str, str] = field(default_factory=dict)  # items delivered earlier in the session: key -> text digest
+    versions: made_by.CoveredVersions | None = None
+
+
+@dataclass
+class Gathered:
+    bundle: Bundle
+    missing: list[str]  # subjects that name nothing
+    subjects: list[store.Document]  # the records the subjects name (none for a recipe over paths)
+    delivered: dict[str, str]  # each item whose text this answer holds: key -> text digest
+
+
+def section_text(text: str, sections: list[store.SectionSpan], heading: str) -> str | None:
     match = next((s for s in sections if s.heading == heading), None)
     if match is None:
         return None
-    lines = (root / document.path).read_text(encoding="utf-8").splitlines()
+    lines = text.splitlines()
     end = next((s.start_line for s in sections if s.start_line > match.start_line and s.level <= match.level), len(lines) + 1)
     return "\n".join(lines[match.start_line - 1 : end - 1])
 
 
-def materialize(root: Path, reader: Reader, chosen: list[tuple[Member, str]]) -> list[BundleEntry]:
-    documents = store.documents_by_paths(reader.conn, [m.path for m, _ in chosen])
-    entries = []
-    for member, content in chosen:
-        if content == "listing" or member.path not in documents:
-            entries.append(BundleEntry(member, None))
-            continue
-        document = documents[member.path]
-        text = section_text(root, reader, document, member.section) if member.section else None
-        if text is None:
-            member = Member(member.path, member.tier, member.why, None)
-            text = (root / document.path).read_text(encoding="utf-8")
-        entries.append(BundleEntry(member, text))
-    return entries
+def _made_by_step(
+    reader: Reader,
+    root: Path,
+    bundle: Bundle,
+    step: Step,
+    subject_paths: Mapping[str, set[str]],
+    covered: Mapping[str, list[store.Document]],
+    options: GatherOptions,
+) -> None:
+    found = made_by.made_by(reader, subject_paths, covered)
+    for subject, makings in found.makings.items():
+        for making in makings:
+            key = made_by.change_key(making.change_uuid, found.changes)
+            document = found.changes.get(making.change_uuid)
+            if document is not None:
+                reader.prime([document])
+                bundle.add_item(made_by.document_item(reader, document))
+            else:
+                bundle.add_item(Item(key, f"change, {made_by.NOT_HELD}", "(no record here)"))
+            bundle.add_edge(BundleEdge(subject, made_by.MADE_BY, key))
+    if step.expand == "change":
+        every = [making.change_uuid for makings in found.makings.values() for making in makings]
+        made_by.add_change_bundles(reader, root, bundle, every, found.changes, _versions(root, options), options.diffs)
+    bundle.add_coverage(made_by.history_coverage(reader, found))
 
 
-def render_bundle(reader: Reader, recipe: Recipe, subject: store.Document, entries: list[BundleEntry], coverage: list[str]) -> str:
-    characters = sum(len(entry.content) for entry in entries if entry.content is not None)
-    documents = store.documents_by_paths(reader.conn, [entry.member.path for entry in entries])
-    lines = [
-        f"# Context bundle: {recipe.name} for `{label(subject)}`",
-        "",
-        f"{len(entries)} item(s); about {characters} characters (about {characters // CHARACTERS_PER_TOKEN} tokens). "
-        "Pass it on whole: it is complete over what the files state.",
-        "",
-        "| # | Item | Included | Why |",
-        "| --- | --- | --- | --- |",
+def _versions(root: Path, options: GatherOptions) -> made_by.CoveredVersions:
+    if options.versions is None:
+        options.versions = made_by.CoveredVersions(lambda: refresh_version_index(root))
+    return options.versions
+
+
+def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], options: GatherOptions) -> Gathered:
+    """The recipe's bundle for every subject at once: each step reads all of them in set-based queries."""
+    bundle = Bundle(
+        f"Context bundle: {recipe.name} for {len(subjects)} subject(s)"
+        if len(subjects) != 1
+        else f"Context bundle: {recipe.name} for `{subjects[0]}`",
+        list(subjects),
+    )
+    if recipe.subject_form == PATHS_FORM:
+        matched = store.paths_matching(reader.conn, subjects)
+        missing = [subject for subject in subjects if not matched.get(subject)]
+        held = store.documents_by_paths(reader.conn, [path for paths in matched.values() for path in paths])
+        covered = {subject: [held[path] for path in paths if path in held] for subject, paths in matched.items()}
+        for step in recipe.steps:
+            _made_by_step(reader, root, bundle, step, {s: p for s, p in matched.items() if p}, covered, options)
+        return Gathered(bundle, missing, [], _fill_texts(reader, root, bundle, options))
+    resolved = resolve_subjects(reader, subjects)
+    missing = [subject for subject in subjects if not resolved[subject]]
+    documents = list({d.file_id: d for found in resolved.values() for d in found}.values())
+    answers = {take: ANSWERS[take](reader, documents) for take in dict.fromkeys(step.take for step in recipe.steps) if take in ANSWERS}
+    chosen = {document.file_id: select(reader, recipe, document, answers) for document in documents}
+    held = store.documents_by_paths(reader.conn, [member.path for found in chosen.values() for member, _, _ in found])
+    reader.prime(held.values())
+    for document in documents:
+        for member, content, step in chosen[document.file_id]:
+            target = held.get(member.path)
+            included = LISTED if content == "listing" else (f"§ {member.section}" if member.section else WHOLE)
+            section = member.section
+            if target is not None:
+                item = made_by.document_item(reader, target, included, section)
+            else:
+                item = Item(
+                    member.path + (f" § {section}" if section else ""),
+                    "file",
+                    member.path,
+                    member.path,
+                    section,
+                    None,
+                    None,
+                    None,
+                    None,
+                    included,
+                )
+            bundle.add_item(item)
+            if step.take != SUBJECT_STEP or item.key != label(document):
+                bundle.add_edge(BundleEdge(label(document), step.why, item.key, None, None if step.take == SUBJECT_STEP else member.why))
+    made_by_steps = [step for step in recipe.steps if step.take == MADE_BY_STEP]
+    for step in made_by_steps:
+        _made_by_step(reader, root, bundle, step, {label(d): {d.path} for d in documents}, {label(d): [d] for d in documents}, options)
+    expanded = [
+        d
+        for step in recipe.steps
+        if step.take == SUBJECT_STEP and step.expand == "change"
+        for d in documents
+        if d.kind == made_by.CHANGE_KIND and d.record_uuid
     ]
-    for number, entry in enumerate(entries, start=1):
-        document = documents.get(entry.member.path)
-        name = f"`{document.record_id}` (`{entry.member.path}`)" if document and document.record_id else f"`{entry.member.path}`"
-        included = "listed" if entry.content is None else (f"§ {entry.member.section}" if entry.member.section else "whole")
-        lines.append(f"| {number} | {name} | {included} | {entry.member.why.replace('|', '/')} |")
-    lines += ["", "Coverage:", *(f"- {line}" for line in coverage), ""]
-    for number, entry in enumerate(entries, start=1):
-        if entry.content is not None:
-            section = f' section="{entry.member.section}"' if entry.member.section else ""
-            lines += [f'<context-item n="{number}" path="{entry.member.path}"{section}>', entry.content.rstrip(), "</context-item>", ""]
-    return "\n".join(lines)
+    if expanded:
+        changes = {str(d.record_uuid): d for d in expanded}
+        made_by.add_change_bundles(reader, root, bundle, list(changes), changes, _versions(root, options), options.diffs)
+    coverage = subject_coverage_many(reader, documents)
+    for document in documents:
+        bundle.add_coverage(coverage[document.file_id] if len(documents) == 1 else coverage[document.file_id][1:])
+    if missing:
+        bundle.add_coverage([f"Named nothing here ({len(missing)}): {', '.join(missing)}."])
+    return Gathered(bundle, missing, documents, _fill_texts(reader, root, bundle, options))
+
+
+def _fill_texts(reader: Reader, root: Path, bundle: Bundle, options: GatherOptions) -> dict[str, str]:
+    """Each item's size from its text, its text where the call asked for it, and none for an item the session already
+    holds unchanged. Returns what this answer delivers."""
+    sectioned = [item for item in bundle.items.values() if item.path and item.section]
+    held = store.documents_by_paths(reader.conn, [item.path for item in sectioned if item.path])
+    spans = store.sections_of_many(reader.conn, [d.file_id for d in held.values()])
+    delivered: dict[str, str] = {}
+    for key, item in list(bundle.items.items()):
+        text = bundle.texts.get(key)
+        if text is None and item.path and item.included != LISTED:
+            try:
+                whole = (root / item.path).read_text(encoding="utf-8")
+            except OSError:
+                continue
+            text = whole
+            if item.section and item.path in held:
+                text = section_text(whole, spans.get(held[item.path].file_id, []), item.section) or whole
+            bundle.items[key] = _sized(item, len(text))
+        if text is None:
+            continue
+        digest = call_log.text_digest(text)
+        if options.known.get(key) == digest:
+            bundle.known[key] = "this session"
+            bundle.texts.pop(key, None)
+        elif options.text or key in bundle.texts:
+            bundle.texts[key] = text
+            delivered[key] = digest
+    return delivered
+
+
+def _sized(item: Item, characters: int) -> Item:
+    return replace(item, characters=characters)
