@@ -9,6 +9,8 @@ covers_records: [{record_uuid: d71a421a-2164-481c-a0cf-3ff965078097, effect: add
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations", version: v1}
 ---
 
 # A living standard takes its standing from the Decisions that back it
@@ -19,12 +21,7 @@ A living record and a standard module's manifest store no `draft` standing: whet
 
 ## Rationale
 
-The request asked to retire the stored draft and compute a living standard's standing as a sealed record's already is, and to block any standard that would merge with no Decision behind it. The stored value copied what the marks hold, kept in step by hand, and had drifted in twenty-nine records across two repositories.
-
-## Governing Standards
-
-- `decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it`, the ruling applied here, with the two Decisions its header names as revised.
-- `guideline:shapes-and-migrations`: the stored drafts change by kernel migration steps, never by hand.
+The request asked to retire the stored draft and compute a living standard's standing as a sealed record's already is, and to block any standard that would merge with no Decision behind it. The stored value copied what the marks hold, kept in step by hand, and had drifted in twenty-nine records across two repositories. The stored drafts change by kernel migration steps, never by hand.
 
 ## Consequences
 
