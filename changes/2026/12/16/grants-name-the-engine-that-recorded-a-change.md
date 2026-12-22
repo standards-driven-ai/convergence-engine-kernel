@@ -9,6 +9,8 @@ covers_records: [{record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: alt
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+conforms_to:
+  - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification", version: v1+935a29}
 ---
 
 # A grant's within names the engines that recorded a Change
@@ -19,12 +21,7 @@ A grant statement's `within` may name `recorded_by_engine_uuids`, matched agains
 
 ## Rationale
 
-The maintainer asked for the `ratify-change` capability to reach the Changes an engine records, wherever they live, without authority over the engine's own repository.
-
-## Governing Standards
-
-- `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it` (unratified): the key and its wildcard.
-- `guideline:members-and-grants`: the new key sits beside the other `within` keys and follows the whole-value wildcard rule.
+The maintainer asked for the `ratify-change` capability to reach the Changes an engine records, wherever they live, without authority over the engine's own repository. The new key sits beside the other `within` keys of a grant statement and follows their whole-value wildcard rule.
 
 ## Consequences
 
