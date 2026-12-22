@@ -8,7 +8,7 @@ concerns: [vocabulary, guardrails]
 covers_records: [{record_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999, effect: added}, {record_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c, effect: altered}, {record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, effect: corrected}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
 conforms_to:
   - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations", version: v1+136a42}
   - {record_kind: pattern, record_uuid: 31b1eafb-17a1-4f48-9445-67ebcfcb7ab0, record_title: "A Relationship Field's Name", version: v1+509997}
