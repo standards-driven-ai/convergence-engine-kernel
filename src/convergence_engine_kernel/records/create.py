@@ -729,17 +729,17 @@ def create_objection(
     return _write_record(root, kind, slug, title, text, None, raised_on)
 
 
-def _waives_line(root: Path, waives_check: str) -> str:
+def _waives_line(root: Path, check_id: str) -> str:
     """The field naming what a waiver covers: `waives_guardrail`, the guardrail record `guardrail:{slug}` names, or
     `waives_lint_check`, a check ID lint registers that a waiver may cover."""
-    if waives_check.startswith(GUARDRAIL_PREFIX):
-        guardrail = held_guardrails(root).get(waives_check.removeprefix(GUARDRAIL_PREFIX))
+    if check_id.startswith(GUARDRAIL_PREFIX):
+        guardrail = held_guardrails(root).get(check_id.removeprefix(GUARDRAIL_PREFIX))
         if guardrail is None:
-            raise InvalidArgument(f"--check {waives_check} names no guardrail this repository holds")
+            raise InvalidArgument(f"--check {check_id} names no guardrail this repository holds")
         return f"{WAIVES_GUARDRAIL_FIELD}: {guardrail.reference_object()}"
-    if not is_lint_check(waives_check) or waives_check in UNWAIVABLE_CHECK_IDS:
-        raise InvalidArgument(f"--check {waives_check} is neither a lint check a waiver may cover nor guardrail:{{slug}}")
-    return f"{WAIVES_LINT_CHECK_FIELD}: {waives_check}"
+    if not is_lint_check(check_id) or check_id in UNWAIVABLE_CHECK_IDS:
+        raise InvalidArgument(f"--check {check_id} is neither a lint check a waiver may cover nor guardrail:{{slug}}")
+    return f"{WAIVES_LINT_CHECK_FIELD}: {check_id}"
 
 
 def create_waiver(
@@ -747,25 +747,25 @@ def create_waiver(
     waived_on: datetime.date,
     slug_words: str,
     title: str,
-    waives_check: str,
+    check_id: str,
     applies_to_path: str,
     finding_message: str | None,
     mint: UuidMinter | None = None,
 ) -> Path:
     """A draft waiver at `waivers/{YYYY}/{MM}/{date}-{slug}.md` of one check's findings at one path, bound to the file's
-    content now; with `finding_message`, of that one finding. `waives_check` is the check ID the findings carry: a lint
+    content now; with `finding_message`, of that one finding. `check_id` is the check ID the findings carry: a lint
     check's, or `guardrail:{slug}`. It applies once a member signs it under `waive-check`."""
     kind = kernel_kinds()["waiver"]
     slug = decision_slug(waived_on, require_slug_words(slug_words))
     require_line("--title", title)
-    require_line("--check", waives_check)
+    require_line("--check", check_id)
     require_line("--path", applies_to_path)
     if not is_repository_path(applies_to_path):
         raise InvalidArgument(f"--path {applies_to_path} is not a repository path")
     target = root / applies_to_path
     if not target.is_file():
         raise InvalidArgument(f"--path {applies_to_path} is not a file in this repository")
-    waives_line = _waives_line(root, waives_check)
+    waives_line = _waives_line(root, check_id)
     _record_path(root, kind, slug, waived_on)
     text = without_template_guidance(
         render_template(
@@ -783,6 +783,6 @@ def create_waiver(
         )
     )
     if finding_message is not None:
-        fingerprint = finding_fingerprint(waives_check, applies_to_path, finding_message)
+        fingerprint = finding_fingerprint(check_id, applies_to_path, finding_message)
         text = text.replace("\ncontent_sha256:", f"\nfinding_fingerprint: {yaml_quoted(fingerprint)}\ncontent_sha256:", 1)
     return _write_record(root, kind, slug, title, text, None, waived_on)

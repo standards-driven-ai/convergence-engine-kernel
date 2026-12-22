@@ -85,7 +85,7 @@ Use the existing `paths` type for the applies-to path, as the ruling's wording r
 
 ## Consequences
 
-- `declarations.py` `FIELD_TYPES`, the field-types comment in `record-kinds.yaml` and `artifact-types/registry.md` § The Record Header list `path`, `sha256`, `fingerprint` and `lint_check`, and now `commit`.
+- `declarations.py` `FIELD_TYPES`, the field-types comment in `record-kinds.yaml`, `artifact-types/registry.md` § The Record Header and `guideline:record-kind-standard` § What Every Kind Meets list `path`, `sha256`, `fingerprint` and `lint_check`, and now `commit`.
 - `WAIVER_TARGET` no longer reports a malformed digest, fingerprint, path or check ID; `FIELD_VALUE` does.
 - `engine-migrate` gains `waivers-name-what-they-waive`, raising each waiver from schema 2 to 3, and exits 2 naming any waiver whose guardrail it cannot resolve. The kernel holds no waiver, so it changed nothing here.
 - The context tool reads links by declared type (`guideline:finding-context`); whether a single `path` field is read as a link as `paths` is, is left to that tool's owner.
