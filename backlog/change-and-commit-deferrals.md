@@ -2,12 +2,11 @@
 backlog_item_uuid: 1bb37259-c1cf-4103-aa27-93796b09cea0
 backlog_item_slug: change-and-commit-deferrals
 title: "The deferred parts of Changes and commits"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
-discovered_by: "Building Change trailers, 2026-12-15"
 trigger: "Each deferral's own trigger, listed below"
 concerns: [change-control]
 cites_decisions:
@@ -25,6 +24,8 @@ Parts of Change and commit support left out when it was built (`guideline:change
 Each leaves a known gap; listing them keeps a trigger from passing unnoticed.
 
 ## Context to Resume
+
+Found during: Building Change trailers, 2026-12-15.
 
 - The rule, the hook, the repair and the checks: `decision:2026-12-15-each-commit-names-its-one-change-by-trailer`; squash and stored paths: `decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`; the Change's fields and signing: `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it`.
 

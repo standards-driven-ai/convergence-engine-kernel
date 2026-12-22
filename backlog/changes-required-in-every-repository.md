@@ -2,12 +2,11 @@
 backlog_item_uuid: 708df53b-36c5-486a-bbaf-9c69d9425f5a
 backlog_item_slug: changes-required-in-every-repository
 title: "Changes required in every repository"
-record_schema_version: 2
+record_schema_version: 3
 scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
-discovered_by: "Building Change trailers, 2026-12-15"
 trigger: "This kernel's Change support merges; then each public official repository moves its pin"
 concerns: [change-control]
 cites_decisions:
@@ -26,6 +25,8 @@ Bring every public official repository (each engine and the standards repository
 Until a repository moves its pin, its hooks are not installed and its CI does not run the range checks, so a commit with no Change can still be made there.
 
 ## Context to Resume
+
+Found during: Building Change trailers, 2026-12-15.
 
 - The support: `guideline:changes-and-commits` § Merge Policy; a scaffolded engine already has the hooks.
 - A repository's commits before the switch carry no trailer and are never rewritten once pushed; `engine-lint commits` reads only the ranges after it.

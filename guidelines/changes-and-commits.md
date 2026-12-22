@@ -24,6 +24,8 @@ A Change names two different things in two fields, never one for both:
 
 Its text never lists those standards again: where how a standard was applied is not obvious from the change itself, the Rationale says so.
 
+It also names what made it, in `recorded_by`: the agent definition at its version and the model, or the member, with the engine that recorded it. `engine-record new change` writes it from the harness, or from `--member-uuid` (`artifact-types/registry.md` § What Made a Record).
+
 ## Merge Policy
 
 - **Every repository requires Changes**, workspaces included: `changes_required` is on unless a repository's `.engine-lint.yaml` turns it off. A repository meets the requirement when it moves its kernel pin to one with this support, so the pull request that moves the pin installs the hooks (`task install`) and records its first Change, which that pull request's commits name (`backlog:changes-required-in-every-repository`).
