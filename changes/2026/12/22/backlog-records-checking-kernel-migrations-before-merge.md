@@ -8,7 +8,7 @@ concerns: [change-control]
 covers_records: [{record_uuid: 5acf0442-39eb-4ae0-8991-115702c2e140, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by_engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
 conforms_to:
   - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "Backlog Item", version: v1+0291ef}
 ---
