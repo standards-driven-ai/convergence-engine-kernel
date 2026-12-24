@@ -3,7 +3,7 @@ change_uuid: 01a2a58e-00af-750f-865a-0b072aea39e3
 change_slug: backlog-records-a-vocabulary-for-found-during-activities
 title: "The backlog records a closed vocabulary for the activity that found an item"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [vocabulary]
 recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
 covers_records: [{record_uuid: 2f7497cf-f811-40a1-b35b-f0835a648256, effect: added}]

@@ -2,8 +2,8 @@
 backlog_item_uuid: 2f7497cf-f811-40a1-b35b-f0835a648256
 backlog_item_slug: found-during-activities-as-a-vocabulary
 title: "A closed vocabulary for the activity that found a backlog item"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-23
