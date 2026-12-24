@@ -3,7 +3,7 @@ change_uuid: 01a28d92-7088-7473-a8c5-06df41136a42
 change_slug: records-leave-out-fields-that-hold-nothing
 title: "Records leave out fields that hold nothing"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [vocabulary, guardrails]
 covers_records: [{record_uuid: 21ae2058-2913-4cf6-af43-bb775503f00b, effect: added}, {record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, effect: altered}]
 requested_in: member-request
