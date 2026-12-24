@@ -3,7 +3,7 @@ change_uuid: 01a29fda-20a0-7461-a9c6-e6ee2721cd9b
 change_slug: backlog-records-checking-kernel-migrations-before-merge
 title: "The backlog records checking a kernel migration against engines and workspaces before merge"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [change-control]
 covers_records: [{record_uuid: 5acf0442-39eb-4ae0-8991-115702c2e140, effect: added}]
 requested_in: member-request
