@@ -1,6 +1,7 @@
 """Creating a record: one use-case per kind, each minting its UUID and keeping its index registry in step."""
 
 import datetime
+import os
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -29,7 +30,18 @@ from convergence_engine_kernel.lint.exception_checks import (
     content_sha256,
     finding_fingerprint,
 )
-from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKind, folder_record_kind, home_path, kernel_kinds
+from convergence_engine_kernel.modules.loading import load_selected_modules
+from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
+from convergence_engine_kernel.record_kinds import (
+    GRANT_KIND,
+    MEMBER_KIND,
+    REPOSITORY_SCOPE,
+    RecordKind,
+    RecordKinds,
+    folder_record_kind,
+    home_path,
+    kernel_kinds,
+)
 from convergence_engine_kernel.records.guardrails_in_force import guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_value
 from convergence_engine_kernel.records.render import (
@@ -87,30 +99,70 @@ def _write_record(
     return path
 
 
-def find_record(root: Path, record_uuid: str) -> tuple[str, str] | None:
-    """The kind and title of the record with this UUID, in the repository or the pinned kernel; None if neither holds it."""
-    kinds = kernel_kinds()
-    for base in dict.fromkeys((root.resolve(), kernel_data_root().resolve())):
-        # Homes run four folders deep at most: a Change sits at changes/{YYYY}/{MM}/{DD}/{slug}.md.
-        depths = ("*/*.md", "*/*/*.md", "*/*/*/*.md", "*/*/*/*/*.md")
-        for path in sorted(path for depth in depths for path in base.glob(depth)):
-            located = kinds.locate(PurePosixPath(path.relative_to(base).as_posix()))
-            front_matter = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text if located else None
-            fields = parse_front_matter(front_matter).fields if front_matter is not None else None
-            if located and fields and fields.get(located.kind.uuid_field) == record_uuid and isinstance(fields.get("title"), str):
-                return located.kind.name, fields["title"]
+# Homes run four folders deep at most: a Change sits at changes/{YYYY}/{MM}/{DD}/{slug}.md.
+_HOME_DEPTHS = ("*/*.md", "*/*/*.md", "*/*/*/*.md", "*/*/*/*/*.md")
+
+
+def _record_in(base: Path, record_uuid: str, kinds: RecordKinds, scope: str = REPOSITORY_SCOPE) -> tuple[str, str] | None:
+    """The kind and title of the record with this UUID at a record home under `base`, read as a repository's root or,
+    with `scope`, as the root of the standard module of that slug."""
+    for path in sorted(path for depth in _HOME_DEPTHS for path in base.glob(depth)):
+        located = kinds.locate(PurePosixPath(path.relative_to(base).as_posix()), expected_scope=scope)
+        front_matter = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text if located else None
+        fields = parse_front_matter(front_matter).fields if front_matter is not None else None
+        if located and fields and fields.get(located.kind.uuid_field) == record_uuid and isinstance(fields.get("title"), str):
+            return located.kind.name, fields["title"]
     return None
 
 
+def _held_module_roots(root: Path) -> list[Path]:
+    """Each standard module the repository holds in its own tree: a directory holding a `module.yaml`, outside dot-directories."""
+    found = []
+    for directory, subdirectories, files in os.walk(root):
+        subdirectories[:] = sorted(name for name in subdirectories if not name.startswith("."))
+        if MANIFEST_FILE in files and Path(directory) != root:
+            found.append(Path(directory))
+    return found
+
+
+def _module_record(root: Path, record_uuid: str) -> tuple[str, str] | None:
+    """A record a standard module in force holds: one the repository holds in its own tree, then a selected one, from the
+    cache; read at the module's record homes, as lint reads them (REFERENCE_RESOLVES)."""
+    kinds = kernel_kinds()
+    for module_root in _held_module_roots(root):
+        found = _record_in(module_root, record_uuid, kinds, module_root.name)
+        if found is not None:
+            return found
+    for module in load_selected_modules(root).modules:
+        found = _record_in(module.directory, record_uuid, kinds, module.manifest.module_slug)
+        if found is not None:
+            return found
+    return None
+
+
+def find_record(root: Path, record_uuid: str, in_modules: bool = False) -> tuple[str, str] | None:
+    """The kind and title of the record with this UUID, in the repository or the pinned kernel, and with `in_modules` in a
+    standard module in force (`_module_record`); None if none holds it."""
+    kinds = kernel_kinds()
+    for base in dict.fromkeys((root.resolve(), kernel_data_root().resolve())):
+        found = _record_in(base, record_uuid, kinds)
+        if found is not None:
+            return found
+    return _module_record(root, record_uuid) if in_modules else None
+
+
 def _referenced_records(root: Path, record_uuids: list[str], option: str) -> list[tuple[str, str, str]]:
-    """The (kind, UUID, title) of each record an option names by UUID, found in the repository or the pinned kernel."""
+    """The (kind, UUID, title) of each record an option names by UUID, found in the repository, the pinned kernel or a
+    standard module in force."""
     if not record_uuids:
         raise InvalidArgument(f"{option} is needed at least once: the UUID of a record")
     found = []
     for record_uuid in record_uuids:
-        record = find_record(root, record_uuid) if uuid_version(record_uuid) is not None else None
+        record = find_record(root, record_uuid, in_modules=True) if uuid_version(record_uuid) is not None else None
         if record is None:
-            raise InvalidArgument(f"{option} {record_uuid} names no record in this repository or the pinned kernel")
+            raise InvalidArgument(
+                f"{option} {record_uuid} names no record in this repository, the pinned kernel or a standard module in force"
+            )
         found.append((record[0], record_uuid, record[1]))
     return found
 

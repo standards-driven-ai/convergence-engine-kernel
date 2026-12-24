@@ -37,7 +37,7 @@ from convergence_engine_kernel.procedures.operations import open_runs, procedure
 from convergence_engine_kernel.procedures.store import load_procedure_set
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.create import create_waiver
+from convergence_engine_kernel.records.create import cited_records_lines, create_waiver, find_record
 from convergence_engine_kernel.records.guardrails_in_force import guardrails_in_force
 from convergence_engine_kernel.review.battery import gate_merge
 from convergence_engine_kernel.review.guardrails import available_guardrails
@@ -912,6 +912,61 @@ class TestWaiversNameModuleGuardrails:
         targets = [f for f in lint_with_modules(workspace) if f.check_id == "WAIVER_TARGET"]
         assert [f.path for f in targets] == [path.relative_to(workspace).as_posix()]
         assert "ambiguous" in targets[0].message
+
+
+class TestCitesModuleRecords:
+    """`--cites` resolves a record a standard module in force holds, as lint's REFERENCE_RESOLVES does: a selected standard
+    module's, from the cache, and a standard module the repository holds in its own tree."""
+
+    DECISION = (
+        '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-01-calls-go-down\ntitle: "Calls go down the layers"\n'
+        "record_schema_version: 2\nscope: layered-functions\ndecided_on: 2026-12-01\n---\n\n# Calls go down the layers\n"
+    )
+    HOME = "decisions/2026/12/2026-12-01-calls-go-down.md"
+    BACKLOG = kernel_kinds()["backlog_item"]
+
+    def cited(self, root: Path, record_uuid: str) -> dict[str, Any]:
+        loaded = yaml.safe_load(cited_records_lines(root, self.BACKLOG, [record_uuid]))
+        assert isinstance(loaded, dict)
+        return loaded
+
+    def test_a_selected_modules_decision_is_cited_in_cites_decisions(self, workspace: Path, standards: SourceRepository) -> None:
+        standards.write(f"standard-modules/general/layered-functions/{self.HOME}", self.DECISION.format(uuid=fixed_uuid(21, 4)))
+        standards.commit("A decision")
+        select(workspace, standards, "layered-functions", release(standards, "layered-functions"))
+        assert self.cited(workspace, fixed_uuid(21, 4)) == {
+            "cites_decisions": [{"record_kind": "decision", "record_uuid": fixed_uuid(21, 4), "record_title": "Calls go down the layers"}]
+        }
+
+    def test_a_decision_in_a_standard_module_the_repository_holds_is_cited(self, workspace: Path) -> None:
+        module_root = workspace / "standard-modules" / "general" / "layered-functions"
+        (module_root / self.HOME).parent.mkdir(parents=True)
+        (module_root / "module.yaml").write_text(manifest("layered-functions", LAYERED_UUID), encoding="utf-8")
+        (module_root / self.HOME).write_text(self.DECISION.format(uuid=fixed_uuid(22, 4)), encoding="utf-8")
+        assert self.cited(workspace, fixed_uuid(22, 4))["cites_decisions"][0]["record_title"] == "Calls go down the layers"
+
+    def test_a_decision_in_a_module_not_in_force_is_refused(self, workspace: Path, standards: SourceRepository) -> None:
+        standards.write(f"standard-modules/general/layered-functions/{self.HOME}", self.DECISION.format(uuid=fixed_uuid(23, 4)))
+        standards.commit("A decision")
+        release(standards, "layered-functions")
+        with pytest.raises(InvalidArgument, match="names no record"):
+            cited_records_lines(workspace, self.BACKLOG, [fixed_uuid(23, 4)])
+
+    def test_a_decision_outside_a_modules_record_homes_is_refused(self, workspace: Path) -> None:
+        module_root = workspace / "standard-modules" / "general" / "layered-functions"
+        (module_root / "notes").mkdir(parents=True)
+        (module_root / "module.yaml").write_text(manifest("layered-functions", LAYERED_UUID), encoding="utf-8")
+        (module_root / "notes" / "calls.md").write_text(self.DECISION.format(uuid=fixed_uuid(24, 4)), encoding="utf-8")
+        with pytest.raises(InvalidArgument, match="names no record"):
+            cited_records_lines(workspace, self.BACKLOG, [fixed_uuid(24, 4)])
+
+    def test_an_objection_still_names_only_this_repositorys_or_the_kernels_records(self, workspace: Path) -> None:
+        module_root = workspace / "standard-modules" / "general" / "layered-functions"
+        (module_root / self.HOME).parent.mkdir(parents=True)
+        (module_root / "module.yaml").write_text(manifest("layered-functions", LAYERED_UUID), encoding="utf-8")
+        (module_root / self.HOME).write_text(self.DECISION.format(uuid=fixed_uuid(25, 4)), encoding="utf-8")
+        assert find_record(workspace, fixed_uuid(25, 4)) is None
+        assert find_record(workspace, fixed_uuid(25, 4), in_modules=True) == ("decision", "Calls go down the layers")
 
 
 class TestCommandLine:
