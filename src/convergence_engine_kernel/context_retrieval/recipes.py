@@ -207,6 +207,7 @@ def _made_by_step(
             else:
                 bundle.add_item(Item(key, f"change, {made_by.NOT_HELD}", "(no record here)"))
             bundle.add_edge(BundleEdge(subject, made_by.MADE_BY, key))
+    made_by.add_before_changes(bundle, found)
     if step.expand == "change":
         every = [making.change_uuid for makings in found.makings.values() for making in makings]
         made_by.add_change_bundles(reader, root, bundle, every, found.changes, _versions(root, options), options.diffs)

@@ -6,10 +6,12 @@
 # answer names) or listed (`listing`). A file one step includes is never repeated by a later step. `made-by` takes the
 # Changes that made the subject, from git history and commit trailers; `expand: change` adds each Change's bundle: what
 # it covers with each effect and version, the standards it conforms to at their versions, the Assumptions it relies on,
-# the objections it resolves, and its commits with their paths. A recipe whose `subject_form` is `paths` takes paths,
-# directories or globs, which need not be records, and only `made-by` steps. The answer is a manifest by default; `--text`
-# adds the texts. Each recipe has a fixture: a task with a known answer set, in tests/test_context_retrieval.py and
-# tests/test_context_changes.py; a recipe changes with its fixture.
+# the objections it resolves, and its commits with their paths (a large migration Change's migrated records as a count).
+# Commits that name no Change are one `before Changes` item, never a Change. A recipe whose `subject_form` is `paths`
+# takes paths, directories or globs, which need not be records, and only `made-by` steps. The answer is a manifest by
+# default; `--text` adds the texts. Each recipe has a fixture: a task with a known answer set, in
+# tests/test_context_retrieval.py, tests/test_context_changes.py and tests/test_context_versions.py; a recipe changes with
+# its fixture.
 
 recipes:
   edit-record:

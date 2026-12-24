@@ -613,7 +613,7 @@ def test_edit_record_gathers_the_record_its_governors_and_its_kind(repository: P
 def test_edit_record_with_text_gives_each_item_once(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short", "--text"]) == 0
     out = capsys.readouterr().out
-    assert '<context-item key="rule:keep-it-short" path="rules/keep-it-short.md">' in out
+    assert f'<context-item key="rule:keep-it-short" uuid="{R_UUID}" path="rules/keep-it-short.md">' in out
     assert "Rules are short." in out and "Nothing." not in out  # one section, not the whole contract
     assert out.count('<context-item key="decision:2026-02-01-beta"') == 1
 

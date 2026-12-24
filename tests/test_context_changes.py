@@ -256,7 +256,7 @@ def test_gather_text_with_known_leaves_out_what_the_session_holds(repository: Pa
     run(repository, capsys, "read", "guideline:rule", "--known", "s")
     _, out = run(repository, capsys, "gather", "edit-record", "guideline:rule", "--text", "--known", "s")
     assert 'key="guideline:rule"' not in out and "delivered in this session" in out
-    assert call_log.delivered_in_session(repository, "s").keys() >= {"guideline:rule"}
+    assert call_log.delivered_in_session(repository, "s").keys() >= {GUIDELINE_UUID}  # kept by UUID, shown by ID
 
 
 # ---------- the query count does not grow with the subjects ----------

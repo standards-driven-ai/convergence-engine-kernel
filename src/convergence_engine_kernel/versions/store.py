@@ -5,6 +5,7 @@ may be deleted at any time, and is rebuilt from history alone. Its own format ma
 and a mismatch or a damaged file means delete and rebuild.
 """
 
+import json
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -191,6 +192,45 @@ def record_changes_after(conn: sqlite3.Connection, record_uuid: str, after_seq: 
     return [
         ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p)) for s, c, t, u, e, p in conn.execute(query, (record_uuid, after_seq))
     ]
+
+
+IN_SET = "IN (SELECT value FROM json_each(?))"  # a whole set passed as one JSON array, so one query reads it
+
+
+def _json_set(values: Iterable[object]) -> str:
+    return json.dumps(sorted(set(values), key=str))
+
+
+def record_changes_many(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> dict[str, list[ChangeSinceRow]]:
+    """For each record, every Change covering it that reached the line, oldest first, with its record's path: one query
+    however many records."""
+    query = f"""SELECT covered.record_uuid, covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path
+        FROM covered JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
+        WHERE covered.record_uuid {IN_SET} ORDER BY covered.seq, covered.change_uuid"""
+    wanted = set(record_uuids)
+    found: dict[str, list[ChangeSinceRow]] = {record_uuid: [] for record_uuid in wanted}
+    for r, s, c, t, u, e, p in conn.execute(query, (_json_set(wanted),)):
+        found[str(r)].append(ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p)))
+    return found
+
+
+def known_records(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> set[str]:
+    """The records among those given that the line holds any history of: one query."""
+    query = f"SELECT record_uuid FROM covered WHERE record_uuid {IN_SET} UNION SELECT record_uuid FROM touches WHERE record_uuid {IN_SET}"
+    wanted = _json_set(record_uuids)
+    return {str(row[0]) for row in conn.execute(query, (wanted, wanted))}
+
+
+def line_commits_at(conn: sqlite3.Connection, seqs: Iterable[int]) -> dict[int, tuple[str, int]]:
+    """The commit at each position on the line, with when it was made: one query."""
+    query = f"SELECT seq, commit_id, committed_at FROM line_commits WHERE seq {IN_SET}"
+    return {int(s): (str(c), int(t)) for s, c, t in conn.execute(query, (_json_set(seqs),))}
+
+
+def merged_changes(conn: sqlite3.Connection, change_uuids: Iterable[str]) -> set[str]:
+    """The Changes among those given that reached the line: one query."""
+    query = f"SELECT change_uuid FROM changes WHERE change_uuid {IN_SET}"
+    return {str(row[0]) for row in conn.execute(query, (_json_set(change_uuids),))}
 
 
 def record_is_known(conn: sqlite3.Connection, record_uuid: str) -> bool:

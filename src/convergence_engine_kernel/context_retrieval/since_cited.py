@@ -2,7 +2,7 @@
 
 A living record is edited in place, so a citation of it names a version. For each one this gives the text at the cited
 version, the current text, a unified diff between them and the Changes that reached the default branch in between,
-each marked altering or correcting. The cited version is read through `queries.cited_commit` alone, so the citation's
+each marked altering or correcting. The cited version is read through `queries.cited_commits` alone, so the citation's
 version form can change without touching anything here. A sealed record's text never changes, so it gets no view.
 
 Git work is bulk and bounded: the version index lists the Changes, and one `git cat-file --batch` reads every cited
@@ -146,11 +146,21 @@ def path_at(current_path: str, renames: list[tuple[str, str]]) -> str:
     return path
 
 
-def _first_view(
+@dataclass(frozen=True)
+class _NeedsHistory:
+    """A citation of a living record whose version is read from a history, with what was found before reading it."""
+
+    citation: Citation
+    target: store.Document
+    current_text: str
+    source: _Source
+
+
+def _view_before_history(
     reader: Reader, root: Path, citation: Citation, sources: Callable[[str], _Source | str], held: Mapping[str, list[store.Document]]
-) -> CitedView:
-    """Where a citation stands before any text is read: its version resolved, or why it has none. `held` maps each cited
-    UUID to the records here that hold it, read for every citation at once."""
+) -> CitedView | _NeedsHistory:
+    """Where a citation stands before any history is read: its view when none is needed, else what reading it needs.
+    `held` maps each cited UUID to the records here that hold it, read for every citation at once."""
     if citation.workspace_uuid:
         return CitedView(citation, None, HELD_ELSEWHERE, f"held by workspace {citation.workspace_uuid}, which answers for it")
     found = held.get(citation.record_uuid, [])
@@ -163,29 +173,44 @@ def _first_view(
     source = sources(target.path)
     if isinstance(source, str):
         return CitedView(citation, target, HELD_ELSEWHERE, source, current_text=current)
+    return _NeedsHistory(citation, target, current, source)
+
+
+def _views_from_history(source: _Source, needs: list[_NeedsHistory]) -> list[CitedView]:
+    """Each citation's view from its source's version index: its version resolved, or why it has none. Every record is
+    read in a fixed number of queries, however many are cited (`queries.record_histories`, `queries.cited_commits`)."""
     index = source.open_index()
-    match queries.cited_commit(index, source.root, citation):
-        case queries.NoVersionCited():
-            return CitedView(citation, target, NO_VERSION_CITED, "the citation and its result name no version", current_text=current)
-        case queries.VersionPending(detail=detail):
-            return CitedView(citation, target, PENDING, detail, current_text=current)
-        case queries.VersionNotResolvable(detail=detail):
-            return CitedView(citation, target, NOT_RESOLVABLE, detail, current_text=current)
-        case queries.CitedCommit(commit=commit, seq=seq):
-            if not versions_store.record_is_known(index.conn, citation.record_uuid):
-                return CitedView(citation, target, NO_HISTORY, f"{index.branch_ref} holds no history of it", current_text=current)
-            rows = queries.changes_since(index, citation.record_uuid, seq)
-            changes = tuple(
-                ChangeBetween(
-                    row.change_uuid,
-                    row.effect,
-                    row.commit_id,
-                    datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date(),
-                    row.path,
-                )
-                for row in rows
-            )
-            return CitedView(citation, target, VERSIONED, "", commit, current_text=current, changes=changes, source=source)
+    uuids = {need.citation.record_uuid for need in needs}
+    histories = queries.record_histories(index, uuids)
+    known = versions_store.known_records(index.conn, uuids)
+    points = queries.cited_commits(index, [need.citation for need in needs], histories)
+    views = []
+    for need, point in zip(needs, points, strict=True):
+        citation, target, current = need.citation, need.target, need.current_text
+        match point:
+            case queries.NoVersionCited():
+                view = CitedView(citation, target, NO_VERSION_CITED, "the citation and its result name no version", current_text=current)
+            case queries.VersionPending(detail=detail):
+                view = CitedView(citation, target, PENDING, detail, current_text=current)
+            case queries.VersionNotResolvable(detail=detail):
+                view = CitedView(citation, target, NOT_RESOLVABLE, detail, current_text=current)
+            case queries.CitedCommit(commit=commit, seq=seq):
+                if citation.record_uuid not in known:
+                    view = CitedView(citation, target, NO_HISTORY, f"{index.branch_ref} holds no history of it", current_text=current)
+                else:
+                    changes = tuple(
+                        ChangeBetween(
+                            row.change_uuid,
+                            row.effect,
+                            row.commit_id,
+                            datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date(),
+                            row.path,
+                        )
+                        for row in histories[citation.record_uuid].changes_after(seq)
+                    )
+                    view = CitedView(citation, target, VERSIONED, "", commit, current_text=current, changes=changes, source=need.source)
+        views.append(view)
+    return views
 
 
 def _is_living(reader: Reader, target: store.Document) -> bool:
@@ -301,7 +326,8 @@ def since_cited_many(
     records citing only sealed ones never need history. It raises `HistoryUnavailable` where history is missing. A record
     whose path starts with `kernel_prefix` (or `kernel.path_prefix`) is the pinned kernel's, read in `kernel`'s clone
     when one is given. The index is read in three queries for every subject at once; each distinct cited record and
-    version is resolved once, and every cited text is read in one `git cat-file --batch` per history.
+    version is resolved once, every record's versions in a fixed number of queries per history, and every cited text
+    is read in one `git cat-file --batch` per history.
     """
     own = _Source(root, _Once(open_index))
     pinned = _Source(kernel.clone, _Once(kernel.open_index), kernel.path_prefix) if kernel else None
@@ -323,14 +349,22 @@ def since_cited_many(
     for edge in store.outbound_many(reader.conn, [d.file_id for d in subjects]):
         outbound.setdefault(edge.source, []).append(edge)
     targets = store.documents_by_ids(reader.conn, {e.target for edges in outbound.values() for e in edges if e.target is not None})
-    first: dict[tuple[str, str | None, str | None], CitedView] = {}
+    before: dict[tuple[str, str | None, str | None], CitedView | _NeedsHistory] = {}
+    for found in citations.values():
+        for citation in found:
+            key = (citation.record_uuid, citation.version, citation.workspace_uuid)
+            if key not in before:
+                before[key] = _view_before_history(reader, root, citation, source_of, held)
+    first = {key: view for key, view in before.items() if isinstance(view, CitedView)}
+    for source in (own, pinned):
+        waiting = [(key, need) for key, need in before.items() if isinstance(need, _NeedsHistory) and need.source is source]
+        if source is not None and waiting:
+            first |= dict(zip((key for key, _ in waiting), _views_from_history(source, [need for _, need in waiting]), strict=True))
     by_subject: dict[int, list[CitedView]] = {}
     for document in subjects:
         views = []
         for citation in citations[document.file_id]:
             key = (citation.record_uuid, citation.version, citation.workspace_uuid)
-            if key not in first:
-                first[key] = _first_view(reader, root, citation, source_of, held)
             views.append(replace(first[key], citation=citation))
         cited = frozenset(citation.record_uuid for citation in citations[document.file_id])
         views += plain_id_views(reader, document, cited, named, outbound.get(document.file_id, []), targets)

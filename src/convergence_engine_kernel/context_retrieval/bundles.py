@@ -5,6 +5,10 @@ two parts. The edges say how each subject reaches an item (and how one item reac
 records it covers), with the version and the relationship. The items hold each item exactly once: its ID, kind, title,
 standing, version and a size estimate, and its text only where the call asked for text. A manifest is the answer without
 text; `read <item…>` then gives the texts of many items in one answer.
+
+An item is kept by its identity, a record's UUID (with the section, when only one is meant), so a rename never makes one
+record two items or makes a session's delivered text look new; it is shown by its record ID (`kind:slug`), which reads
+better. An item that is no record (a file, a commit) is kept and shown by its path or hash.
 """
 
 from dataclasses import dataclass, field
@@ -26,6 +30,14 @@ class Item:
     characters: int | None = None  # the size of its text, when it has one here
     detail: str | None = None  # what the manifest says beside it, such as a commit's date and paths
     included: str = LISTED  # `whole`, `§ section`, or `listed`: what `--text` gives for it
+    record_uuid: str | None = None  # the record's UUID, which keeps it; None for an item that is no record
+
+    @property
+    def identity(self) -> str:
+        """What keeps the item once, in a bundle and in a session: its record's UUID (with its section), else its key."""
+        if self.record_uuid is None:
+            return self.key
+        return self.record_uuid + (f" § {self.section}" if self.section else "")
 
 
 @dataclass(frozen=True)
@@ -42,17 +54,17 @@ class Bundle:
     heading: str
     subjects: list[str]
     edges: list[BundleEdge] = field(default_factory=list)
-    items: dict[str, Item] = field(default_factory=dict)
     coverage: list[str] = field(default_factory=list)
-    texts: dict[str, str] = field(default_factory=dict)  # item key -> its text, only for items whose text was asked for
-    known: dict[str, str] = field(default_factory=dict)  # item key -> where its text was delivered before
+    items: dict[str, Item] = field(default_factory=dict)  # item identity -> the item
+    texts: dict[str, str] = field(default_factory=dict)  # item identity -> its text, only for items whose text was asked for
+    known: dict[str, str] = field(default_factory=dict)  # item identity -> where its text was delivered before
     notes: list[str] = field(default_factory=list)
 
     def add_item(self, item: Item) -> None:
         """Keep each item once; text taken whole outranks one section, which outranks a listing."""
-        kept = self.items.get(item.key)
+        kept = self.items.get(item.identity)
         if kept is None or _rank(item.included) > _rank(kept.included):
-            self.items[item.key] = item
+            self.items[item.identity] = item
 
     def add_edge(self, edge: BundleEdge) -> None:
         if edge not in self.edges:
@@ -103,8 +115,8 @@ def grouped_edges(edges: list[BundleEdge]) -> list[EdgeRow]:
 
 
 def _size(item: Item, known: dict[str, str]) -> str:
-    if item.key in known:
-        return f"delivered in {known[item.key]}"
+    if item.identity in known:
+        return f"delivered in {known[item.identity]}"
     if item.characters is None:
         return "-"
     return f"~{tokens(item.characters):,} tokens"
@@ -112,7 +124,7 @@ def _size(item: Item, known: dict[str, str]) -> str:
 
 def render_manifest(bundle: Bundle) -> str:
     text_characters = sum(
-        item.characters or 0 for item in bundle.items.values() if item.included != LISTED and item.key not in bundle.known
+        item.characters or 0 for item in bundle.items.values() if item.included != LISTED and item.identity not in bundle.known
     )
     grouped = grouped_edges(bundle.edges)
     if not text_characters:
@@ -164,11 +176,14 @@ def render_texts(bundle: Bundle) -> str:
     """Each item's text once, in manifest order."""
     lines: list[str] = []
     for item in bundle.items.values():
-        text = bundle.texts.get(item.key)
+        text = bundle.texts.get(item.identity)
         if text is None:
             continue
         attributes = (
-            f' key="{item.key}"' + (f' path="{item.path}"' if item.path else "") + (f' section="{item.section}"' if item.section else "")
+            f' key="{item.key}"'
+            + (f' uuid="{item.record_uuid}"' if item.record_uuid else "")
+            + (f' path="{item.path}"' if item.path else "")
+            + (f' section="{item.section}"' if item.section else "")
         )
         lines += [f"<context-item{attributes}>", text.rstrip(), "</context-item>", ""]
     return "\n".join(lines)

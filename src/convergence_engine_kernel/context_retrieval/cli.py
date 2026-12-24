@@ -15,7 +15,17 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from convergence_engine_kernel.context_retrieval import bundles, call_log, git_state, recipes, relations, render, since_cited, store
+from convergence_engine_kernel.context_retrieval import (
+    bundles,
+    call_log,
+    git_state,
+    recipes,
+    relations,
+    render,
+    since_cited,
+    store,
+    version_texts,
+)
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY, index_directory
 from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index, project_directories_listed
@@ -172,15 +182,63 @@ def run_show(index: OpenIndex, args: argparse.Namespace) -> int:
 COMMIT_KEY = re.compile(r"^[0-9a-f]{7,64}$")
 
 
+def _versions_asked(
+    reader: relations.Reader, subjects: list[str], plain: list[store.Document]
+) -> tuple[list[version_texts.VersionsAsked], list[str]]:
+    """Each record some subject names at a version, with every version asked and whether its current text is asked too
+    (the record named without a version among `plain`); and the versioned subjects that name nothing."""
+    versioned = {subject: found for subject in subjects if (found := version_texts.split_versioned(subject))}
+    resolved = relations.resolve_subjects(reader, [record for record, _ in versioned.values()])
+    asked: dict[int, tuple[store.Document, list[str]]] = {}
+    missing = []
+    for subject, (record, version) in versioned.items():
+        documents = resolved[record]
+        if not documents or not documents[0].record_uuid:
+            missing.append(subject)
+            continue
+        entry = asked.setdefault(documents[0].file_id, (documents[0], []))
+        if version not in entry[1]:
+            entry[1].append(version)
+    current = {document.file_id for document in plain}
+    return [version_texts.VersionsAsked(d, tuple(v), d.file_id in current) for d, v in asked.values()], missing
+
+
+def _version_blocks(
+    versions: list[version_texts.VersionText], known: dict[str, str], delivered: dict[str, str], already: list[str]
+) -> tuple[list[str], list[str]]:
+    """Each version's block, the base whole and the rest as diffs; and why any version has no text."""
+    blocks: list[str] = []
+    problems: list[str] = []
+    for found in versions:
+        if found.text is None:
+            problems.append(f"{found.key}: {found.problem}")
+            continue
+        digest = call_log.text_digest(found.text)
+        if known.get(found.identity) == digest:
+            already.append(found.key)
+            continue
+        delivered[found.identity] = digest
+        attributes = f'key="{found.key}" uuid="{found.document.record_uuid}" path="{found.document.path}" version="{found.version}"'
+        attributes += f' diff-from="{found.diff_from}"' if found.diff_from else ""
+        blocks += [f"<context-item {attributes}>", found.text.rstrip(), "</context-item>", ""]
+    return blocks, problems
+
+
 def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     """One subject: its text, or its outline when long. Several: each one's text once, in one answer. A commit's hash
-    gives its patch. With --known, an item the session already holds unchanged is named, not repeated."""
+    gives its patch. A record named at versions (`kind:slug@v2`) gives one text whole and the rest as diffs from it. With
+    --known, an item the session already holds unchanged is named, not repeated."""
     reader = _reader(index)
     subjects: list[str] = args.subject
-    documents, missing = _resolved(reader, subjects)
+    unversioned = [subject for subject in subjects if version_texts.split_versioned(subject) is None]
+    documents, missing = _resolved(reader, unversioned)
+    if args.against and len(unversioned) == len(subjects):
+        print("engine-context-retrieval: --against compares versions: name a record at a version (`kind:slug@v2`)", file=sys.stderr)
+        return EXIT_ERROR
+    asked, missing_versioned = _versions_asked(reader, subjects, documents) if len(unversioned) < len(subjects) else ([], [])
     commits = store.commits_by_prefixes(index.conn, [s for s in missing if COMMIT_KEY.match(s)])
     commit_ids = {s: found[0][0] for s, found in commits.items() if len(found) == 1}
-    missing = [s for s in missing if s not in commit_ids]
+    missing = [s for s in missing if s not in commit_ids] + missing_versioned
     known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
     if len(subjects) == 1 and documents and not args.known:
         document = documents[0]
@@ -188,18 +246,22 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
         text, ok = render.render_read(index.root, reader, document, args.section, WHOLE_FILE_LIMIT, applied)
         _deliver(index.root, "read", subjects[0], text, [document.path], False)
         return 0 if ok else EXIT_NOT_FOUND
+    in_versions = {request.document.file_id for request in asked}
     sections_of = store.sections_of_many(index.conn, [d.file_id for d in documents])
     projects = project_directories_listed(index.root)
     reader.prime(documents)
-    found = relations.resolve_subjects(reader, subjects)
+    found = relations.resolve_subjects(reader, unversioned)
     blocks: list[str] = []
     delivered: dict[str, str] = {}
     already: list[str] = []
     ok = True
-    for subject in subjects:
+    for subject in unversioned:
         for document in found.get(subject, []):
+            if document.file_id in in_versions:
+                continue  # its current text is the latest of the versions asked, given with them
             section = args.section or (subject.partition(relations.DECLARATION_SECTION_SEPARATOR)[2].strip() or None)
             key = relations.label(document) + (f" § {section}" if section else "")
+            identity = (document.record_uuid or document.path) + (f" § {section}" if section else "")
             applied = session_text(index.root, document.path, projects)
             # Asked for by name, among others or against a session: its whole text, never an outline.
             text, read_ok = render.render_read(
@@ -210,13 +272,17 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
                 blocks += [text, ""]
                 continue
             digest = call_log.text_digest(text.partition("\n")[2])
-            if key in delivered:
+            if identity in delivered:
                 continue
-            if known.get(key) == digest:
+            if known.get(identity) == digest:
                 already.append(key)
                 continue
-            delivered[key] = digest
+            delivered[identity] = digest
             blocks += [f'<context-item key="{key}" path="{document.path}">', text.rstrip(), "</context-item>", ""]
+    versions = version_texts.version_texts(index.root, asked, lambda: refresh_version_index(index.root), args.against, args.whole_versions)
+    version_blocks, version_problems = _version_blocks(versions, known, delivered, already)
+    blocks += version_blocks
+    ok = ok and not version_problems
     patches = git_state.commit_patches(index.root, list(commit_ids.values())) or {}
     for subject, commit_id in commit_ids.items():
         patch = patches.get(commit_id, "")
@@ -227,12 +293,19 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
         delivered[subject] = digest
         blocks += [f'<context-item key="{subject}" commit="{commit_id}">', patch.rstrip(), "</context-item>", ""]
     lines = [f"# Read: {len(delivered)} item(s) with their text"]
+    if versions and not args.whole_versions:
+        lines.append(
+            "Versions of a record: one is given whole, each other as a diff from it (`diff-from`); --whole-versions gives each whole."
+        )
     if already:
         lines.append(f"Already delivered in session {args.known}, unchanged, not repeated ({len(already)}): {', '.join(already)}.")
+    if version_problems:
+        lines.append(f"Versions with no text here ({len(version_problems)}): {'; '.join(version_problems)}.")
     if missing:
         lines.append(f"Named nothing here ({len(missing)}): {', '.join(missing)}.")
     text = "\n".join(lines) + "\n\n" + "\n".join(blocks)
-    _deliver(index.root, "read", " ".join(subjects), text, [d.path for d in documents], False, args.known, delivered)
+    paths = [d.path for d in documents] + [request.document.path for request in asked]
+    _deliver(index.root, "read", " ".join(subjects), text, paths, False, args.known, delivered)
     _report_missing(missing)
     return EXIT_NOT_FOUND if missing or not ok else 0
 
@@ -458,8 +531,19 @@ def parser() -> argparse.ArgumentParser:
         "subject", nargs="+", help=subject_help
     )
     read = sub.add_parser("read", help="a file's text, or one section of it; many items' texts in one answer, each once")
-    read.add_argument("subject", nargs="+", help=subject_help + "; also a manifest's item keys, a commit's hash among them")
+    read.add_argument(
+        "subject",
+        nargs="+",
+        help=subject_help + "; also a manifest's item keys, a commit's hash among them, and a record at a version (`kind:slug@v2`)",
+    )
     read.add_argument("--section", help="a heading, or part of one")
+    read.add_argument(
+        "--against",
+        metavar="VERSION",
+        help="the version of each record named at versions that the others are diffed from (default: its current text when "
+        "named without a version, else the newest version named)",
+    )
+    read.add_argument("--whole-versions", action="store_true", help="give each version of a record named at versions whole, not as a diff")
     read.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
     cited = sub.add_parser(
         "since-cited",

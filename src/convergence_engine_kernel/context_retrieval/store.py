@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
 # Column weights for BM25: record ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)
@@ -65,6 +65,11 @@ TABLES = (
     "CREATE INDEX commit_changes_by_change ON commit_changes (change_uuid)",
     "CREATE TABLE commit_paths (commit_id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (commit_id, path)) WITHOUT ROWID",
     "CREATE INDEX commit_paths_by_path ON commit_paths (path)",
+    # Where squash merging is on, a commit naming several Changes gives each path only to the Changes whose stored
+    # `changed_paths` list it; a commit with no row here gives every path to every Change it names.
+    """CREATE TABLE commit_path_changes (
+        commit_id TEXT NOT NULL, path TEXT NOT NULL, change_uuid TEXT NOT NULL,
+        PRIMARY KEY (commit_id, path, change_uuid)) WITHOUT ROWID""",
     """CREATE TABLE path_renames (
         old_path TEXT NOT NULL, new_path TEXT NOT NULL, renamed_at INTEGER NOT NULL,
         PRIMARY KEY (new_path, old_path, renamed_at)) WITHOUT ROWID""",
@@ -691,6 +696,7 @@ class CommitRow:
     summary: str
     change_uuids: tuple[tuple[str, str], ...]  # (Change UUID, how the commit names it)
     paths: tuple[str, ...]
+    path_changes: tuple[tuple[str, str], ...] = ()  # (path, Change UUID) where a squash's paths are split by Change
 
 
 @dataclass(frozen=True)
@@ -700,7 +706,7 @@ class RenameRow:
     renamed_at: int
 
 
-HISTORY_TABLES = ("commits", "commit_changes", "commit_paths", "path_renames")
+HISTORY_TABLES = ("commits", "commit_changes", "commit_paths", "commit_path_changes", "path_renames")
 
 
 def clear_history(conn: sqlite3.Connection) -> None:
@@ -722,6 +728,10 @@ def insert_history(conn: sqlite3.Connection, commits: Sequence[CommitRow], renam
         [(row.commit_id, path) for row in commits for path in row.paths],
     )
     conn.executemany(
+        "INSERT OR IGNORE INTO commit_path_changes (commit_id, path, change_uuid) VALUES (?, ?, ?)",
+        [(row.commit_id, path, change_uuid) for row in commits for path, change_uuid in row.path_changes],
+    )
+    conn.executemany(
         "INSERT OR IGNORE INTO path_renames (old_path, new_path, renamed_at) VALUES (?, ?, ?)",
         [(row.old_path, row.new_path, row.renamed_at) for row in renames],
     )
@@ -740,7 +750,8 @@ class PathCommit:
 
 def path_commits(conn: sqlite3.Connection, subject_paths: Iterable[tuple[str, str]]) -> list[PathCommit]:
     """Every commit that changed each (subject, path), or a path its file had before a rename up to that rename, with
-    the Changes it names: one query, however many subjects."""
+    the Changes it names (for a squash split by Change, only those whose `changed_paths` list the path; none when no
+    Change lists it): one query, however many subjects."""
     pairs = json.dumps(sorted({(subject, path) for subject, path in subject_paths}))
     query = """
         WITH RECURSIVE names(subject, path, until) AS (
@@ -751,7 +762,10 @@ def path_commits(conn: sqlite3.Connection, subject_paths: Iterable[tuple[str, st
         SELECT DISTINCT names.subject, names.path, c.commit_id, c.committed_at, cc.change_uuid FROM names
         JOIN main.commit_paths cp ON cp.path = names.path
         JOIN main.commits c ON c.commit_id = cp.commit_id AND c.committed_at <= names.until
-        LEFT JOIN main.commit_changes cc ON cc.commit_id = c.commit_id
+        LEFT JOIN main.commit_changes cc ON cc.commit_id = c.commit_id AND (
+            NOT EXISTS (SELECT 1 FROM main.commit_path_changes s WHERE s.commit_id = c.commit_id)
+            OR EXISTS (SELECT 1 FROM main.commit_path_changes s
+                WHERE s.commit_id = c.commit_id AND s.path = names.path AND s.change_uuid = cc.change_uuid))
         ORDER BY c.committed_at DESC, c.commit_id, cc.change_uuid"""
     return [PathCommit(str(s), str(p), str(c), int(t), None if u is None else str(u)) for s, p, c, t, u in conn.execute(query, (pairs,))]
 

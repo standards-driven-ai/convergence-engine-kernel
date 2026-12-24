@@ -6,7 +6,7 @@ correction never makes it out of date.
 """
 
 import datetime
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -91,6 +91,69 @@ def line_position(index: VersionIndex, root: Path, revision: str) -> int:
     return seq
 
 
+@dataclass(frozen=True)
+class RecordHistory:
+    """Every Change covering one record that reached the line, oldest first: what each version question about the record
+    is answered from, read for many records at once (`record_histories`)."""
+
+    record_uuid: str
+    rows: tuple[store.ChangeSinceRow, ...]
+    tip_seq: int
+
+    def number_at(self, at_seq: int | None = None) -> int:
+        """1 plus the Changes that altered it up to a position on the line (default: the tip)."""
+        up_to = self.tip_seq if at_seq is None else at_seq
+        return 1 + sum(1 for row in self.rows if row.effect == ALTERING_EFFECT and row.seq <= up_to)
+
+    def versions(self) -> list[Version]:
+        """Every Change that reached the line for the record, each with the record's number once it had; a migration's
+        mechanical touch is no version of it."""
+        versions = []
+        number = 1
+        for row in self.rows:
+            if row.effect == MIGRATING_EFFECT:
+                continue
+            number += row.effect == ALTERING_EFFECT
+            committed_on = datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date()
+            versions.append(Version(number, row.change_uuid, row.effect, row.commit_id, committed_on))
+        return versions
+
+    def version_seq(self, number: int) -> int | None:
+        """Where on the line the n-th version is read (`version_seq`); None for a number the record never had."""
+        rows = [row for row in self.rows if row.effect != MIGRATING_EFFECT]
+        altering = [row.seq for row in rows if row.effect == ALTERING_EFFECT]
+        if not 1 <= number <= len(altering) + 1:
+            return None
+        if number > 1:
+            return altering[number - 2]
+        before_altering = [row.seq for row in rows if not altering or row.seq < altering[0]]
+        if before_altering:
+            return before_altering[0]
+        return altering[0] - 1 if altering else self.tip_seq
+
+    def changes_named(self, tag: str) -> list[store.ChangeSinceRow]:
+        """The Changes that reached the line covering it whose UUID ends with the tag."""
+        rows = {row.change_uuid: row for row in self.rows}
+        return [rows[change_uuid] for change_uuid in changes_named(tag, rows)]
+
+    def changes_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
+        """The Changes covering it that reached the line after a position, oldest first, a migration's touch left out."""
+        return [row for row in self.rows if row.seq > after_seq and row.effect != MIGRATING_EFFECT]
+
+    def altering_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
+        return [row for row in self.rows if row.seq > after_seq and row.effect == ALTERING_EFFECT]
+
+
+def record_histories(index: VersionIndex, record_uuids: Iterable[str]) -> dict[str, RecordHistory]:
+    """The history of each record, in one query however many records are asked about."""
+    found = store.record_changes_many(index.conn, record_uuids)
+    return {record_uuid: RecordHistory(record_uuid, tuple(rows), index.tip_seq) for record_uuid, rows in found.items()}
+
+
+def record_history(index: VersionIndex, record_uuid: str) -> RecordHistory:
+    return record_histories(index, [record_uuid])[record_uuid]
+
+
 def record_number(index: VersionIndex, record_uuid: str, at_seq: int | None = None) -> int:
     return 1 + store.altering_count(index.conn, record_uuid, index.tip_seq if at_seq is None else at_seq, ALTERING_EFFECT)
 
@@ -98,15 +161,7 @@ def record_number(index: VersionIndex, record_uuid: str, at_seq: int | None = No
 def record_versions(index: VersionIndex, record_uuid: str) -> list[Version]:
     """Every Change that reached the line for the record, each with the record's number once it had; a migration's
     mechanical touch is no version of it."""
-    versions = []
-    number = 1
-    for row in store.record_versions(index.conn, record_uuid):
-        if row.effect == MIGRATING_EFFECT:
-            continue
-        number += row.effect == ALTERING_EFFECT
-        committed_on = datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date()
-        versions.append(Version(number, row.change_uuid, row.effect, row.commit_id, committed_on))
-    return versions
+    return record_history(index, record_uuid).versions()
 
 
 def commit_at(index: VersionIndex, moment: datetime.datetime) -> str | None:
@@ -122,32 +177,26 @@ def version_seq(index: VersionIndex, record_uuid: str, number: int) -> int | Non
     the Change that added it reached the line, or, for a record made before Change records, its state when versioning
     began for it, the first Change that covered it, or just before the first altering Change (the tip while nothing has
     covered it). So `v1` needs no Change to be cited. None for a number the record never had."""
-    rows = [row for row in store.record_versions(index.conn, record_uuid) if row.effect != MIGRATING_EFFECT]
-    altering = [row.seq for row in rows if row.effect == ALTERING_EFFECT]
-    if not 1 <= number <= len(altering) + 1:
-        return None
-    if number > 1:
-        return altering[number - 2]
-    before_altering = [row.seq for row in rows if not altering or row.seq < altering[0]]
-    if before_altering:
-        return before_altering[0]
-    return altering[0] - 1 if altering else index.tip_seq
+    return record_history(index, record_uuid).version_seq(number)
 
 
-def merged_changes_named(index: VersionIndex, record_uuid: str, tag: str) -> list[store.VersionRow]:
+def merged_changes_named(index: VersionIndex, record_uuid: str, tag: str) -> list[store.ChangeSinceRow]:
     """The Changes that reached the line covering the record whose UUID ends with the tag."""
-    rows = {row.change_uuid: row for row in store.record_versions(index.conn, record_uuid)}
-    return [rows[change_uuid] for change_uuid in changes_named(tag, rows)]
+    return record_history(index, record_uuid).changes_named(tag)
+
+
+def _pending_number(history: RecordHistory, version: PendingVersion, branch_ref: str) -> int | CitationProblem:
+    named = history.changes_named(version.tag)
+    if len(named) > 1:
+        return CitationProblem(f"tag {version.tag} names several Changes covering it; lengthen it", pending=False)
+    if not named:
+        return CitationProblem(f"no Change whose UUID ends {version.tag} and covers it has reached {branch_ref}", pending=True)
+    return history.number_at(named[0].seq)
 
 
 def pending_number(index: VersionIndex, record_uuid: str, version: PendingVersion) -> int | CitationProblem:
     """The number a pending version took once its Change merged, or why it has none yet."""
-    named = merged_changes_named(index, record_uuid, version.tag)
-    if len(named) > 1:
-        return CitationProblem(f"tag {version.tag} names several Changes covering it; lengthen it", pending=False)
-    if not named:
-        return CitationProblem(f"no Change whose UUID ends {version.tag} and covers it has reached {index.branch_ref}", pending=True)
-    return record_number(index, record_uuid, named[0].seq)
+    return _pending_number(record_history(index, record_uuid), version, index.branch_ref)
 
 
 @dataclass(frozen=True)
@@ -156,32 +205,54 @@ class CitationProblem:
     pending: bool  # the Change may yet merge; otherwise the version names nothing
 
 
-def cited_commit(index: VersionIndex, root: Path, citation: Citation) -> ReadPoint:
-    """The merged commit a citation's version names: the one place a citation's version form is read.
-
-    A citation names its version (`version_form`): `v{n}` is read where that version began (`version_seq`), and
-    `v{base}+{tag}` as the number its Change gave the record once merged, by the tag alone.
-    """
+def _cited_seq(history: RecordHistory, citation: Citation, branch_ref: str) -> int | ReadPoint:
+    """Where on the line a citation's version is read, or why it names no merged state: the one place a citation's
+    version form is read. `v{n}` is read where that version began (`version_seq`), and `v{base}+{tag}` as the number its
+    Change gave the record once merged, by the tag alone."""
     if citation.version is None:
         return NoVersionCited()
     version = parsed_version(citation.version)
     if version is None:
         return VersionNotResolvable(f"{citation.version} is not {VERSION_FORM}")
     if isinstance(version, PendingVersion):
-        number = pending_number(index, citation.record_uuid, version)
+        number = _pending_number(history, version, branch_ref)
         if isinstance(number, CitationProblem):
             return VersionPending(number.detail) if number.pending else VersionNotResolvable(number.detail)
     else:
         number = version.number
-    seq = version_seq(index, citation.record_uuid, number)
+    seq = history.version_seq(number)
     if seq is None:
-        return VersionNotResolvable(f"it has no version {number}: v{record_number(index, citation.record_uuid)} is its newest")
-    found = store.line_commit_at(index.conn, seq)
-    return CitedCommit(found[0], seq) if found else VersionNotResolvable(f"position {seq} is not on {index.branch_ref}'s line")
+        return VersionNotResolvable(f"it has no version {number}: v{history.number_at()} is its newest")
+    return seq
 
 
-def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | CitationState:
-    match cited_commit(index, root, citation):
+def cited_commits(
+    index: VersionIndex, citations: Sequence[Citation], histories: Mapping[str, RecordHistory] | None = None
+) -> list[ReadPoint]:
+    """The merged commit each citation's version names, in the order given: two queries however many citations (none
+    for the histories when the caller already read them)."""
+    if histories is None:
+        histories = record_histories(index, {citation.record_uuid for citation in citations})
+    seqs = [_cited_seq(histories[citation.record_uuid], citation, index.branch_ref) for citation in citations]
+    commits = store.line_commits_at(index.conn, {seq for seq in seqs if isinstance(seq, int)})
+    points: list[ReadPoint] = []
+    for seq in seqs:
+        if not isinstance(seq, int):
+            points.append(seq)
+        elif seq in commits:
+            points.append(CitedCommit(commits[seq][0], seq))
+        else:
+            points.append(VersionNotResolvable(f"position {seq} is not on {index.branch_ref}'s line"))
+    return points
+
+
+def cited_commit(index: VersionIndex, root: Path, citation: Citation) -> ReadPoint:
+    """The merged commit a citation's version names (`cited_commits` for many at once)."""
+    return cited_commits(index, [citation])[0]
+
+
+def _read_seq(index: VersionIndex, history: RecordHistory, citation: Citation) -> int | CitationState:
+    match cited_commits(index, [citation], {citation.record_uuid: history})[0]:
         case CitedCommit(seq=seq):
             return seq
         case VersionPending(detail=detail):
@@ -195,17 +266,18 @@ def _read_seq(index: VersionIndex, root: Path, citation: Citation) -> int | Cita
 def changes_since(index: VersionIndex, record_uuid: str, after_seq: int) -> list[store.ChangeSinceRow]:
     """The Changes covering a record that reached the line after a cited version, oldest first; a migration's mechanical
     touch is left out, since it changed nothing a reader of the record would act on."""
-    return [row for row in store.record_changes_after(index.conn, record_uuid, after_seq) if row.effect != MIGRATING_EFFECT]
+    return record_history(index, record_uuid).changes_after(after_seq)
 
 
 def citation_state(index: VersionIndex, root: Path, citation: Citation) -> CitationState:
     if citation.workspace_uuid or not store.record_is_known(index.conn, citation.record_uuid):
         return CitationState(citation, "unchecked", "the record is held by another repository, which answers for it")
-    seq = _read_seq(index, root, citation)
+    history = record_history(index, citation.record_uuid)
+    seq = _read_seq(index, history, citation)
     if isinstance(seq, CitationState):
         return seq
-    cited, current = record_number(index, citation.record_uuid, seq), record_number(index, citation.record_uuid)
-    later = store.altering_after(index.conn, citation.record_uuid, seq, ALTERING_EFFECT)
+    cited, current = history.number_at(seq), history.number_at()
+    later = history.altering_after(seq)
     if later:
         names = ", ".join(row.change_uuid for row in later)
         return CitationState(citation, "out-of-date", f"altered since it was read, by {names}", cited, current)
