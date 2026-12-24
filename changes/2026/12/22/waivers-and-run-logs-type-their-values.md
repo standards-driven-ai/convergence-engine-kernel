@@ -3,7 +3,7 @@ change_uuid: 01a29fe4-02f3-75e5-b97e-f4a9edefcbf5
 change_slug: waivers-and-run-logs-type-their-values
 title: "A waiver names what it waives by reference or check ID, and waiver and run-log values are typed"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [vocabulary, guardrails]
 covers_records: [{record_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999, effect: added}, {record_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c, effect: altered}, {record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, effect: corrected}]
 requested_in: member-request
