@@ -3,7 +3,7 @@ change_uuid: 01a29fd5-390f-72b1-9d5e-171071ad5ece
 change_slug: model-pinning-cites-claude-codes-subagent-documentation
 title: "Model pinning cites Claude Code's documentation on subagent models"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [sourcing]
 covers_records: [{record_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, effect: corrected}]
 requested_in: member-request
