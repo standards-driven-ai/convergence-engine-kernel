@@ -3,7 +3,7 @@ change_uuid: 01a29fd7-ded6-708b-b28a-b10b181166c0
 change_slug: the-context-tool-follows-files-to-their-changes
 title: "The context tool follows files to the Changes that made them, and answers many subjects at once"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [efficiency, change-control]
 covers_records: [{record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, effect: added}]
 requested_in: member-request
