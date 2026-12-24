@@ -36,7 +36,7 @@ class TestDecisionFormProblem:
 def a_decision(form_line: str, options: str) -> str:
     return (
         "---\ndecision_uuid: 3f1c2a7e-9b4d-4e8a-8c1f-2d6e5a7b9c01\ndecision_slug: 2026-11-25-keep-it\n"
-        'title: "Keep It"\nrecord_schema_version: 1\nscope: repository\ndecided_on: 2026-11-25\n'
+        'title: "Keep It"\nrecord_schema_version: 3\nscope: {scope_kind: repository-wide}\ndecided_on: 2026-11-25\n'
         f"concerns: [documentation]\n{form_line}---\n\n"
         "# Keep It\n\n## Challenge Statement\n\nWhy.\n\n## Decision\n\nKeep it.\n\n## Rationale\n\nBecause.\n\n"
         "**When to revisit:** never.\n\n"

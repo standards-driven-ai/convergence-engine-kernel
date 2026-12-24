@@ -2,8 +2,8 @@
 decision_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608
 decision_slug: 2026-12-02-guardrails-are-rule-based-closed-question-or-model-run-and-posture-replaces-stance
 title: "Guardrails are rule-based, closed-question or model-run, never the drafter's own; posture replaces stance"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-02
 concerns: [vocabulary, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

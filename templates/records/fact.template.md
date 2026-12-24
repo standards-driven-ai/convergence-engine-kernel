@@ -2,7 +2,7 @@
 fact_uuid: $fact_uuid
 fact_slug: $fact_slug
 title: $title_yaml
-record_schema_version: 2
+record_schema_version: 3
 scope: $scope
 standing: active
 concluded_on: $concluded_on

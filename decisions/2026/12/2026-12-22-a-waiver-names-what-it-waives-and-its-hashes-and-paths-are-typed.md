@@ -2,8 +2,8 @@
 decision_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999
 decision_slug: 2026-12-22-a-waiver-names-what-it-waives-and-its-hashes-and-paths-are-typed
 title: "A waiver names what it waives by reference or check ID, and its hashes, commits and paths are typed"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [vocabulary, guardrails]
 revises:

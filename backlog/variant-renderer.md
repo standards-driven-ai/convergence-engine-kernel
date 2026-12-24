@@ -2,8 +2,8 @@
 backlog_item_uuid: 41445465-279e-4ca7-9c49-688cf6ed20c1
 backlog_item_slug: variant-renderer
 title: "The variant renderer and its checks"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

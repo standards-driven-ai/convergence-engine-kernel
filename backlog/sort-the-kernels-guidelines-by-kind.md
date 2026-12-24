@@ -2,8 +2,8 @@
 backlog_item_uuid: 1c7b19e2-ec67-480c-913c-8996a464f41e
 backlog_item_slug: sort-the-kernels-guidelines-by-kind
 title: "The kernel's own guidelines are sorted by the kind table"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09

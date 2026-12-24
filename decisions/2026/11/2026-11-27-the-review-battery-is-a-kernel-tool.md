@@ -2,8 +2,8 @@
 decision_uuid: e3bac729-a027-4235-88ed-33ad12ddb359
 decision_slug: 2026-11-27-the-review-battery-is-a-kernel-tool
 title: "The review battery is a kernel tool, and each repository selects its guardrails"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [guardrails, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

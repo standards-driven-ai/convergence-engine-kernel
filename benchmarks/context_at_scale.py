@@ -42,7 +42,7 @@ def record(number: int, total: int, rng: random.Random) -> str:
     citations = " ".join(f"`decision:2026-01-01-d{c}`" for c in cited)
     return (
         f'---\ndecision_uuid: {number:08x}-0000-4000-8000-000000000000\ndecision_slug: 2026-01-01-d{number}\ntitle: "Decision {number}"\n'
-        f"scope: repository\ndecided_on: 2026-01-01\nconcerns: [efficiency]\ncites_decisions:\n"
+        f"scope: {{scope_kind: repository-wide}}\ndecided_on: 2026-01-01\nconcerns: [efficiency]\ncites_decisions:\n"
         f'  - {{record_kind: decision, record_uuid: {cited[0]:08x}-0000-4000-8000-000000000000, record_title: "Decision {cited[0]}"}}\n'
         f"---\n\n# Decision {number}\n\n## Decision\n\n{prose} {citations}\n\n## Rationale\n\n{prose[:200]}\n"
     )

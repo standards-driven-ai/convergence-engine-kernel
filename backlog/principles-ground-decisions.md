@@ -2,8 +2,8 @@
 backlog_item_uuid: 10d7fe38-1c08-4669-9a36-e378a0551700
 backlog_item_slug: principles-ground-decisions
 title: "Mark each Decision with the principles that ground it"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-03

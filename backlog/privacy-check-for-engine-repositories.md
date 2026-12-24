@@ -2,8 +2,8 @@
 backlog_item_uuid: 6f8adcee-bd6b-4530-baf4-62f524a4183b
 backlog_item_slug: privacy-check-for-engine-repositories
 title: "A privacy check for engine repositories that fails closed"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

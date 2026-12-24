@@ -2,8 +2,8 @@
 backlog_item_uuid: d0786296-ae64-4cb3-83cb-120faf5a68d8
 backlog_item_slug: saved-version-index-in-ci
 title: "A saved version index in continuous integration, and the Change check on every pull request"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

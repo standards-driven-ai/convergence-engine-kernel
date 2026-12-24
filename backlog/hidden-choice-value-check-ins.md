@@ -2,8 +2,8 @@
 backlog_item_uuid: 95479971-2ac6-4e63-a8cf-12a78307ccc5
 backlog_item_slug: hidden-choice-value-check-ins
 title: "Check whether the hidden-choice guardrail adds value"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

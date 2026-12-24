@@ -2,8 +2,8 @@
 backlog_item_uuid: 5ae25f4f-5710-4805-9d4e-3bae949c3e83
 backlog_item_slug: a-recorded-assumption-reaches-a-person
 title: "Where a request is silent, an agent asks or records an assumption by the group's preference, and a recorded assumption reaches a person"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07

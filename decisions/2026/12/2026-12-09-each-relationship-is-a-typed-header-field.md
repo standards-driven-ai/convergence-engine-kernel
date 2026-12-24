@@ -2,8 +2,8 @@
 decision_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de
 decision_slug: 2026-12-09-each-relationship-is-a-typed-header-field
 title: "Each relationship a record states is a typed header field of its own"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [vocabulary, documentation]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:30:15Z"}

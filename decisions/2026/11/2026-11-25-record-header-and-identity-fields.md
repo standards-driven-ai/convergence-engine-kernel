@@ -2,8 +2,8 @@
 decision_uuid: 4d7229b9-2472-443f-993e-95e54033cedc
 decision_slug: 2026-11-25-record-header-and-identity-fields
 title: "Every record carries its own kind's identity fields"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [decision-records, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

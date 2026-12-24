@@ -2,8 +2,8 @@
 backlog_item_uuid: 49d256bb-15e3-4a5c-ba33-6bfdf1036aad
 backlog_item_slug: facets-deferrals
 title: "The facets Decision's deferrals, each with its target, trigger and known gap"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09

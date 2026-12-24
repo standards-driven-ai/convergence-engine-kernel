@@ -2,8 +2,8 @@
 backlog_item_uuid: 2ea074a1-ef47-49e0-942d-975fc14d1f0a
 backlog_item_slug: citing-a-file-that-is-not-a-record
 title: "Citing a file that is not a record"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15

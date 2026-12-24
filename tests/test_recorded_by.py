@@ -211,7 +211,7 @@ class TestLint:
         path.parent.mkdir(parents=True)
         path.write_text(
             '---\nchange_uuid: 01a2a000-0000-7000-8000-000000000001\nchange_slug: a-change\ntitle: "A change"\n'
-            f"record_schema_version: 2\nscope: repository\nconcerns: [privacy]\nrecorded_by: {recorded_by}\n---\n\n"
+            f"record_schema_version: 2\nscope: {{scope_kind: repository-wide}}\nconcerns: [privacy]\nrecorded_by: {recorded_by}\n---\n\n"
             "# A change\n\n## Change\n\nA.\n\n## Rationale\n\nB.\n\n## Consequences\n\nC.\n",
             encoding="utf-8",
         )

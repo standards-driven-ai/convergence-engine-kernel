@@ -1,0 +1,19 @@
+---
+grant_uuid: 00000000-0000-4000-8000-000000000302
+grant_slug: 2026-12-20-writing-decisions
+title: "Writing Decisions"
+record_schema_version: 3
+member_uuid: 00000000-0000-4000-8000-000000000303
+basis: granted
+starts_on: 2026-12-20
+statements:
+  - {effect: allow, capabilities: [ratify-decision], within: {standard_module_uuids: [00000000-0000-4000-8000-000000000304], scope_kinds: [standard-module], concerns: [vocabulary]}}
+  - {effect: deny, capabilities: [ratify-decision], within: {scope_kinds: [repository-wide, standard-module]}}
+ratified: {member_uuid: 00000000-0000-4000-8000-000000000305, capability: grant-capability, grant: {record_kind: grant, record_uuid: 00000000-0000-4000-8000-000000000306, record_title: "The root"}, covered_as: {standard_module_uuid: 00000000-0000-4000-8000-000000000304, concerns: []}, ratified_on: 2026-12-20, source: grants/registry.md}
+---
+
+# Writing Decisions
+
+## Grant
+
+The package_uuids here, in prose, stay.

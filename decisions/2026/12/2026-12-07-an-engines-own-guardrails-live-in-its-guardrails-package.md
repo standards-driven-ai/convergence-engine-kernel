@@ -2,8 +2,8 @@
 decision_uuid: 679562a6-da2e-41b7-b586-0180ac9bdd22
 decision_slug: 2026-12-07-an-engines-own-guardrails-live-in-its-guardrails-package
 title: "An engine's own guardrails live in its guardrails package, imported from its files and run beside the kernel's"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-07
 concerns: [guardrails, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

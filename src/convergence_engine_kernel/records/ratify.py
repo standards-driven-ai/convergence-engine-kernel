@@ -24,6 +24,7 @@ from convergence_engine_kernel.grants.records import GrantVocabularies, fields_o
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
 from convergence_engine_kernel.lint.checks import Vocabularies, mark_problems
 from convergence_engine_kernel.lint.config import LintConfig
+from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.record_kinds import GRANT_KIND, RELATIONSHIP_FIELDS, LocatedRecord, RecordKinds
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX
@@ -166,7 +167,9 @@ def _locate_record(root: Path, record_path: PurePosixPath, kinds: RecordKinds, p
     if record_path.parts[:1] == (STANDARD_MODULES_DIRECTORY,):
         module_root = next((parent for parent in record_path.parents if (root / parent / MANIFEST_FILE).is_file()), None)
         if module_root is not None and module_root != PurePosixPath("."):
-            return kinds.locate(record_path.relative_to(module_root), expected_scope=module_root.name)
+            manifest_text = (root / module_root / MANIFEST_FILE).read_text(encoding="utf-8")
+            enclosing = module_identity(manifest_text, str(module_root))
+            return kinds.locate(record_path.relative_to(module_root), enclosing_module=enclosing)
     return kinds.locate(record_path)
 
 

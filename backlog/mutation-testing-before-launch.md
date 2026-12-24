@@ -2,8 +2,8 @@
 backlog_item_uuid: f600ba84-40b5-48b3-bde4-599bfb5e7078
 backlog_item_slug: mutation-testing-before-launch
 title: "Mutation testing deferred to the end, run on every repository before launch"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-06

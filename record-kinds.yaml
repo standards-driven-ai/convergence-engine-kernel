@@ -2,7 +2,8 @@
 # engine-lint reads this file to check records and checks the file itself against the header rules
 # (EXTENSION_DECLARATION, DATE_FIELD_SUFFIX, FIELD_COLLISION). For people: artifact-types/registry.md.
 #
-# Field types: uuid, slug, text, date, time, scope, slugs, vocabulary, vocabulary_list, reference, references,
+# Field types: uuid, slug, text, date, time, scope (the part of the repository a record governs or is about, a mapping:
+# artifact-types/registry.md § The Record Header, rule 8), slugs, vocabulary, vocabulary_list, reference, references,
 # path (one repository path), paths, mark, flag (`true` when present, left out otherwise), commit (a full, lowercase commit
 # hash), sha256 (a SHA-256 digest in lowercase hex), fingerprint (a finding's fingerprint: 12 lowercase hex digits),
 # lint_check (a check ID lint registers), structure (a nested mapping or list; the field names
@@ -61,7 +62,7 @@ kinds:
 
   - name: decision
     cited_as: decision
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -174,7 +175,7 @@ kinds:
 
   - name: objection
     cited_as: objection
-    record_schema_version: 3
+    record_schema_version: 4
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -203,7 +204,7 @@ kinds:
 
   - name: waiver
     cited_as: waiver
-    record_schema_version: 3
+    record_schema_version: 4
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -237,7 +238,7 @@ kinds:
 
   - name: backlog_item
     cited_as: backlog
-    record_schema_version: 3
+    record_schema_version: 4
     identity_class: standing
     shape: living
     storage: markdown
@@ -368,7 +369,7 @@ kinds:
   # (decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice). Patterns sit under their type.
   - name: pattern
     cited_as: pattern
-    record_schema_version: 3
+    record_schema_version: 4
     identity_class: standing
     shape: living
     storage: markdown
@@ -401,7 +402,7 @@ kinds:
   - name: checklist
     cited_as: checklist
     purpose: "Closed questions asked together of one subject other than a change in review, at one named point, with the fixed outcome when one is answered no"
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: living
     storage: markdown
@@ -430,7 +431,7 @@ kinds:
   # alone rests on them (decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them).
   - name: principle
     cited_as: principle
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: living
     storage: markdown
@@ -456,7 +457,7 @@ kinds:
 
   - name: tension
     cited_as: tension
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: living
     storage: markdown
@@ -513,7 +514,7 @@ kinds:
   # recheck is computed from `recheck_on` when it is read, never stored, so no lint result depends on today's date.
   - name: fact
     cited_as: fact
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: living
     storage: markdown
@@ -568,7 +569,7 @@ kinds:
 
   - name: grant
     cited_as: grant
-    record_schema_version: 2
+    record_schema_version: 3
     identity_class: standing
     shape: sealed
     storage: markdown

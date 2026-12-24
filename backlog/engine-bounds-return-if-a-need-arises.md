@@ -2,8 +2,8 @@
 backlog_item_uuid: a0818489-b55c-40a4-be86-0aaa6850f30c
 backlog_item_slug: engine-bounds-return-if-a-need-arises
 title: "Engine bounds return if a need arises: the typed bounds not yet compared, and prose only if needed"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-09

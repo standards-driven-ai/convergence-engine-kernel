@@ -2,8 +2,8 @@
 decision_uuid: 6c5a68c0-c7a3-44f6-9652-26ce39427a7d
 decision_slug: 2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned
 title: "A guardrail may run only where nobody signs each Change"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

@@ -2,8 +2,8 @@
 backlog_item_uuid: bc4b2234-bff5-45cf-8537-1f7d94d529a0
 backlog_item_slug: model-and-harness-support
 title: "Engines that state the models they were tested with, and models accepted by sample cases"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

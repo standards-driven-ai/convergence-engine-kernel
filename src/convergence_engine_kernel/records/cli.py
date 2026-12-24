@@ -19,6 +19,7 @@ from convergence_engine_kernel.modules.held import held_check_ids
 from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
 from convergence_engine_kernel.modules.projects import project_directories, project_of
 from convergence_engine_kernel.record_kinds import RecordKind, kernel_kinds
+from convergence_engine_kernel.record_scopes import REPOSITORY_WIDE
 from convergence_engine_kernel.records.change_commands import (
     CHANGE_TRAILER_COMMANDS,
     covered_record_argument,
@@ -49,6 +50,7 @@ from convergence_engine_kernel.records.create import (
 )
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_from_harness
+from convergence_engine_kernel.records.scopes import requested_scope, scope_of_new_change
 from convergence_engine_kernel.records.tables import sort_union_tables
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX
 from convergence_engine_kernel.review.battery import members_for_signing
@@ -159,6 +161,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         help="the UUID of a record it cites; written in cites_{the record's kinds}, its kind and title copied (repeat)",
     )
     backlog.add_argument("--date", type=_date, default=None, help="the discovery date (default: today)")
+    _add_scope_argument(backlog)
     _add_recorded_by_arguments(backlog)
 
     change = kinds.add_parser("change", help="a draft Change, at changes/{YYYY}/{MM}/{DD}/{slug}.md: one change to one thing")
@@ -177,6 +180,14 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     )
     change.add_argument("--requested-in", default=None, help="what asked for it: a value from registry:change-origins")
     change.add_argument("--request-uuid", default=None, help="the steward's request UUID, with --requested-in member-request")
+    change.add_argument(
+        "--scope",
+        default=None,
+        help=(
+            f"{REPOSITORY_WIDE}, or a standard module's slug; needed only where the records it covers span several scopes, and"
+            " then one of theirs or repository-wide (default: the one scope its covered records share)"
+        ),
+    )
     _add_recorded_by_arguments(change)
     change.add_argument("--no-select", action="store_true", help="leave this worktree's selected Change as it is")
 
@@ -186,6 +197,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     assumption.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
     assumption.add_argument("--title", required=True, help="the Assumption in a few words; becomes its H1")
     assumption.add_argument("--gap-kind", required=True, help="a value from registry:gap-kinds")
+    _add_scope_argument(assumption)
     _add_recorded_by_arguments(assumption)
 
     objection = kinds.add_parser(
@@ -195,6 +207,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     objection.add_argument("--title", required=True, help="the objection in a few words; becomes its H1")
     objection.add_argument("--objects-to", required=True, help="the UUID of the Change or Decision objected to")
     objection.add_argument("--date", type=_date, default=None, help="the day it is raised (default: today)")
+    _add_scope_argument(objection)
     _add_recorded_by_arguments(objection)
 
     waiver = kinds.add_parser("waiver", help="a draft waiver of one check's findings at one path, at waivers/{YYYY}/{MM}/{date}-{slug}.md")
@@ -211,6 +224,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     waiver.add_argument("--path", required=True, help="the repository path the finding is reported at")
     waiver.add_argument("--finding", default=None, help="the finding's message as reported, to waive that one finding alone")
     waiver.add_argument("--date", type=_date, default=None, help="the day it is written (default: today)")
+    _add_scope_argument(waiver)
 
     registry = kinds.add_parser("registry", help="a vocabulary registry, at registries/{slug}.md, listed in registries/registry.md")
     registry.add_argument("--slug", required=True, help="the registry's slug")
@@ -313,9 +327,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     principle = kinds.add_parser("principle", help="a principle, at principles/{slug}.md, listed in principles/registry.md if it exists")
     principle.add_argument("--slug", required=True, help="the principle's slug")
     principle.add_argument("--title", required=True, help="the principle's title; becomes its H1")
-    principle.add_argument(
-        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
-    )
+    _add_scope_argument(principle)
 
     fact = kinds.add_parser(
         "fact", help="a stable fact concluded from sources, at facts/{slug}.md, listed in facts/registry.md if it exists"
@@ -326,9 +338,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     fact.add_argument("--date", type=_date, default=None, help="the day it was concluded (default: today)")
     fact.add_argument("--recheck-on", type=_date, default=None, help="the day after which it is rechecked")
     fact.add_argument("--recheck-when", default=None, help="the event that would change it")
-    fact.add_argument(
-        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
-    )
+    _add_scope_argument(fact)
     pattern = kinds.add_parser(
         "pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md if it exists"
     )
@@ -339,17 +349,13 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         required=True,
         help="a value from registry:pattern-types, or one a selected standard module or this repository adds",
     )
-    pattern.add_argument(
-        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
-    )
+    _add_scope_argument(pattern)
 
     tension = kinds.add_parser("tension", help="a tension between two principles, at tensions/{slug}.md")
     tension.add_argument("--slug", required=True, help="the tension's slug")
     tension.add_argument("--title", required=True, help="the tension's title; becomes its H1")
     tension.add_argument("--principle", action="append", required=True, help="the UUID of one of the two principles (twice)")
-    tension.add_argument(
-        "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
-    )
+    _add_scope_argument(tension)
 
     _offer_cites(kinds.choices, [*kernel_kinds().kinds, *(declared or [])])
     # A kind with a subcommand of its own keeps it; every other declared kind is created from its template.
@@ -363,9 +369,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
             "--field", type=_field_assignment, action="append", default=[], help="name=value for a field the template names (repeat)"
         )
         generic.add_argument("--date", type=_date, default=None, help="the record's date, for a dated slug or home (default: today)")
-        generic.add_argument(
-            "--scope", default="repository", help="`repository`, or the slug of the standard module --root is (default: repository)"
-        )
+        _add_scope_argument(generic)
 
     _offer_cites({kind.cited_as: kinds.choices[kind.cited_as] for kind in declared or []}, declared or [])
 
@@ -376,6 +380,18 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     mint = commands.add_parser("mint-uuid", help=f"print one UUID of an identity class: {classes}")
     mint.add_argument("identity_class", choices=[str(identity_class) for identity_class in IdentityClass], help=classes)
     return parser
+
+
+def _add_scope_argument(parser: argparse.ArgumentParser) -> None:
+    """The part of the repository the record governs or is about (artifact-types/registry.md § The Record Header, rule 8)."""
+    parser.add_argument(
+        "--scope",
+        default=None,
+        help=(
+            f"{REPOSITORY_WIDE}, or a standard module's slug: the module --root is, or, for a record that does not govern, one"
+            " this repository holds or selects (default: the module --root is, else repository-wide)"
+        ),
+    )
 
 
 def _add_recorded_by_arguments(parser: argparse.ArgumentParser) -> None:
@@ -475,7 +491,8 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             known_capabilities(modules),
         )
     elif arguments.kind == "decision":
-        path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
+        scope = requested_scope(root, "decision", None, modules)
+        path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern, scope=scope)
     elif arguments.kind == "change":
         links = ChangeLinks(
             covers_records=tuple(arguments.covers_record),
@@ -483,7 +500,8 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             requested_in=arguments.requested_in,
             request_uuid=arguments.request_uuid,
         )
-        path = create_change(root, arguments.slug, arguments.title, arguments.concern, _recorded_by(root, arguments), links)
+        scope = scope_of_new_change(root, [record_uuid for record_uuid, _ in links.covers_records], arguments.scope, modules)
+        path = create_change(root, arguments.slug, arguments.title, arguments.concern, _recorded_by(root, arguments), links, scope=scope)
         if not arguments.no_select:
             select_new_change(root, path)
     elif arguments.kind == "assumption":
@@ -494,14 +512,28 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             arguments.title,
             arguments.gap_kind,
             _recorded_by(root, arguments),
+            scope=requested_scope(root, "assumption", arguments.scope, modules),
         )
     elif arguments.kind == "objection":
         path = create_objection(
-            root, arguments.date or today, arguments.slug, arguments.title, arguments.objects_to, _recorded_by(root, arguments)
+            root,
+            arguments.date or today,
+            arguments.slug,
+            arguments.title,
+            arguments.objects_to,
+            _recorded_by(root, arguments),
+            scope=requested_scope(root, "objection", arguments.scope, modules),
         )
     elif arguments.kind == "waiver":
         path = create_waiver(
-            root, arguments.date or today, arguments.slug, arguments.title, arguments.check, arguments.path, arguments.finding
+            root,
+            arguments.date or today,
+            arguments.slug,
+            arguments.title,
+            arguments.check,
+            arguments.path,
+            arguments.finding,
+            scope=requested_scope(root, "waiver", arguments.scope, modules),
         )
     elif arguments.kind == "backlog":
         path = create_backlog_item(
@@ -514,6 +546,7 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             _recorded_by(root, arguments),
             arguments.cites,
             arguments.date or today,
+            scope=requested_scope(root, "backlog_item", arguments.scope, modules),
         )
     elif arguments.kind == "guardrail":
         path = create_guardrail(root, arguments.slug, arguments.title, arguments.review_pass)
@@ -530,14 +563,16 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             arguments.source,
             arguments.recheck_on,
             arguments.recheck_when,
-            arguments.scope,
+            requested_scope(root, "fact", arguments.scope, modules),
         )
     elif arguments.kind == "principle":
-        path = create_principle(root, arguments.slug, arguments.title, arguments.scope)
+        path = create_principle(root, arguments.slug, arguments.title, requested_scope(root, "principle", arguments.scope, modules))
     elif arguments.kind == "pattern":
-        path = create_pattern(root, arguments.slug, arguments.title, arguments.pattern_type, pattern_types_at(root), arguments.scope)
+        scope = requested_scope(root, "pattern", arguments.scope, modules)
+        path = create_pattern(root, arguments.slug, arguments.title, arguments.pattern_type, pattern_types_at(root), scope)
     elif arguments.kind == "tension":
-        path = create_tension(root, arguments.slug, arguments.title, arguments.principle, arguments.scope)
+        scope = requested_scope(root, "tension", arguments.scope, modules)
+        path = create_tension(root, arguments.slug, arguments.title, arguments.principle, scope)
     elif arguments.kind == "registry":
         path = create_registry(root, arguments.slug, arguments.title)
     else:
@@ -566,7 +601,7 @@ def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Nam
         arguments.date or today,
         dict(arguments.field),
         vocabularies_for(modules, [root]).values,
-        arguments.scope,
+        requested_scope(root, kind.name, arguments.scope, modules),
     )
 
 

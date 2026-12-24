@@ -2,8 +2,8 @@
 backlog_item_uuid: 7da022b9-d426-49bc-b562-c62a6ef6f4e4
 backlog_item_slug: module-lock-and-load-costs
 title: "The costs of locking and loading standard modules, and a refused add that forgets its source"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-08

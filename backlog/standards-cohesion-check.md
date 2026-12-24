@@ -2,8 +2,8 @@
 backlog_item_uuid: a596b981-203d-4532-98d2-ab64ff7308a3
 backlog_item_slug: standards-cohesion-check
 title: "A check that a standard is well formed and cohesive"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-28

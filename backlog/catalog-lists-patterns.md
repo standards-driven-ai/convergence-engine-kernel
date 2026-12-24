@@ -2,8 +2,8 @@
 backlog_item_uuid: 164f5f53-e066-4a31-9932-757120b424cc
 backlog_item_slug: catalog-lists-patterns
 title: "The engine catalog lists an engine's patterns beside its guidelines"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

@@ -2,8 +2,8 @@
 backlog_item_uuid: a2e12579-cb6c-4d1e-878a-6ea61e3b6202
 backlog_item_slug: standard-kinds-are-declared-once
 title: "Which kinds are standards is declared once, in the kind declarations"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09

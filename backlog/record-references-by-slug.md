@@ -2,8 +2,8 @@
 backlog_item_uuid: 6a52ec55-af6e-4420-9906-cbce0d08665f
 backlog_item_slug: record-references-by-slug
 title: "Whether a record is referenced by UUID and slug as well as title, for every kind at once"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-08

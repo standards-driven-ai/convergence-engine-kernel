@@ -2,8 +2,8 @@
 decision_uuid: 1713ae1b-36f2-4818-a690-679ececbab22
 decision_slug: 2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed
 title: "A re-run of the review battery after fixes reviews only what the fixes changed"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [guardrails, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:48:27Z"}

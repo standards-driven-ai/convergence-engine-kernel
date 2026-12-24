@@ -2,8 +2,8 @@
 backlog_item_uuid: a2f3e875-c2d8-406d-93cb-8121208bebe8
 backlog_item_slug: four-record-kinds
 title: "The deferred parts of the Change, Assumption, objection and waiver kinds"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

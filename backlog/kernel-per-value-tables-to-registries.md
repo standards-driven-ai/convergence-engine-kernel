@@ -2,8 +2,8 @@
 backlog_item_uuid: 73c02da3-da8d-4cbb-8513-975e6456ea71
 backlog_item_slug: kernel-per-value-tables-to-registries
 title: "The kernel's per-value tables move to registries"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09

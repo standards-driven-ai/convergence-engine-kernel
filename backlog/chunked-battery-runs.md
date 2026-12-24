@@ -2,8 +2,8 @@
 backlog_item_uuid: adc0746f-2a9a-482e-bd87-7c606abec301
 backlog_item_slug: chunked-battery-runs
 title: "Run the review battery in chunks, such as per use case"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-11-27

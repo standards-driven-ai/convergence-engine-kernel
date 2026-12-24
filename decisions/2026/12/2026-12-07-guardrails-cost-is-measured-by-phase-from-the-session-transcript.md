@@ -2,8 +2,8 @@
 decision_uuid: 82684563-8cfe-4ceb-8eaa-b7d4e4fe1d30
 decision_slug: 2026-12-07-guardrails-cost-is-measured-by-phase-from-the-session-transcript
 title: "What guardrails cost is measured by phase, from the session's own transcript, and reported per domain across runs"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-07
 concerns: [efficiency, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

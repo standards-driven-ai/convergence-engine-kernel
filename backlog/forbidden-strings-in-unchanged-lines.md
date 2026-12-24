@@ -2,8 +2,8 @@
 backlog_item_uuid: ea972498-635c-49e0-82f8-3ce64d67813d
 backlog_item_slug: forbidden-strings-in-unchanged-lines
 title: "Forbidden strings in the unchanged lines of a changed record"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-02

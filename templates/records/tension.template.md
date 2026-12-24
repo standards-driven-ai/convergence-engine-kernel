@@ -2,7 +2,7 @@
 tension_uuid: $tension_uuid
 tension_slug: $tension_slug
 title: $title_yaml
-record_schema_version: 2
+record_schema_version: 3
 scope: $scope
 standing: active
 principles:

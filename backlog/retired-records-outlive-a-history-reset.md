@@ -2,8 +2,8 @@
 backlog_item_uuid: d368adb3-08a3-4c60-9f91-1db1ea8edc78
 backlog_item_slug: retired-records-outlive-a-history-reset
 title: "Retired records that outlive a history reset or a shallow clone"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

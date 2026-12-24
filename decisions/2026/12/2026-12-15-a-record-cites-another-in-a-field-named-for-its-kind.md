@@ -2,8 +2,8 @@
 decision_uuid: b650260b-f840-42f7-b564-26a30f73d99c
 decision_slug: 2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind
 title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-15
 concerns: [vocabulary, decision-records]
 decision_form: directive

@@ -2,8 +2,8 @@
 decision_uuid: 5e81eaa2-4426-47e3-ad72-618b3b76317f
 decision_slug: 2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them
 title: "A fact is concluded from sources, kept apart from them, and rechecked"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [sourcing, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:03:36Z"}

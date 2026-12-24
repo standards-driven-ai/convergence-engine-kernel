@@ -2,8 +2,8 @@
 decision_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a
 decision_slug: 2026-11-25-discipline-module-and-engine
 title: "Discipline, standard module and engine"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [vocabulary, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

@@ -2,8 +2,8 @@
 decision_uuid: d5f39400-7bfb-4a44-839b-d92a7a35fa8d
 decision_slug: 2026-11-25-the-kernel-is-pinned-by-commit-until-open-sourced
 title: "Engines pin the kernel by commit until it is open-sourced, then by semantic version"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

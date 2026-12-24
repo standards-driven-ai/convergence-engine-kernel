@@ -2,8 +2,8 @@
 decision_uuid: 77a2601c-b9aa-4e91-8c14-16fa0038c538
 decision_slug: 2026-11-25-a-change-goes-to-the-repository-that-owns-it
 title: "A change goes to the repository that owns it, pushed to that repository, and a repository not held locally is pulled to draft it"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [repository-structure, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

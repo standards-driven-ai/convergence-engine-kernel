@@ -2,8 +2,8 @@
 backlog_item_uuid: 25593ae8-2bac-4562-bfa8-f4b8af8deb3f
 backlog_item_slug: contribution-guidelines
 title: "Contribution guidelines, and review automated so the maintainer is not needed on every request"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

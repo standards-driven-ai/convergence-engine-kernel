@@ -2,8 +2,8 @@
 backlog_item_uuid: e545cdcb-6895-4522-8beb-f674df40b676
 backlog_item_slug: steward-facing-kernel-additions
 title: "Assurance levels, the context tool across engines, and a default standard for messages to members"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-06

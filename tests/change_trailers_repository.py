@@ -61,7 +61,7 @@ class TrailerRepository:
             f"change_uuid: {change_uuid(number)}",
             f"change_slug: {slug}",
             f'title: "{slug}"',
-            "scope: repository",
+            "scope: {scope_kind: repository-wide}",
             "concerns: [change-control]",
         ]
         if covers:

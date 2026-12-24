@@ -2,8 +2,8 @@
 decision_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f
 decision_slug: 2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates
 title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [guardrails, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

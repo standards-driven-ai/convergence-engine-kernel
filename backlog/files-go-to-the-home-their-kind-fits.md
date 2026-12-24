@@ -2,8 +2,8 @@
 backlog_item_uuid: f6a2890f-8126-4cef-b2d3-bcd6183d2739
 backlog_item_slug: files-go-to-the-home-their-kind-fits
 title: "Every file goes to the home whose stated definition fits its kind"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-03

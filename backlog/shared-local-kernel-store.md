@@ -2,8 +2,8 @@
 backlog_item_uuid: 69ec86c1-2fc7-4b54-82a8-cea9a13ebf16
 backlog_item_slug: shared-local-kernel-store
 title: "An optional shared local store holding several kernel versions, with each engine pinned to one"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-23

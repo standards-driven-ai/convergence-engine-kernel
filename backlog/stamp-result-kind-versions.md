@@ -2,8 +2,8 @@
 backlog_item_uuid: 2775ed87-b2a6-43cb-95f3-c249c62952d4
 backlog_item_slug: stamp-result-kind-versions
 title: "Stamp the kind version on every result"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-27

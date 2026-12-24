@@ -2,8 +2,8 @@
 decision_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0
 decision_slug: 2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them
 title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [decision-records, standards-packages]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

@@ -2,8 +2,8 @@
 backlog_item_uuid: 924c2be1-0fe2-49a8-ba31-c85fae2bb544
 backlog_item_slug: release-correction-carrier
 title: "Choose how a release says which of its changes are corrections"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

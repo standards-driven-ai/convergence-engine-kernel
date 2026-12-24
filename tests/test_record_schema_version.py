@@ -31,6 +31,9 @@ def test_every_kernel_kind_states_a_schema_version() -> None:
     typed = "assumption change checklist consideration decision fact grant guardrail member principle tension waiver"
     raised = {"guideline": 3, "pattern": 3, "backlog_item": 3, "objection": 3, **dict.fromkeys(typed.split(), 2)}
     raised["waiver"] = 3  # then a waiver names what it waives in typed fields
+    # then scope becomes a mapping: one more on each kind with scope but a Change and an Assumption, and a grant's keys
+    for kind in ("backlog_item", "checklist", "decision", "fact", "objection", "pattern", "principle", "tension", "waiver", "grant"):
+        raised[kind] += 1
     assert all(kind["record_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
     assert {kind.name: kind.record_schema_version for kind in kernel_kinds().kinds if kind.record_schema_version != 1} == raised
 

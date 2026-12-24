@@ -2,8 +2,8 @@
 backlog_item_uuid: 3eb332d9-8e05-4f7b-9f22-c7d43cb8f89e
 backlog_item_slug: review-standards-for-facets
 title: "Every pre-existing standard is reviewed for facets"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09

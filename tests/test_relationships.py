@@ -153,7 +153,7 @@ class TestSupersessionAccounting:
 
 class TestInARepository:
     def test_a_supersession_in_files_is_checked_end_to_end(self, engine_repository: Path) -> None:
-        header = "scope: repository\nconcerns: [vocabulary]\n"
+        header = "scope: {scope_kind: repository-wide}\nconcerns: [vocabulary]\n"
         mark = f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, source: https://example.invalid/review/1}}"
         sections = "\n## Challenge Statement\n\n## Decision\n\n## Rationale\n\n**When to revisit:** x\n\n## Options Considered\n"
         sections += "\n### One\n\n### Two\n"
@@ -162,7 +162,7 @@ class TestInARepository:
 
         def write(number: int, day: int, extra: str = "") -> None:
             slug = f"2026-11-{day}-r{number}"
-            identity = f"decision_uuid: {fixed_uuid(number, 4)}\ndecision_slug: {slug}\ntitle: R{number}\nrecord_schema_version: 2\n"
+            identity = f"decision_uuid: {fixed_uuid(number, 4)}\ndecision_slug: {slug}\ntitle: R{number}\nrecord_schema_version: 3\n"
             front = f"{identity}{header}decided_on: 2026-11-{day}\n{mark}\n{extra}"
             (engine_repository / "decisions/2026/11").mkdir(parents=True, exist_ok=True)
             (engine_repository / "decisions/2026/11" / f"{slug}.md").write_text(f"---\n{front}---\n\n# R{number}\n{sections}")

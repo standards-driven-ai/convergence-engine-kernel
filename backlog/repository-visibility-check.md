@@ -2,8 +2,8 @@
 backlog_item_uuid: 134d61e2-ed4b-40f6-af6c-440a4a7d8f29
 backlog_item_slug: repository-visibility-check
 title: "A check that each repository is still private until its release"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

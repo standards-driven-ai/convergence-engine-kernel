@@ -51,7 +51,8 @@ def guideline(slug: str, record_uuid: str, title: str, body: str = "") -> str:
 
 def change(slug: str, change_uuid: str, covers: str, extra: str = "") -> str:
     return (
-        f'---\nchange_uuid: {change_uuid}\nchange_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 2\nscope: repository\n'
+        f'---\nchange_uuid: {change_uuid}\nchange_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 2\n'
+        "scope: {scope_kind: repository-wide}\n"
         f"concerns: [efficiency]\ncovers_records: [{covers}]\n{extra}---\n\n# {slug}\n\n## Change\n\nIt changed.\n\n"
         "## Rationale\n\nBecause.\n\n## Consequences\n\nNone.\n"
     )

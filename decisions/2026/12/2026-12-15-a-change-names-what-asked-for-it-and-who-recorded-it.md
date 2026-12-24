@@ -2,8 +2,8 @@
 decision_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579
 decision_slug: 2026-12-15-a-change-names-what-asked-for-it-and-who-recorded-it
 title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-15
 concerns: [change-control]
 decision_form: directive

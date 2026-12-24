@@ -2,8 +2,8 @@
 decision_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a
 decision_slug: 2026-12-06-the-consideration-process-is-a-kernel-procedure-and-models-are-pinned-by-discipline-and-grade
 title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-06
 concerns: [session-conduct, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

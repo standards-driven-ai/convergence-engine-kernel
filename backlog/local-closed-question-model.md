@@ -2,8 +2,8 @@
 backlog_item_uuid: 3790f642-c0a2-4d85-b3b6-523ee46ce162
 backlog_item_slug: local-closed-question-model
 title: "Experiment: train a closed-question model on local hardware"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-27

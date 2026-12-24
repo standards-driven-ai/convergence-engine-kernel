@@ -139,17 +139,20 @@ class TestLivingStanding:
 
 
 KINDS = kernel_kinds()
-STANDARD_VOCABULARIES = Vocabularies({"standings": frozenset({"draft"}), "pattern-types": frozenset({"data-shape"})})
+STANDARD_VOCABULARIES = Vocabularies(
+    {"standings": frozenset({"draft"}), "pattern-types": frozenset({"data-shape"}), "scope-kinds": frozenset({"repository-wide"})}
+)
 A_DECISION = f'{{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: "A ruling"}}'
 A_GUIDELINE = f'{{record_kind: guideline, record_uuid: {fixed_uuid(2, 4)}, record_title: "A guideline"}}'
 A_BACKLOG_ITEM = f'{{record_kind: backlog_item, record_uuid: {fixed_uuid(3, 4)}, record_title: "An item"}}'
 
 
-def standard_findings(kind_name: str, header: str, schema_version: int = 3) -> list[str]:
+def standard_findings(kind_name: str, header: str) -> list[str]:
     """The findings on a guideline or a pattern whose header ends in `header`."""
-    identity = f'{kind_name}_uuid: {fixed_uuid(9, 4)}\n{kind_name}_slug: s\ntitle: "S"\nrecord_schema_version: {schema_version}\n'
+    version = KINDS[kind_name].record_schema_version
+    identity = f'{kind_name}_uuid: {fixed_uuid(9, 4)}\n{kind_name}_slug: s\ntitle: "S"\nrecord_schema_version: {version}\n'
     if kind_name == "pattern":
-        identity += "scope: repository\nstanding: draft\npattern_type: data-shape\n"
+        identity += "scope: {scope_kind: repository-wide}\nstanding: draft\npattern_type: data-shape\n"
         body = "# S\n\n## Applies To\n\n## Shape\n\n## Example\n"
         path = "patterns/data-shape/s.md"
     else:

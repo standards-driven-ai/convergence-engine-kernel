@@ -2,8 +2,8 @@
 backlog_item_uuid: 13e058c5-a7e8-4e06-a000-f9018ff5a366
 backlog_item_slug: principle-queries-in-the-context-tool
 title: "Everything that rests on a principle, answered from the context tool's database"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-08

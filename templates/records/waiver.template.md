@@ -2,8 +2,8 @@
 waiver_uuid: $waiver_uuid
 waiver_slug: $waiver_slug
 title: $title_yaml
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: $scope
 waived_on: $waived_on
 $waives_line
 applies_to_path: $applies_to_path_yaml

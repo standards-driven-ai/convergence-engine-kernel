@@ -2,8 +2,8 @@
 decision_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0
 decision_slug: 2026-12-15-each-commit-names-its-one-change-by-trailer
 title: "Each commit names its one Change by trailer, chosen by a fixed rule"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-15
 concerns: [change-control]
 decision_form: weighed

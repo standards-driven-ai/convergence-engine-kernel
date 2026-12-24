@@ -2,8 +2,8 @@
 decision_uuid: 63848919-76e6-4434-a8d0-80ab2f5d920d
 decision_slug: 2026-11-24-spend-is-chosen-by-the-group-and-fast-mode-passes-only-reversible-assumptions
 title: "Spend is chosen by the group, fast mode passes only reversible contained assumptions, and a stalled step pauses"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-24
 concerns: [efficiency, session-conduct]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

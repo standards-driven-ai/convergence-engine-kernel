@@ -35,7 +35,6 @@ from convergence_engine_kernel.record_kinds import (
     REFERENCE_OBJECT_FIELDS,
     REFERENCE_OBJECT_OPTIONAL_FIELDS,
     RELATIONSHIP_FIELDS,
-    REPOSITORY_SCOPE,
     RETIRED_MARK_FIELDS,
     RUN_LOG_FILE_NAME,
     RUN_LOG_OPTIONAL_FIELDS,
@@ -47,6 +46,17 @@ from convergence_engine_kernel.record_kinds import (
     FieldDeclaration,
     LocatedRecord,
     RecordKind,
+)
+from convergence_engine_kernel.record_scopes import (
+    REPOSITORY_WIDE_SCOPE,
+    SCOPE_FIELD,
+    SCOPE_KINDS_VOCABULARY,
+    RecordScope,
+    StandardModuleIdentity,
+    module_scope,
+    parsed_scope,
+    placement_problem,
+    scope_shape_problem,
 )
 from convergence_engine_kernel.standings import Relationships
 from convergence_engine_kernel.utc_times import UTC_TIME_EXAMPLE, as_aware_time, not_in_utc_message, times_not_in_utc
@@ -110,7 +120,8 @@ class RecordSummary:
     sources: tuple[str, ...] = ()
     stated_paths: tuple[tuple[str, str], ...] = ()  # (field, path) for every field the kind types `paths`
     mark: Mapping[str, Any] | None = None  # a well-formed `ratified` mark, as written
-    scope: str | None = None
+    # The scope it states, or, for a kind with no `scope` field, the one where it sits gives it; None when unreadable.
+    scope: RecordScope | None = None
     concerns: tuple[str, ...] = ()
     read_at_commit: str | None = None  # the retired result-wide read point, reported until `engine-migrate` removes it
     standing: str | None = None  # a living record's stored standing
@@ -248,7 +259,7 @@ class _RecordContext:
     kind: RecordKind
     vocabularies: Vocabularies
     reference_versions: Mapping[str, int]
-    expected_scope: str = REPOSITORY_SCOPE
+    enclosing_module: StandardModuleIdentity | None = None
     findings: list[Finding] = field(default_factory=list)
     references: list[RecordReference] = field(default_factory=list)
 
@@ -382,11 +393,11 @@ def _value_problem(context: _RecordContext, declared: FieldDeclaration, value: A
     if field_type == "time":
         return None if _is_time(value) else "must be a date and time (ISO 8601)"
     if field_type == "scope":
-        if value == context.expected_scope:
-            return None
-        if context.expected_scope == REPOSITORY_SCOPE:
-            return f"must be `{REPOSITORY_SCOPE}` for a record at the repository's own home"
-        return f"must be `{context.expected_scope}`, the slug of the standard module the record sits in"
+        shape = scope_shape_problem(value, context.vocabularies.of(SCOPE_KINDS_VOCABULARY))
+        scope = parsed_scope(value)
+        if shape is not None or scope is None:
+            return shape
+        return placement_problem(scope, context.kind.name, context.enclosing_module)
     if field_type == "flag":
         return None if value is True else "is `true` when present; leave it out otherwise"
     if field_type == "slugs":
@@ -657,11 +668,17 @@ def _summary(context: _RecordContext, fields: dict[str, Any], body: str) -> Reco
             for path in _strings(fields.get(declared.name))
         ),
         mark=fields["ratified"] if "ratified" in fields and not mark_failed else None,
-        scope=fields["scope"] if isinstance(fields.get("scope"), str) else None,
+        scope=_record_scope(context, fields),
         concerns=_strings(fields.get("concerns")),
         read_at_commit=str(fields[READ_AT_COMMIT_FIELD]) if READ_AT_COMMIT_FIELD in fields else None,
         standing=fields["standing"] if isinstance(fields.get("standing"), str) else None,
     )
+
+
+def _record_scope(context: _RecordContext, fields: dict[str, Any]) -> RecordScope | None:
+    if SCOPE_FIELD in fields:
+        return parsed_scope(fields[SCOPE_FIELD])
+    return REPOSITORY_WIDE_SCOPE if context.enclosing_module is None else module_scope(context.enclosing_module)
 
 
 def _mark_sources(mark: Any) -> tuple[str, ...]:
@@ -698,7 +715,7 @@ def check_record(
         kind=located.kind,
         vocabularies=vocabularies,
         reference_versions=reference_versions,
-        expected_scope=located.expected_scope,
+        enclosing_module=located.enclosing_module,
     )
 
     _check_identity(context, fields, located)

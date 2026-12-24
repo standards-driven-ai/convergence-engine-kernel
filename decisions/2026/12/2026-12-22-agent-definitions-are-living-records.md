@@ -2,8 +2,8 @@
 decision_uuid: 96e29958-62cb-4163-8571-bc576c083c5f
 decision_slug: 2026-12-22-agent-definitions-are-living-records
 title: "Agent definitions are living records, and a reviewer cites its guardrail at a version"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [repository-structure, vocabulary]
 extends:

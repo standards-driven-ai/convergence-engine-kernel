@@ -2,8 +2,8 @@
 backlog_item_uuid: 8f6c7b76-bd18-43d4-8b21-9ae167dddac1
 backlog_item_slug: engine-review-template-names-whose-selection-it-starts-from
 title: "The engine review template's starting selection does not cite its owner"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09

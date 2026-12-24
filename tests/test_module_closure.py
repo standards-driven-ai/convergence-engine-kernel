@@ -16,6 +16,7 @@ from convergence_engine_kernel.modules.cli import main as module_main
 from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.modules.operations import add_modules, lock_report, type_report
 from convergence_engine_kernel.modules.selection import SELECTION_FILE
+from convergence_engine_kernel.record_scopes import StandardModuleIdentity, module_scope
 from convergence_engine_kernel.records.create import create_pattern
 from tests.conftest import fixed_uuid
 from tests.test_modules import (
@@ -35,6 +36,7 @@ from tests.test_modules import (
 FORMS_UUID = fixed_uuid(901, 4)
 REACT_FORMS_UUID = fixed_uuid(902, 4)
 PRINCIPLES_UUID = fixed_uuid(903, 4)
+LAYERED_SCOPE = "{scope_kind: standard-module, standard_module_uuid: " + LAYERED_UUID + ", standard_module_slug: layered-functions}"
 NEEDS_LAYERED = [{"module_uuid": LAYERED_UUID, "module_slug": "layered-functions"}]
 
 
@@ -320,7 +322,14 @@ class TestHoldingRepository:
             ("intake-questions", "question-set"),
             ("release-steps", "repeatable-procedure"),
         ):
-            create_pattern(module, slug, slug.replace("-", " ").title(), pattern_type, types, scope="layered-functions")
+            create_pattern(
+                module,
+                slug,
+                slug.replace("-", " ").title(),
+                pattern_type,
+                types,
+                scope=module_scope(StandardModuleIdentity(LAYERED_UUID, "layered-functions")),
+            )
         found = [finding for finding in lint_with_modules(held) if "/patterns/" in finding.path or "pattern-types" in finding.path]
         # Each pattern and the standard module's types registry is placed, typed and read; what is left is that each names its Decision.
         assert {finding.check_id for finding in found} == {"STANDARD_BACKED"}
@@ -346,7 +355,7 @@ RULE_DECISION = """---
 decision_uuid: {uuid}
 decision_slug: 2026-12-08-{words}
 title: "{title}"
-record_schema_version: 1
+record_schema_version: 3
 scope: {scope}
 decided_on: 2026-12-08
 concerns: [decision-records]
@@ -387,7 +396,7 @@ E.
 class TestNeverEndingASelectedModulesRecord:
     def test_a_repository_writes_an_override_instead(self, workspace: Path, standards: SourceRepository) -> None:
         module_decision = RULE_DECISION.format(
-            uuid=fixed_uuid(910, 4), words="why-layers", title="Why layers", scope="layered-functions", extra=""
+            uuid=fixed_uuid(910, 4), words="why-layers", title="Why layers", scope=LAYERED_SCOPE, extra=""
         )
         publish(
             standards,
@@ -405,7 +414,9 @@ class TestNeverEndingASelectedModulesRecord:
         for field, fails in (("supersedes", True), ("retires", True), ("cites_decisions", False), ("extends", False)):
             extra = f"{field}: [{target}]\n"
             own.write_text(
-                RULE_DECISION.format(uuid=fixed_uuid(911, 4), words="our-layers", title="Our layers", scope="repository", extra=extra),
+                RULE_DECISION.format(
+                    uuid=fixed_uuid(911, 4), words="our-layers", title="Our layers", scope="{scope_kind: repository-wide}", extra=extra
+                ),
                 encoding="utf-8",
             )
             messages = [finding.message for finding in lint_with_modules(workspace) if finding.check_id == "RELATION_TARGET"]

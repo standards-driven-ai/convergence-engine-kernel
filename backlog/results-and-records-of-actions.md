@@ -2,8 +2,8 @@
 backlog_item_uuid: bc6e07f1-79fb-468c-a5e2-7aa24fb0982e
 backlog_item_slug: results-and-records-of-actions
 title: "Distinguish an engine's results from the records of actions it took"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07

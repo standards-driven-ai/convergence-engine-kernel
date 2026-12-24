@@ -2,8 +2,8 @@
 backlog_item_uuid: 2c51feb3-2ec7-4c7b-9d9e-63b6f09097fa
 backlog_item_slug: convergence-means-practically-the-same-result
 title: "Say that convergence means results practically the same under the standards, not identical"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-07

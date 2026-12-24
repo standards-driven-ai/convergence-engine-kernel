@@ -2,8 +2,8 @@
 decision_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e
 decision_slug: 2026-12-05-agents-and-skills-are-defined-once-and-rendered-per-harness
 title: "Agents and skills are defined once and rendered for each harness"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-05
 concerns: [repository-structure, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

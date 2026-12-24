@@ -2,7 +2,7 @@
 pattern_uuid: $pattern_uuid
 pattern_slug: $pattern_slug
 title: $title_yaml
-record_schema_version: 3
+record_schema_version: 4
 scope: $scope
 standing: active
 pattern_type: $pattern_type

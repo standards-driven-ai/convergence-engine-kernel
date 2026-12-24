@@ -2,8 +2,8 @@
 decision_uuid: 0bfa7e9a-f571-4c60-8047-3cd5032f21c6
 decision_slug: 2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing
 title: "A source records its form, where its information came from, and a standing that lets it fade"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-04
 concerns: [sourcing, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

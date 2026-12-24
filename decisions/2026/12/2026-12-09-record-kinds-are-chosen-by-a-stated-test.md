@@ -2,8 +2,8 @@
 decision_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97
 decision_slug: 2026-12-09-record-kinds-are-chosen-by-a-stated-test
 title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [documentation, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:48:27Z"}

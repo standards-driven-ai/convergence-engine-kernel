@@ -2,8 +2,8 @@
 backlog_item_uuid: cac541f0-f451-4568-a732-00d0f665daaf
 backlog_item_slug: prune-sources
 title: "A tool that prunes sources of one form, by date and subject, with an optional move"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-06

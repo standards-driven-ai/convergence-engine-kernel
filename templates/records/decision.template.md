@@ -2,8 +2,8 @@
 decision_uuid: $decision_uuid
 decision_slug: $decision_slug
 title: $title_yaml
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: $scope
 decided_on: $decided_on
 concerns: $concerns_yaml
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.

@@ -2,8 +2,8 @@
 decision_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d
 decision_slug: 2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on
 title: "A squash commit carries a trailer for each Change, and Changes store their paths only where squash merging is on"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-15
 concerns: [change-control]
 decision_form: directive

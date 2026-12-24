@@ -2,8 +2,8 @@
 backlog_item_uuid: 5d3bd378-9f18-4e67-9250-f3854e8f2ec2
 backlog_item_slug: measure-intake-and-review
 title: "Measures of intake, review and standards use, each an advanced opt-in"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-25

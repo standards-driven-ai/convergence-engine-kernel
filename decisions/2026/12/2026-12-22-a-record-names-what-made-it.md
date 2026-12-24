@@ -2,8 +2,8 @@
 decision_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a
 decision_slug: 2026-12-22-a-record-names-what-made-it
 title: "A record names what made it: an agent definition at a version and the model, or a member"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [vocabulary, sourcing]
 revises:

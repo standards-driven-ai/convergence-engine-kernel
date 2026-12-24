@@ -2,8 +2,8 @@
 decision_uuid: 9b771267-5af7-4ce4-87c2-694d34d3cbe0
 decision_slug: 2026-11-25-usage-costs-are-measured-by-a-tool-that-separates-fresh-from-cached-tokens
 title: "Usage costs are measured by a fast tool, never by agents reading transcripts, and fresh tokens are kept apart from cached ones"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

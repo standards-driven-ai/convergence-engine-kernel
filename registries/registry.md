@@ -31,7 +31,7 @@ Every closed vocabulary the kernel defines. Every engine reads these at the kern
 | `registry:member-statuses` | Member Statuses |
 | `registry:grant-bases` | Grant Bases |
 | `registry:grant-effects` | Grant Statement Effects |
-| `registry:grant-scopes` | Grant Scopes |
+| `registry:scope-kinds` | Scope Kinds |
 | `registry:configuration-option-tiers` | Configuration Option Tiers |
 | `registry:measures` | Measures |
 | `registry:pattern-types` | Pattern Types |

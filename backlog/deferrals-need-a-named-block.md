@@ -2,8 +2,8 @@
 backlog_item_uuid: c65921cc-96e7-4a8a-9f28-d33d09ee3920
 backlog_item_slug: deferrals-need-a-named-block
 title: "Deferrals need a named block"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-06

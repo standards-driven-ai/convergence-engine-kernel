@@ -61,9 +61,13 @@ ENGINE_A, ENGINE_B, PACKAGE_A = fixed_uuid(701, 4), fixed_uuid(702, 4), fixed_uu
 WORKSPACE = fixed_uuid(801, 4)
 CAPABILITIES = frozenset({"ratify-decision", "ratify-result", "grant-capability", "raise-objection"})
 EFFECTS = frozenset({"allow", "deny"})
-SCOPES = frozenset({"repository", "package"})
+SCOPES = frozenset({"repository-wide", "standard-module"})
 SOURCE = "https://example.invalid/review/1"
 KERNEL_CAPABILITIES = read_vocabulary("capabilities")
+
+
+def module_scope(module_uuid: str) -> dict[str, str]:
+    return {"scope_kind": "standard-module", "standard_module_uuid": module_uuid, "standard_module_slug": "writing"}
 
 
 def allow(*capabilities: str, conditions: bool = False, **within: tuple[str, ...]) -> Statement:
@@ -100,7 +104,7 @@ def member(member_uuid: str, status: str = "active", left_on: datetime.date | No
 EVERYTHING = allow("ratify-decision", "ratify-result", "grant-capability", "raise-objection")
 ROOT = grant(ROOT_GRANT, ROOT_HOLDER, (EVERYTHING,), mark(ROOT_HOLDER, "grant-capability", None), basis="bootstrap")
 MEMBERS = [member(ROOT_HOLDER), member(DELEGATE), member(OUTSIDER)]
-KERNEL_RECORD = Coverage(engine_uuid=None, package_uuid=None, concerns=("vocabulary",))
+KERNEL_RECORD = Coverage(engine_uuid=None, standard_module_uuid=None, concerns=("vocabulary",))
 
 
 def delegated(*statements: Statement, signer: str = ROOT_HOLDER, under: str | None = ROOT_GRANT, **changes: Any) -> Grant:
@@ -117,11 +121,11 @@ class TestCovers:
             (Within(engine_uuids=(ENGINE_A,)), Coverage(ENGINE_B, None, ()), False),
             (Within(engine_uuids=("*",)), Coverage(ENGINE_B, None, ()), True),
             (Within(engine_uuids=("*",)), KERNEL_RECORD, False),
-            (Within(package_uuids=(PACKAGE_A,)), Coverage(None, PACKAGE_A, ()), True),
-            (Within(package_uuids=(PACKAGE_A,)), KERNEL_RECORD, False),
-            (Within(scopes=("repository",)), KERNEL_RECORD, True),
-            (Within(scopes=("repository",)), Coverage(None, PACKAGE_A, ()), False),
-            (Within(scopes=("package",)), Coverage(None, PACKAGE_A, ()), True),
+            (Within(standard_module_uuids=(PACKAGE_A,)), Coverage(None, PACKAGE_A, ()), True),
+            (Within(standard_module_uuids=(PACKAGE_A,)), KERNEL_RECORD, False),
+            (Within(scope_kinds=("repository-wide",)), KERNEL_RECORD, True),
+            (Within(scope_kinds=("repository-wide",)), Coverage(None, PACKAGE_A, ()), False),
+            (Within(scope_kinds=("standard-module",)), Coverage(None, PACKAGE_A, ()), True),
             (Within(concerns=("vocabulary", "privacy")), KERNEL_RECORD, True),
             (Within(concerns=("vocabulary",)), Coverage(None, None, ("vocabulary", "privacy")), False),
             (Within(concerns=("vocabulary",)), Coverage(None, None, ()), False),
@@ -183,8 +187,8 @@ class TestReach:
             (Within(engine_uuids=("*",)), Within(engine_uuids=(ENGINE_A,)), True),
             (Within(engine_uuids=("*",)), Within(), False),
             (Within(engine_uuids=(ENGINE_A,)), Within(engine_uuids=("*",)), False),
-            (Within(scopes=("package",)), Within(package_uuids=(PACKAGE_A,)), True),
-            (Within(scopes=("repository",)), Within(package_uuids=(PACKAGE_A,)), False),
+            (Within(scope_kinds=("standard-module",)), Within(standard_module_uuids=(PACKAGE_A,)), True),
+            (Within(scope_kinds=("repository-wide",)), Within(standard_module_uuids=(PACKAGE_A,)), False),
         ],
     )
     def test_contains(self, outer: Within, inner: Within, expected: bool) -> None:
@@ -218,7 +222,12 @@ class TestStatementShape:
             {
                 "effect": "allow",
                 "capabilities": ["ratify-result"],
-                "within": {"engine_uuids": ["*"], "package_uuids": [PACKAGE_A], "scopes": ["package"], "result_kinds": ["*"]},
+                "within": {
+                    "engine_uuids": ["*"],
+                    "standard_module_uuids": [PACKAGE_A],
+                    "scope_kinds": ["standard-module"],
+                    "result_kinds": ["*"],
+                },
                 "conditions": [{"attribute": "a", "operator": "equals", "values": ["b"]}],
             },
             {"effect": "deny", "capabilities": ["ratify-result"], "within": {"concerns": ["privacy"]}},
@@ -236,12 +245,12 @@ class TestStatementShape:
             [{"effect": "allow", "capabilities": ["rule-everything"]}],
             [{"effect": "allow", "capabilities": ["*"]}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"paths": ["a"]}}],
-            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"package_uuids": ["*"]}}],
-            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"scopes": ["*"]}}],
+            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"standard_module_uuids": ["*"]}}],
+            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"scope_kinds": ["*"]}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"engine_uuids": ["*", ENGINE_A]}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"engine_uuids": ["not-a-uuid"]}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"concerns": ["vocab*"]}}],
-            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"scopes": ["workspace"]}}],
+            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"scope_kinds": ["workspace"]}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"concerns": "vocabulary"}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "conditions": []}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "conditions": [{"attribute": "a", "operator": "is"}]}],
@@ -255,7 +264,7 @@ class TestStatementShape:
         "raw, expected",
         [
             ({"concerns": []}, []),
-            ({"concerns": ["vocabulary"], "engine_uuid": ENGINE_A, "package_uuid": PACKAGE_A, "result_kind": "use-case"}, []),
+            ({"concerns": ["vocabulary"], "engine_uuid": ENGINE_A, "standard_module_uuid": PACKAGE_A, "result_kind": "use-case"}, []),
             ({}, ["covered_as holds concerns"]),
             ({"concerns": [], "engine_uuid": "x"}, ["covered_as.engine_uuid"]),
             ({"concerns": ["Not A Slug"]}, ["covered_as.concerns"]),
@@ -277,7 +286,7 @@ class TestModuleCapabilities:
     held; either entitles only a mark on a kind that module declares."""
 
     QUALIFIED = "use-case/confirm-use-case"
-    USE_CASE = Coverage(engine_uuid=None, package_uuid=None, concerns=())
+    USE_CASE = Coverage(engine_uuid=None, standard_module_uuid=None, concerns=())
 
     @pytest.mark.parametrize(
         "name, expected",
@@ -518,8 +527,35 @@ class TestChain:
 
 class TestCoverage:
     def test_a_repository_record_is_covered_as_its_own_facts(self) -> None:
-        fields = {"scope": "repository", "concerns": ["vocabulary"]}
+        fields = {"scope": {"scope_kind": "repository-wide"}, "concerns": ["vocabulary"]}
         assert record_coverage("decision", fields, ENGINE_A, "ratify-decision", None) == Coverage(ENGINE_A, None, ("vocabulary",))
+
+    def test_a_record_scoped_to_a_standard_module_is_covered_as_that_modules_uuid(self) -> None:
+        coverage = record_coverage("decision", {"scope": module_scope(PACKAGE_A), "concerns": []}, ENGINE_A, "ratify-decision", None)
+        assert coverage == Coverage(ENGINE_A, PACKAGE_A, ())
+        assert isinstance(coverage, Coverage) and coverage.as_mapping()["standard_module_uuid"] == PACKAGE_A
+        other = record_coverage("decision", {"scope": module_scope(ENGINE_B), "concerns": []}, ENGINE_A, "ratify-decision", None)
+        assert isinstance(other, Coverage) and other.standard_module_uuid == ENGINE_B
+
+    def test_a_grant_narrowed_to_a_standard_module_covers_a_change_scoped_to_it_and_no_other(self) -> None:
+        """Every Change once said `repository`, so a statement narrowed to a module could never cover one."""
+        narrowed = grant(ROOT_GRANT, ROOT_HOLDER, (allow("ratify-change", standard_module_uuids=(PACKAGE_A,)),), None)
+        about_the_module = record_coverage(
+            "change", {"scope": module_scope(PACKAGE_A), "concerns": ["vocabulary"]}, ENGINE_A, "ratify-change", None
+        )
+        repository_wide = record_coverage(
+            "change", {"scope": {"scope_kind": "repository-wide"}, "concerns": ["vocabulary"]}, ENGINE_A, "ratify-change", None
+        )
+        about_another = record_coverage(
+            "change", {"scope": module_scope(ENGINE_B), "concerns": ["vocabulary"]}, ENGINE_A, "ratify-change", None
+        )
+        assert isinstance(about_the_module, Coverage) and isinstance(repository_wide, Coverage) and isinstance(about_another, Coverage)
+        assert decide(narrowed, ("ratify-change",), about_the_module) is Outcome.ALLOWED
+        assert decide(narrowed, ("ratify-change",), repository_wide) is Outcome.NOT_ALLOWED
+        assert decide(narrowed, ("ratify-change",), about_another) is Outcome.NOT_ALLOWED
+        by_kind = grant(ROOT_GRANT, ROOT_HOLDER, (allow("ratify-change", scope_kinds=("standard-module",)),), None)
+        assert decide(by_kind, ("ratify-change",), about_the_module) is Outcome.ALLOWED
+        assert decide(by_kind, ("ratify-change",), repository_wide) is Outcome.NOT_ALLOWED
 
     def test_a_result_is_covered_as_its_kind(self) -> None:
         assert record_coverage("use_case", {}, None, "ratify-result", None) == Coverage(None, None, (), "use_case")
@@ -543,7 +579,10 @@ class TestCoverage:
         coverage = record_coverage("change", {"concerns": [], "recorded_by": recorded_by}, ENGINE_A, "ratify-change", None)
         assert isinstance(coverage, Coverage) and coverage.recorded_by_engine_uuid is None
 
-    @pytest.mark.parametrize("fields", [{"scope": "writing"}, {"concerns": "vocabulary"}])
+    @pytest.mark.parametrize(
+        "fields",
+        [{"scope": "writing"}, {"scope": "repository"}, {"scope": {"scope_kind": "standard-module"}}, {"concerns": "vocabulary"}],
+    )
     def test_what_cannot_be_covered_is_named(self, fields: dict[str, object]) -> None:
         assert isinstance(record_coverage("decision", fields, None, "ratify-decision", None), str)
 
@@ -569,7 +608,7 @@ def member_text(member_uuid: str, slug: str, extra: str = "") -> str:
 def grant_text(grant_uuid: str, slug: str, holder: str, basis: str, statements: str, ratified: str | None, extra: str = "") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\nrecord_schema_version: 2\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
+        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\nrecord_schema_version: 3\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
         f"starts_on: {slug[:10]}\nstatements:\n{statements}{extra}{signed}---\n\n# A grant\n\n## Grant\n\nWhat.\n\n## Basis\n\nWhy.\n"
     )
 
@@ -623,7 +662,8 @@ def ids(findings: list[Finding]) -> list[str]:
 def decision_record(slug: str, ratified: str | None = None, concerns: str = "[vocabulary]") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\nrecord_schema_version: 2\nscope: repository\n'
+        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\nrecord_schema_version: 3\n'
+        "scope: {scope_kind: repository-wide}\n"
         f"decided_on: {slug[:10]}\nconcerns: {concerns}\n{signed}---\n\n# A ruling\n\n## Challenge Statement\n\n## Decision\n\n"
         "## Rationale\n\n**When to revisit:** never.\n\n## Options Considered\n\n### One\n\n### Two\n\n"
         "## Consequences\n\n## Authors and Contributors\n\n"

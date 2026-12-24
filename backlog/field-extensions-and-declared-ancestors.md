@@ -2,8 +2,8 @@
 backlog_item_uuid: d89a9553-4017-476c-b866-d9a3f66a183f
 backlog_item_slug: field-extensions-and-declared-ancestors
 title: "Field extensions and declared ancestors for record kinds"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

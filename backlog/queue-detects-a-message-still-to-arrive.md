@@ -2,8 +2,8 @@
 backlog_item_uuid: 5a3a0977-0d88-47f7-8126-b851099fafd3
 backlog_item_slug: queue-detects-a-message-still-to-arrive
 title: "The message queue tells a receiver that a message has not arrived yet"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09

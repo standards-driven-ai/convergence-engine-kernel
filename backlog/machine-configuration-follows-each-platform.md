@@ -2,8 +2,8 @@
 backlog_item_uuid: 85cce464-8db3-4c9c-a5b6-147997b1f498
 backlog_item_slug: machine-configuration-follows-each-platform
 title: "The machine's configuration lives in each platform's settings folder"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-09

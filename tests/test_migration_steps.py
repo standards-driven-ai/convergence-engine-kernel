@@ -5,8 +5,17 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel import identity
+from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.migrations import cli
-from convergence_engine_kernel.migrations.steps import STEPS, MigrationStep, migrated, migrated_paths, pending_steps, reads
+from convergence_engine_kernel.migrations.steps import (
+    STEPS,
+    MigrationStep,
+    migrated,
+    migrated_paths,
+    pending_steps,
+    reads,
+    records_state_structured_scopes,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "migrations"
 STEP_BY_SLUG = {step.step_slug: step for step in STEPS}
@@ -513,4 +522,111 @@ class TestRecordsNameWhatMadeThem:
     @pytest.mark.parametrize("kind", ["decision", "waiver", "guideline"])
     def test_other_kinds_are_left(self, kind: str) -> None:
         text = f"---\n{kind}_uuid: x\nrecord_schema_version: 2\ndiscovered_by: x\n---\n"
+        assert not self.STEP.in_old_shape(text)
+
+
+class TestRecordsStateStructuredScopes:
+    STEP = STEP_BY_SLUG["records-state-structured-scopes"]
+    MODULE_UUID = "00000000-0000-4000-8000-000000000401"
+    REPOSITORY_WIDE = "scope: {scope_kind: repository-wide}\n"
+
+    def record(self, kind: str, version: int, scope: str) -> str:
+        return f"---\n{kind}_uuid: x\n{kind}_slug: s\ntitle: T\nrecord_schema_version: {version}\nscope: {scope}\n---\n\n# T\n"
+
+    def resolving(self, modules: dict[str, str]) -> MigrationStep:
+        return records_state_structured_scopes(modules)
+
+    @pytest.mark.parametrize(
+        ("kind", "version"),
+        [("decision", 2), ("objection", 3), ("waiver", 3), ("backlog_item", 3), ("pattern", 3), ("checklist", 2), ("fact", 2)],
+    )
+    def test_each_kernel_kind_rises_one_version(self, kind: str, version: int) -> None:
+        after = self.STEP.migrate(self.record(kind, version, "repository"))
+        assert f"record_schema_version: {version + 1}\n{self.REPOSITORY_WIDE}" in after
+
+    @pytest.mark.parametrize("kind", ["change", "assumption", "use_case"])
+    def test_a_change_an_assumption_and_a_kind_outside_the_kernel_keep_their_version(self, kind: str) -> None:
+        assert f"record_schema_version: 2\n{self.REPOSITORY_WIDE}" in self.STEP.migrate(self.record(kind, 2, "repository"))
+
+    @pytest.mark.parametrize(("kind", "version"), [("decision", 1), ("waiver", 2), ("backlog_item", 2)])
+    def test_a_kernel_kind_behind_the_version_it_raises_waits_for_the_earlier_steps(self, kind: str, version: int) -> None:
+        # Restated early, it would never rise: the earlier step raises it to the version before, and the scope is current.
+        before = self.record(kind, version, "repository")
+        assert not self.STEP.in_old_shape(before) and self.STEP.migrate(before) == before
+
+    def test_a_kernel_kind_without_a_version_waits_too(self) -> None:
+        before = "---\ndecision_uuid: x\ndecision_slug: s\ntitle: T\nscope: repository\n---\n"
+        assert not self.STEP.in_old_shape(before)
+
+    def test_through_the_whole_chain_a_record_two_versions_behind_rises_to_the_current(self) -> None:
+        before = self.record("waiver", 2, "repository").replace("title: T\n", "title: T\nwaives_check: SECRET_SHAPE\n")
+        after = migrated("waivers/2026/12/2026-12-08-w.md", before)
+        assert f"record_schema_version: 4\n{self.REPOSITORY_WIDE}" in after
+        assert pending_steps("waivers/2026/12/2026-12-08-w.md", after) == []
+
+    def test_a_modules_record_resolves_by_the_slug_it_names(self) -> None:
+        after = self.resolving({"principles": self.MODULE_UUID, "other": "00000000-0000-4000-8000-000000000402"}).migrate(
+            self.record("principle", 2, "principles")
+        )
+        expected = f"scope: {{scope_kind: standard-module, standard_module_uuid: {self.MODULE_UUID}, standard_module_slug: principles}}"
+        assert f"record_schema_version: 3\n{expected}\n" in after
+
+    def test_in_lints_chain_a_modules_record_stays_pending(self) -> None:
+        before = self.record("principle", 2, "principles")
+        assert self.STEP.migrate(before) == before
+        assert pending_steps("standard-modules/general/principles/principles/p.md", before) == ["records-state-structured-scopes"]
+
+    @pytest.mark.parametrize("scope", ["framework", "[framework, workspace]", "''"])
+    def test_engine_migrate_refuses_a_scope_it_cannot_resolve(self, scope: str) -> None:
+        with pytest.raises(MalformedRecord, match="scope"):
+            self.resolving({"principles": self.MODULE_UUID}).migrate(self.record("decision", 2, scope))
+
+    def test_a_structured_scope_or_a_record_without_one_is_not_the_old_shape(self) -> None:
+        assert not self.STEP.in_old_shape(self.record("decision", 3, "{scope_kind: repository-wide}"))
+        assert not self.STEP.in_old_shape("---\nguideline_uuid: x\ntitle: T\nrecord_schema_version: 3\n---\n\nscope: repository\n")
+
+    def test_a_template_is_left_to_the_kernel(self) -> None:
+        assert not reads(self.STEP, "templates/records/decision.template.md")
+        assert reads(self.STEP, "decisions/2026/12/d.md")
+
+    def test_engine_migrate_resolves_a_modules_records_from_its_manifest_and_refuses_what_it_cannot(self, tmp_path: Path) -> None:
+        module = tmp_path / "standard-modules" / "general" / "principles"
+        (module / "principles").mkdir(parents=True)
+        (module / "module.yaml").write_text(f"module_uuid: {self.MODULE_UUID}\nmodule_slug: principles\n", encoding="utf-8")
+        held = module / "principles" / "p.md"
+        held.write_text(self.record("principle", 2, "principles"), encoding="utf-8")
+        assert cli.main([str(tmp_path)]) == 0
+        assert f"standard_module_uuid: {self.MODULE_UUID}, standard_module_slug: principles}}" in held.read_text(encoding="utf-8")
+        stray = tmp_path / "decisions" / "d.md"
+        stray.parent.mkdir()
+        stray.write_text(self.record("decision", 2, "writing"), encoding="utf-8")
+        assert cli.main([str(tmp_path)]) == 2
+        assert "scope: writing" in stray.read_text(encoding="utf-8")
+
+    def test_two_modules_sharing_a_slug_are_refused(self, tmp_path: Path) -> None:
+        for number, directory in enumerate(("a/principles", "b/principles"), start=1):
+            (tmp_path / directory).mkdir(parents=True)
+            (tmp_path / directory / "module.yaml").write_text(
+                f"module_uuid: 00000000-0000-4000-8000-00000000040{number}\nmodule_slug: principles\n", encoding="utf-8"
+            )
+        assert cli.main([str(tmp_path)]) == 2
+
+
+class TestGrantsNameStandardModules:
+    STEP = STEP_BY_SLUG["grants-name-standard-modules"]
+
+    def test_a_grant_at_version_2_rises_whether_or_not_it_names_packages(self) -> None:
+        before = "---\ngrant_uuid: x\ngrant_slug: g\ntitle: G\nrecord_schema_version: 2\nstatements: []\n---\n"
+        assert self.STEP.migrate(before) == before.replace("version: 2", "version: 3")
+
+    def test_a_grant_at_version_3_is_left(self) -> None:
+        assert not self.STEP.in_old_shape("---\ngrant_uuid: x\ngrant_slug: g\ntitle: G\nrecord_schema_version: 3\nstatements: []\n---\n")
+
+    def test_a_marks_covered_as_package_is_renamed_on_any_record_without_a_rise(self) -> None:
+        before = "---\ndecision_uuid: x\ntitle: T\nrecord_schema_version: 3\nratified: {covered_as: {package_uuid: u, concerns: []}}\n---\n"
+        after = migrated("decisions/d.md", before)
+        assert after == before.replace("package_uuid:", "standard_module_uuid:")
+
+    def test_scopes_outside_a_grant_and_outside_a_mark_are_left(self) -> None:
+        text = "---\ndecision_uuid: x\ntitle: T\nrecord_schema_version: 3\nnotes_scopes: [repository]\n---\n\npackage_uuid: prose\n"
         assert not self.STEP.in_old_shape(text)

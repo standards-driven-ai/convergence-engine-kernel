@@ -2,8 +2,8 @@
 backlog_item_uuid: 5611f608-152d-40f0-8e80-b553d3d6b271
 backlog_item_slug: public-member-keys-and-grants
 title: "Publish members' public keys and grants in a public repository"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

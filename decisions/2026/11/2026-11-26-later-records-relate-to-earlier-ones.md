@@ -2,8 +2,8 @@
 decision_uuid: 35d6fff1-5bac-485c-bf4f-b581f36f7e68
 decision_slug: 2026-11-26-later-records-relate-to-earlier-ones
 title: "Later records supersede, revise, extend or retire earlier ones, and a supersession accounts for every reviser and extender"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-26
 concerns: [decision-records]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

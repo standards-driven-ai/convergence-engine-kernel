@@ -2,8 +2,8 @@
 decision_uuid: 0baed048-0768-4321-9a62-e7d455b096ac
 decision_slug: 2026-12-03-agent-sessions-finish-work-now-in-parallel-and-keep-no-hidden-memory
 title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-03
 concerns: [session-conduct, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

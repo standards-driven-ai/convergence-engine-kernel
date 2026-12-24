@@ -2,8 +2,8 @@
 backlog_item_uuid: e694ef2f-897d-47ae-b10f-692edd1fc2fd
 backlog_item_slug: assumptions-test-project
 title: "A test project that allows Assumptions, run before launch"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-27

@@ -3,7 +3,7 @@ assumption_uuid: $assumption_uuid
 assumption_slug: $assumption_slug
 title: $title_yaml
 record_schema_version: 2
-scope: repository
+scope: $scope
 assumed_at: $assumed_at
 recorded_by: $recorded_by
 gap_kind: $gap_kind

@@ -75,6 +75,7 @@ from convergence_engine_kernel.lint.module_checks import (
     check_held_statements,
     check_module,
     check_modules_together,
+    module_identity,
     module_root_of,
     module_roots,
 )
@@ -105,6 +106,7 @@ from convergence_engine_kernel.lint.repository_checks import (
     parse_index_registry,
     records_by_uuid,
 )
+from convergence_engine_kernel.lint.scope_checks import check_change_scopes, check_scopes_resolve
 from convergence_engine_kernel.lint.table_checks import table_order_problems
 from convergence_engine_kernel.lint.term_checks import check_overridden_phrases, check_overrides, declared_overrides, overridable_terms
 from convergence_engine_kernel.lint.text_checks import (
@@ -151,6 +153,7 @@ from convergence_engine_kernel.record_kinds import (
     read_declaration,
     referenceable_uuid_versions,
 )
+from convergence_engine_kernel.record_scopes import SCOPE_KINDS_VOCABULARY, StandardModuleIdentity
 from convergence_engine_kernel.records.guardrails_in_force import guardrails_in_force
 from convergence_engine_kernel.records.recorded_by import definition_records
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
@@ -173,13 +176,15 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
     return CLAUDE_CODE_DIRECTORY in relative.parts or relative.name in CLAUDE_CODE_FILE_NAMES
 
 
-# Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
+# Vocabularies lint reads that no kind's field names: the run log's battery modes, the scope kinds a `scope` field and a
+# grant's statements use, and the rest of those a grant's statements use.
 CAPABILITIES_VOCABULARY = "capabilities"
-UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "change-origins", "grant-effects", "grant-scopes")
+UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "change-origins", "grant-effects", SCOPE_KINDS_VOCABULARY)
 
 
 def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
-    """Every vocabulary the kinds name, the run log's battery modes, a Change's origins, and the vocabularies a grant's statements use."""
+    """Every vocabulary the kinds name, the run log's battery modes, a Change's origins, the scope kinds, and the vocabularies a
+    grant's statements use."""
     kinds = kinds or kernel_kinds()
     slugs = {field.vocabulary for kind in kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
     return Vocabularies({slug: read_vocabulary(slug) for slug in sorted(slugs)})
@@ -342,7 +347,7 @@ def _check_records(
         if module_root is not None:
             # Inside a standard module, only a file at a record home (relative to the standard module) is a record; the rest is its content.
             within = PurePosixPath(relative).relative_to(module_root)
-            located = kinds.locate(within, expected_scope=PurePosixPath(module_root).name)
+            located = kinds.locate(within, enclosing_module=_enclosing_module(files, module_root))
         else:
             within = PurePosixPath(relative)
             located = kinds.locate(within)
@@ -367,6 +372,18 @@ def _check_records(
     return findings, summaries
 
 
+def _enclosing_module(files: RepositoryFiles, module_root: str) -> StandardModuleIdentity:
+    return module_identity(files.text(f"{module_root}/{MANIFEST_FILE}"), module_root)
+
+
+def _known_modules(files: RepositoryFiles, modules: LoadedModules) -> dict[str, str]:
+    """The UUID of each standard module this repository holds or selects, mapped to its slug, which a scope may name."""
+    held = [_enclosing_module(files, root) for root in module_roots(files.paths)]
+    known = {module.standard_module_uuid: module.standard_module_slug for module in held if module.standard_module_uuid}
+    known.update({module.manifest.module_uuid: module.manifest.module_slug for module in modules.modules})
+    return known
+
+
 def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds) -> list[Finding]:
     """A kind declared for workspaces (`repository: workspace` or `group`) has records only in a workspace, a repository
     whose `.engine-lint.yaml` names its `workspace_identity_file`; anywhere else, wherever the file sits, it is refused
@@ -379,7 +396,7 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Re
         module_root = module_root_of(relative, roots)
         if module_root is not None:
             within = PurePosixPath(relative).relative_to(module_root)
-            located = kinds.locate(within, expected_scope=PurePosixPath(module_root).name)
+            located = kinds.locate(within, enclosing_module=_enclosing_module(files, module_root))
         else:
             located = kinds.locate(PurePosixPath(relative))
         if located is None or located.kind.repository not in WORKSPACE_REPOSITORIES:
@@ -454,7 +471,8 @@ def module_records(module: LoadedModule, kinds: RecordKinds, vocabularies: Vocab
     summaries = []
     for path in sorted(module.directory.rglob("*.md")):
         relative = path.relative_to(module.directory).as_posix()
-        located = kinds.locate(PurePosixPath(relative), expected_scope=module.manifest.module_slug)
+        identity = StandardModuleIdentity(module.manifest.module_uuid, module.manifest.module_slug)
+        located = kinds.locate(PurePosixPath(relative), enclosing_module=identity)
         if located is not None:
             label = f"{module.manifest.module_slug}@{module.locked.commit[:12]}/{relative}"
             summary = check_record(label, located, path.read_text(encoding="utf-8"), vocabularies, versions).summary
@@ -1266,6 +1284,9 @@ def lint_scope(
     )
     findings.extend(check_change_conformance(local, change_text))
     findings.extend(check_change_coverage(local, lambda path: texts[path] if path in texts else files.text(path)))
+    findings.extend(check_change_scopes(local, change_text))
+    roots = module_roots(files.paths)
+    findings.extend(check_scopes_resolve(local, _known_modules(files, modules), lambda path: module_root_of(path, roots) is not None))
     findings.extend(check_agent_definitions(local, change_text))
     findings.extend(
         check_recorded_by(

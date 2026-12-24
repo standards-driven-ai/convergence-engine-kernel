@@ -32,6 +32,7 @@ from convergence_engine_kernel.modules.manifest import DOMAIN_KEY, MANIFEST_FILE
 from convergence_engine_kernel.modules.requirements import reaches, requirement_rings
 from convergence_engine_kernel.modules.statements import Citation, ModuleStatements, read_statements
 from convergence_engine_kernel.record_kinds import read_declaration
+from convergence_engine_kernel.record_scopes import StandardModuleIdentity
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 DOMAIN_REGISTRY = "registries/domains.md"
@@ -44,6 +45,22 @@ def module_roots(paths: frozenset[str]) -> tuple[str, ...]:
     """The directories holding a `module.yaml`, deepest first."""
     roots = {str(PurePosixPath(path).parent) for path in paths if PurePosixPath(path).name == MANIFEST_FILE and "/" in path}
     return tuple(sorted(roots, key=lambda root: (-root.count("/"), root)))
+
+
+def module_identity(manifest_text: str, module_root: str) -> StandardModuleIdentity:
+    """The standard module a record inside `module_root` is scoped to, from its manifest's `module_uuid` and `module_slug`; a
+    manifest that does not give them yields an empty UUID and the directory's name, which no scope matches, while the
+    manifest's own checks report it."""
+    try:
+        manifest = load_yaml(manifest_text)
+    except YAMLError:
+        manifest = None
+    fields = manifest if isinstance(manifest, dict) else {}
+    module_uuid, module_slug = fields.get("module_uuid"), fields.get("module_slug")
+    return StandardModuleIdentity(
+        module_uuid if isinstance(module_uuid, str) else "",
+        module_slug if isinstance(module_slug, str) else PurePosixPath(module_root).name,
+    )
 
 
 def module_root_of(relative: str, roots: tuple[str, ...]) -> str | None:

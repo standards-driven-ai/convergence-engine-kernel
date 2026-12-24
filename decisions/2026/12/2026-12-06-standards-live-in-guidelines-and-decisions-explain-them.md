@@ -2,8 +2,8 @@
 decision_uuid: c20daaaf-f59e-4e03-af0f-afad49ad8acf
 decision_slug: 2026-12-06-standards-live-in-guidelines-and-decisions-explain-them
 title: "Standards live in guidelines, and Decisions explain them"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-06
 concerns: [documentation, repository-structure, decision-records]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

@@ -2,8 +2,8 @@
 backlog_item_uuid: 4442763f-12b1-4a1e-bd0e-0461bc0ab7c8
 backlog_item_slug: verdict-classes-registry
 title: "Register the verdict classes as a closed vocabulary in registries/"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

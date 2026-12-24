@@ -27,6 +27,7 @@ from convergence_engine_kernel.context_retrieval.considerations import (
 from convergence_engine_kernel.context_retrieval.extraction import FRONT_MATTER_SECTION, UUID, citation_pattern, is_literal_needle
 from convergence_engine_kernel.context_retrieval.stems import query_words, stem_variants
 from convergence_engine_kernel.record_kinds import BACKS_SECTION_FIELD, DECLARATION_FILE, RELATIONSHIP_FIELDS
+from convergence_engine_kernel.record_scopes import GOVERNING_KINDS
 from convergence_engine_kernel.standings import (
     Relationships,
     SealedRecord,
@@ -43,7 +44,6 @@ GOVERNS_RELATIONS = ("enforces",)
 MECHANISM_RELATION = "mechanism"
 LATER_RELATIONS = RELATIONSHIP_FIELDS
 DECISION_KIND = "decision"  # how a Decision is cited, as the index stores a record's kind
-GOVERNING_KINDS = frozenset({"decision", "guardrail", "guideline", "pattern", "checklist", "registry", "procedure", "rule", "principle"})
 INDEX_FILE_NAMES = frozenset({"registry.md", "README.md", "CLAUDE.md"})
 DECLARATION_SECTION_SEPARATOR = " § "
 TOPIC_DEPTH = 200

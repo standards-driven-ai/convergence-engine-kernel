@@ -2,8 +2,8 @@
 backlog_item_uuid: 1bb37259-c1cf-4103-aa27-93796b09cea0
 backlog_item_slug: change-and-commit-deferrals
 title: "The deferred parts of Changes and commits"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15

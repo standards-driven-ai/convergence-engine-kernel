@@ -2,8 +2,8 @@
 decision_uuid: 446435f8-0437-4134-a537-ff2619464daf
 decision_slug: 2026-11-25-trade-off-criteria-fall-in-three-tiers
 title: "Trade-off criteria fall in three tiers: Fixed Guarantees, Firm Qualities, Flexible Refinements"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [standards-packages, documentation]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

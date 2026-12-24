@@ -2,8 +2,8 @@
 backlog_item_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d
 backlog_item_slug: kernel-versioning
 title: "Semantic versioning for the kernel"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

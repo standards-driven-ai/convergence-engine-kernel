@@ -2,8 +2,8 @@
 backlog_item_uuid: 6204effe-199d-4da0-9fe8-b1dc7b1b2107
 backlog_item_slug: ci-at-launch
 title: "Turn on CI when the kernel is public"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-05

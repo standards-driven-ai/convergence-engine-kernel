@@ -2,8 +2,8 @@
 backlog_item_uuid: 84d7052e-f0a4-4be9-bbf5-ac648be46c56
 backlog_item_slug: incremental-lint-index
 title: "An incremental lint index keyed on git blob IDs"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-11-27

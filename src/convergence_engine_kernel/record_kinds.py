@@ -15,6 +15,7 @@ from convergence_engine_kernel.declarations import check_declaration, home_field
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.identity import UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
+from convergence_engine_kernel.record_scopes import StandardModuleIdentity
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 DECLARATION_FILE = "record-kinds.yaml"
@@ -23,7 +24,6 @@ SLUG_WORD = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 SLUG_PATTERN = re.compile(rf"^{SLUG_WORD}$")
 DATED_SLUG_PATTERN = re.compile(rf"^(?P<date>\d{{4}}-\d{{2}}-\d{{2}})-{SLUG_WORD}$")
 SLUG_PATTERN_OF_FORM = {"words": SLUG_PATTERN, "dated-words": DATED_SLUG_PATTERN}
-REPOSITORY_SCOPE = "repository"
 
 
 @dataclass(frozen=True)
@@ -99,8 +99,8 @@ class RecordKind:
 class LocatedRecord:
     kind: RecordKind
     expected_slug: str
-    # `repository` for a record at the repository's own home; the standard module's slug for a record inside a standard module.
-    expected_scope: str = REPOSITORY_SCOPE
+    # The standard module a record sits inside, whose scope it then has; None for a record at the repository's own home.
+    enclosing_module: StandardModuleIdentity | None = None
     folder_day: datetime.date | None = None  # for a home in dated folders, the day its folders name; None if not a real day
     in_dated_folders: bool = False
     # For a home in month folders, the year and month its folders name, which the record's own date must fall in.
@@ -197,11 +197,11 @@ class RecordKinds:
     def by_cited_as(self, cited_as: str) -> RecordKind | None:
         return next((kind for kind in self.kinds if kind.cited_as == cited_as), None)
 
-    def locate(self, relative_path: PurePosixPath, expected_scope: str = REPOSITORY_SCOPE) -> LocatedRecord | None:
+    def locate(self, relative_path: PurePosixPath, enclosing_module: StandardModuleIdentity | None = None) -> LocatedRecord | None:
         """The kind and expected slug of a governed Markdown file, from where it sits; None if it is not a record.
 
         `relative_path` is relative to the repository's root, or to a standard module's root for a record inside a standard module,
-        whose `expected_scope` is then the standard module's slug."""
+        which is then `enclosing_module`."""
         if relative_path.name == "README.md":
             return None
         text = relative_path.as_posix()
@@ -213,7 +213,7 @@ class RecordKinds:
                 return LocatedRecord(
                     kind=kind,
                     expected_slug=match.group("slug"),
-                    expected_scope=expected_scope,
+                    enclosing_module=enclosing_module,
                     folder_day=_folder_day(match) if dated else None,
                     in_dated_folders=dated,
                     folder_month=(int(match.group("folder_year")), int(match.group("folder_month"))) if in_month_folders else None,

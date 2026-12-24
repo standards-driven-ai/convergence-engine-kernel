@@ -2,7 +2,7 @@
 checklist_uuid: $checklist_uuid
 checklist_slug: $checklist_slug
 title: $title_yaml
-record_schema_version: 2
+record_schema_version: 3
 scope: $scope
 standing: active
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.

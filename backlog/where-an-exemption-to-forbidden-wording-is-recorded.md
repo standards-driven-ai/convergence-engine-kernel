@@ -2,8 +2,8 @@
 backlog_item_uuid: 888bd172-8992-452f-b7d0-5be3f1d9f514
 backlog_item_slug: where-an-exemption-to-forbidden-wording-is-recorded
 title: "Where an exemption to forbidden wording is recorded"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

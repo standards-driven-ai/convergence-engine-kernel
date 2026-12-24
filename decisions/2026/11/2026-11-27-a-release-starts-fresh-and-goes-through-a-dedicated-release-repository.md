@@ -2,8 +2,8 @@
 decision_uuid: 718c69c3-dd85-47e5-b48a-441b29aacb1b
 decision_slug: 2026-11-27-a-release-starts-fresh-and-goes-through-a-dedicated-release-repository
 title: "A release starts from a fresh commit and goes through a dedicated release repository"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [change-control, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

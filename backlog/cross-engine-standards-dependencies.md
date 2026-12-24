@@ -2,8 +2,8 @@
 backlog_item_uuid: 561792f9-0186-47b5-a3b1-a907fc6bce10
 backlog_item_slug: cross-engine-standards-dependencies
 title: "Standards one engine selects that require standards in another"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-03

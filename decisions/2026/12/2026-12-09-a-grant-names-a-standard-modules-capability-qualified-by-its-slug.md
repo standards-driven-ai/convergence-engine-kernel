@@ -2,8 +2,8 @@
 decision_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052
 decision_slug: 2026-12-09-a-grant-names-a-standard-modules-capability-qualified-by-its-slug
 title: "A grant names a standard module's capability qualified by its slug"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [decision-records, standards-packages]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:30:15Z"}

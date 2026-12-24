@@ -2,8 +2,8 @@
 backlog_item_uuid: 993983d4-69fb-4b18-91a3-4f1f558be97d
 backlog_item_slug: request-record
 title: "A request record: the request, its intents and its attestations"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-27

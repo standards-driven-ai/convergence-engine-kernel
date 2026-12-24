@@ -2,8 +2,8 @@
 decision_uuid: 3fdda03b-f1e6-4f60-b232-80eb294b71c6
 decision_slug: 2026-12-08-an-objection-asks-for-a-second-look-and-blocks-nothing-else
 title: "An objection asks for a second look at a Change or a Decision, and blocks nothing else"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [decision-records, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:08:00Z"}

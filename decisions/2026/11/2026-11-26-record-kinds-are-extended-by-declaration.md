@@ -2,8 +2,8 @@
 decision_uuid: 4efde055-a859-4d71-87ca-e6e45f574393
 decision_slug: 2026-11-26-record-kinds-are-extended-by-declaration
 title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-26
 concerns: [decision-records, guardrails, standards-packages]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

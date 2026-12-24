@@ -2,8 +2,8 @@
 decision_uuid: c0c5bbfc-f2ed-46b0-9733-90c7ba97c59c
 decision_slug: 2026-11-24-most-configuration-options-are-advanced
 title: "Most configuration options are advanced: findable, not presented"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-24
 concerns: [session-conduct]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

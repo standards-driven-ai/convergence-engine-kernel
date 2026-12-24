@@ -2,8 +2,8 @@
 backlog_item_uuid: 4c39644f-0e75-448e-8b10-997b01966700
 backlog_item_slug: trade-off-criteria-template
 title: "A trade-off criteria template: Fixed Guarantees, Firm Qualities, Flexible Refinements"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

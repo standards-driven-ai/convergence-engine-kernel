@@ -797,17 +797,18 @@ class TestModulesHeldInARepository:
         decision = held / "standard-modules/general/layered-functions/decisions/2026/12/2026-12-02-why-layers.md"
         decision.parent.mkdir(parents=True)
         text = (
-            f'---\ndecision_uuid: {record_minter()}\ndecision_slug: 2026-12-02-why-layers\ntitle: "Why layers"\nrecord_schema_version: 2\n'
+            f'---\ndecision_uuid: {record_minter()}\ndecision_slug: 2026-12-02-why-layers\ntitle: "Why layers"\nrecord_schema_version: 3\n'
             "scope: {scope}\ndecided_on: 2026-12-02\nconcerns: [decision-records]\n---\n\n# Why layers\n\n"
             "## Challenge Statement\n\nA.\n\n## Decision\n\nB.\n\n## Rationale\n\nC.\n\n**When to revisit:** never.\n\n"
             "## Options Considered\n\n### One\n\n### Two\n\n## Consequences\n\nE.\n\n## Authors and Contributors\n\n- **Authors:** `x`\n"
         )
-        decision.write_text(text.replace("{scope}", "layered-functions"), encoding="utf-8")
+        layered = f"{{scope_kind: standard-module, standard_module_uuid: {LAYERED_UUID}, standard_module_slug: layered-functions}}"
+        decision.write_text(text.replace("{scope}", layered), encoding="utf-8")
         assert lint_with_modules(held) == []
-        decision.write_text(text.replace("{scope}", "repository"), encoding="utf-8")
+        decision.write_text(text.replace("{scope}", "{scope_kind: repository-wide}"), encoding="utf-8")
         found = lint_with_modules(held)
         assert [finding.check_id for finding in found] == ["FIELD_VALUE"]
-        assert "the slug of the standard module the record sits in" in found[0].message
+        assert "the standard module the record sits in" in found[0].message
 
     def test_module_content_that_is_not_a_record_is_left_alone(self, held: Path) -> None:
         (held / "standard-modules/general/layered-functions/notes.md").write_text("# Notes\n", encoding="utf-8")
@@ -1027,7 +1028,9 @@ STRENGTHS = (
     "| Value | Meaning |\n| --- | --- |\n| `firm` | Always |\n| `default` | Unless overridden |\n"
 )
 WHY_RULINGS = (
-    '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-02-why-rulings\ntitle: "Why rulings"\nrecord_schema_version: 2\nscope: rulings\ndecided_on: 2026-12-02\n'  # noqa: E501
+    '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-02-why-rulings\ntitle: "Why rulings"\nrecord_schema_version: 3\n'
+    "scope: {{scope_kind: standard-module, standard_module_uuid: " + RULINGS_UUID + ", standard_module_slug: rulings}}\n"
+    "decided_on: 2026-12-02\n"
     "concerns: [decision-records]\n---\n\n# Why rulings\n\n## Challenge Statement\n\nA.\n\n## Decision\n\nB.\n\n## Rationale\n\nC.\n\n"
     "**When to revisit:** never.\n\n## Options Considered\n\n### One\n\n### Two\n\n## Consequences\n\nE.\n\n"
     "## Authors and Contributors\n\n- **Authors:** `x`\n"

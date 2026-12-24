@@ -2,8 +2,8 @@
 decision_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91
 decision_slug: 2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order
 title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [repository-structure, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

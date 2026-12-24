@@ -71,7 +71,7 @@ BACKLOG_HEADER = (
     "backlog_item_slug: an-item",
     'title: "An item"',
     "record_schema_version: 3",
-    "scope: repository",
+    "scope: {scope_kind: repository-wide}",
     "backlog_item_status: open",
     "categories: [gap]",
     "discovered_on: 2026-12-07",

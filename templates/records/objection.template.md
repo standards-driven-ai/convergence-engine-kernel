@@ -2,8 +2,8 @@
 objection_uuid: $objection_uuid
 objection_slug: $objection_slug
 title: $title_yaml
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: $scope
 raised_on: $raised_on
 objects_to: $objects_to
 recorded_by: $recorded_by

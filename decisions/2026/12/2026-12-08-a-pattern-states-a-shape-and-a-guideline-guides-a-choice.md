@@ -2,8 +2,8 @@
 decision_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f
 decision_slug: 2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice
 title: "A pattern states a shape to apply, and a guideline guides how to choose"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [documentation, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

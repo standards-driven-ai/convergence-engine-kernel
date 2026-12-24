@@ -2,8 +2,8 @@
 backlog_item_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c
 backlog_item_slug: release-identity
 title: "Release identity: a signed official list of engines and standards packages"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-25

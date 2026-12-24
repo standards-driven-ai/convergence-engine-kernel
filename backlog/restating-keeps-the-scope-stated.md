@@ -2,8 +2,8 @@
 backlog_item_uuid: 457af5e9-4046-4486-9287-98ca0b954c32
 backlog_item_slug: restating-keeps-the-scope-stated
 title: "An agent restating a member keeps the scope stated, and accuracy outranks any format"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07

@@ -21,22 +21,23 @@ from convergence_engine_kernel.grants.model import (
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import Vocabularies, as_date, mark_problems
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds
+from convergence_engine_kernel.record_scopes import SCOPE_KINDS_VOCABULARY
 
-GRANT_VOCABULARIES = ("capabilities", "grant-effects", "grant-scopes")
+GRANT_VOCABULARIES = ("capabilities", "grant-effects", SCOPE_KINDS_VOCABULARY)
 
 
 @dataclass(frozen=True)
 class GrantVocabularies:
     capabilities: frozenset[str]
     effects: frozenset[str]
-    scopes: frozenset[str]
+    scope_kinds: frozenset[str]
 
     @classmethod
     def of(cls, vocabularies: Vocabularies) -> GrantVocabularies:
         return cls(*(vocabularies.of(slug) for slug in GRANT_VOCABULARIES))
 
     def statement_problems(self, raw: Any) -> list[str]:
-        return statement_problems(raw, self.capabilities, self.effects, self.scopes)
+        return statement_problems(raw, self.capabilities, self.effects, self.scope_kinds)
 
 
 def fields_of(text: str) -> dict[str, Any] | None:

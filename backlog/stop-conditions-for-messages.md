@@ -2,8 +2,8 @@
 backlog_item_uuid: 02169f49-f7c1-4446-9d97-5fa72cb20e8c
 backlog_item_slug: stop-conditions-for-messages
 title: "Stop-guard conditions for unread mail, an unarmed wait and unrecorded work"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-06

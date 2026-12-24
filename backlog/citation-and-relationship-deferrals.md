@@ -2,8 +2,8 @@
 backlog_item_uuid: 6ec580ef-ddfe-4f10-88c3-e94d44153424
 backlog_item_slug: citation-and-relationship-deferrals
 title: "The deferred parts of typed citations and the since-cited view"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15

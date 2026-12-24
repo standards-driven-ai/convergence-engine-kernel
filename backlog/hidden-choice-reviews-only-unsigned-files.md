@@ -2,8 +2,8 @@
 backlog_item_uuid: e3b81396-a8a3-497d-913c-047db8e01b0a
 backlog_item_slug: hidden-choice-reviews-only-unsigned-files
 title: "The hidden-choice guardrail reviews only the files of a Change that need no signature"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

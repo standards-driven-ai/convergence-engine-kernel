@@ -40,7 +40,9 @@ class TestChecklistRecords:
     def test_a_checklist_is_created_from_its_template_at_its_home(self, engine_repository: Path) -> None:
         assert new_checklist(engine_repository) == 0
         text = (engine_repository / "checklists" / "design-intake.md").read_text(encoding="utf-8")
-        assert "checklist_slug: design-intake\n" in text and "scope: repository\n" in text and "# Design Intake\n" in text
+        assert (
+            "checklist_slug: design-intake\n" in text and "scope: {scope_kind: repository-wide}\n" in text and "# Design Intake\n" in text
+        )
         assert "## Applies To" in text and "## Items" in text and "## When an Item Fails" in text
         assert "\n#" not in text.split("---")[1]
 

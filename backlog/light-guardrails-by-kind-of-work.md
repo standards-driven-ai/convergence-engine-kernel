@@ -2,8 +2,8 @@
 backlog_item_uuid: 80484e3c-2676-4c0b-b496-b47730ad8412
 backlog_item_slug: light-guardrails-by-kind-of-work
 title: "Test whether some kinds of work need only light guardrails instead of the full review battery"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-26

@@ -36,6 +36,7 @@ CHECK_IDS = (
     "RECORD_SCHEMA_VERSION",
     "RECORD_SCHEMA_BEHIND",
     "FIELD_VALUE",
+    "SCOPE_RESOLVES",
     "BARE_VALUE",
     "REFERENCE_OBJECT",
     "RATIFICATION_MARK",
@@ -99,6 +100,7 @@ CHECK_IDS = (
     "CHANGE_REQUEST_LINK",
     "CHANGE_PATHS_POLICY",
     "CHANGE_CONFORMS_TO",
+    "CHANGE_SCOPE",
     # A range of commits and the Changes they name (`engine-lint commits`; guideline:changes-and-commits § The Checks)
     "CHANGE_COMMIT_TRAILED",
     "CHANGE_TRAILER_RESOLVES",

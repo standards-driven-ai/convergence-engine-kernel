@@ -2,8 +2,8 @@
 decision_uuid: c17980da-9413-4770-89df-52a8aa859547
 decision_slug: 2026-11-24-a-group-is-described-as-internal-and-external-members-and-responsibilities
 title: "A group is described by internal and external parties, members, responsibilities and relationships; agents are named by their engine"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-24
 concerns: [vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

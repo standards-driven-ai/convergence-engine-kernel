@@ -41,7 +41,8 @@ def write_repository(root: Path, count: int) -> None:
             earlier = f'{{record_kind: decision, record_uuid: {record_uuid(number - 1)}, record_title: "Synthetic record {number - 1}"}}'
             extends = f"extends: [{earlier}]\n"
         front = (
-            f'decision_uuid: {record_uuid(number)}\ndecision_slug: {slug}\ntitle: "{title}"\nscope: repository\ndecided_on: 2026-11-25\n'
+            f'decision_uuid: {record_uuid(number)}\ndecision_slug: {slug}\ntitle: "{title}"\n'
+            "scope: {scope_kind: repository-wide}\ndecided_on: 2026-11-25\n"
             f"concerns: [decision-records]\n{extends}"
         )
         (root / "decisions/2026/11" / f"{slug}.md").write_text(f"---\n{front}---\n\n# {title}\n{SECTIONS}")

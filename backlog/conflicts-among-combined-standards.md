@@ -2,8 +2,8 @@
 backlog_item_uuid: 19556d23-3f29-4933-bf35-2675293e9d22
 backlog_item_slug: conflicts-among-combined-standards
 title: "Finding and ruling conflicts among combined standards"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

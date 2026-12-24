@@ -2,8 +2,8 @@
 backlog_item_uuid: 953aeb6b-f8a0-45b5-af64-d3322edfec57
 backlog_item_slug: private-standards-push-guard
 title: "Private standards push only to approved locations"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-29

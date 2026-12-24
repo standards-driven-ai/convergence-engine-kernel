@@ -2,8 +2,8 @@
 backlog_item_uuid: 4eabb7f9-2091-41db-b47e-a6e84e061b04
 backlog_item_slug: cross-repository-citations
 title: "Citing a record in another repository, and checking that it resolves"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

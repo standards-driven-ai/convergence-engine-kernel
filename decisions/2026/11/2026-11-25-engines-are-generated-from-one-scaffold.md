@@ -2,8 +2,8 @@
 decision_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6
 decision_slug: 2026-11-25-engines-are-generated-from-one-scaffold
 title: "Engines are generated from one scaffold that pins the kernel"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

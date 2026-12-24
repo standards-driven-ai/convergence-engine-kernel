@@ -2,8 +2,8 @@
 backlog_item_uuid: 9cbb84e5-4b36-483d-9a0a-0d1146e7d6ed
 backlog_item_slug: workspace-references-implementation-repositories
 title: "A workspace references the repository that holds its implemented code"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-03

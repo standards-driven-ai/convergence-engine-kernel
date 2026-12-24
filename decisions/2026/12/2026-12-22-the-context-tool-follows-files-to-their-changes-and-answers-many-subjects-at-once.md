@@ -2,8 +2,8 @@
 decision_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5
 decision_slug: 2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once
 title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [efficiency, change-control]
 decision_form: weighed

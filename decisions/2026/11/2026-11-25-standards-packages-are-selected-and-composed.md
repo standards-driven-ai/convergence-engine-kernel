@@ -2,8 +2,8 @@
 decision_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8
 decision_slug: 2026-11-25-standards-packages-are-selected-and-composed
 title: "Standards packages are selected and composed by each group"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [standards-packages]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

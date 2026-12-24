@@ -2,8 +2,8 @@
 backlog_item_uuid: 9d2e8263-1993-4cea-ad44-225e851236ba
 backlog_item_slug: declared-capabilities-reach-the-grant-checks
 title: "Capabilities an engine or standard module declares reach the grant checks"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09

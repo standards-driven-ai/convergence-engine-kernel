@@ -2,15 +2,15 @@
 grant_uuid: $grant_uuid
 grant_slug: $grant_slug
 title: $title_yaml
-record_schema_version: 2
+record_schema_version: 3
 member_uuid: $member_uuid
 ${role_line}basis: $basis
 starts_on: $starts_on
 statements:
 $statements_yaml
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
-# A statement narrows where it holds with `within` (engine_uuids, package_uuids, scopes, concerns, result_kinds); `["*"]` stands for any value of engine_uuids, concerns or result_kinds:
-#   - {effect: allow, capabilities: [ratify-decision], within: {scopes: [repository], concerns: [vocabulary]}}
+# A statement narrows where it holds with `within` (engine_uuids, standard_module_uuids, scope_kinds, concerns, result_kinds, recorded_by_engine_uuids); `["*"]` stands for any value of engine_uuids, concerns or result_kinds:
+#   - {effect: allow, capabilities: [ratify-decision], within: {scope_kinds: [repository-wide], concerns: [vocabulary]}}
 #   - {effect: deny, capabilities: [ratify-decision], within: {concerns: [privacy]}}   checked before every allow statement
 #   - {effect: allow, capabilities: [ratify-result], within: {result_kinds: ["*"]}, conditions: [{attribute: <…>, operator: <…>, values: [<…>]}]}   covers nothing until conditions are evaluated
 # expires_on: YYYY-MM-DD   the last day it holds; optional unless the domain requires expiry

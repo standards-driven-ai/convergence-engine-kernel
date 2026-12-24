@@ -10,7 +10,7 @@ Each step has a before and an after fixture in `tests/fixtures/migrations/{step_
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -699,7 +699,7 @@ LEAVE_OUT_EMPTY_FIELDS = MigrationStep(
 # `waives_lint_check: CHECK_ID`, and `waives_check: guardrail:{slug}` becomes `waives_guardrail`, a reference object to the
 # one guardrail in force under that slug (the pinned kernel's, a selected standard module's or the repository's own). Only
 # the repository knows which are in force, so the step is given a resolver from slug to reference object
-# (`steps_resolving_guardrails`), which refuses a slug no guardrail or more than one holds. In lint's chain it is given
+# (`steps_resolving_repository`), which refuses a slug no guardrail or more than one holds. In lint's chain it is given
 # none, so a guardrail waiver stays pending and SHAPE_CURRENT names the migrate command; engine-migrate gives it one and
 # refuses, naming the waiver and the slug, one it cannot resolve.
 WAIVER_SCHEMA_VERSION_BEFORE_TYPED_TARGETS = 2
@@ -893,6 +893,167 @@ RECORDS_NAME_WHAT_MADE_THEM = MigrationStep(
 )
 
 
+# A record's `scope` says what part of the repository it governs or is about, as a mapping
+# (decision:2026-12-23-a-records-scope-names-the-part-of-the-repository-it-governs-or-is-about):
+# `scope: repository` becomes `scope: {scope_kind: repository-wide}`, and `scope: {slug}`, which named the standard module
+# the record sits in, becomes `{scope_kind: standard-module, standard_module_uuid, standard_module_slug}`. Only the
+# repository knows its standard modules' UUIDs, so the step is given them by slug (`steps_resolving_repository`); in lint's
+# chain it is given none, so a module's record stays pending and SHAPE_CURRENT names the migrate command, and engine-migrate
+# refuses, naming the record and the value, a scope it cannot resolve (a value that is no standard module this repository
+# holds, or not one slug). Each kernel kind with `scope` rises one schema version, at the version copied here and frozen
+# with the step; a Change and an Assumption do not, since the same unreleased kernel raises both to 2. A kind declared
+# outside the kernel keeps its version, as the steps cannot tell which of its records to raise.
+_KINDS_BEFORE_STRUCTURED_SCOPES = {
+    "backlog_item": 3,
+    "checklist": 2,
+    "decision": 2,
+    "fact": 2,
+    "objection": 3,
+    "pattern": 3,
+    "principle": 2,
+    "tension": 2,
+    "waiver": 3,
+}
+_SCOPE_LINE = re.compile(r"^scope:[ \t]*(?P<value>[^\n]*)$", re.MULTILINE)
+_REPOSITORY_SCOPE_VALUE = "repository"
+
+
+def _ready_for_structured_scope(fields: str) -> bool:
+    """A kernel kind's record waits until earlier steps bring it to the version this step raises, so it rises exactly once."""
+    before = _KINDS_BEFORE_STRUCTURED_SCOPES.get(_identity_key(fields).removesuffix("_uuid").removesuffix("_slug"))
+    if before is None:
+        return True
+    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
+    return version is not None and int(version["version"]) == before
+
+
+def _scalar_scope(text: str) -> tuple[re.Match[str], re.Match[str]] | None:
+    """The header and its `scope` line, when that line holds a value in the old shape (anything but a mapping) and the
+    record is at the version this step raises."""
+    header = _RECORD_HEADER.match(text)
+    line = _SCOPE_LINE.search(header["header"]) if header is not None else None
+    if header is None or line is None or not _ready_for_structured_scope(header["header"]):
+        return None
+    value = line["value"].split(" #", 1)[0].strip()
+    return None if not value or value.startswith("{") else (header, line)
+
+
+def _structured_scope(value: str, standard_modules: Mapping[str, str] | None) -> str | None:
+    """The mapping that replaces an old `scope` value; None when it names a standard module the step was not given."""
+    try:
+        loaded = load_yaml(value) if value.strip() else None
+    except YAMLError:
+        loaded = None
+    if loaded == _REPOSITORY_SCOPE_VALUE:
+        return "{scope_kind: repository-wide}"
+    module_uuid = (standard_modules or {}).get(loaded) if isinstance(loaded, str) else None
+    if module_uuid is None:
+        return None
+    return f"{{scope_kind: standard-module, standard_module_uuid: {module_uuid}, standard_module_slug: {loaded}}}"
+
+
+def _with_structured_scope(text: str, standard_modules: Mapping[str, str] | None) -> str:
+    found = _scalar_scope(text)
+    if found is None:
+        return text
+    header, line = found
+    raw = line["value"].split(" #", 1)[0].strip()
+    replacement = _structured_scope(raw, standard_modules)
+    if replacement is None:
+        if standard_modules is None:
+            return text  # left for engine-migrate, which knows the repository's standard modules
+        raise MalformedRecord(
+            f"scope `{raw}` is neither `repository` nor the slug of one standard module this repository holds; correct it to "
+            "one of them (or, for a record about another repository's own idea of scope, move that meaning to a field of its "
+            "own), then migrate again"
+        )
+    fields = header["header"][: line.start()] + f"scope: {replacement}" + header["header"][line.end() :]
+    before = _KINDS_BEFORE_STRUCTURED_SCOPES.get(_identity_key(fields).removesuffix("_uuid").removesuffix("_slug"))
+    if before is not None:
+        fields = _RECORD_SCHEMA_VERSION_LINE.sub(f"record_schema_version: {before + 1}", fields, count=1)
+    return text[: header.start("header")] + fields + text[header.end("header") :]
+
+
+def records_state_structured_scopes(standard_modules: Mapping[str, str] | None) -> MigrationStep:
+    """The scope step, given the UUID of each standard module the repository holds, by slug; None in lint's chain."""
+    return MigrationStep(
+        step_slug="records-state-structured-scopes",
+        file_names=(),
+        in_old_shape=lambda text: _scalar_scope(text) is not None,
+        migrate=lambda text: _with_structured_scope(text, standard_modules),
+        file_suffixes=(".md",),
+        applies_to=_is_not_a_template,
+    )
+
+
+# A grant names standard modules, not packages, and limits itself by the scope kinds of registry:scope-kinds (grant schema
+# 2 to 3): within `package_uuids` becomes `standard_module_uuids`, and `scopes` becomes `scope_kinds`, its `repository`
+# becoming `repository-wide` and its `package` becoming `standard-module`; every grant at version 2 rises, whether it holds
+# the keys or not, since its shape is then the same as version 3's. A mark's `covered_as.package_uuid` becomes
+# `standard_module_uuid` on any record; no mark could hold one, since a record in a package could not be covered, so no other
+# kind rises for it.
+GRANT_SCHEMA_VERSION_BEFORE_STANDARD_MODULES = 2
+_GRANT_HEADER = re.compile(r"\A---\n(?P<header>grant_uuid:[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
+_PACKAGE_UUIDS_KEY = re.compile(r"\bpackage_uuids(?=[ \t]*:)")
+_WITHIN_SCOPES = re.compile(r"\bscopes(?P<colon>[ \t]*:[ \t]*)\[(?P<values>[^\]\n]*)\]")
+_SCOPE_KIND_OF_GRANT_SCOPE = {"repository": "repository-wide", "package": "standard-module"}
+_COVERED_AS_LINE = re.compile(r"^[^\n]*\bcovered_as:[^\n]*$", re.MULTILINE)
+_PACKAGE_UUID_KEY = re.compile(r"\bpackage_uuid(?=[ \t]*:)")
+
+
+def _grant_names_packages(header: str) -> bool:
+    return bool(_PACKAGE_UUIDS_KEY.search(header) or _WITHIN_SCOPES.search(header))
+
+
+def _covered_as_names_a_package(header: str) -> bool:
+    return any(_PACKAGE_UUID_KEY.search(line[0]) for line in _COVERED_AS_LINE.finditer(header))
+
+
+def _names_packages(text: str) -> bool:
+    header = _RECORD_HEADER.match(text)
+    if header is None:
+        return False
+    grant = _GRANT_HEADER.match(text)
+    return (grant is not None and _grant_to_raise(grant["header"])) or _covered_as_names_a_package(header["header"])
+
+
+def _grant_to_raise(header: str) -> bool:
+    version = _RECORD_SCHEMA_VERSION_LINE.search(header)
+    return _grant_names_packages(header) or (
+        version is not None and int(version["version"]) == GRANT_SCHEMA_VERSION_BEFORE_STANDARD_MODULES
+    )
+
+
+def _scope_kinds(match: re.Match[str]) -> str:
+    values = [value.strip() for value in match["values"].split(",") if value.strip()]
+    renamed = ", ".join(_SCOPE_KIND_OF_GRANT_SCOPE.get(value, value) for value in values)
+    return f"scope_kinds{match['colon']}[{renamed}]"
+
+
+def _with_standard_modules(text: str) -> str:
+    header = _RECORD_HEADER.match(text)
+    assert header is not None  # in_old_shape held
+    fields = _COVERED_AS_LINE.sub(lambda line: _PACKAGE_UUID_KEY.sub("standard_module_uuid", line[0]), header["header"])
+    if _GRANT_HEADER.match(text) is not None and _grant_to_raise(fields):
+        fields = _WITHIN_SCOPES.sub(_scope_kinds, _PACKAGE_UUIDS_KEY.sub("standard_module_uuids", fields))
+        version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
+        if version is not None and int(version["version"]) == GRANT_SCHEMA_VERSION_BEFORE_STANDARD_MODULES:
+            fields = _RECORD_SCHEMA_VERSION_LINE.sub(
+                f"record_schema_version: {GRANT_SCHEMA_VERSION_BEFORE_STANDARD_MODULES + 1}", fields, count=1
+            )
+    return text[: header.start("header")] + fields + text[header.end("header") :]
+
+
+GRANTS_NAME_STANDARD_MODULES = MigrationStep(
+    step_slug="grants-name-standard-modules",
+    file_names=(),
+    in_old_shape=_names_packages,
+    migrate=_with_standard_modules,
+    file_suffixes=(".md",),
+    applies_to=_is_not_a_template,
+)
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -926,14 +1087,18 @@ STEPS = (
     waivers_name_what_they_waive(None),
     AGENT_DEFINITIONS_AS_RECORDS,
     RECORDS_NAME_WHAT_MADE_THEM,
+    records_state_structured_scopes(None),
+    GRANTS_NAME_STANDARD_MODULES,
 )
 
 
-def steps_resolving_guardrails(resolve_guardrail: GuardrailResolver) -> tuple[MigrationStep, ...]:
+def steps_resolving_repository(resolve_guardrail: GuardrailResolver, standard_modules: Mapping[str, str]) -> tuple[MigrationStep, ...]:
     """The chain as engine-migrate runs it: the waiver step given what resolves a guardrail's slug among the guardrails in
-    force, so a guardrail waiver it cannot resolve is refused rather than left."""
-    waiver_step = waivers_name_what_they_waive(resolve_guardrail)
-    return tuple(waiver_step if step.step_slug == waiver_step.step_slug else step for step in STEPS)
+    force, and the scope step given the repository's standard modules (each one's UUID, by slug), so a guardrail waiver or
+    a scope it cannot resolve is refused rather than left."""
+    given = (waivers_name_what_they_waive(resolve_guardrail), records_state_structured_scopes(standard_modules))
+    resolving = {step.step_slug: step for step in given}
+    return tuple(resolving.get(step.step_slug, step) for step in STEPS)
 
 
 def migrated(path: str, text: str, steps: tuple[MigrationStep, ...] = STEPS) -> str:

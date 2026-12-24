@@ -19,7 +19,7 @@ from convergence_engine_kernel.lint.exception_checks import (
 )
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.migrations import cli as migrate_cli
-from convergence_engine_kernel.migrations.steps import migrated, pending_steps, steps_resolving_guardrails
+from convergence_engine_kernel.migrations.steps import migrated, pending_steps, steps_resolving_repository
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_assumption, create_objection, create_waiver
@@ -94,7 +94,7 @@ class TestCreateObjection:
         assert isinstance(objects_to, dict)
         assert objects_to["record_kind"] == "decision" and objects_to["record_uuid"] == KERNEL_DECISION
         assert str(objects_to["record_title"]).startswith("The two blind readers")
-        assert written["recorded_by"] == {"member_uuid": MEMBER} and written["record_schema_version"] == 3
+        assert written["recorded_by"] == {"member_uuid": MEMBER} and written["record_schema_version"] == 4
 
     @pytest.mark.parametrize("target", [KERNEL_BACKLOG_ITEM, "not-a-uuid", "00000000-0000-4000-8000-000000000000"])
     def test_only_a_change_or_a_decision_may_be_objected_to(self, tmp_path: Path, target: str) -> None:
@@ -110,7 +110,7 @@ class TestCreateWaiver:
         assert written["content_sha256"] == content_sha256("text\n")
         assert written["finding_fingerprint"] == finding_fingerprint("SECRET_SHAPE", "notes.md", "a secret's shape")
         assert written["waives_lint_check"] == "SECRET_SHAPE" and written["applies_to_path"] == "notes.md"
-        assert "waives_guardrail" not in written and written["record_schema_version"] == 3
+        assert "waives_guardrail" not in written and written["record_schema_version"] == 4
 
     def test_a_guardrail_is_named_by_a_reference_to_its_record(self, tmp_path: Path) -> None:
         (tmp_path / "notes.md").write_text("text\n", encoding="utf-8")
@@ -316,7 +316,8 @@ class TestWaivers:
 WAIVER_KIND = kernel_kinds()["waiver"]
 WAIVER_SLUG = "2026-12-08-allow-it"
 WAIVER_HEADER = (
-    f'waiver_uuid: {fixed_uuid(91, 4)}\nwaiver_slug: {WAIVER_SLUG}\ntitle: "Allow it"\nrecord_schema_version: 3\nscope: repository\n'
+    f'waiver_uuid: {fixed_uuid(91, 4)}\nwaiver_slug: {WAIVER_SLUG}\ntitle: "Allow it"\nrecord_schema_version: 4\n'
+    "scope: {scope_kind: repository-wide}\n"
     "waived_on: 2026-12-08\n"
 )
 WAIVER_BODY = "# Allow it\n\n## Finding\n\nA finding.\n\n## Reason\n\nA reason.\n"
@@ -325,7 +326,13 @@ WAIVER_BODY = "# Allow it\n\n## Finding\n\nA finding.\n\n## Reason\n\nA reason.\
 def waiver_record_findings(fields_text: str) -> list[str]:
     text = f"---\n{WAIVER_HEADER}{fields_text}---\n\n{WAIVER_BODY}"
     located = LocatedRecord(kind=WAIVER_KIND, expected_slug=WAIVER_SLUG)
-    result = check_record(f"waivers/2026/12/{WAIVER_SLUG}.md", located, text, Vocabularies({}), referenceable_uuid_versions(kernel_kinds()))
+    result = check_record(
+        f"waivers/2026/12/{WAIVER_SLUG}.md",
+        located,
+        text,
+        Vocabularies({"scope-kinds": frozenset({"repository-wide"})}),
+        referenceable_uuid_versions(kernel_kinds()),
+    )
     return check_ids(result.findings)
 
 
@@ -393,14 +400,14 @@ class TestWaiverMigration:
     def test_a_lint_check_moves_to_waives_lint_check(self) -> None:
         after = migrated(WAIVER_PATH, V2_WAIVER.format(check="SECRET_SHAPE"))
         assert "waives_lint_check: SECRET_SHAPE\n" in after and "waives_check" not in after
-        assert "record_schema_version: 3\n" in after
+        assert "record_schema_version: 4\n" in after  # and on to 4 by records-state-structured-scopes
 
     @pytest.mark.parametrize("written", ["guardrail:house-style", "'guardrail:house-style'", '"guardrail:house-style"'])
     def test_a_guardrail_resolves_to_a_reference_to_its_record_by_slug(self, written: str) -> None:
-        steps = steps_resolving_guardrails(resolver({"house-style": GUARDRAIL_REFERENCE}))
+        steps = steps_resolving_repository(resolver({"house-style": GUARDRAIL_REFERENCE}), {})
         after = migrated(WAIVER_PATH, V2_WAIVER.format(check=written), steps)
         assert f"waives_guardrail: {GUARDRAIL_REFERENCE}\n" in after and "waives_check" not in after
-        assert "record_schema_version: 3\n" in after
+        assert "record_schema_version: 4\n" in after
         assert pending_steps(WAIVER_PATH, after, steps) == []
 
     def test_lints_chain_leaves_a_guardrail_waiver_pending_and_unchanged(self) -> None:
@@ -410,17 +417,18 @@ class TestWaiverMigration:
 
     @pytest.mark.parametrize("written", ["42", "[A, B]"])
     def test_a_value_naming_neither_is_refused(self, written: str) -> None:
-        steps = steps_resolving_guardrails(resolver({"house-style": GUARDRAIL_REFERENCE}))
+        steps = steps_resolving_repository(resolver({"house-style": GUARDRAIL_REFERENCE}), {})
         with pytest.raises(MalformedRecord, match="neither a lint check nor guardrail"):
             migrated(WAIVER_PATH, V2_WAIVER.format(check=written), steps)
 
     def test_a_guardrail_its_resolver_refuses_is_refused(self) -> None:
-        steps = steps_resolving_guardrails(resolver({"house-style": GUARDRAIL_REFERENCE}))
+        steps = steps_resolving_repository(resolver({"house-style": GUARDRAIL_REFERENCE}), {})
         with pytest.raises(MalformedRecord, match="no guardrail absent"):
             migrated(WAIVER_PATH, V2_WAIVER.format(check="'guardrail:absent'"), steps)
 
     def test_a_waiver_already_migrated_and_other_records_are_left_alone(self) -> None:
-        current = V2_WAIVER.format(check="x").replace("waives_check: x", "waives_lint_check: SECRET_SHAPE").replace(": 2\n", ": 3\n")
+        current = V2_WAIVER.format(check="x").replace("waives_check: x", "waives_lint_check: SECRET_SHAPE").replace(": 2\n", ": 4\n")
+        current = current.replace("scope: repository\n", "scope: {scope_kind: repository-wide}\n")
         decision = "---\ndecision_uuid: u\nwaives_check: SECRET_SHAPE\n---\n"
         for text in (current, decision):
             assert pending_steps(WAIVER_PATH, text) == []

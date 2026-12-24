@@ -2,8 +2,8 @@
 decision_uuid: f0316a5d-1714-4799-96db-491c2562ff5b
 decision_slug: 2026-12-08-the-kernel-keeps-a-local-version-index
 title: "The kernel keeps a local version index, and every clone turns on git's changed-path filters"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [change-control, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

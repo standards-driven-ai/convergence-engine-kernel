@@ -2,8 +2,8 @@
 pattern_uuid: 28b8b2b9-d84a-46d8-aede-f95f209c878e
 pattern_slug: engine-message
 title: "An Engine's Message to Its Steward"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: data-shape
 ---

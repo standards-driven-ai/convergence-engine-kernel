@@ -2,8 +2,8 @@
 backlog_item_uuid: e1c0856a-946a-47f6-97b6-6dd0bdfa9e86
 backlog_item_slug: the-catalog-of-kinds-lists-checklist
 title: "The standards repository's catalog of kinds lists the checklist kind"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09

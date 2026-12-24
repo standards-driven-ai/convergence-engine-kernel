@@ -2,8 +2,8 @@
 decision_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd
 decision_slug: 2026-12-09-citation-forms-are-a-data-shape-pattern
 title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [sourcing]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:48:27Z"}

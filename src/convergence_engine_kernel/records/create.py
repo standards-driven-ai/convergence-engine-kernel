@@ -30,18 +30,19 @@ from convergence_engine_kernel.lint.exception_checks import (
     content_sha256,
     finding_fingerprint,
 )
+from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.record_kinds import (
     GRANT_KIND,
     MEMBER_KIND,
-    REPOSITORY_SCOPE,
     RecordKind,
     RecordKinds,
     folder_record_kind,
     home_path,
     kernel_kinds,
 )
+from convergence_engine_kernel.record_scopes import REPOSITORY_WIDE_SCOPE, RecordScope, StandardModuleIdentity
 from convergence_engine_kernel.records.guardrails_in_force import guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_value
 from convergence_engine_kernel.records.render import (
@@ -103,11 +104,13 @@ def _write_record(
 _HOME_DEPTHS = ("*/*.md", "*/*/*.md", "*/*/*/*.md", "*/*/*/*/*.md")
 
 
-def _record_in(base: Path, record_uuid: str, kinds: RecordKinds, scope: str = REPOSITORY_SCOPE) -> tuple[str, str] | None:
+def _record_in(
+    base: Path, record_uuid: str, kinds: RecordKinds, enclosing_module: StandardModuleIdentity | None = None
+) -> tuple[str, str] | None:
     """The kind and title of the record with this UUID at a record home under `base`, read as a repository's root or,
-    with `scope`, as the root of the standard module of that slug."""
+    with `enclosing_module`, as the root of that standard module."""
     for path in sorted(path for depth in _HOME_DEPTHS for path in base.glob(depth)):
-        located = kinds.locate(PurePosixPath(path.relative_to(base).as_posix()), expected_scope=scope)
+        located = kinds.locate(PurePosixPath(path.relative_to(base).as_posix()), enclosing_module=enclosing_module)
         front_matter = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text if located else None
         fields = parse_front_matter(front_matter).fields if front_matter is not None else None
         if located and fields and fields.get(located.kind.uuid_field) == record_uuid and isinstance(fields.get("title"), str):
@@ -130,11 +133,13 @@ def _module_record(root: Path, record_uuid: str) -> tuple[str, str] | None:
     cache; read at the module's record homes, as lint reads them (REFERENCE_RESOLVES)."""
     kinds = kernel_kinds()
     for module_root in _held_module_roots(root):
-        found = _record_in(module_root, record_uuid, kinds, module_root.name)
+        manifest_text = (module_root / MANIFEST_FILE).read_text(encoding="utf-8")
+        found = _record_in(module_root, record_uuid, kinds, module_identity(manifest_text, module_root.name))
         if found is not None:
             return found
     for module in load_selected_modules(root).modules:
-        found = _record_in(module.directory, record_uuid, kinds, module.manifest.module_slug)
+        identity = StandardModuleIdentity(module.manifest.module_uuid, module.manifest.module_slug)
+        found = _record_in(module.directory, record_uuid, kinds, identity)
         if found is not None:
             return found
     return None
@@ -206,6 +211,7 @@ def create_decision(
     title: str,
     concerns: list[str],
     mint: UuidMinter | None = None,
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
 ) -> Path:
     kind = kernel_kinds()["decision"]
     slug = decision_slug(decision_date, require_slug_words(slug_words))
@@ -220,6 +226,7 @@ def create_decision(
                 "decision_slug": slug,
                 "title_yaml": yaml_quoted(title),
                 "title": title,
+                "scope": scope.as_flow_mapping(),
                 "decided_on": decision_date.isoformat(),
                 "concerns_yaml": yaml_flow_list(concerns),
             },
@@ -276,6 +283,7 @@ def create_change(
     recorded_by: RecordedBy,
     links: ChangeLinks | None = None,
     mint: UuidMinter | None = None,
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
 ) -> Path:
     """A draft Change at `changes/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted, naming what
     made it; it is signed with `ratify`, or carries `guardrail_passed`, once ready to merge."""
@@ -295,6 +303,7 @@ def create_change(
                 "change_slug": slug,
                 "title_yaml": yaml_quoted(title),
                 "title": title,
+                "scope": scope.as_flow_mapping(),
                 "concerns_yaml": yaml_flow_list(concerns),
                 "recorded_by": recorded_by_value(recorded_by),
                 "change_link_lines": "\n".join(link_lines),
@@ -316,6 +325,7 @@ def create_backlog_item(
     cited_uuids: list[str],
     discovered_on: datetime.date,
     mint: UuidMinter | None = None,
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
 ) -> Path:
     kind = kernel_kinds()["backlog_item"]
     slug = require_slug_words(slug_words)
@@ -333,6 +343,7 @@ def create_backlog_item(
                 "backlog_item_slug": slug,
                 "title_yaml": yaml_quoted(title),
                 "title": title,
+                "scope": scope.as_flow_mapping(),
                 "categories_yaml": yaml_flow_list(categories),
                 "discovered_on": discovered_on.isoformat(),
                 "recorded_by": recorded_by_value(recorded_by),
@@ -482,19 +493,17 @@ def create_grant(
     return _write_record(root, kind, slug, title, text, "grants/registry.md")
 
 
-def _scope(scope: str) -> str:
-    return require_slug_words(scope)
-
-
-def create_principle(root: Path, slug_words: str, title: str, scope: str = "repository", mint: UuidMinter | None = None) -> Path:
-    """A principle at `principles/{slug}.md` under `root` (a standard module's directory, with its slug as `scope`, for one
+def create_principle(
+    root: Path, slug_words: str, title: str, scope: RecordScope = REPOSITORY_WIDE_SCOPE, mint: UuidMinter | None = None
+) -> Path:
+    """A principle at `principles/{slug}.md` under `root` (a standard module's directory, with that module as its `scope`, for one
     in a principles standard module), listed in `principles/registry.md` when that index exists."""
     kind = kernel_kinds()["principle"]
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     _record_path(root, kind, slug)
     values = {"principle_uuid": _minted_uuid(kind, mint), "principle_slug": slug, "title_yaml": yaml_quoted(title), "title": title}
-    text = without_template_guidance(render_template(read_template("principle.template.md"), {**values, "scope": _scope(scope)}))
+    text = without_template_guidance(render_template(read_template("principle.template.md"), {**values, "scope": scope.as_flow_mapping()}))
     return _write_record(root, kind, slug, title, text, "principles/registry.md")
 
 
@@ -504,10 +513,10 @@ def create_pattern(
     title: str,
     pattern_type: str,
     pattern_types: frozenset[str],
-    scope: str = "repository",
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
 ) -> Path:
-    """A pattern at `patterns/{pattern_type}/{slug}.md` under `root` (a standard module's directory, with its slug as `scope`, for
+    """A pattern at `patterns/{pattern_type}/{slug}.md` under `root` (a standard module's directory, with that module as its `scope`, for
     one in a standard module), listed in `patterns/registry.md` when that index exists. `pattern_types` are the types in force
     there: the kernel's, the selected standard modules' and the repository's own."""
     kind = kernel_kinds()["pattern"]
@@ -521,7 +530,7 @@ def create_pattern(
         "pattern_slug": slug,
         "title_yaml": yaml_quoted(title),
         "title": title,
-        "scope": _scope(scope),
+        "scope": scope.as_flow_mapping(),
         "pattern_type": pattern_type,
     }
     text = without_template_guidance(render_template(read_template("pattern.template.md"), values))
@@ -529,7 +538,12 @@ def create_pattern(
 
 
 def create_tension(
-    root: Path, slug_words: str, title: str, principle_uuids: list[str], scope: str = "repository", mint: UuidMinter | None = None
+    root: Path,
+    slug_words: str,
+    title: str,
+    principle_uuids: list[str],
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
+    mint: UuidMinter | None = None,
 ) -> Path:
     """A tension at `tensions/{slug}.md` naming exactly two principles, found by UUID in `root` or the pinned kernel."""
     kind = kernel_kinds()["tension"]
@@ -546,7 +560,7 @@ def create_tension(
         "tension_slug": slug,
         "title_yaml": yaml_quoted(title),
         "title": title,
-        "scope": _scope(scope),
+        "scope": scope.as_flow_mapping(),
         "principle_lines": reference_object_lines(related),
     }
     text = without_template_guidance(render_template(read_template("tension.template.md"), values))
@@ -561,7 +575,7 @@ def create_fact(
     source_uuids: list[str],
     recheck_on: datetime.date | None = None,
     recheck_when: str | None = None,
-    scope: str = "repository",
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
 ) -> Path:
     """A fact at `facts/{slug}.md`, citing the records it was concluded from (found by UUID in `root` or the pinned
@@ -587,7 +601,7 @@ def create_fact(
         "fact_slug": slug,
         "title_yaml": yaml_quoted(title),
         "title": title,
-        "scope": _scope(scope),
+        "scope": scope.as_flow_mapping(),
         "concluded_on": concluded_on.isoformat(),
         "source_lines": reference_object_lines(sources),
         "recheck_lines": "\n".join(recheck),
@@ -664,7 +678,7 @@ def create_declared(
     day: datetime.date,
     field_values: dict[str, str] | None = None,
     vocabularies: Mapping[str, frozenset[str]] | None = None,
-    scope: str = "repository",
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
 ) -> Path:
     """A record of any declared kind (the kernel's, a selected standard module's, the repository's own) from the template its
@@ -692,7 +706,7 @@ def create_declared(
         kind.slug_field: slug,
         "title_yaml": yaml_quoted(title),
         "title": title,
-        "scope": _scope(scope),
+        "scope": scope.as_flow_mapping(),
     }
     text = without_template_guidance(render_template(template_text, substitutions))
     index = f"{PurePosixPath(kind.homes[-1]).parts[0]}/registry.md"
@@ -707,6 +721,7 @@ def create_assumption(
     gap_kind: str,
     recorded_by: RecordedBy,
     mint: UuidMinter | None = None,
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
 ) -> Path:
     """A draft Assumption at `assumptions/{YYYY}/{MM}/{date}-{slug}.md`, stamped with the moment it was assumed, in UTC
     to the second, whose date names its slug and folder, and naming the one agent or member that made it; the Change that
@@ -728,6 +743,7 @@ def create_assumption(
                 "assumption_slug": slug,
                 "title_yaml": yaml_quoted(title),
                 "title": title,
+                "scope": scope.as_flow_mapping(),
                 "assumed_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "recorded_by": recorded_by_value(recorded_by),
                 "gap_kind": gap_kind,
@@ -748,6 +764,7 @@ def create_objection(
     objects_to_uuid: str,
     recorded_by: RecordedBy,
     mint: UuidMinter | None = None,
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
 ) -> Path:
     """A draft objection at `objections/{YYYY}/{MM}/{date}-{slug}.md` to a Change or a Decision in this repository, naming
     what made it; the raiser signs it with `ratify` under `raise-objection`."""
@@ -767,6 +784,7 @@ def create_objection(
                 "objection_slug": slug,
                 "title_yaml": yaml_quoted(title),
                 "title": title,
+                "scope": scope.as_flow_mapping(),
                 "raised_on": raised_on.isoformat(),
                 "objects_to": objects_to,
                 "recorded_by": recorded_by_value(recorded_by),
@@ -801,6 +819,7 @@ def create_waiver(
     applies_to_path: str,
     finding_message: str | None,
     mint: UuidMinter | None = None,
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
 ) -> Path:
     """A draft waiver at `waivers/{YYYY}/{MM}/{date}-{slug}.md` of one check's findings at one path, bound to the file's
     content now; with `finding_message`, of that one finding. `check_id` is the check ID the findings carry: a lint
@@ -825,6 +844,7 @@ def create_waiver(
                 "waiver_slug": slug,
                 "title_yaml": yaml_quoted(title),
                 "title": title,
+                "scope": scope.as_flow_mapping(),
                 "waived_on": waived_on.isoformat(),
                 "waives_line": waives_line,
                 "applies_to_path_yaml": applies_to_path if BARE_PATH.match(applies_to_path) else yaml_quoted(applies_to_path),

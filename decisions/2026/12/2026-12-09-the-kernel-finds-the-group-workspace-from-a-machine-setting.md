@@ -2,8 +2,8 @@
 decision_uuid: 9763ff34-76f3-48b7-93af-43bc1e4de430
 decision_slug: 2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting
 title: "The kernel finds the group workspace from a machine setting, and group files are never written into engine repositories"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [repository-structure, privacy]
 decision_form: weighed

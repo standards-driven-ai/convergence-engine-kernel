@@ -2,8 +2,8 @@
 pattern_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8
 pattern_slug: citation-form
 title: "A Citation"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: data-shape
 governed_by:

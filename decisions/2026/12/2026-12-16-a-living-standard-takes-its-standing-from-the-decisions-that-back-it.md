@@ -2,8 +2,8 @@
 decision_uuid: d71a421a-2164-481c-a0cf-3ff965078097
 decision_slug: 2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it
 title: "A living standard takes its standing from the Decisions that back it"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-16
 concerns: [decision-records, change-control]
 revises:

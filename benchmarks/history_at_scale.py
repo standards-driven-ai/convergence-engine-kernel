@@ -25,11 +25,11 @@ ITEM = """---
 backlog_item_uuid: {item_uuid}
 backlog_item_slug: item-{number}
 title: "Item {number}"
-scope: repository
+scope: {{scope_kind: repository-wide}}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-recorded_by: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc}
+recorded_by: {{member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc}}
 trigger: on-request
 concerns: [privacy]
 cites_decisions: []

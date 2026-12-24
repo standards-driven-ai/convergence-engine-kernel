@@ -2,8 +2,8 @@
 backlog_item_uuid: 75c0095b-e7b9-4e98-8397-afa7eaf0a74d
 backlog_item_slug: context-retrieval-resolves-kernel-paths
 title: "The context tool resolves a kernel path cited from an engine"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09

@@ -2,8 +2,8 @@
 backlog_item_uuid: 708df53b-36c5-486a-bbaf-9c69d9425f5a
 backlog_item_slug: changes-required-in-every-repository
 title: "Changes required in every repository"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15

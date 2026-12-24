@@ -2,8 +2,8 @@
 backlog_item_uuid: 4a3d914f-2ba6-42f7-815a-f3851df89d17
 backlog_item_slug: agent-credentials-and-signing
 title: "Agent access to credentials, and signing across trust boundaries"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-24

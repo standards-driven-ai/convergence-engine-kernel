@@ -2,8 +2,8 @@
 decision_uuid: 3cf30094-1be7-4c08-980a-4b55aee061fb
 decision_slug: 2026-12-05-templates-and-registries-sit-under-the-standards-directory
 title: "Templates and registries are standards, and sit under the standards directory"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-05
 concerns: [repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

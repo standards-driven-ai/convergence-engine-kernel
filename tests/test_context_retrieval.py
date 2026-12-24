@@ -59,7 +59,7 @@ RULE_KIND = """kinds:
 
 def decision(slug: str, record_uuid: str, title: str, relations_yaml: str = "", body: str = "") -> str:
     return (
-        f'---\ndecision_uuid: {record_uuid}\ndecision_slug: {slug}\ntitle: "{title}"\nrecord_schema_version: 1\nscope: repository\ndecided_on: 2026-01-01\n'  # noqa: E501
+        f'---\ndecision_uuid: {record_uuid}\ndecision_slug: {slug}\ntitle: "{title}"\nrecord_schema_version: 3\nscope: {{scope_kind: repository-wide}}\ndecided_on: 2026-01-01\n'  # noqa: E501
         f"concerns: [efficiency]\nratified: {{member_uuid: {A_UUID}}}\n{relations_yaml}---\n\n"
         f"# {title}\n\n## Decision\n\n{body}\n\n## Rationale\n\nBecause.\n"
     )
@@ -173,7 +173,8 @@ def test_a_checklist_that_cites_a_record_governs_it_and_a_backlog_item_does_not(
         repository,
         "checklists/rule-intake.md",
         f"---\nchecklist_uuid: {fixed_uuid(903, 4)}\nchecklist_slug: rule-intake\ntitle: Rule Intake\nrecord_schema_version: 1\n"
-        "scope: repository\nstanding: active\n---\n\n# Rule Intake\n\n## Items\n\n1. Does it follow `rule:keep-it-short`?\n",
+        "scope: {scope_kind: repository-wide}\nstanding: active\n---\n\n"
+        "# Rule Intake\n\n## Items\n\n1. Does it follow `rule:keep-it-short`?\n",
     )
     write(
         repository,

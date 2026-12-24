@@ -2,8 +2,8 @@
 backlog_item_uuid: f5c3f77a-15f7-4d50-a254-154b8db77268
 backlog_item_slug: sample-workspace-from-the-kernel
 title: "A template workspace the kernel generates, to start a group or test an engine from"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-08

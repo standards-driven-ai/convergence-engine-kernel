@@ -2,8 +2,8 @@
 backlog_item_uuid: 7c9213ce-096e-4ea8-b5c3-e647b54e89c9
 backlog_item_slug: templates-and-registries-under-the-standards-directory
 title: "Move templates and registries under the standards directory, as ruled"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-08

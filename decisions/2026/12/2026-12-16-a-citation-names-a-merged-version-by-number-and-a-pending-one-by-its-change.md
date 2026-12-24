@@ -2,8 +2,8 @@
 decision_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940
 decision_slug: 2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change
 title: "A citation names a merged version by its number, and a pending one by the end of its Change's UUID"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-16
 concerns: [change-control, vocabulary]
 revises:

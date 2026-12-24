@@ -2,8 +2,8 @@
 backlog_item_uuid: 3da42025-4b58-4100-b6a5-3540106c5562
 backlog_item_slug: kernel-pin-update
 title: "Moving an engine to a newer kernel commit"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25

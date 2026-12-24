@@ -2,8 +2,8 @@
 backlog_item_uuid: 9aa99720-e3d1-4d45-8ff9-c62d0356feae
 backlog_item_slug: tools-save-fetched-sources
 title: "Tools that fetch outside material save it as a source record"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

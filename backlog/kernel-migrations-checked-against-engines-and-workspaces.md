@@ -2,8 +2,8 @@
 backlog_item_uuid: 5acf0442-39eb-4ae0-8991-115702c2e140
 backlog_item_slug: kernel-migrations-checked-against-engines-and-workspaces
 title: "A kernel migration is checked against the engines and workspaces before the kernel change merges"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-22

@@ -2,8 +2,8 @@
 backlog_item_uuid: fd6fd6e8-37e9-4e98-b0b4-3f56d5c776b4
 backlog_item_slug: guard-reports-readable-through-context-retrieval
 title: "Guardrail reviewers cannot read the pull request description through engine-context-retrieval"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09

@@ -2,8 +2,8 @@
 decision_uuid: eb9454a3-4aac-403e-9f74-8fdf109cc837
 decision_slug: 2026-12-07-a-bare-slug-in-prose-is-flagged-unless-it-is-an-ordinary-word
 title: "A bare slug in prose is flagged, unless the word is also a value, a key or a tool"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-07
 concerns: [sourcing, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

@@ -2,8 +2,8 @@
 decision_uuid: 1a37cb35-0951-4b92-ad35-0e31bcabe26e
 decision_slug: 2026-12-08-a-waiver-lets-one-finding-pass
 title: "A waiver lets one lint or guardrail finding pass, signed, with an optional expiry"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [guardrails, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:03:36Z"}

@@ -2,8 +2,8 @@
 backlog_item_uuid: 943e1298-250e-493d-b1a7-1acd80923843
 backlog_item_slug: review-battery-remaining-tools
 title: "The review battery's remaining tools and its adoption by engines"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-27

@@ -2,8 +2,8 @@
 decision_uuid: 265e38b6-4662-48c6-94b9-e971e5246be7
 decision_slug: 2026-11-25-engines-beyond-the-installed-are-found-through-one-catalog-per-list
 title: "Engines beyond those installed are found through one generated catalog per list"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [repository-structure, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

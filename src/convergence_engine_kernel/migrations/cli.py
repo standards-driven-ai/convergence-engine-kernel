@@ -21,8 +21,10 @@ from pathlib import Path
 
 from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
+from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
-from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps, steps_resolving_guardrails
+from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps, steps_resolving_repository
+from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.versions.index import refresh
 from convergence_engine_kernel.versions.numbering import (
@@ -51,6 +53,22 @@ def _text(path: Path) -> str | None:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return None
+
+
+def _held_standard_modules(root: Path) -> dict[str, str]:
+    """The UUID of each standard module the repository holds, by slug, which the scope step resolves a module's records by.
+    Two modules sharing a slug cannot tell their records apart, so that is refused."""
+    found: dict[str, str] = {}
+    for name in _all_files(root):
+        if Path(name).name != MANIFEST_FILE or "/" not in name:
+            continue
+        identity = module_identity((root / name).read_text(encoding="utf-8"), str(Path(name).parent))
+        if not identity.standard_module_uuid:
+            continue
+        if found.get(identity.standard_module_slug, identity.standard_module_uuid) != identity.standard_module_uuid:
+            raise MalformedRecord(f"two standard modules here are both `{identity.standard_module_slug}`; give each its own slug")
+        found[identity.standard_module_slug] = identity.standard_module_uuid
+    return found
 
 
 def _move_records(root: Path, paths: list[str], check: bool) -> int:
@@ -135,7 +153,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     # Read only when a waiver names a guardrail: gathering them loads the selected standard modules.
     in_force = functools.cache(lambda: guardrails_in_force(root))
-    steps = steps_resolving_guardrails(lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()))
+    try:
+        standard_modules = _held_standard_modules(root)
+    except KernelError as error:
+        print(f"engine-migrate: {error}", file=sys.stderr)
+        return 2
+    steps = steps_resolving_repository(lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()), standard_modules)
     refused = 0
     for name in migrated_paths(_all_files(root), steps):
         text = (root / name).read_text(encoding="utf-8")

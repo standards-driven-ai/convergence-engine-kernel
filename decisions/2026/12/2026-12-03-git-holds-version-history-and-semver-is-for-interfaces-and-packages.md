@@ -2,8 +2,8 @@
 decision_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d
 decision_slug: 2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages
 title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-03
 concerns: [change-control, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

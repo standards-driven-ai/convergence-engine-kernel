@@ -2,8 +2,8 @@
 backlog_item_uuid: 9f7b72c0-869d-47f1-912c-48423741e0d4
 backlog_item_slug: maintenance-branches-in-many-module-repositories
 title: "The maintenance-branch procedure and its check for repositories of many standard modules"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

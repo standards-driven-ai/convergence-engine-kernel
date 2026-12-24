@@ -2,8 +2,8 @@
 decision_uuid: 6410e4fe-75a8-4dd3-8e4a-ffab63839199
 decision_slug: 2026-12-09-facets-make-standard-modules-composable
 title: "Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [standards-packages, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T13:13:18Z"}

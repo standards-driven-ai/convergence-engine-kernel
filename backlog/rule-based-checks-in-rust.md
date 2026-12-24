@@ -2,8 +2,8 @@
 backlog_item_uuid: 302fb527-d15b-4bb2-8e5c-1c2ba09d2638
 backlog_item_slug: rule-based-checks-in-rust
 title: "Port the rule-based checks to Rust, run side by side first"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-01

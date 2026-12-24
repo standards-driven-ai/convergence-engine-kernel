@@ -16,6 +16,7 @@ from convergence_engine_kernel.grants.model import (
     Within,
     names_may_denote_one_capability,
 )
+from convergence_engine_kernel.record_scopes import REPOSITORY_WIDE, STANDARD_MODULE
 
 
 class Outcome(StrEnum):
@@ -24,17 +25,17 @@ class Outcome(StrEnum):
     NOT_ALLOWED = "not-allowed"
 
 
-def _scope_class(coverage: Coverage) -> str:
-    return "repository" if coverage.package_uuid is None else "package"
+def _scope_kind(coverage: Coverage) -> str:
+    return REPOSITORY_WIDE if coverage.standard_module_uuid is None else STANDARD_MODULE
 
 
 def _covers_key(key: str, values: tuple[str, ...], coverage: Coverage) -> bool:
     if key == "engine_uuids":
         return coverage.engine_uuid is not None and (WILDCARD in values or coverage.engine_uuid in values)
-    if key == "package_uuids":
-        return coverage.package_uuid is not None and coverage.package_uuid in values
-    if key == "scopes":
-        return _scope_class(coverage) in values
+    if key == "standard_module_uuids":
+        return coverage.standard_module_uuid is not None and coverage.standard_module_uuid in values
+    if key == "scope_kinds":
+        return _scope_kind(coverage) in values
     if key == "concerns":
         # A statement limited to some concerns never covers a record that lists none.
         return bool(coverage.concerns) and (WILDCARD in values or set(coverage.concerns) <= set(values))
@@ -71,15 +72,16 @@ def decide(grant: Grant, capability_names: tuple[str, ...], coverage: Coverage) 
     return Outcome.NOT_ALLOWED
 
 
-def _implied_scopes(within: Within) -> tuple[str, ...] | None:
-    """A statement limited to packages holds only for package-scoped records, whether or not it says so in `scopes`."""
-    if within.values("scopes") is not None:
-        return within.values("scopes")
-    return ("package",) if within.values("package_uuids") is not None else None
+def _implied_scope_kinds(within: Within) -> tuple[str, ...] | None:
+    """A statement limited to standard modules holds only for records whose scope is a standard module, whether or not it
+    says so in `scope_kinds`."""
+    if within.values("scope_kinds") is not None:
+        return within.values("scope_kinds")
+    return (STANDARD_MODULE,) if within.values("standard_module_uuids") is not None else None
 
 
 def _key_values(within: Within, key: str) -> tuple[str, ...] | None:
-    return _implied_scopes(within) if key == "scopes" else within.values(key)
+    return _implied_scope_kinds(within) if key == "scope_kinds" else within.values(key)
 
 
 def contains(outer: Within, inner: Within) -> bool:

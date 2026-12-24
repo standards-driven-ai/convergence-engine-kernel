@@ -3,7 +3,7 @@ change_uuid: $change_uuid
 change_slug: $change_slug
 title: $title_yaml
 record_schema_version: 2
-scope: repository
+scope: $scope
 concerns: $concerns_yaml
 recorded_by: $recorded_by
 $change_link_lines

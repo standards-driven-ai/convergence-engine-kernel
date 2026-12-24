@@ -2,8 +2,8 @@
 backlog_item_uuid: 5558c399-d7d2-4643-a4a1-5876bd7a948d
 backlog_item_slug: posture-per-product
 title: "A selectable posture per product that guides assumptions"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-27

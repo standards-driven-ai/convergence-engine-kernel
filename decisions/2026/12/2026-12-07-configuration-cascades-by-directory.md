@@ -2,8 +2,8 @@
 decision_uuid: 35b870ed-c707-4535-a884-868858a11cd1
 decision_slug: 2026-12-07-configuration-cascades-by-directory
 title: "Configuration cascades by directory, the deepest file deciding"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-07
 concerns: [change-control, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

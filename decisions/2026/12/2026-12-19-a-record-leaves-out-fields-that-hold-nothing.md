@@ -2,8 +2,8 @@
 decision_uuid: 21ae2058-2913-4cf6-af43-bb775503f00b
 decision_slug: 2026-12-19-a-record-leaves-out-fields-that-hold-nothing
 title: "A record leaves out fields that hold nothing"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-19
 concerns: [vocabulary, guardrails]
 ---

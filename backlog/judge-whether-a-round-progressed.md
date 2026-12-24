@@ -2,8 +2,8 @@
 backlog_item_uuid: f92939ae-add9-403d-ac80-9f4bc9a407bd
 backlog_item_slug: judge-whether-a-round-progressed
 title: "Judge whether a convergence round progressed, and raise a missed approach as a challenge"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-11-25

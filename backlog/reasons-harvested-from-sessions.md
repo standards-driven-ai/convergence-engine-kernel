@@ -2,8 +2,8 @@
 backlog_item_uuid: 161e381d-8069-4cde-8f13-f77b88a5262a
 backlog_item_slug: reasons-harvested-from-sessions
 title: "Reasons a member gives looking forward outrank corrections harvested from sessions"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07

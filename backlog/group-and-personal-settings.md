@@ -2,8 +2,8 @@
 backlog_item_uuid: a276030a-ba46-4fb9-a6a8-0d6fdb1c3420
 backlog_item_slug: group-and-personal-settings
 title: "Classify every setting as group or personal, and let a member override only personal ones"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

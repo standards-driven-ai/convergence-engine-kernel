@@ -2,8 +2,8 @@
 backlog_item_uuid: e0152177-044e-41b9-9fa7-74b87a7187c6
 backlog_item_slug: registry-conflicts-merge-locally
 title: "Registry tables that merge by union must be merged locally, since GitHub's merge ignores the union driver"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

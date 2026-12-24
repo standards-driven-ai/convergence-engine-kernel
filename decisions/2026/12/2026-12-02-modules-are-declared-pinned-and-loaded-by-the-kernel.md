@@ -2,8 +2,8 @@
 decision_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674
 decision_slug: 2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel
 title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-02
 concerns: [standards-packages, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

@@ -2,8 +2,8 @@
 decision_uuid: f6d405ed-53de-48f2-a8bc-d4b7b172ec33
 decision_slug: 2026-11-26-decision-slugs-are-a-date-and-words
 title: "A Decision's slug is its date and words, and it is filed by scope, year and month"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-26
 concerns: [decision-records, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

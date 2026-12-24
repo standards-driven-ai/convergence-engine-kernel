@@ -2,8 +2,8 @@
 backlog_item_uuid: ee21bd8d-d06c-486c-9e8d-2fa0ed87a464
 backlog_item_slug: sign-off-by-file-pattern
 title: "Sign-off required by file-name pattern"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-07

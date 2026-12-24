@@ -2,8 +2,8 @@
 backlog_item_uuid: 7e271003-4b09-454a-b754-b44f5a66676b
 backlog_item_slug: principle-alignment-check
 title: "The alignment check: principles in tension, settled by the product's posture"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

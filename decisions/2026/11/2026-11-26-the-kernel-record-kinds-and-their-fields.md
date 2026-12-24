@@ -2,8 +2,8 @@
 decision_uuid: f380b5b6-3310-4dea-a305-a71944883c33
 decision_slug: 2026-11-26-the-kernel-record-kinds-and-their-fields
 title: "The kernel's record kinds and their fields"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-26
 concerns: [decision-records, vocabulary, change-control, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

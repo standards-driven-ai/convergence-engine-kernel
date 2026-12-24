@@ -2,8 +2,8 @@
 backlog_item_uuid: 474336cb-7a45-4080-aae7-8e37206bf69a
 backlog_item_slug: module-depth-limit
 title: "A limit on what one request through a chain of standard modules hands a session"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

@@ -2,8 +2,8 @@
 backlog_item_uuid: 5b39cb82-cd42-4f02-918c-006b358e1917
 backlog_item_slug: engine-maturity-rating
 title: "A maturity rating for engines, in a few clearly demarcated grades"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-28

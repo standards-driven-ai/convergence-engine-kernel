@@ -2,8 +2,8 @@
 decision_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225
 decision_slug: 2026-11-26-measurement-is-an-advanced-opt-in
 title: "Measurement that costs tokens or time is an advanced opt-in"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-26
 concerns: [efficiency, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

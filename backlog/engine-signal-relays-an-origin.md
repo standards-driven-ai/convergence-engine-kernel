@@ -2,8 +2,8 @@
 backlog_item_uuid: bee12757-60eb-4b60-9bd4-b0d80668ac53
 backlog_item_slug: engine-signal-relays-an-origin
 title: "engine-signal passes a member's words back with their origin"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08

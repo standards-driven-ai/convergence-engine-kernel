@@ -2,8 +2,8 @@
 pattern_uuid: 31b1eafb-17a1-4f48-9445-67ebcfcb7ab0
 pattern_slug: relationship-field-names
 title: "A Relationship Field's Name"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: data-shape
 governed_by:

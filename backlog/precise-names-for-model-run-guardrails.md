@@ -2,8 +2,8 @@
 backlog_item_uuid: 42b21178-0908-4ece-87ff-d26906f32f9a
 backlog_item_slug: precise-names-for-model-run-guardrails
 title: "More precise names for the kinds of model-run guardrails"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-02

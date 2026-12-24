@@ -35,6 +35,7 @@ DECISION, BACKLOG, REGISTRY, GUARDRAIL = KINDS["decision"], KINDS["backlog_item"
 VOCABULARIES = Vocabularies(
     {
         "standings": frozenset({"draft", "active"}),
+        "scope-kinds": frozenset({"repository-wide", "standard-module"}),
         "concerns": frozenset({"vocabulary", "privacy"}),
         "backlog-kinds": frozenset({"gap", "idea"}),
         "backlog-item-statuses": frozenset({"open"}),
@@ -43,8 +44,9 @@ VOCABULARIES = Vocabularies(
 )
 VERSIONS = referenceable_uuid_versions(KINDS)
 DECISION_SLUG = "2026-11-25-one-header"
-IDENTITY = f'decision_uuid: {fixed_uuid(1, 4)}\ndecision_slug: {DECISION_SLUG}\ntitle: "One header"\nrecord_schema_version: 2\n'
-HEADER = IDENTITY + "scope: repository\ndecided_on: 2026-11-25\nconcerns: [vocabulary]\n"
+IDENTITY = f'decision_uuid: {fixed_uuid(1, 4)}\ndecision_slug: {DECISION_SLUG}\ntitle: "One header"\nrecord_schema_version: 3\n'
+REPOSITORY_WIDE = "scope: {scope_kind: repository-wide}"
+HEADER = IDENTITY + REPOSITORY_WIDE + "\ndecided_on: 2026-11-25\nconcerns: [vocabulary]\n"
 AUTHORS = "## Authors and Contributors\n\n- **Authors:** `00000000-0000-4000-8000-000000000070`\n"
 RATIONALE = "## Rationale\n\nBecause.\n\n**When to revisit:** never.\n\n"
 TWO_OPTIONS = "### One\n\n### Two\n\n"
@@ -63,7 +65,8 @@ def check_decision(text: str) -> list[str]:
 
 
 BACKLOG_HEADER = (
-    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 3\nscope: repository\nbacklog_item_status: open\n"  # noqa: E501
+    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 4\n"
+    f"{REPOSITORY_WIDE}\nbacklog_item_status: open\n"
     f"categories: [gap]\ndiscovered_on: 2026-11-25\nrecorded_by: {{member_uuid: {fixed_uuid(3, 4)}}}\n"
     "trigger: on-request\nconcerns: [privacy]\n"
     f"cites_decisions: [{{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: One header}}]\n"
@@ -121,12 +124,12 @@ class TestCheckRecord:
         "front_matter, expected",
         [
             (
-                f"decision_slug: {DECISION_SLUG}\ndecision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 2\n"
+                f"decision_slug: {DECISION_SLUG}\ndecision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 3\n"
                 + HEADER[len(IDENTITY) :],
                 ["IDENTITY_FIRST"],
             ),
             (
-                f"decision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 2\ndecision_slug: {DECISION_SLUG}\n"
+                f"decision_uuid: {fixed_uuid(1, 4)}\ntitle: One header\nrecord_schema_version: 3\ndecision_slug: {DECISION_SLUG}\n"
                 + HEADER[len(IDENTITY) :],
                 ["IDENTITY_FIRST"],
             ),
@@ -137,7 +140,9 @@ class TestCheckRecord:
             (HEADER.replace('"One header"', "Another"), ["TITLE_MATCHES_H1"]),
             (HEADER.replace("decided_on: 2026-11-25", "decided_on: 2026-11-24"), ["SLUG_DATE"]),
             (HEADER.replace("decided_on: 2026-11-25", "decided_on: soon"), ["SLUG_DATE", "FIELD_VALUE"]),
-            (HEADER.replace("scope: repository", "scope: bookkeeping"), ["FIELD_VALUE"]),
+            (HEADER.replace(REPOSITORY_WIDE, "scope: bookkeeping"), ["FIELD_VALUE"]),
+            (HEADER.replace(REPOSITORY_WIDE, "scope: repository"), ["FIELD_VALUE"]),
+            (HEADER.replace(REPOSITORY_WIDE, "scope: {scope_kind: repository}"), ["FIELD_VALUE"]),
             (HEADER.replace("[vocabulary]", "[naming]"), ["FIELD_VALUE"]),
             (HEADER.replace("[vocabulary]", "[]"), ["FIELDS_ALLOWED", "FIELD_VALUE"]),  # a required field holding nothing
             (HEADER.replace("[vocabulary]", "[vocabulary, vocabulary]"), ["FIELD_VALUE"]),
@@ -189,7 +194,7 @@ class TestCheckRecord:
         ]
 
     def test_trailing_comments_and_a_body_comment_are_not_template_guidance(self) -> None:
-        trailing = HEADER.replace("scope: repository", "scope: repository  # the record's home")
+        trailing = HEADER.replace(REPOSITORY_WIDE, REPOSITORY_WIDE + "  # the record's home")
         assert check_decision(decision_text(trailing)) == []
         assert check_decision(decision_text(body="# One header\n" + SECTIONS + "\n```yaml\n# a code comment\n```\n")) == []
 
@@ -319,7 +324,8 @@ class TestRatificationMark:
             ", covered_as: {}",
             ", covered_as: {concerns: vocabulary}",
             ", covered_as: {concerns: [], engine_uuid: not-a-uuid}",
-            ", covered_as: {concerns: [], package_uuid: 1}",
+            ", covered_as: {concerns: [], standard_module_uuid: 1}",
+            ", covered_as: {concerns: [], package_uuid: " + fixed_uuid(72, 4) + "}",
             ", covered_as: {concerns: [], result_kind: ''}",
             ", covered_as: {concerns: [], scope: repository}",
         ],

@@ -2,8 +2,8 @@
 decision_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7
 decision_slug: 2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers
 title: "One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-15
 concerns: [change-control]
 decision_form: directive

@@ -2,8 +2,8 @@
 backlog_item_uuid: 1116b820-1b0f-400e-94a6-c09163c64d54
 backlog_item_slug: module-trust
 title: "Trust rules before an outside publisher's standard module is selected"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-02

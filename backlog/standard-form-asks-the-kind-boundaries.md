@@ -2,8 +2,8 @@
 backlog_item_uuid: 422fb37a-a525-4ea3-9ba7-d8a62878c20e
 backlog_item_slug: standard-form-asks-the-kind-boundaries
 title: "The standard-form guardrail asks the kind boundaries"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-09

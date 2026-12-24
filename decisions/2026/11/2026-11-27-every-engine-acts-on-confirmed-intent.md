@@ -2,8 +2,8 @@
 decision_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d
 decision_slug: 2026-11-27-every-engine-acts-on-confirmed-intent
 title: "Every engine acts on confirmed intent, which may be settled before the engine is called"
-record_schema_version: 2
-scope: repository
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [session-conduct]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}

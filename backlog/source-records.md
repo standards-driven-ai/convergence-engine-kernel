@@ -2,8 +2,8 @@
 backlog_item_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0
 backlog_item_slug: source-records
 title: "Source records: a form, a source field, a template per form, and research management"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-04

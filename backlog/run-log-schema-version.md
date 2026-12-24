@@ -2,8 +2,8 @@
 backlog_item_uuid: 40ed9b92-cf0c-4b23-b16f-4f2f21dd8495
 backlog_item_slug: run-log-schema-version
 title: "Run logs carry a record schema version, with a template and a migration step"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09

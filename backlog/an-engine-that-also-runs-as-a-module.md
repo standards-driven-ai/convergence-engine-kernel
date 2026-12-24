@@ -2,8 +2,8 @@
 backlog_item_uuid: 8a1006e3-3097-4d05-b110-dd8dd0115808
 backlog_item_slug: an-engine-that-also-runs-as-a-module
 title: "Whether an engine may also run as a standard module inside another engine"
-record_schema_version: 3
-scope: repository
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-26
