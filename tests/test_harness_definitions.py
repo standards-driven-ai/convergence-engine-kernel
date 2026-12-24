@@ -18,7 +18,15 @@ from convergence_engine_kernel.harness.definitions import (
 )
 from convergence_engine_kernel.harness.install import CREATED, REMOVED, UNCHANGED, UPDATED, install, read_definitions, read_grade_models
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE
-from convergence_engine_kernel.harness.renderers import harness_model, is_rendered, render_agent, render_skill
+from convergence_engine_kernel.harness.renderers import (
+    MAIN_SESSION_GAP_FIELD,
+    harness_model,
+    is_rendered,
+    main_session_gaps,
+    render_agent,
+    render_agent_files,
+    render_skill,
+)
 from tests.agent_definition_texts import as_record
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
@@ -184,7 +192,9 @@ class TestParsing:
         grade_models = read_grade_models(KERNEL_ROOT)
         for harness in (CLAUDE_CODE, OPENCODE):
             for each in definitions.agents:
-                assert is_rendered(render_agent(harness, each, {}, grade_models).text)
+                files = render_agent_files(harness, each, {}, grade_models)
+                assert all(is_rendered(file.text) for file in files)
+                assert bool(files) is (harness == OPENCODE or each.name != "engine-lead")
 
 
 class TestModels:
@@ -259,6 +269,52 @@ class TestOpenCode:
     def test_a_mapped_model_is_used(self) -> None:
         rendered = render_agent(OPENCODE, agent(), {OPENCODE: {"claude-haiku-5-5": "ollama/qwen2.5:3b"}})
         assert front_matter(rendered.text)["model"] == "ollama/qwen2.5:3b"
+
+
+LEAD = as_record("""---
+name: engine-lead
+description: "The main session."
+---
+
+Lead the work.
+""")
+
+
+class TestMainSession:
+    """The main session's definition, `engine-lead`, is never rendered as a subagent file (guideline:harness-support
+    § Agent and Skill Definitions)."""
+
+    def test_opencode_renders_it_as_a_primary_agent(self) -> None:
+        (rendered,) = render_agent_files(OPENCODE, parse_agent_definition("engine-lead", LEAD), {})
+        assert front_matter(rendered.text)["mode"] == "primary" and "Lead the work." in rendered.text
+        assert rendered.path == PurePosixPath("agents/engine-lead.md")
+
+    def test_every_other_agent_stays_an_opencode_subagent(self) -> None:
+        assert front_matter(render_agent(OPENCODE, agent(), {}).text)["mode"] == "subagent"
+
+    def test_claude_code_renders_it_nowhere_and_reports_the_gap(self) -> None:
+        lead = parse_agent_definition("engine-lead", LEAD)
+        assert render_agent_files(CLAUDE_CODE, lead, {}) == []
+        (gap,) = main_session_gaps(CLAUDE_CODE, lead)
+        assert (gap.field, gap.definition) == (MAIN_SESSION_GAP_FIELD, ".agent-definitions/agents/engine-lead.md")
+        with pytest.raises(MalformedRecord, match=r"renders \.agent-definitions/agents/engine-lead\.md nowhere"):
+            render_agent(CLAUDE_CODE, lead, {})
+
+    def test_no_gap_for_another_agent_or_for_opencode(self) -> None:
+        assert main_session_gaps(CLAUDE_CODE, agent()) == ()
+        assert main_session_gaps(OPENCODE, parse_agent_definition("engine-lead", LEAD)) == ()
+
+    @pytest.mark.usefixtures("without_shipped_definitions")
+    def test_install_removes_a_lead_rendered_earlier_as_a_claude_code_subagent(self, repository: Path, home: Path) -> None:
+        (repository / ".agent-definitions" / "agents" / "engine-lead.md").write_text(LEAD, encoding="utf-8")
+        earlier = repository / ".claude" / "agents" / "engine-lead.md"
+        earlier.parent.mkdir(parents=True)
+        earlier.write_text(render_agent(CLAUDE_CODE, agent(), {}).text.replace("name: reader", "name: engine-lead"), encoding="utf-8")
+        installation = install(repository, [CLAUDE_CODE, OPENCODE])
+        written = {each.path.relative_to(repository).as_posix(): each.outcome for each in installation.installed}
+        assert written[".claude/agents/engine-lead.md"] == REMOVED and not earlier.exists()
+        assert written[".opencode/agents/engine-lead.md"] == CREATED
+        assert [gap.field for gap in installation.gaps if gap.definition.endswith("engine-lead.md")] == [MAIN_SESSION_GAP_FIELD]
 
 
 class TestSkills:

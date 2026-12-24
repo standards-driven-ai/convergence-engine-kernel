@@ -53,6 +53,7 @@ from convergence_engine_kernel.harness.renderers import (
     Gap,
     Rendered,
     is_rendered,
+    main_session_gaps,
     render_agent_files,
     render_skill,
 )
@@ -260,6 +261,7 @@ def install(root: Path, harnesses: list[str]) -> Installation:
             installed.append(Installed(harness, path, install_opencode(path)))
         rendered = rendered_definitions(harness, definitions, config, grade_models)
         gaps += [gap for file in rendered for gap in file.gaps]
+        gaps += [gap for agent in definitions.agents for gap in main_session_gaps(harness, agent)]
         fallbacks += list(dict.fromkeys(file.resolved_grade for file in rendered if file.resolved_grade and file.resolved_grade.fell_back))
         installed += install_definitions(harness, harness_directory(harness, root), rendered)
     return Installation(installed, gaps, fallbacks)

@@ -9,6 +9,18 @@
   `permissions.mdx`, source `packages/core/src/config/plugin/agent.ts`, `packages/schema/src/config/agent.ts`; read
   2026-12-05).
 
+The main session's definition (`engine-lead`, `MAIN_SESSION_DEFINITION`) is the session itself, never a subagent, so it is
+never rendered as a subagent file:
+
+- OpenCode: it is rendered as a primary agent, `mode: primary`, which "Runs as the main agent for a session", where a
+  subagent "Runs only in a child session through the `subagent` tool" (opencode.ai/docs/agents § Modes, read 2026-12-23).
+- Claude Code: it is rendered nowhere, and returned as a gap. Claude Code reads an agent file in `agents/` both as a
+  subagent and, with `--agent` or the `agent` setting, as the main session (code.claude.com/docs/en/sub-agents § Run the
+  whole session as a subagent, read 2026-12-23), so no file there is the main session's alone; and every subagent loads
+  the project's instructions, `CLAUDE.md` and `.claude/rules/` among them (sub-agents § What loads at startup;
+  code.claude.com/docs/en/memory § Organize rules with `.claude/rules/`, read 2026-12-23), so rendering it there would
+  hand the lead's instructions to every subagent. The repository's own `CLAUDE.md` carries the session's instructions.
+
 A field a harness cannot carry is never dropped silently: the renderer returns it as a gap, and the rendered file names
 it in a comment. Each path is relative to the harness's directory (`.claude`, `.opencode`, or the person's own).
 """
@@ -25,6 +37,7 @@ from convergence_engine_kernel.harness.definitions import (
     EDIT,
     GLOB,
     GREP,
+    MAIN_SESSION_DEFINITION,
     READ,
     SHELL,
     SKILL_DEFINITIONS,
@@ -62,6 +75,13 @@ _OPENCODE_ACTIONS = {
 _CLAUDE_CODE_ALIASES = ("sonnet", "opus", "haiku", "fable", "inherit")
 _CLAUDE_MODEL_PREFIX = "claude-"
 _OPENCODE_ANTHROPIC_PROVIDER = "anthropic"
+OPENCODE_PRIMARY_MODE, OPENCODE_SUBAGENT_MODE = "primary", "subagent"
+MAIN_SESSION_GAP_FIELD = "the main session's definition"
+_CLAUDE_CODE_MAIN_SESSION_NOTE = (
+    "Claude Code reads every agent file as a subagent, and every subagent loads the project's instructions, so it is "
+    "rendered nowhere; the repository's CLAUDE.md carries the session's instructions (code.claude.com/docs/en/sub-agents "
+    "§ Run the whole session as a subagent and § What loads at startup, read 2026-12-23)."
+)
 
 
 @dataclass(frozen=True)
@@ -142,7 +162,8 @@ def _permission(action: str, resource: str, effect: str) -> str:
 
 def _opencode_agent(definition: AgentDefinition, name: str, model_lines: list[str], resolved: ResolvedGrade | None) -> Rendered:
     source = AGENT_DEFINITIONS / f"{definition.name}.md"
-    fields = [f"description: {yaml_quoted(definition.description)}", "mode: subagent", *model_lines]
+    mode = OPENCODE_PRIMARY_MODE if is_main_session(definition) else OPENCODE_SUBAGENT_MODE
+    fields = [f"description: {yaml_quoted(definition.description)}", f"mode: {mode}", *model_lines]
     if definition.tools is not None:
         rules = [_permission("*", "*", "deny")]
         for tool in definition.tools:
@@ -158,22 +179,36 @@ def model_slug(model: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", model.lower()).strip("-")
 
 
+def is_main_session(definition: AgentDefinition) -> bool:
+    return definition.name == MAIN_SESSION_DEFINITION
+
+
+def main_session_gaps(harness: str, definition: AgentDefinition) -> tuple[Gap, ...]:
+    """The main session's definition where `harness` renders it nowhere: Claude Code."""
+    if not is_main_session(definition) or harness != CLAUDE_CODE:
+        return ()
+    return (Gap(CLAUDE_CODE, str(AGENT_DEFINITIONS / f"{definition.name}.md"), MAIN_SESSION_GAP_FIELD, _CLAUDE_CODE_MAIN_SESSION_NOTE),)
+
+
 def render_agent_files(
     harness: str, definition: AgentDefinition, model_map: Mapping[str, Mapping[str, str]], grade_models: GradeModels | None = None
 ) -> list[Rendered]:
     """`definition` as `harness` reads it. A capability grade resolves through `grade_models` to its first available
     model, and the rendered file names the grade, its models and any fallback. When the lead chooses the model, one
-    more copy, `{name}-{model}`, is rendered for each further model the grade offers."""
+    more copy, `{name}-{model}`, is rendered for each further model the grade offers. The main session's definition is
+    never a subagent: OpenCode's primary agent, and nothing for Claude Code (`main_session_gaps`)."""
     if harness == CLAUDE_CODE:
         render = _claude_code_agent
     elif harness == OPENCODE:
         render = _opencode_agent
     else:
         raise MalformedRecord(f"no renderer for the harness `{harness}`")
+    if is_main_session(definition) and harness == CLAUDE_CODE:
+        return []
     resolved = _resolved_grade(harness, definition, grade_models)
     chosen = resolved.model if resolved is not None else None
     files = [render(definition, definition.name, _model_line(harness, definition, model_map, chosen), resolved)]
-    if resolved is not None and definition.lead_chooses_model:
+    if resolved is not None and definition.lead_chooses_model and not is_main_session(definition):
         files += [
             render(definition, f"{definition.name}-{model_slug(model)}", [f"model: {model}"], resolved) for model in resolved.models[1:]
         ]
@@ -183,8 +218,11 @@ def render_agent_files(
 def render_agent(
     harness: str, definition: AgentDefinition, model_map: Mapping[str, Mapping[str, str]], grade_models: GradeModels | None = None
 ) -> Rendered:
-    """The agent's own file, on its grade's default model when it names one."""
-    return render_agent_files(harness, definition, model_map, grade_models)[0]
+    """The agent's own file, on its grade's default model when it names one; refused where the harness renders it nowhere."""
+    files = render_agent_files(harness, definition, model_map, grade_models)
+    if not files:
+        raise MalformedRecord(f"{harness} renders {AGENT_DEFINITIONS}/{definition.name}.md nowhere: {MAIN_SESSION_GAP_FIELD}")
+    return files[0]
 
 
 def render_skill(harness: str, definition: SkillDefinition) -> Rendered:

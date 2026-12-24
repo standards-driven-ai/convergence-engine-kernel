@@ -22,7 +22,12 @@ from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
-from convergence_engine_kernel.harness.definitions import AGENT_DEFINITION_KIND, AGENT_DEFINITIONS, SHIPPED_DEFINITIONS
+from convergence_engine_kernel.harness.definitions import (
+    AGENT_DEFINITION_KIND,
+    AGENT_DEFINITIONS,
+    MAIN_SESSION_DEFINITION,
+    SHIPPED_DEFINITIONS,
+)
 from convergence_engine_kernel.harness.renderers import model_slug
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.kernel_data import kernel_data_root
@@ -37,8 +42,6 @@ MEMBER_FORM_KEYS = frozenset({MEMBER_UUID_KEY})
 # Set by the harness for each command an agent runs (guideline:harness-support § What Made a Record).
 AGENT_NAME_VARIABLE = "ENGINE_AGENT_NAME"
 AGENT_MODEL_VARIABLE = "ENGINE_AGENT_MODEL"
-# The definition a plain main session runs under: the harness names no agent there.
-MAIN_SESSION_DEFINITION = "engine-lead"
 ENGINE_UUID_VERSION = 4
 NOT_SUPPLIED = (
     f"an agent-made record takes its agent and model from the harness, which sets {AGENT_NAME_VARIABLE} (empty in a main "

@@ -30,6 +30,9 @@ READ, GLOB, GREP, SHELL, EDIT, WEB_FETCH, WEB_SEARCH = "read", "glob", "grep", "
 TOOLS = (READ, GLOB, GREP, SHELL, EDIT, WEB_FETCH, WEB_SEARCH)
 # A name both harnesses accept as an ID and as a file or directory name.
 _NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+# The definition a session runs under when the harness names no agent: the session itself, never a subagent
+# (guideline:harness-support § Agent and Skill Definitions).
+MAIN_SESSION_DEFINITION = "engine-lead"
 AGENT_DEFINITION_KIND = "agent_definition"
 UUID_FIELD, SLUG_FIELD, TITLE_FIELD = "agent_definition_uuid", "agent_definition_slug", "title"
 SCHEMA_VERSION_FIELD = "record_schema_version"
