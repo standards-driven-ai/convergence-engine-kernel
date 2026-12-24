@@ -3,7 +3,7 @@ change_uuid: 01a28108-3d74-71c3-8552-275a5f237837
 change_slug: a-living-standard-takes-its-standing-from-its-decisions
 title: "A living standard takes its standing from the Decisions that back it"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [decision-records, change-control]
 covers_records: [{record_uuid: d71a421a-2164-481c-a0cf-3ff965078097, effect: added}, {record_uuid: 1ffb8b3b-ce20-415f-a8eb-3a0b0f2fcab1, effect: altered}, {record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, effect: altered}]
 requested_in: member-request
