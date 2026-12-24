@@ -3,7 +3,7 @@ change_uuid: 01a28289-107b-7606-a6b8-207b7a3565d5
 change_slug: a-citation-names-its-version-by-number-or-pending-change
 title: "A citation names its version by number, or by its Change while unmerged"
 record_schema_version: 2
-scope: repository
+scope: {scope_kind: repository-wide}
 concerns: [change-control, vocabulary]
 covers_records: [{record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, effect: added}]
 requested_in: member-request
