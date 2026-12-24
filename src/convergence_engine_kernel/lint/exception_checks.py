@@ -1,13 +1,14 @@
 """Lint's checks of Assumptions and waivers, and the waivers' effect on findings (guideline:assumptions-objections-and-waivers).
 
 An Assumption not yet accepted by the member who owns its answer names what permitted filling the gap without asking
-(ASSUMPTION_GATE). A waiver names a lint check a waiver may cover, or a guardrail this repository holds, at a file that
-exists (WAIVER_TARGET); it applies only once marked, and only while the file it covers is unchanged since it was signed,
-so it never covers more than was signed (WAIVER_LAPSED otherwise). A finding a waiver covers is reported as a notice
-(WAIVED). The form of each field (a reference, a check ID, a path, a digest, a fingerprint) is its type's, reported once
-by FIELD_VALUE, REFERENCE_OBJECT, REFERENCE_RESOLVES or FIELDS_ALLOWED; a waiver whose fields fail them covers nothing,
-and WAIVER_TARGET does not report the same fault again. Lint never reads today's date: a waiver past its `expires_on`
-still applies here, and is reported by a query that passes the date.
+(ASSUMPTION_GATE). A waiver names a lint check a waiver may cover, or one guardrail in force here (the pinned kernel's, a
+selected standard module's or the repository's own, with no other in force under its slug), at a file that exists
+(WAIVER_TARGET); it applies only once marked, and only while the file it covers is unchanged since it was signed, so it
+never covers more than was signed (WAIVER_LAPSED otherwise). A finding a waiver covers is reported as a notice (WAIVED).
+The form of each field (a reference, a check ID, a path, a digest, a fingerprint) is its type's, reported once by
+FIELD_VALUE, REFERENCE_OBJECT, REFERENCE_RESOLVES or FIELDS_ALLOWED; a waiver whose fields fail them covers nothing, and
+WAIVER_TARGET does not report the same fault again. Lint never reads today's date: a waiver past its `expires_on` still
+applies here, and is reported by a query that passes the date.
 """
 
 import hashlib
@@ -25,6 +26,7 @@ from convergence_engine_kernel.lint.checks import (
     is_sha256,
 )
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS, Finding
+from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, ambiguity
 
 ASSUMPTION_KIND = "assumption"
 WAIVER_KIND = "waiver"
@@ -101,7 +103,7 @@ def _well_typed(fields: Mapping[str, Any]) -> bool:
 
 
 def _waived_check_id(
-    fields: Mapping[str, Any], held_guardrail_slugs: Mapping[str, str], known_records: Mapping[str, RecordSummary]
+    fields: Mapping[str, Any], guardrails: GuardrailsBySlug, known_records: Mapping[str, RecordSummary]
 ) -> tuple[str | None, str | None]:
     """The check ID a well-typed waiver covers, or why it covers none; (None, None) when the fault is another check's to report."""
     if WAIVES_LINT_CHECK_FIELD in fields:
@@ -116,10 +118,17 @@ def _waived_check_id(
     target = known_records.get(guardrail_uuid)
     if target is not None and target.kind_name != GUARDRAIL_KIND:
         return None, None  # REFERENCE_OBJECT reports it
-    if guardrail_uuid not in held_guardrail_slugs:
-        named = guardrail_check_id(target.slug) if target is not None else f"guardrail {guardrail_uuid}"
-        return None, f"{WAIVES_GUARDRAIL_FIELD} names {named}, a guardrail this repository does not hold"
-    return guardrail_check_id(held_guardrail_slugs[guardrail_uuid]), None
+    named = next(
+        (guardrail for holders in guardrails.values() for guardrail in holders if guardrail.guardrail_uuid == guardrail_uuid), None
+    )
+    if named is None:
+        label = guardrail_check_id(target.slug) if target is not None else f"guardrail {guardrail_uuid}"
+        in_force = "the pinned kernel's, a selected standard module's or this repository's own"
+        return None, f"{WAIVES_GUARDRAIL_FIELD} names {label}, which is not a guardrail in force here ({in_force})"
+    holders = guardrails[named.guardrail_slug]
+    if len(holders) > 1:
+        return None, f"{WAIVES_GUARDRAIL_FIELD} names {ambiguity(named.guardrail_slug, holders)}"
+    return guardrail_check_id(named.guardrail_slug), None
 
 
 def read_waivers(
@@ -127,12 +136,11 @@ def read_waivers(
     texts: Callable[[str], str],
     known_records: Mapping[str, RecordSummary],
     exists: Callable[[str], bool],
+    guardrails: GuardrailsBySlug,
 ) -> tuple[list[Waiver], list[Finding]]:
     """The waivers in force here (well formed, marked, and over an unchanged file), and what is wrong with the others.
-    `known_records` is every record a reference may resolve to, by UUID; the guardrails a waiver may name are those among
-    `summaries`, the repository's own."""
-    summaries = list(summaries)
-    held_guardrail_slugs = {summary.record_uuid: summary.slug for summary in summaries if summary.kind_name == GUARDRAIL_KIND}
+    `known_records` is every record a reference may resolve to, by UUID; `guardrails` are the guardrails in force here, by
+    slug (`records.guardrails_in_force`), the ones a waiver may name."""
     waivers: list[Waiver] = []
     findings: list[Finding] = []
     for summary in summaries:
@@ -141,7 +149,7 @@ def read_waivers(
         fields = fields_of(texts(summary.path)) or {}
         if not _well_typed(fields):
             continue
-        check_id, problem = _waived_check_id(fields, held_guardrail_slugs, known_records)
+        check_id, problem = _waived_check_id(fields, guardrails, known_records)
         problems = [problem] if problem else []
         target = fields["applies_to_path"]
         if not exists(target):

@@ -22,13 +22,14 @@ A waiver named what it waives in `waives_check`, a `text` field holding either a
 
 1. **A waiver names what it waives in one of two fields, exactly one of them** (`required_one_of`): `waives_guardrail`, a reference object to the guardrail record (`reference_kinds: [guardrail]`, named by `pattern:relationship-field-names`), or `waives_lint_check`, of the new type `lint_check`: a check ID lint registers (`lint/findings.py`). `waives_check` is retired. The checks that keep waivers honest and those that fail closed still cannot be waived (`WAIVER_TARGET`).
 2. **A guardrail waiver covers the findings reported under `guardrail:{slug}`**, the slug read from the guardrail record its reference names, so a waiver keeps working however the guardrail's findings are labelled by slug.
-3. **`applies_to_path` is of the new type `path`**: one repository path, checked as each entry of a `paths` field is. It is one path, not a list, because a waiver binds the content of one file by one digest.
-4. **`content_sha256` is of the new type `sha256`** (64 lowercase hex digits) and **`finding_fingerprint` of the new type `fingerprint`** (12 lowercase hex digits, the length `finding_fingerprint()` produces). **A run log's `reviewed_head` and `reviewed_since` are of the type `commit`.**
-5. **A field's form is reported once, by its type** (`FIELD_VALUE`, `REFERENCE_OBJECT`, `REFERENCE_RESOLVES`, `FIELDS_ALLOWED`). `WAIVER_TARGET` keeps only what no type says: a check no waiver may cover, a guardrail this repository does not hold, a file that is not here. A waiver whose fields fail their types covers nothing.
-6. **The waiver's schema rises from 2 to 3**, with the migration step `waivers-name-what-they-waive`: a lint check moves to `waives_lint_check`; `guardrail:{slug}` becomes `waives_guardrail`, resolved from the guardrail records in the repository's `guardrails/`. `engine-migrate` refuses a waiver whose guardrail it cannot resolve, naming the waiver, and migrates the rest.
-7. **The run log's schema does not rise.** `RUN_LOG` already refused anything but a full, lowercase commit hash in both fields, so no run log that was valid becomes invalid and no file is in an old shape for a step to recognise.
-8. **`engine-record new waiver` keeps `--check`** (a lint check ID, or `guardrail:{slug}`) and writes the field it resolves to; it refuses a check no waiver may cover and a guardrail the repository does not hold before writing anything.
-9. `trigger`, `recheck_when` and `started_in_session_id` stay `text`.
+3. **A waiver may name any guardrail in force where it is written**: the pinned kernel's, a selected standard module's, or the repository's own, the sources the review battery selects its guardrails from (`available_guardrails`). Lint, `engine-record new waiver` and the migration step all read the guardrails in force from one place (`records/guardrails_in_force.py`). A slug that two sources in force both hold names neither: a waiver naming it is refused as ambiguous, as the battery already refuses two guardrails under one slug (`merge_guardrails`).
+4. **`applies_to_path` is of the new type `path`**: one repository path, checked as each entry of a `paths` field is. It is one path, not a list, because a waiver binds the content of one file by one digest.
+5. **`content_sha256` is of the new type `sha256`** (64 lowercase hex digits) and **`finding_fingerprint` of the new type `fingerprint`** (12 lowercase hex digits, the length `finding_fingerprint()` produces). **A run log's `reviewed_head` and `reviewed_since` are of the type `commit`.**
+6. **A field's form is reported once, by its type** (`FIELD_VALUE`, `REFERENCE_OBJECT`, `REFERENCE_RESOLVES`, `FIELDS_ALLOWED`). `WAIVER_TARGET` keeps only what no type says: a check no waiver may cover, a guardrail not in force here, a guardrail whose slug another guardrail in force also holds, a file that is not here. A waiver whose fields fail their types covers nothing.
+7. **The waiver's schema rises from 2 to 3**, with the migration step `waivers-name-what-they-waive`: a lint check moves to `waives_lint_check`; `guardrail:{slug}` becomes `waives_guardrail`, resolved among the guardrails in force (point 3). `engine-migrate` refuses a waiver whose guardrail it cannot resolve, or whose slug is ambiguous, naming the waiver, and migrates the rest.
+8. **The run log's schema does not rise.** `RUN_LOG` already refused anything but a full, lowercase commit hash in both fields, so no run log that was valid becomes invalid and no file is in an old shape for a step to recognise.
+9. **`engine-record new waiver` keeps `--check`** (a lint check ID, or `guardrail:{slug}`) and writes the field it resolves to; it refuses a check no waiver may cover, a guardrail not in force here and an ambiguous slug before writing anything.
+10. `trigger`, `recheck_when` and `started_in_session_id` stay `text`.
 
 The rules a session follows are in `guideline:assumptions-objections-and-waivers` § Waivers, `artifact-types/registry.md` § The Record Header and § Assumption, Objection and Waiver, and `guideline:review-battery` § Run Log. This revises the field list in `decision:2026-12-08-a-waiver-lets-one-finding-pass` § Decision, and applies the typed fields of `decision:2026-11-26-the-kernel-record-kinds-and-their-fields` to the values it left as text.
 
@@ -36,9 +37,11 @@ The rules a session follows are in `guideline:assumptions-objections-and-waivers
 
 A declared type that says what a value is lets one check, written once, enforce it for every kind and every engine that declares the field, and lets the tools that read declarations treat the value for what it is. Leaving the form to a check written for one kind repeats the work and lets the declaration drift from what is enforced, as `finding_fingerprint`'s missing hex check showed. Naming a guardrail by a reference to its record, rather than by a slug in text, makes the link one the reference checks resolve and the context tool can follow, and gives the guardrail one identity, its UUID, that survives a rename.
 
+A guardrail the kernel or a standard module provides reviews the repository's work as much as one it holds itself, so a finding under it needs the same way to pass; limiting waivers to the repository's own guardrails would leave the guardrails most repositories run, the kernel's, with none. The guardrails in force are read from the sources the battery selects from, so a waiver can name exactly the guardrails whose findings it might meet. A slug two sources hold is refused rather than resolved by an order of precedence, because the waiver covers findings by slug: picking one source would let a signature meant for one guardrail also pass the other's findings.
+
 The applies-to path is one path because a waiver hashes one file: a list would need a digest per file and would let one signature cover several files' faults. The run log's tightening raises no schema version because `guideline:shapes-and-migrations` § Changing a Shape ties a rise to a change of the kind's schema and § Migrating requires a step that recognises an old shape; the set of valid run logs is the same before and after, so there is neither. The waiver's change does rename a field, so it rises and migrates under the same guideline.
 
-**When to revisit:** if a waiver must cover a check that a standard module registers outside `lint/findings.py`; if a waiver must cover a guardrail the pinned kernel or a standard module holds rather than the repository; or if a waiver must cover several files under one signature.
+**When to revisit:** if a waiver must cover a check that a standard module registers outside `lint/findings.py`; if two sources must be allowed to hold one guardrail slug; or if a waiver must cover several files under one signature.
 
 ## Options Considered
 
@@ -50,13 +53,14 @@ Two fields name what is waived, each of its own type; the path, digest and finge
 
 - Each value's form is checked once by its type, wherever the field is declared, and reported once.
 - A guardrail waiver resolves to a record by UUID, which lint and the context tool follow, and survives the guardrail's slug changing.
+- Any guardrail in force may be waived, the kernel's and the standard modules' included.
 - The migration is mechanical for a lint check and fails loudly, naming the waiver, for a guardrail it cannot resolve.
 - No record on any default branch needs migrating today.
 
 **Disadvantages**
 
 - Five more field types to know (`path`, `sha256`, `fingerprint`, `lint_check`, and `commit` now in use).
-- A guardrail waiver depends on a guardrail record in the repository's own `guardrails/`.
+- Resolving a guardrail waiver reads the selected standard modules, so it needs them synced.
 
 ### Keep `waives_check` as text, and tighten only the hashes and paths
 
@@ -87,7 +91,8 @@ Use the existing `paths` type for the applies-to path, as the ruling's wording r
 
 - `declarations.py` `FIELD_TYPES`, the field-types comment in `record-kinds.yaml`, `artifact-types/registry.md` § The Record Header and `guideline:record-kind-standard` § What Every Kind Meets list `path`, `sha256`, `fingerprint` and `lint_check`, and now `commit`.
 - `WAIVER_TARGET` no longer reports a malformed digest, fingerprint, path or check ID; `FIELD_VALUE` does.
-- `engine-migrate` gains `waivers-name-what-they-waive`, raising each waiver from schema 2 to 3, and exits 2 naming any waiver whose guardrail it cannot resolve. The kernel holds no waiver, so it changed nothing here.
+- `engine-migrate` gains `waivers-name-what-they-waive`, raising each waiver from schema 2 to 3, and exits 2 naming any waiver whose guardrail it cannot resolve or whose slug is ambiguous. It reads the guardrails in force only when a waiver names a guardrail. The kernel holds no waiver, so it changed nothing here.
+- `records/held_guardrails.py` becomes `records/guardrails_in_force.py`, read by lint (`WAIVER_TARGET`), `engine-record new waiver` and `engine-migrate`.
 - The context tool reads links by declared type (`guideline:finding-context`), and reads a single `path` field as a link, as it reads `paths`.
 
 ## Authors and Contributors

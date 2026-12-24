@@ -30,7 +30,7 @@ from convergence_engine_kernel.lint.exception_checks import (
     finding_fingerprint,
 )
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKind, folder_record_kind, home_path, kernel_kinds
-from convergence_engine_kernel.records.held_guardrails import held_guardrails
+from convergence_engine_kernel.records.guardrails_in_force import guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_value
 from convergence_engine_kernel.records.render import (
     append_index_row,
@@ -725,13 +725,16 @@ def create_objection(
 
 
 def _waives_line(root: Path, check_id: str) -> str:
-    """The field naming what a waiver covers: `waives_guardrail`, the guardrail record `guardrail:{slug}` names, or
-    `waives_lint_check`, a check ID lint registers that a waiver may cover."""
+    """The field naming what a waiver covers: `waives_guardrail`, the one guardrail in force that `guardrail:{slug}` names
+    (the pinned kernel's, a selected standard module's or the repository's own), or `waives_lint_check`, a check ID lint
+    registers that a waiver may cover."""
     if check_id.startswith(GUARDRAIL_PREFIX):
-        guardrail = held_guardrails(root).get(check_id.removeprefix(GUARDRAIL_PREFIX))
-        if guardrail is None:
-            raise InvalidArgument(f"--check {check_id} names no guardrail this repository holds")
-        return f"{WAIVES_GUARDRAIL_FIELD}: {guardrail.reference_object()}"
+        guardrail_slug = check_id.removeprefix(GUARDRAIL_PREFIX)
+        in_force = guardrails_in_force(root)
+        problem = guardrail_slug_problem(guardrail_slug, in_force)
+        if problem is not None:
+            raise InvalidArgument(f"--check {check_id}: {problem}")
+        return f"{WAIVES_GUARDRAIL_FIELD}: {in_force[guardrail_slug][0].reference_object()}"
     if not is_lint_check(check_id) or check_id in UNWAIVABLE_CHECK_IDS:
         raise InvalidArgument(f"--check {check_id} is neither a lint check a waiver may cover nor guardrail:{{slug}}")
     return f"{WAIVES_LINT_CHECK_FIELD}: {check_id}"

@@ -203,7 +203,10 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     waiver.add_argument(
         "--check",
         required=True,
-        help="the check ID its findings carry: a lint check ID, or guardrail:{slug} for a guardrail this repository holds",
+        help=(
+            "the check ID its findings carry: a lint check ID, or guardrail:{slug} for a guardrail in force here "
+            "(the pinned kernel's, a selected standard module's or this repository's own)"
+        ),
     )
     waiver.add_argument("--path", required=True, help="the repository path the finding is reported at")
     waiver.add_argument("--finding", default=None, help="the finding's message as reported, to waive that one finding alone")

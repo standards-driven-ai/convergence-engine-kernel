@@ -10,7 +10,7 @@ Each step has a before and an after fixture in `tests/fixtures/migrations/{step_
 
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -697,15 +697,18 @@ LEAVE_OUT_EMPTY_FIELDS = MigrationStep(
 
 # A waiver names what it waives in a field of its own type (waiver schema 2 to 3): `waives_check: CHECK_ID` becomes
 # `waives_lint_check: CHECK_ID`, and `waives_check: guardrail:{slug}` becomes `waives_guardrail`, a reference object to the
-# guardrail record the repository holds under that slug. Only the repository knows its guardrails, so the step is given them
-# by slug, each as its reference object (`steps_resolving_guardrails`); one it is not given stays as it was. In lint's chain
-# it is given none, so a guardrail waiver stays pending and SHAPE_CURRENT names the migrate command; engine-migrate gives
-# it the repository's guardrails and refuses, naming the waiver and the slug, one it still cannot resolve.
+# one guardrail in force under that slug (the pinned kernel's, a selected standard module's or the repository's own). Only
+# the repository knows which are in force, so the step is given a resolver from slug to reference object
+# (`steps_resolving_guardrails`), which refuses a slug no guardrail or more than one holds. In lint's chain it is given
+# none, so a guardrail waiver stays pending and SHAPE_CURRENT names the migrate command; engine-migrate gives it one and
+# refuses, naming the waiver and the slug, one it cannot resolve.
 WAIVER_SCHEMA_VERSION_BEFORE_TYPED_TARGETS = 2
 _WAIVER_HEADER = re.compile(r"\A---\n(?P<header>waiver_uuid:[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
 _WAIVES_CHECK_LINE = re.compile(r"^waives_check:[ \t]*(?P<value>[^\n]*)$", re.MULTILINE)
 _PLAIN_CHECK_ID = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*")
 _GUARDRAIL_CHECK_PREFIX = "guardrail:"
+# A guardrail's slug to its reference object; raises MalformedRecord when no one guardrail in force holds it.
+GuardrailResolver = Callable[[str], str]
 
 
 def _waiver_names_waives_check(text: str) -> bool:
@@ -721,27 +724,28 @@ def _waived_check(value: str) -> str | None:
     return check if isinstance(check, str) and check.strip() else None
 
 
-def _waives_field_line(check: str, guardrails: Mapping[str, str] | None) -> str | None:
-    """The line that replaces `waives_check`; None when a guardrail it names is not among `guardrails`."""
+def _waives_field_line(check: str, resolve_guardrail: GuardrailResolver | None) -> str | None:
+    """The line that replaces `waives_check`; None when it names a guardrail and no resolver is given."""
     if not check.startswith(_GUARDRAIL_CHECK_PREFIX):
         return f"waives_lint_check: {check if _PLAIN_CHECK_ID.fullmatch(check) else json.dumps(check)}"
-    reference = (guardrails or {}).get(check.removeprefix(_GUARDRAIL_CHECK_PREFIX))
-    return None if reference is None else f"waives_guardrail: {reference}"
+    if resolve_guardrail is None:
+        return None
+    return f"waives_guardrail: {resolve_guardrail(check.removeprefix(_GUARDRAIL_CHECK_PREFIX))}"
 
 
-def _waiver_with_typed_target(text: str, guardrails: Mapping[str, str] | None) -> str:
+def _waiver_with_typed_target(text: str, resolve_guardrail: GuardrailResolver | None) -> str:
     header = _WAIVER_HEADER.match(text)
     line = _WAIVES_CHECK_LINE.search(header["header"]) if header is not None else None
     if header is None or line is None:
         return text
     check = _waived_check(line["value"])
-    replacement = None if check is None else _waives_field_line(check, guardrails)
+    replacement = None if check is None else _waives_field_line(check, resolve_guardrail)
     if replacement is None:
-        if guardrails is None:
-            return text  # left for engine-migrate, which knows the repository's guardrails
+        if resolve_guardrail is None:
+            return text  # left for engine-migrate, which knows the guardrails in force
         raise MalformedRecord(
-            f"waives_check `{line['value'].strip()}` names neither a lint check nor guardrail:{{slug}} for a guardrail record "
-            "in this repository's guardrails/; add the guardrail or correct the waiver, then migrate again"
+            f"waives_check `{line['value'].strip()}` names neither a lint check nor guardrail:{{slug}}; "
+            "correct the waiver, then migrate again"
         )
     migrated_header = header["header"][: line.start()] + replacement + header["header"][line.end() :]
     version = _RECORD_SCHEMA_VERSION_LINE.search(migrated_header)
@@ -751,13 +755,13 @@ def _waiver_with_typed_target(text: str, guardrails: Mapping[str, str] | None) -
     return text[: header.start("header")] + migrated_header + text[header.end("header") :]
 
 
-def waivers_name_what_they_waive(guardrails: Mapping[str, str] | None) -> MigrationStep:
-    """The waiver step, given the reference object of each guardrail the repository holds, by slug; None in lint's chain."""
+def waivers_name_what_they_waive(resolve_guardrail: GuardrailResolver | None) -> MigrationStep:
+    """The waiver step, given what resolves a guardrail's slug to its reference object; None in lint's chain."""
     return MigrationStep(
         step_slug="waivers-name-what-they-waive",
         file_names=(),
         in_old_shape=_waiver_names_waives_check,
-        migrate=lambda text: _waiver_with_typed_target(text, guardrails),
+        migrate=lambda text: _waiver_with_typed_target(text, resolve_guardrail),
         file_suffixes=(".md",),
         applies_to=_is_not_a_template,
     )
@@ -925,10 +929,10 @@ STEPS = (
 )
 
 
-def steps_resolving_guardrails(guardrails: Mapping[str, str]) -> tuple[MigrationStep, ...]:
-    """The chain as engine-migrate runs it: the waiver step given the repository's guardrails (each one's reference object,
-    by slug), so a guardrail waiver it cannot resolve is refused rather than left."""
-    waiver_step = waivers_name_what_they_waive(guardrails)
+def steps_resolving_guardrails(resolve_guardrail: GuardrailResolver) -> tuple[MigrationStep, ...]:
+    """The chain as engine-migrate runs it: the waiver step given what resolves a guardrail's slug among the guardrails in
+    force, so a guardrail waiver it cannot resolve is refused rather than left."""
+    waiver_step = waivers_name_what_they_waive(resolve_guardrail)
     return tuple(waiver_step if step.step_slug == waiver_step.step_slug else step for step in STEPS)
 
 

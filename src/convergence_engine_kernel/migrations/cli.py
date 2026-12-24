@@ -14,15 +14,16 @@ for a setting until the unified settings land, and moves there then.
 """
 
 import argparse
+import functools
 import os
 import sys
 from pathlib import Path
 
 from convergence_engine_kernel.atomic_files import replace_atomically
-from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps, steps_resolving_guardrails
-from convergence_engine_kernel.records.held_guardrails import held_guardrails
+from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.versions.index import refresh
 from convergence_engine_kernel.versions.numbering import (
     has_read_points,
@@ -105,6 +106,14 @@ def _number_pending_citations(root: Path, check: bool) -> int:
     return len(found)
 
 
+def _guardrail_reference(guardrail_slug: str, in_force: GuardrailsBySlug) -> str:
+    """The reference object of the one guardrail in force a waiver's `guardrail:{slug}` names; refused when none or two do."""
+    problem = guardrail_slug_problem(guardrail_slug, in_force)
+    if problem is not None:
+        raise MalformedRecord(f"waives_check names {problem}; correct the waiver, then migrate again")
+    return in_force[guardrail_slug][0].reference_object()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="engine-migrate", description="Bring machine-read files to the pinned kernel's shapes.")
     parser.add_argument("root", nargs="?", default=".", help="the repository root (default: the current directory)")
@@ -124,7 +133,9 @@ def main(argv: list[str] | None = None) -> int:
     except KernelError as error:
         print(f"engine-migrate: {error}", file=sys.stderr)
         return 2
-    steps = steps_resolving_guardrails({slug: guardrail.reference_object() for slug, guardrail in held_guardrails(root).items()})
+    # Read only when a waiver names a guardrail: gathering them loads the selected standard modules.
+    in_force = functools.cache(lambda: guardrails_in_force(root))
+    steps = steps_resolving_guardrails(lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()))
     refused = 0
     for name in migrated_paths(_all_files(root), steps):
         text = (root / name).read_text(encoding="utf-8")

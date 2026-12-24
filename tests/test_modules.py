@@ -2,6 +2,7 @@
 do with them. The source is a git repository built from `tests/fixtures/standard-modules/standards-repository` (the use-case
 standard module) plus small standard modules written here; it is reached by `file://`, never the network."""
 
+import datetime
 import shutil
 import subprocess
 from pathlib import Path, PurePosixPath
@@ -36,6 +37,8 @@ from convergence_engine_kernel.procedures.operations import open_runs, procedure
 from convergence_engine_kernel.procedures.store import load_procedure_set
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
+from convergence_engine_kernel.records.create import create_waiver
+from convergence_engine_kernel.records.guardrails_in_force import guardrails_in_force
 from convergence_engine_kernel.review.battery import gate_merge
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.statements.coverage import requirements
@@ -873,6 +876,42 @@ class TestReviewSeesModuleGuardrails:
         (workspace / "guardrails" / "layered-calls.md").write_text(text, encoding="utf-8")
         with pytest.raises(MalformedRecord, match="defined by both module:layered-functions and repository"):
             available_guardrails(workspace, kernel_root)
+
+
+class TestWaiversNameModuleGuardrails:
+    """A waiver may name a guardrail a selected standard module provides (guideline:assumptions-objections-and-waivers § Waivers)."""
+
+    def select_guardrail(self, workspace: Path, standards: SourceRepository) -> str:
+        text = TestReviewSeesModuleGuardrails.GUARDRAIL.format(uuid=fixed_uuid(11, 4), review_pass="design")
+        standards.write("standard-modules/general/layered-functions/guardrails/layered-calls.md", text)
+        standards.write(
+            "standard-modules/general/layered-functions/module.yaml",
+            manifest("layered-functions", LAYERED_UUID, provides={"guardrails": ["guardrails/layered-calls.md"]}),
+        )
+        standards.commit("A guardrail")
+        select(workspace, standards, "layered-functions", release(standards, "layered-functions"))
+        (workspace / "notes.md").write_text("text\n", encoding="utf-8")
+        lint_config = WORKSPACE_LINT.replace("[use-cases]", "[use-cases, waivers, guardrails]")
+        (workspace / ".engine-lint.yaml").write_text(lint_config, encoding="utf-8")
+        return text
+
+    def test_the_creator_and_lint_accept_a_module_guardrail(self, workspace: Path, standards: SourceRepository) -> None:
+        self.select_guardrail(workspace, standards)
+        assert [holder.source for holder in guardrails_in_force(workspace)["layered-calls"]] == ["module:layered-functions"]
+        path = create_waiver(workspace, datetime.date(2026, 12, 8), "allow-it", "Allow it", "guardrail:layered-calls", "notes.md", None)
+        assert f"record_uuid: {fixed_uuid(11, 4)}" in path.read_text(encoding="utf-8")
+        assert [f for f in lint_with_modules(workspace) if f.check_id == "WAIVER_TARGET"] == []
+
+    def test_a_slug_the_module_and_the_repository_both_hold_is_refused(self, workspace: Path, standards: SourceRepository) -> None:
+        text = self.select_guardrail(workspace, standards)
+        path = create_waiver(workspace, datetime.date(2026, 12, 8), "allow-it", "Allow it", "guardrail:layered-calls", "notes.md", None)
+        (workspace / "guardrails").mkdir()
+        (workspace / "guardrails" / "layered-calls.md").write_text(text.replace(fixed_uuid(11, 4), fixed_uuid(12, 4)), encoding="utf-8")
+        with pytest.raises(InvalidArgument, match="held by both module:layered-functions and repository"):
+            create_waiver(workspace, datetime.date(2026, 12, 8), "allow-that", "Allow that", "guardrail:layered-calls", "notes.md", None)
+        targets = [f for f in lint_with_modules(workspace) if f.check_id == "WAIVER_TARGET"]
+        assert [f.path for f in targets] == [path.relative_to(workspace).as_posix()]
+        assert "ambiguous" in targets[0].message
 
 
 class TestCommandLine:
