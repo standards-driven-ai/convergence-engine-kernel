@@ -11,7 +11,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.context_retrieval import call_log, made_by, store
+from convergence_engine_kernel.context_retrieval import call_log, made_by, store, text_budget
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member
 from convergence_engine_kernel.context_retrieval.bundles import LISTED, WHOLE, Bundle, BundleEdge, Item
 from convergence_engine_kernel.context_retrieval.relations import (
@@ -42,6 +42,9 @@ EXPANSIONS = frozenset({"change"})  # `expand: change` adds the bundle of each C
 RECORDS_FORM = "records"  # a subject is a record ID, a former ID, a UUID or a path
 PATHS_FORM = "paths"  # a subject is a path, a directory or a glob, which need not be a record or exist now
 SUBJECT_FORMS = frozenset({RECORDS_FORM, PATHS_FORM})
+DECIDED = "decided"  # the work needs every text the steps take whole: given in the call, within the text budget
+EXPLORATORY = "exploratory"  # the work chooses from what the steps list: the manifest first
+ITEM_SETS = frozenset({DECIDED, EXPLORATORY})
 
 
 class RecipeError(ValueError):
@@ -63,6 +66,7 @@ class Recipe:
     description: str
     subject: str
     steps: tuple[Step, ...]
+    item_set: str
     subject_form: str = RECORDS_FORM
 
 
@@ -108,11 +112,15 @@ def parse_recipes(text: str, source: str) -> dict[str, Recipe]:
             raise RecipeError(f"recipe {name}: subject_form must be one of {', '.join(sorted(SUBJECT_FORMS))}")
         if form == PATHS_FORM and any(step.take != MADE_BY_STEP for step in steps):
             raise RecipeError(f"recipe {name}: a recipe whose subjects are paths takes only {MADE_BY_STEP}")
+        item_set = raw.get("item_set")
+        if item_set not in ITEM_SETS:
+            raise RecipeError(f"recipe {name}: item_set must be one of {', '.join(sorted(ITEM_SETS))}")
         recipes[str(name)] = Recipe(
             str(name),
             _text(raw.get("description"), f"recipe {name}: description"),
             _text(raw.get("subject"), f"recipe {name}: subject"),
             steps,
+            str(item_set),
             str(form),
         )
     return recipes
@@ -165,7 +173,9 @@ def select(
 @dataclass
 class GatherOptions:
     text: bool = False  # include the text of every item a step takes whole or by section
+    budget_tokens: int | None = None  # without `text`: include the texts of the first tiers that fit this many tokens
     diffs: bool = False  # include each commit's patch
+    list_migrated: bool = False  # list each record a migration Change migrated, not only their count
     known: Mapping[str, str] = field(default_factory=dict)  # items delivered earlier in the session: key -> text digest
     versions: made_by.CoveredVersions | None = None
 
@@ -176,6 +186,7 @@ class Gathered:
     missing: list[str]  # subjects that name nothing
     subjects: list[store.Document]  # the records the subjects name (none for a recipe over paths)
     delivered: dict[str, str]  # each item whose text this answer holds: key -> text digest
+    tiers: text_budget.TiersGiven | None = None  # which tiers' texts the budget gave, when one applied
 
 
 def section_text(text: str, sections: list[store.SectionSpan], heading: str) -> str | None:
@@ -210,7 +221,9 @@ def _made_by_step(
     made_by.add_before_changes(bundle, found)
     if step.expand == "change":
         every = [making.change_uuid for makings in found.makings.values() for making in makings]
-        made_by.add_change_bundles(reader, root, bundle, every, found.changes, _versions(root, options), options.diffs)
+        made_by.add_change_bundles(
+            reader, root, bundle, every, found.changes, _versions(root, options), options.diffs, options.list_migrated
+        )
     bundle.add_coverage(made_by.history_coverage(reader, found))
 
 
@@ -235,7 +248,7 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
         covered = {subject: [held[path] for path in paths if path in held] for subject, paths in matched.items()}
         for step in recipe.steps:
             _made_by_step(reader, root, bundle, step, {s: p for s, p in matched.items() if p}, covered, options)
-        return Gathered(bundle, missing, [], _fill_texts(reader, root, bundle, options))
+        return Gathered(bundle, missing, [], *_fill_texts(reader, root, bundle, options, {}))
     resolved = resolve_subjects(reader, subjects)
     missing = [subject for subject in subjects if not resolved[subject]]
     documents = list({d.file_id: d for found in resolved.values() for d in found}.values())
@@ -243,6 +256,7 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
     chosen = {document.file_id: select(reader, recipe, document, answers) for document in documents}
     held = store.documents_by_paths(reader.conn, [member.path for found in chosen.values() for member, _, _ in found])
     reader.prime(held.values())
+    tier_of: dict[str, int] = {}  # each item taken whole or by section: the first step that takes it
     for document in documents:
         for member, content, step in chosen[document.file_id]:
             target = held.get(member.path)
@@ -264,6 +278,8 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
                     included,
                 )
             bundle.add_item(item)
+            if included != LISTED:
+                tier_of[item.identity] = min(tier_of.get(item.identity, len(recipe.steps)), recipe.steps.index(step))
             if step.take != SUBJECT_STEP or item.key != label(document):
                 bundle.add_edge(BundleEdge(label(document), step.why, item.key, None, None if step.take == SUBJECT_STEP else member.why))
     made_by_steps = [step for step in recipe.steps if step.take == MADE_BY_STEP]
@@ -278,24 +294,31 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
     ]
     if expanded:
         changes = {str(d.record_uuid): d for d in expanded}
-        made_by.add_change_bundles(reader, root, bundle, list(changes), changes, _versions(root, options), options.diffs)
+        made_by.add_change_bundles(
+            reader, root, bundle, list(changes), changes, _versions(root, options), options.diffs, options.list_migrated
+        )
     coverage = subject_coverage_many(reader, documents)
     for document in documents:
         bundle.add_coverage(coverage[document.file_id] if len(documents) == 1 else coverage[document.file_id][1:])
     if missing:
         bundle.add_coverage([f"Named nothing here ({len(missing)}): {', '.join(missing)}."])
-    return Gathered(bundle, missing, documents, _fill_texts(reader, root, bundle, options))
+    return Gathered(bundle, missing, documents, *_fill_texts(reader, root, bundle, options, tier_of))
 
 
-def _fill_texts(reader: Reader, root: Path, bundle: Bundle, options: GatherOptions) -> dict[str, str]:
-    """Each item's size from its text, its text where the call asked for it, and none for an item the session already
-    holds unchanged. Returns what this answer delivers."""
+def _fill_texts(
+    reader: Reader, root: Path, bundle: Bundle, options: GatherOptions, tier_of: Mapping[str, int]
+) -> tuple[dict[str, str], text_budget.TiersGiven | None]:
+    """Each item's size from its text; its text where the call asks for every text (`text`) or for the tiers within the
+    budget (`budget_tokens`, by `tier_of`); none for an item the session already holds unchanged. A text a step put in
+    already (a patch asked for with --diffs) is always given. Returns what this answer delivers, and the tiers given."""
     sectioned = [item for item in bundle.items.values() if item.path and item.section]
     held = store.documents_by_paths(reader.conn, [item.path for item in sectioned if item.path])
     spans = store.sections_of_many(reader.conn, [d.file_id for d in held.values()])
     delivered: dict[str, str] = {}
+    candidates: dict[str, str] = {}  # texts the call may give, not yet held by the session
     for key, item in list(bundle.items.items()):
         text = bundle.texts.get(key)
+        asked = text is not None
         if text is None and item.path and item.included != LISTED:
             try:
                 whole = (root / item.path).read_text(encoding="utf-8")
@@ -311,10 +334,27 @@ def _fill_texts(reader: Reader, root: Path, bundle: Bundle, options: GatherOptio
         if options.known.get(key) == digest:
             bundle.known[key] = "this session"
             bundle.texts.pop(key, None)
-        elif options.text or key in bundle.texts:
-            bundle.texts[key] = text
+        elif asked:
             delivered[key] = digest
-    return delivered
+        else:
+            candidates[key] = text
+    tiers = None
+    if options.text:
+        wanted = set(candidates)
+    elif options.budget_tokens is not None:
+        by_tier: dict[int, int] = {}
+        for key, text in candidates.items():
+            tier = tier_of.get(key)
+            if tier is not None:
+                by_tier[tier] = by_tier.get(tier, 0) + len(text)
+        tiers = text_budget.tiers_within(by_tier, options.budget_tokens)
+        wanted = {key for key in candidates if tier_of.get(key) in tiers.tiers}
+    else:
+        wanted = set()
+    for key in wanted:
+        bundle.texts[key] = candidates[key]
+        delivered[key] = call_log.text_digest(candidates[key])
+    return delivered, tiers
 
 
 def _sized(item: Item, characters: int) -> Item:

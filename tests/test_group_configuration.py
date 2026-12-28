@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 import pytest
 import yaml
 
+from convergence_engine_kernel.context_retrieval.text_budget import read_text_budget
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.group_configuration.cli import main as config_main
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE, parse_options, tier_section
@@ -41,6 +42,7 @@ CITATION = "other.decision_citation"
 RATIFICATION = "set_at_initialization.ratification"
 POSTURE = "set_at_initialization.posture"
 BATTERY_COSTS = "advanced.measurement.battery_costs"
+TEXT_BUDGET = "advanced.context_text_budget_tokens"
 
 REGISTRY = """---
 registry_uuid: 00000000-0000-4000-8000-000000000001
@@ -99,7 +101,9 @@ class TestOptions:
     def test_the_kernels_options_carry_tier_values_default_and_cascade(self) -> None:
         options = kernel_options()
         measure_switches = {switch_key(slug) for slug in MEASURE_TITLES}
-        assert set(options) == {RATIFICATION, POSTURE, CITATION, BATTERY_COSTS, GRADE_FALLBACK_ORDER_KEY, *measure_switches}
+        assert set(options) == {RATIFICATION, POSTURE, CITATION, BATTERY_COSTS, GRADE_FALLBACK_ORDER_KEY, TEXT_BUDGET, *measure_switches}
+        assert options[TEXT_BUDGET].values == (2000, 4000, 8000, 16000, 32000) and options[TEXT_BUDGET].default == 4000
+        assert options[TEXT_BUDGET].tier == "advanced" and not options[TEXT_BUDGET].cascades
         assert options[GRADE_FALLBACK_ORDER_KEY].tier == "advanced"
         assert all(options[key].default is False and options[key].tier == "advanced" for key in measure_switches)
         assert options[RATIFICATION].tier == "set-at-initialization"
@@ -130,6 +134,12 @@ class TestOptions:
         text = REGISTRY.replace("| `members` |", row + "\n| `members` |")
         with pytest.raises(MalformedRecord, match=expected):
             parse_options(text, TIERS)
+
+    def test_a_whole_number_value_reads_as_an_integer_and_a_word_as_text(self) -> None:
+        text = REGISTRY.replace("| `members` |", "| `advanced.size` | `10` or `20` | `20` | r | How big |\n| `members` |")
+        option = parse_options(text, TIERS)["advanced.size"]
+        assert (option.values, option.default) == ((10, 20), 20)
+        assert parse_options(text, TIERS)["other.colour"].values == ("red", "blue")
 
     def test_a_cascading_row_must_be_an_option(self) -> None:
         text = REGISTRY.replace("| `other.colour` | `red` or `blue` | The value above it |", "| `other.size` | `s` or `m` | x |")
@@ -169,6 +179,11 @@ class TestChecking:
         found = self.problems(raw)
         assert [check_id for check_id, _ in found] == ["GROUP_CONFIGURATION"]
         assert "is one of" in found[0][1]
+
+    @pytest.mark.parametrize(("value", "problems"), [(8000, 0), ("8000", 1), (3000, 1), (True, 1)])
+    def test_a_whole_number_option_takes_only_its_listed_numbers(self, value: Any, problems: int) -> None:
+        found = group_configuration_problems({"advanced": {"context_text_budget_tokens": value}}, kernel_options(), "f", True)
+        assert len(found) == problems
 
     def test_a_section_that_is_not_a_mapping_is_refused(self) -> None:
         assert [check_id for check_id, _ in self.problems({"other": "blue"})] == ["GROUP_CONFIGURATION"]
@@ -294,6 +309,11 @@ class TestSetup:
 
 
 class TestReading:
+    def test_the_context_tools_text_budget_is_read_from_the_groups_settings(self, tmp_path: Path) -> None:
+        root = group_workspace(tmp_path / "group", {"advanced": {"context_text_budget_tokens": 16000}})
+        budget = read_text_budget(root)
+        assert (budget.tokens, budget.defined_in, budget.unresolved) == (16000, GROUP_CONFIGURATION_FILE, None)
+
     def test_a_repository_naming_no_workspace_reads_its_own_default_branch(self, tmp_path: Path) -> None:
         root = group_workspace(tmp_path / "group", {"advanced": {"measurement": {"battery_costs": True}}})
         (root / GROUP_CONFIGURATION_FILE).write_text("advanced: {measurement: {battery_costs: false}}\n")

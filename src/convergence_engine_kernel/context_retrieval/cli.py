@@ -24,6 +24,7 @@ from convergence_engine_kernel.context_retrieval import (
     render,
     since_cited,
     store,
+    text_budget,
     version_texts,
 )
 from convergence_engine_kernel.context_retrieval.answers import Answer
@@ -63,9 +64,10 @@ def _deliver(
     to_file_when_long: bool,
     session: str | None = None,
     delivered: dict[str, str] | None = None,
+    budget: call_log.BudgetUse | None = None,
 ) -> None:
     """Print the answer; a long topic set goes to a file, with its head and the file's path printed."""
-    call_log.append_call(root, command, subject, paths, len(text), session=session, delivered=delivered)
+    call_log.append_call(root, command, subject, paths, len(text), session=session, delivered=delivered, budget=budget)
     lines = text.splitlines()
     if not to_file_when_long or len(lines) <= LONG_OUTPUT_LINES:
         print(text, end="")
@@ -313,15 +315,19 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
 SINCE_CITED_DESCRIPTION = """\
 For each reference object in the subject's front matter that cites a living record, it gives:
 
-- the text at the version the citation names, `v{n}`: the state where that version began, the commit where the Change
-  that made it reached the default branch; for a record made before Change records, `v1` is its state when versioning
-  began for it (guideline:versioning § Citations);
+- a unified diff from the text at the version the citation names, `v{n}`, to the current text, or "unchanged". The
+  cited text is the state where that version began, the commit where the Change that made it reached the default
+  branch; for a record made before Change records, `v1` is its state when versioning began for it
+  (guideline:versioning § Citations);
 - the current text, this checkout's file;
-- a unified diff from the one to the other, or "unchanged";
 - the Changes between, from the version index: each Change covering the record that reached the default branch after
   the cited version, with its UUID, title, the commit where it reached the branch, and its effect marked altering or
   correcting (any other effect by its own name; a migration's touch is left out). An edit in this checkout not yet
   merged shows in the diff with no Change listed.
+
+The cited text is not repeated whole: the diff gives what changed, and `read <record>@<version>` gives it whole. Each
+record's current text is given once in the answer; with --known, one the session already holds unchanged is named, not
+repeated, so the answer is the diffs and the Changes.
 
 Where there is no version to compare, it says why and gives the current text alone: the citation names no version;
 the version is pending (`v{base}+{tag}`, whose Change is not yet on the default branch); or it is not resolvable (a
@@ -372,11 +378,15 @@ def _since_cited_many(
 
 
 def _render_since_cited(
-    reader: relations.Reader, documents: list[store.Document], found: since_cited.SinceCitedMany, fields: tuple[str, ...]
+    reader: relations.Reader,
+    documents: list[store.Document],
+    found: since_cited.SinceCitedMany,
+    fields: tuple[str, ...],
+    current: render.CurrentTexts,
 ) -> str:
     if len(documents) == 1:
-        return render.render_since_cited(reader, documents[0], found.of(documents[0]), fields)
-    return render.render_since_cited_many(reader, documents, found, fields)
+        return render.render_since_cited(reader, documents[0], found.of(documents[0]), fields, current)
+    return render.render_since_cited_many(reader, documents, found, fields, current)
 
 
 def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
@@ -390,10 +400,12 @@ def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
         _report_missing(missing)
         return EXIT_NOT_FOUND
     found = _since_cited_many(index, reader, documents, fields, args.kernel_clone)
-    text = _render_since_cited(reader, documents, found, fields)
+    known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
+    current = render.CurrentTexts(known, args.known)
+    text = _render_since_cited(reader, documents, found, fields, current)
     views = [view for views in found.by_subject.values() for view in views]
     paths = [d.path for d in documents] + [view.target.path for view in views if view.target]
-    _deliver(index.root, "since-cited", " ".join(args.subject), text, paths, False)
+    _deliver(index.root, "since-cited", " ".join(args.subject), text, paths, False, args.known, current.delivered)
     _report_missing(missing)
     return EXIT_NOT_FOUND if missing or not views else 0
 
@@ -402,27 +414,63 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index)
     recipe = recipes.find_recipe(recipes.load_recipes(index.root), args.recipe)
     known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
-    options = recipes.GatherOptions(text=args.text, diffs=args.diffs, known=known)
+    budget = text_budget.read_text_budget(index.root) if recipe.item_set == recipes.DECIDED and not (args.text or args.manifest) else None
+    options = recipes.GatherOptions(
+        text=args.text, budget_tokens=budget.tokens if budget else None, diffs=args.diffs, known=known, list_migrated=args.list_migrated
+    )
     gathered = recipes.gather(reader, index.root, recipe, list(args.subject), options)
     if not gathered.bundle.items and gathered.missing:
         print(f"recipe {recipe.name} expects {recipe.subject}; nothing matches `{' '.join(gathered.missing)}`", file=sys.stderr)
         return EXIT_NOT_FOUND
+    if budget is not None and gathered.tiers is not None:
+        gathered.bundle.notes.append(_budget_note(recipe, budget, gathered.tiers))
     text = bundles.render_bundle(gathered.bundle)
     paths = [item.path for item in gathered.bundle.items.values() if item.path]
+    delivered = dict(gathered.delivered)
     if args.since_cited and gathered.subjects:
         found = _since_cited_many(index, reader, gathered.subjects, (), args.kernel_clone)
-        text += "\n" + _render_since_cited(reader, gathered.subjects, found, ())
+        current = render.CurrentTexts(known, args.known, dict(gathered.delivered))
+        text += "\n" + _render_since_cited(reader, gathered.subjects, found, (), current)
+        delivered |= current.delivered
         paths += [
             view.target.path for views in found.by_subject.values() for view in views if view.target and view.target.path not in paths
         ]
-    _deliver(index.root, "gather", f"{recipe.name} {' '.join(args.subject)}", text, paths, False, args.known, gathered.delivered)
+    use = _budget_use(recipe, budget, gathered.tiers, gathered) if budget is not None and gathered.tiers is not None else None
+    _deliver(index.root, "gather", f"{recipe.name} {' '.join(args.subject)}", text, paths, False, args.known, delivered, use)
     _report_missing(gathered.missing)
     return EXIT_NOT_FOUND if gathered.missing else 0
 
 
+def _budget_note(recipe: recipes.Recipe, budget: text_budget.TextBudget, tiers: text_budget.TiersGiven) -> str:
+    """What the budget gave, and where it was set."""
+    budget_named = f"the budget of {budget.tokens:,} tokens ({text_budget.BUDGET_KEY}, {budget.defined_in}"
+    budget_named += f": {budget.unresolved})" if budget.unresolved else ")"
+    if len(tiers.tiers) == tiers.tiers_total:
+        return f"Recipe {recipe.name} is a decided set: every text its steps take is below, within {budget_named}."
+    if not tiers.tiers:
+        return f"Recipe {recipe.name} is a decided set, but its first step's texts exceed {budget_named}: every text is listed."
+    return (
+        f"Recipe {recipe.name} is a decided set: the texts of its first {len(tiers.tiers)} of {tiers.tiers_total} steps that "
+        f"take texts are below, within {budget_named}; the rest are listed."
+    )
+
+
+def _budget_use(
+    recipe: recipes.Recipe, budget: text_budget.TextBudget, tiers: text_budget.TiersGiven, gathered: recipes.Gathered
+) -> call_log.BudgetUse:
+    """What the call log keeps of a budgeted call, to tell whether the budget is right."""
+    given = set(gathered.delivered)
+    withheld = sorted(
+        item.key
+        for identity, item in gathered.bundle.items.items()
+        if item.included != bundles.LISTED and identity not in given and identity not in gathered.bundle.known
+    )
+    return call_log.BudgetUse(recipe.item_set, budget.tokens, tiers.texts_tokens, tiers.given_tokens, tuple(withheld))
+
+
 def run_recipes(index: OpenIndex, args: argparse.Namespace) -> int:
     for recipe in recipes.load_recipes(index.root).values():
-        print(f"{recipe.name}\t<{recipe.subject}>\t{recipe.description}")
+        print(f"{recipe.name}\t<{recipe.subject}>\t{recipe.item_set}\t{recipe.description}")
     return 0
 
 
@@ -502,7 +550,14 @@ def parser() -> argparse.ArgumentParser:
     )
     gather.add_argument("recipe")
     gather.add_argument("subject", nargs="+", help="what the recipe takes (see `recipes`): one, or many in one call")
-    gather.add_argument("--text", action="store_true", help="include the text of every item a step takes whole or by section")
+    texts = gather.add_mutually_exclusive_group()
+    texts.add_argument(
+        "--text", action="store_true", help="include the text of every item a step takes whole or by section, whatever the budget"
+    )
+    texts.add_argument(
+        "--manifest", action="store_true", help="give the manifest alone, even for a recipe whose set is decided (see `recipes`)"
+    )
+    gather.add_argument("--list-migrated", action="store_true", help="list each record a migration Change migrated, not only their count")
     gather.add_argument("--diffs", action="store_true", help="include each commit's patch (off by default: it costs tokens)")
     gather.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
     gather.add_argument(
@@ -553,6 +608,7 @@ def parser() -> argparse.ArgumentParser:
     )
     cited.add_argument("subject", nargs="+", help=subject_help)
     cited.add_argument("--field", action="append", default=[], metavar="FIELD", help="only the citations in this field (repeatable)")
+    cited.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
     cited.add_argument(
         "--kernel-clone",
         type=Path,

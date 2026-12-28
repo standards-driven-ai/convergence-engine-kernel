@@ -11,7 +11,7 @@ import pytest
 
 from convergence_engine_kernel.context_retrieval import bundles, cli, recipes
 from convergence_engine_kernel.context_retrieval.bundles import Bundle, Item
-from convergence_engine_kernel.context_retrieval.made_by import BEFORE_CHANGES, MIGRATION_COUNTED_FROM
+from convergence_engine_kernel.context_retrieval.made_by import BEFORE_CHANGES
 from convergence_engine_kernel.context_retrieval.version_texts import split_versioned
 from convergence_engine_kernel.versions.index import VersionIndex, refresh
 from tests.versions_repository import Covered, Repository, change_uuid, standing_uuid
@@ -208,7 +208,7 @@ def test_gather_change_still_gives_each_covered_records_version(many_records: Pa
     assert "| v2 |" in out
 
 
-# ---------- a large migration Change is counted ----------
+# ---------- a migration Change is counted, whatever its size ----------
 
 
 def migration_repository(root: Path, migrated: int) -> Path:
@@ -222,23 +222,33 @@ def migration_repository(root: Path, migrated: int) -> Path:
     return root
 
 
-def test_a_large_migration_change_counts_its_migrated_records(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    root = migration_repository(tmp_path, MIGRATION_COUNTED_FROM)
+@pytest.mark.parametrize("migrated", [1, 3, 25])
+def test_a_migration_change_counts_its_migrated_records_whatever_their_number(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], migrated: int
+) -> None:
+    root = migration_repository(tmp_path, migrated)
     _, out = run(root, capsys, "gather", "change", change_uuid(1))
     found = items(out)
     assert "guidelines/m000.md" in found or "guideline:m000" in found  # what it altered is still listed
     assert not any(key.startswith("guideline:m0") and key != "guideline:m000" for key in found)
     change = next(cells for key, cells in found.items() if cells[0] == "change")
-    assert f"a migration Change: it moved {MIGRATION_COUNTED_FROM} record(s)" in change[1]
+    assert f"a migration Change: it moved {migrated} record(s)" in change[1]
     assert not any(edge[1] == "covers (migrated)" for edge in edges(out))
-    assert f"{MIGRATION_COUNTED_FROM} migrated record(s) as a count" in out
+    assert f"{migrated} migrated record(s) as a count" in out
 
 
-def test_a_small_migration_change_lists_its_records(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    root = migration_repository(tmp_path, MIGRATION_COUNTED_FROM - 1)
-    _, out = run(root, capsys, "gather", "change", change_uuid(1))
+def test_list_migrated_lists_a_migration_changes_records(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root = migration_repository(tmp_path, 3)
+    _, out = run(root, capsys, "gather", "change", change_uuid(1), "--list-migrated")
     assert "a migration Change" not in out
-    assert any(edge[1] == "covers (migrated)" for edge in edges(out))
+    rows = [edge for edge in edges(out) if edge[1] == "covers (migrated)"]
+    assert rows and all(f"guideline:m00{number}" in rows[0][2] for number in (1, 2, 3))
+
+
+def test_a_change_with_no_migrated_record_is_not_a_migration_change(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root = migration_repository(tmp_path, 0)
+    _, out = run(root, capsys, "gather", "change", change_uuid(1))
+    assert "a migration Change" not in out and "as a count" not in out
 
 
 # ---------- commits before trailers are one item ----------

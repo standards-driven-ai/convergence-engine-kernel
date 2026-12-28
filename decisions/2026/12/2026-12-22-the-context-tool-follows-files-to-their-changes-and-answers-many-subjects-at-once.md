@@ -34,11 +34,11 @@ The context tool reads commit trailers, answers questions about many subjects in
 - **`edit-record` and `change-impact` list the Changes that made the subject**, so bundles not aimed at Changes include them.
 - **Every command that takes a subject takes many**: `governs`, `cited-by`, `reach`, `trace`, `since-cited`, `show`, `read` and `gather`. The whole subject set is resolved and answered in set-based queries, so the query count does not grow with the subjects; a test holds it.
 - **Several subjects give one normalized answer**: an edges table, from each subject to each item (and from a Change to what it relates to), with the relationship and the version, grouped so edges sharing all but their source, then all but their target, are one row; and an items table holding each item exactly once. One subject answers as before.
-- **Manifest first.** `gather` gives IDs, titles, standings, versions, edges and an approximate size for each item; `--text` adds the texts, and `read <item…>` gives many items' texts in one answer.
+- **A decided set comes with its texts, an exploratory set as a manifest.** Each recipe declares its `item_set`. A decided set, whose work needs every text its steps take whole (`edit-record`, `change`), gives them in the same call within a text budget in estimated tokens, the group's advanced setting `advanced.context_text_budget_tokens` (default 4,000); over the budget it gives the texts of the first steps that fit, whole steps in order, and a manifest of the rest. An exploratory set, whose work chooses from what it lists (`change-impact`, `artifact`), gives the manifest first: IDs, titles, standings, versions, edges and an approximate size for each item. `--text` gives every text and `--manifest` none, whichever the set; `read <item…>` gives many items' texts in one answer. The call log keeps each budgeted call's budget, the tokens of every text its steps take and of those given, and the items withheld, which is what the budget is tuned from.
 - **A session is a name its caller chooses.** `--known <session>` on `read` and `gather` lists an item whose text an earlier call naming that session delivered, unchanged, by ID only; the call log keeps each call's deliveries under the name, with a digest of each text, so a changed text is delivered again.
 - **Items are kept by UUID and shown by ID.** A record's item, and what a session holds of it, is keyed by the record's UUID (with its section, where only one is meant); the answer displays its `kind:slug`. A file that is no record is keyed by its path, a commit by its hash.
 - **Versions are read set-based.** Every version question the tool asks (the version each Change gave each record it covers, each citation's version for `since-cited`, each version `read` is asked for) reads the version index once for all the records asked about, in a fixed number of queries; a test holds it. `read <record>@<version>…` names a record at versions: one is given whole and each other as a unified diff from it, from the current text when the record is also named without a version (the latest), else from the version `--against` names or the newest named; `--whole-versions` gives each version whole.
-- **A large migration Change is counted.** A Change whose `covers_records` holds 20 or more `migrated` entries gives them as a count, not one item each, and its item says it is a migration Change whose migrated texts need no reading; `read` on it lists them. Its other covered records are listed as any Change's.
+- **A migration Change is counted.** A Change whose `covers_records` holds any `migrated` entry gives them as a count, however few, not one item each, and its item says it is a migration Change whose migrated texts need no reading; `--list-migrated` lists them. Its other covered records are listed as any Change's. Any other large set is held to the text budget, measured by the estimated tokens of its texts together, not by its number of files.
 - **A squash is split by each Change's paths.** Where squash merging is on (`squash_merge_allowed`), a commit naming several Changes gives each path only to the Changes whose stored `changed_paths` list it; elsewhere a commit's paths belong to every Change it names, as before.
 - **Commits before trailers are one item.** Every commit that changed a subject and names no Change is grouped as one `before Changes` item, with an edge from each subject it changed and the hashes `read` takes; no Change is inferred for them.
 
@@ -46,13 +46,13 @@ The context tool reads commit trailers, answers questions about many subjects in
 
 Git history and the trailers already state which Change made each file; the tool only had to read them where it reads everything else, so the answer stays as fresh as the files and costs no new record or field. Reading the trailers into the same index as the files keeps one refresh, one cache and one place to query, and lets a file's Changes join its records in the same set-based queries.
 
-The cost of a context call is the tokens it returns, and most of what a hundred one-subject answers return is the same few Changes and records again. A normalized answer states each relationship once as an edge and each item once, so its size grows with what is distinct rather than with the number of subjects; grouping edges keeps a hundred subjects made by one Change, or one Change covering a hundred records, to one row. Answering the set in set-based queries removes the N+1 pattern from the tool itself, which is what lets a session ask a hundred subjects at once without waiting a hundred times as long. Giving the manifest first lets a session see sizes before it pays for texts, and fetch only the texts it needs in one more call.
+The cost of a context call is the tokens it returns, and most of what a hundred one-subject answers return is the same few Changes and records again. A normalized answer states each relationship once as an edge and each item once, so its size grows with what is distinct rather than with the number of subjects; grouping edges keeps a hundred subjects made by one Change, or one Change covering a hundred records, to one row. Answering the set in set-based queries removes the N+1 pattern from the tool itself, which is what lets a session ask a hundred subjects at once without waiting a hundred times as long. Giving the manifest first lets a session see sizes before it pays for texts, and fetch only the texts it needs in one more call; that suits a set the session chooses from. Where the recipe already decides that the work needs its texts, a manifest first only costs a second call that always follows, so a decided set gives its texts in the same call. A budget keeps that one call within what a session can take in: past it, the first steps' texts, which the recipe orders by how much the work depends on them, still arrive whole, and the rest wait in the manifest. Measured on the kernel (2026-12-28, every record with `edit-record`, every Change with `change`): the subject's own text, the first step, is at most 3,034 tokens for 90% of records and 3,887 for 95%; the governing records whole, the second step, bring the median to 30,824 tokens; the manifest alone is 9,389 characters at the median and 17,046 at the 95th percentile. Claude Code, the harness the kernel runs in today, shows a command's output inline up to about 30,000 characters by default, and past that only a 2,000-character preview and the path of a file holding the rest (code.claude.com, "Tools reference" § Output limits, https://code.claude.com/docs/en/tools-reference, read 2026-12-28; its default and the most it can be raised to, 150,000, are under `BASH_MAX_OUTPUT_LENGTH` in "Environment variables", https://code.claude.com/docs/en/env-vars, read 2026-12-28). A budget of 4,000 tokens gives the subject's text for 310 of 326 records and 14 of 16 Changes, and keeps 320 of 326 and 16 of 16 answers inline; 2,000 gives the subject for only 268 records, while 6,000 gives it for 320 but keeps only 312 answers inline and 8,000 only 287. The default is that knee, and the setting is advanced, as a safe default is (`guideline:configuration` § Presented or Advanced); a group whose harness shows more raises it. The call log says whether it is right: a withheld text that a later `read` in the same session asks for shows the budget too small for that work, and an answer longer than the harness shows inline shows it too large.
 
-Keying an item by its UUID makes the same record one item, and one delivered text, whichever name or path reached it and across a rename; showing its ID keeps the answer readable. Versions follow the same rule as subjects: a set-based reader keeps the cost of a question fixed by the question, and giving one version whole with the others as diffs costs what changed, not each whole text again. A migration touches records mechanically, so listing each migrated record costs tokens and says nothing of what the Change decided: on the kernel's own history, one migration Change made 64% of the items of a hundred-file answer. The threshold of 20 lies below the two migrations measured (92 and 217 migrated records) and above what listing costs to read (about 70 tokens a row). A squash keeps no commit per Change, but where squash merging is on each Change stores its `changed_paths` (`decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`), which tells the Changes in one squash apart. A commit made before trailers names no Change, and inventing one from dates would state what no record states; grouping them as one item keeps them visible at the cost of one row.
+Keying an item by its UUID makes the same record one item, and one delivered text, whichever name or path reached it and across a rename; showing its ID keeps the answer readable. Versions follow the same rule as subjects: a set-based reader keeps the cost of a question fixed by the question, and giving one version whole with the others as diffs costs what changed, not each whole text again. A migration touches records mechanically, so listing each migrated record costs tokens and says nothing of what the Change decided: on the kernel's own history, one migration Change made 64% of the items of a hundred-file answer. That holds for a migration of three records as for one of two hundred, so a migration is counted whatever its size, and a flag lists the records for the rare work that needs them; size alone is the budget's concern, and the budget measures what the texts cost, not how many files hold them. A squash keeps no commit per Change, but where squash merging is on each Change stores its `changed_paths` (`decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`), which tells the Changes in one squash apart. A commit made before trailers names no Change, and inventing one from dates would state what no record states; grouping them as one item keeps them visible at the cost of one row.
 
 A session cannot be read from the call: the tool sees no conversation, and several sessions may share one repository's log. Reading one from a harness would tie the kernel to that harness's identity, against vendor independence. So the caller names it, and the tool keeps the deliveries under that name; a digest of each text means a session is never told it holds a text that has since changed.
 
-**When to revisit:** when a repository's history is too long to index whole on first use (index a bounded depth and say so); when a migration below 20 records, or a large Change that is no migration, proves to crowd an answer (move the threshold, or make it a setting); when a Change's `covers_records` can no longer tell a migration from other work (record it on the Change); or when a harness offers a session identity every harness shares.
+**When to revisit:** when a repository's history is too long to index whole on first use (index a bounded depth and say so); when the call log shows withheld texts read soon after in most sessions, or answers past the harness's inline limit (move the default); when a harness the kernel supports shows a different amount inline by default (move the default or let it follow the harness); when a Change's `covers_records` can no longer tell a migration from other work (record it on the Change); or when a harness offers a session identity every harness shares.
 
 ## Options Considered
 
@@ -82,15 +82,58 @@ The context tool's own index gains the commit tables, refreshed from git with th
 
 - The query count grows with the records covered or cited, the N+1 pattern this Decision removes from every other answer.
 
-### List a migration Change's records like any Change's, or count them whatever the size
+### Count a migration Change's records whatever their number, with a flag to list them (chosen)
 
 **Advantages**
 
-- Listing keeps one form for every Change; counting always is simpler still.
+- One rule for every migration, with no threshold to tune; the count says what the records are, and the flag gives them when the work needs them.
 
 **Disadvantages**
 
-- Listing a large migration fills an answer with records whose texts say nothing of the decision; counting a migration of three records hides what costs almost nothing to show.
+- A migration of three records is counted though listing it would cost little.
+
+### Count a migration only from a fixed number of records (20), or from a setting
+
+**Advantages**
+
+- A small migration is shown in full without a flag.
+
+**Disadvantages**
+
+- A number of files says little about cost, and a threshold is one more value to justify and tune; the text budget already limits what a large set costs, by its tokens.
+
+### Give a decided set's texts in one call within a token budget, an exploratory set's manifest first (chosen)
+
+Each recipe declares its set; the budget is an advanced setting of the group's configuration; `--text` and `--manifest` override it.
+
+**Advantages**
+
+- Work that always needs the texts gets them in one call, and the budget keeps that call within what the session is shown inline.
+- The budget is measured in the tokens the session pays for, and the call log records what is needed to tune it.
+
+**Disadvantages**
+
+- A recipe author must say which set a recipe is; a decided set over the budget still needs a second call for the rest.
+
+### Manifest first for every recipe
+
+**Advantages**
+
+- One form for every answer; the session sees sizes before it pays for any text.
+
+**Disadvantages**
+
+- For work that needs every text the recipe takes, the second call always follows, so the manifest costs a turn and saves nothing.
+
+### Every text in one call for every recipe, or a budget counted in files
+
+**Advantages**
+
+- One call for every answer; a file count is easy to state.
+
+**Disadvantages**
+
+- Texts the work only chooses from are paid for in full; a long answer passes what the harness shows inline, which leaves the session a preview and a file. A file count says nothing of size: one guideline can outweigh ten registries.
 
 ### Ask git at query time, per call
 
@@ -127,7 +170,7 @@ Run `git log` for the subject paths on each call, with no commit tables.
 
 ## Consequences
 
-A session changing code sees the Changes that made it, with the Decisions and standards they covered and conformed to, from one call, and can ask about every file it touches at once. Every command that takes a subject accepts many, and the many-subject form is normalized. `gather` now gives the manifest by default; a caller that relied on the texts in the same answer adds `--text`. The index's schema changed, so each repository's index is rebuilt once on first use. Every version question reads the version index set-based, so its query count holds however many records are asked about, and comparing a record's versions costs the diffs. An item keeps its identity across renames. A migration Change no longer crowds an answer, a squash of several Changes is told apart where squash merging is on, and commits before trailers stay visible as one item. The index's schema changed again for the squash split, so each index is rebuilt once more.
+A session changing code sees the Changes that made it, with the Decisions and standards they covered and conformed to, from one call, and can ask about every file it touches at once. Every command that takes a subject accepts many, and the many-subject form is normalized. `gather` gives the manifest by default for an exploratory recipe and a decided recipe's texts within the budget; a caller that needs every text in the same answer adds `--text`. The index's schema changed, so each repository's index is rebuilt once on first use. Every version question reads the version index set-based, so its query count holds however many records are asked about, and comparing a record's versions costs the diffs. An item keeps its identity across renames. A decided recipe's texts arrive in the call that asks for them, within the group's budget, and an exploratory recipe's manifest first; a repository's own recipes declare their set. A migration Change no longer crowds an answer, and its records are listed only on request; a squash of several Changes is told apart where squash merging is on, and commits before trailers stay visible as one item. The index's schema changed again for the squash split, so each index is rebuilt once more.
 
 ## Authors and Contributors
 

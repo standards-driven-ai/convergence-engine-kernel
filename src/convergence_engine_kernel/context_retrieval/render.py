@@ -1,9 +1,11 @@
 """Answers as text. Every member line reads `path | title | ID or kind | standing | why`, so a reader judges it unopened."""
 
 from collections import Counter
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from convergence_engine_kernel.context_retrieval import store
+from convergence_engine_kernel.context_retrieval import call_log, store
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member, tier_counts
 from convergence_engine_kernel.context_retrieval.bundles import LISTED, Bundle, BundleEdge, Item
 from convergence_engine_kernel.context_retrieval.made_by import document_item
@@ -185,7 +187,30 @@ def _fenced(label: str, text: str, language: str = "") -> list[str]:
     return [label, TEXT_FENCE + language, text.rstrip("\n"), TEXT_FENCE]
 
 
-def _view_lines(view: CitedView) -> list[str]:
+@dataclass
+class CurrentTexts:
+    """Which current texts a since-cited answer gives whole: each record's once, and none the session already holds
+    unchanged (`known`, item identity -> text digest, from `--known`). What it gives is kept in `delivered`."""
+
+    known: Mapping[str, str] = field(default_factory=dict)
+    session: str | None = None
+    delivered: dict[str, str] = field(default_factory=dict)
+
+    def lines(self, view: CitedView, label: str) -> list[str]:
+        text = view.current_text
+        if text is None:
+            return []
+        identity = view.target.record_uuid if view.target and view.target.record_uuid else view.citation.record_uuid
+        digest = call_log.text_digest(text)
+        if self.delivered.get(identity) == digest:
+            return [f"{label} given above in this answer."]
+        if self.known.get(identity) == digest:
+            return [f"{label} held by session {self.session}, unchanged; not repeated."]
+        self.delivered[identity] = digest
+        return _fenced(f"{label}", text)
+
+
+def _view_lines(view: CitedView, current: CurrentTexts) -> list[str]:
     citation = view.citation
     target = view.target
     named = (
@@ -196,9 +221,7 @@ def _view_lines(view: CitedView) -> list[str]:
     lines = ["", f"## {citation.field}: {named}"]
     if view.status != VERSIONED:
         lines.append(f"{view.status}: {view.detail}.")
-        if view.current_text is not None:
-            lines += _fenced("Current text (no cited text to compare it with):", view.current_text)
-        return lines
+        return lines + current.lines(view, "Current text (no cited text to compare it with):")
     marks = [change.mark for change in view.changes]
     counted = ", ".join(f"{marks.count(mark)} {mark}" for mark in dict.fromkeys(marks))
     lines.append(f"Cited at {view.cited_commit}. Changes since: {len(view.changes)}" + (f" ({counted})" if counted else "") + ".")
@@ -207,20 +230,29 @@ def _view_lines(view: CitedView) -> list[str]:
         f"{change.commit} on {change.committed_on.isoformat()}"
         for change in view.changes
     ]
-    lines += (
-        _fenced("Diff, cited to current:", view.diff, "diff") if view.diff else ["Diff, cited to current: none, the text is unchanged."]
-    )
-    lines += _fenced(f"Text at {view.cited_commit}:", view.cited_text or "")
-    lines += _fenced("Current text:", view.current_text or "")
-    return lines
+    if not view.diff:
+        return [*lines, "Diff, cited to current: none, the text is unchanged.", *current.lines(view, "Current text:")]
+    lines += _fenced("Diff, cited to current:", view.diff, "diff")
+    if target and target.record_id and citation.version:
+        lines.append(f"The cited text whole: `read {target.record_id}@{citation.version}`.")
+    return lines + current.lines(view, "Current text:")
 
 
-def render_since_cited(reader: Reader, document: store.Document, found: SinceCited, fields: tuple[str, ...]) -> str:
+CURRENT_TEXT_COVERAGE = (
+    "- Each living record's current text is given whole once, with the diff from the cited text; with --known, one the session"
+    " already holds unchanged is named, not repeated, and the diff alone is given."
+)
+
+
+def render_since_cited(
+    reader: Reader, document: store.Document, found: SinceCited, fields: tuple[str, ...], current: CurrentTexts | None = None
+) -> str:
     """Each citation of the record, with the versioned view of each living record it cites."""
+    current = current if current is not None else CurrentTexts()
     where = f" in {', '.join(fields)}" if fields else ""
     lines = [f"# Since cited: what {document.record_id or document.path} cites{where}, and what changed since"]
     for view in found.views:
-        lines += _view_lines(view)
+        lines += _view_lines(view, current)
     if not found.views:
         lines += ["", f"- none: its front matter holds no reference object{where}"]
     versioned = sum(view.status == VERSIONED for view in found.views)
@@ -229,6 +261,7 @@ def render_since_cited(reader: Reader, document: store.Document, found: SinceCit
         f"- Every reference object in its front matter{where}"
         + ("." if fields else "; and each living record its body cites as a plain ID, which names no version, without its text.")
     )
+    lines.append(CURRENT_TEXT_COVERAGE)
     if found.branch:
         lines.append(
             f"- Changes are those that reached {found.branch} up to {found.tip}. The current text is this checkout's file,"
@@ -269,9 +302,16 @@ def answers_bundle(reader: Reader, heading: str, answers: list[tuple[str, Answer
     return bundle
 
 
-def render_since_cited_many(reader: Reader, documents: list[store.Document], found: SinceCitedMany, fields: tuple[str, ...]) -> str:
+def render_since_cited_many(
+    reader: Reader,
+    documents: list[store.Document],
+    found: SinceCitedMany,
+    fields: tuple[str, ...],
+    current: CurrentTexts | None = None,
+) -> str:
     """Every subject's citations of living records, each record at each cited version shown once with the subjects and
-    fields that cite it."""
+    fields that cite it, and each record's current text once."""
+    current = current if current is not None else CurrentTexts()
     where = f" in {', '.join(fields)}" if fields else ""
     groups: dict[tuple[str, str | None, str | None, str], tuple[CitedView, list[str]]] = {}
     for document in documents:
@@ -284,7 +324,7 @@ def render_since_cited_many(reader: Reader, documents: list[store.Document], fou
                 groups[key] = (view, [cited_by])
     lines = [f"# Since cited: what {len(documents)} subject(s) cite{where}, each cited record and version once, and what changed since"]
     for view, citing in groups.values():
-        block = _view_lines(view)
+        block = _view_lines(view, current)
         block.insert(2, f"Cited by: {', '.join(citing)}.")
         lines += block
     if not groups:
@@ -293,6 +333,7 @@ def render_since_cited_many(reader: Reader, documents: list[store.Document], fou
     versioned = sum(view.status == VERSIONED for view, _ in groups.values())
     lines += ["", f"Coverage ({len(every)} citation(s), {len(groups)} distinct record and version(s), {versioned} with a versioned view):"]
     lines.append(f"- Every reference object in each subject's front matter{where}.")
+    lines.append(CURRENT_TEXT_COVERAGE)
     if found.branch:
         lines.append(
             f"- Changes are those that reached {found.branch} up to {found.tip}. The current text is this checkout's file,"

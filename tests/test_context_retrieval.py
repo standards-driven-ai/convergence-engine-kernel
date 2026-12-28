@@ -1,5 +1,7 @@
 """engine-context-retrieval over a small git repository whose answers are known."""
 
+import json
+import re
 import sqlite3
 import subprocess
 import threading
@@ -8,7 +10,7 @@ from typing import cast
 
 import pytest
 
-from convergence_engine_kernel.context_retrieval import cli, relations, store
+from convergence_engine_kernel.context_retrieval import bundles, cli, relations, store, text_budget
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.catalog import catalog_from_declarations
 from convergence_engine_kernel.context_retrieval.considerations import consideration_folder, considerations
@@ -608,7 +610,99 @@ def test_edit_record_gathers_the_record_its_governors_and_its_kind(repository: P
     assert included["docs/contract.md § Rules"] == "§ Rules"
     assert included["artifact-types/registry.md § Rule"] == "§ Rule"
     assert included["decision:2026-04-01-delta"] == "listed"
-    assert "<context-item" not in out  # a manifest first, by default
+
+
+def budgeted(monkeypatch: pytest.MonkeyPatch, budget_tokens: int) -> None:
+    """The group's text budget, as the group's configuration would give it."""
+    monkeypatch.setattr(text_budget, "read_text_budget", lambda _root: text_budget.TextBudget(budget_tokens, "test"))
+
+
+def text_keys(out: str) -> set[str]:
+    return set(re.findall(r'<context-item key="([^"]+)"', out))
+
+
+def test_a_decided_set_gives_every_text_within_the_budget(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgeted(monkeypatch, 100_000)
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short"]) == 0
+    out = capsys.readouterr().out
+    assert {"rule:keep-it-short", "decision:2026-02-01-beta", "docs/contract.md § Rules"} <= text_keys(out)
+    assert "decision:2026-04-01-delta" not in text_keys(out)  # listed by its step, so never given
+    assert "is a decided set: every text its steps take is below, within the budget of 100,000 tokens" in out
+
+
+def test_over_the_budget_a_decided_set_gives_its_first_tiers_and_lists_the_rest(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subject_tokens = bundles.tokens(len((repository / "rules/keep-it-short.md").read_text(encoding="utf-8")))
+    budgeted(monkeypatch, subject_tokens)
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short"]) == 0
+    out = capsys.readouterr().out
+    assert text_keys(out) == {"rule:keep-it-short"}
+    assert "the texts of its first 1 of 3 steps that take texts are below" in out
+    assert "the rest listed: `read <item…>` gives them" in out
+
+
+def test_a_budget_smaller_than_the_first_tier_gives_the_manifest(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgeted(monkeypatch, 1)
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short"]) == 0
+    out = capsys.readouterr().out
+    assert text_keys(out) == set() and "its first step's texts exceed the budget of 1 tokens" in out
+
+
+def test_manifest_and_text_override_the_budget(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgeted(monkeypatch, 1)
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short", "--text"]) == 0
+    with_text = capsys.readouterr().out
+    assert "decision:2026-02-01-beta" in text_keys(with_text) and "decided set" not in with_text
+    budgeted(monkeypatch, 100_000)
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short", "--manifest"]) == 0
+    manifest = capsys.readouterr().out
+    assert "<context-item" not in manifest and "decided set" not in manifest
+
+
+def test_text_and_manifest_cannot_be_asked_together(repository: Path) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short", "--text", "--manifest"])
+
+
+def test_an_exploratory_set_gives_the_manifest_and_never_reads_the_budget(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_root: Path) -> text_budget.TextBudget:
+        raise AssertionError("an exploratory set reads no budget")
+
+    monkeypatch.setattr(text_budget, "read_text_budget", refuse)
+    assert cli.main(["--root", str(repository), "gather", "change-impact", "decision:2026-02-01-beta"]) == 0
+    assert "<context-item" not in capsys.readouterr().out
+
+
+def test_without_group_settings_the_budget_is_the_registrys_default(repository: Path) -> None:
+    budget = text_budget.read_text_budget(repository)
+    assert (budget.tokens, budget.defined_in) == (4000, "the registry's default")
+    assert budget.unresolved  # no group workspace here, and it says so
+
+
+def test_the_call_log_records_how_the_budget_was_used(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subject_tokens = bundles.tokens(len((repository / "rules/keep-it-short.md").read_text(encoding="utf-8")))
+    budgeted(monkeypatch, subject_tokens)
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short"]) == 0
+    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short", "--manifest"]) == 0
+    capsys.readouterr()
+    lines = (repository / ".engine-context-retrieval" / "calls.jsonl").read_text(encoding="utf-8").splitlines()
+    budgeted_call, manifest_call = (json.loads(line) for line in lines[-2:])
+    use = budgeted_call["budget"]
+    assert (use["item_set"], use["budget_tokens"], use["given_tokens"]) == ("decided", subject_tokens, subject_tokens)
+    assert use["texts_tokens"] > subject_tokens
+    assert "decision:2026-02-01-beta" in use["withheld"] and "rule:keep-it-short" not in use["withheld"]
+    assert "budget" not in manifest_call
 
 
 def test_edit_record_with_text_gives_each_item_once(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:

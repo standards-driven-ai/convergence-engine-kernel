@@ -41,11 +41,6 @@ COMMIT_KEY_LENGTH = 12  # a commit's key in a bundle: long enough to stay unique
 NOT_HELD = "not held here"
 BEFORE_CHANGES = "before Changes"  # the one item standing for every commit that names no Change
 BEFORE_CHANGES_KIND = "commits naming no Change"
-# A migration Change whose `migrated` records number this many or more counts them instead of listing them. On the
-# kernel's history the two migration Changes migrated 92 and 217 records, and one of them made 64% of the items of a
-# hundred-file answer; the largest Change that is no migration covers 27. Each item row costs about 70 tokens (99 KB of
-# item rows for 359 items), so the count saves at least about 1,400 tokens where it applies.
-MIGRATION_COUNTED_FROM = 20
 
 
 @dataclass(frozen=True)
@@ -236,9 +231,12 @@ def add_change_bundles(
     changes: Mapping[str, store.Document],
     versions: CoveredVersions,
     diffs: bool,
+    list_migrated: bool = False,
 ) -> None:
     """Add each Change's bundle: its record, what it covers, conforms to, relies on and resolves, and its commits with
-    their paths; each commit's patch only with `diffs`. Six queries for every Change at once, and one `git show`."""
+    their paths; each commit's patch only with `diffs`. A Change's `migrated` records are a count, whatever their number,
+    unless `list_migrated`: a migration touches records mechanically, so their texts say nothing of what it decided. Six
+    queries for every Change at once, and one `git show`."""
     wanted = list(dict.fromkeys(change_uuids))
     held = [changes[change_uuid] for change_uuid in wanted if change_uuid in changes]
     edges = [edge for edge in store.outbound_many(reader.conn, [d.file_id for d in held]) if edge.relation in CHANGE_RELATIONSHIPS]
@@ -258,7 +256,7 @@ def add_change_bundles(
     for edge in edges:
         if edge.relation == COVERS_FIELD and edge.effect == MIGRATING_EFFECT:
             migrated[edge.source] = migrated.get(edge.source, 0) + 1
-    counted = {file_id for file_id, count in migrated.items() if count >= MIGRATION_COUNTED_FROM}
+    counted = set() if list_migrated else set(migrated)
     edges = [e for e in edges if not (e.source in counted and e.relation == COVERS_FIELD and e.effect == MIGRATING_EFFECT)]
     covers = [
         (str(by_file[e.source].record_uuid), str(e.raw), str(e.effect or ""))
@@ -274,7 +272,7 @@ def add_change_bundles(
             item = document_item(reader, document)
             detail = (
                 f"a migration Change: it moved {migrated[document.file_id]} record(s) to a new shape mechanically, counted here, "
-                "not listed; their texts need no reading for what it decided; `read` it for its covers_records"
+                "not listed; their texts need no reading for what it decided; --list-migrated lists them"
             )
             bundle.add_item(item)
             bundle.items[item.identity] = replace(bundle.items[item.identity], detail=detail)  # whatever text a step kept
@@ -331,7 +329,7 @@ def add_change_bundles(
         bundle.add_coverage(
             [
                 f"{len(counted)} migration Change(s) list their {total} migrated record(s) as a count, not one by one: a migration "
-                f"touches records mechanically, so their texts say nothing of what it decided (counted from {MIGRATION_COUNTED_FROM})."
+                "touches records mechanically, so their texts say nothing of what it decided; --list-migrated lists them."
             ]
         )
     if diffs and patches is None:

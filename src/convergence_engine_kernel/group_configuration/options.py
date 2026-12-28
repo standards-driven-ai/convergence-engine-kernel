@@ -3,7 +3,8 @@
 The registry is the options' one home (`registry:configuration-keys` § group-configuration.yaml): each row gives a key,
 its values, its default, the record that rules it and a description. A key's first part is its tier's section, so the
 tier is read from the key. A row whose key prefixes another row's is a parent mapping; every other row is an option, and
-its values are the backticked words of its Values cell (`true` and `false` read as booleans), its default the first
+its values are the backticked words of its Values cell (`true` and `false` read as booleans, a whole number as an integer, as YAML reads
+them), its default the first
 backticked word of its Default cell. The rows under `group-configuration.yaml in a subdirectory` are the options that
 cascade. An engine describes its own options the same way, in its own registry, and they sit under
 `engines.{engine_slug}` in the file.
@@ -22,7 +23,7 @@ MEMBERS_KEY = "members"
 ENGINES_KEY = "engines"
 FIRST_TIER = "set-at-initialization"
 
-type OptionValue = str | bool
+type OptionValue = str | bool | int
 
 _BACKTICKED = re.compile(r"`([^`]+)`")
 _COLUMNS = ("key", "values", "default", "ruled_by", "description")
@@ -45,6 +46,8 @@ def tier_section(tier: str) -> str:
 
 
 def _value(word: str) -> OptionValue:
+    if word.isdigit():
+        return int(word)
     return {"true": True, "false": False}.get(word, word)
 
 
@@ -103,4 +106,4 @@ def parse_options(registry_text: str, tiers: frozenset[str], engine_slug: str | 
 
 def describe_value(value: OptionValue) -> str:
     """A value as the file and the registry write it."""
-    return str(value).lower() if isinstance(value, bool) else value
+    return str(value).lower() if isinstance(value, bool) else str(value)

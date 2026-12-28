@@ -126,11 +126,19 @@ def render_manifest(bundle: Bundle) -> str:
     text_characters = sum(
         item.characters or 0 for item in bundle.items.values() if item.included != LISTED and item.identity not in bundle.known
     )
+    given_characters = sum(
+        item.characters or 0 for item in bundle.items.values() if item.included != LISTED and item.identity in bundle.texts
+    )
     grouped = grouped_edges(bundle.edges)
     if not text_characters:
         texts = "The steps list every item; `read <item…>` gives the texts of those you need, in one call."
-    elif bundle.texts:
+    elif given_characters >= text_characters:
         texts = f"Text the steps include: about {tokens(text_characters):,} tokens, below."
+    elif given_characters:
+        texts = (
+            f"Text the steps include: about {tokens(text_characters):,} tokens; about {tokens(given_characters):,} of them below, "
+            "the rest listed: `read <item…>` gives them, or --text gives every text."
+        )
     else:
         texts = (
             f"Text the steps include: about {tokens(text_characters):,} tokens, not included: add --text, "

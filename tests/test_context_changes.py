@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.context_retrieval import bundles, call_log, cli, store
+from convergence_engine_kernel.context_retrieval import bundles, call_log, cli, store, text_budget
 from convergence_engine_kernel.context_retrieval.bundles import Bundle, BundleEdge, Item
 from convergence_engine_kernel.context_retrieval.index import NAMED_BY_RECORD_ADDED, NAMED_BY_TRAILER, OpenIndex, open_current_index
-from convergence_engine_kernel.context_retrieval.recipes import RecipeError, parse_recipes
+from convergence_engine_kernel.context_retrieval.recipes import RecipeError, load_recipes, parse_recipes
 from tests.conftest import fixed_uuid
 
 GUIDELINE_UUID = fixed_uuid(101, 4)
@@ -24,6 +24,7 @@ CHANGE_ONE = "01a29000-0000-7000-8000-000000000001"
 CHANGE_TWO = "01a29000-0000-7000-8000-000000000002"
 CHANGE_SQUASHED = "01a29000-0000-7000-8000-000000000003"
 MANY = 40
+KERNEL_RECIPE_SETS = {"edit-record": "decided", "change": "decided", "change-impact": "exploratory", "artifact": "exploratory"}
 
 
 def git(root: Path, *arguments: str) -> str:
@@ -344,14 +345,36 @@ def test_an_item_keeps_the_fullest_text_it_was_asked_for() -> None:
 @pytest.mark.parametrize(
     "recipe",
     [
-        "recipes:\n  r: {description: d, subject: s, subject_form: paths, steps: [{take: governs, why: w}]}\n",
-        "recipes:\n  r: {description: d, subject: s, subject_form: files, steps: [{take: made-by, why: w}]}\n",
-        "recipes:\n  r: {description: d, subject: s, steps: [{take: made-by, expand: everything, why: w}]}\n",
+        "recipes:\n  r: {description: d, subject: s, item_set: decided, subject_form: paths, steps: [{take: governs, why: w}]}\n",
+        "recipes:\n  r: {description: d, subject: s, item_set: decided, subject_form: files, steps: [{take: made-by, why: w}]}\n",
+        "recipes:\n  r: {description: d, subject: s, item_set: decided, steps: [{take: made-by, expand: everything, why: w}]}\n",
+        "recipes:\n  r: {description: d, subject: s, steps: [{take: subject, why: w}]}\n",  # no item_set
+        "recipes:\n  r: {description: d, subject: s, item_set: settled, steps: [{take: subject, why: w}]}\n",
     ],
 )
 def test_a_malformed_recipe_is_refused(recipe: str) -> None:
     with pytest.raises(RecipeError):
         parse_recipes(recipe, "test")
+
+
+@pytest.mark.parametrize("item_set", ["decided", "exploratory"])
+def test_a_recipe_declares_whether_its_set_is_decided_or_exploratory(item_set: str) -> None:
+    recipe = f"recipes:\n  r: {{description: d, subject: s, item_set: {item_set}, steps: [{{take: subject, why: w}}]}}\n"
+    assert parse_recipes(recipe, "test")["r"].item_set == item_set
+
+
+def test_the_kernels_recipes_declare_their_sets(tmp_path: Path) -> None:
+    found = {name: recipe.item_set for name, recipe in load_recipes(tmp_path).items()}
+    assert found == KERNEL_RECIPE_SETS
+
+
+def test_tiers_are_given_in_order_while_they_fit() -> None:
+    by_tier = {0: 400, 1: 800, 2: 40}  # 100, 200 and 10 tokens
+    assert text_budget.tiers_within(by_tier, 1_000) == text_budget.TiersGiven(frozenset({0, 1, 2}), 3, 310, 310)
+    assert text_budget.tiers_within(by_tier, 300).tiers == frozenset({0, 1})
+    assert text_budget.tiers_within(by_tier, 299).tiers == frozenset({0})  # tier 2 would fit, but follows one that did not
+    assert text_budget.tiers_within(by_tier, 99) == text_budget.TiersGiven(frozenset(), 3, 310, 0)
+    assert text_budget.tiers_within({}, 10) == text_budget.TiersGiven(frozenset(), 0, 0, 0)
 
 
 def test_the_index_schema_holds_each_links_version_and_effect(repository: Path) -> None:

@@ -302,7 +302,7 @@ def test_a_body_citation_of_a_record_a_reference_object_cites_is_not_listed_twic
 # ---------- the command ----------
 
 
-def test_the_command_prints_the_changes_the_diff_and_both_texts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_command_prints_the_changes_the_diff_and_the_current_text(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repository = seeded(tmp_path)
     read_at = repository.head()
     change_target(repository, 2, "merge", "altered", "Line one.\n\nLine three.", "Alter the target")
@@ -316,10 +316,58 @@ def test_the_command_prints_the_changes_the_diff_and_both_texts(tmp_path: Path, 
     assert f"Cited at {read_at}. Changes since: 2 (1 altering, 1 correcting)." in out
     assert "| Alter the target | altering | reached the default branch at" in out
     assert "| Correct the target | correcting |" in out
-    assert "Diff, cited to current:\n````diff\n" in out and f"Text at {read_at}:" in out and "Current text:" in out
+    assert "Diff, cited to current:\n````diff\n" in out and "Current text:\n````\n" in out
+    assert f"Text at {read_at}:" not in out  # the cited text is not repeated whole
+    assert "The cited text whole: `read guideline:target@v1`." in out
     assert "not living: its text is never edited in place" in out
     assert "Coverage (2 citation(s), 1 with a versioned view):" in out
     assert "refs/heads/main" in out
+
+
+def altered_and_cited(tmp_path: Path, references: str | None = None) -> Repository:
+    repository = seeded(tmp_path)
+    change_target(repository, 2, "merge", "altered", "Line one.\n\nLine three.", "Alter the target")
+    write_citing(repository, references or reference("guideline", TARGET, "target", at_version("v1")))
+    return repository
+
+
+def test_with_a_session_that_holds_the_current_text_only_the_diff_is_given(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    altered_and_cited(tmp_path)
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--known", "s1"]) == 0
+    first = capsys.readouterr().out
+    assert "Current text:\n````\n" in first and "Line three." in first.split("Current text:", 1)[1]
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--known", "s1"]) == 0
+    again = capsys.readouterr().out
+    assert "Current text: held by session s1, unchanged; not repeated." in again
+    assert "Diff, cited to current:\n````diff\n" in again and "+Line three.\n" in again
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--known", "s2"]) == 0
+    assert "Current text:\n````\n" in capsys.readouterr().out  # another session holds nothing
+
+
+def test_a_current_text_that_changed_since_the_session_got_it_is_given_again(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    altered_and_cited(tmp_path)
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--known", "s1"]) == 0
+    capsys.readouterr()
+    (tmp_path / TARGET_PATH).write_text(guideline_text(TARGET, "target", "Line one.\n\nLine four."), encoding="utf-8")
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--known", "s1"]) == 0
+    out = capsys.readouterr().out
+    assert "held by session" not in out and "Line four." in out.split("Current text:", 1)[1]
+
+
+def test_a_record_cited_at_two_versions_gives_its_current_text_once(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    references = reference("guideline", TARGET, "target", at_version("v1")) + reference("guideline", TARGET, "target", at_version("v2"))
+    altered_and_cited(tmp_path, references)
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH]) == 0
+    out = capsys.readouterr().out
+    assert out.count("Current text:\n````\n") == 1 and "Current text: given above in this answer." in out
+
+
+def test_gather_with_since_cited_does_not_repeat_a_current_text_the_bundle_gave(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    altered_and_cited(tmp_path)
+    assert cli.main(["--root", str(tmp_path), "gather", "edit-record", CITING_PATH, "--text", "--since-cited"]) == 0
+    out = capsys.readouterr().out
+    assert '<context-item key="guideline:target"' in out
+    assert "Current text: given above in this answer." in out.split("# Since cited", 1)[1]
 
 
 def test_the_command_says_when_the_text_is_unchanged(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
