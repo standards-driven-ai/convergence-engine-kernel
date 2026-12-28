@@ -9,6 +9,12 @@ governed_by:
   - {record_kind: decision, record_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2, record_title: "The context tool shows what changed in a living record since it was cited"}
   - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call"}
   - {record_kind: decision, record_uuid: c0157cdc-8a73-4a9c-bd8c-a1483271f63b, record_title: "A Change shows the sections it altered, and a Decision a pull request adds names each part it changes", backs_section: "What the Tool Reads"}
+  - {record_kind: decision, record_uuid: 432ca2fd-9c13-410b-82f8-374385b0f3a2, record_title: "The context tool shows what changed in a living record since it was cited", backs_section: "Following a Citation to a Living Record"}
+  - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "Ask the Tool by Task"}
+  - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "Asking About Many Subjects at Once"}
+  - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "Reading a Record at Several Versions"}
+  - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "What Each Kind of Work Needs"}
+  - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "Rules"}
 ---
 
 # Finding Context
