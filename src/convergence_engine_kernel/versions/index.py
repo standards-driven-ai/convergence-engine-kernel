@@ -13,6 +13,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.versions import history, store
 from convergence_engine_kernel.versions.change_records import (
+    CHANGE_RECORDS_DIRECTORY,
     ChangeDeclaration,
     change_declaration,
     is_change_record_path,
@@ -205,3 +206,22 @@ def range_index(root: Path, base: str, head: str) -> VersionIndex:
     line = history.first_parent_line(root, head_commit, base_commit)
     tip_seq = ingest(conn, root, head_commit, base_commit, line)
     return VersionIndex(conn=conn, branch_ref=f"{base}..{head}", tip=head_commit, tip_seq=tip_seq)
+
+
+def _declarations_at(root: Path, commit: str) -> list[ChangeDeclaration]:
+    """What each Change record in a commit's tree declares."""
+    blobs = {path: blob for path, blob in history.tree_blobs(root, commit, CHANGE_RECORDS_DIRECTORY).items() if is_change_record_path(path)}
+    texts = history.read_blobs(root, blobs.values())
+    declarations = (change_declaration(texts.get(blob, "")) for blob in blobs.values())
+    return [declaration for declaration in declarations if declaration is not None]
+
+
+def pull_request_index(root: Path, base: str, head: str) -> VersionIndex:
+    """The range index of a pull request not yet merged, where every Change is still a draft: each declares what its
+    record says at the head, and editing a Change record in the range is no finding. Once merged, a Change is sealed
+    where it first reached the line (`range_index`, `refresh`)."""
+    pull_request = range_index(root, base, head)
+    for declaration in _declarations_at(root, pull_request.tip):
+        store.replace_covered(pull_request.conn, declaration.change_uuid, [(item.record_uuid, item.effect) for item in declaration.covered])
+    store.clear_change_edits(pull_request.conn)
+    return pull_request

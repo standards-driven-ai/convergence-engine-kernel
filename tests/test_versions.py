@@ -463,6 +463,36 @@ class TestPullRequestCheck:
         repository.commit("Edit", change_uuid(2))
         assert queries.agreement_problems(index.range_index(tmp_path, "main", "request"), one_pull_request=True) == []
 
+    def _change_corrected_after_it_first_reached_the_line(self, repository: Repository) -> None:
+        repository.start_branch("request")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Edit."))
+        repository.write_change(change_uuid(2), [Covered(OTHER, "altered")])
+        repository.commit("Edit, declaring the wrong record", change_uuid(2))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        repository.commit("Declare the record the edit touched", change_uuid(2))
+
+    def test_a_change_declares_what_its_record_says_at_the_pull_requests_head(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        self._change_corrected_after_it_first_reached_the_line(repository)
+        assert queries.agreement_problems(index.pull_request_index(tmp_path, "main", "request"), one_pull_request=True) == []
+
+    def test_a_change_still_drafted_at_the_head_is_judged_by_that_draft(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Edit."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        repository.commit("Edit", change_uuid(2))
+        repository.write_change(change_uuid(2), [Covered(OTHER, "altered")])
+        repository.commit("Declare the wrong record", change_uuid(2))
+        problems = queries.agreement_problems(index.pull_request_index(tmp_path, "main", "request"), one_pull_request=True)
+        assert sorted(problem.problem_kind for problem in problems) == ["undeclared-touch", "untouched-declaration"]
+
+    def test_the_range_alone_keeps_what_a_change_first_declared(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        self._change_corrected_after_it_first_reached_the_line(repository)
+        problems = queries.agreement_problems(index.range_index(tmp_path, "main", "request"), one_pull_request=True)
+        assert sorted(problem.problem_kind for problem in problems) == ["edited-record", "undeclared-touch", "untouched-declaration"]
+
     def test_an_unknown_base_fails_closed(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         with pytest.raises(HistoryUnavailable):
@@ -530,6 +560,19 @@ class TestCommandLine:
         repository.write(OTHER_PATH, record_text(OTHER, "other", "Undeclared."))
         repository.commit("Undeclared edit")
         assert versions_main(["--root", str(tmp_path), "check-changes", "--base", "main", "--head", "request"]) == 1
+
+    def test_check_changes_reads_each_change_at_the_head(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Edit."))
+        repository.write_change(change_uuid(2), [Covered(OTHER, "altered")])
+        repository.commit("Edit, declaring the wrong record", change_uuid(2))
+        assert versions_main(["--root", str(tmp_path), "check-changes", "--base", "main", "--head", "request"]) == 1
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        repository.commit("Declare the record the edit touched", change_uuid(2))
+        capsys.readouterr()
+        assert versions_main(["--root", str(tmp_path), "check-changes", "--base", "main", "--head", "request"]) == 0
+        assert OTHER not in capsys.readouterr().out
 
 
 def _rows(conn: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:

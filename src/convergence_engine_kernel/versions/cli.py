@@ -16,7 +16,7 @@ from convergence_engine_kernel.lint.config import CONFIG_FILE
 from convergence_engine_kernel.versions import history, numbering, queries
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 from convergence_engine_kernel.versions.citations import citations_of
-from convergence_engine_kernel.versions.index import VersionIndex, range_index, refresh
+from convergence_engine_kernel.versions.index import VersionIndex, pull_request_index, refresh
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 EXIT_ACT = 1
@@ -66,7 +66,7 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         print("engine-versions: the commit-graph with changed-path filters is on in this clone")
         return 0
     if command == "check-changes":
-        pull_request = range_index(root, arguments.base, arguments.head)
+        pull_request = pull_request_index(root, arguments.base, arguments.head)
         return _print_agreement(queries.agreement_problems(pull_request, _index_registries(root), one_pull_request=True))
     index = refresh(root, arguments.branch, rebuild=command == "refresh" and arguments.rebuild)
     answers: dict[str, Callable[[], int]] = {

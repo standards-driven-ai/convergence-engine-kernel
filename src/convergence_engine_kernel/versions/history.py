@@ -65,6 +65,15 @@ def tracked_paths(root: Path, pathspec: str) -> list[str]:
     return [path for path in (output or "").split("\0") if path]
 
 
+def tree_blobs(root: Path, commit: str, under: str) -> dict[str, str]:
+    """Each file under a directory in a commit's tree, mapped to its blob."""
+    output = _git(root, "ls-tree", "-r", "-z", commit, "--", under)
+    if output is None:
+        raise HistoryUnavailable(f"git could not list {under} in commit {commit}")
+    entries = (entry.split("\t", 1) for entry in output.split("\0") if entry)
+    return {path: meta.split()[2] for meta, path in entries}
+
+
 def common_git_directory(root: Path) -> Path:
     """The git directory every worktree of a clone shares."""
     output = _git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")

@@ -136,6 +136,10 @@ def insert_change_edit(conn: sqlite3.Connection, change_uuid: str, seq: int, pat
     conn.execute("INSERT INTO change_edits (change_uuid, seq, path) VALUES (?, ?, ?)", (change_uuid, seq, path))
 
 
+def clear_change_edits(conn: sqlite3.Connection) -> None:
+    conn.execute("DELETE FROM change_edits")
+
+
 def insert_touches(conn: sqlite3.Connection, rows: Iterable[TouchRow]) -> None:
     conn.executemany(
         "INSERT INTO touches (commit_id, change_uuid, record_uuid, path) VALUES (?, ?, ?, ?)",
