@@ -27,4 +27,4 @@ The request asked that a standard say which of its sections each Decision govern
 
 ## Consequences
 
-Run over this pull request, the check reports seventeen parts of five standards that existed before it; they are resolved before it merges. An existing context index is rebuilt on its next refresh. `guideline:changes-and-commits` § The Checks and `guideline:finding-context` § What the Tool Reads state the check and the derivation, under the Changes in this pull request that already add or alter them.
+Run over this pull request, the check reports sixteen parts of five standards that existed before it, besides the part of `guideline:finding-context` this Decision is named for; they are resolved before it merges. An existing context index is rebuilt on its next refresh. `guideline:changes-and-commits` § The Checks and `guideline:finding-context` § What the Tool Reads state the check and the derivation, under the Changes in this pull request that already add or alter them.

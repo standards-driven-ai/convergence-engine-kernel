@@ -69,7 +69,7 @@ The sections a Change altered are already in git: its commits name it by trailer
 
 ## Consequences
 
-`engine-lint commits` reports `CHANGED_PART_BACKED`, blocking unless a repository's lint configuration lowers it. The context index adds a table of commit sections, built on the next refresh, and its format number rises so an existing index is rebuilt. The check found seventeen parts in this repository's open pull request, all in standards that existed before it; they are resolved before it merges.
+`engine-lint commits` reports `CHANGED_PART_BACKED`, blocking unless a repository's lint configuration lowers it. The context index adds a table of commit sections, built on the next refresh, and its format number rises so an existing index is rebuilt. The check found seventeen parts in this repository's open pull request, all in standards that existed before it; this Decision is named for one of them (`guideline:finding-context` § What the Tool Reads), and the rest are resolved before it merges.
 
 ## Authors and Contributors
 
