@@ -9,7 +9,8 @@ import yaml
 
 from convergence_engine_kernel.lint.checks import check_run_log
 from convergence_engine_kernel.review import costs
-from convergence_engine_kernel.review.reading_scope import ReadingTally, named_paths, reading_kind, reading_split
+from convergence_engine_kernel.review.reading_scope import ReadingTally, reading_kind, reading_split
+from convergence_engine_kernel.review.tool_call_paths import named_paths
 from tests.test_run_log import MEASURED, PATH, REVIEWER, VOCABULARIES, record
 
 ROOT = "/w/repo"
@@ -48,6 +49,12 @@ class TestKinds:
             (call("a", "Bash", command=f"cd {ROOT}-other && cat decisions/a.md"), "other"),
             (call("a", "Bash", command=f"cd {ROOT} && uv run --frozen engine-context-retrieval read decision:x"), "reference"),
             (call("a", "Bash", command="task context -- governs guidelines/a.md"), "reference"),
+            # what a command does decides before the paths it names, as for turns (registry:turn-classes)
+            (call("a", "Bash", command=f"git -C {ROOT} log --oneline -- guidelines/changed.md"), "other"),
+            (call("a", "Bash", command=f"grep -n x {ROOT}/guidelines/changed.md"), "reference"),
+            (call("a", "Bash", command=f"git -C {ROOT} diff --stat origin/main"), "change"),
+            (call("a", "Bash", command=f"cd {ROOT} && git show HEAD:decisions/a.md"), "reference"),
+            (call("a", "Bash", command=f"cd {ROOT} && git show HEAD:guidelines/changed.md"), "change"),
         ],
     )
     def test_a_call_is_placed_by_what_it_names(self, tool_use: dict[str, Any], kind: str) -> None:
@@ -88,9 +95,11 @@ class TestSplit:
             result("2", "d" * 400),
             asked(call("3", "Read", file_path="/harness/tool-results/unknown.txt")),
             result("3", "u" * 40),
+            asked(call("4", "Bash", command=f"sed -n 400,800p {saved}")),
+            result("4", "e" * 400),
         ]
         split = reading_split(lines, ROOT, CHANGED)
-        assert split["change"].approximate_tokens > 100 and split["other"] == ReadingTally(0, 10)
+        assert split["change"].approximate_tokens > 200 and split["other"] == ReadingTally(0, 10)
 
 
 class TestInTheRunLog:

@@ -18,7 +18,7 @@ from itertools import pairwise
 from typing import Any
 
 from convergence_engine_kernel.kernel_data import read_turn_classes
-from convergence_engine_kernel.review.reading_scope import BATTERY_PATHS, named_paths
+from convergence_engine_kernel.review.tool_call_paths import BATTERY_PATHS, named_paths
 
 READ_CHANGE, LIST_CHANGE, READ_REFERENCE, READ_BATTERY_FILES = "read-change", "list-change", "read-reference", "read-battery-files"
 READ_SAVED_OUTPUT, RE_READ, SEARCH, HISTORY = "read-saved-output", "re-read", "search", "history"
