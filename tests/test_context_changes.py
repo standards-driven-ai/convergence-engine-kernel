@@ -385,3 +385,61 @@ def test_the_index_schema_holds_each_links_version_and_effect(repository: Path) 
     assert ("conforms_to", "v1", None) in rows and ("covers_records", None, "altered") in rows
     index.conn.close()
     assert isinstance(index.conn, sqlite3.Connection)
+
+
+# ---------- the sections each commit altered ----------
+
+
+def test_the_index_holds_the_sections_each_commit_altered(repository: Path) -> None:
+    index = open_current_index(repository)
+    rows = index.conn.execute(
+        "SELECT cc.change_uuid, s.path, s.trail, s.effect FROM main.commit_sections s"
+        " JOIN main.commit_changes cc ON cc.commit_id = s.commit_id ORDER BY 1, 2, 3"
+    ).fetchall()
+    index.conn.close()
+    assert (CHANGE_ONE, "guidelines/rule.md", '["Rule"]', "altered") in rows
+    assert (CHANGE_TWO, "guidelines/other.md", '["Rule"]', "altered") in rows
+    assert all(not path.startswith("changes/") and path.endswith(".md") for _, path, _, _ in rows)  # never a Change record
+
+
+def test_the_first_commit_adds_each_markdown_file_whole(repository: Path) -> None:
+    index = open_current_index(repository)
+    rows = index.conn.execute("SELECT path, trail, effect FROM main.commit_sections WHERE effect = 'added' ORDER BY path").fetchall()
+    index.conn.close()
+    assert rows == [("guidelines/other.md", None, "added"), ("guidelines/rule.md", None, "added")]
+
+
+def test_new_commits_add_their_sections_and_a_rewritten_history_drops_them(repository: Path) -> None:
+    open_current_index(repository).conn.close()
+    write(
+        repository, "guidelines/rule.md", guideline("rule", GUIDELINE_UUID, "The Rule", "Keep it shorter, always.") + "\n## Added\n\nNew.\n"
+    )
+    commit(repository, "Change two adds a part", CHANGE_TWO)
+    index = open_current_index(repository)
+    added = index.conn.execute("SELECT trail, effect FROM main.commit_sections WHERE effect = 'added' AND trail IS NOT NULL").fetchall()
+    index.conn.close()
+    assert added == [('["Added"]', "added")]
+    git(repository, "reset", "-q", "--hard", "HEAD~1")
+    index = open_current_index(repository)
+    assert index.conn.execute("SELECT count(*) FROM main.commit_sections WHERE trail = '[\"Added\"]'").fetchone() == (0,)
+    index.conn.close()
+
+
+def test_a_change_shows_the_sections_its_commits_altered(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "show", "change:change-one")
+    assert "Sections altered in guidelines/rule.md: § Rule" in out
+    _, gathered = run(repository, capsys, "gather", "change", "change:change-one")
+    commit_keys = [key for key, cells in items(gathered).items() if cells[0] == "commit"]
+    assert "guidelines/rule.md (§ Rule)" in items(gathered)[commit_keys[0]][1]
+
+
+def test_a_standard_shows_the_changes_that_altered_each_section(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "show", "guideline:rule")
+    assert "Changes by section: § Rule: change:squashed, change:change-one" in out  # newest first
+    _, other = run(repository, capsys, "show", "guideline:other")
+    assert "Changes by section: § Rule: change:change-two" in other
+
+
+def test_a_record_with_no_section_altered_by_a_change_shows_none(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "show", "change:change-two")
+    assert "Changes by section" not in out and "Sections altered in guidelines/other.md: § Rule" in out

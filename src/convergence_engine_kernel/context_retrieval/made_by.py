@@ -17,6 +17,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval import git_state, store
 from convergence_engine_kernel.context_retrieval.bundles import LISTED, Bundle, BundleEdge, Item
+from convergence_engine_kernel.context_retrieval.commit_sections import labels_by_path
 from convergence_engine_kernel.context_retrieval.index import HISTORY_SHALLOW
 from convergence_engine_kernel.context_retrieval.relations import Reader, label
 from convergence_engine_kernel.versions import queries
@@ -218,9 +219,11 @@ def document_item(
     )
 
 
-def _commit_detail(committed_at: int, paths: list[str]) -> str:
+def _commit_detail(committed_at: int, paths: list[str], sections: Mapping[str, list[str]]) -> str:
+    """When a commit was made and the paths it changed, each Markdown file with the sections it altered."""
     day = datetime.datetime.fromtimestamp(committed_at, tz=datetime.UTC).date().isoformat()
-    return f"{day}; {len(paths)} path(s): {', '.join(paths)}" if paths else f"{day}; no path of its own"
+    named = [f"{path} ({'; '.join(sections[path])})" if sections.get(path) else path for path in paths]
+    return f"{day}; {len(paths)} path(s): {', '.join(named)}" if paths else f"{day}; no path of its own"
 
 
 def add_change_bundles(
@@ -299,6 +302,9 @@ def add_change_bundles(
         bundle.add_edge(BundleEdge(source, relationship, key, version, note))
     commits = store.commits_of_changes(reader.conn, wanted)
     paths = store.paths_of_commits(reader.conn, [commit.commit_id for commit in commits])
+    sections: dict[str, list[store.SectionRow]] = {}
+    for row in store.sections_of_commits(reader.conn, [commit.commit_id for commit in commits]):
+        sections.setdefault(row.commit_id, []).append(row)
     patches = git_state.commit_patches(root, [commit.commit_id for commit in commits]) if diffs and commits else {}
     for commit in commits:
         key = commit.commit_id[:COMMIT_KEY_LENGTH]
@@ -313,7 +319,7 @@ def add_change_bundles(
                 None,
                 None,
                 len(patch) if patch else None,
-                _commit_detail(commit.committed_at, paths.get(commit.commit_id, [])),
+                _commit_detail(commit.committed_at, paths.get(commit.commit_id, []), labels_by_path(sections.get(commit.commit_id, []))),
                 "whole" if patch else LISTED,
             )
         )

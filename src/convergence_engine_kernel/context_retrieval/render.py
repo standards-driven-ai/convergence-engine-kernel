@@ -8,6 +8,7 @@ from pathlib import Path
 from convergence_engine_kernel.context_retrieval import call_log, store
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member, tier_counts
 from convergence_engine_kernel.context_retrieval.bundles import LISTED, Bundle, BundleEdge, Item
+from convergence_engine_kernel.context_retrieval.commit_sections import changes_by_section, sections_by_change
 from convergence_engine_kernel.context_retrieval.made_by import document_item
 from convergence_engine_kernel.context_retrieval.relations import Reader
 from convergence_engine_kernel.context_retrieval.since_cited import VERSIONED, CitedView, SinceCited, SinceCitedMany, view_key
@@ -112,6 +113,8 @@ def render_show_many(reader: Reader, documents: list[store.Document], root: Path
     reader.prime([*documents, *others.values()])
     former_ids = store.former_ids_of_paths(conn, [d.path for d in documents])
     parts_of = reader.part_standings_many(root, documents) if root is not None else {}
+    altered_by_change = sections_by_change(conn, documents)
+    changes_of_sections = changes_by_section(conn, documents)
     blocks = []
     for document in documents:
         lines = [
@@ -122,6 +125,12 @@ def render_show_many(reader: Reader, documents: list[store.Document], root: Path
         parts = parts_of.get(document.file_id, {})
         if parts:
             lines.append("Parts backed by their own Decisions: " + "; ".join(f"§ {part}: {standing}" for part, standing in parts.items()))
+        for path, labels in altered_by_change.get(document.file_id, {}).items():
+            lines.append(f"Sections altered in {path}: {'; '.join(labels)}")
+        sections = changes_of_sections.get(document.file_id, {})
+        if sections:
+            named = "; ".join(f"{section}: {', '.join(reader.label_uuid(u) for u in uuids)}" for section, uuids in sections.items())
+            lines.append(f"Changes by section: {named}")
         former = former_ids.get(document.path, [])
         if former:
             lines.append(f"Former IDs: {', '.join(former)}")

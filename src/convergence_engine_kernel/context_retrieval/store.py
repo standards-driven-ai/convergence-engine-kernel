@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
 # Column weights for BM25: record ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)
@@ -70,6 +70,11 @@ TABLES = (
     """CREATE TABLE commit_path_changes (
         commit_id TEXT NOT NULL, path TEXT NOT NULL, change_uuid TEXT NOT NULL,
         PRIMARY KEY (commit_id, path, change_uuid)) WITHOUT ROWID""",
+    # The sections of a Markdown file each commit altered (section_alterations): `trail` is a JSON list of headings below
+    # the title, `[]` the opening, NULL the file whole (added or removed) or its header (effect `header`).
+    """CREATE TABLE commit_sections (
+        commit_id TEXT NOT NULL, path TEXT NOT NULL, ordinal INTEGER NOT NULL, trail TEXT, effect TEXT NOT NULL,
+        former_trail TEXT, PRIMARY KEY (commit_id, path, ordinal)) WITHOUT ROWID""",
     """CREATE TABLE path_renames (
         old_path TEXT NOT NULL, new_path TEXT NOT NULL, renamed_at INTEGER NOT NULL,
         PRIMARY KEY (new_path, old_path, renamed_at)) WITHOUT ROWID""",
@@ -706,7 +711,45 @@ class RenameRow:
     renamed_at: int
 
 
-HISTORY_TABLES = ("commits", "commit_changes", "commit_paths", "commit_path_changes", "path_renames")
+HISTORY_TABLES = ("commits", "commit_changes", "commit_paths", "commit_path_changes", "commit_sections", "path_renames")
+
+
+@dataclass(frozen=True)
+class SectionRow:
+    """One section, the header or the whole of a file that a commit altered."""
+
+    commit_id: str
+    path: str
+    trail: tuple[str, ...] | None  # None: the whole file, or its header
+    effect: str
+    former_trail: tuple[str, ...] | None = None
+
+
+def insert_sections(conn: sqlite3.Connection, rows: Sequence[SectionRow]) -> None:
+    conn.executemany(
+        "INSERT OR IGNORE INTO commit_sections (commit_id, path, ordinal, trail, effect, former_trail) VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (
+                row.commit_id,
+                row.path,
+                ordinal,
+                None if row.trail is None else json.dumps(list(row.trail)),
+                row.effect,
+                None if row.former_trail is None else json.dumps(list(row.former_trail)),
+            )
+            for ordinal, row in enumerate(rows)
+        ],
+    )
+
+
+def sections_of_commits(conn: sqlite3.Connection, commit_ids: Iterable[str]) -> list[SectionRow]:
+    """The sections each commit altered, in the order they were found: one query."""
+    query = f"""SELECT commit_id, path, trail, effect, former_trail FROM main.commit_sections WHERE commit_id {IN_SET}
+        ORDER BY commit_id, path, ordinal"""
+    return [
+        SectionRow(str(c), str(p), None if t is None else tuple(json.loads(t)), str(e), None if f is None else tuple(json.loads(f)))
+        for c, p, t, e, f in conn.execute(query, (json_set(commit_ids),))
+    ]
 
 
 def clear_history(conn: sqlite3.Connection) -> None:

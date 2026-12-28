@@ -111,6 +111,7 @@ CHECK_IDS = (
     "CHANGE_PATHS_MATCH_SQUASH",
     "CHANGE_SQUASH_ALLOWED",
     "CHANGE_REVIEWED",
+    "CHANGED_PART_BACKED",
     # An agent definition's own fields, as engine-harness install reads them (pattern:agent-definition-source)
     "AGENT_DEFINITION",
     "RECORDED_BY",

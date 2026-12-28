@@ -3,7 +3,7 @@
 import re
 from functools import lru_cache
 
-_FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*(```|~~~)")
 _BACKTICKED_REFERENCE = re.compile(r"^`([a-z][a-z0-9-]*):([a-z0-9][a-z0-9.-]*)`$")
 
 
@@ -16,7 +16,7 @@ def numbered_lines_outside_fences(text: str) -> tuple[tuple[int, str], ...]:
     outside: list[tuple[int, str]] = []
     in_fence = False
     for number, line in enumerate(text.splitlines(), start=1):
-        if _FENCE.match(line):
+        if FENCE.match(line):
             in_fence = not in_fence
             continue
         if not in_fence:
@@ -35,7 +35,7 @@ def headings(body: str, level: int) -> list[str]:
 
 def all_headings(text: str) -> frozenset[str]:
     """The text of every heading, at any level, outside fences."""
-    return frozenset(line.lstrip("#").strip() for line in lines_outside_fences(text) if _heading_level(line))
+    return frozenset(line.lstrip("#").strip() for line in lines_outside_fences(text) if heading_level(line))
 
 
 def _cells(line: str) -> list[str]:
@@ -106,7 +106,7 @@ def backticked_rows(body: str) -> list[list[str]]:
     return rows
 
 
-def _heading_level(line: str) -> int:
+def heading_level(line: str) -> int:
     marks = len(line) - len(line.lstrip("#"))
     return marks if 0 < marks <= 6 and line[marks : marks + 1] == " " else 0
 
@@ -116,9 +116,9 @@ def section_text(body: str, heading: str, level: int) -> str | None:
     collected: list[str] | None = None
     in_fence = False
     for line in body.splitlines():
-        if _FENCE.match(line):
+        if FENCE.match(line):
             in_fence = not in_fence
-        marks = 0 if in_fence else _heading_level(line)
+        marks = 0 if in_fence else heading_level(line)
         if collected is None:
             if marks == level and line[level + 1 :].strip() == heading:
                 collected = []
@@ -133,7 +133,7 @@ def text_after_title(body: str) -> str:
     """A record's body after its H1 line."""
     lines = body.splitlines()
     for index, line in enumerate(lines):
-        if _heading_level(line) == 1:
+        if heading_level(line) == 1:
             return "\n".join(lines[index + 1 :]).strip()
     return body.strip()
 
@@ -143,7 +143,7 @@ def demote_headings(text: str, by: int) -> str:
     out: list[str] = []
     in_fence = False
     for line in text.splitlines():
-        if _FENCE.match(line):
+        if FENCE.match(line):
             in_fence = not in_fence
-        out.append("#" * by + line if not in_fence and _heading_level(line) else line)
+        out.append("#" * by + line if not in_fence and heading_level(line) else line)
     return "\n".join(out)

@@ -153,6 +153,34 @@ def renames_in_history(root: Path, head: str, since: str | None) -> list[tuple[s
 PATCH_MARK = "\x1d"
 
 
+def markdown_patches(root: Path, head: str, since: str | None) -> dict[str, str] | None:
+    """Each commit's zero-context patch to Markdown files, for every commit `head` reaches and `since` does not, in one
+    `git log`: blobs in full, renames as a removal and an addition, a merge's as what it resolved (dense-combined)."""
+    revisions = [head] if since is None else [head, f"^{since}"]
+    output = _git(
+        root,
+        "log",
+        "-p",
+        "-U0",
+        "--full-index",
+        "--no-renames",
+        "--no-color",
+        "--no-ext-diff",
+        "--diff-merges=dense-combined",
+        f"--format={PATCH_MARK}%H",
+        *revisions,
+        "--",
+        "*.md",
+    )
+    if output is None:
+        return None
+    patches = {}
+    for block in output.split(PATCH_MARK)[1:]:
+        commit, _, patch = block.partition("\n")
+        patches[commit.strip()] = patch
+    return patches
+
+
 def commit_patches(root: Path, commits: list[str]) -> dict[str, str] | None:
     """Each commit's patch against its first parent, in one `git show`."""
     if not commits:

@@ -22,6 +22,7 @@ from typing import Any
 
 from convergence_engine_kernel.context_retrieval import git_state, store
 from convergence_engine_kernel.context_retrieval.catalog import KindCatalog, ModuleDeclarer, catalog_from_declarations
+from convergence_engine_kernel.context_retrieval.commit_sections import section_rows
 from convergence_engine_kernel.context_retrieval.considerations import consideration_folder
 from convergence_engine_kernel.context_retrieval.extraction import extract
 from convergence_engine_kernel.context_retrieval.files import (
@@ -305,6 +306,7 @@ def refresh_history(conn: sqlite3.Connection, root: Path, head: str) -> None:
     if logged is None or renames is None:
         raise KernelError(f"git could not read the history of {head}, which the index of commits and their Changes needs")
     store.insert_history(conn, _commit_rows(root, logged, split == "1"), [store.RenameRow(old, new, at) for old, new, at in renames])
+    store.insert_sections(conn, section_rows(root, head, since))
     store.set_meta(conn, HISTORY_COMMIT, head)
     store.set_meta(conn, HISTORY_SHALLOW, "1" if is_shallow(root) else "0")
     store.set_meta(conn, HISTORY_SQUASH_SPLIT, split)

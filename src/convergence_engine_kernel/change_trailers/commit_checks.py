@@ -18,6 +18,8 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
   where squash merging is off.
 - CHANGE_REVIEWED: each Change opened in the range carries a member's mark, or, where none of its paths requires one, a
   guardrail's pass shown by a run log added in the range; the requirement is read from the tree that merges it.
+- CHANGED_PART_BACKED: each part of a standard the range adds or changes is named, in `backs_section`, by a Decision the
+  range adds, where the standard's header names one (`part_backing`).
 """
 
 from collections.abc import Mapping
@@ -36,6 +38,7 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
     change_records,
 )
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
+from convergence_engine_kernel.change_trailers.part_backing import changed_part_findings
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.change_checks import REVIEW_CONFIG_FILE, ReadConfiguration
@@ -331,6 +334,7 @@ def _check_resolved(
     if policy.squash_merge_allowed and not commit_range.on_default_branch:
         findings += _paths_policy_findings(state, commit_paths, own_commits)
     findings += _record_findings(root, commit_range, index_registries, state)
+    findings += changed_part_findings(root, commit_range.base, commit_range.head, index_registries)
     added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
     for change_uuid in state.opened:
         record = state.head_changes[change_uuid]
