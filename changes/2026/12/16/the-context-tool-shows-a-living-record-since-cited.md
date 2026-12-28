@@ -26,6 +26,7 @@ This Change also carries every alteration of `guideline:finding-context` in this
 - the tool's other additions on this branch: many subjects in one call (§ Asking About Many Subjects at Once), `gather artifact` and `gather change` with the work list that uses them, the manifest first with `read <item…>`, caller-named sessions with `--known`, and commits and their Changes in § What the Tool Reads, with rule 4 naming a tool that answers one subject at a time as a gap;
 - items kept by UUID and shown by ID; § Reading a Record at Several Versions (`read <record>@<version>…`, one version whole and the rest as diffs, versions read set-based); a squash split by each Change's `changed_paths` where squash merging is on; and commits naming no Change grouped as one `before Changes` item;
 - recipes whose set is decided giving their texts within the group's text budget and exploratory ones their manifest, with `--text` and `--manifest` and the call log that tunes the budget; a migration Change counted whatever its size, with `--list-migrated`; and since-cited's diffs by default with `--known`.
+- the sections each commit altered in § What the Tool Reads, shown beside each commit of a Change and, for a living record, each section with the Changes that altered it, built under `change:a-change-shows-the-sections-it-altered`, with its draft Decision named for that part in `backs_section`.
 
 ## Rationale
 
