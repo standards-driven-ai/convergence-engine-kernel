@@ -76,6 +76,7 @@ CHECK_IDS = (
     "FORBIDDEN_TERM",
     "ENGINE_IDENTITY",
     "WORKSPACE_IDENTITY",
+    "WORKSPACE_PATH_TRACKED",
     # Members, grants and the chain behind every mark
     "MEMBER_STATUS",
     "MEMBER_KEYS",
@@ -146,7 +147,7 @@ SEVERITIES = ("blocking", "warning", "notice", "off")
 NOTICE_CHECK_IDS = frozenset({"WAIVED", "MODULE_DEPTH", "DECISION_PRINCIPLES", "TENSION_UNDECLARED", "PRINCIPLE_ENDED"})
 # Checks that fail closed: `lint.checks` cannot lower them below blocking, since what they keep out (a workspace's
 # records, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
-FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY"})
+FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY", "WORKSPACE_PATH_TRACKED"})
 
 
 @dataclass(frozen=True)

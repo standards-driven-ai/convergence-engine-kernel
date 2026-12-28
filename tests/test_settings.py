@@ -11,6 +11,8 @@ import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.kernel_data import read_vocabulary
+from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS
+from convergence_engine_kernel.lint.workspace_pointer_checks import check_workspace_pointers
 from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.settings import cli as config_cli
@@ -895,3 +897,40 @@ class TestTheGroupsChoicesInLint:
         assert [finding.check_id for finding in findings] == ["GROUP_ENGINE_OVERRIDE"]
         write(root / group_managed("review"), {"default_mode": "hybrid"})
         assert "GROUP_ENGINE_OVERRIDE" not in check_ids(lint(root))
+
+
+class TestNoWorkspacePointerIsCommitted:
+    def test_a_local_file_is_never_committed_anywhere(self) -> None:
+        for path in (".engine-settings/local/local.yaml", ".engine-review.local.yaml", "nested/.engine-workspace.local.yaml"):
+            for is_workspace in (False, True):
+                assert check_ids(check_workspace_pointers([path], is_workspace, lambda _path: "", None)) == ["WORKSPACE_PATH_TRACKED"]
+
+    def test_outside_a_workspace_no_workspace_and_no_workspace_directory_is_committed(self) -> None:
+        texts = {"notes/workspaces.yaml": "workspaces: [{workspace_uuid: x, path: /somewhere}]\n", "other/workspaces.yaml": "a: 1\n"}
+        paths = ["career/workspace.yaml", "notes/workspaces.yaml", "other/workspaces.yaml", "README.md"]
+        found = check_workspace_pointers(paths, False, texts.__getitem__, None)
+        assert [finding.path for finding in found] == ["career/workspace.yaml", "notes/workspaces.yaml"]
+        assert check_workspace_pointers(["workspace.yaml"], True, texts.__getitem__, None) == []
+
+    def test_an_engine_names_no_workspace(self) -> None:
+        found = check_workspace_pointers([], False, lambda _path: "", ".engine-settings/engine-managed/lint.yaml")
+        assert [finding.path for finding in found] == [".engine-settings/engine-managed/lint.yaml"]
+
+    def test_lint_finds_a_committed_local_file_but_not_an_ignored_one(self, tmp_path: Path) -> None:
+        root = group_workspace(tmp_path / "group")  # a workspace, so its own identity file is its own
+        write(root / ".engine-settings/local/local.yaml", {"workspace_directory": "/somewhere"})
+        assert [finding.path for finding in lint(root) if finding.check_id == "WORKSPACE_PATH_TRACKED"] == [
+            ".engine-settings/local/local.yaml"
+        ]
+        (root / ".gitignore").write_text(".engine-settings/local/\n")
+        assert "WORKSPACE_PATH_TRACKED" not in check_ids(lint(root))
+
+    def test_lint_finds_a_workspace_committed_inside_an_engine(self, engine_repository: Path) -> None:
+        subprocess.run(["git", "init", "-q", str(engine_repository)], check=True, capture_output=True)
+        (engine_repository / "my-workspace").mkdir()
+        (engine_repository / "my-workspace" / "workspace.yaml").write_text("workspace_uuid: x\n")
+        found = [finding.path for finding in lint(engine_repository) if finding.check_id == "WORKSPACE_PATH_TRACKED"]
+        assert found == ["my-workspace/workspace.yaml"]
+
+    def test_the_check_cannot_be_lowered(self) -> None:
+        assert "WORKSPACE_PATH_TRACKED" in FAIL_CLOSED_CHECK_IDS

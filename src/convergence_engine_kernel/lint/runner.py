@@ -25,6 +25,7 @@ from convergence_engine_kernel.lint.changes import (
     deleted_texts,
     tracked_paths,
     union_merged_paths,
+    untracked_paths,
 )
 from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_engine_identity, check_record, check_run_log
 from convergence_engine_kernel.lint.citation_graph_checks import RelationContext, check_former_names, check_relations_in_prose
@@ -91,6 +92,7 @@ from convergence_engine_kernel.lint.text_checks import (
     check_secrets,
     check_stale_pending,
 )
+from convergence_engine_kernel.lint.workspace_pointer_checks import WORKSPACE_IDENTITY_FILE, check_workspace_pointers
 from convergence_engine_kernel.markdown import all_headings, table_values
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, migrated_paths, pending_steps
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
@@ -773,6 +775,20 @@ def _engine_uuid(files: RepositoryFiles, config: LintConfig) -> str | None:
     return engine_uuid if isinstance(engine_uuid, str) else None
 
 
+def _check_workspace_pointers(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
+    """WORKSPACE_PATH_TRACKED over what git tracks or would commit; nothing outside a git repository."""
+    tracked = tracked_paths(files.root)
+    if tracked is None:
+        return []
+    committed = {path for path in [*tracked, *(untracked_paths(files.root) or [])] if (files.root / path).is_file()}
+    is_engine = config.engine_identity_file is not None
+    engine_names_workspace = ENGINE_LINT_SETTINGS if is_engine and config.members_and_grants_workspace_uuid is not None else None
+    # A repository holding the identity file at its root is a workspace (as the settings' resolver reads it), unless it is
+    # an engine, whose lint settings say what it is.
+    is_workspace = config.is_workspace or (WORKSPACE_IDENTITY_FILE in committed and not is_engine)
+    return check_workspace_pointers(committed, is_workspace, files.text, engine_names_workspace)
+
+
 def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
     path = config.workspace_identity_file
     if path is None:
@@ -1195,6 +1211,7 @@ def lint_scope(
     findings.extend(_check_settings_files(files, config))
     findings.extend(_check_engine_identity(files, config))
     findings.extend(_check_workspace_identity(files, config))
+    findings.extend(_check_workspace_pointers(files, config))
     findings.extend(_check_signing_capabilities(kinds, vocabularies))
     findings.extend(
         check_members_and_grants(

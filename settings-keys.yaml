@@ -19,7 +19,9 @@
 #   tier          how setup presents it (registry:configuration-option-tiers); `advanced` when not given
 #   children      the keys inside a mapping whose children are fixed, each described like a key
 #   follows_member the group workspace's value (the group's, or the member's own) is read in an official repository
-#                 too; every other key there takes only the repository's own settings. Never a governing key
+#                 too; every other key there takes only the repository's own settings. Never a governing key: only a
+#                 choice that changes no engine's safety, trust or function, such as how a member is cited or what the
+#                 group measures of its own work
 
 layers:
   kernel: "The kernel's defaults, `settings-defaults/` in the kernel"
@@ -130,14 +132,14 @@ sections:
     grade_fallback_order: {set_in: [module, group-preset, group], values: [more-capable-first, less-capable-first]}
 
   measurement:
-    battery_costs: {set_in: [group], values: [false, true]}
-    intake_attestations: {set_in: [group], values: [false, true]}
-    requests_and_outcomes: {set_in: [group], values: [false, true]}
-    questions_standards_answered: {set_in: [group], values: [false, true]}
-    decisions_sent_for_ratification: {set_in: [group], values: [false, true]}
-    review_send_backs: {set_in: [group], values: [false, true]}
-    blind_reader_agreement: {set_in: [group], values: [false, true]}
-    unused_standards: {set_in: [group], values: [false, true]}
+    battery_costs: {set_in: [group], values: [false, true], follows_member: true}
+    intake_attestations: {set_in: [group], values: [false, true], follows_member: true}
+    requests_and_outcomes: {set_in: [group], values: [false, true], follows_member: true}
+    questions_standards_answered: {set_in: [group], values: [false, true], follows_member: true}
+    decisions_sent_for_ratification: {set_in: [group], values: [false, true], follows_member: true}
+    review_send_backs: {set_in: [group], values: [false, true], follows_member: true}
+    blind_reader_agreement: {set_in: [group], values: [false, true], follows_member: true}
+    unused_standards: {set_in: [group], values: [false, true], follows_member: true}
 
   initialization:
     ratification:
