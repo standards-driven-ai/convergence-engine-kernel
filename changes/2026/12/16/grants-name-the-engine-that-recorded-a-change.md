@@ -5,7 +5,7 @@ title: "A grant's within names the engines that recorded a Change"
 record_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control]
-covers_records: [{record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}]
+covers_records: [{record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}, {record_uuid: df0731d6-9815-4fff-81a7-3670e888ae7b, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
@@ -17,14 +17,14 @@ conforms_to:
 
 ## Change
 
-A grant statement's `within` may name `recorded_by_engine_uuids`, matched against the Change's `recorded_by_engine_uuid`; a mark keeps that engine in `covered_as`, and `["*"]` covers any engine's Change and never a person's own. The Change's engine is read from the `engine_uuid` of its `recorded_by` since `change:a-record-names-what-made-it`; the grant key and the mark's `covered_as` key keep their names.
+A grant statement's `within` may name `recorded_by_engine_uuids`, matched against the Change's `recorded_by_engine_uuid`; a mark keeps that engine in `covered_as`, and `["*"]` covers any engine's Change and never a person's own. The Change's engine is read from the `engine_uuid` of its `recorded_by` since `change:a-record-names-what-made-it`; the grant key and the mark's `covered_as` key keep their names. In the same request, the guideline states a statement's `within` keys by the scope Decision's names, `standard_module_uuids` and `scope_kinds`, a standard module being matched by the UUID the record's scope names (`change:a-records-scope-names-what-it-governs-or-is-about`); one Change alters that guideline in the request, so its text is carried here. And only a `within` key left out holds everywhere: an empty key, or an empty `within`, is refused (`GRANT_STATEMENTS`), the grant chain reads an empty key as covering nothing, and the step `grants-leave-out-empty-narrowing` removes empty keys at a pin move (`decision:2026-12-28-only-an-omitted-narrowing-key-holds-everywhere`, added here).
 
 Later in the same request, § Signed Statements states that a field naming a member as the one who did or supplied something, declared `attested_by_named_member` (such as `recorded_by` in its member form), counts only under that member's signed statement, as a mark does; the mechanism is `change:a-member-named-as-actor-counts-only-under-their-signed-statement`, and one Change alters this guideline in the request, so its text is carried here.
 
 ## Rationale
 
-The maintainer asked for the `ratify-change` capability to reach the Changes an engine records, wherever they live, without authority over the engine's own repository. The new key sits beside the other `within` keys of a grant statement and follows their whole-value wildcard rule.
+The maintainer asked for the `ratify-change` capability to reach the Changes an engine records, wherever they live, without authority over the engine's own repository. The new key sits beside the other `within` keys of a grant statement and follows their whole-value wildcard rule. The maintainer also ruled that only an omitted key means everywhere, since an empty list read as its opposite; removing one changes no grant's reach under the rule it replaces, so the grant kind keeps its schema version (`guideline:shapes-and-migrations` § Changing a Shape, 5).
 
 ## Consequences
 
-A grant may give authority over an engine's work in members' workspaces. Lint does not yet warn on a broad `recorded_by_engine_uuids` held by a non-root (`backlog:change-and-commit-deferrals`).
+A grant may give authority over an engine's work in members' workspaces. A grant with an empty `within` key fails lint until migrated. Lint does not yet warn on a broad `recorded_by_engine_uuids` held by a non-root (`backlog:change-and-commit-deferrals`).

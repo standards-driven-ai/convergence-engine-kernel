@@ -8,6 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
   - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
+  - {record_kind: decision, record_uuid: df0731d6-9815-4fff-81a7-3670e888ae7b, record_title: "Only a narrowing key left out holds everywhere; an empty one is refused", backs_section: "Grants"}
 ---
 
 # Members, Grants and Ratification
@@ -23,7 +24,7 @@ How a member is recorded, how a grant gives a member a capability, and how a rec
 ## Grants
 
 1. **A grant gives one member capabilities, listed in full** (`registry:capabilities`, and a standard module's: item 5), in one or more statements. `role_slug` may name the role it was issued from (`registry:roles`), but the statements are the proof, so a later change to a role never changes what a past grant proved. Create one with `task record -- new grant --slug … --title … --member-uuid … (--role … | --capability …)`; its slug starts with the day it starts and never names the member.
-2. **A statement** is `{effect, capabilities, within, conditions}` (`GRANT_STATEMENTS`). `effect` is `allow` or `deny` (`registry:grant-effects`). `within` narrows where it holds; a record is covered only when it matches every key present, and a key left out or empty holds everywhere in the grant's domain:
+2. **A statement** is `{effect, capabilities, within, conditions}` (`GRANT_STATEMENTS`). `effect` is `allow` or `deny` (`registry:grant-effects`). `within` narrows where it holds; a record is covered only when it matches every key present. Only a key left out holds everywhere in the grant's domain: a key present lists at least one value, and an empty key, or an empty `within`, is refused; leave it out instead (`GRANT_STATEMENTS`; `decision:2026-12-28-only-an-omitted-narrowing-key-holds-everywhere`):
    - `engine_uuids`: the record is in one of these engines;
    - `recorded_by_engine_uuids`: the record is a Change recorded by one of these engines (the `engine_uuid` of its `recorded_by`), wherever it lives; a person's own Change names none, so no value covers it;
    - `standard_module_uuids`: the record's `scope` names one of these standard modules, by its UUID, so a repository-wide record is not covered;

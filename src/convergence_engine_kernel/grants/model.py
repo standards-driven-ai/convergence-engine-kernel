@@ -67,7 +67,8 @@ def capability_names(capability: str, module_slug: str | None) -> tuple[str, ...
 
 @dataclass(frozen=True)
 class Within:
-    """Where a statement holds. A key left out (None) or empty holds everywhere in the grant's domain."""
+    """Where a statement holds. A key left out (None) holds everywhere in the grant's domain; an empty key is refused
+    where the grant is written (GRANT_STATEMENTS), so a present key always narrows."""
 
     engine_uuids: tuple[str, ...] | None = None
     standard_module_uuids: tuple[str, ...] | None = None
@@ -78,7 +79,7 @@ class Within:
 
     def values(self, key: str) -> tuple[str, ...] | None:
         found: tuple[str, ...] | None = getattr(self, key)
-        return found or None
+        return found
 
 
 @dataclass(frozen=True)
@@ -165,10 +166,15 @@ def _is_name_list(value: Any) -> bool:
 def _within_problems(raw: Any, where: str, scope_kinds: frozenset[str]) -> list[str]:
     if not isinstance(raw, dict) or not set(raw) <= set(WITHIN_KEYS):
         return [f"{where}: within maps some of {', '.join(WITHIN_KEYS)} to lists"]
+    if not raw:
+        return [f"{where}: within narrows by at least one key; leave it out to hold everywhere in the grant's domain"]
     problems = []
     for key, values in raw.items():
         if not _is_name_list(values):
             problems.append(f"{where}: within.{key} is a list of distinct values")
+            continue
+        if not values:
+            problems.append(f"{where}: within.{key} lists at least one value; leave the key out to hold everywhere in the grant's domain")
             continue
         if WILDCARD in values and (key not in WILDCARD_KEYS or len(values) > 1):
             problems.append(f'{where}: within.{key} may be ["*"] only on {", ".join(sorted(WILDCARD_KEYS))}, and alone')

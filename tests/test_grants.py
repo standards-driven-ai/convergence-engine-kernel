@@ -134,7 +134,7 @@ class TestCovers:
             (Within(result_kinds=("use-case",)), Coverage(None, None, (), "use-case"), True),
             (Within(result_kinds=("use-case",)), Coverage(None, None, (), "design"), False),
             (Within(result_kinds=("*",)), KERNEL_RECORD, False),
-            (Within(engine_uuids=()), KERNEL_RECORD, True),
+            (Within(engine_uuids=()), KERNEL_RECORD, False),  # refused where written; covers nothing if read
             (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_A), True),
             (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, (), recorded_by_engine_uuid=ENGINE_B), False),
             (Within(recorded_by_engine_uuids=("*",)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_B), True),
@@ -217,6 +217,15 @@ class TestStatementShape:
     def problems(self, raw: object) -> list[str]:
         return statement_problems(raw, CAPABILITIES, EFFECTS, SCOPES)
 
+    def test_an_omitted_within_or_key_holds_everywhere_and_passes(self) -> None:
+        assert self.problems([{"effect": "allow", "capabilities": ["ratify-decision"]}]) == []
+        assert self.problems([{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"concerns": ["vocabulary"]}}]) == []
+
+    @pytest.mark.parametrize("within", [{}, {"concerns": []}], ids=["empty-within", "empty-key"])
+    def test_an_empty_narrowing_is_refused_naming_the_omitted_form(self, within: dict[str, list[str]]) -> None:
+        (problem,) = self.problems([{"effect": "allow", "capabilities": ["ratify-decision"], "within": within}])
+        assert "leave" in problem and "out to hold everywhere" in problem
+
     def test_a_full_statement_has_no_problems(self) -> None:
         raw = [
             {
@@ -252,6 +261,9 @@ class TestStatementShape:
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"concerns": ["vocab*"]}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"scope_kinds": ["workspace"]}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"concerns": "vocabulary"}}],
+            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {"concerns": []}}],
+            [{"effect": "deny", "capabilities": ["ratify-decision"], "within": {"engine_uuids": [], "concerns": ["vocabulary"]}}],
+            [{"effect": "allow", "capabilities": ["ratify-decision"], "within": {}}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "conditions": []}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "conditions": [{"attribute": "a", "operator": "is"}]}],
             [{"effect": "allow", "capabilities": ["ratify-decision"], "member_uuid": ROOT_HOLDER}],

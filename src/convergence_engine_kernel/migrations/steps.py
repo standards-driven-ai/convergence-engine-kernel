@@ -1101,6 +1101,63 @@ KINDS_SUPERSEDE_THEIR_OWN_KIND = MigrationStep(
 )
 
 
+# A grant statement's `within` keys narrow only when present: only an omitted key holds everywhere, and an empty one is refused
+# (GRANT_STATEMENTS). This step leaves out each empty key of a flow-mapping `within`, and the `within` that is then empty.
+# Leaving out a field that holds nothing changes no meaning, so the grant keeps its schema version (guideline:shapes-and-migrations
+# § Changing a Shape, 5). An empty key written as a block mapping is left for the author, whom GRANT_STATEMENTS names.
+_FLOW_WITHIN = re.compile(r"(?P<lead>,[ \t]*)?\bwithin:[ \t]*\{(?P<body>[^{}\n]*)\}(?P<trail>[ \t]*,)?")
+_EMPTY_WITHIN_KEY = re.compile(r"^[ \t]*[a-z][a-z0-9_]*[ \t]*:[ \t]*\[[ \t]*\][ \t]*$")
+
+
+def _within_entries(body: str) -> list[str]:
+    """The `key: [values]` entries of a flow mapping's body, split at the commas outside its lists."""
+    entries, depth, start = [], 0, 0
+    for position, character in enumerate(body):
+        depth += {"[": 1, "]": -1}.get(character, 0)
+        if character == "," and depth == 0:
+            entries.append(body[start:position])
+            start = position + 1
+    entries.append(body[start:])
+    return [entry for entry in entries if entry.strip()]
+
+
+def _within_holds_nothing(body: str) -> bool:
+    entries = _within_entries(body)
+    return not entries or any(_EMPTY_WITHIN_KEY.match(entry) for entry in entries)
+
+
+def _grant_with_empty_narrowing(text: str) -> bool:
+    grant = _GRANT_HEADER.match(text)
+    return grant is not None and any(_within_holds_nothing(match["body"]) for match in _FLOW_WITHIN.finditer(grant["header"]))
+
+
+def _within_without_empty_keys(match: re.Match[str]) -> str:
+    if not _within_holds_nothing(match["body"]):
+        return match[0]
+    kept = [entry.strip() for entry in _within_entries(match["body"]) if not _EMPTY_WITHIN_KEY.match(entry)]
+    lead, trail = match["lead"] or "", match["trail"] or ""
+    if kept:
+        return f"{lead}within: {{{', '.join(kept)}}}{trail}"
+    return "," if lead and trail else ""
+
+
+def _grant_without_empty_narrowing(text: str) -> str:
+    grant = _GRANT_HEADER.match(text)
+    assert grant is not None  # in_old_shape held
+    fields = _FLOW_WITHIN.sub(_within_without_empty_keys, grant["header"])
+    return text[: grant.start("header")] + fields + text[grant.end("header") :]
+
+
+GRANTS_LEAVE_OUT_EMPTY_NARROWING = MigrationStep(
+    step_slug="grants-leave-out-empty-narrowing",
+    file_names=(),
+    in_old_shape=_grant_with_empty_narrowing,
+    migrate=_grant_without_empty_narrowing,
+    file_suffixes=(".md",),
+    applies_to=_is_not_a_template,
+)
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -1137,6 +1194,7 @@ STEPS = (
     records_state_structured_scopes(None),
     GRANTS_NAME_STANDARD_MODULES,
     KINDS_SUPERSEDE_THEIR_OWN_KIND,
+    GRANTS_LEAVE_OUT_EMPTY_NARROWING,
 )
 
 
