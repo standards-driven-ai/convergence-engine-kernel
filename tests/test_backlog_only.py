@@ -52,6 +52,21 @@ class TestThePredicate:
         found = {**TEXTS, CHANGE: change_text(OTHER_RECORD_UUID)}
         assert is_backlog_only({GAP, CHANGE}, found.get) is False
 
+    def test_several_changes_each_covering_only_backlog_items_are_backlog_only(self) -> None:
+        other_gap, other_change = "backlog/another-gap.md", "changes/2026/12/15/log-another-gap.md"
+        found = {
+            **TEXTS,
+            other_gap: record_text(OTHER_RECORD_UUID, "another-gap", "z"),
+            CHANGE: change_text(RECORD_UUID),
+            other_change: change_text(OTHER_RECORD_UUID),
+        }
+        assert is_backlog_only({GAP, other_gap, CHANGE, other_change}, found.get) is True
+
+    def test_one_change_covering_another_record_among_several_makes_the_range_not_backlog_only(self) -> None:
+        other_change = "changes/2026/12/15/change-a-guideline.md"
+        found = {**TEXTS, CHANGE: change_text(RECORD_UUID), other_change: change_text(OTHER_RECORD_UUID)}
+        assert is_backlog_only({GAP, "guidelines/g.md", CHANGE, other_change}, found.get) is False
+
 
 class TestTheRange:
     def _repository(self, tmp_path: Path) -> TrailerRepository:
