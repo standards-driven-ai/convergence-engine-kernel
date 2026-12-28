@@ -1,8 +1,8 @@
 """What each harness needs installed, and where. Pure.
 
 - Claude Code reads hooks from a project's `.claude/settings.json` (code.claude.com/docs/en/hooks § Configuration, read
-  2026-12-05). The installer owns only its own hook handlers, those whose command runs `engine-stop-guard hook` or
-  `engine-harness install`; every other key and handler is kept as it was.
+  2026-12-05). The installer owns only its own hook handlers, those whose command runs `engine-stop-guard hook`,
+  `engine-harness install` or `engine-config notices`; every other key and handler is kept as it was.
 - OpenCode loads every plugin in a project's `.opencode/plugins/` (opencode.ai/docs/plugins § Discover, read
   2026-12-02). The installer owns only the files it copies there.
 - Installs go only to those two project paths, committed so that a clone carries them: never to a person's own
@@ -33,7 +33,7 @@ UV_COMMAND_MISSING = "Failed to spawn"
 CLAUDE_CODE_SETTINGS = PurePosixPath(".claude/settings.json")
 OPENCODE_PLUGIN_TEMPLATE = PurePosixPath("templates/engine-repository/dot-opencode/plugins/engine-stop-guard.js.tmpl")
 OPENCODE_PLUGIN = PurePosixPath("plugins/engine-stop-guard.js")  # under `.opencode/`
-_OWNED_COMMANDS = ("engine-stop-guard hook", "engine-harness install")
+_OWNED_COMMANDS = ("engine-stop-guard hook", "engine-harness install", "engine-config notices")
 # Each harness marks the shell commands it runs (code.claude.com/docs/en/env-vars § CLAUDECODE, read 2026-12-05;
 # OpenCode v2.4.4 source packages/core/src/tool/plugin/shell.ts sets OPENCODE=1, read 2026-12-05).
 _HARNESS_MARKERS = {CLAUDE_CODE: "CLAUDECODE", OPENCODE: "OPENCODE"}
@@ -53,6 +53,9 @@ CLAUDE_CODE_HOOKS = (
     HookHandler("Stop", f"{_UV} engine-stop-guard hook claude-code", 60),
     HookHandler("SubagentStart", f"{_UV} engine-stop-guard hook claude-code-subagent-start", 60),
     HookHandler("SubagentStop", f"{_UV} engine-stop-guard hook claude-code-subagent-stop", 60),
+    # Prints only when the session starts in an official repository whose group workspace is laxer: that becomes context
+    # (code.claude.com/docs/en/hooks § SessionStart, read 2026-12-05).
+    HookHandler("SessionStart", f"{_UV} engine-config notices", 60),
 )
 
 

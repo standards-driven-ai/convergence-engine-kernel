@@ -85,8 +85,10 @@ CHECK_IDS = (
     "GRANT_CHAIN",
     "GRANT_MISSING",
     "GRANT_UNRESOLVED",
+    "MEMBER_DEFINED_ONCE",
     "CONFIGURATION_DESCRIBED",
     "SETTINGS_FILE",
+    "GROUP_ENGINE_OVERRIDE",
     # Terms an engine overrides in its own registries/terms.md
     "TERM_OVERRIDABLE",
     "TERM_OVERRIDE",
@@ -133,6 +135,9 @@ DEFAULT_SEVERITIES = {
     # A standard left draft after the Decisions behind it are ratified; a warning a waiver may override, never a block
     # (decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records).
     "DRAFT_AFTER_RATIFICATION": "warning",
+    # The group may set anything for its own workspaces; a value that could break an engine is always warned of, never
+    # refused (guideline:configuration § A Group's Own Choices).
+    "GROUP_ENGINE_OVERRIDE": "warning",
 }
 
 # A notice is reported and never fails, even under --strict: something to see, not something wrong.

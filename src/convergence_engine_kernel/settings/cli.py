@@ -1,10 +1,13 @@
-"""engine-config: read any setting, many at once; list and describe them; set up the group's first choices; and keep
+"""engine-config: read any setting, many at once; list and describe them; set up the group's first choices; set a
+member's own setting, or the group's, at the member's request; say what a session should know as work starts; and keep
 this machine's own settings.
 
 `get` answers every key it is given in one call, so an agent asks once for all it needs; `--json` is for tools. Code
 that needs a setting calls `convergence_engine_kernel.settings.read_settings` directly, with no agent involved
 (`guideline:configuration` § Reading a Setting). `setup` writes the group's (or one member's) first choices in the
-group workspace; `machine` names the group workspace this machine acts for and mints its host UUID, beside the
+group workspace; `set` writes one member's own value, or the group's, there, within what the member's grants allow;
+`notices` prints, only when there is something to say, where the group workspace is laxer than the official repository
+a session starts in; `machine` names the group workspace this machine acts for and mints its host UUID, beside the
 machine's workspace directory, never in a repository.
 """
 
@@ -29,9 +32,20 @@ from convergence_engine_kernel.machine_settings import (
     set_group_workspace,
 )
 from convergence_engine_kernel.settings.descriptions import kernel_descriptions
-from convergence_engine_kernel.settings.keys import MEMBER, SettingKey, kernel_settings_keys
-from convergence_engine_kernel.settings.resolution import GROUP_MANAGED, MEMBERS, ResolvedSetting, settings_file
-from convergence_engine_kernel.settings.sources import read_settings, workspace_directory_file
+from convergence_engine_kernel.settings.keys import GROUP, MEMBER, NEVER, WHEN_GROUP_ALLOWS, SettingKey, kernel_settings_keys
+from convergence_engine_kernel.settings.notices import starting_notices
+from convergence_engine_kernel.settings.resolution import (
+    GROUP_MANAGED,
+    MEMBERS,
+    VALUE,
+    ResolvedSetting,
+    file_problems,
+    override_warning,
+    overrides_an_engine,
+    settings_file,
+    value_problems,
+)
+from convergence_engine_kernel.settings.sources import group_workspace_checkout, read_settings, workspace_directory_file
 from convergence_engine_kernel.yaml_loading import load_yaml
 
 SET_AT_INITIALIZATION = "set-at-initialization"
@@ -64,6 +78,9 @@ def _print_resolved(resolved: dict[str, ResolvedSetting], as_json: bool, explain
         return
     if unresolved:
         print(f"engine-config: the group workspace was not read, so its layers are empty: {unresolved}", file=sys.stderr)
+    for found in resolved.values():
+        for warning in found.warnings:
+            print(f"engine-config: warning: {warning}", file=sys.stderr)
     for name, found in resolved.items():
         print(f"{name}\t{_shown(found.value)}\t{found.defined_in}")
         if explain:
@@ -206,6 +223,83 @@ def _setup(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _value(setting: SettingKey, text: str) -> Any:
+    return _answer(setting, text) if setting.values else load_yaml(text)
+
+
+def _may_change_root_signed(checkout: Path, member_uuid: str) -> bool:
+    """Whether the member is the root, or holds a grant delegating governing settings files, on the group workspace's
+    default branch."""
+    from convergence_engine_kernel.grants.workspaces import records_at
+    from convergence_engine_kernel.record_kinds import kernel_kinds
+    from convergence_engine_kernel.review.git import default_branch
+    from convergence_engine_kernel.statements.gate import members_from
+
+    branch = default_branch(checkout)
+    if branch is None:
+        return False
+    members = members_from(records_at(checkout, branch, "the group workspace"), kernel_kinds())
+    return member_uuid in members.roots or member_uuid in members.settings_delegates
+
+
+def _set(arguments: argparse.Namespace) -> int:
+    from convergence_engine_kernel.statements.coverage import is_governing_settings_file
+
+    keys = kernel_settings_keys()
+    member_uuid: str | None = arguments.member_uuid
+    if member_uuid is None:
+        raise InvalidArgument("--member-uuid names the member asking; a setting is changed only at a member's request")
+    layer = GROUP if arguments.for_group else MEMBER
+    assignments: dict[SettingKey, Any] = {}
+    for assignment in arguments.assignments:
+        name, separator, text = assignment.partition("=")
+        if not separator:
+            raise InvalidArgument(f"`{assignment}` is not KEY=VALUE")
+        setting = keys.named(name)
+        if layer == MEMBER and setting.member_values == NEVER:
+            raise InvalidArgument(f"`{name}` takes no member's own value; the group sets it (--for-group)")
+        value = _value(setting, text)
+        if setting.capability and value != setting.strictest_last[-1]:
+            raise InvalidArgument(f"`{name}` is turned on only with a mark naming a grant (guideline:configuration § Permissions)")
+        assignments[setting] = value
+    checkout = group_workspace_checkout(arguments.root)
+    directory = GROUP_MANAGED if layer == GROUP else f"{MEMBERS}/{member_uuid}"
+    for section in sorted({setting.section for setting in assignments}):
+        relative = settings_file(directory, section)
+        if is_governing_settings_file(relative) and not _may_change_root_signed(checkout, member_uuid):
+            raise InvalidArgument(
+                f"{relative} is root-signed: only the group's root, or a member it delegated `change-governing-settings` to, "
+                "changes it; ask them"
+            )
+        path = checkout / relative
+        current = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
+        values = dict(current or {})
+        for setting, value in assignments.items():
+            if setting.section == section:
+                held = values.get(setting.key)  # a value's sub-properties, such as the group's precedence for members, are kept
+                values[setting.key] = {**held, VALUE: value} if isinstance(held, dict) and VALUE in held else value
+        problems = file_problems(keys, values, section, layer) + value_problems(keys, values, section)
+        if problems:
+            raise InvalidArgument(f"{relative}: " + "; ".join(problems))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        header = FILE_HEADER.replace("engine-config setup", "engine-config").format(section=section) if current is None else ""
+        replace_atomically(path, header + yaml.safe_dump(values, sort_keys=False, allow_unicode=True))
+        print(path)
+    for setting in assignments:
+        if overrides_an_engine(setting, layer):
+            print(f"engine-config: warning: {override_warning(setting, settings_file(directory, setting.section))}", file=sys.stderr)
+        if layer == MEMBER and setting.member_values == WHEN_GROUP_ALLOWS:
+            print(f"engine-config: `{setting.name}` counts once the group's value lets members' own values take precedence")
+    print(f"Commit it in the group workspace ({checkout}); other repositories read it once it is merged there.")
+    return 0
+
+
+def _notices(arguments: argparse.Namespace) -> int:
+    for line in starting_notices(read_settings(arguments.root)):
+        print(line)
+    return 0
+
+
 def _set_group_workspace(target: str, directory: Path) -> int:
     """Name the group workspace by its workspace_uuid, or by its checkout, which is listed in the workspace directory."""
     if uuid_version(target) == 4:
@@ -270,6 +364,11 @@ def _parser() -> argparse.ArgumentParser:
     setup = commands.add_parser("setup", help="ask the first choices and write them in the group workspace")
     setup.add_argument("--member-uuid", help="write the answers as this member's own (default: the group's)")
     setup.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="an answer, given instead of asked (repeat)")
+    change = commands.add_parser("set", help="at a member's request, set their own value, or the group's, in the group workspace")
+    change.add_argument("assignments", nargs="+", metavar="KEY=VALUE", help="each setting and its value")
+    change.add_argument("--member-uuid", help="the member asking; their own value unless --for-group")
+    change.add_argument("--for-group", action="store_true", help="set the group's value, within what the member's grants allow")
+    commands.add_parser("notices", help="what a session should know as work starts; prints nothing when there is nothing to say")
     machine = commands.add_parser("machine", help="this machine's own settings: the group workspace it acts for, and its host UUID")
     machine_commands = machine.add_subparsers(dest="machine_command", required=True)
     set_group = machine_commands.add_parser(
@@ -283,7 +382,15 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
-    commands = {"get": _get, "list": _list, "describe": _describe, "setup": _setup, "machine": _machine}
+    commands = {
+        "get": _get,
+        "list": _list,
+        "describe": _describe,
+        "setup": _setup,
+        "set": _set,
+        "notices": _notices,
+        "machine": _machine,
+    }
     try:
         if hasattr(arguments, "member_uuid"):
             arguments.member_uuid = _member(arguments.member_uuid)

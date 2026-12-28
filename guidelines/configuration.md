@@ -54,10 +54,17 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
    6. each folder's `group-managed/` from the root down to the path, for a key that cascades;
    7. `local/`, the main checkout's then a linked worktree's;
    8. this machine's settings (§ This Machine's Settings).
-2. **A key is set only in the layers its facts list.** A value anywhere else is refused, by the reader and by lint (`SETTINGS_FILE`), never passed over; every file is checked whole whichever key is asked for.
-3. **How values combine.** A mapping changes child by child, and a child set to null is removed; a scalar or a list replaces the value beneath. A guard list (`review.forbidden_strings`, `lint.forbidden_terms`) gains each layer's entries and loses none, so a lower layer's guard cannot be removed above it.
+2. **A key is set only in the layers its facts list**, apart from the group's own choices (§ A Group's Own Choices). A value anywhere else is refused, by the reader and by lint (`SETTINGS_FILE`), never passed over; every file is checked whole whichever key is asked for.
+3. **How values combine.** A mapping changes child by child, and a child set to null is removed; a scalar or a list replaces the value beneath. A guard list (`review.forbidden_strings`, `lint.forbidden_terms`) gains each layer's entries and loses none, so no repository removes a guard set beneath it; only the group may, for its own workspaces (§ A Group's Own Choices).
 4. **A key that cascades** is set for a folder and everything beneath it by that folder's `.engine-settings/group-managed/{section}.yaml`, until a deeper folder sets it again. A setting that spans several folders says how their values combine: a Change needs a signature only for the files whose own `review.change_signer` is `person` (`decision:2026-12-07-configuration-cascades-by-directory`).
 5. **The repository applying a setting may limit it.** A repository that holds no personal data (`repository.personal_data_permitted` off) cites every member by `member_uuid` alone, whatever `records.decision_citation` says. The kernel, an engine and the standards repository never hold personal data.
+
+## A Group's Own Choices
+
+1. **The group may set any key for its own workspaces**, in the group workspace's root `group-managed/` or a group preset, a key the engines set included, and it applies in every workspace whose group workspace it is. A key that describes one checkout or one machine (`local.*`, `machine.*`, `harness.unavailable_models`) stays with that checkout or machine. A workspace of the group's still keeps to the facts in its own files.
+2. **The group may take an entry out of a guard list** for its workspaces: `{removes: [entry, …], value: [entry, …]}`, where an entry named as a mapping takes out the entry holding every pair it gives, so `{term: …}` takes out the forbidden term it names.
+3. **Every such choice is warned of, never refused**, since it changes how the engines' tools work and could break an engine: the resolver carries the warning with the value (`engine-config get` prints it), lint reports it in the group workspace (`GROUP_ENGINE_OVERRIDE`, a warning), and `engine-config set` says so as it writes. The group's `lint.yaml` and `stop-guard.yaml` are root-signed, like the rest of its files that set rules (§ Permissions, 2).
+4. **None of it reaches an official repository** (§ Configuration in an Official Repository).
 
 ## Reading a Setting
 
@@ -71,14 +78,16 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
 1. **Each key has a member class** (`member_values`): `never`, a member's value is refused; `always`, a personal setting, the member's own value wins over the group's; `when-group-allows`, the member's own value wins only when the group's value carries `member_settings_take_precedence: true` (`decision:2026-12-19-a-members-own-value-counts-by-the-keys-class`).
 2. **A layer above the member still binds it**: the repository's or a folder's value applies over a member's own.
 3. **A governing key takes a member's value only through a grant.** When one is added, a member's own value for it counts only for a member whose grant holds the key's capability, and the value that applies to a change is that of the member who signs it, so every machine reaches the same verdict. Until then the facts refuse a governing key that a member may set.
-4. **Setup asks the first tier.** In the group workspace, and only there, `engine-config setup [--member-uuid …]` asks each `set-at-initialization` setting and writes the answers to `group-managed/` or the member's own folder. An agent passes the member's answers with `--set KEY=VALUE`; without them, setup prints the questions and writes nothing.
+4. **Each setting is delegated on its own.** `member_settings_take_precedence` sits in the group's value of one key, so the group lets members' own values win for that key alone; there is no switch for every key at once.
+5. **Setup asks the first tier.** In the group workspace, and only there, `engine-config setup [--member-uuid …]` asks each `set-at-initialization` setting and writes the answers to `group-managed/` or the member's own folder. An agent passes the member's answers with `--set KEY=VALUE`; without them, setup prints the questions and writes nothing.
+6. **A setting is changed at a member's request**: `engine-config set KEY=VALUE … --member-uuid UUID` writes the member's own value in the group workspace, for a key that takes one; with `--for-group`, the group's value. A root-signed file is written only for the group's root or a member it delegated `change-governing-settings` to, read from the group workspace's default branch; a key turned on by a grant is never turned on this way (§ Permissions). Each value is checked as the resolver would check it before anything is written, and the member commits the file in the group workspace, where it applies once merged. A tool that meets a setting a member may want changed offers this command rather than naming the setting.
 
 ## Permissions
 
 1. **A value that loosens a rule is turned on only by a grant.** Such a key names its `capability`; it is set as `{value: …, enabled_by: mark}`, the mark of a member whose grant holds that capability, and the mark is checked against the grants wherever the setting is read. Without a valid mark the value is refused. Only a repository that members and grants govern can turn one on.
-2. **Who Changes a Settings File.** A file that sets the rules a change is reviewed under is root-signed, by its directory: every `engine-managed/` file but `harness.yaml`, the `group-managed/` files `review.yaml`, `repository.yaml` and `measurement.yaml` at any depth, and every preset. In a workspace, a change to one needs a statement from the root, or from a member the root delegated it to with a grant holding `change-governing-settings` (`guideline:members-and-grants`). An official repository is governed by its host's permissions and signed commits for now.
+2. **Who Changes a Settings File.** A file that sets the rules a change is reviewed under is root-signed, by its directory: every `engine-managed/` file but `harness.yaml`, the `group-managed/` files `review.yaml`, `repository.yaml`, `measurement.yaml`, `lint.yaml` and `stop-guard.yaml` at any depth, and every preset. In a workspace, a change to one needs a statement from the root, or from a member the root delegated it to with a grant holding `change-governing-settings` (`guideline:members-and-grants`). An official repository is governed by its host's permissions and signed commits for now.
 3. **Measurement is the group's.** The `measurement.*` switches are set only in the group's `group-managed/measurement.yaml`, which the root signs, so a measurement the root turns on is not turned off below it.
-4. **A governing key is never read through the group workspace this machine acts for**, only through one the repository names or the repository itself, so a machine's setting never changes the rules a repository's changes are reviewed under.
+4. **A governing key is never read through the group workspace this machine acts for**, only through one the repository names or the repository itself, so a machine's setting never changes the rules a repository's changes are reviewed under (§ Configuration in an Official Repository).
 
 ## A Change Cannot Loosen Its Own Rules
 
@@ -92,6 +101,14 @@ How a session acting in a workspace comes by the settings that govern its work.
 1. **Each tool reads the values it needs itself**, through the resolver, when it runs. An agent never copies a value into a tool's arguments or into a file, and never relies on what it remembers of a setting.
 2. **A workspace is linted by the session that changes it.** A session that creates, changes or deletes any file in a workspace runs `engine-lint` over that workspace before it commits there, and fixes or reports every blocking finding. A session that only reads a workspace does not lint it.
 
+## Configuration in an Official Repository
+
+The kernel, the standards repository and the engines hold their own settings, and how they are worked on never depends on anyone's workspace.
+
+1. **Only the repository's own settings apply**, with the kernel's defaults, its standard modules', its local files and the machine's. The group workspace this machine acts for is read for a key that follows the member (`follows_member`) and nothing else: today `records.decision_citation`, how a member chooses to be cited, a privacy detail that changes no engine's safety, trust or function, still capped by the repository's own limit (§ Layers, 5).
+2. **A session starting there is told where the group workspace is laxer.** `engine-config notices` compares every governing key and guard list as the group workspace sets them for itself with the repository's committed values, and prints each one looser by the key's order or leaving out a guard, saying the repository's apply. It prints nothing when there is nothing to say, and never prints a checkout's local values. Claude Code runs it before the first turn (`guideline:harness-support`), so an honest proposal is not sent back for settings its author did not know were stricter here.
+3. **A fork may change anything**; what it changes reaches no official repository unless the official repository's own review takes it.
+
 ## This Machine's Settings
 
 Which group workspace a machine acts for, and the identifier records name it by, are the machine's, not any repository's. Why: `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`.
@@ -104,7 +121,7 @@ Which group workspace a machine acts for, and the identifier records name it by,
 
 ## Measurement Settings
 
-A measure of engine performance that spends tokens or time has its own switch, `measurement.{measure}`, off by default; `measurement.battery_costs` is the review battery's cost report. A lightweight measure, such as a misroute, is recorded locally by default. Nothing is sent anywhere unless the group opts in (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). The group turns a switch on for everyone (§ Permissions, 3), and `engine-measure` records and reports only the measures switched on (`registry:measures`).
+A measure of engine performance that spends tokens or time has its own switch, `measurement.{measure}`, off by default; `measurement.battery_costs` is the review battery's cost report. While the group has made no choice, the battery offers the member the change when it meets the switch off: the command (§ A Member's Own Value, 6), who may run it, and what turning it on costs; it stops offering once the group records a choice either way. A lightweight measure, such as a misroute, is recorded locally by default. Nothing is sent anywhere unless the group opts in (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). The group turns a switch on for everyone (§ Permissions, 3), and `engine-measure` records and reports only the measures switched on (`registry:measures`).
 
 ## Moving to the Settings Directory
 

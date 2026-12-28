@@ -23,7 +23,8 @@ index_registries:
   guidelines/registry.md: guideline
   registries/registry.md: registry
 
-# Terms ruled out in every repository, each checked in every scanned file. A layer adds terms; none removes one.
+# Terms ruled out in every repository, each checked in every scanned file. A layer adds terms; only the group removes one,
+# for its own workspaces, with a warning (guideline:configuration § A Group's Own Choices).
 forbidden_terms:
   - term: blueprint
     say_instead: "\"technical system design\", or the design term that fits"

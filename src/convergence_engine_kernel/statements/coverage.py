@@ -26,9 +26,10 @@ UNNAMED_SIGNER = "(a mark naming no member)"
 GOVERNING_FILE_NAMES = (".engine-lint.yaml", ".engine-review.yaml", ".gitattributes", "record-kinds.yaml", SELECTION_FILE, LOCK_FILE)
 SETTINGS_DIRECTORY = ".engine-settings"
 # The settings files the root, or a member it delegated to, must sign: every engine-managed file but the harness's model
-# names, the group-managed files that set rules for a change or measure the group, and every preset.
+# names, the group-managed files that set rules for a change, measure the group or change how the engines' tools work
+# (the group's own choice of a key the engines set), and every preset.
 GOVERNING_ENGINE_MANAGED_EXCEPT = frozenset({"harness.yaml"})
-GOVERNING_GROUP_MANAGED = frozenset({"review.yaml", "repository.yaml", "measurement.yaml"})
+GOVERNING_GROUP_MANAGED = frozenset({"review.yaml", "repository.yaml", "measurement.yaml", "lint.yaml", "stop-guard.yaml"})
 PUBLIC_KEY_TYPES = (
     "ssh-ed25519",
     "sk-ssh-ed25519@openssh.com",

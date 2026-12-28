@@ -133,6 +133,7 @@ from convergence_engine_kernel.settings.resolution import (
     ResolvedSetting,
     Settings,
     file_problems,
+    group_override_warnings,
     settings_file_place,
     value_problems,
 )
@@ -727,7 +728,9 @@ def _change_signer(root: Path) -> Callable[[str], ResolvedSetting]:
 def _check_settings_files(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
     """Every file of every `.engine-settings/` against the settings the kernel knows: a key it does not describe
     (CONFIGURATION_DESCRIBED); a file out of place, a key set where its layer may not set it, or a value outside its
-    values (SETTINGS_FILE). A file of the layout before the settings directory is reported with the command that moves it."""
+    values (SETTINGS_FILE); the group's own choice of a key the engines set, or an entry it takes out of a guard list,
+    which could break an engine (GROUP_ENGINE_OVERRIDE, a warning). A file of the layout before the settings directory is
+    reported with the command that moves it."""
     keys = kernel_settings_keys()
     is_group_workspace = config.is_workspace and config.members_and_grants_workspace_uuid is None
     findings = [
@@ -753,6 +756,8 @@ def _check_settings_files(files: RepositoryFiles, config: LintConfig) -> list[Fi
             check_id = "CONFIGURATION_DESCRIBED" if "is not a key of" in problem else "SETTINGS_FILE"
             findings.append(Finding(check_id, path, problem))
         findings.extend(Finding("SETTINGS_FILE", path, problem) for problem in value_problems(keys, raw, section))
+        overrides = group_override_warnings(keys, raw, section, layer, path)
+        findings.extend(Finding("GROUP_ENGINE_OVERRIDE", path, warning) for warning in overrides)
     return findings
 
 

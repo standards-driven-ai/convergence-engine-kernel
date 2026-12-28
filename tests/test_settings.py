@@ -13,11 +13,13 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.review.cli import main as review_main
+from convergence_engine_kernel.settings import cli as config_cli
 from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.settings.cli import main as config_main
 from convergence_engine_kernel.settings.descriptions import kernel_descriptions
 from convergence_engine_kernel.settings.keys import ADDS, SettingKey, kernel_settings_keys, parse_settings_keys
 from convergence_engine_kernel.settings.merging import NOTHING, combined, least_overlay, merged
+from convergence_engine_kernel.settings.notices import laxer_in_the_group_workspace, starting_notices
 from convergence_engine_kernel.settings.old_layout import new_layout
 from convergence_engine_kernel.settings.resolution import (
     KERNEL_DEFAULTS,
@@ -36,6 +38,8 @@ MEMBER = fixed_uuid(41, 4)
 OTHER_MEMBER = fixed_uuid(42, 4)
 GROUP_WORKSPACE = fixed_uuid(43, 4)
 VOCABULARIES = {"battery-modes": read_vocabulary("battery-modes")}
+# The one term the kernel forbids everywhere, read from its defaults so this file never spells it.
+KERNEL_TERM = kernel_defaults_by_section()("lint")["forbidden_terms"][0]["term"]
 
 
 def reader(files: Mapping[str, Any]) -> Any:
@@ -294,26 +298,60 @@ class TestResolution:
             settings(files, presets=("careful", "quick")).get("review.change_signer")
         assert settings(files, presets=("quick",)).get("review.change_signer").value == "none"
 
-    def test_a_governing_key_is_never_read_through_the_machines_group_workspace(self) -> None:
+    def test_an_official_repository_reads_only_a_key_that_follows_the_member_from_the_group_workspace(self) -> None:
+        group = {
+            group_managed("review"): {"default_mode": "hybrid"},
+            group_managed("records"): {"decision_citation": {"value": "member-uuid-only", "member_settings_take_precedence": True}},
+            member_file(MEMBER, "records"): {"decision_citation": "name-and-member-uuid"},
+        }
+        official = settings(
+            {group_managed("repository"): {"personal_data_permitted": True}}, group, member_uuid=MEMBER, through_machine=True
+        )
+        assert official.get("review.default_mode").value == "agentic"
+        assert official.get("records.decision_citation").value == "name-and-member-uuid"
+        workspace = settings({}, group, member_uuid=MEMBER)
+        assert workspace.get("review.default_mode").value == "hybrid"
+
+    def test_an_official_repository_never_reads_the_group_workspaces_other_sections(self) -> None:
+        # A file the official repository has no use for is not even read, so a fault in it cannot stop the repository's tools.
+        group = {group_managed("review"): {"colour": "red"}}
+        assert settings({}, group, through_machine=True).get("review.default_mode").value == "agentic"
+        with pytest.raises(MalformedRecord):
+            settings({}, group).get("review.default_mode")
+
+    def test_a_key_that_follows_the_member_is_neither_governing_nor_out_of_the_groups_reach(self) -> None:
+        facts = {"sections": {"review": {"base": {"set_in": ["engine"], "follows_member": True}}}}
+        with pytest.raises(MalformedRecord, match="follows the member"):
+            parse_settings_keys(facts, VOCABULARIES)
+        governing = {"sections": {"review": {"base": {"set_in": ["group"], "governing": True, "follows_member": True}}}}
+        with pytest.raises(MalformedRecord, match="follows the member"):
+            parse_settings_keys(governing, VOCABULARIES)
+
+    def test_members_values_take_precedence_key_by_key(self) -> None:
         facts = {
             "sections": {
-                "review": {
-                    "change_signer": {
-                        "set_in": ["group"],
-                        "values": ["none", "person"],
-                        "governing": True,
-                        "strictest_last": ["none", "person"],
+                "records": {
+                    "decision_citation": {
+                        "set_in": ["group", "member"],
+                        "values": ["member-uuid-only", "name-and-member-uuid"],
+                        "member_values": "when-group-allows",
                     },
-                    "default_mode": {"set_in": ["group"], "values_from": "battery-modes"},
-                }
+                    "citation_style": {"set_in": ["group", "member"], "values": ["short", "long"], "member_values": "when-group-allows"},
+                },
+                "repository": {"personal_data_permitted": {"set_in": ["repository"], "values": [False, True]}},
             }
         }
         keys = parse_settings_keys(facts, VOCABULARIES)
-        group = {group_managed("review"): {"change_signer": "none", "default_mode": "hybrid"}}
-        passed_over = settings({}, group, through_machine=True, keys=keys).get("review.change_signer")
-        assert passed_over.value == "person" and "never read through this machine" in passed_over.notes[0]
-        assert settings({}, group, through_machine=False, keys=keys).get("review.change_signer").value == "none"
-        assert settings({}, group, through_machine=True, keys=keys).get("review.default_mode").value == "hybrid"
+        group = {
+            group_managed("records"): {
+                "decision_citation": {"value": "member-uuid-only", "member_settings_take_precedence": True},
+                "citation_style": "short",
+            },
+            member_file(MEMBER, "records"): {"decision_citation": "name-and-member-uuid", "citation_style": "long"},
+        }
+        found = settings({group_managed("repository"): {"personal_data_permitted": True}}, group, member_uuid=MEMBER, keys=keys)
+        assert found.get("records.decision_citation").value == "name-and-member-uuid"
+        assert found.get("records.citation_style").value == "short"
 
     def test_a_repository_without_personal_data_cites_a_member_by_uuid_alone(self) -> None:
         group = {
@@ -334,6 +372,44 @@ class TestResolution:
             settings().section("colour")
         with pytest.raises(InvalidArgument):
             settings().every(["colour"])
+
+
+class TestTheGroupsOwnChoices:
+    def test_the_group_may_set_a_key_the_engines_set_for_its_own_workspaces_with_a_warning(self) -> None:
+        group = {group_managed("review"): {"guardrails": {"hidden-choice": None}}}
+        found = settings({}, group).get("review.guardrails")
+        assert "hidden-choice" not in found.value and "explain-back" in found.value
+        assert found.warnings and "could break an engine" in found.warnings[0]
+        assert settings({}, {}).get("review.guardrails").warnings == ()
+
+    def test_the_groups_own_choice_never_reaches_an_official_repository(self) -> None:
+        group = {group_managed("review"): {"guardrails": {"hidden-choice": None}}}
+        assert "hidden-choice" in settings({}, group, through_machine=True).get("review.guardrails").value
+
+    def test_a_workspace_of_its_own_still_cannot_set_a_key_the_engines_set(self) -> None:
+        # Only the group's own files take the group's choices; a workspace's owners keep to the facts.
+        with pytest.raises(MalformedRecord, match="is not set here"):
+            settings({group_managed("review"): {"guardrails": {}}}, {}).get("review.guardrails")
+
+    def test_the_group_may_take_an_entry_out_of_a_guard_list_with_a_warning(self) -> None:
+        repository = {engine_managed("review"): {"forbidden_strings": ["alpha", "beta"]}}
+        group = {group_managed("review"): {"forbidden_strings": {"removes": ["alpha"], "value": ["gamma"]}}}
+        found = settings(repository, group).get("review.forbidden_strings")
+        assert found.value == ["beta", "gamma"] and any("takes `alpha` out" in warning for warning in found.warnings)
+
+    def test_only_the_group_takes_an_entry_out_of_a_guard_list(self) -> None:
+        with pytest.raises(MalformedRecord, match="holds only"):
+            settings({engine_managed("review"): {"forbidden_strings": {"removes": ["alpha"], "value": []}}}).get("review.forbidden_strings")
+
+    def test_a_key_of_one_checkout_or_one_machine_is_not_the_groups(self) -> None:
+        with pytest.raises(MalformedRecord, match="is not set here"):
+            settings({}, {group_managed("local"): {"workspace_directory": "/elsewhere"}}).get("local.workspace_directory")
+
+    def test_the_group_workspace_reads_its_own_choices_too(self) -> None:
+        files = {group_managed("lint"): {"forbidden_terms": {"removes": [{"term": KERNEL_TERM}]}}}
+        found = settings(files, is_group_workspace=True).get("lint.forbidden_terms")
+        assert found.value == [] and found.warnings
+        assert [entry["term"] for entry in settings({}, is_group_workspace=True).get("lint.forbidden_terms").value] == [KERNEL_TERM]
 
 
 PERMITTED = ".engine-settings/group-managed/repository.yaml"
@@ -385,6 +461,9 @@ class TestPermissions:
             (".engine-settings/group-managed/review.yaml", True),
             (".engine-settings/group-managed/measurement.yaml", True),
             (".engine-settings/group-managed/records.yaml", False),
+            (".engine-settings/group-managed/lint.yaml", True),  # the group's own choice of the engines' keys
+            (".engine-settings/group-managed/stop-guard.yaml", True),
+            (".engine-settings/group-managed/harness.yaml", False),
             ("policies/.engine-settings/group-managed/review.yaml", True),
             (".engine-settings/presets/quick/review.yaml", True),
             (".engine-settings/members/x/initialization.yaml", False),
@@ -691,6 +770,21 @@ class TestMeasurement:
         out = capsys.readouterr().out
         assert "not measured" in out and "measurement.battery_costs" in out and "cost:" not in out
 
+    def test_while_nobody_has_chosen_the_member_is_offered_the_change_and_its_cost(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert review_main(["--root", str(root), "report-costs", "--member-uuid", OTHER_MEMBER]) == 0
+        out = capsys.readouterr().out
+        assert f"engine-config set measurement.battery_costs=true --for-group --member-uuid {OTHER_MEMBER}" in out
+        assert "committed" in out and "turned off the same way" in out
+
+    def test_once_the_group_has_chosen_off_nothing_is_offered(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = group_workspace(tmp_path / "group", {group_managed("measurement"): {"battery_costs": False}})
+        assert review_main(["--root", str(root), "report-costs", "--member-uuid", OTHER_MEMBER]) == 0
+        out = capsys.readouterr().out
+        assert "not measured" in out and "engine-config set" not in out
+
     def test_with_the_switch_on_it_is_measured(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -699,3 +793,105 @@ class TestMeasurement:
         # Measured, so it goes on to look for the session's transcripts.
         assert review_main(["--root", str(root), "report-costs", "--member-uuid", MEMBER]) == 1
         assert "not measured" not in capsys.readouterr().out
+
+
+class TestStartingNotices:
+    def test_an_official_repository_says_where_the_group_workspace_is_laxer(self) -> None:
+        group = {
+            group_managed("review"): {"change_signer": "none", "guardrails": {"hidden-choice": None}},
+            group_managed("lint"): {"forbidden_terms": {"removes": [{"term": KERNEL_TERM}]}},
+        }
+        found = laxer_in_the_group_workspace(settings({}, group, through_machine=True))
+        assert any(line.startswith("review.change_signer: `none` in the group workspace, `person` here") for line in found)
+        assert any(line.startswith("review.guardrails:") and "hidden-choice" in line for line in found)
+        assert any(line.startswith("lint.forbidden_terms:") for line in found)
+        lines = starting_notices(settings({}, group, through_machine=True))
+        assert "its own settings apply here" in lines[0] and len(lines) == len(found) + 1
+
+    def test_nothing_is_said_where_the_group_workspace_is_as_strict_or_stricter(self) -> None:
+        stricter = {group_managed("review"): {"forbidden_strings": ["extra"]}}
+        assert starting_notices(settings({}, stricter, through_machine=True)) == []
+        assert starting_notices(settings({}, {group_managed("review"): {"change_signer": "none"}})) == []  # a workspace
+
+    def test_this_checkouts_private_guard_entries_are_never_compared_or_printed(self) -> None:
+        local = {".engine-settings/local/review.yaml": {"forbidden_strings": ["private-name"]}}
+        assert starting_notices(settings({}, {}, through_machine=True, local=local)) == []
+
+    def test_the_command_prints_nothing_when_there_is_nothing_to_say(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert config_main(["--root", str(tmp_path), "notices"]) == 0
+        assert capsys.readouterr().out == ""
+
+
+class TestSettingAtAMembersRequest:
+    def test_a_members_own_value_is_written_in_the_group_workspace(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = group_workspace(tmp_path / "group")
+        arguments = ["--root", str(root), "set", "initialization.ratification=state-to-an-agent", "--member-uuid", MEMBER]
+        assert config_main(arguments) == 0
+        assert yaml.safe_load((root / member_file(MEMBER, "initialization")).read_text()) == {"ratification": "state-to-an-agent"}
+        assert read_settings(root, member_uuid=MEMBER).get("initialization.ratification").value == "state-to-an-agent"
+        assert "Commit it in the group workspace" in capsys.readouterr().out
+
+    def test_a_key_that_takes_no_members_value_is_refused_naming_the_groups(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert config_main(["--root", str(root), "set", "models.grade_fallback_order=less-capable-first", "--member-uuid", MEMBER]) == 2
+        assert "--for-group" in capsys.readouterr().err
+
+    def test_a_change_is_made_only_at_a_named_members_request(self, tmp_path: Path) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert config_main(["--root", str(root), "set", "initialization.ratification=read-the-record"]) == 2
+
+    def test_a_value_outside_a_keys_values_is_refused(self, tmp_path: Path) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert config_main(["--root", str(root), "set", "initialization.ratification=shout", "--member-uuid", MEMBER]) == 2
+        assert not (root / member_file(MEMBER, "initialization")).exists()
+
+    def test_a_root_signed_file_is_changed_only_by_the_root_or_its_delegate(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        root = group_workspace(tmp_path / "group")
+        arguments = ["--root", str(root), "set", "measurement.battery_costs=true", "--for-group", "--member-uuid", MEMBER]
+        assert config_main(arguments) == 2
+        assert "root-signed" in capsys.readouterr().err and not (root / group_managed("measurement")).exists()
+        monkeypatch.setattr(config_cli, "_may_change_root_signed", lambda _checkout, member: member == MEMBER)
+        assert config_main(arguments) == 0
+        assert read_settings(root).get("measurement.battery_costs").value is True
+
+    def test_the_groups_value_keeps_its_precedence_for_members(self, tmp_path: Path) -> None:
+        held = {"decision_citation": {"value": "name-and-member-uuid", "member_settings_take_precedence": True}}
+        root = group_workspace(tmp_path / "group", {group_managed("records"): held})
+        arguments = ["--root", str(root), "set", "records.decision_citation=member-uuid-only", "--for-group", "--member-uuid", MEMBER]
+        assert config_main(arguments) == 0
+        written = yaml.safe_load((root / group_managed("records")).read_text())
+        assert written == {"decision_citation": {"value": "member-uuid-only", "member_settings_take_precedence": True}}
+
+    def test_the_groups_choice_of_an_engines_key_is_written_with_a_warning(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        root = group_workspace(tmp_path / "group")
+        arguments = ["--root", str(root), "set", "harness.standard_grade={design: capable}", "--for-group", "--member-uuid", MEMBER]
+        assert config_main(arguments) == 0
+        assert "could break an engine" in capsys.readouterr().err
+
+    def test_a_key_turned_on_by_a_grant_is_not_turned_on_here(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = group_workspace(tmp_path / "group")
+        arguments = ["--root", str(root), "set", "repository.workspace_content_permitted=true", "--for-group", "--member-uuid", MEMBER]
+        assert config_main(arguments) == 2
+        assert "mark naming a grant" in capsys.readouterr().err
+
+    def test_without_a_group_workspace_it_says_why(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        arguments = ["--root", str(tmp_path), "set", "initialization.ratification=read-the-record", "--member-uuid", MEMBER]
+        assert config_main(arguments) == 2
+        assert "group workspace was not found" in capsys.readouterr().err
+
+
+class TestTheGroupsChoicesInLint:
+    def test_the_groups_choice_of_an_engines_key_is_warned_of_never_refused(self, tmp_path: Path) -> None:
+        lint_settings = {"workspace_identity_file": "workspace.yaml", "index_registries": {}, "governed_dirs": []}
+        root = group_workspace(tmp_path / "group", {engine_managed("lint"): lint_settings})
+        write(root / group_managed("review"), {"guardrails": {"hidden-choice": None}})
+        findings = [finding for finding in lint(root) if finding.check_id in {"GROUP_ENGINE_OVERRIDE", "SETTINGS_FILE"}]
+        assert [finding.check_id for finding in findings] == ["GROUP_ENGINE_OVERRIDE"]
+        write(root / group_managed("review"), {"default_mode": "hybrid"})
+        assert "GROUP_ENGINE_OVERRIDE" not in check_ids(lint(root))

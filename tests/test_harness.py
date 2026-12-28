@@ -261,3 +261,11 @@ class TestHookCommand:
     def test_without_uv_the_failure_is_visible_and_never_blocks(self, tmp_path: Path, engine: Path) -> None:
         completed = self.run(tmp_path, engine, None)
         assert completed.returncode not in (0, 2) and "uv" in completed.stderr
+
+
+def test_a_session_starts_with_the_settings_notices_after_the_install() -> None:
+    settings = merged_claude_code_settings({})
+    commands_at_start = [group["hooks"][0]["command"] for group in settings["hooks"]["SessionStart"]]
+    assert len(commands_at_start) == 2 and "engine-harness install" in commands_at_start[0]
+    assert "engine-config notices" in commands_at_start[1]
+    assert merged_claude_code_settings(settings) == settings  # owned, so a second install changes nothing

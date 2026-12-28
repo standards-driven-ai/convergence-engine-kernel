@@ -37,6 +37,7 @@ from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.review.battery import gate_merge
 from convergence_engine_kernel.review.guardrails import available_guardrails
+from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.settings.sources import workspace_directory_file
 from convergence_engine_kernel.statements.coverage import requirements
 from tests.conftest import fixed_uuid
@@ -1522,3 +1523,30 @@ class TestFacets:
         stray.write_text("## At the edge\n")
         found = [(finding.check_id, finding.message) for finding in lint_with_modules(held)]
         assert ("FACET_MANIFEST", "conditional_parts names no entry for the facet instance edge-network-cdn") in found
+
+
+class TestModuleSettings:
+    def locked_directory(self, root: Path) -> Path:
+        lock = yaml.safe_load((root / LOCK_FILE).read_text())
+        entry = lock["modules"][0]
+        return module_directory(root, entry["module_uuid"], entry["commit"])
+
+    def test_a_selected_modules_settings_are_read_in_their_layer(self, selected: Path) -> None:
+        assert read_settings(selected).get("models.grade_fallback_order").value == "more-capable-first"
+        held = self.locked_directory(selected) / "settings/group-managed/models.yaml"
+        held.parent.mkdir(parents=True)
+        held.write_text("grade_fallback_order: less-capable-first\n")
+        found = read_settings(selected).get("models.grade_fallback_order")
+        assert found.value == "less-capable-first" and found.sources[-1].layer == "module"
+
+    def test_a_key_a_module_may_not_set_is_refused(self, selected: Path) -> None:
+        held = self.locked_directory(selected) / "settings/group-managed/review.yaml"
+        held.parent.mkdir(parents=True)
+        held.write_text("base: elsewhere\n")
+        with pytest.raises(MalformedRecord, match="is not set here"):
+            read_settings(selected).get("review.base")
+
+    def test_a_locked_module_missing_from_the_cache_stops_the_read(self, selected: Path) -> None:
+        shutil.rmtree(self.locked_directory(selected))
+        with pytest.raises(ModulesNotSynced, match="engine-module sync"):
+            read_settings(selected)

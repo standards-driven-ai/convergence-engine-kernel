@@ -67,6 +67,15 @@ def _shape_findings(
     for summary in summaries:
         fields = fields_of(texts(summary.path)) or {}
         if summary.kind_name == MEMBER_KIND:
+            if config.members_and_grants_workspace_uuid is not None:
+                findings.append(
+                    Finding(
+                        "MEMBER_DEFINED_ONCE",
+                        summary.path,
+                        "a member is defined once, in the workspace holding the members and grants, which this workspace names "
+                        "in lint.members_and_grants_workspace_uuid; remove this copy and rely on that one",
+                    )
+                )
             if (fields.get("member_status") == LEFT_STATUS) != ("left_on" in fields):
                 findings.append(
                     Finding("MEMBER_STATUS", summary.path, f"left_on is recorded exactly when member_status is `{LEFT_STATUS}`")

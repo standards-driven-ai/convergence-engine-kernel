@@ -50,6 +50,7 @@ from convergence_engine_kernel.review.module_checks import (
 from convergence_engine_kernel.review.session_agents import AgentTask, launch_line, opencode_headless_line
 from convergence_engine_kernel.review.sign_off import sign_off_line
 from convergence_engine_kernel.settings import read_settings
+from convergence_engine_kernel.settings.resolution import KERNEL_DEFAULTS
 from convergence_engine_kernel.statements.gate import OFFICIAL_REPOSITORY_GOVERNANCE
 from convergence_engine_kernel.tool_commands import runnable
 
@@ -158,16 +159,27 @@ def offset_time(text: str) -> datetime.datetime:
 
 
 BATTERY_COSTS = "measurement.battery_costs"
+# Offered while the group has made no choice, so it stops once the group records one either way (guideline:configuration
+# § Measurement Settings): what changes, who changes it, and what turning it on costs.
+MEASUREMENT_OFFER = """engine-review: nobody in the group has chosen yet, so it is off by default. It can be turned on for the group:
+  engine-config set {key}=true --for-group --member-uuid {member}
+  Only the group's root, or a member it delegated change-governing-settings to, can change it.
+  What turning it on means: each battery run reads this machine's harness transcripts for the review agents' tokens and
+  times, and writes them into the run log, which is committed and read by everyone the repository is shared with. It adds
+  no model calls. It can be turned off the same way, with =false; recording false also ends this offer."""
 
 
 def _battery_costs_measured(root: Path, member_uuid: str | None) -> bool:
-    """Whether the member running the battery opted in to its cost report (`guideline:configuration` § Measurement Settings)."""
+    """Whether the group turned on the battery's cost report (`guideline:configuration` § Measurement Settings); while
+    nobody has chosen, it offers the member the change."""
     settings = read_settings(root, member_uuid=member_uuid)
     if settings.unresolved:
         print(f"engine-review: the group's settings were not read, so defaults apply: {settings.unresolved}", file=sys.stderr)
     resolved = settings.get(BATTERY_COSTS)
     if resolved.value is not True:
         print(f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); the run log carries no cost block")
+        if resolved.defined_in == KERNEL_DEFAULTS:
+            print(MEASUREMENT_OFFER.format(key=BATTERY_COSTS, member=member_uuid or "{member_uuid}"))
     return resolved.value is True
 
 

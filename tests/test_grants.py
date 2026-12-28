@@ -697,6 +697,16 @@ class TestLintInAWorkspace:
         write(workspace, f"grants/{DELEGATED_SLUG}.md", text)
         assert ids(run_lint(workspace)) == ["GRANT_CHAIN"]
 
+    def test_a_member_is_defined_once_so_a_workspace_naming_another_holds_no_copy(self, workspace: Path, tmp_path: Path) -> None:
+        committed(workspace)
+        personal = tmp_path / "personal"
+        write_lint(personal, WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n")
+        write(personal, "workspace.yaml", WORKSPACE_IDENTITY.replace(WORKSPACE, fixed_uuid(77, 4)).replace("the-group", "personal"))
+        reader = lambda uuid: read_workspace_records(uuid, {WORKSPACE: workspace})  # noqa: E731
+        assert "MEMBER_DEFINED_ONCE" not in ids(run_lint(personal, reader=reader))
+        write(personal, "members/founder.md", member_text(ROOT_HOLDER, "founder"))
+        assert "MEMBER_DEFINED_ONCE" in ids(run_lint(personal, reader=reader))
+
     def test_a_member_who_left_records_the_day(self, workspace: Path) -> None:
         write(workspace, "members/editor.md", member_text(DELEGATE, "editor").replace("member_status: active", "member_status: left"))
         assert ids(run_lint(workspace)) == ["MEMBER_STATUS"]

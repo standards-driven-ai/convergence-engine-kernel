@@ -50,6 +50,7 @@ _FACT_NAMES = frozenset(
         "member_values",
         "tier",
         "children",
+        "follows_member",
     }
 )
 
@@ -69,6 +70,13 @@ class SettingKey:
     member_values: str = NEVER
     tier: str = ADVANCED_TIER
     children: tuple[str, ...] = ()  # the fixed keys inside its mapping
+    follows_member: bool = False  # the group workspace's value is read in an official repository too
+
+    @property
+    def group_may_override(self) -> bool:
+        """Whether the group may set it for its own workspaces though its facts leave the group out: any key but one that
+        describes a single checkout or machine."""
+        return not set(self.set_in) <= {LOCAL, MACHINE}
 
     def stricter(self, first: Any, second: Any) -> Any:
         """The stricter of two values, by `strictest_last`; a value it does not list counts as the strictest."""
@@ -129,6 +137,8 @@ def _key_problems(name: str, facts: Any, vocabularies: Mapping[str, frozenset[st
         )
     if facts.get("strictest_last") and not facts.get("governing"):
         problems.append(f"{name}: strictest_last is given only for a governing key")
+    if facts.get("follows_member") and (facts.get("governing") or not (isinstance(set_in, list) and GROUP in set_in)):
+        problems.append(f"{name}: a key that follows the member is set by the group and governs nothing")
     if facts.get("capability") and not facts.get("strictest_last"):
         problems.append(f"{name}: a key turned on by a grant lists its values strictest_last, so its strictest is known")
     return problems
@@ -165,6 +175,7 @@ def parse_settings_keys(raw: Any, vocabularies: Mapping[str, frozenset[str]]) ->
                 member_values=facts.get("member_values", NEVER),
                 tier=facts.get("tier", ADVANCED_TIER),
                 children=tuple(facts.get("children", ())),
+                follows_member=bool(facts.get("follows_member", False)),
             )
     renamed = raw.get("renamed") or {}
     problems += [f"renamed: `{old}` becomes `{new}`, which is no setting" for old, new in renamed.items() if new not in keys]

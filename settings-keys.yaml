@@ -4,10 +4,12 @@
 # Every key's default is in the kernel's own defaults, `settings-defaults/`.
 #
 # Per key:
-#   set_in        the layers that may set it, lowest first (layers: below); a value set in any other layer is refused
+#   set_in        the layers that may set it, lowest first (layers: below); a value set in any other layer is refused,
+#                 but the group may set any key but a checkout's or a machine's for its own workspaces, with a warning
 #   values        the values it takes, for a key with a fixed set; `values_from` names a kernel vocabulary instead
 #   combines      `replaces` (the default): a higher layer's value replaces a lower one's; a mapping is merged child by
-#                 child, and a child set to null is removed. `adds`: a list, each layer adding its entries to those below
+#                 child, and a child set to null is removed. `adds`: a list, each layer adding its entries to those below;
+#                 only the group takes one out, with `removes`
 #   cascades      a folder's own file may set it for that folder and everything beneath it
 #   governing     it governs the change under review, so the stricter of its value before a change and within it applies;
 #                 `strictest_last` lists its values from loosest to strictest
@@ -16,6 +18,8 @@
 #                 `member_settings_take_precedence: true`). A member's value for a key that takes none is refused
 #   tier          how setup presents it (registry:configuration-option-tiers); `advanced` when not given
 #   children      the keys inside a mapping whose children are fixed, each described like a key
+#   follows_member the group workspace's value (the group's, or the member's own) is read in an official repository
+#                 too; every other key there takes only the repository's own settings. Never a governing key
 
 layers:
   kernel: "The kernel's defaults, `settings-defaults/` in the kernel"
@@ -119,6 +123,7 @@ sections:
       values: [member-uuid-only, name-and-member-uuid]
       cascades: true
       member_values: when-group-allows
+      follows_member: true
       tier: other
 
   models:

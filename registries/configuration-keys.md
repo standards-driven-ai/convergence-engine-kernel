@@ -102,7 +102,7 @@ The owners' choices for one repository, in its root `group-managed/repository.ya
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
-| `decision_citation` | `member-uuid-only` or `name-and-member-uuid` | `member-uuid-only` | How a member is cited in a Decision's Authors and Contributors: by `member_uuid` alone, or by name beside it. A repository that holds no personal data (`repository.personal_data_permitted` off) always cites by `member_uuid` alone. A member's own value counts. It cascades: a folder sets it for its own subtree, over each member's choice; a section that will be published sets `member-uuid-only` (ruled by `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`) |
+| `decision_citation` | `member-uuid-only` or `name-and-member-uuid` | `member-uuid-only` | How a member is cited in a Decision's Authors and Contributors: by `member_uuid` alone, or by name beside it. A repository that holds no personal data (`repository.personal_data_permitted` off) always cites by `member_uuid` alone. A member's own value counts where the group's value lets members' own values take precedence for this key, and the choice follows the member into an official repository, the one setting there read from the group workspace. It cascades: a folder sets it for its own subtree, over each member's choice; a section that will be published sets `member-uuid-only` (ruled by `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`) |
 
 ## models
 

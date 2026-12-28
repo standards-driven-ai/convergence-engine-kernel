@@ -1,7 +1,8 @@
 """Where a repository's settings are read from: its files at a revision, the kernel's defaults, the group workspace on
 its default branch, the git-ignored local files and this machine's settings.
 
-Effects: reads files from disk and through git, the machine's settings and its workspace directory. The group workspace
+Effects: reads files from disk and through git, the machine's settings and its workspace directory, and the cached files
+of the standard modules the repository's lock names (a project's lock in a project). The group workspace
 is, in order: the one `lint.members_and_grants_workspace_uuid` names; the repository itself, when it is a workspace that
 names no other; else the one this machine acts for, which no governing key is read through. A workspace that cannot be
 found is reported, never guessed at; its layers are then empty.
@@ -13,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord, ModulesNotSynced
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
 from convergence_engine_kernel.review.git import WORKING_TREE, file_at, main_checkout
@@ -175,6 +176,27 @@ def workspace_directory_file(root: Path | None) -> Path:
     return Path(named).expanduser()
 
 
+def locked_modules(root: Path, revision: str = WORKING_TREE, project: str | None = None) -> tuple[tuple[str, ReadFile], ...]:
+    """Each standard module the lock in force names, by module slug, read from the cache: a project's lock when it has
+    one, else the root's. A locked module missing from the cache stops the read, naming `engine-module sync`."""
+    from convergence_engine_kernel.modules.cache import module_directory
+    from convergence_engine_kernel.modules.selection import LOCK_FILE, parse_lock
+
+    for relative in ([f"{project}/{LOCK_FILE}"] if project else []) + [LOCK_FILE]:
+        text = file_at(root, revision, relative)
+        if text is None:
+            continue
+        lock = parse_lock(_parsed(text, relative), relative)
+        found = []
+        for entry in sorted(lock.modules, key=lambda locked: locked.module_slug):
+            directory = module_directory(root, entry.module_uuid, entry.commit)
+            if not directory.is_dir():
+                raise ModulesNotSynced(f"{entry.module_slug} is locked but not in the cache; run `engine-module sync`")
+            found.append((f"standard module {entry.module_slug}", directory_reader(directory)))
+        return tuple(found)
+    return ()
+
+
 @dataclass(frozen=True)
 class GroupWorkspace:
     place: Place | None
@@ -201,6 +223,22 @@ def _group_workspace(root: Path, repository: ReadFile, is_workspace: bool, direc
     return GroupWorkspace(place, named is None and not is_workspace, None)
 
 
+def group_workspace_checkout(root: Path) -> Path:
+    """The checkout of the group workspace whose settings apply at `root`: the repository itself when it is a workspace
+    naming no other, else the one it names, else the one this machine acts for. Refused, saying why, when none is found."""
+    from convergence_engine_kernel.grants.workspaces import locate_workspace, read_workspace_directory
+    from convergence_engine_kernel.machine_settings import locate_machine_group_workspace
+
+    named = _engine_value(reader_at(root), "lint", GROUP_WORKSPACE_KEY)
+    if named is None and (root / WORKSPACE_IDENTITY_FILE).is_file():
+        return root
+    directory = workspace_directory_file(root)
+    located = locate_workspace(str(named), read_workspace_directory(directory)) if named else locate_machine_group_workspace(directory)
+    if located.root is None:
+        raise InvalidArgument(f"the group workspace was not found: {located.unresolved}")
+    return located.root
+
+
 def _machine_values(machine: Any) -> dict[str, Any]:
     values = {"group_workspace_uuid": machine.group_workspace_uuid, "host_uuid": machine.host_uuid}
     return {key: value for key, value in values.items() if value is not None}
@@ -211,12 +249,13 @@ def settings_sources(
     revision: str = WORKING_TREE,
     *,
     project: str | None = None,
-    modules: Sequence[tuple[str, Path]] = (),
+    modules: Sequence[tuple[str, Path]] | None = None,
     keys: SettingsKeys | None = None,
     check_mark: CheckMark | None = None,
 ) -> SettingsSources:
     """What a repository's settings are read from. The working tree refuses the old layout; a revision in it holds no
-    settings of its own, so its strictest defaults apply. Local files and the machine count only for the working tree."""
+    settings of its own, so its strictest defaults apply. Local files and the machine count only for the working tree.
+    `modules`, given, stands in for the standard modules the lock names."""
     # Imported here: machine settings read the workspace directory, which this module resolves.
     from convergence_engine_kernel.machine_settings import read_machine_settings_at
 
@@ -238,7 +277,9 @@ def settings_sources(
         group_found_through_machine=group.through_machine,
         unresolved=group.unresolved,
         project=project,
-        modules=tuple((label, directory_reader(path)) for label, path in modules),
+        modules=locked_modules(root, revision, project)
+        if modules is None
+        else tuple((label, directory_reader(path)) for label, path in modules),
         local=local_readers(root, keys) if working else (),
         machine=_machine_values(machine) if machine is not None else None,
         members_and_grants_govern=is_workspace or named is not None,
@@ -252,7 +293,7 @@ def read_settings(
     *,
     member_uuid: str | None = None,
     project: str | None = None,
-    modules: Sequence[tuple[str, Path]] = (),
+    modules: Sequence[tuple[str, Path]] | None = None,
     keys: SettingsKeys | None = None,
     check_mark: CheckMark | None = None,
 ) -> Settings:

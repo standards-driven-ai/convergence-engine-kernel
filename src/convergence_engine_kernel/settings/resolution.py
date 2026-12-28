@@ -6,7 +6,10 @@ The layers, lowest first: the kernel's defaults; `engine-managed/` (the reposito
 standard modules; the group workspace's presets, its `group-managed/` and the member's own; the repository's presets
 and its `group-managed/` (skipped in the group workspace, where it is the group's); each folder's `group-managed/` down
 to the path, for a key that cascades; the git-ignored `local/` files; and the machine's settings. Each key is set only
-in the layers its facts list; a value anywhere else is refused, never ignored.
+in the layers its facts list; a value anywhere else is refused, never ignored. The group may also set, for its own
+workspaces, a key its facts leave to the engines, and may take an entry out of a guard list; each such value carries a
+warning, since it can break an engine. An official repository reads the group workspace only for a key that follows the
+member.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -16,6 +19,7 @@ from typing import Any
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.settings.keys import (
+    ADDS,
     ALWAYS,
     ENGINE,
     FOLDER,
@@ -46,6 +50,7 @@ KERNEL_DEFAULTS = "the kernel's default"
 VALUE = "value"
 ENABLED_BY = "enabled_by"
 MEMBER_SETTINGS_TAKE_PRECEDENCE = "member_settings_take_precedence"
+REMOVES = "removes"
 # A repository that holds no personal data cites a member by member_uuid alone, whatever the member chose.
 DECISION_CITATION, PERSONAL_DATA_PERMITTED, MEMBER_UUID_ONLY = (
     "records.decision_citation",
@@ -82,7 +87,9 @@ class SettingsSources:
     repository: Place
     is_group_workspace: bool = False  # the repository is the group workspace, so its group-managed/ is the group's
     group: Place | None = None  # the group workspace as merged on its default branch, when found (this repository's own included)
-    group_found_through_machine: bool = False  # then no governing key takes its value
+    # The repository is an official one and the group workspace is the one this machine acts for: only a key that follows
+    # the member takes its value
+    group_found_through_machine: bool = False
     unresolved: str | None = None  # why the group workspace could not be read
     project: str | None = None  # a project's root, whose engine-managed/ follows the repository's
     modules: tuple[tuple[str, ReadFile], ...] = ()  # each selected standard module's label and files
@@ -107,9 +114,12 @@ class ResolvedSetting:
     sources: tuple[SettingSource, ...] = ()  # every layer that set it, lowest first
     notes: tuple[str, ...] = ()  # a value passed over, and why
     enabled_by: Any = None  # the mark that turned it on, for a key that needs a grant
+    warnings: tuple[str, ...] = ()  # a group's value that could break an engine
 
     def as_mapping(self, explain: bool) -> dict[str, Any]:
         shown: dict[str, Any] = {"value": self.value, "defined_in": self.defined_in}
+        if self.warnings:
+            shown["warnings"] = list(self.warnings)
         if explain:
             shown["layers"] = [{"layer": source.layer, "file": source.file, "value": source.value} for source in self.sources]
             shown["notes"] = list(self.notes)
@@ -122,8 +132,39 @@ _ALSO_SET_AT_THE_GROUP_WORKSPACES_ROOT = {GROUP: REPOSITORY, GROUP_PRESET: PRESE
 
 
 def sets_here(setting: SettingKey, layer: str) -> bool:
-    """Whether a file of `layer` may hold `setting`."""
+    """Whether a file of `layer` may hold `setting` by its facts."""
     return layer in setting.set_in or _ALSO_SET_AT_THE_GROUP_WORKSPACES_ROOT.get(layer) in setting.set_in
+
+
+def overrides_an_engine(setting: SettingKey, layer: str) -> bool:
+    """Whether a value of `setting` in a file of `layer` is the group's own choice for its workspaces of a key its facts
+    leave to the engines: allowed, and always warned of (`guideline:configuration` § A Group's Own Choices)."""
+    return layer in (GROUP, GROUP_PRESET) and not sets_here(setting, layer) and setting.group_may_override
+
+
+def group_override_warnings(keys: SettingsKeys, raw: Any, section: str, layer: str, where: str) -> list[str]:
+    """Each value in one settings file that could break an engine: the group's own choice of a key the engines set, and an
+    entry it takes out of a guard list."""
+    if layer not in (GROUP, GROUP_PRESET) or not isinstance(raw, Mapping):
+        return []
+    known = keys.in_section(section)
+    warnings = []
+    for name, value in raw.items():
+        setting = known.get(str(name))
+        if setting is None:
+            continue
+        if overrides_an_engine(setting, layer):
+            warnings.append(override_warning(setting, where))
+        elif setting.combines == ADDS and isinstance(value, Mapping) and value.get(REMOVES):
+            warnings.append(f"{where}: the group takes entries out of `{setting.name}`, a guard the engines set; it could break an engine")
+    return warnings
+
+
+def override_warning(setting: SettingKey, where: str) -> str:
+    return (
+        f"{where}: the group sets `{setting.name}`, which the engines set; it changes how their tools work in the group's "
+        "workspaces and could break an engine"
+    )
 
 
 def file_problems(keys: SettingsKeys, raw: Any, section: str, layer: str) -> list[str]:
@@ -138,7 +179,7 @@ def file_problems(keys: SettingsKeys, raw: Any, section: str, layer: str) -> lis
         if setting is None:
             renamed = keys.renamed.get(f"{section}.{name}")
             problems.append(f"`{name}` is not a key of the {section} section" + (f"; it is now `{renamed}`" if renamed else ""))
-        elif layer != KERNEL and not sets_here(setting, layer):
+        elif layer != KERNEL and not sets_here(setting, layer) and not overrides_an_engine(setting, layer):
             problems.append(f"`{name}` is not set here; it is set in: {', '.join(setting.set_in)}")
         elif layer == FOLDER and not setting.cascades:
             problems.append(f"`{name}` does not cascade, so a folder does not set it")
@@ -152,6 +193,22 @@ class _Layered:
     sources: list[SettingSource] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     enabled_by: Any = None
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _LayerValue:
+    value: Any
+    members_take_precedence: bool = False  # the group lets members' own values win, for this key
+    removes: tuple[Any, ...] = ()  # entries the group takes out of a guard list
+
+
+def _matches(entry: Any, removal: Any) -> bool:
+    """Whether a guard list's entry is the one a removal names: equal, or a mapping holding every pair the removal gives,
+    so `{term: …}` names a forbidden term's whole entry."""
+    if isinstance(entry, Mapping) and isinstance(removal, Mapping):
+        return all(entry.get(key) == value for key, value in removal.items())
+    return bool(entry == removal)
 
 
 def _folders(path: str | None) -> list[str]:
@@ -209,6 +266,8 @@ class Settings:
             files.append((ENGINE, repository.label, repository.read, settings_file(ENGINE_MANAGED, section, sources.project)))
         files += [(MODULE, label, read, f"{MODULE_SETTINGS}/{section}.yaml") for label, read in sources.modules]
         group = sources.group if sources.group is not None or not sources.is_group_workspace else repository
+        if sources.group_found_through_machine and not any(setting.follows_member for setting in self.keys.in_section(section).values()):
+            group = None  # an official repository reads the group workspace only for a key that follows the member
         if group is not None:
             files += [(GROUP_PRESET, group.label, group.read, settings_file(f"{PRESETS}/{slug}", section)) for slug in group.presets]
             files.append((GROUP, group.label, group.read, settings_file(GROUP_MANAGED, section)))
@@ -236,7 +295,7 @@ class Settings:
                 presets_holding.setdefault(layer, []).append(relative)
             if setting.key not in values:
                 continue
-            if layer != KERNEL and layer not in setting.set_in:
+            if layer != KERNEL and layer not in setting.set_in and not overrides_an_engine(setting, layer):
                 if not self.sources.is_group_workspace:
                     continue  # the group workspace's own choices, which bind only the group workspace itself
                 layer = _ALSO_SET_AT_THE_GROUP_WORKSPACES_ROOT[layer]
@@ -248,31 +307,38 @@ class Settings:
             found.append((MACHINE, "machine.yaml", self.sources.machine[setting.key]))
         return found
 
-    def _unwrapped(self, setting: SettingKey, layer: str, where: str, raw: Any, layered: _Layered) -> tuple[Any, bool]:
-        """A layer's value with its sub-properties read: (the value, whether the group lets members' values win)."""
-        if not isinstance(raw, Mapping) or VALUE not in raw:
+    def _unwrapped(self, setting: SettingKey, layer: str, where: str, raw: Any, layered: _Layered) -> _LayerValue:
+        """A layer's value with its sub-properties read."""
+        group_removes = setting.combines == ADDS and layer in (GROUP, GROUP_PRESET)
+        if not isinstance(raw, Mapping) or not (VALUE in raw or (group_removes and REMOVES in raw)):
             if setting.capability and raw is not None and raw != setting.strictest_last[-1] and layer != KERNEL:
                 raise MalformedRecord(
                     f"{where}: `{setting.name}` is turned on only with `{ENABLED_BY}`, a mark naming a grant that holds "
                     f"`{setting.capability}` (guideline:configuration § Permissions)"
                 )
-            return raw, False
+            return _LayerValue(raw)
         allowed = {VALUE}
         if setting.capability:
             allowed.add(ENABLED_BY)
         if setting.member_values == WHEN_GROUP_ALLOWS and layer == GROUP:
             allowed.add(MEMBER_SETTINGS_TAKE_PRECEDENCE)
+        if group_removes:
+            allowed.add(REMOVES)
         if set(raw) - allowed:
             raise MalformedRecord(f"{where}: `{setting.name}` holds only {', '.join(sorted(allowed))} here")
+        value = raw.get(VALUE, [] if group_removes else None)
         if ENABLED_BY in raw:
             self._check_enabled(setting, where, raw[ENABLED_BY], layered)
             layered.enabled_by = raw[ENABLED_BY]
-        elif setting.capability and raw[VALUE] != setting.strictest_last[-1]:
+        elif setting.capability and value != setting.strictest_last[-1]:
             raise MalformedRecord(f"{where}: `{setting.name}` is turned on only with `{ENABLED_BY}`, a mark naming a grant")
         precedence = raw.get(MEMBER_SETTINGS_TAKE_PRECEDENCE, False)
         if not isinstance(precedence, bool):
             raise MalformedRecord(f"{where}: `{setting.name}.{MEMBER_SETTINGS_TAKE_PRECEDENCE}` is true or false")
-        return raw[VALUE], precedence
+        removes = raw.get(REMOVES, [])
+        if not isinstance(removes, list):
+            raise MalformedRecord(f"{where}: `{setting.name}.{REMOVES}` lists the entries the group takes out")
+        return _LayerValue(value, precedence, tuple(removes))
 
     def _check_enabled(self, setting: SettingKey, where: str, mark: Any, layered: _Layered) -> None:
         if not self.sources.members_and_grants_govern:
@@ -299,22 +365,37 @@ class Settings:
         layered = _Layered()
         members_may = setting.member_values == ALWAYS
         for layer, where, raw in self._raw_values(setting, path):
-            if layer in GROUP_WORKSPACE_LAYERS and setting.governing and self.sources.group_found_through_machine:
-                layered.notes.append(f"{where}: passed over; a governing key is never read through this machine's settings")
+            if layer in GROUP_WORKSPACE_LAYERS and self.sources.group_found_through_machine and not setting.follows_member:
+                layered.notes.append(f"{where}: passed over; in an official repository only its own settings apply")
                 continue
-            value, precedence = self._unwrapped(setting, layer, where, raw, layered)
+            found = self._unwrapped(setting, layer, where, raw, layered)
+            value = found.value
             self._checked_value(setting, where, value)
             if layer == GROUP:
-                members_may = members_may or precedence
+                members_may = members_may or found.members_take_precedence
             if layer == MEMBER and not members_may:
                 layered.notes.append(f"{where}: passed over; the group's value does not let members' own values take precedence")
                 continue
+            if overrides_an_engine(setting, layer):
+                layered.warnings.append(override_warning(setting, where))
+            if found.removes:
+                layered.value = [entry for entry in layered.value or [] if not any(_matches(entry, out) for out in found.removes)]
+                layered.warnings.append(
+                    f"{where}: the group takes {', '.join(f'`{entry}`' for entry in found.removes)} out of `{setting.name}`, "
+                    "a guard the engines set; this could break an engine"
+                )
             layered.value = combined(setting, layered.value, value) if layer != KERNEL else value
             layered.defined_in = KERNEL_DEFAULTS if layer == KERNEL else where
             layered.sources.append(SettingSource(layer, where, value))
         enabled_by = layered.enabled_by if layered.value != (setting.strictest_last or (None,))[-1] else None
         resolved = ResolvedSetting(
-            setting.name, layered.value, layered.defined_in, tuple(layered.sources), tuple(layered.notes), enabled_by
+            setting.name,
+            layered.value,
+            layered.defined_in,
+            tuple(layered.sources),
+            tuple(layered.notes),
+            enabled_by,
+            tuple(layered.warnings),
         )
         if setting.name == DECISION_CITATION:
             return within_repository_limits(resolved, self.get(PERSONAL_DATA_PERMITTED).value is True)
