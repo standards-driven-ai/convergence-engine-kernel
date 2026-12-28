@@ -33,6 +33,8 @@ On 2026-12-23 the standards repository's default branch held 41 records with a m
 6. **A Change's scope comes from the records it covers:** their one scope when they share it; where they span several, one of theirs or repository-wide, which the author chooses with `engine-record new change --scope`. Lint checks the agreement (`CHANGE_SCOPE`).
 7. **"Package" becomes "standard module" wherever it means one.** A grant statement's `within.package_uuids` becomes `standard_module_uuids` and `within.scopes` becomes `scope_kinds`; a mark's `covered_as.package_uuid` becomes `standard_module_uuid`. A grant resolves a module by UUID, so a statement narrowed to a standard module covers a record, a Change included, whose scope names that module.
 8. **The shapes move by migration:** `records-state-structured-scopes` rewrites each scope, given the repository's standard modules by slug by `engine-migrate`, and raises each kernel kind with `scope` one schema version (a Change and an Assumption stay at 2, raised in the same unreleased kernel); `grants-name-standard-modules` renames a grant's keys and raises the grant kind to 3.
+9. **Each repository moves its own kinds at its pin move.** The kernel's steps raise only the kernel's kinds. A repository that declares kinds with `scope` (an engine, the standards repository for its standard modules, a workspace) raises each such kind's schema version, in its declaration and template, in the same pull request as the kernel pin move that brings the structured scope, and adopts the new shape there: `engine-migrate` rewrites its records' scopes, and a record whose `scope` held another meaning is corrected first or that meaning moved to a field of its own (`guideline:shapes-and-migrations` § Migrating).
+10. **`scope` keeps its name across the change of type.** The kernel is not released, and one kernel-wide migration moves every file to the mapping, so the key keeps its name under `guideline:shapes-and-migrations` § Changing a Shape, rule 1, which allows it before release (`decision:2026-12-28-a-key-may-change-type-under-its-name-before-release`).
 
 The rules a session follows are in `artifact-types/registry.md` § The Record Header, rule 8, `registry:scope-kinds` and `guideline:members-and-grants` § Grants.
 
@@ -60,7 +62,7 @@ Naming the module by UUID, with the slug beside it, follows the kernel's rule th
 **Disadvantages**
 
 - Nearly every record in every repository is rewritten on its next pin move, and every kind with `scope` rises one schema version.
-- `scope` changes type, from a word to a mapping, under the same name; `guideline:shapes-and-migrations` § Changing a Shape, rule 1, gives a new type a new key name, and the step tells the old shape by its value instead.
+- `scope` changes type, from a word to a mapping, under the same name, which `guideline:shapes-and-migrations` § Changing a Shape, rule 1, allows only before release and in one kernel-wide migration; the step tells the old shape by its value, and a reader of an older text must know which shape the key held.
 - An engine that used `scope` for its own idea, such as whose data a rule governs, must move that meaning to a field of its own at its pin move.
 
 ### Keep `scope` as a location check and add a separate field for what a record is about
@@ -96,7 +98,9 @@ Rename the value and let a non-governing record name a module by slug.
 - `engine-record new` writes the structured scope from where `--root` sits and `--scope`; for a Change, from `--covers-record`.
 - `engine-migrate` resolves each module-scoped record by the module manifests the repository holds, and refuses, naming the record, a scope it cannot resolve; lint's chain leaves such records pending (`SHAPE_CURRENT`).
 - A grant's keys and a mark's `covered_as` key are renamed; a workspace's grants move on its next pin move.
-- `guideline:engine-extensions` § Procedures From a Package keeps its heading, since a sealed Decision cites it by that name.
+- `guideline:engine-extensions` § Procedures From a Package is renamed § Procedures From a Standard Module, and every citation of it follows: the sealed `decision:2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel` is updated in place, since until the first release foundation work may bring a merged Decision's names up to date (`decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`).
+- "Standards package" stays where it names the defined term `standards-package` (`registry:terms`), a group's composition of standard modules and packages, which is not a standard module.
+- A repository that declares kinds with `scope` raises their schema versions at its pin move, and lint reports its records behind their kind's version until they are migrated (`RECORD_SCHEMA_BEHIND`).
 
 ## Authors and Contributors
 

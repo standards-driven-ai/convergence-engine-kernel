@@ -22,7 +22,7 @@ An engine declares its kinds in `record-kinds.yaml` at its root, and a standard 
 2. **The override is one row of the engine's own `registries/terms.md`**: the engine's term in the Term column, its meaning, and the kernel term it replaces in the Overrides column, in backticks. That row is the override's only home; a kernel term is overridden by at most one row.
 3. **A term's phrase is its slug read as words** (`the-individual` is "the individual"). Wherever the overridden phrase appears in a scanned file of the engine, outside its terms registry and its lint configuration, lint warns and names the replacement (`TERM_OVERRIDE`, a warning unless `.engine-lint.yaml` sets it otherwise). Replace the phrase; the term's ID in backticks is not the phrase and is never reported.
 
-## Procedures From a Package
+## Procedures From a Standard Module
 
 1. **A standard module ships procedures by listing them** under `provides.procedures` in its `module.yaml`, each the module-relative path of one `{procedure_slug}.yaml`.
 2. **Procedures resolve in one order:** the kernel's, then each selected standard module's, then those of the standard modules the repository holds in its own tree, then the repository's own `procedures/`. `extends_procedure_slug` may name any procedure earlier in that order, and `engine-procedure` starts and records runs of any of them.
