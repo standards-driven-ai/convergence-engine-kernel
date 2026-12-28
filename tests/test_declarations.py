@@ -114,6 +114,7 @@ class TestKernelDeclaration:
             "assumption",
             "objection",
             "waiver",
+            "attestation",
             "backlog_item",
             "guardrail",
             "agent_definition",

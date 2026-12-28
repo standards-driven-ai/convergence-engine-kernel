@@ -34,6 +34,9 @@ def test_every_kernel_kind_states_a_schema_version() -> None:
     # then scope becomes a mapping: one more on each kind with scope but a Change and an Assumption, and a grant's keys
     for kind in ("backlog_item", "checklist", "decision", "fact", "objection", "pattern", "principle", "tension", "waiver", "grant"):
         raised[kind] += 1
+    # then recorded_by is required on an objection and a backlog item, with harness, effort and the third form
+    raised["objection"] += 1
+    raised["backlog_item"] += 1
     assert all(kind["record_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
     assert {kind.name: kind.record_schema_version for kind in kernel_kinds().kinds if kind.record_schema_version != 1} == raised
 
