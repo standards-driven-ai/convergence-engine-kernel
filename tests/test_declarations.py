@@ -311,3 +311,41 @@ class TestDeclarationInARepository:
         (engine_repository / "templates" / "ruling.template.md").write_text(RULING_TEMPLATE.replace("## Ruling", "## Verdict"))
         stale = [finding for finding in lint(engine_repository) if finding.check_id == "KIND_TEMPLATE"]
         assert len(stale) == 1 and "headings" in stale[0].message
+
+
+class TestAFieldNamingAMemberAsActor:
+    """`attested_by_named_member: true` marks a field whose member counts only under that member's signed statement
+    (decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement)."""
+
+    @pytest.mark.parametrize(
+        ("name", "spec"),
+        [
+            ("supplied_by_member_uuid", {"type": "uuid", "attested_by_named_member": True}),
+            ("made_by", {"type": "structure", "defined_in": "docs.md", "checked_by": "MADE_BY", "attested_by_named_member": True}),
+        ],
+    )
+    def test_a_member_uuid_field_or_a_structure_may_declare_it(self, name: str, spec: dict[str, Any]) -> None:
+        kind = with_field(name, spec)
+        assert problems(kind) == []
+        assert [field.name for field in parse_kind(kind).attested_fields] == [name]
+
+    @pytest.mark.parametrize(
+        ("name", "spec"),
+        [
+            ("owner_uuid", {"type": "uuid", "attested_by_named_member": True}),
+            ("supplier", {"type": "text", "attested_by_named_member": True}),
+            ("supplied_by_member_uuid", {"type": "uuid", "attested_by_named_member": False}),
+            ("supplied_by_member_uuid", {"type": "uuid", "attested_by_named_member": "yes"}),
+        ],
+    )
+    def test_any_other_field_or_value_is_refused(self, name: str, spec: dict[str, Any]) -> None:
+        assert problems(with_field(name, spec)) == ["EXTENSION_DECLARATION"]
+
+    def test_a_field_that_does_not_declare_it_is_not_attested(self) -> None:
+        assert parse_kind(with_field("supplied_by_member_uuid", {"type": "uuid"})).attested_fields == ()
+
+    def test_the_kernel_declares_it_on_every_recorded_by(self) -> None:
+        kinds = kinds_from_declaration(kernel_raw(), DECLARATION_FILE)
+        attested = {(kind.name, field.name) for kind in kinds.kinds for field in kind.attested_fields}
+        assert {(name, "recorded_by") for name in ("change", "assumption", "objection", "backlog_item")} <= attested
+        assert ("assumption", "answer_owned_by_member_uuid") not in attested

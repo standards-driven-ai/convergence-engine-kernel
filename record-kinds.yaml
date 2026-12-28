@@ -13,7 +13,10 @@
 # pattern:relationship-field-names (RELATIONSHIP_FIELD_NAME); a record cites another without changing it in
 # `cites_{plural of the cited kind}`, declared for each kind its records cite. A kind's plural is its last word's English
 # plural, irregular forms included; `plural` overrides it where English gives another. A record holds exactly one field of each
-# `required_one_of` group, and at least one of each `required_any_of` group. An event (shape `event`) is time-ordered and never cited by name: it has
+# `required_one_of` group, and at least one of each `required_any_of` group. A field naming a member as the one who did or supplied
+# something is declared `attested_by_named_member: true`: a uuid field ending `_by_member_uuid`, or a structure naming the
+# member under `member_uuid`; where members and grants govern, the member it names counts only when that member's signed
+# statement covers the record (guideline:members-and-grants § Signed Statements). An event (shape `event`) is time-ordered and never cited by name: it has
 # no slug and no title, its header starts with its UUID, and its home is named by when it happened
 # (decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them).
 # `governed_by` lists what governs every record of the kind: record IDs, or repository paths, each optionally followed by
@@ -128,7 +131,7 @@ kinds:
       branch_commits: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
       requested_in: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_REQUEST_LINK}
       request_uuid: {type: uuid}
-      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
+      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
       ratified: {type: mark}
       guardrail_passed: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_SIGN_OFF}
       relies_on_assumptions: {type: references, reference_kinds: [assumption]}
@@ -160,7 +163,7 @@ kinds:
       title: {type: text, required: true}
       scope: {type: scope, required: true}
       assumed_at: {type: time, required: true}
-      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
+      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
       gap_kind: {type: vocabulary, vocabulary: gap-kinds, required: true}
       answer_owned_by_member_uuid: {type: uuid}
       permitted_by: {type: references}
@@ -191,7 +194,7 @@ kinds:
       scope: {type: scope, required: true}
       raised_on: {type: date, required: true}
       objects_to: {type: reference, reference_kinds: [change, decision], required: true}
-      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
+      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
       urgent: {type: flag}
       ratified: {type: mark}
       cites_decisions: {type: references, reference_kinds: [decision]}
@@ -254,7 +257,7 @@ kinds:
       backlog_item_status: {type: vocabulary, vocabulary: backlog-item-statuses, required: true}
       categories: {type: vocabulary_list, vocabulary: backlog-kinds, required: true}
       discovered_on: {type: date, required: true}
-      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY}
+      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
       discovered_by_record: {type: reference}
       trigger: {type: text, required: true}
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}

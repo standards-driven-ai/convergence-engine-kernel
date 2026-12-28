@@ -11,7 +11,7 @@ from functools import cache, cached_property
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
-from convergence_engine_kernel.declarations import check_declaration, home_field_names
+from convergence_engine_kernel.declarations import ATTESTED_KEY, check_declaration, home_field_names
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.identity import UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
@@ -33,6 +33,7 @@ class FieldDeclaration:
     required: bool
     vocabulary: str | None
     reference_kinds: tuple[str, ...] = ()  # the kinds a reference field may name; empty when it may name any
+    attested_by_named_member: bool = False  # the member it names counts only under that member's signed statement
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,12 @@ class RecordKind:
     @cached_property
     def required_fields(self) -> tuple[str, ...]:
         return tuple(field.name for field in self.fields if field.required)
+
+    @cached_property
+    def attested_fields(self) -> tuple[FieldDeclaration, ...]:
+        """The fields naming a member as the one who did or supplied something, which count only under that member's
+        signed statement."""
+        return tuple(field for field in self.fields if field.attested_by_named_member)
 
     def fields_of_type(self, *field_types: str) -> tuple[FieldDeclaration, ...]:
         return tuple(field for field in self.fields if field.field_type in field_types)
@@ -240,6 +247,7 @@ def _field(name: str, spec: dict[str, Any]) -> FieldDeclaration:
         required=spec.get("required", False),
         vocabulary=spec.get("vocabulary"),
         reference_kinds=tuple(spec.get("reference_kinds", ())),
+        attested_by_named_member=spec.get(ATTESTED_KEY) is True,
     )
 
 

@@ -100,7 +100,12 @@ _REQUIRED_KIND_KEYS = (
 # The header field every record states, beside its kind's own fields: the version of its kind's schema it was written to
 # (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations).
 RECORD_SCHEMA_VERSION_FIELD = "record_schema_version"
-_FIELD_KEYS = frozenset({"type", "required", "vocabulary", "reference_kinds", "defined_in", "checked_by"})
+_FIELD_KEYS = frozenset({"type", "required", "vocabulary", "reference_kinds", "defined_in", "checked_by", "attested_by_named_member"})
+# A field naming a member as the one who did or supplied something counts only when that member's signed statement covers
+# it (decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement): a uuid field ending
+# ATTESTED_UUID_SUFFIX, or a structure field whose mapping names the member under `member_uuid`.
+ATTESTED_KEY = "attested_by_named_member"
+ATTESTED_UUID_SUFFIX = "_by_member_uuid"
 # A structure field names where its shape is defined and the check that enforces it, so a reader never has to guess.
 STRUCTURE_TYPE = "structure"
 STRUCTURE_KEYS = ("defined_in", "checked_by")
@@ -137,7 +142,8 @@ def _field_problems(kind_name: str, field_name: Any, spec: Any) -> list[Declarat
     if not isinstance(spec, dict) or not set(spec) <= _FIELD_KEYS or "type" not in spec:
         return [
             _problem(
-                f"{where}: a field holds `type`, and optionally `required`, `vocabulary`, `reference_kinds`, `defined_in` and `checked_by`"
+                f"{where}: a field holds `type`, and optionally `required`, `vocabulary`, `reference_kinds`, `defined_in`, `checked_by` "
+                f"and `{ATTESTED_KEY}`"
             )
         ]
     field_type = spec["type"]
@@ -156,6 +162,7 @@ def _field_problems(kind_name: str, field_name: Any, spec: Any) -> list[Declarat
     ):
         problems.append(_problem(f"{where}: only a reference field limits what it names, by a list of kind names in `reference_kinds`"))
     problems.extend(_structure_problems(where, field_type, spec))
+    problems.extend(_attested_problems(where, field_name, field_type, spec))
     if field_name.endswith("_on") != (field_type == "date"):
         problems.append(DeclarationProblem("DATE_FIELD_SUFFIX", f"{where}: a date field ends in `_on`, and nothing else does"))
     if field_name.endswith("_at") != (field_type == "time"):
@@ -164,6 +171,23 @@ def _field_problems(kind_name: str, field_name: Any, spec: Any) -> list[Declarat
         if field_name.endswith(suffix) and field_type not in allowed:
             problems.append(_problem(f"{where}: a field ending `{suffix}` holds one kind's bare value ({', '.join(sorted(allowed))})"))
     return problems
+
+
+def _attested_problems(where: str, field_name: str, field_type: str, spec: dict[Any, Any]) -> list[DeclarationProblem]:
+    """`attested_by_named_member: true` marks a field that names a member as actor: a uuid field ending `_by_member_uuid`,
+    or a structure field naming the member under `member_uuid`."""
+    if ATTESTED_KEY not in spec:
+        return []
+    if spec[ATTESTED_KEY] is not True:
+        return [_problem(f"{where}: {ATTESTED_KEY} is true, or left out")]
+    if field_type == STRUCTURE_TYPE or (field_type == "uuid" and field_name.endswith(ATTESTED_UUID_SUFFIX)):
+        return []
+    return [
+        _problem(
+            f"{where}: only a uuid field ending `{ATTESTED_UUID_SUFFIX}`, or a structure field naming the member under "
+            f"`member_uuid`, is {ATTESTED_KEY}"
+        )
+    ]
 
 
 def _structure_problems(where: str, field_type: str, spec: dict[Any, Any]) -> list[DeclarationProblem]:

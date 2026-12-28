@@ -3,11 +3,13 @@
 Every key here is a throwaway made by ssh-keygen inside the test's own temporary directory.
 """
 
+import dataclasses
 import datetime
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from typing import Any
 
 import pytest
 
@@ -15,12 +17,12 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, register_workspace
 from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.machine_settings import set_group_workspace
-from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.record_kinds import FieldDeclaration, LocatedRecord, kernel_kinds
 from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_and_grants_govern, members_for_signing
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.selection import ChangedFile
-from convergence_engine_kernel.statements.coverage import public_keys, signing_key_problems
+from convergence_engine_kernel.statements.coverage import UNNAMED_SIGNER, named_member, public_keys, requirements, signing_key_problems
 from convergence_engine_kernel.statements.model import (
     CoveredRecord,
     Statement,
@@ -325,6 +327,124 @@ class TestTheGate:
         second = parse_statement(repository.sign(FOUNDER, repository.founder_key).read_text())
         assert second.covers[0].previous_statement_uuid == first.name[16:-5]
         assert repository.gate() == []
+
+
+BACKLOG_ITEM = "backlog/an-idea.md"
+AGENT_FORM = (
+    f'{{agent_definition: {{record_kind: agent_definition, record_uuid: {fixed_uuid(960, 4)}, record_title: "Engine Lead", '
+    "version: v1}, model: claude-opus-5-5}"
+)
+
+
+def backlog_item(recorded_by: str | None, body: str = "An idea.") -> str:
+    made = f"recorded_by: {recorded_by}\n" if recorded_by else ""
+    return f'---\nbacklog_item_uuid: {fixed_uuid(912, 4)}\ntitle: "An idea"\nrecord_schema_version: 4\n{made}---\n\n# An idea\n\n{body}\n'
+
+
+def made_by(member_uuid: str) -> str:
+    return f"{{member_uuid: {member_uuid}}}"
+
+
+def needs(path: str, field: str, member_uuid: str) -> str:
+    return f"{path}: its {field}, which names the member as acting needs a statement signed by member {member_uuid}, covering it"
+
+
+class TestAMemberNamedAsActor:
+    """A field naming a member as the one who did or supplied something counts only under that member's signed statement
+    (decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement)."""
+
+    def test_a_record_naming_a_member_as_its_maker_needs_that_members_statement(self, repository: Repository) -> None:
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
+        assert repository.gate() == [needs(BACKLOG_ITEM, "recorded_by", FOUNDER)]
+
+    def test_the_members_own_statement_covers_it(self, repository: Repository) -> None:
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
+        statement = repository.sign(FOUNDER, repository.founder_key)
+        assert BACKLOG_ITEM in statement.read_text() and repository.gate() == []
+
+    def test_another_member_cannot_sign_for_it(self, repository: Repository) -> None:
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
+        with pytest.raises(InvalidArgument, match="nothing in this request needs a statement"):
+            repository.sign(EDITOR, repository.editor_key)
+
+    def test_a_record_an_agent_made_needs_no_statement(self, repository: Repository) -> None:
+        repository.write(BACKLOG_ITEM, backlog_item(AGENT_FORM))
+        assert repository.gate() == []
+
+    def test_editing_the_record_while_it_names_the_same_member_needs_none(self, repository: Repository) -> None:
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
+        repository.sign(FOUNDER, repository.founder_key)
+        repository.gate()
+        repository.merge()
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER), "A sharper idea."))
+        assert repository.gate() == []
+
+    def test_naming_another_member_needs_both(self, repository: Repository) -> None:
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
+        repository.sign(FOUNDER, repository.founder_key)
+        repository.gate()
+        repository.merge()
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(EDITOR)))
+        assert repository.gate() == [needs(BACKLOG_ITEM, "recorded_by", EDITOR), needs(BACKLOG_ITEM, "recorded_by", FOUNDER)]
+
+    def test_taking_a_member_out_needs_the_member_it_named(self, repository: Repository) -> None:
+        repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
+        repository.sign(FOUNDER, repository.founder_key)
+        repository.gate()
+        repository.merge()
+        repository.write(BACKLOG_ITEM, backlog_item(AGENT_FORM))
+        assert repository.gate() == [needs(BACKLOG_ITEM, "recorded_by", FOUNDER)]
+
+    def test_a_signed_record_needs_its_mark_and_its_maker(self, repository: Repository) -> None:
+        change = decision(FOUNDER).replace("decision_uuid", "change_uuid").replace("ratify-decision", "ratify-change")
+        repository.write(CHANGE, change.replace("ratified:", f"recorded_by: {made_by(EDITOR)}\nratified:"))
+        assert repository.gate() == [
+            f"{CHANGE}: its mark needs a statement signed by member {FOUNDER}, covering it",
+            needs(CHANGE, "recorded_by", EDITOR),
+        ]
+        repository.sign(FOUNDER, repository.founder_key)
+        repository.sign(EDITOR, repository.editor_key)
+        assert repository.gate() == []
+
+
+class EveryPathIs:
+    def __init__(self, located: LocatedRecord) -> None:
+        self.located = located
+
+    def locate(self, relative_path: PurePosixPath) -> LocatedRecord | None:
+        return self.located
+
+
+class TestNamedMember:
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [
+            (None, None),
+            (FOUNDER, FOUNDER),
+            ({"engine_uuid": OWN_WORKSPACE, "member_uuid": FOUNDER}, FOUNDER),
+            ({"agent_definition": {}, "model": "claude-opus-5-5"}, None),
+            ({"member_uuid": 7}, UNNAMED_SIGNER),
+            ([FOUNDER], UNNAMED_SIGNER),
+        ],
+    )
+    def test_the_member_a_field_names(self, value: Any, expected: str | None) -> None:
+        assert named_member(value) == expected
+
+    def test_a_uuid_field_another_repository_declares_is_covered_the_same_way(self) -> None:
+        backlog = kernel_kinds()["backlog_item"]
+        supplied = FieldDeclaration("supplied_by_member_uuid", "uuid", False, None, (), True)
+        kind = dataclasses.replace(backlog, fields=(*backlog.fields, supplied))
+        locator = EveryPathIs(LocatedRecord(kind, "an-idea"))
+        old = backlog_item(None).encode()
+        new = (
+            backlog_item(None)
+            .replace("record_schema_version: 4\n", f"record_schema_version: 4\nsupplied_by_member_uuid: {EDITOR}\n")
+            .encode()
+        )
+        needed, _refused = requirements([BACKLOG_ITEM], lambda _p: old, lambda _p: new, locator, frozenset())
+        assert [(each.path, each.acceptable) for each in needed] == [(BACKLOG_ITEM, frozenset({EDITOR}))]
+        unchanged, _refused = requirements([BACKLOG_ITEM], lambda _p: new, lambda _p: new, locator, frozenset())
+        assert unchanged == []
 
 
 class TestTheBatteryReadsChangeRecords:

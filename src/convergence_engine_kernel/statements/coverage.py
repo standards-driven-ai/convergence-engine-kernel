@@ -3,6 +3,9 @@
 Pure. Each requirement names a changed path and the members any one of whom may sign for it:
 - a record whose `ratified` mark is new, changed or removed, or whose content changes under a mark: the member the mark
   names after the request, and, as a requirement of its own, the member it named before when that differs or it is removed;
+- a record whose field naming a member as the one who did or supplied something (declared `attested_by_named_member`,
+  such as `recorded_by` in its member form) is new, changed or removed: the member it names after the request, and, as a
+  requirement of its own, the member it named before when that differs or the field is removed;
 - a changed member record, its keys added or retired among it: that member; a new member record, or one whose every key
   is replaced (re-founding lost keys): the root. A member record is retired, never removed;
 - the files that decide how records are read and checked (the review and lint configuration, wherever they sit, the
@@ -17,10 +20,11 @@ from typing import Any
 
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE
-from convergence_engine_kernel.record_kinds import MEMBER_KIND, RecordLocator
+from convergence_engine_kernel.record_kinds import MEMBER_KIND, RecordKind, RecordLocator
 
 ReadBytes = Callable[[str], bytes | None]
 UNNAMED_SIGNER = "(a mark naming no member)"
+NAMED_MEMBER_KEY = "member_uuid"
 GOVERNING_FILE_NAMES = (".engine-lint.yaml", ".engine-review.yaml", ".gitattributes", "record-kinds.yaml", SELECTION_FILE, LOCK_FILE)
 PUBLIC_KEY_TYPES = (
     "ssh-ed25519",
@@ -85,6 +89,31 @@ def _mark_requirements(path: str, old: bytes | None, new: bytes | None) -> list[
     return [Requirement(path, frozenset({member}), "its mark") for member in signers]
 
 
+def named_member(value: Any) -> str | None:
+    """The member an attested field names: a uuid field's value, or a structure's `member_uuid`; None when it names none
+    (absent, or a form naming no member, such as `recorded_by`'s agent form); UNNAMED_SIGNER when malformed."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        return value
+    if isinstance(value, Mapping):
+        member = value.get(NAMED_MEMBER_KEY)
+        return None if member is None else member if isinstance(member, str) else UNNAMED_SIGNER
+    return UNNAMED_SIGNER
+
+
+def _attested_requirements(path: str, kind: RecordKind, old: bytes | None, new: bytes | None) -> list[Requirement]:
+    before, after = _fields(old), _fields(new)
+    needed = []
+    for field in kind.attested_fields:
+        old_value, new_value = before.get(field.name), after.get(field.name)
+        if old_value == new_value:
+            continue
+        signers = [member for member in dict.fromkeys((named_member(new_value), named_member(old_value))) if member is not None]
+        needed += [Requirement(path, frozenset({member}), f"its {field.name}, which names the member as acting") for member in signers]
+    return needed
+
+
 def _member_requirements(path: str, old: bytes | None, new: bytes | None, roots: frozenset[str]) -> list[Requirement | Refusal]:
     if new is None:
         return [Refusal(path, "a member record is retired (member_status: left), never removed")]
@@ -121,8 +150,10 @@ def requirements(
                     needed.append(item)
                 else:
                     refused.append(item)
-        elif located is not None and located.kind.signed_by is not None:
-            needed += _mark_requirements(path, old, new)
+        elif located is not None:
+            if located.kind.signed_by is not None:
+                needed += _mark_requirements(path, old, new)
+            needed += _attested_requirements(path, located.kind, old, new)
         elif is_governing_file(path):
             needed.append(Requirement(path, roots, "a file that decides how records are read or checked, which the root signs"))
     return needed, refused
