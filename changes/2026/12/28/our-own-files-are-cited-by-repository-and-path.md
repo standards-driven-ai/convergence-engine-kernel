@@ -5,7 +5,7 @@ title: "A file of the kernel, an engine or the standards repository is cited by 
 record_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [sourcing]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 covers_records: [{record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, effect: altered}, {record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, effect: altered}, {record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
