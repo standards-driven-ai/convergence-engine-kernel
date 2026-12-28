@@ -107,15 +107,15 @@ def with_mark(text: str, line: str) -> str:
     return "---\n" + "".join([*lines[:position], line, *lines[position:]]) + "---\n" + split.body
 
 
-def without_mark(text: str) -> str:
-    """The record with its `ratified` mark, flow or block style, taken out of the front matter."""
+def without_mark(text: str, field: str = "ratified") -> str:
+    """The record with its mark (`ratified` unless another is named), flow or block style, taken out of the front matter."""
     split = split_front_matter(text)
     if split.front_matter_text is None:
         return text
     kept: list[str] = []
     in_mark = False
     for entry in split.front_matter_text.splitlines(keepends=True):
-        if entry.startswith("ratified:"):
+        if entry.startswith(f"{field}:"):
             in_mark = True
             continue
         if in_mark and entry[:1] in (" ", "\t"):

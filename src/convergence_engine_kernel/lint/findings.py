@@ -115,6 +115,7 @@ CHECK_IDS = (
     "RECORDED_BY",
     # Assumptions and waivers (guideline:assumptions-objections-and-waivers)
     "ASSUMPTION_GATE",
+    "ASSUMPTION_OVERTURN",
     "WAIVER_TARGET",
     "WAIVER_LAPSED",
     "WAIVED",

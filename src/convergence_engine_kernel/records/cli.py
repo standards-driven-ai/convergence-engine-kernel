@@ -46,8 +46,10 @@ from convergence_engine_kernel.records.create import (
     create_registry,
     create_tension,
     create_waiver,
+    find_record,
     with_cites_lines,
 )
+from convergence_engine_kernel.records.overturn import overturn_assumption
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_from_harness
 from convergence_engine_kernel.records.scopes import requested_scope, scope_of_new_change
@@ -324,6 +326,15 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     )
     ratify.add_argument("--date", type=_date, default=None, help="the day it is ratified (default: today)")
 
+    overturn = commands.add_parser(
+        "overturn-assumption", help="write an Assumption's overturned mark: the member's agreed overturn and the Change that applies it"
+    )
+    overturn.add_argument("record", help="the Assumption's path, relative to --root")
+    overturn.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    overturn.add_argument("--member-uuid", required=True, help="the member_uuid of the member who agreed the overturn")
+    overturn.add_argument("--stated-at", required=True, help="when the member stated it, with an offset (ISO 8601); written in UTC")
+    overturn.add_argument("--change", required=True, help="the UUID of the Change that applies the overturn")
+
     principle = kinds.add_parser("principle", help="a principle, at principles/{slug}.md, listed in principles/registry.md if it exists")
     principle.add_argument("--slug", required=True, help="the principle's slug")
     principle.add_argument("--title", required=True, help="the principle's title; becomes its H1")
@@ -434,6 +445,16 @@ def main(argv: list[str] | None = None) -> int:
     today = datetime.date.today()
     if arguments.command == "ratify":
         return _ratify(root, arguments, today)
+    if arguments.command == "overturn-assumption":
+        try:
+            path = overturn_assumption(
+                root, arguments.record, arguments.member_uuid, arguments.stated_at, arguments.change, kinds_in_force(root), find_record
+            )
+        except KernelError as error:
+            print(f"engine-record: {error}", file=sys.stderr)
+            return 2
+        print(path.relative_to(root))
+        return 0
     if arguments.command == "sign-statement":
         try:
             path = sign_statement(

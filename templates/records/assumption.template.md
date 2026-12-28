@@ -11,6 +11,7 @@ gap_kind: $gap_kind
 # answer_owned_by_member_uuid: <member_uuid>   the member who owns the answer, when known
 # permitted_by: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]   what lets the gap be filled without asking its owner; needed until the owner accepts it (ASSUMPTION_GATE)
 # ratified: {member_uuid: <the owner's member_uuid>, capability: accept-assumption, grant: {…}, ratified_on: YYYY-MM-DD, stated_at: YYYY-MM-DDTHH:MM:SSZ}   the owner's acceptance, written by `task record -- ratify`; without it, a draft
+# overturned: {member_uuid: <the member's member_uuid>, agreed: true, stated_at: YYYY-MM-DDTHH:MM:SSZ, applies_to_change: {record_kind: change, record_uuid: <…>, record_title: "<…>"}}   the member's agreed overturn and the Change that applies it, written by `task record -- overturn-assumption`
 # cites_changes: [{record_kind: change, record_uuid: <…>, record_title: "<…>"}]   Changes cited without changing them
 ---
 

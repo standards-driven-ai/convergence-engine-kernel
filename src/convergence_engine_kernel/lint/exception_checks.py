@@ -1,7 +1,8 @@
 """Lint's checks of Assumptions and waivers, and the waivers' effect on findings (guideline:assumptions-objections-and-waivers).
 
 An Assumption not yet accepted by the member who owns its answer names what permitted filling the gap without asking
-(ASSUMPTION_GATE). A waiver names a lint check a waiver may cover, or one guardrail in force here (the pinned kernel's, a
+(ASSUMPTION_GATE), and its overturn, where it has one, is the mark `overturn_problems` describes
+(ASSUMPTION_OVERTURN). A waiver names a lint check a waiver may cover, or one guardrail in force here (the pinned kernel's, a
 selected standard module's or the repository's own, with no other in force under its slug), at a file that exists
 (WAIVER_TARGET); it applies only once marked, and only while the file it covers is unchanged since it was signed, so it
 never covers more than was signed (WAIVER_LAPSED otherwise). A finding a waiver covers is reported as a notice (WAIVED).
@@ -27,6 +28,7 @@ from convergence_engine_kernel.lint.checks import (
 )
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS, Finding
 from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, ambiguity
+from convergence_engine_kernel.records.overturn import CHANGE_KIND, OVERTURNED_FIELD, overturn_problems
 
 ASSUMPTION_KIND = "assumption"
 WAIVER_KIND = "waiver"
@@ -86,6 +88,24 @@ def check_assumption_gates(summaries: Iterable[RecordSummary], texts: Callable[[
                     "not accepted by the member who owns its answer, and names nothing in permitted_by that lets it stand meanwhile",
                 )
             )
+    return findings
+
+
+def check_assumption_overturns(
+    summaries: Iterable[RecordSummary], texts: Callable[[str], str], reference_problem: Callable[[Any], str | None]
+) -> list[Finding]:
+    """An Assumption's `overturned` names the member, the mark that the overturn was agreed, when it was stated, in UTC, and a
+    Change here that applies it (ASSUMPTION_OVERTURN)."""
+    listed = list(summaries)
+    change_titles = {summary.record_uuid: summary.title for summary in listed if summary.kind_name == CHANGE_KIND}
+    findings: list[Finding] = []
+    for summary in listed:
+        if summary.kind_name != ASSUMPTION_KIND:
+            continue
+        fields = fields_of(texts(summary.path)) or {}
+        if OVERTURNED_FIELD in fields:
+            problems = overturn_problems(fields[OVERTURNED_FIELD], reference_problem, change_titles.get)
+            findings.extend(Finding("ASSUMPTION_OVERTURN", summary.path, problem) for problem in problems)
     return findings
 
 

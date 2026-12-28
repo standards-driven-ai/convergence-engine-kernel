@@ -168,6 +168,7 @@ kinds:
       answer_owned_by_member_uuid: {type: uuid}
       permitted_by: {type: references}
       ratified: {type: mark}
+      overturned: {type: structure, defined_in: "artifact-types/registry.md § Assumption, Objection and Waiver", checked_by: ASSUMPTION_OVERTURN, attested_by_named_member: true}
       cites_changes: {type: references, reference_kinds: [change]}
     sections: ["Gap", "Assumption", "Alternatives", "Why Reversible and Contained"]
     signed_by: accept-assumption
