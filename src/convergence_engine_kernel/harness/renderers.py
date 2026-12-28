@@ -14,6 +14,9 @@ never rendered as a subagent file:
 
 - OpenCode: it is rendered as a primary agent, `mode: primary`, which "Runs as the main agent for a session", where a
   subagent "Runs only in a child session through the `subagent` tool" (opencode.ai/docs/agents § Modes, read 2026-12-23).
+  Its body replaces the provider's base prompt, and the project's instructions (`AGENTS.md`, or `CLAUDE.md` where a
+  directory has none) are still added (opencode.ai/docs/agents § Options, System; opencode.ai/docs/rules § Scope; read
+  2026-12-28), so the lead, which carries no instructions of its own, points the session at the repository's.
 - Claude Code: it is rendered nowhere, and returned as a gap. Claude Code reads an agent file in `agents/` both as a
   subagent and, with `--agent` or the `agent` setting, as the main session (code.claude.com/docs/en/sub-agents § Run the
   whole session as a subagent, read 2026-12-23), so no file there is the main session's alone; and every subagent loads

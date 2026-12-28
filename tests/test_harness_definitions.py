@@ -289,6 +289,12 @@ class TestMainSession:
         assert front_matter(rendered.text)["mode"] == "primary" and "Lead the work." in rendered.text
         assert rendered.path == PurePosixPath("agents/engine-lead.md")
 
+    def test_the_shipped_lead_says_only_what_it_is_and_points_at_the_repository(self) -> None:
+        (lead,) = [each for each in read_definitions(KERNEL_ROOT).agents if each.name == "engine-lead"]
+        lines = [line for line in lead.instructions.splitlines() if line.strip()]
+        assert len(lines) == 1 and "main session" in lines[0] and "repository's own instructions" in lines[0]
+        assert "standards it selects" in lines[0] and not lines[0].lstrip().startswith(("-", "1."))
+
     def test_every_other_agent_stays_an_opencode_subagent(self) -> None:
         assert front_matter(render_agent(OPENCODE, agent(), {}).text)["mode"] == "subagent"
 
