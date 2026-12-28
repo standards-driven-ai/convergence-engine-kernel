@@ -3,15 +3,18 @@ creators, and each lint rule with its negative."""
 
 import datetime
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from convergence_engine_kernel.declarations import check_declaration
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import config_from_mapping
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.lint.principle_checks import check_principle_placement
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.create import create_decision, create_principle, create_tension
 from tests.conftest import lint
@@ -227,3 +230,52 @@ class TestConfiguration:
     def test_a_check_may_be_set_to_notice(self) -> None:
         config = config_from_mapping({"checks": {"MODULE_REQUIRES": "notice"}}, kernel_kinds())
         assert config.severities["MODULE_REQUIRES"] == "notice"
+
+
+class TestPrinciplePlacement:
+    """PRINCIPLE_PLACEMENT (decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them, point 1)."""
+
+    PRINCIPLE_UUID = "00000000-0000-4000-8000-000000000501"
+
+    def summary(self, kind: str, path: str, *principles: str, set_aside: tuple[str, ...] = ()) -> RecordSummary:
+        references = tuple(RecordReference("principles", "principle", uuid, "P") for uuid in principles) + tuple(
+            RecordReference("principles_set_aside", "principle", uuid, "P") for uuid in set_aside
+        )
+        slug = Path(path).stem
+        return RecordSummary(path, kind, kind, slug, f"00000000-0000-4000-8000-{sum(map(ord, path)):012d}", references=references)
+
+    @staticmethod
+    def inside_a_module(path: str) -> bool:
+        return path.startswith("standard-modules/")
+
+    def principle(self, path: str) -> RecordSummary:
+        return replace(self.summary("principle", path), record_uuid=self.PRINCIPLE_UUID)
+
+    @pytest.mark.parametrize("kind", ["principle", "tension"])
+    def test_the_kernel_holds_no_principle_or_tension(self, kind: str) -> None:
+        record = self.summary(kind, f"{kind}s/x.md")
+        (finding,) = check_principle_placement([record], True, self.inside_a_module)
+        assert (finding.check_id, finding.path) == ("PRINCIPLE_PLACEMENT", f"{kind}s/x.md")
+
+    def test_the_kernel_may_hold_other_kinds(self) -> None:
+        assert check_principle_placement([self.summary("decision", "decisions/d.md")], True, self.inside_a_module) == []
+
+    def test_an_engine_may_hold_principles_only_its_own_conduct_rests_on(self) -> None:
+        records = [self.principle("principles/p.md"), self.summary("decision", "decisions/d.md", self.PRINCIPLE_UUID)]
+        assert check_principle_placement(records, False, self.inside_a_module) == []
+
+    @pytest.mark.parametrize("set_aside", [False, True], ids=["rests-on", "sets-aside"])
+    def test_a_home_principle_a_standard_module_names_is_reported_at_the_principle(self, set_aside: bool) -> None:
+        names = {"set_aside": (self.PRINCIPLE_UUID,)} if set_aside else {}
+        leading = () if set_aside else (self.PRINCIPLE_UUID,)
+        citing = self.summary("decision", "standard-modules/m/decisions/d.md", *leading, **names)
+        (finding,) = check_principle_placement([self.principle("principles/p.md"), citing], False, self.inside_a_module)
+        assert (finding.check_id, finding.path) == ("PRINCIPLE_PLACEMENT", "principles/p.md")
+        assert "decision:d" in finding.message
+
+    def test_a_principle_inside_a_standard_module_may_be_named_from_any_module(self) -> None:
+        records = [
+            self.principle("standard-modules/principles/principles/p.md"),
+            self.summary("decision", "standard-modules/m/decisions/d.md", self.PRINCIPLE_UUID),
+        ]
+        assert check_principle_placement(records, False, self.inside_a_module) == []

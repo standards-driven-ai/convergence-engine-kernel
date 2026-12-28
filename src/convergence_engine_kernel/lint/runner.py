@@ -83,6 +83,7 @@ from convergence_engine_kernel.lint.owned_file_checks import check_owned_files_i
 from convergence_engine_kernel.lint.principle_checks import (
     check_decision_principles,
     check_ended_principles,
+    check_principle_placement,
     check_tension_pairs,
     check_undeclared_tensions,
 )
@@ -1246,6 +1247,12 @@ def lint_scope(
     findings.extend(_check_references(files, kinds, vocabularies, local, by_uuid, deleted))
     findings.extend(check_relationships(local, installed, by_uuid))
     findings.extend(check_decision_principles(local, config.decisions_require_principles, DECISION_REGISTRY))
+    held_module_roots = module_roots(files.paths)
+    findings.extend(
+        check_principle_placement(
+            local, kernel_data_root().resolve() == root.resolve(), lambda path: module_root_of(path, held_module_roots) is not None
+        )
+    )
     findings.extend(check_tension_pairs(local))
     findings.extend(check_undeclared_tensions(local, installed))
     findings.extend(check_ended_principles(local, by_uuid))

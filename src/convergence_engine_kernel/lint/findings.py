@@ -64,6 +64,7 @@ CHECK_IDS = (
     "SUPERSESSION_ACCOUNTED",
     # Principles and what rests on them
     "DECISION_PRINCIPLES",
+    "PRINCIPLE_PLACEMENT",
     "TENSION_PAIR",
     "TENSION_UNDECLARED",
     "PRINCIPLE_ENDED",
