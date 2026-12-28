@@ -9,6 +9,9 @@ governed_by:
   - {record_kind: decision, record_uuid: 3fdda03b-f1e6-4f60-b232-80eb294b71c6, record_title: "An objection asks for a second look at a Change or a Decision, and blocks nothing else"}
   - {record_kind: decision, record_uuid: 1a37cb35-0951-4b92-ad35-0e31bcabe26e, record_title: "A waiver lets one lint or guardrail finding pass, signed, with an optional expiry"}
   - {record_kind: decision, record_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999, record_title: "A waiver names what it waives by reference or check ID, and its hashes, commits and paths are typed", backs_section: "Waivers"}
+  - {record_kind: decision, record_uuid: ba321dd1-142b-4a07-a463-95ee4c07a9ab, record_title: "An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it", backs_section: "Assumptions"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Assumptions"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Objections"}
 ---
 
 # Assumptions, Objections and Waivers
