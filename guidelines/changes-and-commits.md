@@ -9,6 +9,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, record_title: "Each commit names its one Change by trailer, chosen by a fixed rule"}
   - {record_kind: decision, record_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d, record_title: "A squash commit carries a trailer for each Change, and Changes store their paths only where squash merging is on"}
   - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
+  - {record_kind: decision, record_uuid: c0157cdc-8a73-4a9c-bd8c-a1483271f63b, record_title: "A Change shows the sections it altered, and a Decision a pull request adds names each part it changes", backs_section: "The Checks"}
 ---
 
 # Changes and Commits
@@ -81,5 +82,6 @@ Where it is off, no Change stores `changed_paths` or `branch_commits` (`CHANGE_P
 | `CHANGE_PATHS_MATCH_SQUASH` | Where squash is allowed, stored paths differ from the commits', or a squash commit's paths from its Changes' |
 | `CHANGE_SQUASH_ALLOWED` | With `--default-branch`, a commit landed carrying several Changes where squash merging is off |
 | `CHANGE_REVIEWED` | A Change opened in the range carries neither a member's mark nor, where none of its paths requires one, a guardrail's pass shown by a run log the range adds. `change_signer` is read from the tree that merges the Change |
+| `CHANGED_PART_BACKED` | Where a standard's header names a Decision the range adds, a part of it the range adds, changes, moves or retitles is named in `backs_section` on no such Decision's entry, by its heading or one above it; a removed part is answered for by the part above it, and a removed top-level part or a changed opening by a new Decision backing the standard whole. A standard the range adds is backed whole or part by part; the header is no part. Read from where the base meets the head (`decision:2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them`) |
 
 Record lint (`engine-lint .`) keeps checking each Change on its own: `CHANGE_COVERS`, `CHANGE_REQUEST_LINK`, `CHANGE_SIGN_OFF` and `CHANGE_UNSIGNED`, with a Change's paths read from its commits where it stores none.
