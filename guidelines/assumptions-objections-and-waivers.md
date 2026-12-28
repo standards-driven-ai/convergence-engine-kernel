@@ -30,7 +30,7 @@ The three records that account for exceptions to settled work: a gap filled with
 
 ## Objections
 
-1. **Any member holding `raise-objection` may object** to a Change or a Decision in force: `task record -- new objection --slug … --title … --objects-to UUID --member-uuid …`, which writes the member in `recorded_by`, then sign it with `task record -- ratify` under `raise-objection`. An agent never raises one; it records a backlog item instead.
+1. **Any member holding `raise-objection` may object** to a Change or a Decision in force: `task record -- new objection --slug … --title … --objects-to UUID --member-uuid …`, run from their own terminal outside any harness, which writes the member in `recorded_by`, then sign it with `task record -- ratify` under `raise-objection`. An agent never raises one; it records a backlog item instead.
 2. **The record objected to stays in force.** An objection blocks no work it does not concern; only the work it names may be held while it is open.
 3. **Urgent or not.** Mark it `urgent: true` when waiting would cause harm; it then goes to whoever may resolve it now. A non-urgent objection waits in the queue the members who may resolve it read.
 4. **It is resolved by a later record:** a Change or Decision that lists it in `resolves_objections` and says in its Rationale whether it is upheld or dismissed, and why. An objection no record resolves is open. A raiser who withdraws one resolves it the same way, with a Change saying so.

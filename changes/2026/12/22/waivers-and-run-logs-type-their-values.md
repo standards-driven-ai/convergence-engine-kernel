@@ -8,7 +8,7 @@ concerns: [vocabulary, guardrails]
 covers_records: [{record_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999, effect: added}, {record_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c, effect: altered}, {record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, effect: corrected}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 conforms_to:
   - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations", version: v1+136a42}
   - {record_kind: pattern, record_uuid: 31b1eafb-17a1-4f48-9445-67ebcfcb7ab0, record_title: "A Relationship Field's Name", version: v1+509997}
@@ -24,6 +24,8 @@ A waiver names what it waives in `waives_guardrail`, a reference to the guardrai
 In the same request the guideline's Assumption and objection parts say that each names what made it in `recorded_by` (`decision:2026-12-22-a-record-names-what-made-it`); one Change alters that guideline in the pull request, so that text is carried here.
 
 Later in the same request, § Assumptions states that an overturn of an Assumption is kept as a mark, `overturned`, written by `engine-record overturn-assumption` and counted only under the member's signed statement; the mechanism is `change:an-assumptions-overturn-is-kept-as-a-mark`, and one Change alters this guideline in the request, so its text is carried here.
+
+Later still, § Objections says a member records an objection from their own terminal, outside any harness, since the tools refuse `--member-uuid` inside one (`change:a-record-names-what-made-it`); its text is carried here for the same reason.
 
 The guideline's `governed_by` names, in `backs_section`, the Decisions this request adds for the parts it changed: § Assumptions, by `decision:2026-12-28-an-assumptions-overturn-is-kept-as-a-mark` and `decision:2026-12-22-a-record-names-what-made-it`, and § Objections, by the latter (`CHANGED_PART_BACKED`).
 
