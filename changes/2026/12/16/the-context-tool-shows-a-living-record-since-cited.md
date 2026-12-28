@@ -30,6 +30,8 @@ This Change also carries every alteration of `guideline:finding-context` in this
 
 The guideline's `governed_by` names, in `backs_section`, the Decisions this request adds for each part it changed (`CHANGED_PART_BACKED`): § Following a Citation to a Living Record by `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited`; § Ask the Tool by Task, § Asking About Many Subjects at Once, § Reading a Record at Several Versions, § What Each Kind of Work Needs and § Rules by `decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once`.
 
+§ What the Tool Reads states that commits are ordered newest first by history, never by commit time (`change:the-context-tool-follows-files-to-their-changes`).
+
 ## Rationale
 
 The maintainer ruled that the context tool give this view when it follows a relationship to a living record, and later that it give the diffs by default, the current text whole only where the session does not already hold it. The cited version is read by one function, `versions.queries.cited_commits`, because the citation's form was not yet ruled when the view was built; the form was ruled later in the request and built under `change:a-citation-names-its-version-by-number-or-pending-change`, which changed that function. The guideline's other alterations follow the tool's behaviour, built under `change:the-context-tool-follows-files-to-their-changes` and decided in `decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once`; the maintainer ruled that this one Change keep them all until a later consideration rules on folding.
