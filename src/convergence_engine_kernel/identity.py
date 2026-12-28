@@ -3,7 +3,7 @@
 Two identity classes, each with one UUID version:
 
 - **standing** (version 4): engines, parties and every record that stands as itself (Decisions, backlog items,
-  standards, packages, registries). Nothing can be read from it, including when it was made.
+  standards, standard modules, registries). Nothing can be read from it, including when it was made.
 - **time-ordered** (version 7): records that need sorting, filtering or searching by time (events, run logs,
   Changes, occurrences). Its leading bits are the creation time.
 
