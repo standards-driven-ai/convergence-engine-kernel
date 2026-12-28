@@ -107,6 +107,8 @@ The group's settings and each member's own, in the group workspace: the workspac
 | `advanced.measurement.unused_standards` | `true` or `false` | `false` | `decision:2026-11-26-measurement-is-an-advanced-opt-in` | Whether the measure `unused-standards` (`registry:measures`) is taken for this member: on, it reports standards nobody loaded or cited, from the call logs; records nothing. Off, `engine-measure` neither records nor reports it |
 | `advanced.grade_fallback_order` | `more-capable-first` or `less-capable-first` | `more-capable-first` | `decision:2026-12-06-the-consideration-process-is-a-kernel-procedure-and-models-are-pinned-by-discipline-and-grade` | Where an agent runs when no model of the capability grade it asks for is available, in the group's harnesses. `more-capable-first`: on the next more capable grade, then each above it, and only then on less capable grades, so work never runs on a weaker model while a stronger one is offered. `less-capable-first`: on the next less capable grade first, then each below it, then the more capable ones, which spends less. `engine-harness install` reads it and names every fallback it makes |
 | `advanced.context_text_budget_tokens` | `2000`, `4000`, `8000`, `16000` or `32000` | `4000` | `decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once` | The most text, in estimated tokens, that `engine-context-retrieval gather` returns in one call for a recipe whose set is decided. Under it, every text the recipe's steps take is in the answer; over it, the texts of the first steps that fit, whole steps in order, and the rest listed by ID for `read`. The default keeps a typical answer within what a harness shows a session inline by default (the measurements are in the Decision that rules it); raise it where the harness shows more. `--text` and `--manifest` override it for one call (`guideline:finding-context` § Asking About Many Subjects at Once) |
+| `advanced.recording` | Mapping | Not set | `decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model` | What a record says about the agent that made it beyond its definition, model, harness and effort |
+| `advanced.recording.delegate_brief` | `off`, `purpose-summary` or `full-brief` | `off` | `decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model` | What a record made by `agent-definition:engine-delegate` holds of the brief it was started with (`artifact-types/registry.md` § What Made a Record). `off`: nothing. `purpose-summary`: one line the delegate gives with `--purpose`, in `recorded_by.brief.purpose`. `full-brief`: the brief the delegate gives with `--brief-file`, stored once as `briefs/{sha256}.yaml` and cited by its digest in `recorded_by.brief.sha256`, so a brief reused across records is stored once and its reuse can be seen. Read only in a workspace; an official repository records no brief |
 | `members` | Mapping of a `member_uuid` to that member's own settings | Not set | `decision:2026-11-26-measurement-is-an-advanced-opt-in` | Each member's own settings, in the same sections as the group's. A member's setting replaces the group's for that member |
 | `engines` | Mapping of an engine's slug to its settings | Not set | `decision:2026-12-06-every-configuration-key-carries-a-description` | An engine's own options, in the same sections, described in that engine's registry; the kernel does not check them |
 
@@ -145,12 +147,21 @@ The standard modules a repository selects, at its root or in a project (`artifac
 | `model_grades` | Mapping of a discipline (or `default`) to a harness to a capability grade to a list of models | The kernel's defaults | Which models hold each capability grade (`registry:capability-grades`) for a kind of work in a harness, most preferred first. A list given here replaces the kernel's default for that discipline, harness and grade |
 | `standard_grade` | Mapping of a discipline (or `default`) to a capability grade | The kernel's defaults | Which capability grade counts as standard for that kind of work here. A role that asks for `standard` gets the models of this grade |
 | `models` | Mapping of a harness to a mapping of the kernel's model ID to the harness's name for it | Not set | The name a harness uses for a model, for example a local model in OpenCode. A model a harness has no name for stops the install with an error |
+| `known_models` | List of model IDs | Not set | Models this repository knows beyond the kernel's `known-models.yaml`, never tested; pins, agent definitions and records may name them (`guideline:model-pinning` § Known Models). Never shortened, since records naming a model would then fail |
 
 ## .engine-harness.local.yaml
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
 | `unavailable_models` | Mapping of a harness to a list of model names | Not set | Models one person's plan or provider cannot run, in a git-ignored file. A grade whose models are all unavailable falls to another grade, in the order `advanced.grade_fallback_order` in `group-configuration.yaml` sets |
+
+## known-models.yaml
+
+The kernel's list of known models, at the kernel's root, which only grows (`guideline:model-pinning` § Known Models).
+
+| Key | Values | Default | Description |
+| --- | --- | --- | --- |
+| `known_models` | Mapping of a model ID to `{tested_since: YYYY-MM-DD}` or `{}` | Required | Every model a pin, agent definition or record may name; `tested_since` is the day the kernel first pinned it |
 
 ## model-grades.yaml
 

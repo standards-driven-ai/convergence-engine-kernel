@@ -34,6 +34,7 @@ Every kind of file that holds context for agents is a record kind with a templat
 | `principle` | `principle_uuid` (v4), `principle_slug` | `principle:{slug}` | `principles/{slug}.md`, listed in `principles/registry.md` where one exists | `templates/records/principle.template.md` |
 | `tension` | `tension_uuid` (v4), `tension_slug` | `tension:{slug}` | `tensions/{slug}.md` | `templates/records/tension.template.md` |
 | `agent_definition` | `agent_definition_uuid` (v4), `agent_definition_slug` | `agent-definition:{slug}` | `.agent-definitions/agents/{slug}.md`; the kernel's own, shipped with it, `.kernel-agent-definitions/agents/{slug}.md` | `templates/records/agent-definition.template.md`; a reviewer's is written by `engine-review write-reviewers` |
+| `attestation` | `attestation_uuid` (v4), `attestation_slug` | `attestation:{slug}` | `attestations/{YYYY-MM-DD}-{words}.md` | `templates/records/attestation.template.md` |
 | `engine` | `engine_uuid` (v4), `engine_slug`, `engine_name` | `engine:{slug}` | `engine.yaml` at an engine's root | Written by `engine-scaffold` |
 | `workspace` | `workspace_uuid` (v4), `workspace_slug`, `workspace_name` | By its UUID, in a reference object's `workspace_uuid` | `workspace.yaml` at a workspace's root | Written by hand, with a UUID from `engine-record mint-uuid standing` |
 | `run_log` | `run_log_uuid` (v7) | Not cited by name; a reference object names it | `guard-log/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml` | Written by `engine-review new-run-log` |
@@ -107,13 +108,24 @@ The records of exceptions to settled work, each sealed and signed under its own 
 
 ## What Made a Record
 
-An Assumption, a Change, an objection and a backlog item name what made them in one field, `recorded_by`, which holds exactly one of two forms (`RECORDED_BY`; why: `decision:2026-12-22-a-record-names-what-made-it`):
+An Assumption, a Change, an objection and a backlog item name what made them in one required field, `recorded_by`, which holds exactly one of three forms (`RECORDED_BY`; why: `decision:2026-12-22-a-record-names-what-made-it` and `decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model`):
 
-- **Made by an agent:** `{engine_uuid, agent_definition, model}`. `agent_definition` is a reference object to the agent definition the agent ran under (§ Agent Definition) at the version citing it gives when the record is made (`guideline:versioning` § Citations); a main session runs under `agent-definition:engine-lead`. `model` is the kernel's ID for the model that ran it, one the model pins in force list (`guideline:model-pinning`).
-- **Made by a member:** `{engine_uuid, member_uuid}`, the member who made it. Where members and grants govern, it counts only when that member's signed statement covers the record, since `recorded_by` is declared `attested_by_named_member` (`guideline:members-and-grants` § Signed Statements; why: `decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement`).
-- `engine_uuid`, in either form, is the engine that recorded the record, left out where no engine did.
-- **Written by the tools, never typed:** `engine-record new assumption|change|objection|backlog` reads the agent's name and model from `ENGINE_AGENT_NAME` (empty in a main session) and `ENGINE_AGENT_MODEL`, which the harness sets for each command an agent runs, resolves the definition and cites it; a member gives `--member-uuid`, which is refused while the harness names an agent. With neither, the record is refused (`guideline:harness-support` § What Made a Record). `--engine-uuid` defaults to the repository's own.
-- **Required** on an Assumption and a Change; on an objection and a backlog item written before the field existed it may be missing, and every new one carries it.
+- **Made by an agent:** `{engine_uuid, agent_definition, model, harness, effort}`. `agent_definition` is a reference object to the agent definition the agent ran under (§ Agent Definition) at the version citing it gives when the record is made (`guideline:versioning` § Citations): the main session runs under `agent-definition:engine-lead`, a subagent started with a one-off brief under `agent-definition:engine-delegate`, and any other agent under its own recorded definition. Citing an identity (`identity: true`) names what kind of agent ran, not a text it ran under: its conduct came from the repository's instructions and, for a delegate, its brief. `model` is a known model (`guideline:model-pinning` § Known Models), and in an official repository a tested one. `harness` is `claude-code` or `opencode`. `effort` is the effort the harness reported, `not-reported` where it reported none, or `not-known` on a backfill.
+  - `brief`, on a delegate's record where the workspace records it (`advanced.recording.delegate_brief`, `registry:configuration-keys`): `{purpose: "…"}`, one line, or `{sha256: …}`, the digest of the brief stored once as `briefs/{sha256}.yaml` (`brief: |` and the text). A stored brief holds no forbidden term and, where the repository holds no personal data, no path on one machine and no email address (`BRIEF_STORED`); a brief cited by more than one record is reported as a candidate definition (`BRIEF_REUSED`, a notice).
+  - `attested_in`, on a backfill: a reference object to the attestation (§ Attestation) whose statement supplied the values.
+- **Made by a member:** `{engine_uuid, member_uuid}`, the member who made it, from their own terminal. Where members and grants govern, it counts only when that member's signed statement covers the record, since `recorded_by` is declared `attested_by_named_member` (`guideline:members-and-grants` § Signed Statements; why: `decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement`).
+- **Not known:** `{engine_uuid, not_known_because}`, `predates-field` for a record made before its kind had the field, `predates-named-agents` for one made while an empty agent name stood for the main session. Both name a past period, so only `engine-migrate` writes them and no creator accepts them.
+- `engine_uuid`, in any form, is the engine that recorded the record, left out where no engine did.
+- **Written by the tools, never typed:** `engine-record new assumption|change|objection|backlog` reads the harness from its own marker (`CLAUDECODE`, `OPENCODE`), the agent's name and model from `ENGINE_AGENT_NAME` and `ENGINE_AGENT_MODEL`, which the session sets (`guideline:harness-support` § What Made a Record), and the effort from Claude Code's `CLAUDE_EFFORT` or OpenCode's `#variant`. Inside a harness it refuses an empty or unset name, an unset model, a model not known, and `--member-uuid`; outside one it refuses the agent form, so a member gives `--member-uuid` from their own terminal. A delegate gives `--purpose` or `--brief-file` where the setting asks for it. `--engine-uuid` defaults to the repository's own.
+- **Never removed:** an agent definition a record cites and a model the list holds stay, since every record citing them would fail; a definition is retitled, never deleted.
+
+## Attestation
+
+A member's statement of a fact no record holds, cited by the records it backs (`decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model`). Sealed.
+
+- **Fields:** `record-kinds.yaml`, kind `attestation`: `attested_on`, `attested_by_member_uuid` (declared `attested_by_named_member`), `states_recorded_by`, the agent form each record it backs takes, without `attested_in` (`ATTESTATION`), and `ratified`. Sections: Statement.
+- **Backing.** It backs the records citing it once the member it names signs it under `attest-facts`; until then lint reports it pending (`ATTESTATION_UNSIGNED`, a warning). In a workspace the member's signed statement covers it (`guideline:members-and-grants` § Signed Statements). In an official repository `sign-statement` refuses, so it stands on the member's `ratified` mark, written with `task record -- ratify` by a person with write access, and on GitHub's permissions and signed commits, as every mark there does.
+- **Use.** `engine-migrate` reads the repository's attestation (one at most) and writes its agent form into each record of the four kinds that names no maker, only its engine, or the agent form without `harness` and `effort`, with `attested_in` naming it (step `recorded-by-is-required`); with no attestation it writes the "not known" form.
 
 ## Principle and Tension
 
@@ -162,7 +174,7 @@ The harness-neutral source of one agent, which `engine-harness install` renders 
 
 - **Fields:** `record-kinds.yaml`, kind `agent_definition`: `description`, and the optional fields `pattern:agent-definition-source` lists; a reviewer's `applies_guardrail` names its guardrail at the version it was written from. Lint checks the fields as the harness parser reads them (`AGENT_DEFINITION`).
 - **Body:** the title as the H1, then the agent's instructions, which every rendered file carries without the H1.
-- `agent-definition:engine-lead`, shipped with the kernel, is the main session that leads an engine's work.
+- `agent-definition:engine-lead`, shipped with the kernel, is the main session that leads an engine's work; `agent-definition:engine-delegate` is a subagent a session starts with a one-off brief. Both declare `identity: true`: an identity adds no instructions, tools or shell commands of its own, and a delegate is rendered nowhere, since a harness starts it from its own general agent (`guideline:harness-support` § Agent and Skill Definitions).
 
 ## Guideline
 
