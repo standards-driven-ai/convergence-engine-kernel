@@ -8,6 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, record_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
   - {record_kind: decision, record_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, record_title: "Every engine acts on confirmed intent, which may be settled before the engine is called"}
   - {record_kind: decision, record_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, record_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
+  - {record_kind: decision, record_uuid: f786046c-8cd6-4575-b570-348b4993ef6c, record_title: "An agent asks when it cannot tell whether a gap is the standard's or the tool's", backs_section: "Standards and Tools"}
 ---
 
 # Session Conduct
@@ -27,6 +28,11 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 2. **Estimate for fleets.** Estimates assume fleets of agents working through convergence engines under a person's direction, not one person.
 3. **The review battery** runs as the rendered reviewer agents, one per guardrail (`guard-{slug}`, `guideline:review-battery` § Agent Definitions), when the work is ready for review (`guideline:review-battery` § When the Battery Runs).
 4. **Trust prompts, not permission prompts.** You may answer a harness's folder-trust prompt once per folder, and one parent folder is enough. Never answer a permission prompt.
+
+## Standards and Tools
+
+1. **Tools follow standards.** What a tool does not support yet is a gap in the tool, never a reason to change a standard. Fix or extend the tool in the repository that owns it (`guideline:repository-routing`), and record the gap until then.
+2. **Ask when in doubt.** When you cannot tell whether a gap belongs to the standard or to the tool, ask the person directing the work, stating the gap and the options, rather than choosing for yourself. A standard found wrong on its merits is still changed, by its own review, never to fit a tool.
 
 ## Acting on Intent
 

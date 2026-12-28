@@ -1,0 +1,28 @@
+---
+change_uuid: 01a2bde0-5bd1-73d9-a055-af0b3b793f6e
+change_slug: session-conduct-asks-when-a-gap-may-be-the-tools
+title: "An agent asks when it cannot tell whether a gap is the standard's or the tool's"
+record_schema_version: 2
+scope: {scope_kind: repository-wide}
+concerns: [session-conduct]
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
+covers_records: [{record_uuid: d3eb6c0e-2609-44fc-aa6e-2f48a3ab4661, effect: altered}, {record_uuid: f786046c-8cd6-4575-b570-348b4993ef6c, effect: added}]
+requested_in: member-request
+request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+conforms_to:
+  - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Decisions", version: v1+237837}
+---
+
+# An agent asks when it cannot tell whether a gap is the standard's or the tool's
+
+## Change
+
+`guideline:session-conduct` gains § Standards and Tools: what a tool does not support yet is a gap in the tool, never a reason to change a standard, and an agent that cannot tell whether a gap belongs to the standard or the tool asks the person directing the work rather than choosing for itself. The part is backed by the draft Decision `decision:2026-12-28-an-agent-asks-when-a-gap-may-be-the-standards-or-the-tools`, added here, named in the guideline's `governed_by` with `backs_section`, so the part is in force once that Decision is ratified.
+
+## Rationale
+
+The maintainer ruled, for this request, that tools follow standards and that an agent asks when in doubt. The standards repository drafted the same asking rule and placed it in the kernel's session conduct, but its Decision is not merged, so the kernel backs the part with a Decision of its own and names the standards repository's draft as its source in prose. The Decision is a directive, and its standing rule is a line in the guideline for its subject, as `guideline:writing-records` § Decisions, 10, requires.
+
+## Consequences
+
+Every session in the kernel and in every engine that pins it reads the rule at its start once its engine moves the pin. When the standards repository's principle is in force and selected, the guideline may cite it in place of restating the first point.
