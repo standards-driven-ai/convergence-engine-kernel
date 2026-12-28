@@ -20,7 +20,9 @@ A living record (a kind whose `shape` is `living` in `record-kinds.yaml`: a guid
 
 ## Decision
 
-When the context tool follows a relationship to a living record, it shows the record's text at the version the citation names, its current text, a unified diff between the two, and the Changes that reached the default branch between them, each with its UUID, title, the commit where it reached the branch, and its effect marked **altering** or **correcting** (`guideline:finding-context` § Following a Citation to a Living Record).
+When the context tool follows a relationship to a living record, it shows a unified diff from the record's text at the version the citation names to its current text, and the Changes that reached the default branch between them, each with its UUID, title, the commit where it reached the branch, and its effect marked **altering** or **correcting** (`guideline:finding-context` § Following a Citation to a Living Record).
+
+- **Diffs by default.** When the session already holds the current text unchanged (`--known <session>`), the view gives the diffs and the Changes alone; otherwise it gives the current text whole, once per record in the answer, with the diffs. The cited text is never repeated whole, since the diff and the current text hold it; `read <record>@<version>` gives it whole when the work needs it.
 
 - **The command is `since-cited <record> [--field F]`**, over the reference objects in the record's front matter; `trace --follow` names it when it reaches a living record.
 - **One function reads the cited version**: `versions.queries.cited_commit`, citation in, a merged commit or a typed "no version cited", "pending" or "not resolvable" out. The stale check uses it too, so a change to the citation's form changes that function alone.
@@ -31,6 +33,7 @@ When the context tool follows a relationship to a living record, it shows the re
 - **"Current text" is this checkout's file**, so an edit not yet merged shows in the diff with no Change listed.
 - **`gather --since-cited` gives both in one call.** One agent turn gets both the content it needs and the past versions it asks for. The flag adds the since-cited view of the subject's citations to the bundle; it is off by default, to save tokens.
 - **What the view holds is described in `since-cited --help`**, and `guideline:finding-context` says only when to use it, so the description has one home beside the code that produces it. Other commands are weighed for the same form separately.
+- **A current text the bundle already gave is not repeated** in `gather --since-cited`.
 - **Git work stays bulk and bounded**: the version index lists the Changes; one `git cat-file --batch` reads every cited text and Change record.
 
 ## Rationale
@@ -40,6 +43,8 @@ The ruling makes the difference between the cited text and the current one somet
 Putting the reading of a citation's version behind one function let the work go ahead before the citation's form was settled: every consumer asks the function rather than reading the fields, so the ruled form changed one function and its parser.
 
 A plain ID in prose names no version, so the view cannot compare texts for it, but leaving it out silently would hide a citation from a reader checking what a record relies on; one line per record, without its text, keeps the answer short. An engine's citations of the kernel's records are among the commonest it makes, and the installed kernel carries no history, so a local clone of the kernel is the one place that history can come from; the pinned commit bounds it, so the Changes shown are the ones the engine actually runs with.
+
+The diff is what a reader of the view needs to judge a later Change; the cited text whole repeats the current text wherever the record changed little, which is the common case, and a session that has already read the current text in an earlier call pays for it again. Giving the diffs by default, the current text once when the session lacks it, and the cited text on request through `read <record>@<version>` costs what changed, as the rest of the tool's version answers do (`decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once`). On the kernel, a since-cited answer for one Decision citing two living guidelines took 32,599 characters the first time a session asked and 2,478 when it asked again with `--known` (measured 2026-12-28).
 
 A dedicated command fits the context tool better than widening an existing one. `trace` answers with a set of files, one line each; adding two texts and a diff per member would bury the set. `show` and `read` take one file and know nothing of who cited it at which version. The citation lives in the citing record, so the command takes the citing record as its subject.
 
@@ -60,6 +65,28 @@ A dedicated command fits the context tool better than widening an existing one. 
 **Disadvantages**
 
 - One more command to learn; a reader following a chain with `trace` must run a second command to see the texts.
+
+### Diffs by default, the current text whole only when the session lacks it (chosen)
+
+**Advantages**
+
+- An answer costs what changed; a session that holds the current text is not given it again.
+
+**Disadvantages**
+
+- A reader who wants the cited text whole asks for it with a second command.
+
+### The cited text, the current text and their diff, every time
+
+As this Decision first ruled.
+
+**Advantages**
+
+- Every text is in the one answer, with nothing to ask for again.
+
+**Disadvantages**
+
+- Two whole texts per citation, however little changed, and the current text again in every call that cites the record.
 
 ### Widen `trace --follow` to print the versioned view for each living record reached
 
@@ -84,7 +111,7 @@ A dedicated command fits the context tool better than widening an existing one. 
 
 ## Consequences
 
-Readers and reviewers see what changed in a living record since it was cited, and whether the intent moved, from one call. The stale check and the new view read a citation's version through one function, which is where the ruling on the citation's form will land. Citations into another repository or a workspace get no view yet; the answer says so.
+Readers and reviewers see what changed in a living record since it was cited, and whether the intent moved, from one call. A session that names itself with `--known` pays for each current text once; a caller that used the cited text whole from the view asks `read <record>@<version>` instead. The stale check and the new view read a citation's version through one function, which is where the ruling on the citation's form will land. Citations into another repository or a workspace get no view yet; the answer says so.
 
 ## Authors and Contributors
 

@@ -17,17 +17,18 @@ conforms_to:
 
 ## Change
 
-`engine-context-retrieval since-cited` shows, for each relationship to a living record, the text at the cited version, the current text, their diff, and the Changes between, marked altering or correcting.
+`engine-context-retrieval since-cited` shows, for each relationship to a living record, the diff from the text at the cited version to the current text, and the Changes between, marked altering or correcting; it gives each record's current text whole once, and with `--known <session>` names one the session already holds instead. `decision:2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited`, which this Change adds, is revised in place to rule diffs by default, since it has not merged.
 
 This Change also carries every alteration of `guideline:finding-context` in this pull request, since one record is altered by one Change in a pull request:
 
 - § Following a Citation to a Living Record, for the view above;
 - the tool's other additions on this branch: many subjects in one call (§ Asking About Many Subjects at Once), `gather artifact` and `gather change` with the work list that uses them, the manifest first with `read <item…>`, caller-named sessions with `--known`, and commits and their Changes in § What the Tool Reads, with rule 4 naming a tool that answers one subject at a time as a gap;
-- items kept by UUID and shown by ID; § Reading a Record at Several Versions (`read <record>@<version>…`, one version whole and the rest as diffs, versions read set-based); a large migration Change given as a count; a squash split by each Change's `changed_paths` where squash merging is on; and commits naming no Change grouped as one `before Changes` item.
+- items kept by UUID and shown by ID; § Reading a Record at Several Versions (`read <record>@<version>…`, one version whole and the rest as diffs, versions read set-based); a large migration Change given as a count; a squash split by each Change's `changed_paths` where squash merging is on; and commits naming no Change grouped as one `before Changes` item;
+- recipes whose set is decided giving their texts within the group's text budget and exploratory ones their manifest, with `--text` and `--manifest` and the call log that tunes the budget; a migration Change counted whatever its size, with `--list-migrated`; and since-cited's diffs by default with `--known`.
 
 ## Rationale
 
-The maintainer ruled that the context tool give this view when it follows a relationship to a living record. The cited version is read by one function, `versions.queries.cited_commits`, because the citation's form was not yet ruled when this was built. The guideline's other alterations follow the tool's behaviour, built under `change:the-context-tool-follows-files-to-their-changes` and decided in `decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once`; the maintainer ruled that this one Change keep them all until a later consideration rules on folding.
+The maintainer ruled that the context tool give this view when it follows a relationship to a living record, and later that it give the diffs by default, the current text whole only where the session does not already hold it. The cited version is read by one function, `versions.queries.cited_commits`, because the citation's form was not yet ruled when this was built. The guideline's other alterations follow the tool's behaviour, built under `change:the-context-tool-follows-files-to-their-changes` and decided in `decision:2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once`; the maintainer ruled that this one Change keep them all until a later consideration rules on folding.
 
 ## Consequences
 
