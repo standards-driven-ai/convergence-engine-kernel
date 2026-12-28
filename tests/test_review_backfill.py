@@ -116,6 +116,13 @@ class TestLint:
         assert "YAML mapping" in check_run_log_backfill("p", [], {})[0].message
         assert "holds exactly" in check_run_log_backfill("p", {"cost": {}}, {})[0].message
 
+    def test_a_backfill_that_names_no_kernel_commit_is_refused(self, tmp_path: Path) -> None:
+        logged = backfill.read_run_log(write_log(tmp_path, NAME))
+        record = yaml.safe_load(backfill.render_backfill(fixed_uuid(9, 7), logged, MEASURED, TIME, datetime.date(2026, 12, 16), KERNEL))
+        del record["backfilled_by_kernel_commit"]
+        findings = check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES)
+        assert "backfilled_by_kernel_commit" in findings[0].message
+
 
 class TestCommand:
     def test_it_backfills_a_logged_run_from_the_session_and_lint_reads_it(

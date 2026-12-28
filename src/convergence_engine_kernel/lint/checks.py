@@ -912,7 +912,6 @@ def check_run_log_backfill(
     if not isinstance(record, dict):
         return [Finding("RUN_LOG", path, "a run log backfill is a YAML mapping")]
     expected = ["run_log_backfill_uuid", RECORD_SCHEMA_VERSION_FIELD, *RUN_LOG_BACKFILL_FIELDS[1:]]
-    expected = [name for name in expected if name != "backfilled_by_kernel_commit" or name in record]
     if list(record) != expected:
         return [Finding("RUN_LOG", path, f"a run log backfill holds exactly {', '.join(expected)}, in that order")]
     name = path.rsplit("/", 1)[-1]
@@ -931,9 +930,7 @@ def check_run_log_backfill(
         None
         if isinstance(record["backfilled_on"], datetime.date) and not isinstance(record["backfilled_on"], datetime.datetime)
         else "backfilled_on is a date",
-        _run_log_commit_problem("backfilled_by_kernel_commit", record.get("backfilled_by_kernel_commit"))
-        if "backfilled_by_kernel_commit" in record
-        else None,
+        _run_log_commit_problem("backfilled_by_kernel_commit", record["backfilled_by_kernel_commit"]),
         (
             _run_log_measured_cost_problem(cost, change_known=False, turn_classes=turn_classes)
             if isinstance(cost, dict) and cost.get("measured") is True

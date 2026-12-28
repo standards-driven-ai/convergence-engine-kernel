@@ -28,15 +28,16 @@ Turns, not what is read, drive what a review costs. Each turn re-reads the revie
 
 - **Where the figures come from:** each reviewer's `turns_by_class` in the run logs and backfills, classed by `registry:turn-classes`, which defines every class; `engine-review classify-turns` over a session, and `engine-review cost-trends` across runs (`guideline:review-battery` § Costs).
 - **The stored baseline:** the backfills of the kernel's 20 December runs (2026-12-02 to 2026-12-09) carry turns by class for 329 reviewers and 3,911 turns, classed at the `backfilled_by_kernel_commit` they name. Turns per reviewer, the figure to compare:
-  - all classes: 11.9 turns per reviewer, 23% of them the same class as the turn before;
-  - reading reference material: 3.4;
-  - reading the change: 2.6, of which listing what changed: 0.7;
+  - all classes: 11.9 turns per reviewer, 21% of them the same class as the turn before;
+  - reading the change: 3.3, of which listing what changed: 0.7;
+  - reading reference material: 2.7;
   - searching: 1.8;
-  - reading the battery's own files: 1.2;
+  - reading the battery's own files: 1.1;
   - re-reading: 1.1;
   - the report: 1.1 (34% of output tokens);
-  - reading back a saved output: 0.5, after reading the change in 126 of 151 cases;
+  - reading back a saved output: 0.5, after reading or listing the change in 132 of 151 cases;
   - history: 0.2; anything else: 0.1.
+- **How the change was known:** each backfilled run's reviewed commits were taken from its log where it records them, and otherwise from the base its reviewers diffed against, up to the commit before its log.
 - **By guardrail:** ruling-conformance (20.0 turns per reviewer), reference-semantics (17.7), decision-retrospective (17.0) and standards-conformance (16.7) take 48% of all turns; the blind readers (explain-back) take 4.9.
 
 ## Intended Shape

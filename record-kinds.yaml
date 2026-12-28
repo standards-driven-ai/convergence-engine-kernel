@@ -640,7 +640,7 @@ kinds:
       backfills_run_log_uuid: {type: uuid, required: true}
       backfilled: {type: flag, required: true}
       backfilled_on: {type: date, required: true}
-      backfilled_by_kernel_commit: {type: text}
+      backfilled_by_kernel_commit: {type: text, required: true}
       cost: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       time: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
     sections: []
