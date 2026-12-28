@@ -1,7 +1,7 @@
 ---
 change_uuid: 01a2bde0-5bd1-73d9-a055-af0b3b793f6e
 change_slug: session-conduct-asks-when-a-gap-may-be-the-tools
-title: "An agent asks when it cannot tell whether a gap is the standard's or the tool's"
+title: "Session conduct: an agent asks when a gap may be the tool's, and questions stay with the session that raised them"
 record_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [session-conduct]
@@ -13,7 +13,7 @@ conforms_to:
   - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Decisions", version: v1+237837}
 ---
 
-# An agent asks when it cannot tell whether a gap is the standard's or the tool's
+# Session conduct: an agent asks when a gap may be the tool's, and questions stay with the session that raised them
 
 ## Change
 
