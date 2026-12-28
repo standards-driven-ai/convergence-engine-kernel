@@ -19,6 +19,8 @@ conforms_to:
 
 `pattern:citation-form` gains a fifth form: a file of the kernel, an engine or the standards repository that the citing repository cannot cite as a record is cited by the repository's name and the file's path in it, never by its web URL, and its conformance question asks for it. `guideline:sourcing-and-citation` § Citation Form names the form and states that it holds consistently everywhere. Both parts are backed by the draft Decision `decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`, added here and named with `backs_section` in each standard's `governed_by`.
 
+In the pattern, the Decision is named for § Shape, § Example and § Conformance Question, each part the form changed (`CHANGED_PART_BACKED`).
+
 ## Rationale
 
 The maintainer ruled, for this request, that the Standards-Driven AI repositories' own files are cited by repository file path, never by web URL. The citation pattern is where every citation's shape is given, so the form goes there and the guideline points to it. The Decision is a directive, and its standing rule is a line in the standards for its subject, as `guideline:writing-records` § Decisions, 10, requires. No lint check is added: a check would fail every engine at its next pin move, since the engine repository templates render web links to the kernel's files into each engine's `CLAUDE.md` and `README.md`.

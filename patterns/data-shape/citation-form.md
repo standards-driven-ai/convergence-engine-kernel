@@ -8,7 +8,9 @@ standing: active
 pattern_type: data-shape
 governed_by:
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
-  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "A file of the kernel, an engine or the standards repository"}
+  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Shape"}
+  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Example"}
+  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Conformance Question"}
 cites_guidelines:
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
 ---
