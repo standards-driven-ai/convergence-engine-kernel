@@ -8,6 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
   - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
+  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Citation Form"}
 ---
 
 # Sourcing and Citation
@@ -38,7 +39,7 @@ The owning source is the party that controls the fact: a vendor's own documentat
 
 ## Citation Form
 
-A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, or a member's statement.
+A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, a file of the kernel, an engine or the standards repository, or a member's statement. A file of these repositories is cited by the repository's name and the file's path, never by its web URL, consistently everywhere (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`).
 
 ## Unknowns Are Marked, Never Filled
 
