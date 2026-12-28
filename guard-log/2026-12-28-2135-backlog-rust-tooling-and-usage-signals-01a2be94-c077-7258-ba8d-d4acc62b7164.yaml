@@ -1,0 +1,21 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2be94-c077-7258-ba8d-d4acc62b7164
+ran_at: 2026-12-28T21:35:00Z
+branch: backlog-rust-tooling-and-usage-signals
+mode: agentic
+reviewed_head: 38beaed415a715393378baedc892939fa9ff255f
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  # Backlog-only pull request: lint and these two guardrails only, by the maintainer's rule for backlog-only work.
+  ran:
+  - external-claims
+  - privacy-and-forbidden-names
+  not_applicable:
+  - hidden-choice
+  - standard-form
+catches:
+  - {by: external-claims, class: violation, note: "the standards repository's commit and pull request #13 were cited without owner, URL and title; now in the web-source form (38beaed)"}
+  - {by: external-claims, class: advisory, note: "'a guardrail every engine selects' claimed something of every repository; now tied to the kernel's template (1040850)"}
