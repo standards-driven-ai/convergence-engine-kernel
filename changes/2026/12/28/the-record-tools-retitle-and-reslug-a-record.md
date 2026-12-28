@@ -5,7 +5,7 @@ title: "The record tools retitle a record, and reslug it where safe, rewriting e
 record_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [repository-structure]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 covers_records: [{record_uuid: 78efaa85-8987-479e-aa12-c2cd46be20de, effect: added}, {record_uuid: c1ab2c42-70bb-4397-8a40-7a6bcc63a332, effect: retired}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
