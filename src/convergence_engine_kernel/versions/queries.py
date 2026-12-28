@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from convergence_engine_kernel.backlog_only import is_backlog_item_path
 from convergence_engine_kernel.versions import history, store
 from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, MIGRATING_EFFECT, misplaced_change_record
 from convergence_engine_kernel.versions.citations import Citation
@@ -91,6 +92,15 @@ def line_position(index: VersionIndex, root: Path, revision: str) -> int:
     return seq
 
 
+def _listed(row: store.ChangeSinceRow) -> bool:
+    """Whether a Change is a version of the record: a migration's touch and a backlog-only Change are not."""
+    return row.counted and row.effect != MIGRATING_EFFECT
+
+
+def _raises(row: store.ChangeSinceRow) -> bool:
+    return row.counted and row.effect == ALTERING_EFFECT
+
+
 @dataclass(frozen=True)
 class RecordHistory:
     """Every Change covering one record that reached the line, oldest first: what each version question about the record
@@ -103,25 +113,25 @@ class RecordHistory:
     def number_at(self, at_seq: int | None = None) -> int:
         """1 plus the Changes that altered it up to a position on the line (default: the tip)."""
         up_to = self.tip_seq if at_seq is None else at_seq
-        return 1 + sum(1 for row in self.rows if row.effect == ALTERING_EFFECT and row.seq <= up_to)
+        return 1 + sum(1 for row in self.rows if _raises(row) and row.seq <= up_to)
 
     def versions(self) -> list[Version]:
         """Every Change that reached the line for the record, each with the record's number once it had; a migration's
-        mechanical touch is no version of it."""
+        mechanical touch, and a backlog-only Change, is no version of it."""
         versions = []
         number = 1
         for row in self.rows:
-            if row.effect == MIGRATING_EFFECT:
+            if not _listed(row):
                 continue
-            number += row.effect == ALTERING_EFFECT
+            number += _raises(row)
             committed_on = datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date()
             versions.append(Version(number, row.change_uuid, row.effect, row.commit_id, committed_on))
         return versions
 
     def version_seq(self, number: int) -> int | None:
         """Where on the line the n-th version is read (`version_seq`); None for a number the record never had."""
-        rows = [row for row in self.rows if row.effect != MIGRATING_EFFECT]
-        altering = [row.seq for row in rows if row.effect == ALTERING_EFFECT]
+        rows = [row for row in self.rows if _listed(row)]
+        altering = [row.seq for row in rows if _raises(row)]
         if not 1 <= number <= len(altering) + 1:
             return None
         if number > 1:
@@ -138,10 +148,10 @@ class RecordHistory:
 
     def changes_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
         """The Changes covering it that reached the line after a position, oldest first, a migration's touch left out."""
-        return [row for row in self.rows if row.seq > after_seq and row.effect != MIGRATING_EFFECT]
+        return [row for row in self.rows if row.seq > after_seq and _listed(row)]
 
     def altering_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
-        return [row for row in self.rows if row.seq > after_seq and row.effect == ALTERING_EFFECT]
+        return [row for row in self.rows if row.seq > after_seq and _raises(row)]
 
 
 def record_histories(index: VersionIndex, record_uuids: Iterable[str]) -> dict[str, RecordHistory]:
@@ -313,9 +323,9 @@ def agreement_problems(
     index: VersionIndex, excluded_paths: frozenset[str] = frozenset(), one_pull_request: bool = False
 ) -> list[AgreementProblem]:
     """Where Changes and commits disagree: a declared record no commit of the Change touched, a touched record its
-    Change does not declare, a commit touching a record with no Change, a Change record edited after it first reached
-    the line, and a Change record outside its day's folder; for one pull request's range, also two Changes altering one
-    record. `excluded_paths` are index registries, whose rows follow the records they list."""
+    Change does not declare, a commit touching a record other than a backlog item with no Change, a Change record edited
+    after it first reached the line, and a Change record outside its day's folder; for one pull request's range, also two
+    Changes altering one record. `excluded_paths` are index registries, whose rows follow the records they list."""
     touches = store.all_touches(index.conn)
     touched = _touched_by_change(touches, excluded_paths)
     problems = []
@@ -346,7 +356,7 @@ def agreement_problems(
             None, f"commit {row.commit_id} touches record {row.record_uuid} ({row.path}) and names no Change", "unnamed-change"
         )
         for row in touches
-        if row.change_uuid is None and row.path not in excluded_paths
+        if row.change_uuid is None and row.path not in excluded_paths and not is_backlog_item_path(row.path)
     ]
     problems += [
         AgreementProblem(

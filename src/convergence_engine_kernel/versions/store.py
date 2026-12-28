@@ -13,7 +13,7 @@ from pathlib import Path
 
 INDEX_DIRECTORY = "convergence-engine"
 INDEX_FILE = "versions.sqlite"
-INDEX_FORMAT = "1"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
+INDEX_FORMAT = "2"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
 BUSY_TIMEOUT_SECONDS = 30
 
 TABLES = (
@@ -21,7 +21,8 @@ TABLES = (
     "CREATE TABLE line_commits (seq INTEGER PRIMARY KEY, commit_id TEXT NOT NULL UNIQUE, committed_at INTEGER NOT NULL)",
     "CREATE INDEX line_commits_by_time ON line_commits (committed_at)",
     "CREATE TABLE changes (change_uuid TEXT PRIMARY KEY, seq INTEGER NOT NULL, path TEXT NOT NULL)",
-    "CREATE TABLE covered (change_uuid TEXT NOT NULL, record_uuid TEXT NOT NULL, effect TEXT NOT NULL, seq INTEGER NOT NULL)",
+    """CREATE TABLE covered (
+        change_uuid TEXT NOT NULL, record_uuid TEXT NOT NULL, effect TEXT NOT NULL, seq INTEGER NOT NULL, counted INTEGER NOT NULL)""",
     "CREATE INDEX covered_by_record ON covered (record_uuid, seq)",
     "CREATE INDEX covered_by_change ON covered (change_uuid)",
     "CREATE TABLE change_edits (change_uuid TEXT NOT NULL, seq INTEGER NOT NULL, path TEXT NOT NULL)",
@@ -107,16 +108,21 @@ def insert_line_commit(conn: sqlite3.Connection, seq: int, commit_id: str, commi
     conn.execute("INSERT INTO line_commits (seq, commit_id, committed_at) VALUES (?, ?, ?)", (seq, commit_id, committed_at))
 
 
-def replace_covered(conn: sqlite3.Connection, change_uuid: str, covered: Iterable[tuple[str, str]]) -> None:
-    """A Change's declared records, replaced by those its record now declares, at the seq it first reached the line."""
+def _insert_covered(conn: sqlite3.Connection, change_uuid: str, seq: int, covered: Iterable[tuple[str, str]], counted: bool) -> None:
+    conn.executemany(
+        "INSERT INTO covered (change_uuid, record_uuid, effect, seq, counted) VALUES (?, ?, ?, ?, ?)",
+        [(change_uuid, record_uuid, effect, seq, int(counted)) for record_uuid, effect in covered],
+    )
+
+
+def replace_covered(conn: sqlite3.Connection, change_uuid: str, covered: Iterable[tuple[str, str]], counted: bool = True) -> None:
+    """A Change's declared records, replaced by those its record now declares, at the seq it first reached the line.
+    `counted` is False for a Change that makes no version of what it covers (a backlog-only Change)."""
     seq = change_seq(conn, change_uuid)
     if seq is None:
         return
     conn.execute("DELETE FROM covered WHERE change_uuid = ?", (change_uuid,))
-    conn.executemany(
-        "INSERT INTO covered (change_uuid, record_uuid, effect, seq) VALUES (?, ?, ?, ?)",
-        [(change_uuid, record_uuid, effect, seq) for record_uuid, effect in covered],
-    )
+    _insert_covered(conn, change_uuid, seq, covered, counted)
 
 
 def change_seq(conn: sqlite3.Connection, change_uuid: str) -> int | None:
@@ -124,12 +130,11 @@ def change_seq(conn: sqlite3.Connection, change_uuid: str) -> int | None:
     return int(row[0]) if row else None
 
 
-def insert_change(conn: sqlite3.Connection, change_uuid: str, seq: int, path: str, covered: Iterable[tuple[str, str]]) -> None:
+def insert_change(
+    conn: sqlite3.Connection, change_uuid: str, seq: int, path: str, covered: Iterable[tuple[str, str]], counted: bool = True
+) -> None:
     conn.execute("INSERT INTO changes (change_uuid, seq, path) VALUES (?, ?, ?)", (change_uuid, seq, path))
-    conn.executemany(
-        "INSERT INTO covered (change_uuid, record_uuid, effect, seq) VALUES (?, ?, ?, ?)",
-        [(change_uuid, record_uuid, effect, seq) for record_uuid, effect in covered],
-    )
+    _insert_covered(conn, change_uuid, seq, covered, counted)
 
 
 def insert_change_edit(conn: sqlite3.Connection, change_uuid: str, seq: int, path: str) -> None:
@@ -163,12 +168,13 @@ def newest_seq_at_or_before(conn: sqlite3.Connection, timestamp: int) -> int | N
 
 
 def altering_count(conn: sqlite3.Connection, record_uuid: str, up_to_seq: int, altering_effect: str) -> int:
-    query = "SELECT count(*) FROM covered WHERE record_uuid = ? AND effect = ? AND seq <= ?"
+    query = "SELECT count(*) FROM covered WHERE record_uuid = ? AND effect = ? AND seq <= ? AND counted"
     return int(conn.execute(query, (record_uuid, altering_effect, up_to_seq)).fetchone()[0])
 
 
 def altering_after(conn: sqlite3.Connection, record_uuid: str, after_seq: int, altering_effect: str) -> list[CoveredRow]:
-    query = "SELECT change_uuid, record_uuid, effect, seq FROM covered WHERE record_uuid = ? AND effect = ? AND seq > ? ORDER BY seq"
+    query = """SELECT change_uuid, record_uuid, effect, seq FROM covered
+        WHERE record_uuid = ? AND effect = ? AND seq > ? AND counted ORDER BY seq"""
     return [CoveredRow(str(c), str(r), str(e), int(s)) for c, r, e, s in conn.execute(query, (record_uuid, altering_effect, after_seq))]
 
 
@@ -186,15 +192,17 @@ class ChangeSinceRow:
     change_uuid: str
     effect: str
     path: str  # the Change record's path where it reached the line
+    counted: bool = True  # False for a Change that makes no version of the record (a backlog-only Change)
 
 
 def record_changes_after(conn: sqlite3.Connection, record_uuid: str, after_seq: int) -> list[ChangeSinceRow]:
     """Every Change covering the record that reached the line after `after_seq`, oldest first, with its record's path."""
-    query = """SELECT covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path FROM covered
+    query = """SELECT covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path, counted FROM covered
         JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
         WHERE record_uuid = ? AND covered.seq > ? ORDER BY covered.seq, covered.change_uuid"""
     return [
-        ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p)) for s, c, t, u, e, p in conn.execute(query, (record_uuid, after_seq))
+        ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p), bool(n))
+        for s, c, t, u, e, p, n in conn.execute(query, (record_uuid, after_seq))
     ]
 
 
@@ -208,13 +216,13 @@ def _json_set(values: Iterable[object]) -> str:
 def record_changes_many(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> dict[str, list[ChangeSinceRow]]:
     """For each record, every Change covering it that reached the line, oldest first, with its record's path: one query
     however many records."""
-    query = f"""SELECT covered.record_uuid, covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path
-        FROM covered JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
+    query = f"""SELECT covered.record_uuid, covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path,
+        counted FROM covered JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
         WHERE covered.record_uuid {IN_SET} ORDER BY covered.seq, covered.change_uuid"""
     wanted = set(record_uuids)
     found: dict[str, list[ChangeSinceRow]] = {record_uuid: [] for record_uuid in wanted}
-    for r, s, c, t, u, e, p in conn.execute(query, (_json_set(wanted),)):
-        found[str(r)].append(ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p)))
+    for r, s, c, t, u, e, p, n in conn.execute(query, (_json_set(wanted),)):
+        found[str(r)].append(ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p), bool(n)))
     return found
 
 
@@ -260,3 +268,12 @@ def all_touches(conn: sqlite3.Connection) -> list[TouchRow]:
 
 def all_change_edits(conn: sqlite3.Connection) -> list[tuple[str, int, str]]:
     return [(str(c), int(s), str(p)) for c, s, p in conn.execute("SELECT change_uuid, seq, path FROM change_edits ORDER BY seq")]
+
+
+def record_paths(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> dict[str, set[str]]:
+    """Each path a commit touched each record at: one query."""
+    query = f"SELECT record_uuid, path FROM touches WHERE record_uuid {IN_SET}"
+    found: dict[str, set[str]] = {}
+    for record_uuid, path in conn.execute(query, (_json_set(record_uuids),)):
+        found.setdefault(str(record_uuid), set()).add(str(path))
+    return found

@@ -8,6 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
   - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
   - {record_kind: decision, record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, record_title: "A citation names a merged version by its number, and a pending one by the end of its Change's UUID"}
+  - {record_kind: decision, record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, record_title: "One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them"}
 ---
 
 # Versioning
@@ -24,9 +25,10 @@ What names a state and what names a thing, how a record's number is worked out, 
 
 1. **Git holds history.** Write no version number into a file except a citation's version (§ Citations), generate no manifest of versions, and keep no copies or archive of old versions.
 2. **A Change declares its effect on each record it covers**, one of `registry:change-effects`. When it is unclear whether intent changed, it is `altered`. Only `altered` raises a number. A kernel migration's mechanical touch is `migrated`, which the index ignores: it lists no version and makes no citation out of date.
-3. **The number is 1 plus the Changes that altered the record**, counted up to a commit on the default branch's first-parent line (`task versions -- number UUID [--at COMMIT]`, `task versions -- list UUID`). It is counted per Change, never per commit, so a request merged by merge commit, rebase or squash counts once, and a Change record edited after it merged changes no count (`task versions -- agreement` reports the edit).
-4. **One altering Change per record per pull request.** Two Changes in one pull request that would each alter a record fold into one Change (`task versions -- check-changes`). An early merge and a revert are new Changes and count again; numbers never go down.
-5. **Where a number cannot be worked out.** A shallow checkout, a release archive or an installed standard module has no history, so it shows no number and judges no citation. A number wanted there is stamped when the copy is made, as part of the release.
+3. **A backlog-only edit makes no version.** Editing only backlog items needs no Change, and a Change that covers only backlog items raises none of their numbers and lists no version of them, whatever effect it declares (`guideline:changes-and-commits` § Backlog-Only Changes). A backlog item a Change alters beside other records takes a version as any record does.
+4. **The number is 1 plus the Changes that altered the record**, counted up to a commit on the default branch's first-parent line (`task versions -- number UUID [--at COMMIT]`, `task versions -- list UUID`). It is counted per Change, never per commit, so a request merged by merge commit, rebase or squash counts once, and a Change record edited after it merged changes no count (`task versions -- agreement` reports the edit).
+5. **One altering Change per record per pull request.** Two Changes in one pull request that would each alter a record fold into one Change (`task versions -- check-changes`). An early merge and a revert are new Changes and count again; numbers never go down.
+6. **Where a number cannot be worked out.** A shallow checkout, a release archive or an installed standard module has no history, so it shows no number and judges no citation. A number wanted there is stamped when the copy is made, as part of the release.
 
 ## Citations
 
@@ -45,7 +47,7 @@ What names a state and what names a thing, how a record's number is worked out, 
 2. **Run `task versions -- prepare` once per clone**, at session start. It turns on git's commit-graph with changed-path filters, which git does not turn on by default (git-scm.com, "git-commit-graph" § Configuration, `commitGraph.changedPaths` "Defaults to unset", https://git-scm.com/docs/git-commit-graph, read 2026-12-08) and a clone does not copy (TODO(verify)), and has every fetch keep them written.
 3. **What it refuses and how it fails.** It refuses a shallow clone, whose counts would be wrong without an error. In a clone made without file contents it fetches the Change records and records it needs in one request. A damaged index, or one in another format, is deleted and rebuilt. One session writes at a time; another waits and then finds nothing to add. A question about an older commit is answered from the rows it has and never triggers a rebuild.
 4. **Checks read a range and the index**, never all history. A pull request's check (`task versions -- check-changes --base BASE`) reads its range alone and fails closed when the range is not fetched whole.
-5. **What disagrees** (`task versions -- agreement`, `check-changes`): a Change declaring a record its commits did not touch, other than one it supersedes; a commit touching a record no Change declares; a commit naming a Change no record holds; a Change record edited after it reached the default branch; a Change record outside its day's folder; and, in a pull request, two Changes altering one record. Index registries are left out, since their rows follow the records they list.
+5. **What disagrees** (`task versions -- agreement`, `check-changes`): a Change declaring a record its commits did not touch, other than one it supersedes; a commit touching a record no Change declares, other than a backlog item edited with no Change; a commit naming a Change no record holds; a Change record edited after it reached the default branch; a Change record outside its day's folder; and, in a pull request, two Changes altering one record. Index registries are left out, since their rows follow the records they list.
 
 ## Variants
 

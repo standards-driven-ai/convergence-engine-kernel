@@ -114,6 +114,41 @@ class TestNumbers:
         assert [row.effect for row in queries.changes_since(found, RECORD, seq)] == ["corrected", "altered"]
         assert queries.citation_state(found, tmp_path, citation("v1")).status == "out-of-date"
 
+    def test_a_backlog_only_change_makes_no_version_of_its_backlog_items(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        backlog_path = "backlog/a-gap.md"
+        repository.request("add-gap", "merge", change_uuid(2), [Covered(OTHER, "added")], {backlog_path: record_text(OTHER, "a-gap", "x")})
+        repository.request(
+            "edit-gap", "merge", change_uuid(3), [Covered(OTHER, "altered")], {backlog_path: record_text(OTHER, "a-gap", "y")}
+        )
+        found = refresh(tmp_path)
+        assert queries.record_number(found, OTHER) == 1
+        assert [version.change_uuid for version in queries.record_versions(found, OTHER)] == []
+        assert queries.citation_state(found, tmp_path, citation("v1", OTHER)).status == "current"
+
+    def test_a_change_covering_a_backlog_item_and_more_makes_a_version_of_each(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        backlog_path = "backlog/a-gap.md"
+        repository.request("add-gap", "merge", change_uuid(2), [Covered(OTHER, "added")], {backlog_path: record_text(OTHER, "a-gap", "x")})
+        repository.request(
+            "edit-both",
+            "merge",
+            change_uuid(3),
+            [Covered(OTHER, "altered"), Covered(RECORD, "altered")],
+            {backlog_path: record_text(OTHER, "a-gap", "y"), RECORD_PATH: record_text(RECORD, "record", "y")},
+        )
+        found = refresh(tmp_path)
+        assert (queries.record_number(found, OTHER), queries.record_number(found, RECORD)) == (2, 2)
+
+    def test_a_backlog_item_edited_with_no_change_is_no_disagreement(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.write("backlog/a-gap.md", record_text(OTHER, "a-gap", "x"))
+        repository.commit("Log a gap")
+        assert queries.agreement_problems(refresh(tmp_path)) == []
+        repository.write(OTHER_PATH, record_text(standing_uuid(3), "other", "x"))
+        repository.commit("Unnamed")
+        assert [problem.problem_kind for problem in queries.agreement_problems(refresh(tmp_path))] == ["unnamed-change"]
+
     def test_two_records_are_counted_apart(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         repository.request("other", "merge", change_uuid(2), [Covered(OTHER, "added")], {OTHER_PATH: record_text(OTHER, "other", "x")})

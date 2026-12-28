@@ -11,6 +11,7 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
+from convergence_engine_kernel.backlog_only import is_backlog_item_path, is_backlog_only_change
 from convergence_engine_kernel.versions import history, store
 from convergence_engine_kernel.versions.change_records import (
     CHANGE_RECORDS_DIRECTORY,
@@ -89,13 +90,21 @@ def touch_rows(own: list[CommitChanges], texts: dict[str, str]) -> list[store.To
     return rows
 
 
+def counts_versions(conn: sqlite3.Connection, declaration: ChangeDeclaration) -> bool:
+    """Whether a Change makes versions of what it covers: a backlog-only Change, one covering only records its commits
+    touched as backlog items, makes none (guideline:versioning § A Record's Number)."""
+    paths = store.record_paths(conn, (item.record_uuid for item in declaration.covered))
+    backlog_items = {record_uuid for record_uuid, at in paths.items() if any(is_backlog_item_path(path) for path in at)}
+    return not is_backlog_only_change(declaration, backlog_items)
+
+
 def _record_appearances(conn: sqlite3.Connection, first_parent: list[CommitChanges], seq_of: dict[str, int], texts: dict[str, str]) -> None:
     for entry in first_parent:
         seq = seq_of[entry.commit]
         for path, declaration in _declarations_added(entry, texts):
             if store.change_seq(conn, declaration.change_uuid) is None:
                 covered = [(item.record_uuid, item.effect) for item in declaration.covered]
-                store.insert_change(conn, declaration.change_uuid, seq, path, covered)
+                store.insert_change(conn, declaration.change_uuid, seq, path, covered, counts_versions(conn, declaration))
             else:
                 store.insert_change_edit(conn, declaration.change_uuid, seq, path)
 
@@ -121,8 +130,8 @@ def ingest(conn: sqlite3.Connection, root: Path, tip: str, since: str | None, li
         seq += 1
         store.insert_line_commit(conn, seq, commit.commit, commit.committed_at)
         seq_of[commit.commit] = seq
-    _record_appearances(conn, first_parent, seq_of, texts)
     store.insert_touches(conn, touch_rows(own, texts))
+    _record_appearances(conn, first_parent, seq_of, texts)
     return seq
 
 
@@ -222,6 +231,7 @@ def pull_request_index(root: Path, base: str, head: str) -> VersionIndex:
     where it first reached the line (`range_index`, `refresh`)."""
     pull_request = range_index(root, base, head)
     for declaration in _declarations_at(root, pull_request.tip):
-        store.replace_covered(pull_request.conn, declaration.change_uuid, [(item.record_uuid, item.effect) for item in declaration.covered])
+        covered = [(item.record_uuid, item.effect) for item in declaration.covered]
+        store.replace_covered(pull_request.conn, declaration.change_uuid, covered, counts_versions(pull_request.conn, declaration))
     store.clear_change_edits(pull_request.conn)
     return pull_request
