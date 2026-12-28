@@ -188,13 +188,16 @@ class TestParsing:
         # The main session's definition names no model: the person chooses it (guideline:model-pinning § Agent Definitions).
         (lead,) = [each for each in definitions.agents if each.name == "engine-lead"]
         assert (lead.model, lead.model_grade, lead.tools) == (None, None, None)
-        assert len(reviewers) + len(consideration) + 1 == len(definitions.agents)
+        identities = {each.name for each in definitions.agents if each.identity}
+        assert identities == {"engine-lead", "engine-delegate"}
+        assert len(reviewers) + len(consideration) + len(identities) == len(definitions.agents)
         grade_models = read_grade_models(KERNEL_ROOT)
         for harness in (CLAUDE_CODE, OPENCODE):
             for each in definitions.agents:
                 files = render_agent_files(harness, each, {}, grade_models)
                 assert all(is_rendered(file.text) for file in files)
-                assert bool(files) is (harness == OPENCODE or each.name != "engine-lead")
+                # The main session is OpenCode's primary agent; a delegate is the harness's own general agent, rendered nowhere.
+                assert bool(files) is (each.name != "engine-delegate" and (harness == OPENCODE or each.name != "engine-lead"))
 
 
 class TestModels:

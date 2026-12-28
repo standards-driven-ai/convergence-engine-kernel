@@ -4,6 +4,7 @@ agent_definition_slug: engine-lead
 title: "Engine Lead"
 record_schema_version: 1
 description: "The main session of the repository it runs in, never started as a subagent; shaped by the repository's own instructions and the standards it selects."
+identity: true
 ---
 
 # Engine Lead
