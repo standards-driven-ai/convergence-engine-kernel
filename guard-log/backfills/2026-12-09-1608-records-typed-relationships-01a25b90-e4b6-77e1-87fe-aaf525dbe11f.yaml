@@ -6,7 +6,7 @@ record_schema_version: 1
 backfills_run_log_uuid: 01a25b90-e4b6-77e1-87fe-aaf525dbe11f
 backfilled: true
 backfilled_on: 2026-12-28
-backfilled_by_kernel_commit: 5892c43838fe566fd42090a163e4c965fd695175
+backfilled_by_kernel_commit: ed88f2b7cf279c4436accd3b6f7f04f94e62607d
 cost:
   measured: true
   totals:
@@ -33,13 +33,13 @@ cost:
     reading:
       change:
         files: 14
-        approximate_tokens: 17680
+        approximate_tokens: 17651
       battery:
         files: 3
         approximate_tokens: 13442
       reference:
-        files: 0
-        approximate_tokens: 3130
+        files: 1
+        approximate_tokens: 3159
       other:
         files: 0
         approximate_tokens: 15
@@ -80,17 +80,17 @@ cost:
     help_calls: 0
     reading:
       change:
-        files: 11
-        approximate_tokens: 17819
+        files: 10
+        approximate_tokens: 16983
       battery:
         files: 3
         approximate_tokens: 13573
       reference:
-        files: 0
-        approximate_tokens: 2072
+        files: 1
+        approximate_tokens: 2954
       other:
         files: 0
-        approximate_tokens: 61
+        approximate_tokens: 15
     turns_by_class:
       read-change:
         turns: 4
@@ -173,14 +173,14 @@ cost:
     help_calls: 0
     reading:
       change:
-        files: 2
-        approximate_tokens: 10181
+        files: 3
+        approximate_tokens: 10953
       battery:
         files: 2
         approximate_tokens: 12087
       reference:
-        files: 1
-        approximate_tokens: 771
+        files: 0
+        approximate_tokens: 0
       other:
         files: 0
         approximate_tokens: 15
@@ -212,14 +212,14 @@ cost:
     help_calls: 0
     reading:
       change:
-        files: 3
-        approximate_tokens: 18090
+        files: 4
+        approximate_tokens: 18350
       battery:
         files: 2
         approximate_tokens: 11904
       reference:
-        files: 3
-        approximate_tokens: 16691
+        files: 2
+        approximate_tokens: 16432
       other:
         files: 0
         approximate_tokens: 15
@@ -264,16 +264,16 @@ cost:
     reading:
       change:
         files: 15
-        approximate_tokens: 26370
+        approximate_tokens: 23608
       battery:
         files: 2
         approximate_tokens: 12432
       reference:
-        files: 0
-        approximate_tokens: 1435
+        files: 2
+        approximate_tokens: 4335
       other:
         files: 0
-        approximate_tokens: 152
+        approximate_tokens: 15
     turns_by_class:
       read-change:
         turns: 4
@@ -311,14 +311,14 @@ cost:
     help_calls: 0
     reading:
       change:
-        files: 13
-        approximate_tokens: 24378
+        files: 11
+        approximate_tokens: 23551
       battery:
         files: 2
         approximate_tokens: 11898
       reference:
-        files: 1
-        approximate_tokens: 13984
+        files: 4
+        approximate_tokens: 14812
       other:
         files: 0
         approximate_tokens: 15
@@ -357,16 +357,16 @@ cost:
     reading:
       change:
         files: 12
-        approximate_tokens: 17414
+        approximate_tokens: 17335
       battery:
         files: 2
         approximate_tokens: 12002
       reference:
         files: 0
-        approximate_tokens: 18512
+        approximate_tokens: 18925
       other:
         files: 0
-        approximate_tokens: 349
+        approximate_tokens: 15
     turns_by_class:
       read-change:
         turns: 6
@@ -527,17 +527,17 @@ cost:
     help_calls: 0
     reading:
       change:
-        files: 12
-        approximate_tokens: 12605
+        files: 11
+        approximate_tokens: 12598
       battery:
         files: 2
         approximate_tokens: 11919
       reference:
         files: 1
-        approximate_tokens: 15420
+        approximate_tokens: 15175
       other:
-        files: 0
-        approximate_tokens: 15
+        files: 1
+        approximate_tokens: 267
     turns_by_class:
       read-change:
         turns: 4
@@ -644,14 +644,14 @@ cost:
     help_calls: 0
     reading:
       change:
-        files: 4
-        approximate_tokens: 9094
+        files: 3
+        approximate_tokens: 8027
       battery:
         files: 2
         approximate_tokens: 3997
       reference:
-        files: 1
-        approximate_tokens: 249
+        files: 3
+        approximate_tokens: 1316
       other:
         files: 0
         approximate_tokens: 15
@@ -689,17 +689,17 @@ cost:
     help_calls: 0
     reading:
       change:
-        files: 5
-        approximate_tokens: 9226
+        files: 3
+        approximate_tokens: 8197
       battery:
         files: 2
         approximate_tokens: 4111
       reference:
-        files: 0
-        approximate_tokens: 0
+        files: 2
+        approximate_tokens: 2216
       other:
         files: 0
-        approximate_tokens: 1202
+        approximate_tokens: 15
     turns_by_class:
       read-change:
         turns: 5
@@ -768,16 +768,16 @@ cost:
     reading:
       change:
         files: 2
-        approximate_tokens: 13550
+        approximate_tokens: 8485
       battery:
         files: 2
         approximate_tokens: 3970
       reference:
-        files: 0
-        approximate_tokens: 927
+        files: 1
+        approximate_tokens: 1372
       other:
         files: 0
-        approximate_tokens: 347
+        approximate_tokens: 4967
     turns_by_class:
       read-change:
         turns: 3
@@ -816,13 +816,13 @@ cost:
     reading:
       change:
         files: 2
-        approximate_tokens: 7945
+        approximate_tokens: 7453
       battery:
         files: 3
         approximate_tokens: 6136
       reference:
         files: 0
-        approximate_tokens: 4035
+        approximate_tokens: 4526
       other:
         files: 0
         approximate_tokens: 15

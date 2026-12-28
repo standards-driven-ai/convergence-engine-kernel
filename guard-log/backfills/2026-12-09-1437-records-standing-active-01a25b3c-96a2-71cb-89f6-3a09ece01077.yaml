@@ -6,7 +6,7 @@ record_schema_version: 1
 backfills_run_log_uuid: 01a25b3c-96a2-71cb-89f6-3a09ece01077
 backfilled: true
 backfilled_on: 2026-12-28
-backfilled_by_kernel_commit: 5892c43838fe566fd42090a163e4c965fd695175
+backfilled_by_kernel_commit: ed88f2b7cf279c4436accd3b6f7f04f94e62607d
 cost:
   measured: true
   totals:
@@ -165,13 +165,13 @@ cost:
     reading:
       change:
         files: 1
-        approximate_tokens: 201
+        approximate_tokens: 276
       battery:
         files: 3
         approximate_tokens: 2705
       reference:
-        files: 1
-        approximate_tokens: 75
+        files: 0
+        approximate_tokens: 0
       other:
         files: 0
         approximate_tokens: 15
@@ -288,13 +288,13 @@ cost:
     reading:
       change:
         files: 1
-        approximate_tokens: 201
+        approximate_tokens: 267
       battery:
         files: 3
         approximate_tokens: 2540
       reference:
-        files: 1
-        approximate_tokens: 3519
+        files: 0
+        approximate_tokens: 3453
       other:
         files: 0
         approximate_tokens: 15
