@@ -119,3 +119,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-28-our-own-files-are-cited-by-repository-and-path` | A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL |
 | `decision:2026-12-28-a-key-may-change-type-under-its-name-before-release` | Before release, a key may change type under its name in one kernel-wide migration |
 | `decision:2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them` | A Change shows the sections it altered, and a Decision a pull request adds names each part it changes |
+| `decision:2026-12-28-questions-belong-to-the-session-and-interfaces-bridge-sessions` | Questions belong to the session that raised them; the steward, or an engine worked with directly, brings them to the right member, and interfaces bridge sessions to a common view |
