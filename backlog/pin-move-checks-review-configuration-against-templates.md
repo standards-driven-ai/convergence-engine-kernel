@@ -23,7 +23,7 @@ When a repository moves its kernel pin, a check compares its review configuratio
 
 ## Why It Matters
 
-A repository that falls behind the templates loses checks without anyone noticing: a guardrail every engine selects goes unselected, the hook stops checking that the reviewer files are current, and `generated_files` names paths the tools no longer write, so generated files reach reviewers' diffs as if hand-written. Nothing reports it; it surfaces only when someone happens to compare.
+A repository that falls behind the templates loses checks without anyone noticing: a guardrail the kernel's template selects goes unselected, the hook stops checking that the reviewer files are current, and `generated_files` names paths the tools no longer write, so generated files reach reviewers' diffs as if hand-written. Nothing reports it; it surfaces only when someone happens to compare.
 
 ## Context to Resume
 
