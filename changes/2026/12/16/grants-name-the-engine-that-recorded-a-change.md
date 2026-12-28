@@ -23,6 +23,8 @@ The guideline's `governed_by` names `decision:2026-12-15-a-change-names-what-ask
 
 Later in the same request, § Signed Statements states that a field naming a member as the one who did or supplied something, declared `attested_by_named_member` (such as `recorded_by` in its member form), counts only under that member's signed statement, as a mark does; the mechanism is `change:a-member-named-as-actor-counts-only-under-their-signed-statement`, and one Change alters this guideline in the request, so its text is carried here.
 
+The guideline's `governed_by` names, in `backs_section`, the Decisions this request adds for each part it changed (`CHANGED_PART_BACKED`): § Ratifying a Record by `decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it` and `decision:2026-12-23-a-records-scope-names-the-part-of-the-repository-it-governs-or-is-about`, and § Signed Statements by `decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement`.
+
 ## Rationale
 
 The maintainer asked for the `ratify-change` capability to reach the Changes an engine records, wherever they live, without authority over the engine's own repository. The new key sits beside the other `within` keys of a grant statement and follows their whole-value wildcard rule. The maintainer also ruled that only an omitted key means everywhere, since an empty list read as its opposite; removing one changes no grant's reach under the rule it replaces, so the grant kind keeps its schema version (`guideline:shapes-and-migrations` § Changing a Shape, 5).

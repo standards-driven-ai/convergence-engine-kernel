@@ -9,6 +9,9 @@ governed_by:
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
   - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
   - {record_kind: decision, record_uuid: df0731d6-9815-4fff-81a7-3670e888ae7b, record_title: "Only a narrowing key left out holds everywhere; an empty one is refused", backs_section: "Grants"}
+  - {record_kind: decision, record_uuid: d71a421a-2164-481c-a0cf-3ff965078097, record_title: "A living standard takes its standing from the Decisions that back it", backs_section: "Ratifying a Record"}
+  - {record_kind: decision, record_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, record_title: "A record's scope names the part of the repository it governs or is about", backs_section: "Ratifying a Record"}
+  - {record_kind: decision, record_uuid: 9ebdf23f-a631-44a4-bcfc-675d342788bf, record_title: "A member named as the one who acted counts only under that member's signed statement", backs_section: "Signed Statements"}
 ---
 
 # Members, Grants and Ratification
