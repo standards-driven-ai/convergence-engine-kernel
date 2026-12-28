@@ -26,7 +26,7 @@ from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGUR
 from convergence_engine_kernel.group_configuration.options import SUBDIRECTORY_HEADING as GROUP_SUBDIRECTORY_HEADING
 from convergence_engine_kernel.group_configuration.reading import kernel_options
 from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
-from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
+from convergence_engine_kernel.harness.definitions import AGENT_DEFINITION_KIND, AGENT_DEFINITIONS, SHIPPED_DEFINITIONS, SKILL_DEFINITIONS
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.agent_definition_checks import check_agent_definitions
 from convergence_engine_kernel.lint.change_checks import (
@@ -64,6 +64,7 @@ from convergence_engine_kernel.lint.configuration_checks import (
 from convergence_engine_kernel.lint.conflict_markers import check_conflict_markers
 from convergence_engine_kernel.lint.exception_checks import apply_waivers, check_assumption_gates, check_assumption_overturns, read_waivers
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.lint.former_titles import former_titles
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, check_members_and_grants, machine_workspace_reader
 from convergence_engine_kernel.lint.module_checks import (
     check_bundles,
@@ -94,7 +95,7 @@ from convergence_engine_kernel.lint.read_point_checks import (
     retired_read_point_findings,
     unchecked_findings,
 )
-from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by
+from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by, cited_definition_uuids
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
     check_index_registry,
@@ -940,7 +941,40 @@ def _check_references(
     """Reference objects; history is read only when one of them names a record that is not present."""
     unresolved = frozenset(reference.record_uuid for _, reference in checked_references(local)) - by_uuid.keys()
     retired = _retired_summaries(files, kinds, vocabularies, deleted, unresolved) if unresolved else {}
-    return check_references(local, by_uuid, retired)
+    return check_references(local, by_uuid, retired, _former_titles_reader(files.root))
+
+
+def _definition_titles(
+    files: RepositoryFiles, kinds: RecordKinds, vocabularies: Vocabularies, local: list[RecordSummary], deleted: list[DeletedFile]
+) -> dict[str, tuple[str, str]]:
+    """Each agent definition's title and path, by UUID: those here and in the pinned kernel, then, for a UUID a record's
+    `recorded_by` names that neither holds, one retired by deleting its file, as its last text in history read it."""
+    found = {
+        definition.record_uuid: (definition.title, _definition_path(files, definition.slug))
+        for definition in definition_records(files.root).values()
+    }
+    cited = frozenset(cited_definition_uuids(local, files.text)) - found.keys()
+    retired = _retired_summaries(files, kinds, vocabularies, deleted, cited) if cited else {}
+    found.update(
+        {
+            record_uuid: (summary.title, summary.path)
+            for record_uuid, summary in retired.items()
+            if summary.kind_name == AGENT_DEFINITION_KIND and summary.title
+        }
+    )
+    return found
+
+
+def _definition_path(files: RepositoryFiles, slug: str) -> str:
+    """Where an agent definition sits in this repository: its own home, else the kernel's shipped one."""
+    own = (AGENT_DEFINITIONS / f"{slug}.md").as_posix()
+    return own if files.exists(own) else (SHIPPED_DEFINITIONS / AGENT_DEFINITIONS.name / f"{slug}.md").as_posix()
+
+
+def _former_titles_reader(root: Path) -> Callable[[RecordSummary], frozenset[str]]:
+    """The titles a record held before, read from its file's history once per record and only when asked."""
+    read = cache(lambda path: former_titles(root, path))
+    return lambda target: read(target.path)
 
 
 def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: frozenset[tuple[str, str]]) -> list[Finding]:
@@ -1302,7 +1336,8 @@ def lint_scope(
             kinds,
             _pinned_models(root),
             lambda entry: reference_object_problem(entry, reference_versions, ()),
-            {definition.record_uuid: definition.title for definition in definition_records(root).values()},
+            _definition_titles(files, kinds, vocabularies, local, deleted),
+            cache(lambda record_uuid, path: former_titles(files.root, path)),
         )
     )
     findings.extend(_check_run_logs(files, vocabularies))

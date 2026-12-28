@@ -7,7 +7,7 @@ UUID in exactly one place.
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from convergence_engine_kernel.front_matter import split_front_matter
@@ -23,6 +23,9 @@ _DECISION_SLUG = re.compile(r"`decision:([a-z0-9][a-z0-9.-]*)`")
 class IndexRegistry:
     path: str
     listed: list[tuple[str, str]]
+
+
+FormerTitles = Callable[[RecordSummary], frozenset[str]]  # the titles a record held before its current one
 
 
 def records_by_uuid(local: Iterable[RecordSummary], installed: Iterable[RecordSummary]) -> dict[str, RecordSummary]:
@@ -74,7 +77,10 @@ def checked_references(local: Iterable[RecordSummary]) -> list[tuple[RecordSumma
 
 
 def check_references(
-    local: list[RecordSummary], by_uuid: Mapping[str, RecordSummary], retired_by_uuid: Mapping[str, RecordSummary] | None = None
+    local: list[RecordSummary],
+    by_uuid: Mapping[str, RecordSummary],
+    retired_by_uuid: Mapping[str, RecordSummary] | None = None,
+    former_titles: FormerTitles | None = None,
 ) -> list[Finding]:
     """Each reference object resolves to one record, names its kind and title, and any section is a heading of it.
     A record retired by deleting its file (`retired`, its kind by UUID) still resolves for its kind.
@@ -82,7 +88,8 @@ def check_references(
     A record deleted once its work was done (a backlog item, once resolved) still resolves, from its last text in
     history (`retired_by_uuid`), so a reference to it is told apart from a wrong one. Relationship fields are checked by
     the relationship checks; a reference naming another workspace is checked against that workspace, which lint does
-    not read yet.
+    not read yet. A sealed record's reference may keep a title the record held before (`former_titles`), since a sealed
+    record is never rewritten after a retitle.
     """
     retired_by_uuid = retired_by_uuid or {}
     findings: list[Finding] = []
@@ -99,12 +106,22 @@ def check_references(
                 )
             )
             continue
-        findings.extend(target_findings(summary, reference.field, reference.record_kind, reference.record_title, reference.section, target))
+        findings.extend(
+            target_findings(
+                summary, reference.field, reference.record_kind, reference.record_title, reference.section, target, former_titles
+            )
+        )
     return findings
 
 
 def target_findings(
-    summary: RecordSummary, field: str, record_kind: str, record_title: str, section: str | None, target: RecordSummary
+    summary: RecordSummary,
+    field: str,
+    record_kind: str,
+    record_title: str,
+    section: str | None,
+    target: RecordSummary,
+    former_titles: FormerTitles | None = None,
 ) -> list[Finding]:
     if target.kind_name != record_kind:
         return [
@@ -113,7 +130,8 @@ def target_findings(
             )
         ]
     findings = []
-    if target.title is not None and target.title != record_title:
+    kept_by_sealed = summary.sealed and former_titles is not None and record_title in former_titles(target)
+    if target.title is not None and target.title != record_title and not kept_by_sealed:
         findings.append(
             Finding(
                 "REFERENCE_TITLE",

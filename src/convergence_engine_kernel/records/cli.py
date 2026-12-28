@@ -52,6 +52,7 @@ from convergence_engine_kernel.records.create import (
 from convergence_engine_kernel.records.overturn import overturn_assumption
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_from_harness
+from convergence_engine_kernel.records.retitle import run_retitle
 from convergence_engine_kernel.records.scopes import requested_scope, scope_of_new_change
 from convergence_engine_kernel.records.tables import sort_union_tables
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX
@@ -293,6 +294,20 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     select.add_argument("--clear", action="store_true", help="select none")
     select.add_argument("--root", default=".", help="the repository root (default: the current directory)")
 
+    retitle = commands.add_parser(
+        "retitle", help="give a record a new title, and where safe a new slug, rewriting every copy held elsewhere"
+    )
+    retitle.add_argument("record", help="the record's UUID, or kind:slug")
+    retitle.add_argument("--title", default=None, help="the new title; becomes its H1")
+    retitle.add_argument(
+        "--slug", default=None, help="the new slug: refused unless safe (artifact-types/registry.md § The Record Header, rule 6)"
+    )
+    retitle.add_argument(
+        "--copies-only", action="store_true", help="set every copy of the title here to the record's current title, wherever it is held"
+    )
+    retitle.add_argument("--dry-run", action="store_true", help="list every file it would change, and change nothing")
+    retitle.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+
     paths = commands.add_parser("write-changed-paths", help="where squash merging is allowed: store each open Change's changed paths")
     paths.add_argument("--base", required=True, help="the branch the work merges into")
     paths.add_argument("--root", default=".", help="the repository root (default: the current directory)")
@@ -441,6 +456,13 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "sort-tables":
         for relative in sort_union_tables(root):
             print(f"engine-record: re-sorted {relative}")
+        return 0
+    if arguments.command == "retitle":
+        try:
+            run_retitle(root, arguments.record, arguments.title, arguments.slug, arguments.copies_only, arguments.dry_run, print)
+        except KernelError as error:
+            print(f"engine-record: {error}", file=sys.stderr)
+            return 2
         return 0
     today = datetime.date.today()
     if arguments.command == "ratify":

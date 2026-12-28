@@ -1,0 +1,36 @@
+---
+change_uuid: 01a2bea9-1817-72d2-858d-4f6c71e713c2
+change_slug: the-record-tools-retitle-and-reslug-a-record
+title: "The record tools retitle a record, and reslug it where safe, rewriting every copy of its title"
+record_schema_version: 2
+scope: {scope_kind: repository-wide}
+concerns: [repository-structure]
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
+covers_records: [{record_uuid: 78efaa85-8987-479e-aa12-c2cd46be20de, effect: added}, {record_uuid: c1ab2c42-70bb-4397-8a40-7a6bcc63a332, effect: retired}]
+requested_in: member-request
+request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+conforms_to:
+  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "The Record Header", version: v1+0291ef}
+---
+
+# The record tools retitle a record, and reslug it where safe, rewriting every copy of its title
+
+## Change
+
+`engine-record retitle RECORD` gives a record a new title (`--title`) and, where safe, a new slug (`--slug`), rewriting every copy of its title the repository holds: its header and H1, the `record_title` of every reference object naming it in Markdown front matter and YAML files, `recorded_by`'s agent definition included, and its row in an index registry; with a reslug, its slug field, its file name (`git mv`) and every `kind:slug` citation in the tracked text files. `--dry-run` lists every file it would change and changes none; `--copies-only` sets the copies to the current title of a record held here, in the pinned kernel or in a standard module in force.
+
+- **Sealed records:** a sealed record on the default branch is never rewritten. The tool keeps it as it is and lists it; lint accepts in a sealed record's reference (`REFERENCE_TITLE`) and in its `recorded_by` (`RECORDED_BY`) any title the cited record has held, read once per record from its file's history (`lint/former_titles.py`). A sealed record that has merged is refused as the record retitled.
+- **A deleted agent definition** still resolves for `recorded_by` from history, as a deleted record already does for a reference.
+- **Safe to reslug:** the record has not reached the default branch; its kind is not a guardrail, a registry or an agent definition, whose slugs are keys; its home names only its file after the slug; the new slug fits its kind, a dated slug keeping its date, and is free. Elsewhere the command refuses and says why.
+- `backlog:retitling-and-reslugging-a-record` is retired by deleting its file, done.
+- The draft Decision `decision:2026-12-28-a-record-is-retitled-by-the-record-tools-and-reslugged-only-before-it-merges` is added; § The Record Header, rule 6, of `artifact-types/registry.md` states the rule, under `change:a-change-names-its-request-and-recording-engine`, the registry's altering Change in this pull request.
+
+## Rationale
+
+The request asked for a command that retitles and, where safe, reslugs a record, rewriting every copy of its title, and that also covers a cited agent definition, whose retitle or deletion made every record naming it fail. A sealed record's copy cannot be rewritten without breaking its seal, so the copy stays and lint reads it as the title at the time. Rule 6 of § The Record Header is applied as the rule a reference's title is checked by, now with that exception.
+
+The backlog item was added in this same unmerged pull request by `change:backlog-records-retitling-and-reslugging-a-record`. Removing both it and that Change was weighed as cleaner, since neither would then reach the default branch; but the commit that added them names that Change in its trailer, and with the Change record gone the range check refuses it (`CHANGE_TRAILER_RESOLVES`: its record is not in the range's tip), and that commit is not this work's to rewrite. So the backlog item is retired the way `backlog/README.md` says a done one is, by deleting its file in the change that resolves it, and the Change that added it stays true.
+
+## Consequences
+
+A retitle is one command, and its dry run shows its reach before anything is written. A reslug after a record merges is refused; a record that must take a new slug then is superseded by a new one. Other repositories refresh their copies of a retitled kernel record with `--copies-only` when they move their pin. The retired backlog item still resolves for any citation of it, from history.
