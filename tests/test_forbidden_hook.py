@@ -37,7 +37,7 @@ def write_local_strings(checkout: Path, *strings: str) -> None:
 def commit_file(root: Path, path: str, text: str, message: str) -> str:
     (root / path).write_text(text)
     git(root, "add", path)
-    git(root, "commit", "-q", "--no-verify", "-m", message)
+    git(root, "commit", "-q", "-m", message)
     return git(root, "rev-parse", "HEAD").strip()
 
 
@@ -50,7 +50,7 @@ def engine(engine_repository: Path) -> Path:
     """A scaffolded engine committed on `main`, its main checkout holding a local list of one string."""
     git(engine_repository, "init", "-q", "-b", "main")
     git(engine_repository, "add", "-A")
-    git(engine_repository, "commit", "-q", "--no-verify", "-m", "start")
+    git(engine_repository, "commit", "-q", "-m", "start")
     write_local_strings(engine_repository, LOCAL_STRING)
     return engine_repository
 
@@ -126,7 +126,7 @@ class TestExistingContentNeverBlocks:
         bare = tmp_path / "remote.git"
         git(tmp_path, "init", "-q", "--bare", str(bare))
         git(carrying, "remote", "add", "origin", str(bare))
-        git(carrying, "push", "-q", "--no-verify", "origin", "main")
+        git(carrying, "push", "-q", "origin", "main")
         pushed = git(carrying, "rev-parse", "HEAD").strip()
         head = commit_file(carrying, "notes.md", f"one\nby {LOCAL_STRING}\nthree, edited\n", "edits another line")
         assert check_pushed(carrying, f"refs/heads/main {head} refs/heads/main {pushed}\n").found == ()
@@ -157,7 +157,7 @@ class TestPushed:
         bare = tmp_path / "remote.git"
         git(tmp_path, "init", "-q", "--bare", str(bare))
         git(engine, "remote", "add", "origin", str(bare))
-        git(engine, "push", "-q", "--no-verify", "origin", "main")
+        git(engine, "push", "-q", "origin", "main")
         return bare
 
     def push_line(self, engine: Path, remote_object: str) -> str:
@@ -172,7 +172,7 @@ class TestPushed:
 
     def test_commits_the_remote_already_holds_are_not_checked_again(self, engine: Path, remote: Path) -> None:
         commit_file(engine, "notes.md", f"by {LOCAL_STRING}\n", "pushed before the string was listed")
-        git(engine, "push", "-q", "--no-verify", "origin", "main")
+        git(engine, "push", "-q", "origin", "main")
         pushed = git(engine, "rev-parse", "HEAD").strip()
         commit_file(engine, "other.md", "clean\n", "the new commit")
         assert check_pushed(engine, self.push_line(engine, pushed)).found == ()
@@ -290,7 +290,10 @@ class TestThroughGit:
         git(tmp_path, "init", "-q", "--bare", str(bare))
         git(engine, "remote", "add", "origin", str(bare))
         assert self.run_git(engine, hooked, "push", "-q", "origin", "main").returncode == 0
-        adding = commit_file(engine, "notes.md", f"by {LOCAL_STRING}\n", "skips the commit hook")
+        elsewhere = tmp_path / "a-clone-without-the-hooks"  # how a commit the pre-commit hook never saw arrives
+        git(tmp_path, "clone", "-q", str(engine), str(elsewhere))
+        adding = commit_file(elsewhere, "notes.md", f"by {LOCAL_STRING}\n", "made where the hooks are not installed")
+        git(engine, "pull", "-q", "--ff-only", str(elsewhere), "main")
         refused = self.run_git(engine, hooked, "push", "-q", "origin", "main")
         assert refused.returncode != 0 and f"notes.md:1 in commit {adding[:12]}" in refused.stderr
         assert LOCAL_STRING.lower() not in (refused.stdout + refused.stderr).lower()
