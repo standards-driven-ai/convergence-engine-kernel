@@ -9,6 +9,7 @@ from pathlib import Path
 from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
 from convergence_engine_kernel.front_matter import split_front_matter
+from convergence_engine_kernel.harness.known_models import known_models
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint.config import CONFIG_FILE, config_from_mapping, read_config
@@ -27,8 +28,10 @@ from convergence_engine_kernel.records.change_commands import (
     select_new_change,
 )
 from convergence_engine_kernel.records.create import (
+    AgentConduct,
     ChangeLinks,
     cited_records_lines,
+    create_agent_definition,
     create_assumption,
     create_backlog_item,
     create_change,
@@ -383,6 +386,17 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     tension.add_argument("--principle", action="append", required=True, help="the UUID of one of the two principles (twice)")
     _add_scope_argument(tension)
 
+    agent = kinds.add_parser(
+        "agent-definition",
+        help="an agent definition, at .agent-definitions/agents/{slug}.md (the kernel's own: .kernel-agent-definitions/agents/)",
+    )
+    agent.add_argument("--slug", required=True, help="the agent's name: lowercase words joined by hyphens")
+    agent.add_argument("--title", required=True, help="the agent's title; becomes its H1")
+    agent.add_argument("--description", required=True, help="one line: what the agent does, which a harness shows when choosing it")
+    agent.add_argument("--identity", action="store_true", help="an identity: names what kind of agent ran, and names no model")
+    agent.add_argument("--model", default=None, help="one known model by the kernel's ID (guideline:model-pinning)")
+    agent.add_argument("--model-grade", default=None, help="a value from registry:capability-grades, or `standard`")
+
     _offer_cites(kinds.choices, [*kernel_kinds().kinds, *(declared or [])])
     # A kind with a subcommand of its own keeps it; every other declared kind is created from its template.
     for declared_kind in [kind for kind in declared or [] if kind.cited_as not in kinds.choices]:
@@ -622,6 +636,9 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
         path = create_tension(root, arguments.slug, arguments.title, arguments.principle, scope)
     elif arguments.kind == "registry":
         path = create_registry(root, arguments.slug, arguments.title)
+    elif arguments.kind == "agent-definition":
+        conduct = AgentConduct(arguments.identity, arguments.model, arguments.model_grade)
+        path = create_agent_definition(root, arguments.slug, arguments.title, arguments.description, conduct, known_models(root).all)
     else:
         path = _create_declared(root, modules, arguments, today)
     return path

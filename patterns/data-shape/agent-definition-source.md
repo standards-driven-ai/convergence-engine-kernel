@@ -20,7 +20,7 @@ A Markdown file: plain data in YAML front matter, the instructions in the body. 
 
 | Source | Fields |
 | --- | --- |
-| `.agent-definitions/agents/{slug}.md` (the kernel's own: `.kernel-agent-definitions/agents/{slug}.md`) | `agent_definition_uuid` (minted by `engine-record mint-uuid standing`, or by `engine-review write-reviewers` for a reviewer), `agent_definition_slug` (the file's name and the agent's name; lowercase words joined by hyphens), `title`, `record_schema_version`, `description`, and optionally `model` (the kernel's model ID) or `model_grade` (with `discipline` and `lead_chooses_model`), `harness_models` (`guideline:model-pinning` § Agent Definitions), `tools` (some of `read`, `glob`, `grep`, `shell`, `edit`, `web-fetch`, `web-search`; left out, the harness's default set), `shell_commands` (the only shell commands it may run, `*` ending a prefix; needs `shell` in `tools`) and, for a reviewer, `applies_guardrail` (the guardrail it applies, a reference object at a version) |
+| `.agent-definitions/agents/{slug}.md` (the kernel's own: `.kernel-agent-definitions/agents/{slug}.md`) | `agent_definition_uuid` (written by `engine-record new agent-definition`, or by `engine-review write-reviewers` for a reviewer), `agent_definition_slug` (the file's name and the agent's name; lowercase words joined by hyphens), `title`, `record_schema_version`, `description`, and optionally `model` (the kernel's model ID) or `model_grade` (with `discipline` and `lead_chooses_model`), `harness_models` (`guideline:model-pinning` § Agent Definitions), `tools` (some of `read`, `glob`, `grep`, `shell`, `edit`, `web-fetch`, `web-search`; left out, the harness's default set), `shell_commands` (the only shell commands it may run, `*` ending a prefix; needs `shell` in `tools`) and, for a reviewer, `applies_guardrail` (the guardrail it applies, a reference object at a version) |
 | `.agent-definitions/skills/{name}.md` | `name`, `description` |
 
 `agent-definition:engine-lead` is the main session's definition, told apart by its slug, which `engine-harness install` never renders as a subagent (`guideline:harness-support` § Agent and Skill Definitions); give no other agent that slug. Any other field is refused, so nothing is lost by a typing slip. Lint reports what `engine-harness install` would refuse (`AGENT_DEFINITION`), and the record header's own checks apply.
@@ -31,7 +31,7 @@ A Markdown file: plain data in YAML front matter, the instructions in the body. 
 
 ```markdown
 ---
-agent_definition_uuid: <minted by engine-record mint-uuid standing>
+agent_definition_uuid: <written by engine-record new agent-definition>
 agent_definition_slug: schema-checker
 title: "Schema Checker"
 record_schema_version: 1

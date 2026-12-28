@@ -356,6 +356,82 @@ def create_backlog_item(
     return _write_record(root, kind, slug, title, text, None)
 
 
+STANDARD_MODEL_GRADE = "standard"
+
+
+@dataclass(frozen=True)
+class AgentConduct:
+    """How a new agent definition runs: an identity, which names no model, or a model or a capability grade; or neither,
+    leaving the model to the harness."""
+
+    identity: bool = False
+    model: str | None = None
+    model_grade: str | None = None
+
+
+def agent_definition_home(root: Path, slug: str) -> Path:
+    """The kernel's own definitions ship in `.kernel-agent-definitions/`; every other repository's live in
+    `.agent-definitions/` (pattern:agent-definition-source § Shape)."""
+    kind = kernel_kinds()["agent_definition"]
+    shipped = root.resolve() == kernel_data_root().resolve()
+    return root / home_path(kind.homes[-1] if shipped else kind.homes[0], slug)
+
+
+def _conduct_lines(conduct: AgentConduct, known: frozenset[str], grades: frozenset[str]) -> list[str]:
+    if sum((conduct.identity, conduct.model is not None, conduct.model_grade is not None)) > 1:
+        raise InvalidArgument("--identity, --model and --model-grade exclude one another: an identity names no model")
+    if conduct.identity:
+        return ["identity: true"]
+    if conduct.model is not None:
+        if conduct.model not in known:
+            raise InvalidArgument(f"--model {conduct.model} is not a known model (known-models.yaml, guideline:model-pinning)")
+        return [f"model: {conduct.model}"]
+    if conduct.model_grade is not None:
+        if conduct.model_grade not in grades | {STANDARD_MODEL_GRADE}:
+            raise InvalidArgument(f"--model-grade {conduct.model_grade} is not in registry:capability-grades, nor `standard`")
+        return [f"model_grade: {conduct.model_grade}"]
+    return []
+
+
+def create_agent_definition(
+    root: Path,
+    slug_words: str,
+    title: str,
+    description: str,
+    conduct: AgentConduct,
+    known_model_ids: frozenset[str],
+    mint: UuidMinter | None = None,
+) -> Path:
+    kind = kernel_kinds()["agent_definition"]
+    slug = require_slug_words(slug_words)
+    require_line("--title", title)
+    require_line("--description", description)
+    path = agent_definition_home(root, slug)
+    if path.exists():
+        raise RecordExists(f"{kind.cited_as}:{slug} already exists at {path.relative_to(root)}")
+    if (kernel_data_root() / home_path(kind.homes[-1], slug)).exists():
+        raise RecordExists(f"{kind.cited_as}:{slug} is the kernel's own; a repository's definition never takes its name")
+    extra = _conduct_lines(conduct, known_model_ids, read_vocabulary("capability-grades"))
+    text = without_template_guidance(
+        render_template(
+            read_template("agent-definition.template.md"),
+            {
+                "agent_definition_uuid": _minted_uuid(kind, mint),
+                "agent_definition_slug": slug,
+                "title_yaml": yaml_quoted(title),
+                "description_yaml": yaml_quoted(description),
+                "title": title,
+            },
+        )
+    )
+    if extra:
+        opening, closing = text.split("\n---\n", 1)
+        text = "\n".join([opening, *extra]) + "\n---\n" + closing
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(header_without_empty_fields(text, kind.required_fields), encoding="utf-8")
+    return path
+
+
 def create_registry(root: Path, slug_words: str, title: str, mint: UuidMinter | None = None) -> Path:
     kind = kernel_kinds()["registry"]
     slug = require_slug_words(slug_words)
