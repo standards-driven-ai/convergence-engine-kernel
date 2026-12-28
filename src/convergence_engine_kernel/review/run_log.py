@@ -53,6 +53,7 @@ class RunLog:
     not_applicable: tuple[str, ...]
     reviewed: ReviewedRange
     change_size: ChangeSize
+    kernel_commit: str  # the kernel the tools ran from: the version of its guardrails, reviewer templates and turn classes
     selection_reasons: dict[str, str]  # each guardrail that ran or was not applicable, and why
     cost: dict[str, Any]  # measured, or `{measured: false}`
     time: dict[str, int] | None = None  # when measured
@@ -89,6 +90,7 @@ def render_run_log(log: RunLog) -> str:
         "reviewed_head": reviewed.head,
         "run_pass": reviewed.run_pass,
         **({"rerun_of_run_log_uuid": reviewed.rerun_of_run_log_uuid} if reviewed.rerun_of_run_log_uuid else {}),
+        "kernel_commit": log.kernel_commit,
         "change_size": {
             "files_changed": log.change_size.files_changed,
             "lines_added": log.change_size.lines_added,

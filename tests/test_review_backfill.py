@@ -10,11 +10,13 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.checks import check_run_log_backfill
 from convergence_engine_kernel.review import backfill, costs
+from convergence_engine_kernel.review import git as review_git
 from convergence_engine_kernel.review.cli import main as review_main
+from convergence_engine_kernel.review.git import running_kernel_commit
 from tests.conftest import fixed_uuid, lint
 from tests.test_review import git
 from tests.test_review_costs import TestAgentRuns, assistant, bash
-from tests.test_run_log import MEASURED, RAN_AT, TIME, version_one
+from tests.test_run_log import KERNEL, MEASURED, RAN_AT, TIME, TURN_CLASSES, version_one
 
 RAN = ("explain-back", "privacy-and-forbidden-names", "reference-integrity", "reference-semantics")
 LOG_UUID = fixed_uuid(1, 7)
@@ -66,21 +68,21 @@ class TestWindow:
 class TestWrite:
     def test_it_writes_beside_the_log_and_never_twice(self, tmp_path: Path) -> None:
         logged = backfill.read_run_log(write_log(tmp_path, NAME))
-        path = backfill.write_backfill(tmp_path, logged, MEASURED, TIME, datetime.date(2026, 12, 16), lambda: fixed_uuid(9, 7))
+        path = backfill.write_backfill(tmp_path, logged, MEASURED, TIME, datetime.date(2026, 12, 16), KERNEL, lambda: fixed_uuid(9, 7))
         assert path == tmp_path / "guard-log" / "backfills" / NAME
         record = yaml.safe_load(path.read_text())
         assert (record["backfills_run_log_uuid"], record["backfilled"], record["cost"]) == (LOG_UUID, True, MEASURED)
-        assert check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}) == []
+        assert check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES) == []
         with pytest.raises(InvalidArgument, match="backfilled once"):
-            backfill.write_backfill(tmp_path, logged, MEASURED, TIME, datetime.date(2026, 12, 16))
+            backfill.write_backfill(tmp_path, logged, MEASURED, TIME, datetime.date(2026, 12, 16), KERNEL)
 
     def test_a_version_two_log_or_no_reviewer_is_refused(self, tmp_path: Path) -> None:
         current = backfill.read_run_log(write_log(tmp_path, NAME, record_schema_version=2))
         with pytest.raises(InvalidArgument, match="already records its cost"):
-            backfill.write_backfill(tmp_path, current, MEASURED, TIME, datetime.date(2026, 12, 16))
+            backfill.write_backfill(tmp_path, current, MEASURED, TIME, datetime.date(2026, 12, 16), KERNEL)
         logged = backfill.read_run_log(write_log(tmp_path, NAME))
         with pytest.raises(InvalidArgument, match="no reviewer"):
-            backfill.write_backfill(tmp_path, logged, costs.run_log_cost([], None), TIME, datetime.date(2026, 12, 16))
+            backfill.write_backfill(tmp_path, logged, costs.run_log_cost([], None), TIME, datetime.date(2026, 12, 16), KERNEL)
         with pytest.raises(InvalidArgument, match="not a run log"):
             backfill.read_run_log(write_log(tmp_path, "broken.yaml", guardrails="none"))
 
@@ -94,6 +96,7 @@ class TestLint:
             ({"backfills_run_log_uuid": fixed_uuid(5, 7)}, "named as the run log it adds to"),
             ({"backfilled": False}, "backfilled is true"),
             ({"backfilled_on": "today"}, "backfilled_on is a date"),
+            ({"backfilled_by_kernel_commit": "c9d5310"}, "backfilled_by_kernel_commit must be a full, lowercase commit hash"),
             ({"cost": {"measured": False}}, "cost is a measured cost"),
             ({"cost": {**MEASURED, "reviewers": []}}, "lists each reviewer"),
             ({"time": {}}, "time holds exactly"),
@@ -102,11 +105,11 @@ class TestLint:
     def test_each_breach_is_reported(self, changes: dict[str, Any], message: str, tmp_path: Path) -> None:
         record = yaml.safe_load(
             backfill.render_backfill(
-                fixed_uuid(9, 7), backfill.read_run_log(write_log(tmp_path, NAME)), MEASURED, TIME, datetime.date(2026, 12, 16)
+                fixed_uuid(9, 7), backfill.read_run_log(write_log(tmp_path, NAME)), MEASURED, TIME, datetime.date(2026, 12, 16), KERNEL
             )
         )
         record.update(changes)
-        findings = check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID})
+        findings = check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES)
         assert any(message in finding.message for finding in findings), findings
 
     def test_the_shape_is_a_mapping_in_order(self) -> None:
@@ -157,3 +160,31 @@ class TestCommand:
         assert "/w/kernel" not in (engine_repository / "guard-log" / "backfills" / log_name).read_text()
         assert lint(engine_repository) == []
         assert review_main([*arguments]) == 2  # nothing of this repository's own root in the transcripts
+        assert written["backfilled_by_kernel_commit"] == running_kernel_commit()
+        assert "turns_by_class" not in written["cost"]["reviewers"][0]  # the run's change was not given
+        assert review_main([*arguments, "--reviewed-root", removed_worktree, "--reviewed-head", "HEAD"]) == 2
+        assert "given together" in capsys.readouterr().err
+        (engine_repository / "guard-log" / "backfills" / log_name).unlink()
+        given = ["--reviewed-root", removed_worktree, "--reviewed-since", "HEAD", "--reviewed-head", "HEAD"]
+        assert review_main([*arguments, *given]) == 0
+        written = yaml.safe_load((engine_repository / "guard-log" / "backfills" / log_name).read_text())
+        assert written["cost"]["reviewers"][0]["turns_by_class"] == {"read-reference": {"turns": 1, "in_a_row": 0}}
+        assert lint(engine_repository) == []
+
+
+class TestRunningKernel:
+    def test_an_installed_kernel_names_the_commit_it_was_built_from(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        class Installed:
+            def read_text(self, name: str) -> str:
+                return '{"url": "https://example.invalid/kernel.git", "vcs_info": {"vcs": "git", "commit_id": "' + "d" * 40 + '"}}'
+
+        monkeypatch.setattr("convergence_engine_kernel.review.git.metadata.distribution", lambda name: Installed())
+        assert running_kernel_commit() == "d" * 40
+
+    def test_an_editable_kernel_names_its_checkouts_head(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        class Editable:
+            def read_text(self, name: str) -> str:
+                return '{"url": "file:///kernel", "dir_info": {"editable": true}}'
+
+        monkeypatch.setattr("convergence_engine_kernel.review.git.metadata.distribution", lambda name: Editable())
+        assert running_kernel_commit() == git(Path(review_git.__file__).resolve().parents[3], "rev-parse", "HEAD").strip()

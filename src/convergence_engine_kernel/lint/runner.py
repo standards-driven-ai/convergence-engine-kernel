@@ -155,10 +155,10 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
     return CLAUDE_CODE_DIRECTORY in relative.parts or relative.name in CLAUDE_CODE_FILE_NAMES
 
 
-# Vocabularies lint reads that no Markdown kind's field names: the run log's battery modes and run passes, and those a
+# Vocabularies lint reads that no Markdown kind's field names: the run log's battery modes, run passes and turn classes, and those a
 # grant's statements use.
 CAPABILITIES_VOCABULARY = "capabilities"
-UNDECLARED_VOCABULARIES = ("battery-modes", "run-passes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
+UNDECLARED_VOCABULARIES = ("battery-modes", "run-passes", "turn-classes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
 
 
 def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
@@ -829,7 +829,7 @@ def _check_run_logs(files: RepositoryFiles, vocabularies: Vocabularies) -> list[
         except YAMLError as error:
             findings.append(Finding("RUN_LOG", relative, f"does not parse: {str(error).splitlines()[0]}"))
             continue
-        findings.extend(check_run_log_backfill(relative, record, uuid_by_name))
+        findings.extend(check_run_log_backfill(relative, record, uuid_by_name, vocabularies.of("turn-classes")))
     findings += [
         Finding("UUID_UNIQUE", paths[0], f"the same UUID is used by {', '.join(paths)}")
         for paths in paths_by_uuid.values()

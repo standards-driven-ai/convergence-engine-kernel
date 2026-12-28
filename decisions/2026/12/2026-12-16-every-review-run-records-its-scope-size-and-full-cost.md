@@ -32,6 +32,7 @@ The maintainer agreed the request for every run log to carry these, with each sc
 1. **Run logs move to schema version 2**, stated as `record_schema_version` in each new log. A log stating none is at version 1 and stays valid as written. Version 2 requires:
    - **What changed:** `reviewed_since` (the commit the reviewed diff started from: the merge base on a first pass, the head last reviewed on a re-run), `reviewed_head`, `change_size` (files changed, lines added and removed), and `run_pass` (`registry:run-passes`), with `rerun_of_run_log_uuid` on a re-run after fixes.
    - **Why each guardrail ran or did not:** `guardrails.reasons`.
+   - **The versions that ran:** `kernel_commit`, the commit of the kernel the tools ran from. With `reviewed_head` and each reviewer's model, it names the guardrails, reviewer templates and turn classes in force.
    - **Cost:** per reviewer and in total, requests, uncached input, cache writes by lifetime, cache reads and output, never merged into one figure; each reviewer's guardrail, agent type, model, effort where the harness records it, first request size, duration, tool calls and `--help` calls. A run not measured says so, `cost: {measured: false}`.
    - **Time,** when measured: active time (the reviewers' own durations summed), elapsed time with gaps longer than the repository's pause threshold left out, and the paused time apart.
 2. **`new-run-log` fills every section itself**, from git and the harness's transcripts, and refuses a measured cost with no cache reads.
@@ -39,6 +40,7 @@ The maintainer agreed the request for every run log to carry these, with each sc
 4. **A run log holds counts, models, effort levels and durations only:** no session ID, local path, transcript location, account name or task description.
 5. **Past runs are backfilled, never edited.** A December run whose transcripts survive gains a separate `run_log_backfill` record beside its log, cost and time only, marked `backfilled`.
 6. **What each reviewer read,** split between the change, the battery's own files, the reference material it judged the change against and anything else, is a standing measurement: every measured run log carries it, so changes in what reviews read show up over time. It was tried first as an experiment on five past runs, which found what reviewers read to be about 3% of the context tokens they are billed for.
+7. **What each reviewer's turns were spent on** is a standing measurement too: every measured run log carries each reviewer's `turns_by_class`, its turns and its turns that followed a turn of the same class, per class of `registry:turn-classes`. That registry is the one home of every class's definition and of the order the rules apply in, written so a figure can be explained in its words wherever it is presented. Classes nest (listing what changed is a kind of reading the change), and a turn is counted once, under its most specific class. Counts are compared only when classed by the same rules, which the kernel commit that wrote them names.
 
 How to run it: `guideline:review-battery` § Costs and § Run Log.
 
@@ -49,6 +51,8 @@ The perspective that decided it is that a figure is worth publishing only if it 
 Matching reviewers by a tag in the task description, not by agent type, follows from how batteries are run: the harness may run a reviewer as any agent type, but the session always writes its description. The tag costs nothing and makes every reviewer visible.
 
 Elapsed time with long gaps left out answers "how long did the review take" rather than "how long was the session open". The threshold is a repository setting in `.engine-review.yaml`, beside the battery's other settings, rather than an environment variable or a new file.
+
+Turns are recorded per reviewer, not as shares, because a share cannot show improvement: shares always add up to 100%, while turns per reviewer fall when reviews take fewer turns. The version of the classification rules is named by a commit, not a number, as `guideline:versioning` § Names requires; a run log's kernel commit names both the rules that classed its turns and the kernel guardrails that ran. The rules decide a turn by what its command does before the paths it names, after the first classification filed history lookups and searches over changed files as reading the change.
 
 Version 2 is a new schema rather than new optional keys, because the fields are required: a version-1 log could leave them out, so a reader needs the version to know whether a missing field is a gap. Logs are never edited once committed, so version-1 logs are not migrated: they stay readable at version 1, and the past runs whose transcripts survive gain a separate backfill record instead.
 
@@ -97,9 +101,9 @@ Version 2 is a new schema rather than new optional keys, because the fields are 
 - `.engine-review.yaml` gains `run_log.pause_threshold_minutes`, 10 unless set.
 - `report-costs` and `new-run-log` look for a session under the repository's main checkout and each folder above it, or, when one is named with `--session`, in any project folder, and count only reviewers whose transcript names the repository's root, so batteries over other repositories in the same session are left out.
 - The `review-battery` skill tags each reviewer `guard:{guardrail}` and passes the session to `new-run-log` in place of a cost file.
-- `engine-review classify-turns` classes each reviewer turn by what it was spent on, so the turns that drive cost can be reduced class by class and tracked over time (`backlog:fewer-review-turns`).
+- `engine-review classify-turns` classes each reviewer turn by what it was spent on, so the turns that drive cost can be reduced class by class and tracked over time (`backlog:fewer-review-turns`); `registry:turn-classes` is new, and `cost-trends` sets turns per reviewer, by guardrail and by class, beside the findings that led to a fix.
 - `cost-trends` reports, per engine, cost against change size and, where the run recorded it, against what reviewers read.
-- The `run_log_backfill` kind holds the backfills (`artifact-types/registry.md` § Run Log Backfill), written by `engine-review backfill-run-log`, which knows a reviewer launched before the tag by its description naming a guardrail the log says ran. Like every cost measure, it runs only for a member who measures battery costs.
+- The `run_log_backfill` kind holds the backfills (`artifact-types/registry.md` § Run Log Backfill), written by `engine-review backfill-run-log`, which knows a reviewer launched before the tag by its description naming a guardrail the log says ran. A backfill names the kernel commit that wrote it, and, given the run's reviewed commits, carries what each reviewer read and its turns by class, so the December runs are the baseline later runs are measured against. Like every cost measure, it runs only for a member who measures battery costs.
 
 ## Authors and Contributors
 

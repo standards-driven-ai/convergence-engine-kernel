@@ -114,5 +114,5 @@ class TestInTheRunLog:
         negative = {**MEASURED, "reviewers": [{**REVIEWER, "reading": {**reading, "other": {"files": -1, "approximate_tokens": 0}}}]}
         assert "reading.other counts are whole numbers" in check_run_log(PATH, record(cost=negative), VOCABULARIES)[0].message
         unread = {**MEASURED, "reviewers": [{key: value for key, value in REVIEWER.items() if key != "reading"}]}
-        assert "reading is required" in check_run_log(PATH, record(cost=unread), VOCABULARIES)[0].message
+        assert "reading and turns_by_class are required" in check_run_log(PATH, record(cost=unread), VOCABULARIES)[0].message
         assert yaml.safe_dump(good)  # stays plain data

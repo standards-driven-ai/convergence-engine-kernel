@@ -409,7 +409,9 @@ RUN_LOG_REVIEWER_FIELDS = (
     "tool_calls",
     "help_calls",
 )
-RUN_LOG_REVIEWER_OPTIONAL_FIELDS = ("effort", "reading")  # reading: required in a run log, absent from a backfill
+# reading and turns_by_class: required in a run log; in a backfill only when the run's change was given
+RUN_LOG_REVIEWER_OPTIONAL_FIELDS = ("effort", "reading", "turns_by_class")
+RUN_LOG_TURN_FIELDS = ("turns", "in_a_row")  # each class's figures in turns_by_class (registry:turn-classes)
 RUN_LOG_READING_KINDS = ("change", "battery", "reference", "other")
 RUN_LOG_READING_FIELDS = ("files", "approximate_tokens")
 RUN_LOG_TIME_FIELDS = ("active_seconds", "elapsed_seconds", "paused_seconds", "pause_threshold_minutes")

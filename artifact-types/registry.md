@@ -174,7 +174,7 @@ One review-battery run (`guideline:review-battery` § Run Log): a YAML file, not
 
 The cost and time of a run logged before schema version 2, recovered from the harness's transcripts that survive, kept beside its log, which is never edited (`guideline:review-battery` § Run Log). A YAML event like the log it adds to, with no slug and no title.
 
-- **Fields:** `record-kinds.yaml`, kind `run_log_backfill`: `run_log_backfill_uuid`, `record_schema_version`, `backfills_run_log_uuid`, `backfilled: true`, `backfilled_on`, and `cost` and `time` in the shape a version-2 log gives them. Nothing of what the run reviewed: that is not recovered.
+- **Fields:** `record-kinds.yaml`, kind `run_log_backfill`: `run_log_backfill_uuid`, `record_schema_version`, `backfills_run_log_uuid`, `backfilled: true`, `backfilled_on`, `backfilled_by_kernel_commit` (the kernel that wrote it, which names the turn classes its counts follow), and `cost` and `time` in the shape a version-2 log gives them; each reviewer's `reading` and `turns_by_class` only when the run's reviewed commits were given. Nothing of what the run reviewed: that is not recovered.
 - **Home:** `guard-log/backfills/`, under the same file name as the run log it adds to, whose `run_log_uuid` it names (`RUN_LOG`). One per run log.
 - **Written** only by `engine-review backfill-run-log`, never by hand.
 

@@ -27,7 +27,8 @@ from convergence_engine_kernel.yaml_loading import load_yaml
 BLIND_READING_GUARDRAIL = "explain-back"
 HEADER = (
     "# The cost and time of a run logged before run logs recorded them (guideline:review-battery § Run Log), recovered from\n"
-    "# the harness's transcripts and written by `engine-review backfill-run-log`. What the run reviewed is not recovered.\n"
+    "# the harness's transcripts and written by `engine-review backfill-run-log`. Turns by class, where given, follow\n"
+    "# registry:turn-classes at backfilled_by_kernel_commit. What the run reviewed is not recovered.\n"
 )
 _WORD = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -90,13 +91,16 @@ def window_start(directory: Path, logged: LoggedRun, earliest: datetime.timedelt
     return start
 
 
-def render_backfill(backfill_uuid: str, logged: LoggedRun, cost: dict[str, Any], time: dict[str, int], today: datetime.date) -> str:
+def render_backfill(
+    backfill_uuid: str, logged: LoggedRun, cost: dict[str, Any], time: dict[str, int], today: datetime.date, kernel_commit: str
+) -> str:
     record = {
         "run_log_backfill_uuid": backfill_uuid,
         "record_schema_version": RUN_LOG_BACKFILL_SCHEMA_VERSION,
         "backfills_run_log_uuid": logged.run_log_uuid,
         "backfilled": True,
         "backfilled_on": today,
+        "backfilled_by_kernel_commit": kernel_commit,
         "cost": cost,
         "time": time,
     }
@@ -113,6 +117,7 @@ def write_backfill(
     cost: dict[str, Any],
     time: dict[str, int],
     today: datetime.date,
+    kernel_commit: str,
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
 ) -> Path:
     """The backfill beside the run log; refused when the log is not a version-1 log here, or one is already written."""
@@ -125,7 +130,7 @@ def write_backfill(
     path = backfill_path(root, logged)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        create_atomically(path, render_backfill(mint_uuid(), logged, cost, time, today))
+        create_atomically(path, render_backfill(mint_uuid(), logged, cost, time, today, kernel_commit))
     except FileExistsError:
         raise InvalidArgument(f"{path.relative_to(root)} already exists: a run is backfilled once") from None
     return path

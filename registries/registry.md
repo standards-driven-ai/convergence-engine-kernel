@@ -38,3 +38,4 @@ Every closed vocabulary the kernel defines. Every engine reads these at the kern
 | `registry:decision-forms` | Decision Forms |
 | `registry:gap-kinds` | Gap Kinds |
 | `registry:run-passes` | Run Passes |
+| `registry:turn-classes` | Turn Classes |

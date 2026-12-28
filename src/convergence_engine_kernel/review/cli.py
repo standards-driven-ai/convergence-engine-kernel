@@ -16,7 +16,7 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
-from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs, turn_classes
+from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs, turn_classes, turn_trends
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
     explain_back,
@@ -42,7 +42,7 @@ from convergence_engine_kernel.review.fixtures import (
     scored_answers,
     task_file_name,
 )
-from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkout, repository_root
+from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkout, repository_root, running_kernel_commit
 from convergence_engine_kernel.review.hybrid import compare, evaluation
 from convergence_engine_kernel.review.hybrid.report import run_json, run_markdown
 from convergence_engine_kernel.review.module_checks import (
@@ -221,10 +221,8 @@ def _classify_turns(root: Path, arguments: argparse.Namespace) -> int:
     measurement = _measure(root, arguments)
     if measurement is None:
         return 0
-    turns_by_guardrail: dict[str, list[turn_classes.Turn]] = {}
-    for run in measurement.runs:
-        turns_by_guardrail.setdefault(run.guardrail or run.agent, []).extend(run.turns or ())
-    print(turn_classes.render_turns(turns_by_guardrail), end="")
+    reviewers = [turn_classes.ReviewerTurns(run.guardrail or run.agent, run.model, run.turns or ()) for run in measurement.runs]
+    print(turn_classes.render_turns(reviewers, arguments.inside or (turn_classes.OTHER,)), end="")
     return 0
 
 
@@ -270,16 +268,28 @@ def _backfill_run_log(root: Path, arguments: argparse.Namespace) -> int:
     if session_dir is None:
         raise InvalidArgument("the session's transcripts were not found")
     started_after = arguments.started_after or backfill.window_start(root / RUN_LOG_DIRECTORY, logged, EARLIEST_REVIEWER)
+    if (arguments.reviewed_since is None) != (arguments.reviewed_head is None):
+        raise InvalidArgument("--reviewed-since and --reviewed-head are given together, or not at all")
+    changed_paths = (
+        frozenset(git(root, "diff", "--name-only", arguments.reviewed_since, arguments.reviewed_head).split())
+        if arguments.reviewed_since
+        else None
+    )
+    kernel_commit = running_kernel_commit()
+    if kernel_commit is None:
+        raise InvalidArgument("the kernel these tools run from records no commit, so the backfill cannot name the rules it used")
     runs = costs.agent_runs(
         session_dir,
         started_after,
         guards_only=True,
         root=arguments.reviewed_root or str(root),
         before=logged.ran_at + datetime.timedelta(minutes=1),  # ran_at is kept to the minute
+        changed_paths=changed_paths,
         guardrail_from=backfill.legacy_guardrail(logged.ran),
     )
     time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
-    path = backfill.write_backfill(root, logged, costs.run_log_cost(runs, None), time, datetime.datetime.now(datetime.UTC).date())
+    today = datetime.datetime.now(datetime.UTC).date()
+    path = backfill.write_backfill(root, logged, costs.run_log_cost(runs, None), time, today, kernel_commit)
     print(f"{path.relative_to(root)}\t{len(runs)} reviewer(s)")
     return 0
 
@@ -293,6 +303,9 @@ def _cost_trends(arguments: argparse.Namespace) -> int:
     run_costs = cost_trends.read_run_costs([Path(repository) for repository in arguments.repositories])
     print()
     print(cost_trends.render_cost_against_size(run_costs), end="")
+    print()
+    run_turns = turn_trends.read_run_turns([Path(repository) for repository in arguments.repositories])
+    print(turn_trends.render_turns_by_guardrail(run_turns), end="")
     if arguments.graph:
         Path(arguments.graph).write_text(cost_trends.render_svg(domain_trends), encoding="utf-8")
         print(f"graph: {arguments.graph}")
@@ -510,6 +523,13 @@ def _parser() -> argparse.ArgumentParser:
         "classify-turns", help="what each reviewer turn of a session was spent on, by class, overall and per guardrail"
     )
     _measurement_arguments(classifying)
+    classifying.add_argument(
+        "--inside",
+        action="append",
+        metavar="CLASS",
+        choices=list(turn_classes.class_parents()),
+        help="list the commonest turns inside this class of registry:turn-classes (repeatable; `other` when not given)",
+    )
     _range_arguments(classifying)
     _since_reviewed_head_argument(classifying)
     backfilling = commands.add_parser(
@@ -526,8 +546,16 @@ def _parser() -> argparse.ArgumentParser:
         type=offset_time,
         help="count reviewers started after this ISO time (default: the branch's previous run log, at most six hours before)",
     )
+    backfilling.add_argument(
+        "--reviewed-since",
+        help="the commit the run's reviewed diff started from; with --reviewed-head, also record what each reviewer read and "
+        "its turns by class",
+    )
+    backfilling.add_argument("--reviewed-head", help="the commit the run reviewed; given with --reviewed-since")
     trends = commands.add_parser(
-        "cost-trends", help="per domain, across run logs: what guardrails and rework add to the first pass, and cost against change size"
+        "cost-trends",
+        help="per domain, across run logs: what guardrails and rework add to the first pass, cost against change size, and turns "
+        "per guardrail and class",
     )
     trends.add_argument("repositories", nargs="+", help="each repository whose guard-log/ to read")
     trends.add_argument("--graph", help="also write a small SVG graph here")

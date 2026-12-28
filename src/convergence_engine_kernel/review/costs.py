@@ -31,7 +31,7 @@ from typing import Any
 
 from convergence_engine_kernel.record_kinds import RUN_LOG_TOKEN_COUNTS
 from convergence_engine_kernel.review.reading_scope import ReadingTally, reading_split
-from convergence_engine_kernel.review.turn_classes import Turn, classify_turns
+from convergence_engine_kernel.review.turn_classes import Turn, classify_turns, turns_by_class
 
 CONFIG_DIRECTORY_VARIABLE = "CLAUDE_CONFIG_DIR"  # the harness's own variable, naming where it keeps its transcripts
 GUARD_PREFIX = "guard-"
@@ -340,6 +340,8 @@ def reviewer_entry(run: AgentRun) -> dict[str, Any]:
         entry["reading"] = {
             kind: {"files": tally.files, "approximate_tokens": tally.approximate_tokens} for kind, tally in run.reading.items()
         }
+    if run.turns is not None:
+        entry["turns_by_class"] = turns_by_class(run.turns)
     return entry
 
 

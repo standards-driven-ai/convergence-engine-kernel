@@ -3,6 +3,7 @@ per-reviewer counts, active, elapsed and paused time, and a run log that holds c
 
 import json
 import os
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -218,6 +219,8 @@ class TestMeasuredRunLog:
         assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID]) == 0
         log = yaml.safe_load((measured_engine / capsys.readouterr().out.strip()).read_text())
         assert log["cost"]["reviewers"][0]["reading"]["change"]["files"] == 1  # README.md, the change
+        assert log["cost"]["reviewers"][0]["turns_by_class"] == {"read-change": {"turns": 1, "in_a_row": 0}}
+        assert re.fullmatch(r"[0-9a-f]{40}", log["kernel_commit"])
         assert lint(measured_engine) == []
         assert review_main(["--root", str(measured_engine), "report-costs", "--session", SESSION_ID]) == 0
         assert "reading:" in capsys.readouterr().out

@@ -26,11 +26,18 @@ from convergence_engine_kernel.review.run_log import (
 from tests.conftest import fixed_uuid, lint
 from tests.test_review import OPUS, base_config, begin_change, git
 
-VOCABULARIES = Vocabularies({"battery-modes": frozenset({"agentic", "hybrid"}), "run-passes": frozenset({"first", "rerun-after-fixes"})})
+TURN_CLASSES = frozenset({"read-change", "list-change", "read-reference", "report"})
+VOCABULARIES = Vocabularies(
+    {
+        "battery-modes": frozenset({"agentic", "hybrid"}),
+        "run-passes": frozenset({"first", "rerun-after-fixes"}),
+        "turn-classes": TURN_CLASSES,
+    }
+)
 RAN_AT = datetime.datetime(2026, 11, 27, 17, 40, tzinfo=datetime.UTC)
 LOG_UUID = fixed_uuid(1, 7)
 PATH = f"guard-log/2026-11-27-1740-kernel-review-checks-{LOG_UUID}.yaml"
-SINCE, HEAD = "a" * 40, "b" * 40
+SINCE, HEAD, KERNEL = "a" * 40, "b" * 40, "c" * 40
 REASONS = {"explain-back": "1 reviewed path(s) on its surfaces (all)", "token-efficiency": "no reviewed path on its surfaces (records)"}
 TOTALS = {
     "requests": 3,
@@ -51,6 +58,7 @@ REVIEWER = {
     "tool_calls": 4,
     "help_calls": 1,
     "reading": {kind: {"files": 1, "approximate_tokens": 100} for kind in ("change", "battery", "reference", "other")},
+    "turns_by_class": {"read-change": {"turns": 2, "in_a_row": 1}, "report": {"turns": 1, "in_a_row": 0}},
 }
 MEASURED = {"measured": True, "totals": TOTALS, "reviewers": [REVIEWER]}
 TIME = {"active_seconds": 95, "elapsed_seconds": 95, "paused_seconds": 0, "pause_threshold_minutes": 10}
@@ -67,6 +75,7 @@ def run_log(**changes: Any) -> RunLog:
         "not_applicable": ("token-efficiency",),
         "reviewed": ReviewedRange(SINCE, HEAD),
         "change_size": ChangeSize(1, 3, 2),
+        "kernel_commit": KERNEL,
         "selection_reasons": REASONS,
         "cost": MEASURED,
         "time": TIME,
@@ -233,6 +242,28 @@ class TestLint:
             ({"cost": {**MEASURED, "reviewers": [{**REVIEWER, "session_id": "s"}]}}, "entry 1: holds guardrail"),
             ({"cost": {**MEASURED, "reviewers": [{**REVIEWER, "guardrail": "Not A Slug"}]}}, "entry 1: guardrail is the slug"),
             ({"cost": {**MEASURED, "reviewers": [{**REVIEWER, "model": ""}]}}, "one line each"),
+            ({"kernel_commit": "c9d5310"}, "kernel_commit must be a full, lowercase commit hash"),
+            (
+                {"cost": {**MEASURED, "reviewers": [{**REVIEWER, "turns_by_class": {"pondering": {"turns": 1, "in_a_row": 0}}}]}},
+                "classes of registry:turn-classes",
+            ),
+            ({"cost": {**MEASURED, "reviewers": [{**REVIEWER, "turns_by_class": {}}]}}, "classes of registry:turn-classes"),
+            (
+                {"cost": {**MEASURED, "reviewers": [{**REVIEWER, "turns_by_class": {"report": {"turns": 1}}}]}},
+                "turns_by_class.report holds exactly",
+            ),
+            (
+                {"cost": {**MEASURED, "reviewers": [{**REVIEWER, "turns_by_class": {"report": {"turns": 2, "in_a_row": 2}}}]}},
+                "fewer turns in a row than turns",
+            ),
+            (
+                {"cost": {**MEASURED, "reviewers": [{**REVIEWER, "turns_by_class": {"report": {"turns": 0, "in_a_row": 0}}}]}},
+                "at least one turn",
+            ),
+            (
+                {"cost": {**MEASURED, "reviewers": [{k: v for k, v in REVIEWER.items() if k != "turns_by_class"}]}},
+                "reading and turns_by_class are required",
+            ),
             ({"cost": {**MEASURED, "reviewers": [{**REVIEWER, "seconds": 1.5}]}}, "whole numbers"),
             ({"time": {**TIME, "paused_seconds": -1}}, "time counts are whole numbers"),
             ({"time": {"active_seconds": 1}}, "time holds exactly"),
@@ -244,13 +275,13 @@ class TestLint:
         assert findings and all(finding.check_id == "RUN_LOG" for finding in findings)
         assert any(message in finding.message for finding in findings), findings
 
-    @pytest.mark.parametrize("field", ["reviewed_since", "reviewed_head", "run_pass", "change_size", "cost"])
+    @pytest.mark.parametrize("field", ["reviewed_since", "reviewed_head", "run_pass", "change_size", "kernel_commit", "cost"])
     def test_version_two_requires_what_changed_and_the_cost(self, field: str) -> None:
         raw = record()
         del raw[field]
         assert any(f"requires {field}" in finding.message for finding in check_run_log(PATH, raw, VOCABULARIES))
 
-    @pytest.mark.parametrize("field", ["run_pass", "change_size", "time", "rerun_of_run_log_uuid"])
+    @pytest.mark.parametrize("field", ["run_pass", "change_size", "time", "rerun_of_run_log_uuid", "kernel_commit"])
     def test_a_version_one_log_holds_no_version_two_field(self, field: str) -> None:
         assert "allow-list" in check_run_log(PATH, version_one(**{field: 1}), VOCABULARIES)[0].message
 
@@ -304,7 +335,10 @@ def written(path: Path) -> dict[str, Any]:
 
 class TestNewRunLog:
     def test_it_writes_a_clean_log_from_the_scope(self, logged_engine: Path) -> None:
-        path = write_run_log(logged_engine, None, None, {"FORBIDDEN_TERM": 2}, MEASURED, RAN_AT, lambda: fixed_uuid(5, 7), time=TIME)
+        findings = {"FORBIDDEN_TERM": 2}
+        uuid = lambda: fixed_uuid(5, 7)  # noqa: E731
+        path = write_run_log(logged_engine, None, None, findings, MEASURED, RAN_AT, uuid, time=TIME, kernel_commit=lambda: KERNEL)
+        assert written(path)["kernel_commit"] == KERNEL
         assert path.relative_to(logged_engine).as_posix() == f"guard-log/2026-11-27-1740-change-{fixed_uuid(5, 7)}.yaml"
         log = written(path)
         assert log["guardrails"] == {
@@ -352,6 +386,11 @@ class TestNewRunLog:
         reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
         with pytest.raises(InvalidArgument, match=f"records reviewed_head {reviewed_head[:12]}"):
             write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, since_reviewed_head=reviewed_head)
+
+    def test_a_kernel_that_records_no_commit_is_refused(self, logged_engine: Path) -> None:
+        with pytest.raises(InvalidArgument, match="records no commit"):
+            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, kernel_commit=lambda: None)
+        assert not (logged_engine / "guard-log").exists()
 
     def test_a_measured_cost_without_cache_reads_or_time_is_refused(self, logged_engine: Path) -> None:
         empty = {**MEASURED, "totals": {**TOTALS, "cache_read_tokens": 0}, "reviewers": []}

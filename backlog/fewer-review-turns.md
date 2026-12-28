@@ -26,27 +26,24 @@ Turns, not what is read, drive what a review costs. Each turn re-reads the revie
 
 ## Context to Resume
 
-- What turns are spent on, from `engine-review classify-turns` over 3,911 reviewer turns in 20 kernel battery runs (2026-12-02 to 2026-12-09):
-  - reading the change: 28.6% of turns;
-  - reading reference material: 27.0%;
-  - searching: 14.0%;
-  - reading the battery's own files: 9.5%;
-  - the report: 9.1% of turns and 34.3% of output tokens;
-  - re-reading a file or record already read: 7.1%;
-  - history: 2.5%;
-  - anything else: 1.1%.
-- Per guardrail the mix differs:
-  - Reference reading is 33% to 39% of turns for decision-retrospective, reference-semantics, ruling-conformance and standard-form.
-  - Blind readers (explain-back) spend 21% of turns on the battery's own files and 25% re-reading.
-- Where the figures come from: `guideline:review-battery` § Costs; `decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost`.
-- Turns could be cut in ways like these, none yet weighed:
-  - give each reviewer the diff and its own definition in its first request, rather than having it fetch them;
-  - let one context-tool call return several records;
-  - have a reviewer search once with every term it needs;
-  - write the report once at the end, rather than in pieces.
+- **Where the figures come from:** each reviewer's `turns_by_class` in the run logs and backfills, classed by `registry:turn-classes`, which defines every class; `engine-review classify-turns` over a session, and `engine-review cost-trends` across runs (`guideline:review-battery` § Costs).
+- **The stored baseline:** the backfills of the kernel's 20 December runs (2026-12-02 to 2026-12-09) carry turns by class for 329 reviewers and 3,911 turns, classed at the `backfilled_by_kernel_commit` they name. Turns per reviewer, the figure to compare:
+  - all classes: 11.9 turns per reviewer, 23% of them the same class as the turn before;
+  - reading reference material: 3.4;
+  - reading the change: 2.6, of which listing what changed: 0.7;
+  - searching: 1.8;
+  - reading the battery's own files: 1.2;
+  - re-reading: 1.1;
+  - the report: 1.1 (34% of output tokens);
+  - reading back a saved output: 0.5, after reading the change in 126 of 151 cases;
+  - history: 0.2; anything else: 0.1.
+- **By guardrail:** ruling-conformance (20.0 turns per reviewer), reference-semantics (17.7), decision-retrospective (17.0) and standards-conformance (16.7) take 48% of all turns; the blind readers (explain-back) take 4.9.
 
 ## Intended Shape
 
-- Each idea is tried on a run, and the turns by class are compared before and after.
-- The turn classes are recorded in each measured run log, per reviewer, so `cost-trends` can show them over time and new cases show up as a growing `other`.
-- The classes are revised when `other` grows or a class no longer separates what matters.
+- **One experiment at a time,** each measured against the stored baseline over several runs before the next begins, and only once the batch holding this measurement has merged. The first two, in order:
+  1. **The whole diff at once:** give each reviewer the reviewed diff in its first request, rather than having it fetch the diff in parts; watch reading the change, listing what changed and reading back saved outputs.
+  2. **The battery's own files and the changed-file list in the brief:** put the reviewer's definition, the review context and the list of changed files in its first request; watch reading the battery's own files and listing what changed.
+- Later ideas, not yet weighed: let one context-tool call return several records; have a reviewer search once with every term it needs; write the report once at the end.
+- Each run's turns per reviewer, by class and by guardrail, are compared with the baseline's, classed by the same rules; counts classed by different rules are classed again before they are compared, which needs the transcripts.
+- Whenever a class's turns per reviewer moves, or `other` grows, look inside it (`classify-turns --inside CLASS`) and revise the turn classes before more counts are stored.

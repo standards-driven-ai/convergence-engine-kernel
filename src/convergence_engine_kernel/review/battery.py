@@ -61,6 +61,7 @@ from convergence_engine_kernel.review.git import (
     main_checkout,
     merge_base,
     object_exists,
+    running_kernel_commit,
 )
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.review.hybrid.closed_questions import ClosedQuestionClient, DisclosureRefused
@@ -677,6 +678,7 @@ def write_run_log(
     head: str = WORKING_TREE,
     since_reviewed_head: str | None = None,
     time: dict[str, int] | None = None,
+    kernel_commit: Callable[[], str | None] = running_kernel_commit,
 ) -> Path:
     """A new run log for the battery just run; its guardrails, their reasons and the change's size come from the scope, not
     from memory, and it records the head reviewed, from which the next re-run's `--since-reviewed-head` starts. A re-run
@@ -686,6 +688,9 @@ def write_run_log(
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
     change_set = scope.change_set
+    running_kernel = kernel_commit()
+    if running_kernel is None:
+        raise InvalidArgument("the kernel these tools run from records no commit, so the run log cannot name the versions that ran")
     rerun_of = None
     if change_set.since_reviewed_head:
         rerun_of = run_log_reviewing(root / RUN_LOG_DIRECTORY, change_set.since_reviewed_head)
@@ -708,6 +713,7 @@ def write_run_log(
             rerun_of_run_log_uuid=rerun_of,
         ),
         change_size=change_size(root, change_set),
+        kernel_commit=running_kernel,
         selection_reasons=selection_reasons(scope),
         cost=checked_cost(cost, time),
         time=time,
