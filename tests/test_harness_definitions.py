@@ -286,8 +286,17 @@ class TestMainSession:
 
     def test_opencode_renders_it_as_a_primary_agent(self) -> None:
         (rendered,) = render_agent_files(OPENCODE, parse_agent_definition("engine-lead", LEAD), {})
-        assert front_matter(rendered.text)["mode"] == "primary" and "Lead the work." in rendered.text
+        assert front_matter(rendered.text)["mode"] == "primary"
         assert rendered.path == PurePosixPath("agents/engine-lead.md")
+
+    def test_opencode_renders_it_with_an_empty_body_so_its_base_prompt_stays(self) -> None:
+        (rendered,) = render_agent_files(OPENCODE, parse_agent_definition("engine-lead", LEAD), {})
+        assert "Lead the work." not in rendered.text
+        assert split_front_matter(rendered.text).body.strip() == ""
+
+    def test_every_other_opencode_agent_keeps_its_instructions_as_its_body(self) -> None:
+        rendered = render_agent(OPENCODE, agent(), {})
+        assert split_front_matter(rendered.text).body.strip() == agent().instructions.strip()
 
     def test_the_shipped_lead_says_only_what_it_is_and_points_at_the_repository(self) -> None:
         (lead,) = [each for each in read_definitions(KERNEL_ROOT).agents if each.name == "engine-lead"]

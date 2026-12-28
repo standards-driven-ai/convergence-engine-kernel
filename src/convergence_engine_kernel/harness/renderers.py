@@ -14,9 +14,12 @@ never rendered as a subagent file:
 
 - OpenCode: it is rendered as a primary agent, `mode: primary`, which "Runs as the main agent for a session", where a
   subagent "Runs only in a child session through the `subagent` tool" (opencode.ai/docs/agents § Modes, read 2026-12-23).
-  Its body replaces the provider's base prompt, and the project's instructions (`AGENTS.md`, or `CLAUDE.md` where a
-  directory has none) are still added (opencode.ai/docs/agents § Options, System; opencode.ai/docs/rules § Scope; read
-  2026-12-28), so the lead, which carries no instructions of its own, points the session at the repository's.
+  It is rendered with an empty body. A non-empty body replaces the provider's base prompt (opencode.ai/docs/agents
+  § Options, System, read 2026-12-28); the docs do not say what an empty one does, and OpenCode's source keeps the base
+  prompt for an empty one (`packages/core/src/session/model-request.ts`, `agent.system ? agent.system :
+  SessionSystemPrompt.make(…)`, at commit aaf4475, read 2026-12-28). The project's instructions (`AGENTS.md`, or
+  `CLAUDE.md` where a directory has none) are added either way (same docs page; opencode.ai/docs/rules § Scope; read
+  2026-12-28), so the session keeps OpenCode's own prompt and takes the repository's instructions.
 - Claude Code: it is rendered nowhere, and returned as a gap. Claude Code reads an agent file in `agents/` both as a
   subagent and, with `--agent` or the `agent` setting, as the main session (code.claude.com/docs/en/sub-agents § Run the
   whole session as a subagent, read 2026-12-23), so no file there is the main session's alone; and every subagent loads
@@ -173,7 +176,9 @@ def _opencode_agent(definition: AgentDefinition, name: str, model_lines: list[st
             commands = definition.shell_commands if tool == SHELL and definition.shell_commands is not None else ("*",)
             rules += [_permission(_OPENCODE_ACTIONS[tool], command, "allow") for command in commands]
         fields += ["permissions:", *rules]
-    text = _front_matter(source, (), fields, resolved) + "\n" + definition.instructions
+    front_matter = _front_matter(source, (), fields, resolved)
+    # An empty body keeps OpenCode's base prompt for the main session; any body would replace it.
+    text = front_matter if mode == OPENCODE_PRIMARY_MODE else front_matter + "\n" + definition.instructions
     return Rendered(AGENTS / f"{name}.md", text, (), resolved)
 
 
