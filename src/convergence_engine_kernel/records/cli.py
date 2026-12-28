@@ -51,7 +51,7 @@ from convergence_engine_kernel.records.create import (
 )
 from convergence_engine_kernel.records.overturn import overturn_assumption
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
-from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_from_harness
+from convergence_engine_kernel.records.recorded_by import BriefGiven, RecordedBy, recorded_by_from_harness
 from convergence_engine_kernel.records.retitle import run_retitle
 from convergence_engine_kernel.records.scopes import requested_scope, scope_of_new_change
 from convergence_engine_kernel.records.tables import sort_union_tables
@@ -421,18 +421,22 @@ def _add_scope_argument(parser: argparse.ArgumentParser) -> None:
 
 
 def _add_recorded_by_arguments(parser: argparse.ArgumentParser) -> None:
-    """What made the record (artifact-types/registry.md § What Made a Record): the agent and model the harness names in
-    ENGINE_AGENT_NAME and ENGINE_AGENT_MODEL, or the member --member-uuid names; refused when neither is given."""
+    """What made the record (artifact-types/registry.md § What Made a Record): inside a harness, the agent and model named
+    in ENGINE_AGENT_NAME and ENGINE_AGENT_MODEL; outside one, the member --member-uuid names; refused otherwise."""
     parser.add_argument(
         "--member-uuid",
         default=None,
-        help="the member who made it, for a member's own record; refused while the harness names an agent "
+        help="the member who made it, for a member's own record, from their own terminal; refused inside a harness "
         "(an agent's record takes its agent and model from ENGINE_AGENT_NAME and ENGINE_AGENT_MODEL)",
     )
     parser.add_argument(
         "--engine-uuid",
         default=None,
         help="the engine recording it (default: this repository's, from engine.yaml; left out outside an engine)",
+    )
+    parser.add_argument("--purpose", default=None, help="a delegate's purpose, one line, where the repository records it (purpose-summary)")
+    parser.add_argument(
+        "--brief-file", default=None, type=Path, help="a delegate's full brief, where the repository records it (full-brief)"
     )
 
 
@@ -624,7 +628,12 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
 
 
 def _recorded_by(root: Path, arguments: argparse.Namespace) -> RecordedBy:
-    return recorded_by_from_harness(root, arguments.member_uuid, arguments.engine_uuid)
+    brief_file: Path | None = arguments.brief_file
+    try:
+        text = brief_file.read_text(encoding="utf-8") if brief_file is not None else None
+    except OSError as error:
+        raise InvalidArgument(f"--brief-file {brief_file} cannot be read: {error.strerror}") from error
+    return recorded_by_from_harness(root, arguments.member_uuid, arguments.engine_uuid, BriefGiven(arguments.purpose, text))
 
 
 def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Namespace, today: datetime.date) -> Path:

@@ -9,11 +9,13 @@ from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.migrations import cli
 from convergence_engine_kernel.migrations.steps import (
     STEPS,
+    Backfill,
     MigrationStep,
     migrated,
     migrated_paths,
     pending_steps,
     reads,
+    recorded_by_is_required,
     records_state_structured_scopes,
 )
 
@@ -486,21 +488,26 @@ class TestRecordsNameWhatMadeThem:
     ENGINE = "0f63a40f-56d9-494f-82af-fbef5e8bc1bb"
     MEMBER = "d34b098e-07cd-4331-9010-6bf509f0f0dc"
 
+    def only(self, path: str, text: str) -> str:
+        """This step alone, as the chain ran it before later steps existed."""
+        del path
+        return self.STEP.migrate(text) if self.STEP.in_old_shape(text) else text
+
     def test_a_changes_recording_engine_moves_into_recorded_by_without_a_version_rise(self) -> None:
         before = f"---\nchange_uuid: x\nrecord_schema_version: 2\nrecorded_by_engine_uuid: {self.ENGINE}\n---\n\n# C\n"
-        after = migrated("changes/2026/12/08/c.md", before)
+        after = self.only("changes/2026/12/08/c.md", before)
         assert after == f"---\nchange_uuid: x\nrecord_schema_version: 2\nrecorded_by: {{engine_uuid: {self.ENGINE}}}\n---\n\n# C\n"
 
     def test_an_assumptions_member_moves_and_what_it_never_stated_is_left(self) -> None:
         member = f"---\nassumption_uuid: x\nrecord_schema_version: 2\nassumed_on: 2026-12-08\nassumed_by_member_uuid: {self.MEMBER}\n---\n"
-        assert f"recorded_by: {{member_uuid: {self.MEMBER}}}\n" in migrated("a.md", member)
-        assert "assumed_on: 2026-12-08\n" in migrated("a.md", member)
+        assert f"recorded_by: {{member_uuid: {self.MEMBER}}}\n" in self.only("a.md", member)
+        assert "assumed_on: 2026-12-08\n" in self.only("a.md", member)
         agent = "---\nassumption_uuid: x\nrecord_schema_version: 2\nassumed_by_agent_name: implementer\n---\n"
-        assert not self.STEP.in_old_shape(agent) and migrated("a.md", agent) == agent
+        assert not self.STEP.in_old_shape(agent) and self.only("a.md", agent) == agent
 
     def test_an_objection_rises_with_nothing_else_changed(self) -> None:
         before = "---\nobjection_uuid: x\nrecord_schema_version: 2\nurgent: true\n---\n\n# O\n"
-        assert migrated("o.md", before) == before.replace("record_schema_version: 2", "record_schema_version: 3")
+        assert self.only("o.md", before) == before.replace("record_schema_version: 2", "record_schema_version: 3")
 
     @pytest.mark.parametrize("version", [1, 3])
     def test_an_objection_at_another_version_is_left(self, version: int) -> None:
@@ -508,12 +515,12 @@ class TestRecordsNameWhatMadeThem:
 
     def test_a_backlog_item_without_the_section_gains_it(self) -> None:
         before = '---\nbacklog_item_uuid: x\nrecord_schema_version: 2\ndiscovered_by: "Planning"\n---\n\n# B\n\n## What\n\nW.\n'
-        after = migrated("b.md", before)
+        after = self.only("b.md", before)
         assert after.endswith("## What\n\nW.\n\n## Context to Resume\n\nFound during: Planning.\n") and "discovered_by" not in after
 
     def test_a_backlog_item_with_no_discovered_by_only_rises(self) -> None:
         before = "---\nbacklog_item_uuid: x\nrecord_schema_version: 2\n---\n\n# B\n"
-        assert migrated("b.md", before) == before.replace("version: 2", "version: 3")
+        assert self.only("b.md", before) == before.replace("version: 2", "version: 3")
 
     def test_a_template_is_left_to_the_kernel(self) -> None:
         template = "---\nchange_uuid: $change_uuid\nrecorded_by_engine_uuid: <…>\n---\n"
@@ -630,3 +637,89 @@ class TestGrantsNameStandardModules:
     def test_scopes_outside_a_grant_and_outside_a_mark_are_left(self) -> None:
         text = "---\ndecision_uuid: x\ntitle: T\nrecord_schema_version: 3\nnotes_scopes: [repository]\n---\n\npackage_uuid: prose\n"
         assert not self.STEP.in_old_shape(text)
+
+
+class TestRecordedByIsRequired:
+    ENGINE = "0f63a40f-56d9-494f-82af-fbef5e8bc1bb"
+    MEMBER = "d34b098e-07cd-4331-9010-6bf509f0f0dc"
+    LEAD = '{record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1}'
+    ATTESTED = '{record_kind: attestation, record_uuid: 00000000-0000-4000-8000-0000000000a1, record_title: "Earlier"}'
+    BACKFILL = Backfill(f"agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: not-known", ENGINE, ATTESTED)
+
+    def change(self, recorded_by: str | None) -> str:
+        line = f"recorded_by: {recorded_by}\n" if recorded_by is not None else ""
+        return f"---\nchange_uuid: x\nrecord_schema_version: 2\nrequest_uuid: r\n{line}---\n\n# C\n"
+
+    def step(self, backfill: Backfill | None = None) -> MigrationStep:
+        return recorded_by_is_required(backfill)
+
+    def test_with_no_attestation_an_old_agent_form_predates_named_agents_and_keeps_its_engine(self) -> None:
+        before = self.change(f"{{engine_uuid: {self.ENGINE}, agent_definition: {self.LEAD}, model: claude-opus-5-5}}")
+        after = self.step().migrate(before)
+        assert after == self.change(f"{{engine_uuid: {self.ENGINE}, not_known_because: predates-named-agents}}")
+
+    def test_with_no_attestation_an_engine_alone_or_nothing_predates_the_field(self) -> None:
+        assert self.step().migrate(self.change(f"{{engine_uuid: {self.ENGINE}}}")) == self.change(
+            f"{{engine_uuid: {self.ENGINE}, not_known_because: predates-field}}"
+        )
+        assert self.step().migrate(self.change(None)) == self.change("{not_known_because: predates-field}")
+
+    def test_an_attestation_backfills_the_agent_form_it_states_and_cites_itself(self) -> None:
+        after = self.step(self.BACKFILL).migrate(self.change(None))
+        stated = f"agent_definition: {self.LEAD}, model: claude-opus-5-5, harness: claude-code, effort: not-known"
+        expected = f"{{engine_uuid: {self.ENGINE}, {stated}, attested_in: {self.ATTESTED}}}"
+        assert after == self.change(expected)
+
+    def test_a_record_keeps_the_engine_it_names_over_the_attestations(self) -> None:
+        other = "11111111-1111-4111-8111-111111111111"
+        after = self.step(self.BACKFILL).migrate(self.change(f"{{engine_uuid: {other}}}"))
+        assert f"recorded_by: {{engine_uuid: {other}, agent_definition:" in after
+
+    @pytest.mark.parametrize(
+        "recorded_by",
+        [
+            "{member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc}",
+            "{not_known_because: predates-field}",
+            f"{{agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: high}}",
+        ],
+    )
+    def test_a_member_a_maker_not_known_and_a_current_agent_form_are_left(self, recorded_by: str) -> None:
+        assert not self.step(self.BACKFILL).in_old_shape(self.change(recorded_by))
+
+    def test_an_objection_and_a_backlog_item_rise_from_4_and_a_change_does_not(self) -> None:
+        objection = (
+            "---\nobjection_uuid: x\nrecord_schema_version: 4\nobjects_to: {o}\nrecorded_by: {not_known_because: predates-field}\n---\n"
+        )
+        assert self.step().migrate(objection) == objection.replace("version: 4", "version: 5")
+        assert "record_schema_version: 2\n" in self.step().migrate(self.change(None))
+        assert not self.step().in_old_shape(objection.replace("version: 4", "version: 5"))
+
+    def test_the_value_is_placed_after_the_field_it_follows_in_the_template(self) -> None:
+        backlog = "---\nbacklog_item_uuid: x\nrecord_schema_version: 4\ndiscovered_on: 2026-12-08\ntrigger: t\n---\n"
+        assert "discovered_on: 2026-12-08\nrecorded_by: {not_known_because: predates-field}\ntrigger: t\n" in self.step().migrate(backlog)
+
+    def test_a_record_of_another_kind_and_a_template_are_left(self) -> None:
+        assert not self.step().in_old_shape("---\ndecision_uuid: x\nrecord_schema_version: 3\n---\n")
+        assert (
+            migrated("templates/records/change.template.md", "---\nchange_uuid: $change_uuid\n---\n")
+            == "---\nchange_uuid: $change_uuid\n---\n"
+        )
+
+    def test_the_attestation_in_a_repository_is_read_for_the_step(self, tmp_path: Path) -> None:
+        assert cli.attestation_backfill(tmp_path) is None
+        directory = tmp_path / "attestations"
+        directory.mkdir()
+        agent = f"agent_definition: {self.LEAD}, model: claude-opus-5-5, harness: claude-code, effort: not-known"
+        stated = f"{{engine_uuid: {self.ENGINE}, {agent}}}"
+        text = f'---\nattestation_uuid: 00000000-0000-4000-8000-0000000000a1\ntitle: "Earlier"\nstates_recorded_by: {stated}\n---\n'
+        (directory / "2026-12-28-earlier.md").write_text(text, encoding="utf-8")
+        assert cli.attestation_backfill(tmp_path) == self.BACKFILL
+        (directory / "2026-12-28-again.md").write_text(text, encoding="utf-8")
+        with pytest.raises(MalformedRecord, match="one applies"):
+            cli.attestation_backfill(tmp_path)
+
+    def test_an_attestation_stating_no_agent_form_is_refused(self, tmp_path: Path) -> None:
+        (tmp_path / "attestations").mkdir()
+        (tmp_path / "attestations" / "a.md").write_text("---\nattestation_uuid: x\ntitle: T\nstates_recorded_by: {model: m}\n---\n")
+        with pytest.raises(MalformedRecord, match="agent form"):
+            cli.attestation_backfill(tmp_path)

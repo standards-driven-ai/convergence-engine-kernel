@@ -2,7 +2,7 @@
 objection_uuid: $objection_uuid
 objection_slug: $objection_slug
 title: $title_yaml
-record_schema_version: 4
+record_schema_version: 5
 scope: $scope
 raised_on: $raised_on
 objects_to: $objects_to

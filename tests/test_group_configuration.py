@@ -14,6 +14,7 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.group_configuration.cli import main as config_main
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE, parse_options, tier_section
 from convergence_engine_kernel.group_configuration.reading import (
+    DELEGATE_BRIEF_KEY,
     kernel_options,
     locate_group_workspace,
     personal_data_permitted,
@@ -101,7 +102,20 @@ class TestOptions:
     def test_the_kernels_options_carry_tier_values_default_and_cascade(self) -> None:
         options = kernel_options()
         measure_switches = {switch_key(slug) for slug in MEASURE_TITLES}
-        assert set(options) == {RATIFICATION, POSTURE, CITATION, BATTERY_COSTS, GRADE_FALLBACK_ORDER_KEY, TEXT_BUDGET, *measure_switches}
+        known = {
+            RATIFICATION,
+            POSTURE,
+            CITATION,
+            BATTERY_COSTS,
+            GRADE_FALLBACK_ORDER_KEY,
+            TEXT_BUDGET,
+            DELEGATE_BRIEF_KEY,
+            *measure_switches,
+        }
+        assert set(options) == known
+        assert (
+            options[DELEGATE_BRIEF_KEY].values == ("off", "purpose-summary", "full-brief") and options[DELEGATE_BRIEF_KEY].default == "off"
+        )
         assert options[TEXT_BUDGET].values == (2000, 4000, 8000, 16000, 32000) and options[TEXT_BUDGET].default == 4000
         assert options[TEXT_BUDGET].tier == "advanced" and not options[TEXT_BUDGET].cascades
         assert options[GRADE_FALLBACK_ORDER_KEY].tier == "advanced"

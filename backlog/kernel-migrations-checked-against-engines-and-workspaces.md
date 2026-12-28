@@ -2,11 +2,12 @@
 backlog_item_uuid: 5acf0442-39eb-4ae0-8991-115702c2e140
 backlog_item_slug: kernel-migrations-checked-against-engines-and-workspaces
 title: "A kernel migration is checked against the engines and workspaces before the kernel change merges"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-22
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "A kernel migration step breaks or misses a header shape in an engine or workspace after its pin moves, or the number of repositories pinning the kernel makes a broken pin move costly"
 concerns: [change-control]
 cites_guidelines:

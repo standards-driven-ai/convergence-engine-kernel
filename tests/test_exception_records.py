@@ -94,7 +94,7 @@ class TestCreateObjection:
         assert isinstance(objects_to, dict)
         assert objects_to["record_kind"] == "decision" and objects_to["record_uuid"] == KERNEL_DECISION
         assert str(objects_to["record_title"]).startswith("The two blind readers")
-        assert written["recorded_by"] == {"member_uuid": MEMBER} and written["record_schema_version"] == 4
+        assert written["recorded_by"] == {"member_uuid": MEMBER} and written["record_schema_version"] == 5
 
     @pytest.mark.parametrize("target", [KERNEL_BACKLOG_ITEM, "not-a-uuid", "00000000-0000-4000-8000-000000000000"])
     def test_only_a_change_or_a_decision_may_be_objected_to(self, tmp_path: Path, target: str) -> None:

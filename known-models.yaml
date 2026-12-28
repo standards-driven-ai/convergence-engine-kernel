@@ -1,0 +1,13 @@
+# The models the kernel knows (guideline:model-pinning § Known Models): a list that only grows. A record names the model
+# that made it from this list with a repository's own additions (`known_models` in .engine-harness.yaml); pins and an
+# agent definition's `model` and `harness_models` draw from it too. `tested_since` is the day the kernel first pinned the
+# model in model-grades.yaml, read from its history; a model with it is tested, and never loses it. An entry is never
+# removed, since the records naming it would then fail.
+known_models:
+  claude-fable-5-2: {tested_since: 2026-12-09}
+  claude-opus-5-5: {tested_since: 2026-12-09}
+  claude-sonnet-5-5: {tested_since: 2026-12-09}
+  claude-haiku-5-5: {tested_since: 2026-12-09}
+  moonshotai/kimi-k3.1-pro: {tested_since: 2026-12-09}
+  # The second blind reader's model on OpenCode (.engine-review.yaml); never pinned, so not tested.
+  zhipuai/glm-5.4: {}

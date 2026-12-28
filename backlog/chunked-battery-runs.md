@@ -2,11 +2,12 @@
 backlog_item_uuid: adc0746f-2a9a-482e-bd87-7c606abec301
 backlog_item_slug: chunked-battery-runs
 title: "Run the review battery in chunks, such as per use case"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-11-27
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "After launch, when a chunked run is shown to cost no extra tokens or time"
 concerns: [guardrails, efficiency]
 cites_decisions:

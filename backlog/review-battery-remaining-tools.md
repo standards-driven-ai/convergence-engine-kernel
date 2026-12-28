@@ -2,11 +2,12 @@
 backlog_item_uuid: 943e1298-250e-493d-b1a7-1acd80923843
 backlog_item_slug: review-battery-remaining-tools
 title: "The review battery's remaining tools and its adoption by engines"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-27
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "When the first engine built moves its kernel pin to a kernel that holds `engine-review`"
 concerns: [guardrails]
 cites_decisions:

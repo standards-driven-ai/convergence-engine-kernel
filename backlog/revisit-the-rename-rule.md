@@ -2,12 +2,12 @@
 backlog_item_uuid: 62d97dc8-313b-4c57-b0cc-53a01ca8cdce
 backlog_item_slug: revisit-the-rename-rule
 title: "Revisit the rule that a new type or meaning is a new key name"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-28
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "the migration process is proven on real pin moves, or the kernel is released"
 concerns: [change-control, vocabulary]
 cites_decisions:

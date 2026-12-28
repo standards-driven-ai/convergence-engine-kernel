@@ -153,6 +153,18 @@ def pinned_model_ids(root: Path) -> frozenset[str]:
     )
 
 
+def kernel_pinned_model_ids() -> frozenset[str]:
+    """Every model the kernel's own `model-grades.yaml` pins: the models it has tested (guideline:model-pinning § Known
+    Models)."""
+    raw = load_yaml(read_kernel_file(KERNEL_PINS_FILE))
+    pins = grade_pins_from(
+        raw[MODEL_GRADES_KEY] if isinstance(raw, dict) else None, f"{KERNEL_PINS_FILE}: {MODEL_GRADES_KEY}", capability_grades()
+    )
+    return frozenset(
+        model for by_harness in pins.values() for by_grade in by_harness.values() for models in by_grade.values() for model in models
+    )
+
+
 @dataclass(frozen=True)
 class Definitions:
     agents: list[AgentDefinition]

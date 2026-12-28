@@ -3,6 +3,7 @@
 governed_dirs:
   - artifact-types
   - assumptions
+  - attestations
   - backlog
   - changes
   - checklists

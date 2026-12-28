@@ -179,7 +179,7 @@ kinds:
 
   - name: objection
     cited_as: objection
-    record_schema_version: 4
+    record_schema_version: 5
     identity_class: standing
     shape: sealed
     storage: markdown
@@ -195,7 +195,7 @@ kinds:
       scope: {type: scope, required: true}
       raised_on: {type: date, required: true}
       objects_to: {type: reference, reference_kinds: [change, decision], required: true}
-      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
+      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
       urgent: {type: flag}
       ratified: {type: mark}
       cites_decisions: {type: references, reference_kinds: [decision]}
@@ -240,9 +240,38 @@ kinds:
       - "decision:2026-12-08-a-waiver-lets-one-finding-pass"
       - "guideline:assumptions-objections-and-waivers § Waivers"
 
+  # An attestation: a member's statement of a fact no record holds, cited by the records it backs. The first states what
+  # made the records of a repository made before the kernel recorded it, and `engine-migrate` writes each such record's
+  # `recorded_by` from it (decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model).
+  - name: attestation
+    cited_as: attestation
+    record_schema_version: 1
+    identity_class: standing
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["attestations/{slug}.md"]
+    slug_form: dated-words
+    slug_date_field: attested_on
+    template: templates/records/attestation.template.md
+    fields:
+      attestation_uuid: {type: uuid, required: true}
+      attestation_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      attested_on: {type: date, required: true}
+      attested_by_member_uuid: {type: uuid, required: true, attested_by_named_member: true}
+      states_recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: ATTESTATION}
+      ratified: {type: mark}
+    sections: ["Statement"]
+    signed_by: attest-facts
+    governed_by:
+      - "decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model"
+      - "artifact-types/registry.md § What Made a Record"
+
   - name: backlog_item
     cited_as: backlog
-    record_schema_version: 4
+    record_schema_version: 5
     identity_class: standing
     shape: living
     storage: markdown
@@ -258,7 +287,7 @@ kinds:
       backlog_item_status: {type: vocabulary, vocabulary: backlog-item-statuses, required: true}
       categories: {type: vocabulary_list, vocabulary: backlog-kinds, required: true}
       discovered_on: {type: date, required: true}
-      recorded_by: {type: structure, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
+      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
       discovered_by_record: {type: reference}
       trigger: {type: text, required: true}
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
@@ -331,6 +360,7 @@ kinds:
       model_grade: {type: text}
       discipline: {type: slug}
       lead_chooses_model: {type: flag}
+      identity: {type: flag}
       harness_models: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}
       tools: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}
       shell_commands: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}

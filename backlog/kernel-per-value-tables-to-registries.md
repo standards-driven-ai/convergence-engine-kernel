@@ -2,11 +2,12 @@
 backlog_item_uuid: 73c02da3-da8d-4cbb-8513-975e6456ea71
 backlog_item_slug: kernel-per-value-tables-to-registries
 title: "The kernel's per-value tables move to registries"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "the next change to guideline:harness-support, guideline:model-pinning or guideline:stop-guard"
 concerns: [vocabulary, documentation]
 cites_decisions:

@@ -29,10 +29,19 @@ def isolated_machine_configuration(tmp_path_factory: pytest.TempPathFactory, mon
 
 @pytest.fixture(autouse=True)
 def harness_names_the_main_session(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every test runs as a plain main session on a pinned model, as a harness that names what makes a record would say
+    """Every test runs as the main session on a tested model in Claude Code's shell, whatever shell runs the tests
     (artifact-types/registry.md § What Made a Record); a test of another case sets or removes the variables itself."""
-    monkeypatch.setenv("ENGINE_AGENT_NAME", "")
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.delenv("OPENCODE", raising=False)
+    monkeypatch.setenv("CLAUDE_EFFORT", "high")
+    monkeypatch.setenv("ENGINE_AGENT_NAME", "engine-lead")
     monkeypatch.setenv("ENGINE_AGENT_MODEL", "claude-opus-5-5")
+
+
+def outside_a_harness(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A person's own terminal: no harness marker and no agent variables."""
+    for variable in ("CLAUDECODE", "OPENCODE", "CLAUDE_EFFORT", "ENGINE_AGENT_NAME", "ENGINE_AGENT_MODEL"):
+        monkeypatch.delenv(variable, raising=False)
 
 
 def fixed_uuid(number: int, version: int) -> str:

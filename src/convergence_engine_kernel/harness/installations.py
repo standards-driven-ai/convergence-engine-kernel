@@ -71,8 +71,8 @@ def harness_config_from(raw: Any) -> HarnessConfig:
     """What a `.engine-harness.yaml` sets, validated; no model map when the file is empty."""
     if raw is None:
         return HarnessConfig({})
-    if not isinstance(raw, dict) or set(raw) - {"models", "model_grades", "standard_grade"}:
-        raise MalformedRecord(f"{CONFIG_FILE} is a mapping holding models, model_grades and standard_grade")
+    if not isinstance(raw, dict) or set(raw) - {"models", "model_grades", "standard_grade", "known_models"}:
+        raise MalformedRecord(f"{CONFIG_FILE} is a mapping holding models, model_grades, standard_grade and known_models")
     models = raw.get("models", {})
     if not isinstance(models, dict) or set(models) - set(HARNESSES):
         raise MalformedRecord(f"{CONFIG_FILE}: models maps a harness ({', '.join(HARNESSES)}) to its model names")

@@ -2,11 +2,12 @@
 backlog_item_uuid: 9cbb84e5-4b36-483d-9a0a-0d1146e7d6ed
 backlog_item_slug: workspace-references-implementation-repositories
 title: "A workspace references the repository that holds its implemented code"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-03
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "A workspace's project is first implemented by an engine"
 concerns: [repository-structure]
 cites_decisions:

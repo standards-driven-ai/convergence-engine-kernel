@@ -115,6 +115,11 @@ CHECK_IDS = (
     # An agent definition's own fields, as engine-harness install reads them (pattern:agent-definition-source)
     "AGENT_DEFINITION",
     "RECORDED_BY",
+    "BRIEF_STORED",
+    "BRIEF_REUSED",
+    "KNOWN_MODELS",
+    "ATTESTATION",
+    "ATTESTATION_UNSIGNED",
     # Assumptions and waivers (guideline:assumptions-objections-and-waivers)
     "ASSUMPTION_GATE",
     "ASSUMPTION_OVERTURN",
@@ -142,6 +147,10 @@ DEFAULT_SEVERITIES = {
     # grants, so the grants are not checkable there; that is reported, never a failure.
     "GRANT_UNRESOLVED": "notice",
     "CHANGE_UNSIGNED": "warning",
+    # An attestation backs backfilled records only once its member signs it; until then it is pending, as a Change is.
+    "ATTESTATION_UNSIGNED": "warning",
+    # A brief cited again is a candidate definition, for a person to consider (guideline:harness-support § What Made a Record).
+    "BRIEF_REUSED": "notice",
     # A lapsed waiver no longer applies, so the finding it covered is reported again in its own right.
     "WAIVER_LAPSED": "warning",
     "READ_AT_UNCHECKED": "warning",

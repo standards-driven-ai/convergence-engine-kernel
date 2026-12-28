@@ -65,7 +65,7 @@ def check_decision(text: str) -> list[str]:
 
 
 BACKLOG_HEADER = (
-    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 4\n"
+    f"backlog_item_uuid: {fixed_uuid(2, 4)}\nbacklog_item_slug: a-check\ntitle: T\nrecord_schema_version: 5\n"
     f"{REPOSITORY_WIDE}\nbacklog_item_status: open\n"
     f"categories: [gap]\ndiscovered_on: 2026-11-25\nrecorded_by: {{member_uuid: {fixed_uuid(3, 4)}}}\n"
     "trigger: on-request\nconcerns: [privacy]\n"
@@ -273,8 +273,10 @@ class TestCheckRecord:
         found_by = f"discovered_by_record: {{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: One header}}\n"
         assert check_backlog(BACKLOG_HEADER.replace("trigger: on-request\n", f"trigger: on-request\n{found_by}")) == []
 
-    def test_a_backlog_item_written_before_it_named_what_made_it_passes(self) -> None:
-        assert check_backlog(BACKLOG_HEADER.replace(f"recorded_by: {{member_uuid: {fixed_uuid(3, 4)}}}\n", "")) == []
+    def test_a_backlog_item_must_name_what_made_it_or_why_that_is_not_known(self) -> None:
+        assert check_backlog(BACKLOG_HEADER.replace(f"recorded_by: {{member_uuid: {fixed_uuid(3, 4)}}}\n", "")) == ["FIELDS_ALLOWED"]
+        not_known = BACKLOG_HEADER.replace(f"{{member_uuid: {fixed_uuid(3, 4)}}}", "{not_known_because: predates-field}")
+        assert check_backlog(not_known) == []
 
     def test_a_standing_must_be_registered(self) -> None:
         def registry(standing: str) -> list[str]:
@@ -678,8 +680,9 @@ class TestRepository:
         # in its workspace (decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant § Consequences).
         # A branch's own Changes are drafts until the maintainer signs them, which happens on the branch before it merges;
         # a citation of a version one of them makes is pending until it merges and `number-citations` writes its number.
+        # An attestation is pending, as a Change is, until its member signs it.
         kernel_root = Path(__file__).resolve().parents[1]
-        transient = {"GRANT_MISSING", "CHANGE_UNSIGNED", "CITATION_PENDING"}
+        transient = {"GRANT_MISSING", "CHANGE_UNSIGNED", "CITATION_PENDING", "ATTESTATION_UNSIGNED"}
         assert [finding for finding in lint(kernel_root) if finding.check_id not in transient] == []
 
     def test_a_marks_source_must_resolve(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:

@@ -1,0 +1,100 @@
+"""The models a record, a pin or an agent definition may name: the kernel's `known-models.yaml` and a repository's
+additions in `.engine-harness.yaml` (`known_models`), a list that only grows (`guideline:model-pinning` § Known Models).
+
+A model the kernel lists with `tested_since` is tested: the day the kernel first pinned it in `model-grades.yaml`, which
+`guideline:harness-support` § Adding a Harness says follows testing with the engines. A repository's own additions are
+never tested. Neither list loses an entry, nor a tested model its date, so a record valid when made stays valid.
+
+Each harness reports models in its own form; `normalised_model` turns one into the kernel's ID and the effort it carries.
+"""
+
+import datetime
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.harness.installations import CLAUDE_CODE, CONFIG_FILE, OPENCODE
+from convergence_engine_kernel.kernel_data import kernel_data_root
+from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
+
+KNOWN_MODELS_FILE = "known-models.yaml"
+KNOWN_MODELS_KEY = "known_models"
+TESTED_SINCE_KEY = "tested_since"
+# OpenCode names Anthropic's models through this provider (renderers.model_for).
+_ANTHROPIC_PROVIDER_PREFIX = "anthropic/"
+_CLAUDE_MODEL_PREFIX = "claude-"
+
+
+@dataclass(frozen=True)
+class KnownModels:
+    tested: Mapping[str, datetime.date]  # model -> the day the kernel first pinned it
+    untested: frozenset[str]
+
+    @property
+    def all(self) -> frozenset[str]:
+        return frozenset(self.tested) | self.untested
+
+
+def kernel_known_models_from(raw: Any, where: str = KNOWN_MODELS_FILE) -> KnownModels:
+    """The kernel's list, validated: `known_models` maps each model ID to `{tested_since: DATE}` or `{}`. Pure."""
+    if not isinstance(raw, dict) or set(raw) != {KNOWN_MODELS_KEY} or not isinstance(raw[KNOWN_MODELS_KEY], dict):
+        raise MalformedRecord(f"{where} holds {KNOWN_MODELS_KEY}, a mapping of model IDs")
+    tested: dict[str, datetime.date] = {}
+    untested: set[str] = set()
+    for model, entry in raw[KNOWN_MODELS_KEY].items():
+        if not isinstance(model, str) or not model.strip() or not isinstance(entry, dict) or set(entry) - {TESTED_SINCE_KEY}:
+            raise MalformedRecord(f"{where}: {model} maps to {{{TESTED_SINCE_KEY}: YYYY-MM-DD}} or {{}}")
+        since = entry.get(TESTED_SINCE_KEY)
+        if since is None:
+            untested.add(model)
+        elif isinstance(since, datetime.date) and not isinstance(since, datetime.datetime):
+            tested[model] = since
+        else:
+            raise MalformedRecord(f"{where}: {model}.{TESTED_SINCE_KEY} is a date, YYYY-MM-DD")
+    return KnownModels(tested, frozenset(untested))
+
+
+def repository_additions_from(raw: Any) -> frozenset[str]:
+    """A repository's own `known_models` in `.engine-harness.yaml`: a list of model IDs. Pure."""
+    value = raw.get(KNOWN_MODELS_KEY, []) if isinstance(raw, dict) else []
+    if not isinstance(value, list) or not all(isinstance(model, str) and model.strip() for model in value):
+        raise MalformedRecord(f"{CONFIG_FILE}: {KNOWN_MODELS_KEY} is a list of model IDs")
+    return frozenset(value)
+
+
+def _read(path: Path, name: str) -> Any:
+    try:
+        return load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
+    except YAMLError as error:
+        raise MalformedRecord(f"{name} does not parse: {str(error).splitlines()[0]}") from error
+
+
+def known_models(root: Path) -> KnownModels:
+    """The kernel's list with the repository's additions, which are untested whatever they name."""
+    kernel = kernel_known_models_from(_read(kernel_data_root() / KNOWN_MODELS_FILE, KNOWN_MODELS_FILE))
+    additions = repository_additions_from(_read(root / CONFIG_FILE, CONFIG_FILE)) - frozenset(kernel.tested)
+    return KnownModels(kernel.tested, kernel.untested | additions)
+
+
+@dataclass(frozen=True)
+class NormalisedModel:
+    model: str
+    effort: str | None  # the effort the model string itself carries (OpenCode's `#variant`); None where it carries none
+
+
+def normalised_model(harness: str, reported: str) -> NormalisedModel:
+    """The kernel's ID for a model as `harness` reports it. Claude Code adds a context-window suffix in brackets
+    (`claude-opus-4-6[1m]`); OpenCode names `provider/model` with an optional `#variant`, its effort, and an Anthropic
+    model through the `anthropic` provider (opencode.ai, "Models" § References and § Variants,
+    https://opencode.ai/docs/models/, read 2026-12-28). Pure."""
+    text = reported.strip()
+    if harness == CLAUDE_CODE:
+        return NormalisedModel(text.split("[", 1)[0], None)
+    if harness == OPENCODE:
+        model, _, variant = text.partition("#")
+        if model.startswith(_ANTHROPIC_PROVIDER_PREFIX + _CLAUDE_MODEL_PREFIX):
+            model = model.removeprefix(_ANTHROPIC_PROVIDER_PREFIX)
+        return NormalisedModel(model, variant or None)
+    return NormalisedModel(text, None)

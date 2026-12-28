@@ -1158,6 +1158,114 @@ GRANTS_LEAVE_OUT_EMPTY_NARROWING = MigrationStep(
 )
 
 
+# Every record of the four kinds names what made it, or why that is not known
+# (decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model): an objection and a backlog item rise
+# from 4 to 5, where `recorded_by` becomes required; a record with no `recorded_by`, one holding only the recording engine,
+# or one in the agent form written before `harness` and `effort` existed, is given a value. Where the repository holds a
+# member's attestation stating what made its records (`Backfill`, given by engine-migrate), each such record takes the
+# agent form it states, marked `attested_in` it; elsewhere, nothing is invented and the record says why the maker is not
+# known: `predates-named-agents` for the old agent form, written while an empty agent name stood for the main session,
+# `predates-field` for the rest. A member's form is left as it is. Change and Assumption stay at 2, unreleased.
+_RECORDED_BY_REQUIRED_RAISES = {"objection_uuid": 4, "backlog_item_uuid": 4}
+_RECORDED_BY_KINDS = ("change_uuid", "assumption_uuid", "objection_uuid", "backlog_item_uuid")
+_RECORDED_BY_LINE = re.compile(r"^recorded_by:[ \t]*(?P<value>[^\n]*)\n", re.MULTILINE)
+# The fields `recorded_by` follows in each kind's template, last first, where a record has none to replace.
+_RECORDED_BY_FOLLOWS = {
+    "change_uuid": ("request_uuid", "requested_in", "covers_records", "concerns"),
+    "assumption_uuid": ("assumed_at", "scope"),
+    "objection_uuid": ("objects_to", "raised_on", "scope"),
+    "backlog_item_uuid": ("discovered_on", "categories", "backlog_item_status", "scope"),
+}
+
+
+@dataclass(frozen=True)
+class Backfill:
+    """What a member's attestation states made a repository's records: the agent form's pairs after the engine
+    (`agent_definition: {…}, model: …, harness: …, effort: …`), the engine where a record names none, and the reference
+    object of the attestation itself."""
+
+    agent_pairs: str
+    engine_uuid: str | None
+    attested_in: str
+
+
+def _recorded_by_mapping(raw: str) -> Mapping[str, object] | None:
+    try:
+        value = load_yaml(raw) if raw.strip() else None
+    except YAMLError:
+        return None
+    return value if isinstance(value, Mapping) else None
+
+
+def _recorded_by_needs_value(value: Mapping[str, object] | None) -> bool:
+    if value is None:
+        return True
+    keys = set(value) - {"engine_uuid"}
+    return not keys or ("agent_definition" in keys and "harness" not in keys)
+
+
+def _recorded_by_pending(text: str) -> bool:
+    header = _RECORD_HEADER.match(text)
+    if header is None or _identity_key(header["header"]) not in _RECORDED_BY_KINDS:
+        return False
+    fields, key = header["header"], _identity_key(header["header"])
+    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
+    if key in _RECORDED_BY_REQUIRED_RAISES and version is not None and int(version["version"]) == _RECORDED_BY_REQUIRED_RAISES[key]:
+        return True
+    line = _RECORDED_BY_LINE.search(fields)
+    if line is None:
+        return True
+    value = _recorded_by_mapping(line["value"])
+    return value is not None and _recorded_by_needs_value(value)
+
+
+def _recorded_by_value_given(value: Mapping[str, object] | None, backfill: Backfill | None) -> str:
+    engine = value.get("engine_uuid") if value is not None else None
+    if backfill is not None:
+        engine = engine if engine is not None else backfill.engine_uuid
+        head = f"engine_uuid: {engine}, " if engine is not None else ""
+        return f"{{{head}{backfill.agent_pairs}, attested_in: {backfill.attested_in}}}"
+    reason = "predates-named-agents" if value is not None and "agent_definition" in value else "predates-field"
+    head = f"engine_uuid: {engine}, " if engine is not None else ""
+    return f"{{{head}not_known_because: {reason}}}"
+
+
+def _with_recorded_by(text: str, backfill: Backfill | None) -> str:
+    header = _RECORD_HEADER.match(text)
+    assert header is not None  # in_old_shape held
+    fields, key = header["header"], _identity_key(header["header"])
+    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
+    if key in _RECORDED_BY_REQUIRED_RAISES and version is not None and int(version["version"]) == _RECORDED_BY_REQUIRED_RAISES[key]:
+        fields = _RECORD_SCHEMA_VERSION_LINE.sub(f"record_schema_version: {_RECORDED_BY_REQUIRED_RAISES[key] + 1}", fields, count=1)
+    line = _RECORDED_BY_LINE.search(fields)
+    if line is not None:
+        value = _recorded_by_mapping(line["value"])
+        if value is not None and _recorded_by_needs_value(value):
+            fields = fields[: line.start()] + f"recorded_by: {_recorded_by_value_given(value, backfill)}\n" + fields[line.end() :]
+    else:
+        new_line = f"recorded_by: {_recorded_by_value_given(None, backfill)}\n"
+        at = len(fields)
+        for follows in _RECORDED_BY_FOLLOWS[key]:
+            found = _top_level_key_line(follows).search(fields)
+            if found is not None:
+                at = found.end()
+                break
+        fields = fields[:at] + new_line + fields[at:]
+    return text[: header.start("header")] + fields + text[header.end("header") :]
+
+
+def recorded_by_is_required(backfill: Backfill | None) -> MigrationStep:
+    """The step, given the repository's attestation where it holds one; None in lint's chain and where it holds none."""
+    return MigrationStep(
+        step_slug="recorded-by-is-required",
+        file_names=(),
+        in_old_shape=_recorded_by_pending,
+        migrate=lambda text: _with_recorded_by(text, backfill),
+        file_suffixes=(".md",),
+        applies_to=_is_not_a_template,
+    )
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -1195,14 +1303,22 @@ STEPS = (
     GRANTS_NAME_STANDARD_MODULES,
     KINDS_SUPERSEDE_THEIR_OWN_KIND,
     GRANTS_LEAVE_OUT_EMPTY_NARROWING,
+    recorded_by_is_required(None),
 )
 
 
-def steps_resolving_repository(resolve_guardrail: GuardrailResolver, standard_modules: Mapping[str, str]) -> tuple[MigrationStep, ...]:
+def steps_resolving_repository(
+    resolve_guardrail: GuardrailResolver, standard_modules: Mapping[str, str], backfill: Backfill | None = None
+) -> tuple[MigrationStep, ...]:
     """The chain as engine-migrate runs it: the waiver step given what resolves a guardrail's slug among the guardrails in
     force, and the scope step given the repository's standard modules (each one's UUID, by slug), so a guardrail waiver or
-    a scope it cannot resolve is refused rather than left."""
-    given = (waivers_name_what_they_waive(resolve_guardrail), records_state_structured_scopes(standard_modules))
+    a scope it cannot resolve is refused rather than left; and the step that fills `recorded_by` given the repository's
+    attestation, where it holds one."""
+    given = (
+        waivers_name_what_they_waive(resolve_guardrail),
+        records_state_structured_scopes(standard_modules),
+        recorded_by_is_required(backfill),
+    )
     resolving = {step.step_slug: step for step in given}
     return tuple(resolving.get(step.step_slug, step) for step in STEPS)
 

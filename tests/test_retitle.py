@@ -1,17 +1,20 @@
 """`engine-record retitle`: the pure rewrites, what is safe to reslug, and a retitle over a small repository."""
 
+import datetime
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.harness.known_models import KnownModels
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
 from convergence_engine_kernel.lint.former_titles import former_titles, titles_in_patch
 from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by
 from convergence_engine_kernel.lint.repository_checks import check_references
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
+from convergence_engine_kernel.records.recorded_by import RecordedByContext
 from convergence_engine_kernel.records.retitle import (
     Record,
     describe,
@@ -232,11 +235,14 @@ class TestARetitledAgentDefinition:
     def findings(self, kind: str, sealed: bool, cited_title: str, definitions: dict[str, tuple[str, str]]) -> list[str]:
         text = (
             f"---\nrecorded_by: {{engine_uuid: {OTHER}, agent_definition: {{record_kind: agent_definition, "
-            f'record_uuid: {self.DEFINITION}, record_title: "{cited_title}", version: v1}}, model: m}}\n---\n'
+            f'record_uuid: {self.DEFINITION}, record_title: "{cited_title}", version: v1}}, model: claude-opus-5-5, '
+            "harness: claude-code, effort: high}\n---\n"
         )
         summary = RecordSummary("a.md", kind, kind, "a", CHANGE, sealed=sealed)
+        known = KnownModels({"claude-opus-5-5": datetime.date(2026, 12, 9)}, frozenset())
+        context = RecordedByContext(known, True, lambda _: None, lambda _: None, lambda _: None, lambda _: False)
         found = check_recorded_by(
-            [summary], lambda _: text, kernel_kinds(), None, lambda _: None, definitions, lambda _, __: frozenset({"Lead", "Engine Lead"})
+            [summary], lambda _: text, kernel_kinds(), context, definitions, lambda _, __: frozenset({"Lead", "Engine Lead"})
         )
         return [finding.message for finding in found]
 
@@ -313,7 +319,7 @@ class TestLintChange:
         path.write_text(
             '---\nchange_uuid: 01a2a000-0000-7000-8000-000000000001\nchange_slug: a-change\ntitle: "A change"\n'
             "record_schema_version: 2\nscope: {scope_kind: repository-wide}\nconcerns: [privacy]\n"
-            f"recorded_by: {{agent_definition: {cited}, model: claude-opus-5-5}}\n---\n\n"
+            f"recorded_by: {{agent_definition: {cited}, model: claude-opus-5-5, harness: claude-code, effort: high}}\n---\n\n"
             "# A change\n\n## Change\n\nA.\n\n## Rationale\n\nB.\n\n## Consequences\n\nC.\n",
             encoding="utf-8",
         )

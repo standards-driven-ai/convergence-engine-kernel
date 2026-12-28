@@ -75,6 +75,7 @@ BACKLOG_HEADER = (
     "backlog_item_status: open",
     "categories: [gap]",
     "discovered_on: 2026-12-07",
+    "recorded_by: {not_known_because: predates-field}",
     'trigger: "When it is needed"',
     "concerns: [vocabulary]",
 )
@@ -93,10 +94,11 @@ def lint_ids(*extra: str, replace: dict[str, str] | None = None) -> list[str]:
 class TestEmptyOptionalFieldCheck:
     @pytest.mark.parametrize("value", ["[]", "{}", '""', "null", "~", ""])
     def test_each_empty_form_of_an_optional_field_is_refused(self, value: str) -> None:
-        assert lint_ids(f"recorded_by: {value}".rstrip()) == ["EMPTY_OPTIONAL_FIELD"]
+        assert lint_ids(f"discovered_by_record: {value}".rstrip()) == ["EMPTY_OPTIONAL_FIELD"]
 
     def test_an_optional_field_holding_a_value_passes(self) -> None:
-        assert lint_ids("recorded_by: {member_uuid: 00000000-0000-4000-8000-000000000002}") == []
+        found_by = 'discovered_by_record: {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000002, record_title: "A"}'
+        assert lint_ids(found_by) == []
 
     def test_a_required_field_holding_nothing_is_reported_as_missing_not_as_empty(self) -> None:
         assert lint_ids(replace={"categories": "categories: []"}) == ["FIELDS_ALLOWED"]

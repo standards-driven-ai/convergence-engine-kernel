@@ -51,6 +51,7 @@ packages = ["src/convergence_engine_kernel"]
 "record-kinds.yaml" = "convergence_engine_kernel/kernel_data/record-kinds.yaml"
 # The default models each harness runs at each capability grade, and the agent definitions every repository runs.
 "model-grades.yaml" = "convergence_engine_kernel/kernel_data/model-grades.yaml"
+"known-models.yaml" = "convergence_engine_kernel/kernel_data/known-models.yaml"
 ".kernel-agent-definitions" = "convergence_engine_kernel/kernel_data/.kernel-agent-definitions"
 "decisions" = "convergence_engine_kernel/kernel_data/decisions"
 "backlog" = "convergence_engine_kernel/kernel_data/backlog"

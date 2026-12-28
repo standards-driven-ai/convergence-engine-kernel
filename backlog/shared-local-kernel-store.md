@@ -2,11 +2,12 @@
 backlog_item_uuid: 69ec86c1-2fc7-4b54-82a8-cea9a13ebf16
 backlog_item_slug: shared-local-kernel-store
 title: "An optional shared local store holding several kernel versions, with each engine pinned to one"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-11-23
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "Many engines installed on one device make per-engine kernel copies a noticeable disk cost"
 concerns: [efficiency, change-control]
 cites_backlog_items:

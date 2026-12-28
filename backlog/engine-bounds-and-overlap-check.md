@@ -2,11 +2,12 @@
 backlog_item_uuid: ace97afa-f45d-4e4f-8c89-4727904e8ff4
 backlog_item_slug: engine-bounds-and-overlap-check
 title: "Engines state their bounds in the manifest, and a check catches two engines that overlap"
-record_schema_version: 4
+record_schema_version: 5
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 trigger: "Before the first release of a published list of engines, or the first steward install of a second engine"
 concerns: [repository-structure]
 cites_decisions:

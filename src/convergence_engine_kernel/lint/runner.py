@@ -26,7 +26,14 @@ from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGUR
 from convergence_engine_kernel.group_configuration.options import SUBDIRECTORY_HEADING as GROUP_SUBDIRECTORY_HEADING
 from convergence_engine_kernel.group_configuration.reading import kernel_options
 from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
-from convergence_engine_kernel.harness.definitions import AGENT_DEFINITION_KIND, AGENT_DEFINITIONS, SHIPPED_DEFINITIONS, SKILL_DEFINITIONS
+from convergence_engine_kernel.harness.definitions import (
+    AGENT_DEFINITION_KIND,
+    AGENT_DEFINITIONS,
+    SHIPPED_DEFINITIONS,
+    SKILL_DEFINITIONS,
+    parse_agent_definition,
+)
+from convergence_engine_kernel.harness.known_models import KNOWN_MODELS_FILE, KnownModels, known_models
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.agent_definition_checks import check_agent_definitions
 from convergence_engine_kernel.lint.change_checks import (
@@ -66,6 +73,7 @@ from convergence_engine_kernel.lint.exception_checks import apply_waivers, check
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.former_titles import former_titles
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, check_members_and_grants, machine_workspace_reader
+from convergence_engine_kernel.lint.known_model_checks import check_known_models
 from convergence_engine_kernel.lint.module_checks import (
     check_bundles,
     check_classifications,
@@ -95,7 +103,12 @@ from convergence_engine_kernel.lint.read_point_checks import (
     retired_read_point_findings,
     unchecked_findings,
 )
-from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by, cited_definition_uuids
+from convergence_engine_kernel.lint.recorded_by_checks import (
+    check_attestations,
+    check_recorded_by,
+    check_stored_briefs,
+    cited_definition_uuids,
+)
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
     check_index_registry,
@@ -157,7 +170,7 @@ from convergence_engine_kernel.record_kinds import (
 )
 from convergence_engine_kernel.record_scopes import SCOPE_KINDS_VOCABULARY, StandardModuleIdentity
 from convergence_engine_kernel.records.guardrails_in_force import guardrails_in_force
-from convergence_engine_kernel.records.recorded_by import definition_records
+from convergence_engine_kernel.records.recorded_by import ATTESTATION_KIND, BRIEFS_DIRECTORY, RecordedByContext, definition_records
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
 from convergence_engine_kernel.versions import queries as version_queries
 from convergence_engine_kernel.versions import store as version_store
@@ -801,14 +814,48 @@ def _check_group_configuration(files: RepositoryFiles) -> list[Finding]:
     return findings
 
 
-def _pinned_models(root: Path) -> frozenset[str] | None:
-    """The model IDs a record may name as what made it; None where the pins cannot be read, which their checks report."""
-    from convergence_engine_kernel.harness.install import pinned_model_ids  # the harness reads the lint configuration
-
+def _known_models(root: Path) -> KnownModels | None:
+    """The models a record may name as what made it; None where the list cannot be read, which KNOWN_MODELS reports."""
     try:
-        return pinned_model_ids(root)
+        return known_models(root)
     except KernelError:
         return None
+
+
+def _check_known_models(root: Path, local: list[RecordSummary], texts: Callable[[str], str]) -> list[Finding]:
+    """Pins and agent definitions name known models (KNOWN_MODELS); in the kernel, every model it pins is tested."""
+    from convergence_engine_kernel.harness.install import kernel_pinned_model_ids, pinned_model_ids  # reads the lint configuration
+
+    try:
+        known = known_models(root)
+    except KernelError as error:
+        return [Finding("KNOWN_MODELS", KNOWN_MODELS_FILE, str(error))]
+    try:
+        pinned = pinned_model_ids(root)
+    except KernelError:
+        pinned = frozenset()  # the pins' own checks report them
+    definitions = []
+    for summary in local:
+        if summary.kind_name == AGENT_DEFINITION_KIND:
+            try:
+                definitions.append((summary.path, parse_agent_definition(summary.slug, texts(summary.path))))
+            except MalformedRecord:
+                continue  # AGENT_DEFINITION reports it
+    is_kernel = (root / KNOWN_MODELS_FILE).resolve() == (kernel_data_root() / KNOWN_MODELS_FILE).resolve()
+    return check_known_models(known, pinned, definitions, kernel_pinned_model_ids() if is_kernel else None)
+
+
+def _attestation_unsigned(local: list[RecordSummary]) -> list[Finding]:
+    """An attestation backs the records that cite it only once its member signs it (ATTESTATION_UNSIGNED)."""
+    return [
+        Finding(
+            "ATTESTATION_UNSIGNED",
+            summary.path,
+            "pending until the member it names ratifies it: the records citing it in attested_in stand on it",
+        )
+        for summary in local
+        if summary.kind_name == ATTESTATION_KIND and not summary.ratified
+    ]
 
 
 def _engine_uuid(files: RepositoryFiles, config: LintConfig) -> str | None:
@@ -1329,17 +1376,29 @@ def lint_scope(
     roots = module_roots(files.paths)
     findings.extend(check_scopes_resolve(local, _known_modules(files, modules), lambda path: module_root_of(path, roots) is not None))
     findings.extend(check_agent_definitions(local, change_text))
+    attestations = {summary.record_uuid: summary.title for summary in [*local, *known_records] if summary.kind_name == ATTESTATION_KIND}
+    definitions = _definition_titles(files, kinds, vocabularies, local, deleted)
+    recorded_by_context = RecordedByContext(
+        _known_models(root),
+        not config.is_workspace,
+        lambda entry: reference_object_problem(entry, reference_versions, ()),
+        lambda record_uuid: definitions[record_uuid][0] if record_uuid in definitions else None,
+        lambda record_uuid: attestations.get(record_uuid),
+        lambda digest: f"{BRIEFS_DIRECTORY}/{digest}.yaml" in files.paths,
+    )
     findings.extend(
         check_recorded_by(
-            local,
-            change_text,
-            kinds,
-            _pinned_models(root),
-            lambda entry: reference_object_problem(entry, reference_versions, ()),
-            _definition_titles(files, kinds, vocabularies, local, deleted),
-            cache(lambda record_uuid, path: former_titles(files.root, path)),
+            local, change_text, kinds, recorded_by_context, definitions, cache(lambda record_uuid, path: former_titles(files.root, path))
         )
     )
+    findings.extend(check_attestations(local, change_text, recorded_by_context))
+    findings.extend(
+        check_stored_briefs(
+            sorted(files.paths), files.text, config.personal_data_permitted, tuple(term.term for term in config.forbidden_terms)
+        )
+    )
+    findings.extend(_check_known_models(root, local, change_text))
+    findings.extend(_attestation_unsigned(local))
     findings.extend(_check_run_logs(files, vocabularies))
     findings.extend(_check_procedures(files, modules))
     findings.extend(_check_conflict_markers(files, excluded_subtrees))

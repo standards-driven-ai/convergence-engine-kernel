@@ -2,7 +2,7 @@
 backlog_item_uuid: $backlog_item_uuid
 backlog_item_slug: $backlog_item_slug
 title: $title_yaml
-record_schema_version: 4
+record_schema_version: 5
 scope: $scope
 backlog_item_status: open
 categories: $categories_yaml

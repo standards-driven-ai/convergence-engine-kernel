@@ -57,6 +57,30 @@ def personal_data_permitted(root: Path) -> bool:
     return _lint_settings(root).get("personal_data_permitted") is True
 
 
+def is_workspace_repository(root: Path) -> bool:
+    """Whether the repository is a workspace (its `.engine-lint.yaml` names `workspace_identity_file`); the kernel, the
+    standards repository, an engine and the steward are official repositories and are not."""
+    return _lint_settings(root).get("workspace_identity_file") is not None
+
+
+def forbidden_terms_of(root: Path) -> tuple[str, ...]:
+    """The terms the repository's `.engine-lint.yaml` rules out (`forbidden_terms`), each as written there."""
+    entries = _lint_settings(root).get("forbidden_terms") or []
+    return tuple(str(entry["term"]) for entry in entries if isinstance(entry, Mapping) and isinstance(entry.get("term"), str))
+
+
+# What a workspace records of a delegate's brief (registry:configuration-keys). An official repository records none: it
+# reads no group's settings for what it stores (guideline:configuration § Group Configuration).
+DELEGATE_BRIEF_KEY = "advanced.recording.delegate_brief"
+
+
+def brief_recording_for(root: Path) -> str:
+    """What a delegate's record holds of its brief here: `off` in an official repository, else the group's setting."""
+    if not is_workspace_repository(root):
+        return "off"
+    return str(read_group_settings(root).configuration.setting(DELEGATE_BRIEF_KEY).value)
+
+
 def is_its_own_group_workspace(root: Path) -> bool:
     """Whether the repository is its own group workspace: a workspace (it holds `workspace.yaml`) naming no other."""
     return (root / WORKSPACE_IDENTITY_FILE).is_file() and _lint_settings(root).get("members_and_grants_workspace_uuid") is None

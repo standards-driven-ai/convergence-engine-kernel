@@ -23,7 +23,7 @@ from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
-from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps, steps_resolving_repository
+from convergence_engine_kernel.migrations.steps import Backfill, migrated, migrated_paths, pending_steps, steps_resolving_repository
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.versions.index import refresh
@@ -53,6 +53,37 @@ def _text(path: Path) -> str | None:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return None
+
+
+ATTESTATIONS_DIRECTORY = "attestations"
+
+
+def attestation_backfill(root: Path) -> Backfill | None:
+    """What the repository's attestation states made its records, for the step that fills `recorded_by`; None where it
+    holds none. Two attestations stating it cannot both apply, so that is refused, as is one whose statement is not an
+    agent form (`artifact-types/registry.md` § What Made a Record)."""
+    from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
+    from convergence_engine_kernel.records.recorded_by import ATTESTATION_KIND, reference_flow
+
+    directory = root / ATTESTATIONS_DIRECTORY
+    found: list[Backfill] = []
+    for path in sorted(directory.glob("*.md")) if directory.is_dir() else []:
+        front_matter = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text
+        fields = (parse_front_matter(front_matter).fields if front_matter is not None else None) or {}
+        stated = fields.get("states_recorded_by")
+        cited = stated.get("agent_definition") if isinstance(stated, dict) else None
+        if not isinstance(stated, dict) or not isinstance(cited, dict) or not {"model", "harness", "effort"} <= set(stated):
+            raise MalformedRecord(
+                f"{path.relative_to(root)}: states_recorded_by is an agent form: agent_definition, model, harness and effort"
+            )
+        definition = reference_flow(cited["record_kind"], cited["record_uuid"], cited["record_title"], cited.get("version"))
+        pairs = f"agent_definition: {definition}, model: {stated['model']}, harness: {stated['harness']}, effort: {stated['effort']}"
+        engine = stated.get("engine_uuid")
+        attested = reference_flow(ATTESTATION_KIND, fields["attestation_uuid"], fields["title"])
+        found.append(Backfill(pairs, engine if isinstance(engine, str) else None, attested))
+    if len(found) > 1:
+        raise MalformedRecord(f"{ATTESTATIONS_DIRECTORY}/ holds {len(found)} attestations of what made its records; one applies")
+    return found[0] if found else None
 
 
 def _held_standard_modules(root: Path) -> dict[str, str]:
@@ -155,10 +186,11 @@ def main(argv: list[str] | None = None) -> int:
     in_force = functools.cache(lambda: guardrails_in_force(root))
     try:
         standard_modules = _held_standard_modules(root)
+        backfill = attestation_backfill(root)
     except KernelError as error:
         print(f"engine-migrate: {error}", file=sys.stderr)
         return 2
-    steps = steps_resolving_repository(lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()), standard_modules)
+    steps = steps_resolving_repository(lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()), standard_modules, backfill)
     refused = 0
     for name in migrated_paths(_all_files(root), steps):
         text = (root / name).read_text(encoding="utf-8")

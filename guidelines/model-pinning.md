@@ -53,6 +53,14 @@ A new harness gets its grades pinned in `model-grades.yaml` when it is added.
 - **A grade with nothing available falls to a more capable grade first**: to each grade above it in turn, nearest first, then to each below it. `proficient` without Sonnet runs on `advanced`; `frontier`, with nothing above it, runs on `advanced` without Fable. A group that would rather spend less sets `advanced.grade_fallback_order` in `group-configuration.yaml` to `less-capable-first`, which tries the grades below first, then those above (`registry:configuration-keys` § group-configuration.yaml). When no grade offers a model, install stops and names what to pin.
 - **Every fallback is recorded.** `engine-harness install` names it in its output and in the rendered file's front matter; `engine-harness models` prints each grade's models and any fallback, for the run to record (a procedure records its step `completed-on-fallback-model`). A delegation that fails because a model is missing is a fallback found late: list the model, install again and record the step again.
 
+## Known Models
+
+Every model a pin, an agent definition or a record names is a known model (`decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model`).
+
+- **The list only grows.** The kernel's `known-models.yaml` maps each model ID it knows to `{tested_since: YYYY-MM-DD}` or `{}`; a repository adds its own in `.engine-harness.yaml`, `known_models: [ID, …]`. No entry is removed, since every record naming the model would then fail. Pins, an agent definition's `model` and its `harness_models` (normalised as `guideline:harness-support` § What Made a Record says) name listed models (`KNOWN_MODELS`).
+- **Tested** means the kernel's list gives the model `tested_since`: the day the kernel first pinned it in `model-grades.yaml`, read from that file's history. Pinning follows testing with the engines (`guideline:harness-support` § Adding a Harness), so a model the kernel pins is listed as tested in the same change (`KNOWN_MODELS` checks it in the kernel), and keeps its date after the pins move on. A repository's own additions are never tested. No other standing is stored: which models are pinned now is read from the pins.
+- **Where it matters.** A record made in an official repository names a tested model (`RECORDED_BY`); in its own workspaces a group may use any known model. A record valid when it was made stays valid, since neither its model's entry nor its date ever goes.
+
 ## Agent Definitions
 
 An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-agent-definitions/agents/`, rendered in every repository that pins the kernel) names one of:

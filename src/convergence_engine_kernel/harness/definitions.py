@@ -33,6 +33,8 @@ _NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # The definition a session runs under when the harness names no agent: the session itself, never a subagent
 # (guideline:harness-support § Agent and Skill Definitions).
 MAIN_SESSION_DEFINITION = "engine-lead"
+# The definition a subagent started with a one-off brief runs under: an identity, like the main session's.
+DELEGATE_DEFINITION = "engine-delegate"
 AGENT_DEFINITION_KIND = "agent_definition"
 UUID_FIELD, SLUG_FIELD, TITLE_FIELD = "agent_definition_uuid", "agent_definition_slug", "title"
 SCHEMA_VERSION_FIELD = "record_schema_version"
@@ -48,6 +50,7 @@ _AGENT_FIELDS = (
     "model_grade",
     "discipline",
     "lead_chooses_model",
+    "identity",
     "tools",
     "shell_commands",
     APPLIES_GUARDRAIL_FIELD,
@@ -67,6 +70,7 @@ class AgentDefinition:
     discipline: str | None = None  # whose grade pins and standard grade apply; None, the `default` discipline's
     lead_chooses_model: bool = False  # also render one copy per further model the grade offers, for the lead to choose
     harness_models: tuple[tuple[str, str], ...] = ()  # (harness, the harness's own model name): overrides model there
+    identity: bool = False  # names a kind of agent, whose conduct is the repository's instructions and any brief it is given
 
 
 @dataclass(frozen=True)
@@ -151,6 +155,9 @@ def parse_agent_definition(name: str, text: str) -> AgentDefinition:
         raise MalformedRecord(f"{where}: harness_models maps a harness to its own name for the model it runs this agent on")
     if set(harness_models_raw) - set(HARNESSES):
         raise MalformedRecord(f"{where}: harness_models names harnesses from {', '.join(HARNESSES)}")
+    identity = fields.get("identity", False)
+    if not isinstance(identity, bool) or (identity and ("tools" in fields or "shell_commands" in fields)):
+        raise MalformedRecord(f"{where}: identity is true or false; an identity limits no tools or shell commands of its own")
     tools = _strings(fields["tools"], f"{where}: tools") if "tools" in fields else None
     if tools is not None and set(tools) - set(TOOLS):
         raise MalformedRecord(f"{where}: tools are some of {', '.join(TOOLS)}")
@@ -168,6 +175,7 @@ def parse_agent_definition(name: str, text: str) -> AgentDefinition:
         discipline,
         lead_chooses,
         tuple(sorted(harness_models_raw.items())),
+        identity,
     )
 
 

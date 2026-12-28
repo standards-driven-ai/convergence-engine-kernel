@@ -20,6 +20,7 @@ The capabilities a member may be granted, each a verb on an object, named in a m
 | `ratify-result` | Sign an engine's result into force; a statement narrows it by `result_kinds` |
 | `ratify-change` | Sign a Change into force. Separate from `ratify-decision`, so authority over Changes never implies authority over Decisions |
 | `grant-capability` | Sign a grant to another member, giving only capabilities the signer holds, within the signer's own reach. The only way authority is delegated |
+| `attest-facts` | Sign an attestation: state, as the member it names, a fact no record holds, such as what made records made before the kernel recorded it; the records citing it stand on it |
 | `raise-objection` | Record an objection to a record in force |
 | `accept-assumption` | Accept an Assumption that a Change relies on, as the person who owns its answer |
 | `waive-check` | Waive one finding, from lint or from a guardrail, with a reason |

@@ -27,6 +27,10 @@ never rendered as a subagent file:
   code.claude.com/docs/en/memory § Organize rules with `.claude/rules/`, read 2026-12-23), so rendering it there would
   hand the lead's instructions to every subagent. The repository's own `CLAUDE.md` carries the session's instructions.
 
+Any other identity (`identity: true`, such as `engine-delegate`) names a kind of agent a harness starts from its own
+general agent with a brief, never from a file, so it is rendered nowhere in either harness; it is no gap, since nothing it
+holds is meant for the harness.
+
 A field a harness cannot carry is never dropped silently: the renderer returns it as a gap, and the rendered file names
 it in a comment. Each path is relative to the harness's directory (`.claude`, `.opencode`, or the person's own).
 """
@@ -213,6 +217,8 @@ def render_agent_files(
         raise MalformedRecord(f"no renderer for the harness `{harness}`")
     if is_main_session(definition) and harness == CLAUDE_CODE:
         return []
+    if definition.identity and not is_main_session(definition):
+        return []
     resolved = _resolved_grade(harness, definition, grade_models)
     chosen = resolved.model if resolved is not None else None
     files = [render(definition, definition.name, _model_line(harness, definition, model_map, chosen), resolved)]
@@ -229,7 +235,12 @@ def render_agent(
     """The agent's own file, on its grade's default model when it names one; refused where the harness renders it nowhere."""
     files = render_agent_files(harness, definition, model_map, grade_models)
     if not files:
-        raise MalformedRecord(f"{harness} renders {AGENT_DEFINITIONS}/{definition.name}.md nowhere: {MAIN_SESSION_GAP_FIELD}")
+        reason = (
+            "an identity a harness starts from its own general agent"
+            if definition.identity and not is_main_session(definition)
+            else MAIN_SESSION_GAP_FIELD
+        )
+        raise MalformedRecord(f"{harness} renders {AGENT_DEFINITIONS}/{definition.name}.md nowhere: {reason}")
     return files[0]
 
 

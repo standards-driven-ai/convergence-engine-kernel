@@ -1,0 +1,19 @@
+---
+backlog_item_uuid: 00000000-0000-4000-8000-000000000001
+backlog_item_slug: a-gap
+title: "A gap"
+record_schema_version: 4
+scope: {scope_kind: repository-wide}
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-08
+trigger: on-request
+concerns: [vocabulary]
+cites_decisions: [{record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000002, record_title: "A Decision"}]
+---
+
+# A gap
+
+## What
+
+A gap.

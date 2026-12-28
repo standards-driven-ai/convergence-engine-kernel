@@ -27,7 +27,7 @@ from convergence_engine_kernel.record_scopes import (
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_decision
 from convergence_engine_kernel.records.scopes import change_scope, record_scopes, requested_scope
-from tests.conftest import check_ids, fixed_uuid, lint
+from tests.conftest import check_ids, fixed_uuid, lint, outside_a_harness
 from tests.recorded_by_values import MEMBER
 
 SCOPE_KINDS = ("repository-wide", "standard-module")
@@ -39,9 +39,8 @@ KINDS = kernel_kinds()
 
 @pytest.fixture(autouse=True)
 def no_harness(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A member makes these records, so no harness names an agent."""
-    monkeypatch.delenv("ENGINE_AGENT_NAME", raising=False)
-    monkeypatch.delenv("ENGINE_AGENT_MODEL", raising=False)
+    """A member makes these records, from their own terminal outside any harness."""
+    outside_a_harness(monkeypatch)
 
 
 def module_mapping(module: StandardModuleIdentity) -> dict[str, str]:
