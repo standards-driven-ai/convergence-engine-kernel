@@ -8,7 +8,7 @@ concerns: [change-control]
 covers_records: [{record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, effect: added}, {record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, effect: added}, {record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, effect: added}, {record_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d, effect: added}, {record_uuid: 1bb37259-c1cf-4103-aa27-93796b09cea0, effect: added}, {record_uuid: 708df53b-36c5-486a-bbaf-9c69d9425f5a, effect: added}, {record_uuid: a2f3e875-c2d8-406d-93cb-8121208bebe8, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5}
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 conforms_to:
   - {record_kind: guideline, record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, record_title: "Changes and Commits", version: v1+957424}
 ---
