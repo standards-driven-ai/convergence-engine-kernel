@@ -19,6 +19,8 @@ conforms_to:
 
 A grant statement's `within` may name `recorded_by_engine_uuids`, matched against the Change's `recorded_by_engine_uuid`; a mark keeps that engine in `covered_as`, and `["*"]` covers any engine's Change and never a person's own. The Change's engine is read from the `engine_uuid` of its `recorded_by` since `change:a-record-names-what-made-it`; the grant key and the mark's `covered_as` key keep their names.
 
+Later in the same request, § Signed Statements states that a field naming a member as the one who did or supplied something, declared `attested_by_named_member` (such as `recorded_by` in its member form), counts only under that member's signed statement, as a mark does; the mechanism is `change:a-member-named-as-actor-counts-only-under-their-signed-statement`, and one Change alters this guideline in the request, so its text is carried here.
+
 ## Rationale
 
 The maintainer asked for the `ratify-change` capability to reach the Changes an engine records, wherever they live, without authority over the engine's own repository. The new key sits beside the other `within` keys of a grant statement and follows their whole-value wildcard rule.
