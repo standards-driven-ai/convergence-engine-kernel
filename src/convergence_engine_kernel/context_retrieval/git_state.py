@@ -123,10 +123,13 @@ def _logged(output: str) -> list[LoggedCommit]:
 
 
 def commit_history(root: Path, head: str, since: str | None, trailer_key: str) -> list[LoggedCommit] | None:
-    """Every commit `head` reaches and `since` does not (every one when None), newest first, in one `git log`."""
+    """Every commit `head` reaches and `since` does not (every one when None), newest first in history order (a commit
+    before its parents, whatever their times), in one `git log`."""
     log_format = f"--format={COMMIT_MARK}%H{FIELD}%ct{FIELD}%(trailers:key={trailer_key},valueonly,separator=%x2C){FIELD}%s{FIELD}"
     revisions = [head] if since is None else [head, f"^{since}"]
-    output = _git(root, "log", "--no-renames", "--diff-merges=dense-combined", "--name-status", "-z", log_format, *revisions, "--")
+    output = _git(
+        root, "log", "--topo-order", "--no-renames", "--diff-merges=dense-combined", "--name-status", "-z", log_format, *revisions, "--"
+    )
     return None if output is None else _logged(output)
 
 

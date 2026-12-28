@@ -51,7 +51,7 @@ class Making:
 
     change_uuid: str
     commits: tuple[str, ...]
-    newest_at: int  # when the newest of those commits was made; 0 when only its record names the subject
+    newest_order: int  # the history order of the newest of those commits; 0 when only its record names the subject
     covers_it: bool
 
 
@@ -80,7 +80,7 @@ def made_by(reader: Reader, subject_paths: Mapping[str, Iterable[str]], covered:
             if row.commit_id not in unnamed[row.subject]:
                 unnamed[row.subject].append(row.commit_id)
             continue
-        commits.setdefault((row.subject, row.change_uuid), {})[row.commit_id] = row.committed_at
+        commits.setdefault((row.subject, row.change_uuid), {})[row.commit_id] = row.history_order
     covers: set[tuple[str, str]] = set()
     for edge in covering:
         change = covering_changes[edge.source]
@@ -92,7 +92,7 @@ def made_by(reader: Reader, subject_paths: Mapping[str, Iterable[str]], covered:
         ordered = tuple(sorted(times, key=lambda commit: (-times[commit], commit)))
         makings[subject].append(Making(change_uuid, ordered, max(times.values(), default=0), (subject, change_uuid) in covers))
     for listed in makings.values():
-        listed.sort(key=lambda making: (-making.newest_at, _reversed(making.change_uuid)))
+        listed.sort(key=lambda making: (-making.newest_order, _reversed(making.change_uuid)))
     every = {making.change_uuid for listed in makings.values() for making in listed}
     held = store.documents_by_uuids(reader.conn, every)
     changes = {change_uuid: documents[0] for change_uuid, documents in held.items() if documents[0].kind == CHANGE_KIND}

@@ -4,6 +4,7 @@ A small git repository whose commits name their Changes by trailer, with a renam
 is known. The query-count tests count the statements the index connection runs: they must not grow with the subjects.
 """
 
+import os
 import sqlite3
 import subprocess
 from collections.abc import Callable
@@ -443,3 +444,30 @@ def test_a_standard_shows_the_changes_that_altered_each_section(repository: Path
 def test_a_record_with_no_section_altered_by_a_change_shows_none(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _, out = run(repository, capsys, "show", "change:change-two")
     assert "Changes by section" not in out and "Sections altered in guidelines/other.md: § Rule" in out
+
+
+def _same_second_repository(root: Path, rounds: int) -> list[str]:
+    """`rounds` commits made in one second, each altering the rule under a Change of its own; their Changes, oldest first."""
+    env = {**os.environ, "GIT_AUTHOR_DATE": "2026-12-28T12:00:00Z", "GIT_COMMITTER_DATE": "2026-12-28T12:00:00Z"}
+    git(root, "init", "-q", "-b", "main")
+    made = []
+    for number in range(rounds):
+        change_uuid = fixed_uuid(900 + number, version=7)
+        write(root, "guidelines/rule.md", guideline("rule", GUIDELINE_UUID, "The Rule", f"Round {number}."))
+        covers = f"{{record_uuid: {GUIDELINE_UUID}, effect: altered}}"
+        write(root, f"changes/2026/12/28/round-{number}.md", change(f"round-{number}", change_uuid, covers))
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, env=env)
+        message = ["-m", f"Round {number}", "--trailer", f"Change-UUID: {change_uuid}"]
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "-C", str(root), *identity, "commit", "-q", *message], check=True, env=env)
+        made.append(change_uuid)
+    return made
+
+
+def test_commits_made_in_one_second_are_ordered_newest_first_by_history_not_by_hash(tmp_path: Path) -> None:
+    # Root cause of a flaky ordering: ties on the commit time fell back to the commit hash.
+    made = _same_second_repository(tmp_path, 6)
+    index = open_current_index(tmp_path)
+    found = [commit.change_uuid for commit in store.commits_of_changes(index.conn, made)]
+    index.conn.close()
+    assert found == list(reversed(made))

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
 # Column weights for BM25: record ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)
@@ -59,7 +59,9 @@ TABLES = (
     "CREATE TABLE former_ids (former_id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (former_id, path)) WITHOUT ROWID",
     "CREATE INDEX former_ids_by_path ON former_ids (path)",
     # History, read from git: each commit HEAD reaches, the Changes its trailers name, the paths it changed and renames.
-    "CREATE TABLE commits (commit_id TEXT PRIMARY KEY, committed_at INTEGER NOT NULL, summary TEXT NOT NULL) WITHOUT ROWID",
+    # `history_order` rises with history: a commit comes after its parents, so commits made in one second keep their order.
+    """CREATE TABLE commits (
+        commit_id TEXT PRIMARY KEY, committed_at INTEGER NOT NULL, history_order INTEGER NOT NULL, summary TEXT NOT NULL) WITHOUT ROWID""",
     """CREATE TABLE commit_changes (
         commit_id TEXT NOT NULL, change_uuid TEXT NOT NULL, named_by TEXT NOT NULL, PRIMARY KEY (commit_id, change_uuid)) WITHOUT ROWID""",
     "CREATE INDEX commit_changes_by_change ON commit_changes (change_uuid)",
@@ -758,9 +760,11 @@ def clear_history(conn: sqlite3.Connection) -> None:
 
 
 def insert_history(conn: sqlite3.Connection, commits: Sequence[CommitRow], renames: Sequence[RenameRow]) -> None:
+    # `commits` comes newest first in history order and is newer than every commit already held, so it numbers on.
+    held = int(conn.execute("SELECT coalesce(max(history_order), 0) FROM commits").fetchone()[0])
     conn.executemany(
-        "INSERT OR IGNORE INTO commits (commit_id, committed_at, summary) VALUES (?, ?, ?)",
-        [(row.commit_id, row.committed_at, row.summary) for row in commits],
+        "INSERT OR IGNORE INTO commits (commit_id, committed_at, history_order, summary) VALUES (?, ?, ?, ?)",
+        [(row.commit_id, row.committed_at, held + len(commits) - position, row.summary) for position, row in enumerate(commits)],
     )
     conn.executemany(
         "INSERT OR IGNORE INTO commit_changes (commit_id, change_uuid, named_by) VALUES (?, ?, ?)",
@@ -789,6 +793,7 @@ class PathCommit:
     commit_id: str
     committed_at: int
     change_uuid: str | None
+    history_order: int = 0
 
 
 def path_commits(conn: sqlite3.Connection, subject_paths: Iterable[tuple[str, str]]) -> list[PathCommit]:
@@ -802,15 +807,18 @@ def path_commits(conn: sqlite3.Connection, subject_paths: Iterable[tuple[str, st
             UNION SELECT names.subject, r.old_path, min(names.until, r.renamed_at) FROM names
             JOIN main.path_renames r ON r.new_path = names.path AND r.renamed_at <= names.until
         )
-        SELECT DISTINCT names.subject, names.path, c.commit_id, c.committed_at, cc.change_uuid FROM names
+        SELECT DISTINCT names.subject, names.path, c.commit_id, c.committed_at, cc.change_uuid, c.history_order FROM names
         JOIN main.commit_paths cp ON cp.path = names.path
         JOIN main.commits c ON c.commit_id = cp.commit_id AND c.committed_at <= names.until
         LEFT JOIN main.commit_changes cc ON cc.commit_id = c.commit_id AND (
             NOT EXISTS (SELECT 1 FROM main.commit_path_changes s WHERE s.commit_id = c.commit_id)
             OR EXISTS (SELECT 1 FROM main.commit_path_changes s
                 WHERE s.commit_id = c.commit_id AND s.path = names.path AND s.change_uuid = cc.change_uuid))
-        ORDER BY c.committed_at DESC, c.commit_id, cc.change_uuid"""
-    return [PathCommit(str(s), str(p), str(c), int(t), None if u is None else str(u)) for s, p, c, t, u in conn.execute(query, (pairs,))]
+        ORDER BY c.history_order DESC, cc.change_uuid"""
+    return [
+        PathCommit(str(s), str(p), str(c), int(t), None if u is None else str(u), int(o))
+        for s, p, c, t, u, o in conn.execute(query, (pairs,))
+    ]
 
 
 def paths_matching(conn: sqlite3.Connection, patterns: Iterable[str]) -> dict[str, set[str]]:
@@ -841,7 +849,7 @@ def commits_of_changes(conn: sqlite3.Connection, change_uuids: Iterable[str]) ->
     """Every commit naming each Change, newest first: one query."""
     query = f"""SELECT cc.change_uuid, c.commit_id, c.committed_at, c.summary, cc.named_by FROM main.commit_changes cc
         JOIN main.commits c ON c.commit_id = cc.commit_id WHERE cc.change_uuid {IN_SET}
-        ORDER BY c.committed_at DESC, c.commit_id"""
+        ORDER BY c.history_order DESC"""
     return [ChangeCommit(str(u), str(c), int(t), str(s), str(n)) for u, c, t, s, n in conn.execute(query, (json_set(change_uuids),))]
 
 
