@@ -17,12 +17,20 @@ conforms_to:
 
 ## Change
 
-Every commit names its one Change in a `Change-UUID` trailer, added by the `commit-msg` hook by a fixed rule; `add-missing-change-trailers` repairs unpushed commits; `engine-lint commits` checks a range; the kernel and new engines install the hook and a `commits` workflow. The backlog items it adds or changes were raised to schema version 3 by `engine-migrate`, and `guideline:changes-and-commits` § What a Change Names says a Change names what made it (`change:a-record-names-what-made-it`).
+Every commit names its one Change in a `Change-UUID` trailer, added by the `commit-msg` hook by a fixed rule; `guideline:changes-and-commits`, added here, states the rule, merges, squash merging, the repair and the range checks.
+
+- **No Change needed:** a commit whose every path is a backlog item or a run log needs no trailer, and a pull request made only of such commits records no Change.
+- **The repair:** `add-missing-change-trailers` trailers unpushed commits by the same rule and never rewrites pushed ones. It signs a signed commit again with the key git is configured to sign with, and where git cannot sign it is refused and rewrites nothing; an unsigned commit stays unsigned.
+- **Squash merging:** where it is allowed, a Change stores its `branch_commits`, its commits as full hashes, oldest first, beside its `changed_paths` (`engine-record write-changed-paths`).
+- **Range checks:** `engine-lint commits` checks a range. In a pull request, `CHANGE_RECORDS_IN_COMMITS` reads what a Change declares from its record at the head.
+- **Hooks:** a `pre-push` hook runs the range checks over what a push sends, reading a pushed branch from the default branch as CI does. The kernel and new engines install both hooks and a `commits` workflow.
+
+The guideline's § What a Change Names says a Change names the standards it applied only in `conforms_to`, the records it creates in `covers_records`, and what made it (`change:a-change-names-its-request-and-recording-engine`, `change:a-record-names-what-made-it`). The three draft Decisions it rests on, `backlog:change-and-commit-deferrals` and `backlog:changes-required-in-every-repository` are added. `backlog:four-record-kinds` now says which of its deferred parts are built. The backlog items it adds or changes were raised to schema version 3 by `engine-migrate` (`change:a-record-names-what-made-it`).
 
 ## Rationale
 
-The maintainer asked for full support for Change records and commit trailers, tested enough to switch on in every repository.
+The maintainer asked for full support for Change records and commit trailers, signing included, tested enough to switch on in every repository. A repaired commit is signed again rather than left with its signature lost, as the trailer Decision records. The maintainer later ruled that commits of only backlog items and run logs need no Change. Where squash merging is on, a Change stores its commits so a squash does not lose them to it.
 
 ## Consequences
 
-`changes_required` is on by default, in the kernel too; an engine meets it in the pull request that moves its kernel pin, which installs the hooks and records its first Change (`backlog:changes-required-in-every-repository`). A `pre-push` hook runs `engine-lint commits` over what a push sends. The remaining deferrals are in `backlog:change-and-commit-deferrals`.
+`changes_required` is on by default, in the kernel too; an engine meets it in the pull request that moves its kernel pin, which installs the hooks and records its first Change (`backlog:changes-required-in-every-repository`). The remaining deferrals are in `backlog:change-and-commit-deferrals`.
