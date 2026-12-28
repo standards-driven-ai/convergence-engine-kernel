@@ -19,9 +19,11 @@ conforms_to:
 
 A living record and a standard module's manifest store no `draft` standing: whether an `active` standard is in force is computed from the marks of the Decisions it names. `DRAFT_AFTER_RATIFICATION` and the manual step at ratification are removed, `STORED_STANDING` refuses a stored draft, two `engine-migrate` steps turn stored drafts into `active`, templates start `active`, and `STANDARD_BACKED` fails closed.
 
+A standard is also in force part by part. A Decision's entry in a standard's header may name in `backs_section` the heading of the part it backs. Such a part is in force once one of its own Decisions is ratified, whatever the rest of the standard stands at; every other part takes the standard's standing (`standings.part_standings`). `STANDARD_BACKED` checks each part: every `backs_section` names a heading, and where no Decision backs the whole standard, every top-level part is named by one. `engine-context-retrieval show` lists each named part with its standing. The code for parts was committed under `change:a-citation-names-its-version-by-number-or-pending-change`, since it shares files with that Change's retirement of `read_at_commit`. The Decision, `decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it`, is added here, and `guideline:writing-records` and `registry:standings` state that a living standard stores `active` and reads as draft until a Decision backing it is ratified.
+
 ## Rationale
 
-The request asked to retire the stored draft and compute a living standard's standing as a sealed record's already is, and to block any standard that would merge with no Decision behind it. The stored value copied what the marks hold, kept in step by hand, and had drifted in twenty-nine records across two repositories. The stored drafts change by kernel migration steps, never by hand.
+The request asked to retire the stored draft and compute a living standard's standing as a sealed record's already is, and to block any standard that would merge with no Decision behind it. The stored value copied what the marks hold, kept in step by hand, and had drifted in twenty-nine records across two repositories. The stored drafts change by kernel migration steps, never by hand. Later in the request, part-by-part standing was added to the same draft Decision, so a part backed by Decisions of its own takes its standing from them.
 
 ## Consequences
 
