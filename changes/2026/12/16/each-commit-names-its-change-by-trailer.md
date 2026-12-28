@@ -19,7 +19,8 @@ conforms_to:
 
 Every commit names its one Change in a `Change-UUID` trailer, added by the `commit-msg` hook by a fixed rule; `guideline:changes-and-commits`, added here, states the rule, merges, squash merging, the repair and the range checks.
 
-- **No Change needed:** a commit whose every path is a backlog item or a run log needs no trailer, and a pull request made only of such commits records no Change.
+- **No Change needed:** a commit whose every path is a backlog item or a run log needs no trailer, even with a Change selected unless an open Change claims what it touches, and a pull request made only of such commits records no Change. A commit with no Change touching a backlog item is no disagreement for `engine-versions agreement` or `check-changes`.
+- **Backlog-only ranges:** the guideline's § Backlog-Only Changes defines a backlog-only range: every path, run logs aside, is a backlog item or the record of a Change covering only backlog items the range changes. One predicate, `convergence_engine_kernel.backlog_only`, gives the answer for a commit's paths and for a range, for the review battery to read too.
 - **The repair:** `add-missing-change-trailers` trailers unpushed commits by the same rule and never rewrites pushed ones. It signs a signed commit again with the key git is configured to sign with, and where git cannot sign it is refused and rewrites nothing; an unsigned commit stays unsigned.
 - **Squash merging:** where it is allowed, a Change stores its `branch_commits`, its commits as full hashes, oldest first, beside its `changed_paths` (`engine-record write-changed-paths`).
 - **Range checks:** `engine-lint commits` checks a range. In a pull request, `CHANGE_RECORDS_IN_COMMITS` reads what a Change declares from its record at the head. `engine-versions check-changes` reads each Change at the head through the same pull-request reading, so neither reports a Change's first draft or an edit to its record before it merges. `CHANGED_PART_BACKED`, built under `change:a-change-shows-the-sections-it-altered`, asks that a part of a standard the range changes be named by a Decision the range adds; its draft Decision is named for § The Checks in `backs_section`.
@@ -29,7 +30,7 @@ The guideline's § What a Change Names says a Change names the standards it appl
 
 ## Rationale
 
-The maintainer asked for full support for Change records and commit trailers, signing included, tested enough to switch on in every repository. A repaired commit is signed again rather than left with its signature lost, as the trailer Decision records. The maintainer later ruled that commits of only backlog items and run logs need no Change. Where squash merging is on, a Change stores its commits so a squash does not lose them to it.
+The maintainer asked for full support for Change records and commit trailers, signing included, tested enough to switch on in every repository. A repaired commit is signed again rather than left with its signature lost, as the trailer Decision records. The maintainer later ruled that commits of only backlog items and run logs need no Change, and then that a pull request whose only Change covers only backlog items is still backlog-only and that a backlog-only edit raises no version; the draft Decision `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`, added here, carries both. Where squash merging is on, a Change stores its commits so a squash does not lose them to it.
 
 ## Consequences
 

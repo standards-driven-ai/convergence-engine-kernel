@@ -123,8 +123,16 @@ class TestTheRule:
         assert (found == Assigned((), NEEDS_NO_CHANGE_REASON)) is needs_none
         assert isinstance(found, Refused) is not needs_none
 
-    def test_a_backlog_item_still_goes_with_the_selected_change(self) -> None:
-        assert assign_change((), frozenset({"backlog/a-gap.md"}), {}, C2, self.OPEN, True) == Assigned((C2,), "selected in this worktree")
+    def test_a_backlog_only_commit_no_change_claims_names_none_though_one_is_selected(self) -> None:
+        assert assign_change((), frozenset({"backlog/a-gap.md"}), {}, C2, self.OPEN, True) == Assigned((), NEEDS_NO_CHANGE_REASON)
+
+    def test_a_backlog_item_a_change_claims_goes_with_that_change(self) -> None:
+        claimed = {"backlog/a-gap.md": frozenset({C1})}
+        assert assign_change((), frozenset({"backlog/a-gap.md"}), claimed, C2, self.OPEN, True) == Assigned((C1,), "claimed by its paths")
+
+    def test_a_backlog_item_with_other_paths_still_goes_with_the_selected_change(self) -> None:
+        paths = frozenset({"backlog/a-gap.md", "src/a.py"})
+        assert assign_change((), paths, {}, C2, self.OPEN, True) == Assigned((C2,), "selected in this worktree")
 
 
 class TestTheHook:
@@ -148,6 +156,19 @@ class TestTheHook:
         repository.write("src/a.py", "a\n")
         refused = repository.commit("code", check=False)
         assert refused.returncode != 0 and "requires one" in refused.stderr
+
+    def test_a_backlog_only_commit_takes_no_trailer_from_the_selected_change(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        repository.commit("start", "--no-verify", "--allow-empty")
+        repository.write_change(1, "first")
+        repository.commit("open", "--no-verify")
+        repository.select(1)
+        repository.write("backlog/a-gap.md", "a\n")
+        repository.commit("log a gap")
+        assert repository.trailers() == []
+        repository.write("src/a.py", "a\n")
+        repository.commit("code")
+        assert repository.trailers() == [C1]
 
     def test_a_commit_with_no_change_is_refused_by_default(self, tmp_path: Path) -> None:
         repository = TrailerRepository(tmp_path)

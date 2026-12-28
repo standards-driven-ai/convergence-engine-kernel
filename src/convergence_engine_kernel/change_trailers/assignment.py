@@ -4,34 +4,30 @@
    claimed only by other Changes.
 2. Else the open Changes that claim the commit's paths: a Change claims its own record, each record it declares in
    `covers_records`, and each path in its `changed_paths`. Exactly one claiming every claimed path wins.
-3. Else the Change selected in this worktree.
-4. Else none: refused where Changes are required, naming the commands that settle it, unless every path it commits is a
-   backlog item or a run log, which need no Change (`needs_no_change`).
+3. Else none, where every path it commits is a backlog item or a run log, which need no Change (`needs_no_change`), even
+   with a Change selected: a backlog-only edit is no part of a Change that does not claim it.
+4. Else the Change selected in this worktree.
+5. Else none: refused where Changes are required, naming the commands that settle it.
 
 A commit spanning several Changes is refused: split it.
 """
 
-import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
-from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, kernel_declared_kind
+from convergence_engine_kernel.backlog_only import is_backlog_item_path, is_run_log_path
 from convergence_engine_kernel.tool_commands import runnable
 
 SELECT_COMMAND = runnable("engine-record") + " select-change"
 NEW_CHANGE_COMMAND = runnable("engine-record") + " new change"
 SPLIT = "split this commit, one Change to a commit"
-# What a commit may hold and name no Change: backlog items at their home, and the review battery's run logs.
-_BACKLOG_ITEM_HOME = re.compile(
-    re.escape(kernel_declared_kind("backlog_item").homes[0]).replace(re.escape("{slug}"), "[a-z0-9]+(?:-[a-z0-9]+)*")
-)
 NEEDS_NO_CHANGE_REASON = "only backlog items and run logs, which need no Change"
 
 
 def needs_no_change(paths: Iterable[str]) -> bool:
     """Whether a commit changing these paths needs no Change: it changes something, and only backlog items and run logs."""
     changed = list(paths)
-    return bool(changed) and all(_BACKLOG_ITEM_HOME.fullmatch(path) or path.startswith(RUN_LOG_DIRECTORY + "/") for path in changed)
+    return bool(changed) and all(is_backlog_item_path(path) or is_run_log_path(path) for path in changed)
 
 
 @dataclass(frozen=True)
@@ -120,12 +116,12 @@ def assign_change(
     found = _by_claims(paths, claimed, selected)
     if found is not None:
         return found
+    if changes_required and needs_no_change(paths):
+        return Assigned((), NEEDS_NO_CHANGE_REASON)
     if selected is not None:
         if selected not in open_change_uuids:
             return Refused(f"the Change selected in this worktree, {selected}, is not open on this branch: {_how_to_name()}")
         return Assigned((selected,), "selected in this worktree")
-    if changes_required and not needs_no_change(paths):
-        return Refused(f"it names no Change, and this repository requires one: {_how_to_name()}")
     if changes_required:
-        return Assigned((), NEEDS_NO_CHANGE_REASON)
+        return Refused(f"it names no Change, and this repository requires one: {_how_to_name()}")
     return Assigned((), "no Change named, none required")

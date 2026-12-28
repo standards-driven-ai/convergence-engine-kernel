@@ -40,10 +40,18 @@ Every commit carries exactly one `Change-UUID:` trailer, added by the `commit-ms
 
 1. **The message names it.** `git commit --trailer "Change-UUID: <uuid>"` (git-commit Documentation, Git project, https://git-scm.com/docs/git-commit, `--trailer`, read 2026-12-16). It must be an open Change: its record is in the tree being committed and not on the default branch. A message naming two Changes, or one Change while a staged path is claimed only by others, is refused.
 2. **The paths claim it.** An open Change claims its own record, each record its `covers_records` declares, and each path its `changed_paths` lists. When every claimed staged path is claimed by one Change, that Change; paths nobody claims go with it. Paths claimed by different Changes are refused: split this commit. Paths claimed alike by several take the selected Change if it is among them, else the commit is refused.
-3. **The worktree's selection.** `engine-record select-change <uuid-or-slug>` (`--clear` to clear) keeps one Change per worktree, in the worktree's own git directory, never committed. `engine-record new change` selects the Change it creates unless given `--no-select`. A selected Change that is no longer open is refused. When step 2 named one Change and unclaimed paths would join it while another is selected, the commit is refused, so a file is never credited to a Change nobody chose.
-4. **Nothing settles it.** The commit is refused, naming the three commands above; only where `changes_required: false` is it made without a trailer, or where every path it changes is a backlog item (`backlog/{slug}.md`) or a run log (`guard-log/`). Such a commit needs no Change, so a pull request made only of them records none.
+3. **A backlog-only commit names none.** Where every path it changes is a backlog item at its home (`backlog/{slug}.md`) or a run log (`guard-log/`) and no open Change claims one, it is made without a trailer, even with a Change selected (§ Backlog-Only Changes).
+4. **The worktree's selection.** `engine-record select-change <uuid-or-slug>` (`--clear` to clear) keeps one Change per worktree, in the worktree's own git directory, never committed. `engine-record new change` selects the Change it creates unless given `--no-select`. A selected Change that is no longer open is refused. When step 2 named one Change and unclaimed paths would join it while another is selected, the commit is refused, so a file is never credited to a Change nobody chose.
+5. **Nothing settles it.** The commit is refused, naming the three commands above; only where `changes_required: false` is it made without a trailer.
 
 A worktree may hold many open Changes; a Change may have many commits; a commit has one Change.
+
+## Backlog-Only Changes
+
+A backlog item records work found, not a change to what the repository does, so editing only backlog items needs no Change and makes no version of them (`guideline:versioning` § A Record's Number). Why: `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`.
+
+1. **A commit is backlog-only** when every path it changes is a backlog item at its home or a run log. It is accepted with no `Change-UUID` trailer (`CHANGE_COMMIT_TRAILED`), and a commit with no Change touching a backlog item is no disagreement (`engine-versions agreement`, `check-changes`). One that names a Change is accepted too, and its Change must declare what it touches, as any Change does (`CHANGE_RECORDS_IN_COMMITS`).
+2. **A range is backlog-only**, a pull request's included, when every path it changes, run logs aside, is a backlog item at its home or the record of a Change that covers only backlog items the range changes, and at least one backlog item changed. The backlog's `README.md` is not a backlog item. So a pull request whose only Change covers only backlog items is backlog-only, as is one with no Change at all. The answer is read over the whole range from its merge base, never a part of it, by one predicate every tool calls (`convergence_engine_kernel.backlog_only.range_is_backlog_only`).
 
 ## Merges, Squashes and Rebases
 
@@ -74,7 +82,7 @@ Where it is off, no Change stores `changed_paths` or `branch_commits` (`CHANGE_P
 | Check | Fails when |
 | --- | --- |
 | `CHANGE_RANGE_UNRESOLVED` | The range cannot be read whole: a revision not here, a shallow boundary inside it, git failing. Nothing else is judged, and the check is always blocking |
-| `CHANGE_COMMIT_TRAILED` | A commit names no Change where Changes are required and it changes more than backlog items and run logs, or several outside a squash; a clean merge names one; a resolving merge names none where required |
+| `CHANGE_COMMIT_TRAILED` | A commit names no Change where Changes are required and it is not backlog-only (§ Backlog-Only Changes), or several outside a squash; a clean merge names one; a resolving merge names none where required |
 | `CHANGE_TRAILER_RESOLVES` | A trailer is not a version 7 UUID, names no Change record at `head`, or, outside a merge, names a Change already merged |
 | `CHANGE_HAS_COMMITS` | A Change opened in the range has no commit that changes anything but Change records |
 | `CHANGE_RECORDS_IN_COMMITS` | A Change declares a record its commits did not touch, its commits touch a record it does not declare, two Changes alter one record, its record is outside its day's folder, or, on the default branch, a merged Change record was edited (`guideline:versioning` § The Index) |
