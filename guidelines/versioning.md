@@ -9,6 +9,11 @@ governed_by:
   - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
   - {record_kind: decision, record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, record_title: "A citation names a merged version by its number, and a pending one by the end of its Change's UUID"}
   - {record_kind: decision, record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, record_title: "One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them"}
+  - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it", backs_section: "A Record's Number"}
+  - {record_kind: decision, record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, record_title: "One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them", backs_section: "A Record's Number"}
+  - {record_kind: decision, record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, record_title: "A citation names a merged version by its number, and a pending one by the end of its Change's UUID", backs_section: "Citations"}
+  - {record_kind: decision, record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, record_title: "A citation names a merged version by its number, and a pending one by the end of its Change's UUID", backs_section: "Names"}
+  - {record_kind: decision, record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, record_title: "One commit belongs to one Change, trailers go on commits, and only a merge that resolves conflicts carries them", backs_section: "The Index"}
 ---
 
 # Versioning
