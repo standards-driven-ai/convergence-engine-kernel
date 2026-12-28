@@ -53,6 +53,10 @@ REPOSITORIES = frozenset({"engine", "workspace", "group"})
 WORKSPACE_REPOSITORIES = frozenset({"workspace", "group"})  # kinds whose records only a workspace holds
 SLUG_FORMS = frozenset({"words", "dated-words"})
 IDENTITY_CLASSES = frozenset(str(identity_class) for identity_class in IdentityClass)
+# A record supersedes only a record of its own kind: whatever takes its place is the same kind of thing
+# (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind).
+SUPERSEDES_FIELD = "supersedes"
+OWN_KIND = "its own kind"
 # A field named for one kind holds that kind's bare value, so only these types may carry these suffixes.
 SINGLE_KIND_SUFFIX_TYPES = {"_uuid": {"uuid"}, "_slug": {"slug"}, "_slugs": {"slugs"}}
 
@@ -161,6 +165,13 @@ def _field_problems(kind_name: str, field_name: Any, spec: Any) -> list[Declarat
         or not all(NAME_PATTERN.match(name) for name in spec["reference_kinds"])
     ):
         problems.append(_problem(f"{where}: only a reference field limits what it names, by a list of kind names in `reference_kinds`"))
+    if field_name == SUPERSEDES_FIELD and (field_type not in REFERENCE_TYPES or spec.get("reference_kinds") != [kind_name]):
+        problems.append(
+            _problem(
+                f"{where}: a record supersedes only a record of its own kind, so supersedes is a reference field with "
+                f"`reference_kinds: [{kind_name}]`; a declaration in an older shape is brought up to date by `{MIGRATE_COMMAND}`"
+            )
+        )
     problems.extend(_structure_problems(where, field_type, spec))
     problems.extend(_attested_problems(where, field_name, field_type, spec))
     if field_name.endswith("_on") != (field_type == "date"):
@@ -475,12 +486,15 @@ def relationship_field_name_problems(raw: Any) -> list[str]:
 
 
 def _collision_problems(kinds: Iterable[dict[str, Any]]) -> list[DeclarationProblem]:
-    """A field keeps one type, one vocabulary and one set of kinds it may name, everywhere it appears."""
+    """A field keeps one type, one vocabulary and one set of kinds it may name, everywhere it appears. `supersedes` names
+    the declaring kind on each kind, which is one meaning, "its own kind", everywhere."""
     first_seen: dict[str, tuple[str, tuple[Any, Any]]] = {}
     problems: list[DeclarationProblem] = []
     for kind in kinds:
         for field_name, spec in kind["fields"].items():
             limited = tuple(sorted(spec.get("reference_kinds", [])))
+            if field_name == SUPERSEDES_FIELD and limited == (kind["name"],):
+                limited = (OWN_KIND,)
             signature = (spec.get("type"), spec.get("vocabulary") or (", ".join(limited) if limited else None))
             if field_name not in first_seen:
                 first_seen[field_name] = (kind["name"], signature)

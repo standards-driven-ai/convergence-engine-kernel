@@ -1054,6 +1054,53 @@ GRANTS_NAME_STANDARD_MODULES = MigrationStep(
 )
 
 
+# In a declaration, each kind's `supersedes` names only a record of its own kind
+# (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind): a flow-mapping `supersedes` without
+# `reference_kinds` gains `reference_kinds: [{kind}]`. No kind rises a schema version for it: the kernel's three kinds with
+# `supersedes` already rise in this unreleased kernel, and a kind declared elsewhere keeps its version. A record that
+# supersedes another kind is then refused by REFERENCE_OBJECT, and a `supersedes` written in another form by the
+# declaration check, so nothing passes silently.
+_SUPERSEDES_FLOW_FIELD = re.compile(r"^(?P<lead>[ \t]+supersedes:[ \t]*\{)(?P<body>[^}\n]*)\}", re.MULTILINE)
+
+
+def _supersedes_unlimited(block: str) -> bool:
+    found = _SUPERSEDES_FLOW_FIELD.search(block)
+    return found is not None and "reference_kinds" not in found["body"]
+
+
+def _declares_unlimited_supersedes(text: str) -> bool:
+    return any(_supersedes_unlimited(text[start:end]) for start, end, _ in _kind_blocks(text))
+
+
+def _kind_block_superseding_its_own_kind(block: str) -> str:
+    name = _KIND_NAME_LINE.match(block)
+    if name is None or not _supersedes_unlimited(block):
+        return block
+    return _SUPERSEDES_FLOW_FIELD.sub(
+        lambda match: f"{match['lead']}{', '.join(filter(None, (match['body'].strip(), f'reference_kinds: [{name["name"]}]')))}}}",
+        block,
+        count=1,
+    )
+
+
+def _kinds_superseding_their_own_kind(text: str) -> str:
+    pieces: list[str] = []
+    position = 0
+    for start, end, _ in _kind_blocks(text):
+        pieces.extend([text[position:start], _kind_block_superseding_its_own_kind(text[start:end])])
+        position = end
+    pieces.append(text[position:])
+    return "".join(pieces)
+
+
+KINDS_SUPERSEDE_THEIR_OWN_KIND = MigrationStep(
+    step_slug="record-kinds-supersede-their-own-kind",
+    file_names=("record-kinds.yaml",),
+    in_old_shape=_declares_unlimited_supersedes,
+    migrate=_kinds_superseding_their_own_kind,
+)
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 STEPS = (
@@ -1089,6 +1136,7 @@ STEPS = (
     RECORDS_NAME_WHAT_MADE_THEM,
     records_state_structured_scopes(None),
     GRANTS_NAME_STANDARD_MODULES,
+    KINDS_SUPERSEDE_THEIR_OWN_KIND,
 )
 
 

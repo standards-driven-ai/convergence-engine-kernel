@@ -19,7 +19,7 @@ kinds:
       written_on: {type: date, required: true}
       supplied_by_member_uuid: {type: uuid}
       ratified: {type: mark}
-      supersedes: {type: references}
+      supersedes: {type: references, reference_kinds: [use_case]}
     sections:
       - Goal
       - Actor

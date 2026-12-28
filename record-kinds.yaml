@@ -83,7 +83,7 @@ kinds:
       concerns: {type: vocabulary_list, vocabulary: concerns, required: true}
       decision_form: {type: vocabulary, vocabulary: decision-forms}
       ratified: {type: mark}
-      supersedes: {type: references}
+      supersedes: {type: references, reference_kinds: [decision]}
       revises: {type: references}
       extends: {type: references}
       retires: {type: references}
@@ -536,7 +536,7 @@ kinds:
       cited_sources: {type: references, required: true}
       recheck_on: {type: date}
       recheck_when: {type: text}
-      supersedes: {type: references}
+      supersedes: {type: references, reference_kinds: [fact]}
       cites_decisions: {type: references, reference_kinds: [decision]}
     required_one_of:
       - [recheck_on, recheck_when]
@@ -593,7 +593,7 @@ kinds:
       expires_on: {type: date}
       statements: {type: structure, required: true, defined_in: "artifact-types/registry.md § Grant", checked_by: GRANT_STATEMENTS}
       ratified: {type: mark}
-      supersedes: {type: references}
+      supersedes: {type: references, reference_kinds: [grant]}
       retires: {type: references}
       cites_decisions: {type: references, reference_kinds: [decision]}
     sections: ["Grant", "Basis"]

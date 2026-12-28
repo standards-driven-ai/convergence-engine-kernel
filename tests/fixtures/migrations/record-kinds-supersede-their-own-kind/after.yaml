@@ -1,0 +1,20 @@
+kinds:
+  - name: ruling
+    cited_as: ruling
+    record_schema_version: 2
+    fields:
+      ruling_uuid: {type: uuid, required: true}
+      supersedes: {type: references, reference_kinds: [ruling]}
+      revises: {type: references}
+  - name: finding
+    cited_as: finding
+    record_schema_version: 1
+    fields:
+      finding_uuid: {type: uuid, required: true}
+      supersedes: {type: references, reference_kinds: [finding]}
+  - name: note
+    cited_as: note
+    record_schema_version: 1
+    fields:
+      note_uuid: {type: uuid, required: true}
+      supersedes: {type: references, reference_kinds: [note]}

@@ -272,6 +272,28 @@ class TestCheckDeclaration:
         assert problems(colliding, existing=kernel_raw()["kinds"]) == ["FIELD_COLLISION"]
         assert problems(with_field("scope", {"type": "text"}), existing=kernel_raw()["kinds"]) == ["FIELD_COLLISION"]
 
+    def test_supersedes_limited_to_its_own_kind_is_accepted_beside_the_kernel_kinds(self) -> None:
+        own = {"type": "references", "reference_kinds": ["ruling"]}
+        assert problems(with_field("supersedes", own), existing=kernel_raw()["kinds"]) == []
+
+    @pytest.mark.parametrize(
+        "spec",
+        [
+            {"type": "references"},
+            {"type": "references", "reference_kinds": ["decision"]},
+            {"type": "references", "reference_kinds": ["ruling", "decision"]},
+            {"type": "text"},
+        ],
+        ids=["unlimited", "another-kind", "its-own-and-another", "not-a-reference"],
+    )
+    def test_supersedes_naming_anything_but_its_own_kind_is_refused(self, spec: dict[str, Any]) -> None:
+        assert problems(with_field("supersedes", spec)) == ["EXTENSION_DECLARATION"]
+
+    def test_every_kernel_kind_that_declares_supersedes_names_only_itself(self) -> None:
+        declaring = {kind["name"]: kind["fields"]["supersedes"] for kind in kernel_raw()["kinds"] if "supersedes" in kind["fields"]}
+        assert declaring
+        assert all(spec.get("reference_kinds") == [name] for name, spec in declaring.items())
+
     def test_a_purpose_sentence_is_accepted_and_read(self) -> None:
         purpose = "A ruling a member gave on one subject."
         assert problems(a_kind(purpose=purpose)) == []

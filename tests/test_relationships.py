@@ -180,3 +180,17 @@ class TestInARepository:
         registry.write_text(registry.read_text().replace("| `decision:2026-11-27-r3` | R3 |\n", ""))
         write(3, 27, f"supersedes: [{cite(1)}]\ncarries_forward: [{cite(2)}]\n")
         assert lint(engine_repository) == []
+
+    def test_a_decision_that_supersedes_a_record_of_another_kind_is_refused(self, engine_repository: Path) -> None:
+        mark = f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, source: https://example.invalid/review/1}}"
+        sections = "\n## Challenge Statement\n\n## Decision\n\n## Rationale\n\n**When to revisit:** x\n\n## Options Considered\n"
+        sections += "\n### One\n\n### Two\n\n## Consequences\n\n## Authors and Contributors\n\n- **Authors:** `x`\n"
+        other_kind = f"{{record_kind: fact, record_uuid: {fixed_uuid(2, 4)}, record_title: F}}"
+        identity = f"decision_uuid: {fixed_uuid(1, 4)}\ndecision_slug: 2026-11-25-r1\ntitle: R1\nrecord_schema_version: 3\n"
+        front = f"{identity}scope: {{scope_kind: repository-wide}}\nconcerns: [vocabulary]\ndecided_on: 2026-11-25\n{mark}\n"
+        (engine_repository / "decisions/2026/11").mkdir(parents=True, exist_ok=True)
+        path = engine_repository / "decisions/2026/11/2026-11-25-r1.md"
+        path.write_text(f"---\n{front}supersedes: [{other_kind}]\n---\n\n# R1\n{sections}")
+        registry = engine_repository / "decisions" / "registry.md"
+        registry.write_text(registry.read_text() + "| `decision:2026-11-25-r1` | R1 |\n")
+        assert "REFERENCE_OBJECT" in check_ids(lint(engine_repository))
