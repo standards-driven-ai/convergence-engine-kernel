@@ -131,3 +131,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-28-an-ask-and-its-answer-are-kept-with-the-agents-own-text` | An ask and its answer are kept as a record holding the agent's own text |
 | `decision:2026-12-29-a-migration-makes-a-version-and-the-tools-show-a-changes-diff-and-a-parts-ratified-text` | A migration that changes a record makes a version of it, and the tools show what a Change did to a record and a part's last ratified text |
 | `decision:2026-12-29-every-record-of-an-indexed-kind-is-listed` | Every record of an indexed kind is listed: its index is created where missing, and a standard module's records sit in a section of their own |
+| `decision:2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap` | An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is |
