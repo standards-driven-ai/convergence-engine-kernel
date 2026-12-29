@@ -28,6 +28,8 @@ Every commit names its one Change in a `Change-UUID` trailer, added by the `comm
 
 The guideline's § What a Change Names says a Change names the standards it applied only in `conforms_to`, the records it creates in `covers_records`, and what made it (`change:a-change-names-its-request-and-recording-engine`, `change:a-record-names-what-made-it`). The three draft Decisions it rests on, `backlog:change-and-commit-deferrals` and `backlog:changes-required-in-every-repository` are added. `backlog:four-record-kinds` now says which of its deferred parts are built. The backlog items it adds or changes were raised to schema version 3 by `engine-migrate` (`change:a-record-names-what-made-it`).
 
+The guideline's row for `CHANGED_PART_BACKED` states that a part only corrections changed needs no Decision.
+
 ## Rationale
 
 The maintainer asked for full support for Change records and commit trailers, signing included, tested enough to switch on in every repository. A repaired commit is signed again rather than left with its signature lost, as the trailer Decision records. The maintainer later ruled that commits of only backlog items and run logs need no Change, and then that a pull request whose only Change covers only backlog items is still backlog-only and that a backlog-only edit raises no version; the draft Decision `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`, added here, carries both. Where squash merging is on, a Change stores its commits so a squash does not lose them to it.
