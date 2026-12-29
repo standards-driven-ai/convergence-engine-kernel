@@ -173,7 +173,8 @@ class TestTheSettingsReader:
         listed(tmp_path, GROUP, citation="name-and-member-uuid", battery_costs=True)
         set_group_workspace(GROUP, directory())
         settings = read_settings(engine(tmp_path), member_uuid=MEMBER)
-        assert settings.get("measurement.battery_costs").value is True
+        # What it measures is its own setting: the group's measurement does not reach it.
+        assert settings.get("measurement.battery_costs").defined_in == KERNEL_DEFAULTS
         # A member's own citation counts only where the group lets it, and the official repository, which holds no personal
         # data, caps it anyway.
         citation = settings.get(CITATION)
@@ -283,11 +284,18 @@ class TestTheCommands:
         machine_settings_file(directory()).write_text("- a list\n")
         assert config_main(["machine", "show"]) == 2
 
-    def test_get_in_an_official_repository_reads_the_machines_group(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        listed(tmp_path, GROUP, battery_costs=True)
+    def test_an_official_repository_measures_by_its_own_setting_and_a_member_turns_it_off_locally(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        listed(tmp_path, GROUP, battery_costs=False)
         set_group_workspace(GROUP, directory())
-        assert config_main(["--root", str(engine(tmp_path)), "get", "measurement.battery_costs"]) == 0
+        official = engine(tmp_path)
+        write(official / ".engine-settings" / "group-managed" / "measurement.yaml", {"battery_costs": True})
+        assert config_main(["--root", str(official), "get", "measurement.battery_costs"]) == 0
         assert capsys.readouterr().out == "measurement.battery_costs\ttrue\t.engine-settings/group-managed/measurement.yaml\n"
+        write(official / ".engine-settings" / "local" / "measurement.yaml", {"battery_costs": False})
+        assert config_main(["--root", str(official), "get", "measurement.battery_costs"]) == 0
+        assert capsys.readouterr().out == "measurement.battery_costs\tfalse\t.engine-settings/local/measurement.yaml\n"
 
     def test_setup_refuses_in_an_official_repository(self, tmp_path: Path) -> None:
         official = engine(tmp_path)

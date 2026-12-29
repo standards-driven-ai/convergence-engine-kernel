@@ -11,7 +11,7 @@ governed_by:
 
 # Measures
 
-The measures of intake, review and standards use, each with how it is recorded and the switch that turns it on; `engine-measure report` computes all seven, and nothing recorded leaves the machine (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). Each switch is a `measurement.*` setting (`registry:configuration-keys` § measurement; `guideline:configuration` § Measurement Settings), off by default; the group turns on the measures it wants in its `group-managed/measurement.yaml`, and `engine-measure` records and reports only those.
+The measures of intake, review and standards use, each with how it is recorded and the switch that turns it on; `engine-measure report` computes all seven, and nothing recorded leaves the machine (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). Each switch is a `measurement.*` setting (`registry:configuration-keys` § measurement; `guideline:configuration` § Measurement Settings), off by default; the group turns on the measures it wants in its `group-managed/measurement.yaml`, a member may turn one on for themselves, an official repository turns every one on in its own settings, and `engine-measure` records and reports only those on.
 
 | Value | Measures | Recorded from | Switch |
 | --- | --- | --- | --- |

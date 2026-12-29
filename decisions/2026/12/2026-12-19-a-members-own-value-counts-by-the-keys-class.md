@@ -23,12 +23,13 @@ The group's configuration let a member's own value replace the group's for every
 
 ## Decision
 
-1. **Each setting has one of three member classes**, among its facts in `settings-keys.yaml` (`member_values`), shown by `engine-config describe`:
+1. **Each setting has one of four member classes**, among its facts in `settings-keys.yaml` (`member_values`), shown by `engine-config describe`:
    - `never`: the group's value, or a repository's, applies; a member's own value is refused, not ignored. Every setting is `never` unless its facts say otherwise.
    - `always`: a personal setting, about how agents engage with one member; the group's value is that member's default and the member's own wins. Today: `initialization.ratification`.
    - `when-group-allows`: the group's value applies unless the group's own setting carries `member_settings_take_precedence: true` (default `false`); then a member's own value wins. Today: `records.decision_citation`.
+   - `turn-on-only`: a switch a member may turn on for themselves; their `true` counts for them, and their `false` never turns off a `true` set beneath it, by the group or the repository. Today: every `measurement.*` switch, so a member measures their own work though the group has not chosen, and never stops a measure the group relies on.
 2. **`member_settings_take_precedence` is the one sub-property for this**, written beside the value (`{value, member_settings_take_precedence}`) at the group's layer only, and only on a `when-group-allows` key.
-3. **Group settings today:** `initialization.posture`, `models.grade_fallback_order`, and every `measurement.*` switch, set by the group alone.
+3. **Group settings today:** `initialization.posture` and `models.grade_fallback_order`, set by the group alone.
 4. **Whose value applies to a governing key is decided by the grants**, not by a rule of its own: a member's own value for a governing key counts only for a member whose grant holds the key's capability, and the value that applies to a change is that of the member who signs it. No governing key takes a member's value today, and the facts refuse one until this is built.
 5. **A layer above the member still binds it**: a repository's or a folder's value for a key that cascades applies over a member's own, and a repository that holds no personal data cites every member by `member_uuid` alone.
 
@@ -40,7 +41,7 @@ A setting that changes what others read, or what the group measures, belongs to 
 
 ## Options Considered
 
-### Three classes in the resolver's facts (chosen)
+### Four classes in the resolver's facts (chosen)
 
 **Advantages**
 

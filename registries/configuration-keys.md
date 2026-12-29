@@ -112,7 +112,7 @@ The owners' choices for one repository, in its root `group-managed/repository.ya
 
 ## measurement
 
-One switch for each measure that costs tokens or time, each off until the group turns it on. Only the group sets them, in the group workspace's `group-managed/measurement.yaml`, which the root signs; a member's own value is refused, so a measurement the root turns on is never turned off below it.
+One switch for each measure that costs tokens or time, each off until it is turned on (guideline:configuration § Measurement Settings). In a workspace the group sets them, in the group workspace's `group-managed/measurement.yaml`, which the root signs; a member may turn one on for themselves in their own `members/{member_uuid}/measurement.yaml`, and never turns off one the group turns on; a checkout's local value is passed over. An official repository measures by its own settings: its root `group-managed/measurement.yaml` turns every measure on, and a member trying it out may turn one off in its git-ignored `.engine-settings/local/measurement.yaml`.
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
@@ -141,6 +141,7 @@ This checkout's own settings, in the git-ignored `.engine-settings/local/`; neve
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
 | `workspace_directory` | A path; `~` is the home directory | `~/.config/convergence-engine/workspaces.yaml` | The file listing the workspaces this machine can reach (`workspaces.yaml` below). `machine.yaml`, this machine's own settings, sits beside it |
+| `offers_postponed_until` | A mapping from a setting's name to a date (`YYYY-MM-DD`) | `{}` | The offers a member asked to hear again later, each with the day it is made again: `remind-later` on an offer sets it, seven days on (guideline:configuration § Measurement Settings) |
 
 ## machine
 

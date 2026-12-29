@@ -1,0 +1,12 @@
+# What the kernel's own repository measures: every measure is on, so every contribution to it is measured
+# (guideline:configuration § Configuration in an Official Repository). A member trying the kernel out locally may turn
+# a measure off in the git-ignored .engine-settings/local/measurement.yaml; contributions are measured here. Every key:
+# registry:configuration-keys § measurement.
+battery_costs: true
+intake_attestations: true
+requests_and_outcomes: true
+questions_standards_answered: true
+decisions_sent_for_ratification: true
+review_send_backs: true
+blind_reader_agreement: true
+unused_standards: true

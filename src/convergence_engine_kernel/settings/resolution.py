@@ -33,6 +33,7 @@ from convergence_engine_kernel.settings.keys import (
     MODULE,
     PRESET,
     REPOSITORY,
+    TURN_ON_ONLY,
     WHEN_GROUP_ALLOWS,
     SettingKey,
     SettingsKeys,
@@ -363,7 +364,7 @@ class Settings:
         """One setting for this member and, for a key that cascades, for `path`."""
         setting = self.keys.named(name)
         layered = _Layered()
-        members_may = setting.member_values == ALWAYS
+        members_may = setting.member_values in (ALWAYS, TURN_ON_ONLY)
         for layer, where, raw in self._raw_values(setting, path):
             if layer in GROUP_WORKSPACE_LAYERS and self.sources.group_found_through_machine and not setting.follows_member:
                 layered.notes.append(f"{where}: passed over; in an official repository only its own settings apply")
@@ -375,6 +376,12 @@ class Settings:
                 members_may = members_may or found.members_take_precedence
             if layer == MEMBER and not members_may:
                 layered.notes.append(f"{where}: passed over; the group's value does not let members' own values take precedence")
+                continue
+            if layer == MEMBER and setting.member_values == TURN_ON_ONLY and value is False and layered.value is True:
+                layered.notes.append(f"{where}: passed over; a member turns this on for themselves, never off for the group")
+                continue
+            if layer == LOCAL and setting.local_counts_only_in_official_repositories and self.sources.members_and_grants_govern:
+                layered.notes.append(f"{where}: passed over; where members and grants govern, the group's root decides this")
                 continue
             if overrides_an_engine(setting, layer):
                 layered.warnings.append(override_warning(setting, where))

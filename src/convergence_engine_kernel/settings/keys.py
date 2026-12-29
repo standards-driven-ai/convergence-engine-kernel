@@ -34,7 +34,8 @@ ADDS = "adds"
 NEVER = "never"
 ALWAYS = "always"
 WHEN_GROUP_ALLOWS = "when-group-allows"
-MEMBER_VALUE_CLASSES = (NEVER, ALWAYS, WHEN_GROUP_ALLOWS)
+TURN_ON_ONLY = "turn-on-only"  # a member's own value turns the key on for them, and never turns off the group's
+MEMBER_VALUE_CLASSES = (NEVER, ALWAYS, WHEN_GROUP_ALLOWS, TURN_ON_ONLY)
 ADVANCED_TIER = "advanced"
 
 _FACT_NAMES = frozenset(
@@ -51,6 +52,7 @@ _FACT_NAMES = frozenset(
         "tier",
         "children",
         "follows_member",
+        "local_counts_only_in_official_repositories",
     }
 )
 
@@ -71,6 +73,8 @@ class SettingKey:
     tier: str = ADVANCED_TIER
     children: tuple[str, ...] = ()  # the fixed keys inside its mapping
     follows_member: bool = False  # the group workspace's value is read in an official repository too
+    # A checkout's local value counts only where no members and grants govern; in a workspace the group's root decides
+    local_counts_only_in_official_repositories: bool = False
 
     @property
     def group_may_override(self) -> bool:
@@ -139,6 +143,10 @@ def _key_problems(name: str, facts: Any, vocabularies: Mapping[str, frozenset[st
         problems.append(f"{name}: strictest_last is given only for a governing key")
     if facts.get("follows_member") and (facts.get("governing") or not (isinstance(set_in, list) and GROUP in set_in)):
         problems.append(f"{name}: a key that follows the member is set by the group and governs nothing")
+    if facts.get("member_values") == TURN_ON_ONLY and facts.get("values") != [False, True]:
+        problems.append(f"{name}: a key a member may only turn on takes the values [false, true]")
+    if facts.get("local_counts_only_in_official_repositories") and not (isinstance(set_in, list) and LOCAL in set_in):
+        problems.append(f"{name}: local_counts_only_in_official_repositories is given only for a key set in `{LOCAL}`")
     if facts.get("capability") and not facts.get("strictest_last"):
         problems.append(f"{name}: a key turned on by a grant lists its values strictest_last, so its strictest is known")
     return problems
@@ -176,6 +184,7 @@ def parse_settings_keys(raw: Any, vocabularies: Mapping[str, frozenset[str]]) ->
                 tier=facts.get("tier", ADVANCED_TIER),
                 children=tuple(facts.get("children", ())),
                 follows_member=bool(facts.get("follows_member", False)),
+                local_counts_only_in_official_repositories=bool(facts.get("local_counts_only_in_official_repositories", False)),
             )
     renamed = raw.get("renamed") or {}
     problems += [f"renamed: `{old}` becomes `{new}`, which is no setting" for old, new in renamed.items() if new not in keys]

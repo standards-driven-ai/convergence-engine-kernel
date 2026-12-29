@@ -6,7 +6,8 @@ this machine's own settings.
 that needs a setting calls `convergence_engine_kernel.settings.read_settings` directly, with no agent involved
 (`guideline:configuration` § Reading a Setting). `setup` writes the group's (or one member's) first choices in the
 group workspace; `set` writes one member's own value, or the group's, there, within what the member's grants allow;
-`notices` prints, only when there is something to say, where the group workspace is laxer than the official repository
+`remind-later` puts off an offer a tool made the member, in this checkout's own local settings; `notices` prints, only
+when there is something to say, where the group workspace is laxer than the official repository
 a session starts in; `machine` names the group workspace this machine acts for and mints its host UUID, beside the
 machine's workspace directory, never in a repository.
 """
@@ -32,8 +33,9 @@ from convergence_engine_kernel.machine_settings import (
     set_group_workspace,
 )
 from convergence_engine_kernel.settings.descriptions import kernel_descriptions
-from convergence_engine_kernel.settings.keys import GROUP, MEMBER, NEVER, WHEN_GROUP_ALLOWS, SettingKey, kernel_settings_keys
+from convergence_engine_kernel.settings.keys import GROUP, MEMBER, NEVER, TURN_ON_ONLY, WHEN_GROUP_ALLOWS, SettingKey, kernel_settings_keys
 from convergence_engine_kernel.settings.notices import starting_notices
+from convergence_engine_kernel.settings.offers import REMIND_LATER_DAYS, postpone_offer
 from convergence_engine_kernel.settings.resolution import (
     GROUP_MANAGED,
     MEMBERS,
@@ -290,7 +292,19 @@ def _set(arguments: argparse.Namespace) -> int:
             print(f"engine-config: warning: {override_warning(setting, settings_file(directory, setting.section))}", file=sys.stderr)
         if layer == MEMBER and setting.member_values == WHEN_GROUP_ALLOWS:
             print(f"engine-config: `{setting.name}` counts once the group's value lets members' own values take precedence")
+        if layer == MEMBER and setting.member_values == TURN_ON_ONLY and value is False:
+            print(f"engine-config: `{setting.name}` stays on for you wherever the group turns it on; false records your answer")
     print(f"Commit it in the group workspace ({checkout}); other repositories read it once it is merged there.")
+    return 0
+
+
+def _remind_later(arguments: argparse.Namespace) -> int:
+    setting = kernel_settings_keys().named(arguments.setting)
+    if arguments.days < 1:
+        raise InvalidArgument("--days is a whole number of days, at least 1")
+    until = datetime.date.today() + datetime.timedelta(days=arguments.days)
+    path = postpone_offer(arguments.root, setting.name, until)
+    print(f"engine-config: the offer for {setting.name} is made again on or after {until.isoformat()} ({path}; not committed)")
     return 0
 
 
@@ -368,6 +382,9 @@ def _parser() -> argparse.ArgumentParser:
     change.add_argument("assignments", nargs="+", metavar="KEY=VALUE", help="each setting and its value")
     change.add_argument("--member-uuid", help="the member asking; their own value unless --for-group")
     change.add_argument("--for-group", action="store_true", help="set the group's value, within what the member's grants allow")
+    later = commands.add_parser("remind-later", help="put off an offer a tool made, to be made again after some days")
+    later.add_argument("setting", help="the setting the offer was for, `{section}.{key}`")
+    later.add_argument("--days", type=int, default=REMIND_LATER_DAYS, help=f"days until it is made again (default: {REMIND_LATER_DAYS})")
     commands.add_parser("notices", help="what a session should know as work starts; prints nothing when there is nothing to say")
     machine = commands.add_parser("machine", help="this machine's own settings: the group workspace it acts for, and its host UUID")
     machine_commands = machine.add_subparsers(dest="machine_command", required=True)
@@ -388,6 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         "describe": _describe,
         "setup": _setup,
         "set": _set,
+        "remind-later": _remind_later,
         "notices": _notices,
         "machine": _machine,
     }

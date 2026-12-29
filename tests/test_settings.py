@@ -1,6 +1,7 @@
 """The settings: the resolver's facts, how layers combine, a setting resolved through every layer, the move from the old
 layout, the `engine-config` commands, lint's checks of a settings file, and the tools that read through the resolver."""
 
+import datetime
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
@@ -14,6 +15,7 @@ from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS
 from convergence_engine_kernel.lint.workspace_pointer_checks import check_workspace_pointers
 from convergence_engine_kernel.migrations.cli import main as migrate_main
+from convergence_engine_kernel.review.cli import _battery_costs_measured
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.settings import cli as config_cli
 from convergence_engine_kernel.settings import read_settings
@@ -22,6 +24,7 @@ from convergence_engine_kernel.settings.descriptions import kernel_descriptions
 from convergence_engine_kernel.settings.keys import ADDS, SettingKey, kernel_settings_keys, parse_settings_keys
 from convergence_engine_kernel.settings.merging import NOTHING, combined, least_overlay, merged
 from convergence_engine_kernel.settings.notices import laxer_in_the_group_workspace, starting_notices
+from convergence_engine_kernel.settings.offers import REMIND_LATER_DAYS, offer_is_due
 from convergence_engine_kernel.settings.old_layout import new_layout
 from convergence_engine_kernel.settings.resolution import (
     KERNEL_DEFAULTS,
@@ -82,6 +85,10 @@ def engine_managed(section: str) -> str:
 
 def group_managed(section: str, under: str = "") -> str:
     return f"{under}/.engine-settings/group-managed/{section}.yaml" if under else f".engine-settings/group-managed/{section}.yaml"
+
+
+def local_file(section: str) -> str:
+    return f".engine-settings/local/{section}.yaml"
 
 
 def member_file(member_uuid: str, section: str) -> str:
@@ -214,10 +221,10 @@ class TestResolution:
         assert settings({}, {group_managed("review"): {"default_mode": "shadow"}}).get("review.default_mode").value == "shadow"
 
     def test_in_the_group_workspace_its_own_group_managed_is_the_groups(self) -> None:
-        own = {group_managed("measurement"): {"battery_costs": True}}
-        assert settings(own, is_group_workspace=True).get("measurement.battery_costs").value is True
+        own = {group_managed("initialization"): {"posture": "permissive"}}
+        assert settings(own, is_group_workspace=True).get("initialization.posture").value == "permissive"
         with pytest.raises(MalformedRecord, match="it is set in: group"):
-            settings(own).get("measurement.battery_costs")
+            settings(own).get("initialization.posture")
 
     def test_the_group_workspaces_own_choices_bind_it_and_no_other_repository(self) -> None:
         own = {group_managed("repository"): {"personal_data_permitted": True}, group_managed("review"): {"change_signer": "none"}}
@@ -245,9 +252,9 @@ class TestResolution:
         group = {member_file(MEMBER, "initialization"): {"ratification": "state-to-an-agent"}}
         assert settings({}, group, member_uuid=MEMBER).get("initialization.ratification").value == "state-to-an-agent"
         assert settings({}, group, member_uuid=OTHER_MEMBER).get("initialization.ratification").value == "read-the-record"
-        never = {member_file(MEMBER, "measurement"): {"battery_costs": True}}
+        never = {member_file(MEMBER, "initialization"): {"posture": "permissive"}}
         with pytest.raises(MalformedRecord, match="it is set in: group"):
-            settings({}, never, member_uuid=MEMBER).get("measurement.battery_costs")
+            settings({}, never, member_uuid=MEMBER).get("initialization.posture")
 
     def test_a_member_citation_counts_only_when_the_group_lets_it(self) -> None:
         member = {member_file(MEMBER, "records"): {"decision_citation": "name-and-member-uuid"}}
@@ -328,6 +335,43 @@ class TestResolution:
         governing = {"sections": {"review": {"base": {"set_in": ["group"], "governing": True, "follows_member": True}}}}
         with pytest.raises(MalformedRecord, match="follows the member"):
             parse_settings_keys(governing, VOCABULARIES)
+
+    def test_a_member_turns_a_measure_on_for_themselves_and_never_off_for_the_group(self) -> None:
+        mine = {member_file(MEMBER, "measurement"): {"battery_costs": True}}
+        assert settings({}, mine, member_uuid=MEMBER).get("measurement.battery_costs").value is True
+        assert settings({}, mine, member_uuid=OTHER_MEMBER).get("measurement.battery_costs").value is False
+        refusing = {group_managed("measurement"): {"battery_costs": True}, member_file(MEMBER, "measurement"): {"battery_costs": False}}
+        resolved = settings({}, refusing, member_uuid=MEMBER).get("measurement.battery_costs")
+        assert resolved.value is True and any("never off for the group" in note for note in resolved.notes)
+
+    def test_an_official_repository_measures_by_its_own_settings_and_a_checkout_may_turn_a_measure_off(self) -> None:
+        group = {group_managed("measurement"): {"battery_costs": False}}
+        own = {group_managed("measurement"): {"battery_costs": True}}
+        assert settings(own, group, through_machine=True).get("measurement.battery_costs").value is True
+        assert (
+            settings({}, {group_managed("measurement"): {"battery_costs": True}}, through_machine=True)
+            .get("measurement.battery_costs")
+            .value
+            is False
+        )
+        off_here = {local_file("measurement"): {"battery_costs": False}}
+        assert settings(own, group, through_machine=True, local=off_here).get("measurement.battery_costs").value is False
+
+    def test_where_members_and_grants_govern_a_checkout_cannot_turn_a_measure_off(self) -> None:
+        group = {group_managed("measurement"): {"battery_costs": True}}
+        off_here = {local_file("measurement"): {"battery_costs": False}}
+        resolved = settings({}, group, local=off_here, governed=True).get("measurement.battery_costs")
+        assert resolved.value is True and any("the group's root decides" in note for note in resolved.notes)
+
+    def test_the_facts_of_a_key_a_member_may_only_turn_on_and_a_local_value_counted_only_in_official_repositories(self) -> None:
+        widening = {
+            "sections": {"review": {"base": {"set_in": ["group", "member"], "values": ["a", "b"], "member_values": "turn-on-only"}}}
+        }
+        with pytest.raises(MalformedRecord, match="only turn on"):
+            parse_settings_keys(widening, VOCABULARIES)
+        nowhere = {"sections": {"review": {"base": {"set_in": ["group"], "local_counts_only_in_official_repositories": True}}}}
+        with pytest.raises(MalformedRecord, match="local_counts_only_in_official_repositories"):
+            parse_settings_keys(nowhere, VOCABULARIES)
 
     def test_members_values_take_precedence_key_by_key(self) -> None:
         facts = {
@@ -567,10 +611,14 @@ class TestTheMove:
         assert files[group_managed("steward")] == {"manual_compaction": True}
 
     def test_a_members_own_value_a_setting_no_longer_takes_is_refused_by_the_move_and_dropped_when_read_through_it(self) -> None:
-        old = {"group-configuration.yaml": {"members": {MEMBER: {"advanced": {"measurement": {"battery_costs": True}}}}}}
+        old = {"group-configuration.yaml": {"members": {MEMBER: {"set_at_initialization": {"posture": "permissive"}}}}}
         with pytest.raises(MalformedRecord, match=r"no longer takes; set it for the group"):
             self.move(old)
         assert new_layout(old, kernel_settings_keys(), kernel_defaults_by_section(), drop_refused_member_values=True) == {}
+
+    def test_a_members_own_measurement_switch_moves_to_their_own_file(self) -> None:
+        old = {"group-configuration.yaml": {"members": {MEMBER: {"advanced": {"measurement": {"battery_costs": True}}}}}}
+        assert self.move(old) == {member_file(MEMBER, "measurement"): {"battery_costs": True}}
 
     def test_an_old_group_key_with_no_new_name_is_refused(self) -> None:
         with pytest.raises(MalformedRecord, match="no name in the settings directory"):
@@ -772,14 +820,57 @@ class TestMeasurement:
         out = capsys.readouterr().out
         assert "not measured" in out and "measurement.battery_costs" in out and "cost:" not in out
 
-    def test_while_nobody_has_chosen_the_member_is_offered_the_change_and_its_cost(
+    def test_while_nobody_has_chosen_the_member_is_offered_three_answers_and_the_cost(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         root = group_workspace(tmp_path / "group")
         assert review_main(["--root", str(root), "report-costs", "--member-uuid", OTHER_MEMBER]) == 0
         out = capsys.readouterr().out
-        assert f"engine-config set measurement.battery_costs=true --for-group --member-uuid {OTHER_MEMBER}" in out
-        assert "committed" in out and "turned off the same way" in out
+        assert f"engine-config set measurement.battery_costs=true --member-uuid {OTHER_MEMBER}" in out
+        assert f"engine-config set measurement.battery_costs=false --member-uuid {OTHER_MEMBER}" in out
+        assert "engine-config remind-later measurement.battery_costs" in out
+        assert "--for-group" in out and "committed" in out and f"made again in {REMIND_LATER_DAYS} days" in out
+
+    def test_the_offer_is_made_once_and_again_after_it_was_put_off(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = group_workspace(tmp_path / "group")
+        first = datetime.date(2026, 12, 1)
+        _battery_costs_measured(root, OTHER_MEMBER, first)
+        assert "remind-later" in capsys.readouterr().out
+        _battery_costs_measured(root, OTHER_MEMBER, first + datetime.timedelta(days=REMIND_LATER_DAYS - 1))
+        assert "remind-later" not in capsys.readouterr().out
+        _battery_costs_measured(root, OTHER_MEMBER, first + datetime.timedelta(days=REMIND_LATER_DAYS))
+        assert "remind-later" in capsys.readouterr().out
+        tracked = subprocess.run(["git", "-C", str(root), "ls-files"], check=True, capture_output=True, text=True).stdout
+        assert "local.yaml" not in tracked
+
+    def test_remind_later_puts_the_offer_off_for_the_days_asked(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert config_main(["--root", str(root), "remind-later", "measurement.battery_costs", "--days", "30"]) == 0
+        until = datetime.date.today() + datetime.timedelta(days=30)
+        assert until.isoformat() in capsys.readouterr().out
+        _battery_costs_measured(root, OTHER_MEMBER, until - datetime.timedelta(days=1))
+        assert "remind-later" not in capsys.readouterr().out
+        _battery_costs_measured(root, OTHER_MEMBER, until)
+        assert "remind-later" in capsys.readouterr().out
+
+    def test_remind_later_refuses_an_unknown_setting_or_no_days(self, tmp_path: Path) -> None:
+        root = group_workspace(tmp_path / "group")
+        assert config_main(["--root", str(root), "remind-later", "measurement.colour"]) == 2
+        assert config_main(["--root", str(root), "remind-later", "measurement.battery_costs", "--days", "0"]) == 2
+
+    def test_a_postponement_that_is_not_a_date_is_refused(self) -> None:
+        assert offer_is_due({}, "measurement.battery_costs", datetime.date(2026, 12, 1))
+        assert not offer_is_due({"measurement.battery_costs": "2026-12-02"}, "measurement.battery_costs", datetime.date(2026, 12, 1))
+        assert offer_is_due({"measurement.other": "2026-12-02"}, "measurement.battery_costs", datetime.date(2026, 12, 1))
+        with pytest.raises(MalformedRecord, match="is a date"):
+            offer_is_due({"measurement.battery_costs": "soon"}, "measurement.battery_costs", datetime.date(2026, 12, 1))
+
+    def test_a_members_own_answer_ends_the_offer_for_them_only(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = group_workspace(tmp_path / "group", {member_file(OTHER_MEMBER, "measurement"): {"battery_costs": False}})
+        _battery_costs_measured(root, OTHER_MEMBER, datetime.date(2026, 12, 1))
+        assert "remind-later" not in capsys.readouterr().out
+        _battery_costs_measured(root, MEMBER, datetime.date(2026, 12, 1))
+        assert "remind-later" in capsys.readouterr().out
 
     def test_once_the_group_has_chosen_off_nothing_is_offered(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         root = group_workspace(tmp_path / "group", {group_managed("measurement"): {"battery_costs": False}})

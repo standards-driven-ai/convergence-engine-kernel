@@ -1,5 +1,6 @@
-"""Which measures the group has turned on: each measure's switch in the measurement section, off by default and set by the
-group alone (`guideline:configuration` § Measurement Settings; `registry:measures`)."""
+"""Which measures are on: each measure's switch in the measurement section, off by default; the group turns one on for
+everyone, a member for themselves, an official repository for every contribution (`guideline:configuration`
+§ Measurement Settings; `registry:measures`)."""
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -34,7 +35,7 @@ def switches_on(measure_slugs: Iterable[str], setting: Callable[[str], object]) 
 
 
 def read_switches(root: Path, measure_slugs: Iterable[str], member_uuid: str | None) -> MeasureSwitches:
-    """The group's switches, read through the settings; a member's own value never turns one off or on."""
+    """The switches, read through the settings; a member's own value turns one on for them, never off."""
     settings = read_settings(root, member_uuid=member_uuid)
     on = switches_on(measure_slugs, lambda key: settings.get(key).value)
     return MeasureSwitches(on, settings.unresolved or None)

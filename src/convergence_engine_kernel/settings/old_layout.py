@@ -165,7 +165,8 @@ def new_layout(
 
     Engine-managed values are written over the kernel's defaults, or, in a project's own file, over the repository's
     resolved values, so each names only what it changes. A member's own value for a setting that no longer takes one
-    (a measurement switch) is refused, so its owner decides; read through the move, it is dropped and the group's applies."""
+    (such as `initialization.posture`) is refused, so its owner decides; read through the move, it is dropped and the
+    group's applies. A member's measurement switch moves to their own `members/{uuid}/measurement.yaml`."""
     files: Files = {}
     ordered = sorted(old_files, key=lambda path: path.count("/"))
     for path in ordered:

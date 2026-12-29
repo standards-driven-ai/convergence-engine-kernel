@@ -176,6 +176,7 @@ class TestSwitches:
 
 
 MEMBER = "d0000000-0000-4000-8000-000000000001"
+OTHER_MEMBER = "d0000000-0000-4000-8000-000000000002"
 
 
 def git(root: Path, *arguments: str) -> None:
@@ -277,10 +278,11 @@ class TestCommand:
         assert "not recorded: measurement.blind_reader_agreement is off" in out
         assert out.count("off: turn it on with measurement.") == 7
 
-    def test_a_members_own_switch_is_refused(self, repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_a_member_turns_a_measure_on_for_themselves_only(self, repository: Path) -> None:
         turn_off_the_groups_switches(repository)
         write_settings(repository, "measurement", {"blind_reader_agreement": True}, f"members/{MEMBER}")
         commit(repository, ".engine-settings")
-        assert measure_main(["--root", str(repository), "--member-uuid", MEMBER, "record", "blind-readers", "--agreed", "no"]) == 2
-        assert "`blind_reader_agreement` is not set here; it is set in: group" in capsys.readouterr().err
+        assert measure_main(["--root", str(repository), "--member-uuid", OTHER_MEMBER, "record", "blind-readers", "--agreed", "no"]) == 0
         assert not (repository / ".engine-measures" / "events.jsonl").exists()
+        assert measure_main(["--root", str(repository), "--member-uuid", MEMBER, "record", "blind-readers", "--agreed", "no"]) == 0
+        assert (repository / ".engine-measures" / "events.jsonl").exists()

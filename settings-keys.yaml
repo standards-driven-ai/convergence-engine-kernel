@@ -14,14 +14,17 @@
 #   governing     it governs the change under review, so the stricter of its value before a change and within it applies;
 #                 `strictest_last` lists its values from loosest to strictest
 #   capability    turning it on needs a member's mark naming a grant that holds this capability; checked each time it is read
-#   member_values `never` (the default), `always` (a personal setting), or `when-group-allows` (the group's own value carries
-#                 `member_settings_take_precedence: true`). A member's value for a key that takes none is refused
+#   member_values `never` (the default), `always` (a personal setting), `when-group-allows` (the group's own value carries
+#                 `member_settings_take_precedence: true`), or `turn-on-only` (a member turns it on for themselves; their
+#                 `false` never turns off the group's `true`). A member's value for a key that takes none is refused
 #   tier          how setup presents it (registry:configuration-option-tiers); `advanced` when not given
 #   children      the keys inside a mapping whose children are fixed, each described like a key
 #   follows_member the group workspace's value (the group's, or the member's own) is read in an official repository
 #                 too; every other key there takes only the repository's own settings. Never a governing key: only a
-#                 choice that changes no engine's safety, trust or function, such as how a member is cited or what the
-#                 group measures of its own work
+#                 choice that changes no engine's safety, trust or function, such as how a member is cited
+#   local_counts_only_in_official_repositories
+#                 a checkout's local value counts only in a repository no members and grants govern; in a workspace the
+#                 group's root decides it
 
 layers:
   kernel: "The kernel's defaults, `settings-defaults/` in the kernel"
@@ -132,14 +135,14 @@ sections:
     grade_fallback_order: {set_in: [module, group-preset, group], values: [more-capable-first, less-capable-first]}
 
   measurement:
-    battery_costs: {set_in: [group], values: [false, true], follows_member: true}
-    intake_attestations: {set_in: [group], values: [false, true], follows_member: true}
-    requests_and_outcomes: {set_in: [group], values: [false, true], follows_member: true}
-    questions_standards_answered: {set_in: [group], values: [false, true], follows_member: true}
-    decisions_sent_for_ratification: {set_in: [group], values: [false, true], follows_member: true}
-    review_send_backs: {set_in: [group], values: [false, true], follows_member: true}
-    blind_reader_agreement: {set_in: [group], values: [false, true], follows_member: true}
-    unused_standards: {set_in: [group], values: [false, true], follows_member: true}
+    battery_costs: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
+    intake_attestations: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
+    requests_and_outcomes: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
+    questions_standards_answered: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
+    decisions_sent_for_ratification: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
+    review_send_backs: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
+    blind_reader_agreement: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
+    unused_standards: {set_in: [group, member, repository, local], values: [false, true], member_values: turn-on-only, local_counts_only_in_official_repositories: true}
 
   initialization:
     ratification:
@@ -151,6 +154,7 @@ sections:
 
   local:
     workspace_directory: {set_in: [local]}
+    offers_postponed_until: {set_in: [local]}
 
   machine:
     group_workspace_uuid: {set_in: [machine]}

@@ -1,2 +1,4 @@
 # The kernel's defaults for the local section (registry:configuration-keys § local): paths on this machine.
 workspace_directory: ~/.config/convergence-engine/workspaces.yaml
+# A setting's offer a member asked to hear again later, by setting name: the day it is offered again.
+offers_postponed_until: {}
