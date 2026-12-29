@@ -87,6 +87,30 @@ class TestTheHook:
         repository.commit("code")
         assert trailers(repository) == []
 
+    def _relying(self, tmp_path: Path) -> TrailerRepository:
+        """A selected Change relying on one Assumption, with a second Assumption held beside it."""
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        with_assumption(repository)
+        with_assumption(repository, OTHER_ASSUMPTION, "another")
+        repository.commit("start", "--no-verify")
+        repository.git("checkout", "-q", "-b", "work")
+        repository.write_change(1, "first", extra=relies_on(ASSUMPTION))
+        repository.commit("record")
+        repository.select(1)
+        return repository
+
+    def test_the_assumption_the_selected_change_relies_on_is_never_credited_unnamed(self, tmp_path: Path) -> None:
+        repository = self._relying(tmp_path)
+        repository.write("src/a.py", "LIMIT = 5\n")
+        repository.commit("code")
+        assert trailers(repository) == [] and repository.trailers() == [C1]
+
+    def test_the_assumption_named_is_kept_in_place_of_the_one_the_change_relies_on(self, tmp_path: Path) -> None:
+        repository = self._relying(tmp_path)
+        repository.write("src/a.py", "LIMIT = 5\n")
+        repository.commit("code", "--trailer", f"{TRAILER}: {OTHER_ASSUMPTION}")
+        assert trailers(repository) == [OTHER_ASSUMPTION]
+
     def test_a_merge_carrying_one_is_refused(self, tmp_path: Path) -> None:
         repository = self._repository(tmp_path)
         repository.git("checkout", "-q", "-b", "side")
