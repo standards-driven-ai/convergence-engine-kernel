@@ -21,6 +21,7 @@ The relationship fields declared before the naming form (`pattern:relationship-f
 | `earlier_pass` | The earlier pass this one follows |
 | `enforces` | The standards a guardrail checks |
 | `extends` | Records this one adds to without changing |
+| `gap_in` | Where an Assumption's gap is: the record, or the nearest record that would hold it, at a section or part where one applies; any kind, since standard modules declare their own |
 | `governed_by` | What governs this record |
 | `objects_to` | The record an objection disputes |
 | `permitted_by` | The Decision or setting that lets an assumption stand until its owner accepts it |
