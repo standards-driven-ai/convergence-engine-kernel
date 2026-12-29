@@ -1,8 +1,9 @@
 """engine-versions: a record's versions, worked out from history and never written.
 
-Every command but `prepare` and `check-changes` first brings the local index up to date with the default branch's
-first-parent line. Exit codes: 0 answered and nothing wrong; 1 something to act on (an out-of-date or invalid
-citation, a disagreement); 2 git could not answer (the message says why and what to run).
+Every command but `prepare`, `check-changes` and `diff --base` first brings the local index up to date with the default
+branch's first-parent line. Exit codes: 0 answered and nothing wrong; 1 something to act on (an out-of-date or invalid
+citation, a disagreement, a Change that touched no such record); 2 git could not answer (the message says why and what
+to run).
 """
 
 import argparse
@@ -13,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.lint.config import CONFIG_FILE
-from convergence_engine_kernel.versions import history, numbering, queries
+from convergence_engine_kernel.versions import history, numbering, queries, text_diffs
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 from convergence_engine_kernel.versions.citations import citations_of
 from convergence_engine_kernel.versions.index import VersionIndex, pull_request_index, refresh
@@ -68,11 +69,14 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
     if command == "check-changes":
         pull_request = pull_request_index(root, arguments.base, arguments.head)
         return _print_agreement(queries.agreement_problems(pull_request, _index_registries(root), one_pull_request=True))
+    if command == "diff" and arguments.base:
+        return _diff(root, pull_request_index(root, arguments.base, "HEAD"), arguments.record_uuid, arguments.change)
     index = refresh(root, arguments.branch, rebuild=command == "refresh" and arguments.rebuild)
     answers: dict[str, Callable[[], int]] = {
         "refresh": lambda: _say(f"engine-versions: {index.branch_ref} indexed to {index.tip} ({index.tip_seq} commits)"),
         "number": lambda: _number(root, index, arguments.record_uuid, arguments.at),
         "list": lambda: _list(index, arguments.record_uuid),
+        "diff": lambda: _diff(root, index, arguments.record_uuid, arguments.change),
         "stale": lambda: _stale(root, index, arguments.paths),
         "at-date": lambda: _at_date(index, arguments.moment),
         "agreement": lambda: _print_agreement(queries.agreement_problems(index, _index_registries(root))),
@@ -120,6 +124,20 @@ def _list(index: VersionIndex, record_uuid: str) -> int:
     return 0
 
 
+def _diff(root: Path, index: VersionIndex, record_uuid: str, change: str) -> int:
+    """What a Change's commits did to a record, a migration's included: each commit's diff of the record's file."""
+    found = queries.change_touches(index, record_uuid, change)
+    if isinstance(found, queries.NoChangeTouches):
+        print(f"engine-versions: {found.detail}", file=sys.stderr)
+        return EXIT_ACT
+    specs = [(f"{touch.commit_id}^:{touch.path}", f"{touch.commit_id}:{touch.path}") for touch in found.touches]
+    texts = history.read_blobs(root, [spec for pair in specs for spec in pair])
+    print(f"{found.change_uuid} {found.effect or 'undeclared'} {record_uuid}: {len(found.touches)} commit(s)")
+    for touch, (before, after) in zip(found.touches, specs, strict=True):
+        print(text_diffs.commit_diff(touch.path, touch.commit_id, texts.get(before), texts.get(after)), end="")
+    return 0
+
+
 def _at_date(index: VersionIndex, moment_text: str) -> int:
     moment = datetime.datetime.fromisoformat(moment_text)
     if moment.tzinfo is None:
@@ -145,6 +163,10 @@ def build_parser() -> argparse.ArgumentParser:
     number.add_argument("record_uuid")
     number.add_argument("--at", help="a commit on the default branch's first-parent line (default: its tip)")
     commands.add_parser("list", help="every Change that reached the default branch for a record").add_argument("record_uuid")
+    diff = commands.add_parser("diff", help="what a Change's commits did to a record, a migration's included")
+    diff.add_argument("record_uuid")
+    diff.add_argument("change", help="the Change's UUID, or its end (six characters at least)")
+    diff.add_argument("--base", help="read an unmerged pull request's range from this base to HEAD instead of the default branch")
     commands.add_parser("stale", help="the out-of-date citations of results").add_argument("paths", nargs="+")
     commands.add_parser("at-date", help="the default branch at a moment (ISO 8601; UTC when no offset)").add_argument("moment")
     commands.add_parser("agreement", help="where Changes on the default branch and their commits disagree")

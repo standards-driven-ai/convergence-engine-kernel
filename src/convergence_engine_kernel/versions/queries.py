@@ -1,8 +1,9 @@
 """Questions the version index answers. Each reads the rows it has and never rebuilds because of the question.
 
-A record's number is for display only: 1 plus the Changes that altered it up to a commit on the default branch's
-first-parent line. A citation is out of date when an altering Change reached that line after its read point; a
-correction never makes it out of date.
+A record's number is for display only: 1 plus the versions it gained up to a commit on the default branch's first-parent
+line, one for each Change that altered it and one for each migration that changed it on its own. A citation is out of
+date when an altering Change reached that line after its read point; a correction or a migration never makes it out of
+date.
 """
 
 import datetime
@@ -16,7 +17,7 @@ from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, M
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex, backlog_items_among
-from convergence_engine_kernel.versions.version_form import VERSION_FORM, PendingVersion, changes_named, parsed_version
+from convergence_engine_kernel.versions.version_form import SHORTEST_TAG, VERSION_FORM, PendingVersion, changes_named, parsed_version
 
 UNDECLARED_EFFECTS = frozenset({"superseded"})  # a Change may declare these without its commits touching the record
 
@@ -93,12 +94,28 @@ def line_position(index: VersionIndex, root: Path, revision: str) -> int:
 
 
 def _listed(row: store.ChangeSinceRow) -> bool:
-    """Whether a Change is a version of the record: a migration's touch, and any Change's of a backlog item, are not."""
-    return row.counted and row.effect != MIGRATING_EFFECT
+    """Whether a Change is listed among the record's Changes: any Change's of a backlog item is not."""
+    return row.counted
 
 
-def _raises(row: store.ChangeSinceRow) -> bool:
+def _altering(row: store.ChangeSinceRow) -> bool:
     return row.counted and row.effect == ALTERING_EFFECT
+
+
+def _version_starts(rows: Iterable[store.ChangeSinceRow]) -> list[int]:
+    """Where on the line each version after the first began, oldest first: one per altering Change, and one per position
+    where a migration changed the record and no altering Change reached the line with it, so a migration merged with an
+    altering Change makes no second version of the same state."""
+    starts: list[int] = []
+    migrated_at: set[int] = set()
+    altered_at: set[int] = set()
+    for row in rows:
+        if _altering(row):
+            starts.append(row.seq)
+            altered_at.add(row.seq)
+        elif row.counted and row.effect == MIGRATING_EFFECT:
+            migrated_at.add(row.seq)
+    return sorted(starts + [seq for seq in migrated_at if seq not in altered_at])
 
 
 @dataclass(frozen=True)
@@ -111,35 +128,33 @@ class RecordHistory:
     tip_seq: int
 
     def number_at(self, at_seq: int | None = None) -> int:
-        """1 plus the Changes that altered it up to a position on the line (default: the tip)."""
+        """1 plus the versions it gained up to a position on the line (default: the tip), by alteration or migration."""
         up_to = self.tip_seq if at_seq is None else at_seq
-        return 1 + sum(1 for row in self.rows if _raises(row) and row.seq <= up_to)
+        return 1 + sum(1 for seq in _version_starts(self.rows) if seq <= up_to)
 
     def versions(self) -> list[Version]:
-        """Every Change that reached the line for the record, each with the record's number once it had; a migration's
-        mechanical touch is no version of it, and a backlog item has none."""
+        """Every Change that reached the line for the record, each with the record's number once it had; a backlog item
+        has none."""
         versions = []
-        number = 1
         for row in self.rows:
             if not _listed(row):
                 continue
-            number += _raises(row)
             committed_on = datetime.datetime.fromtimestamp(row.committed_at, tz=datetime.UTC).date()
-            versions.append(Version(number, row.change_uuid, row.effect, row.commit_id, committed_on))
+            versions.append(Version(self.number_at(row.seq), row.change_uuid, row.effect, row.commit_id, committed_on))
         return versions
 
     def version_seq(self, number: int) -> int | None:
         """Where on the line the n-th version is read (`version_seq`); None for a number the record never had."""
         rows = [row for row in self.rows if _listed(row)]
-        altering = [row.seq for row in rows if _raises(row)]
-        if not 1 <= number <= len(altering) + 1:
+        starts = _version_starts(rows)
+        if not 1 <= number <= len(starts) + 1:
             return None
         if number > 1:
-            return altering[number - 2]
-        before_altering = [row.seq for row in rows if not altering or row.seq < altering[0]]
-        if before_altering:
-            return before_altering[0]
-        return altering[0] - 1 if altering else self.tip_seq
+            return starts[number - 2]
+        before_first = [row.seq for row in rows if not starts or row.seq < starts[0]]
+        if before_first:
+            return before_first[0]
+        return starts[0] - 1 if starts else self.tip_seq
 
     def changes_named(self, tag: str) -> list[store.ChangeSinceRow]:
         """The Changes that reached the line covering it whose UUID ends with the tag."""
@@ -147,11 +162,12 @@ class RecordHistory:
         return [rows[change_uuid] for change_uuid in changes_named(tag, rows)]
 
     def changes_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
-        """The Changes covering it that reached the line after a position, oldest first, a migration's touch left out."""
+        """The Changes covering it that reached the line after a position, oldest first."""
         return [row for row in self.rows if row.seq > after_seq and _listed(row)]
 
     def altering_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
-        return [row for row in self.rows if row.seq > after_seq and _raises(row)]
+        """The altering Changes after a position: what makes a citation out of date, which a migration never does."""
+        return [row for row in self.rows if row.seq > after_seq and _altering(row)]
 
 
 def record_histories(index: VersionIndex, record_uuids: Iterable[str]) -> dict[str, RecordHistory]:
@@ -165,13 +181,42 @@ def record_history(index: VersionIndex, record_uuid: str) -> RecordHistory:
 
 
 def record_number(index: VersionIndex, record_uuid: str, at_seq: int | None = None) -> int:
-    return 1 + store.altering_count(index.conn, record_uuid, index.tip_seq if at_seq is None else at_seq, ALTERING_EFFECT)
+    return record_history(index, record_uuid).number_at(at_seq)
 
 
 def record_versions(index: VersionIndex, record_uuid: str) -> list[Version]:
-    """Every Change that reached the line for the record, each with the record's number once it had; a migration's
-    mechanical touch is no version of it."""
+    """Every Change that reached the line for the record, each with the record's number once it had."""
     return record_history(index, record_uuid).versions()
+
+
+@dataclass(frozen=True)
+class ChangeTouches:
+    """What one Change's commits did to a record: the effect it declares on it (None where it declares none), and each
+    commit of it that touched the record, with the path, oldest first."""
+
+    change_uuid: str
+    effect: str | None
+    touches: tuple[store.TouchRow, ...]
+
+
+@dataclass(frozen=True)
+class NoChangeTouches:
+    """The Change named touched the record in no commit the index holds, or the name fits several that did."""
+
+    detail: str
+
+
+def change_touches(index: VersionIndex, record_uuid: str, change: str) -> ChangeTouches | NoChangeTouches:
+    """The commits of the Change named, by its UUID or the end of it (six characters at least), that touched the record:
+    a migration's included."""
+    tag = change.replace("-", "").lower()
+    touches = store.record_touches(index.conn, record_uuid)
+    named = changes_named(tag, {row.change_uuid for row in touches if row.change_uuid}) if len(tag) >= SHORTEST_TAG else []
+    if len(named) != 1:
+        why = "fits several Changes" if named else "names no Change"
+        return NoChangeTouches(f"{change} {why} whose commits touched record {record_uuid} on {index.branch_ref}")
+    effects = [row.effect for row in store.covered_by_change(index.conn, named[0]) if row.record_uuid == record_uuid]
+    return ChangeTouches(named[0], effects[0] if effects else None, tuple(row for row in touches if row.change_uuid == named[0]))
 
 
 def commit_at(index: VersionIndex, moment: datetime.datetime) -> str | None:
@@ -274,8 +319,8 @@ def _read_seq(index: VersionIndex, history: RecordHistory, citation: Citation) -
 
 
 def changes_since(index: VersionIndex, record_uuid: str, after_seq: int) -> list[store.ChangeSinceRow]:
-    """The Changes covering a record that reached the line after a cited version, oldest first; a migration's mechanical
-    touch is left out, since it changed nothing a reader of the record would act on."""
+    """The Changes covering a record that reached the line after a cited version, oldest first, a migration's included:
+    it made a version, though it changed nothing a reader of the record would act on."""
     return record_history(index, record_uuid).changes_after(after_seq)
 
 

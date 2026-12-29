@@ -2,8 +2,8 @@
 
 A pending version `v{base}+{tag}` becomes `v{n}` once the Change its tag names reaches the default branch
 (guideline:versioning § Citations). The rewrite touches only the `version` of a citation, so the Change that carries it
-covers each citing record as `migrated`, which raises no number. Nothing here assumes a version has a Change: `v{n}`
-names any version the record has had, its first included.
+covers each citing record as `migrated`, which makes a version of it but never makes a citation of it out of date.
+Nothing here assumes a version has a Change: `v{n}` names any version the record has had, its first included.
 """
 
 import re
@@ -108,10 +108,11 @@ def version_to_cite(
     migrating: Mapping[str, frozenset[str]] | None = None,
 ) -> str:
     """The version to write when citing a record now: `v{n}` for what has merged, or `v{n}+{tag}` for the version an open
-    Change of this request makes. `open_changes` maps each Change in the working tree, not yet merged, to the records it
-    covers; `migrating`, to those it covers only as `migrated`. Where several cover the record and exactly one does more
-    than migrate it, that one is cited, since a migration raises no number. The tag is unique among every Change covering
-    the record. A backlog item takes no version, so is refused, whatever Changes cover it."""
+        Change of this request makes. `open_changes` maps each Change in the working tree, not yet merged, to the records it
+        covers; `migrating`, to those it covers only as `migrated`. Where several cover the record and exactly one does more
+        than migrate it, that one is cited: once both merge, its version is the record's new state, a migration merged with it
+    making no second version. The tag is unique among every Change covering
+        the record. A backlog item takes no version, so is refused, whatever Changes cover it."""
     if queries.is_backlog_item(index, record_uuid):
         raise InvalidArgument(f"{record_uuid}: {queries.BACKLOG_ITEM_UNVERSIONED}")
     current = queries.record_number(index, record_uuid)

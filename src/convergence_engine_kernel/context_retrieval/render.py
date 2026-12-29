@@ -153,6 +153,12 @@ def render_show_many(reader: Reader, documents: list[store.Document], root: Path
     return "\n".join(blocks)
 
 
+def matching_sections(sections: list[store.SectionSpan], section: str) -> list[store.SectionSpan]:
+    """The headings a written section names: the one equal to it, ignoring case, else every one holding it."""
+    wanted = section.lower()
+    return [s for s in sections if s.heading.lower() == wanted] or [s for s in sections if wanted in s.heading.lower()]
+
+
 def render_read(
     root: Path,
     reader: Reader,
@@ -172,8 +178,7 @@ def render_read(
         sections = store.sections_of(reader.conn, document.file_id)
     lines = text.splitlines()
     if section is not None:
-        wanted = section.lower()
-        matches = [s for s in sections if s.heading.lower() == wanted] or [s for s in sections if wanted in s.heading.lower()]
+        matches = matching_sections(sections, section)
         if len(matches) != 1:
             listed = " | ".join(s.heading for s in (matches or sections))
             return head + ("several headings match" if matches else "no heading matches") + f" `{section}`; headings: {listed}\n", False

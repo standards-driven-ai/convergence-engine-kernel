@@ -22,7 +22,6 @@ version.
 """
 
 import datetime
-import difflib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -36,6 +35,7 @@ from convergence_engine_kernel.versions import store as versions_store
 from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, front_matter_fields
 from convergence_engine_kernel.versions.citations import Citation, citations_of
 from convergence_engine_kernel.versions.index import VersionIndex
+from convergence_engine_kernel.versions.text_diffs import unified_diff
 
 CORRECTING_EFFECT = "corrected"
 EFFECT_MARKS = {ALTERING_EFFECT: "altering", CORRECTING_EFFECT: "correcting"}
@@ -129,12 +129,6 @@ class SinceCited:
 def effect_mark(effect: str) -> str:
     """How a Change's effect on a record reads: altering or correcting; any other effect by its own name."""
     return EFFECT_MARKS.get(effect, effect)
-
-
-def unified_diff(cited: str, current: str, cited_label: str, current_label: str) -> str:
-    """A unified diff from the cited text to the current one; empty when they are the same."""
-    lines = difflib.unified_diff(cited.splitlines(keepends=True), current.splitlines(keepends=True), cited_label, current_label)
-    return "".join(line if line.endswith("\n") else line + "\n" for line in lines)
 
 
 def citations_in(fields: dict[str, Any], wanted: Iterable[str]) -> list[Citation]:

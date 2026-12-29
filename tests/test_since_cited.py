@@ -10,7 +10,7 @@ from convergence_engine_kernel.context_retrieval import cli, relations, since_ci
 from convergence_engine_kernel.context_retrieval.catalog import catalog_from_declarations
 from convergence_engine_kernel.context_retrieval.index import open_current_index
 from convergence_engine_kernel.errors import KernelError
-from convergence_engine_kernel.versions import queries
+from convergence_engine_kernel.versions import queries, text_diffs
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex, refresh
@@ -86,8 +86,8 @@ def test_effects_are_marked_altering_or_correcting_and_others_by_name() -> None:
 
 
 def test_the_diff_is_empty_for_the_same_text_and_unified_otherwise() -> None:
-    assert since_cited.unified_diff("a\nb\n", "a\nb\n", "old", "new") == ""
-    diff = since_cited.unified_diff("a\nb", "a\nc", "old", "new")
+    assert text_diffs.unified_diff("a\nb\n", "a\nb\n", "old", "new") == ""
+    diff = text_diffs.unified_diff("a\nb", "a\nc", "old", "new")
     assert diff.startswith("--- old\n+++ new\n")
     assert "-b\n" in diff and "+c\n" in diff
 

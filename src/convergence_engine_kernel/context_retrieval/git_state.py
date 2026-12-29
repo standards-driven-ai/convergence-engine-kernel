@@ -211,3 +211,29 @@ def commit_patches(root: Path, commits: list[str]) -> dict[str, str] | None:
         commit, _, patch = block.partition("\n")
         patches[commit.strip()] = patch.strip("\n") + "\n"
     return patches
+
+
+def line_touches(root: Path, tip: str, path: str) -> list[tuple[str, str | None]] | None:
+    """(commit, its first parent) for each commit on `tip`'s first-parent line that changed a path against its first
+    parent, newest first, in one `git log`; a root commit's parent is None."""
+    output = _git(root, "log", "--first-parent", "--diff-merges=first-parent", "--no-renames", "--format=%H %P", tip, "--", path)
+    if output is None:
+        return None
+    found = []
+    for line in output.splitlines():
+        commit, *parents = line.split()
+        found.append((commit, parents[0] if parents else None))
+    return found
+
+
+def markdown_files_naming(root: Path, commit: str, needles: list[str]) -> list[str] | None:
+    """The Markdown files in a commit's tree holding any of the fixed strings, in one `git grep`; None when git fails."""
+    if not needles:
+        return []
+    patterns = [argument for needle in needles for argument in ("-e", needle)]
+    completed = subprocess.run(
+        ["git", "-C", str(root), "grep", "-l", "-F", "-z", *patterns, commit, "--", "*.md"], capture_output=True, text=True, check=False
+    )
+    if completed.returncode not in (0, 1):  # 1: nothing found
+        return None
+    return [entry.partition(":")[2] for entry in completed.stdout.split("\0") if entry]

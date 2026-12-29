@@ -95,24 +95,58 @@ class TestNumbers:
         alter(repository, 2, "merge", effect="corrected")
         assert queries.record_number(refresh(tmp_path), RECORD) == 1
 
-    def test_a_migrated_touch_is_ignored_while_corrected_and_altered_behave_as_before(self, tmp_path: Path) -> None:
+    def test_a_migration_makes_a_version_and_never_makes_a_citation_out_of_date(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         read_at = repository.head()
         alter(repository, 2, "merge", effect="migrated")
         found = refresh(tmp_path)
         seq = store.line_seq(found.conn, read_at)
         assert seq is not None
-        assert queries.record_number(found, RECORD) == 1
-        assert [version.change_uuid for version in queries.record_versions(found, RECORD)] == [change_uuid(1)]
-        assert queries.changes_since(found, RECORD, seq) == []
-        assert queries.citation_state(found, tmp_path, citation("v1")).status == "current"
+        assert queries.record_number(found, RECORD) == 2
+        assert [(version.number, version.effect) for version in queries.record_versions(found, RECORD)] == [(1, "added"), (2, "migrated")]
+        assert [row.effect for row in queries.changes_since(found, RECORD, seq)] == ["migrated"]
+        state = queries.citation_state(found, tmp_path, citation("v1"))
+        assert (state.status, state.cited_number, state.current_number) == ("current", 1, 2)
+        assert queries.citation_state(found, tmp_path, citation("v2")).status == "current"
         alter(repository, 3, "merge", effect="corrected")
         alter(repository, 4, "merge")
         found = refresh(tmp_path)
+        assert queries.record_number(found, RECORD) == 3
+        assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 2, 2, 3]
+        assert [row.effect for row in queries.changes_since(found, RECORD, seq)] == ["migrated", "corrected", "altered"]
+        assert queries.citation_state(found, tmp_path, citation("v2")).status == "out-of-date"
+
+    def test_a_migration_merged_with_an_altering_change_makes_one_version(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("both")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Migrated."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "migrated")])
+        repository.commit("Migrate", change_uuid(2))
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Altered."))
+        repository.write_change(change_uuid(3), [Covered(RECORD, "altered")])
+        repository.commit("Alter", change_uuid(3))
+        repository.merge("both", "merge")
+        found = refresh(tmp_path)
         assert queries.record_number(found, RECORD) == 2
-        assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 1, 2]
-        assert [row.effect for row in queries.changes_since(found, RECORD, seq)] == ["corrected", "altered"]
-        assert queries.citation_state(found, tmp_path, citation("v1")).status == "out-of-date"
+        assert queries.version_seq(found, RECORD, 2) == found.tip_seq
+        assert queries.version_seq(found, RECORD, 3) is None
+
+    def test_migrations_merged_apart_each_make_a_version(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge", effect="migrated")
+        alter(repository, 3, "squash", effect="migrated")
+        found = refresh(tmp_path)
+        assert queries.record_number(found, RECORD) == 3
+        assert queries.version_seq(found, RECORD, 2) != queries.version_seq(found, RECORD, 3)
+
+    def test_a_change_touching_a_record_it_does_not_declare_gives_no_effect(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.request("undeclared", "merge", change_uuid(2), [Covered(OTHER, "added")], {
+            RECORD_PATH: record_text(RECORD, "record", "Undeclared."), OTHER_PATH: record_text(OTHER, "other", "x"),
+        })  # fmt: skip
+        found = queries.change_touches(refresh(tmp_path), RECORD, change_uuid(2))
+        assert isinstance(found, queries.ChangeTouches)
+        assert found.effect is None and [touch.path for touch in found.touches] == [RECORD_PATH]
 
     def test_a_backlog_only_change_makes_no_version_of_its_backlog_items(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -589,6 +623,57 @@ class TestCommandLine:
         lines = capsys.readouterr().out.splitlines()
         assert lines[0] == "2"
         assert lines[1].startswith("1 added") and lines[2].startswith("2 altered")
+
+    def test_list_gives_a_migrations_version(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, "merge", effect="migrated")
+        alter(repository, 3, "merge")
+        assert versions_main(["--root", str(tmp_path), "list", RECORD]) == 0
+        listed = [line.split()[:3] for line in capsys.readouterr().out.splitlines()]
+        assert listed == [["1", "added", change_uuid(1)], ["2", "migrated", change_uuid(2)], ["3", "altered", change_uuid(3)]]
+
+    @pytest.mark.parametrize("method", MERGE_METHODS)
+    def test_diff_shows_what_a_migration_did_to_the_record(self, tmp_path: Path, capsys: pytest.CaptureFixture[str], method: str) -> None:
+        repository = seeded(tmp_path)
+        alter(repository, 2, method, effect="migrated", body="Migrated.")
+        assert versions_main(["--root", str(tmp_path), "diff", RECORD, change_uuid(2)]) == 0
+        out = capsys.readouterr().out
+        assert out.startswith(f"{change_uuid(2)} migrated {RECORD}: 1 commit(s)\n")
+        assert f"--- {RECORD_PATH} before " in out and "-First.\n" in out and "+Migrated.\n" in out
+
+    def test_diff_takes_the_end_of_the_changes_uuid_and_gives_each_commit(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("two-commits")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Second."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
+        repository.commit("One", change_uuid(2))
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Third."))
+        repository.commit("Two", change_uuid(2))
+        repository.merge("two-commits", "merge")
+        tag = change_uuid(2).replace("-", "")[-6:]
+        assert versions_main(["--root", str(tmp_path), "diff", RECORD, tag]) == 0
+        out = capsys.readouterr().out
+        assert "2 commit(s)" in out.splitlines()[0]
+        assert out.index("+Second.") < out.index("-Second.") < out.index("+Third.")
+
+    def test_diff_refuses_a_change_that_never_touched_the_record(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        repository.request("other", "merge", change_uuid(2), [Covered(OTHER, "added")], {OTHER_PATH: record_text(OTHER, "other", "x")})
+        assert versions_main(["--root", str(tmp_path), "diff", RECORD, change_uuid(2)]) == 1
+        assert "names no Change whose commits touched" in capsys.readouterr().err
+        assert versions_main(["--root", str(tmp_path), "diff", RECORD, change_uuid(1).replace("-", "")[-5:]]) == 1
+
+    def test_diff_with_a_base_reads_an_unmerged_change(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Pending."))
+        repository.write_change(change_uuid(2), [Covered(RECORD, "migrated")])
+        repository.commit("Migrate", change_uuid(2))
+        assert versions_main(["--root", str(tmp_path), "diff", RECORD, change_uuid(2)]) == 1
+        capsys.readouterr()
+        assert versions_main(["--root", str(tmp_path), "diff", RECORD, change_uuid(2), "--base", "main"]) == 0
+        out = capsys.readouterr().out
+        assert out.startswith(f"{change_uuid(2)} migrated") and "+Pending.\n" in out
 
     def test_stale_exits_one_for_an_out_of_date_citation_and_zero_when_current(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)

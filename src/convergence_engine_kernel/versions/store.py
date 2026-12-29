@@ -176,17 +176,6 @@ def newest_seq_at_or_before(conn: sqlite3.Connection, timestamp: int) -> int | N
     return int(row[0]) if row and row[0] is not None else None
 
 
-def altering_count(conn: sqlite3.Connection, record_uuid: str, up_to_seq: int, altering_effect: str) -> int:
-    query = "SELECT count(*) FROM covered WHERE record_uuid = ? AND effect = ? AND seq <= ? AND counted"
-    return int(conn.execute(query, (record_uuid, altering_effect, up_to_seq)).fetchone()[0])
-
-
-def altering_after(conn: sqlite3.Connection, record_uuid: str, after_seq: int, altering_effect: str) -> list[CoveredRow]:
-    query = """SELECT change_uuid, record_uuid, effect, seq FROM covered
-        WHERE record_uuid = ? AND effect = ? AND seq > ? AND counted ORDER BY seq"""
-    return [CoveredRow(str(c), str(r), str(e), int(s)) for c, r, e, s in conn.execute(query, (record_uuid, altering_effect, after_seq))]
-
-
 def record_versions(conn: sqlite3.Connection, record_uuid: str) -> list[VersionRow]:
     query = """SELECT covered.seq, commit_id, committed_at, change_uuid, effect FROM covered
         JOIN line_commits ON line_commits.seq = covered.seq WHERE record_uuid = ? ORDER BY covered.seq, change_uuid"""
@@ -202,17 +191,6 @@ class ChangeSinceRow:
     effect: str
     path: str  # the Change record's path where it reached the line
     counted: bool = True  # False where the Change makes no version of the record (a backlog item)
-
-
-def record_changes_after(conn: sqlite3.Connection, record_uuid: str, after_seq: int) -> list[ChangeSinceRow]:
-    """Every Change covering the record that reached the line after `after_seq`, oldest first, with its record's path."""
-    query = """SELECT covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path, counted FROM covered
-        JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
-        WHERE record_uuid = ? AND covered.seq > ? ORDER BY covered.seq, covered.change_uuid"""
-    return [
-        ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p), bool(n))
-        for s, c, t, u, e, p, n in conn.execute(query, (record_uuid, after_seq))
-    ]
 
 
 IN_SET = "IN (SELECT value FROM json_each(?))"  # a whole set passed as one JSON array, so one query reads it
@@ -273,6 +251,12 @@ def covered_by_change(conn: sqlite3.Connection, change_uuid: str) -> list[Covere
 def all_touches(conn: sqlite3.Connection) -> list[TouchRow]:
     query = "SELECT commit_id, change_uuid, record_uuid, path FROM touches ORDER BY rowid"
     return [TouchRow(str(c), None if u is None else str(u), str(r), str(p)) for c, u, r, p in conn.execute(query)]
+
+
+def record_touches(conn: sqlite3.Connection, record_uuid: str) -> list[TouchRow]:
+    """Each commit that touched the record, with the Change it names and the path, oldest first."""
+    query = "SELECT commit_id, change_uuid, record_uuid, path FROM touches WHERE record_uuid = ? ORDER BY rowid"
+    return [TouchRow(str(c), None if u is None else str(u), str(r), str(p)) for c, u, r, p in conn.execute(query, (record_uuid,))]
 
 
 def all_change_edits(conn: sqlite3.Connection) -> list[tuple[str, int, str]]:

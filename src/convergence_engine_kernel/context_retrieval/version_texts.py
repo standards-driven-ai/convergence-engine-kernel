@@ -17,10 +17,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval import git_state, store
-from convergence_engine_kernel.context_retrieval.since_cited import path_at, unified_diff
+from convergence_engine_kernel.context_retrieval.since_cited import path_at
 from convergence_engine_kernel.versions import history, queries
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.index import VersionIndex
+from convergence_engine_kernel.versions.text_diffs import unified_diff
 from convergence_engine_kernel.versions.version_form import parsed_version
 
 VERSION_SEPARATOR = "@"

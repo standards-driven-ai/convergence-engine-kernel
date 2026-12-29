@@ -19,6 +19,7 @@ from convergence_engine_kernel.context_retrieval import (
     bundles,
     call_log,
     git_state,
+    ratified_texts,
     recipes,
     relations,
     render,
@@ -40,6 +41,7 @@ from convergence_engine_kernel.review.git import default_branch
 from convergence_engine_kernel.versions import history
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh as refresh_version_index
+from convergence_engine_kernel.versions.text_diffs import unified_diff
 
 LONG_OUTPUT_LINES = 100
 WHOLE_FILE_LIMIT = 12_000
@@ -184,6 +186,7 @@ def run_show(index: OpenIndex, args: argparse.Namespace) -> int:
 
 
 COMMIT_KEY = re.compile(r"^[0-9a-f]{7,64}$")
+RATIFIED = "ratified"  # how an answer names a part's last ratified text
 
 
 def _versions_asked(
@@ -228,6 +231,34 @@ def _version_blocks(
     return blocks, problems
 
 
+def _ratified_block(
+    root: Path,
+    document: store.Document,
+    part: str | None,
+    key: str,
+    known: dict[str, str],
+    delivered: dict[str, str],
+    already: list[str],
+    unratified: list[str],
+) -> list[str]:
+    """The part's last ratified text, as a diff to its latest text; or why it has none, added to `unratified`."""
+    found = ratified_texts.last_ratified(root, document.path, part)
+    if isinstance(found, ratified_texts.NoRatifiedText):
+        unratified.append(f"{key}: {found.detail}")
+        return []
+    latest = ratified_texts.part_text((root / document.path).read_text(encoding="utf-8"), part) or ""
+    ratified_key = f"{key}@{RATIFIED}"
+    diff = unified_diff(found.text, latest, ratified_key, key) or "unchanged: the latest text is the text last ratified\n"
+    identity = (document.record_uuid or document.path) + (f" § {part}" if part else "") + f"@{RATIFIED}"
+    digest = call_log.text_digest(diff)
+    if known.get(identity) == digest:
+        already.append(ratified_key)
+        return []
+    delivered[identity] = digest
+    attributes = f'key="{ratified_key}" path="{document.path}" ratified-at="{found.commit}" diff-to="{key}"'
+    return [f"<context-item {attributes}>", diff.rstrip(), "</context-item>", ""]
+
+
 def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     """One subject: its text, or its outline when long. Several: each one's text once, in one answer. A commit's hash
     gives its patch. A record named at versions (`kind:slug@v2`) gives one text whole and the rest as diffs from it. With
@@ -244,7 +275,7 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     commit_ids = {s: found[0][0] for s, found in commits.items() if len(found) == 1}
     missing = [s for s in missing if s not in commit_ids] + missing_versioned
     known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
-    if len(subjects) == 1 and documents and not args.known:
+    if len(subjects) == 1 and documents and not args.known and not args.ratified:
         document = documents[0]
         applied = session_text(index.root, document.path, project_directories_listed(index.root))
         text, ok = render.render_read(index.root, reader, document, args.section, WHOLE_FILE_LIMIT, applied)
@@ -258,6 +289,7 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     blocks: list[str] = []
     delivered: dict[str, str] = {}
     already: list[str] = []
+    unratified: list[str] = []
     ok = True
     for subject in unversioned:
         for document in found.get(subject, []):
@@ -283,6 +315,9 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
                 continue
             delivered[identity] = digest
             blocks += [f'<context-item key="{key}" path="{document.path}">', text.rstrip(), "</context-item>", ""]
+            if args.ratified:
+                part = render.matching_sections(sections_of.get(document.file_id, []), section)[0].heading if section else None
+                blocks += _ratified_block(index.root, document, part, key, known, delivered, already, unratified)
     versions = version_texts.version_texts(index.root, asked, lambda: refresh_version_index(index.root), args.against, args.whole_versions)
     version_blocks, version_problems = _version_blocks(versions, known, delivered, already)
     blocks += version_blocks
@@ -303,6 +338,10 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
         )
     if already:
         lines.append(f"Already delivered in session {args.known}, unchanged, not repeated ({len(already)}): {', '.join(already)}.")
+    if args.ratified:
+        lines.append("Last ratified texts: each a diff from the text ratified to the latest (`diff-to`), or unchanged.")
+    if unratified:
+        lines.append(f"No ratified text ({len(unratified)}): {'; '.join(unratified)}.")
     if version_problems:
         lines.append(f"Versions with no text here ({len(version_problems)}): {'; '.join(version_problems)}.")
     if missing:
@@ -644,6 +683,12 @@ def parser() -> argparse.ArgumentParser:
     )
     read.add_argument("--whole-versions", action="store_true", help="give each version of a record named at versions whole, not as a diff")
     read.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
+    read.add_argument(
+        "--ratified",
+        action="store_true",
+        help="also each part's last ratified text (the --section, else the whole file), as a diff to its latest: read on the "
+        "default branch where every Decision backing that part was ratified",
+    )
     cited = sub.add_parser(
         "since-cited",
         help="for each living record it cites: the text at the version cited, the current text, the diff and the Changes between",
