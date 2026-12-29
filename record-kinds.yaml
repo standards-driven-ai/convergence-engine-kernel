@@ -244,6 +244,38 @@ kinds:
       - "decision:2026-12-08-a-waiver-lets-one-finding-pass"
       - "guideline:assumptions-objections-and-waivers § Waivers"
 
+  # An ask: what an agent put to the member who owns a gap's answer, in its own words, and the member's answer as a mark
+  # (decision:2026-12-28-an-ask-and-its-answer-are-kept-with-the-agents-own-text). Kept whatever any measurement setting says.
+  - name: ask
+    cited_as: ask
+    record_schema_version: 1
+    identity_class: time-ordered
+    shape: sealed
+    storage: markdown
+    repository: engine
+    homes: ["asks/{YYYY}/{MM}/{DD}/{slug}.md"]
+    slug_form: words
+    template: templates/records/ask.template.md
+    fields:
+      ask_uuid: {type: uuid, required: true}
+      ask_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      asked_at: {type: time, required: true}
+      recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
+      asked_member_uuid: {type: uuid, required: true}
+      gap_kind: {type: vocabulary, vocabulary: gap-kinds, required: true}
+      losses_if_wrong: {type: vocabulary_list, vocabulary: loss-kinds, required: true}
+      agent_view: {type: structure, required: true, defined_in: "artifact-types/registry.md § Ask", checked_by: ASK_AGENT_VIEW}
+      shown_commit: {type: commit}
+      answered: {type: structure, defined_in: "artifact-types/registry.md § Ask", checked_by: ASK_ANSWERED, attested_by_named_member: true}
+      cites_assumptions: {type: references, reference_kinds: [assumption]}
+    sections: ["Ask"]
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-28-an-ask-and-its-answer-are-kept-with-the-agents-own-text"
+      - "artifact-types/registry.md § Ask"
+
   # An attestation: a member's statement of a fact no record holds, cited by the records it backs. The first states what
   # made the records of a repository made before the kernel recorded it, in groups each naming the records it applies
   # to, and `engine-migrate` writes each such record's `recorded_by` from its group (decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model).
