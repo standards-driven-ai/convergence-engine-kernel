@@ -6,6 +6,7 @@ record_schema_version: 3
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Known Models"}
 ---
 
 # Model Pinning

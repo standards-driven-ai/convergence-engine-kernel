@@ -26,6 +26,8 @@ After a review, a second ruling restates rules 1, 3, 4 and 7 of the first (`deci
 
 `guideline:assumptions-objections-and-waivers` says the same in its Assumption and objection parts; one Change alters that guideline in this pull request, so that text is carried by `change:waivers-and-run-logs-type-their-values`.
 
+`guideline:model-pinning` names the revising Decision in `governed_by`, with `backs_section` for § Known Models; its other changed parts were changed only by a correction, which needs no Decision (`CHANGED_PART_BACKED`).
+
 ## Rationale
 
 The request ruled one field in two forms for these four kinds, written from the harness and failing closed, and the Assumption's time to the second (AS-3, AS-4, AS-5; `decision:2026-12-22-a-record-names-what-made-it`). The definition is cited at the version `guideline:versioning` § Citations gives for a citation made now; the model is one `guideline:model-pinning` pins. The step follows `guideline:shapes-and-migrations`: it changes what it can move without inventing, raises the two kinds whose shape it changes, and leaves an Assumption's agent name and day for lint and a person, since nothing in the record says which definition, model or time they were. The Changes on this branch were made by the main session on Claude Opus 5.5, as their commits' trailers state, so each names `agent-definition:engine-lead` and `claude-opus-5-5`. The revision follows the maintainer's rulings C9-Q1 to C9-Q8: the attestation, rather than each record, carries the statement, and nothing the statement does not cover is invented.
