@@ -8,7 +8,8 @@ was needed, so the budget was too small for that work; an answer longer than the
 large; a budget that seldom withholds anything and stays inline is right.
 
 A call made with `--known <session>` also logs the session's name and each item whose text it delivered, with a digest of
-that text, so a later call naming the same session lists those items by ID without their text again. A session is named
+that text, so a later call naming the same session lists those items by ID without their text again; a `gather` call
+also logs a digest of each manifest row it listed, so a later call of the session leaves those rows out. A session is named
 by its caller, never read from a harness or an environment variable: the tool cannot see which conversation a call
 belongs to, and several sessions may share one repository's log.
 """
@@ -57,14 +58,17 @@ def append_call(
     session: str | None = None,
     delivered: Mapping[str, str] | None = None,
     budget: BudgetUse | None = None,
+    listed: Iterable[str] | None = None,
 ) -> None:
-    """One line for the call; with a session, the items it delivered text for (item key -> digest of that text); with a
-    budget, how it was used."""
+    """One line for the call; with a session, the items it delivered text for (item key -> digest of that text) and the
+    digests of the manifest rows it listed; with a budget, how it was used."""
     moment = (now or datetime.datetime.now(datetime.UTC)).isoformat(timespec="seconds")
     entry: dict[str, object] = {"at": moment, "command": command, "subject": subject, "paths": sorted(set(paths)), "characters": characters}
     if session is not None:
         entry["session"] = session
         entry["delivered"] = dict(sorted((delivered or {}).items()))
+        if listed is not None:
+            entry["listed"] = sorted(set(listed))
     if budget is not None:
         entry["budget"] = {
             "item_set": budget.item_set,
@@ -103,17 +107,36 @@ def misses(changed: Iterable[str], calls: list[Call]) -> list[str]:
     return sorted(set(changed) - given)
 
 
-def delivered_in_session(root: Path, session: str) -> dict[str, str]:
-    """Each item whose text a call naming this session delivered, with the digest of the text it delivered last."""
+def _session_entries(root: Path, session: str) -> list[dict[str, object]]:
     path = index_directory(root) / CALL_LOG_FILE
     if not path.is_file():
-        return {}
-    found: dict[str, str] = {}
+        return []
+    found = []
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             entry = json.loads(line)
         except ValueError:
             continue
-        if isinstance(entry, dict) and entry.get("session") == session and isinstance(entry.get("delivered"), dict):
-            found.update({str(key): str(digest) for key, digest in entry["delivered"].items()})
+        if isinstance(entry, dict) and entry.get("session") == session:
+            found.append(entry)
+    return found
+
+
+def delivered_in_session(root: Path, session: str) -> dict[str, str]:
+    """Each item whose text a call naming this session delivered, with the digest of the text it delivered last."""
+    found: dict[str, str] = {}
+    for entry in _session_entries(root, session):
+        delivered = entry.get("delivered")
+        if isinstance(delivered, dict):
+            found.update({str(key): str(digest) for key, digest in delivered.items()})
+    return found
+
+
+def listed_in_session(root: Path, session: str) -> set[str]:
+    """The digest of every manifest row a call naming this session listed."""
+    found: set[str] = set()
+    for entry in _session_entries(root, session):
+        listed = entry.get("listed")
+        if isinstance(listed, list):
+            found.update(str(digest) for digest in listed)
     return found

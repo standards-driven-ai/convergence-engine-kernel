@@ -137,6 +137,21 @@ def names(cell: str) -> set[str]:
     return {name.strip().strip("`") for name in cell.split(",")}
 
 
+def commit_lines(out: str) -> dict[str, tuple[str, list[str]]]:
+    """Each Change's commits as the manifest folds them: its heading, and one line for each commit it gives a line."""
+    if "## Commits by Change" not in out:
+        return {}
+    found: dict[str, tuple[str, list[str]]] = {}
+    change = ""
+    for line in out.split("## Commits by Change", 1)[1].split("Coverage:", 1)[0].splitlines():
+        if line.startswith("`"):
+            change = line.split("`")[1]
+            found[change] = (line, [])
+        elif line.startswith("- `"):
+            found[change][1].append(line)
+    return found
+
+
 # ---------- the index of commits and their Changes ----------
 
 
@@ -204,8 +219,8 @@ def test_a_change_gives_what_it_covers_with_effect_and_version(repository: Path,
     found = items(out)
     assert found["guideline:rule"][0] == "guideline"
     assert found[f"record {MISSING_ASSUMPTION_UUID}"][0] == "not held here"
-    commit_keys = [key for key, cells in found.items() if cells[0] == "commit"]
-    assert len(commit_keys) == 1 and "src/a.py" in found[commit_keys[0]][1]
+    heading, lines = commit_lines(out)["change:change-one"]
+    assert heading.endswith("1 commit(s)") and len(lines) == 1 and "src/a.py" in lines[0]
     assert "diff --git" not in out
 
 
@@ -219,6 +234,69 @@ def test_edit_record_lists_the_changes_that_made_it(repository: Path, capsys: py
     made = {edge[2] for edge in edges(out) if edge[1] == "made by"}
     assert names(", ".join(made)) == {"change:squashed", "change:change-one"}
     assert items(out)["change:change-one"][4] == "listed"
+
+
+# ---------- commit rows: the asked paths, folded under their Change, and what the session holds ----------
+
+
+def test_an_artifacts_commit_names_only_the_asked_paths_it_changed(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    _, lines = commit_lines(out)["change:change-one"]
+    assert len(lines) == 1 and "src/a.py" in lines[0] and f"1 of {MANY + 3} path(s)" in lines[0]
+    assert "many/file_000.py" not in out and "guidelines/rule.md" not in lines[0]
+    assert "names only the asked paths it changed" in out
+
+
+def test_a_change_asked_for_itself_names_every_path_of_its_commits(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "change", "change:change-one")
+    _, lines = commit_lines(out)["change:change-one"]
+    assert "many/file_000.py" in lines[0] and f"{MANY + 3} path(s):" in lines[0] and " of " not in lines[0]
+    assert "names only the asked paths it changed" not in out
+
+
+def test_a_commit_that_changed_no_asked_path_is_counted_under_its_change(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    heading, lines = commit_lines(out)["change:change-two"]
+    assert heading == "`change:change-two`: 2 commit(s), 1 changing none of the asked paths"
+    assert len(lines) == 1 and "Change two moves a" in lines[0] and "Change two alters the other rule" not in out
+
+
+def test_commits_fold_under_their_change_not_as_items_and_edges(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "artifact", "src/")
+    assert not [cells for cells in items(out).values() if cells[0] == "commit"]
+    assert not [edge for edge in edges(out) if edge[1] == "commit"]
+    folded = commit_lines(out)
+    assert set(folded) == {"change:change-one", "change:change-two", "change:squashed"}
+    assert sum(len(lines) for _, lines in folded.values()) == 4  # each commit once, under the Change it names
+    assert "4 commit(s) under 3 Change(s)" in out
+
+
+def test_known_leaves_out_manifest_rows_the_session_was_listed(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, first = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    assert items(first) and commit_lines(first) and "left out" not in first
+    _, second = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    assert not items(second) and not edges(second) and not commit_lines(second)
+    commits_listed = sum(len(lines) for _, lines in commit_lines(first).values())
+    assert f"left out: {len(items(first))} item(s), " in second and f"edge(s), {commits_listed} commit line(s);" in second
+    _, other = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "t")
+    assert items(other) == items(first)  # another session was listed nothing
+
+
+def test_known_lists_a_row_again_once_it_changed(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    write(repository, "src/moved.py", "A = 3\n")
+    commit(repository, "Change two edits moved", CHANGE_TWO)
+    _, again = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    heading, lines = commit_lines(again)["change:change-two"]
+    assert [line for line in lines if "Change two edits moved" in line] == lines  # only the new commit's line
+    assert heading.endswith("1 listed before") and "change:change-one" not in commit_lines(again)
+
+
+def test_without_known_every_row_is_listed_and_none_is_logged(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    run(repository, capsys, "gather", "artifact", "src/moved.py")
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    assert items(out) and commit_lines(out) and "left out" not in out
+    assert call_log.listed_in_session(repository, "s") == set()
 
 
 # ---------- many subjects ----------
@@ -430,8 +508,7 @@ def test_a_change_shows_the_sections_its_commits_altered(repository: Path, capsy
     _, out = run(repository, capsys, "show", "change:change-one")
     assert "Sections altered in guidelines/rule.md: § Rule" in out
     _, gathered = run(repository, capsys, "gather", "change", "change:change-one")
-    commit_keys = [key for key, cells in items(gathered).items() if cells[0] == "commit"]
-    assert "guidelines/rule.md (§ Rule)" in items(gathered)[commit_keys[0]][1]
+    assert "guidelines/rule.md (§ Rule)" in commit_lines(gathered)["change:change-one"][1][0]
 
 
 def test_a_standard_shows_the_changes_that_altered_each_section(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -471,3 +548,60 @@ def test_commits_made_in_one_second_are_ordered_newest_first_by_history_not_by_h
     found = [commit.change_uuid for commit in store.commits_of_changes(index.conn, made)]
     index.conn.close()
     assert found == list(reversed(made))
+
+
+# ---------- the manifest's rows, pure ----------
+
+
+def _commit_bundle() -> Bundle:
+    bundle = Bundle("t", ["src/a.py"])
+    bundle.add_item(Item("change:one", "change", "One", record_uuid="u-1"))
+    for key, title in (("aaaaaaaaaaaa", "Touches a"), ("bbbbbbbbbbbb", "Touches only b")):
+        bundle.add_item(Item(key, bundles.COMMIT, title, detail=f"2026-12-29; {title}"))
+        bundle.add_edge(BundleEdge("change:one", bundles.COMMIT, key))
+    bundle.add_edge(BundleEdge("src/a.py", "made by", "change:one"))
+    bundle.commits_changing_no_asked_path.add("bbbbbbbbbbbb")
+    return bundle
+
+
+def test_commit_folds_give_a_line_to_each_commit_that_changed_an_asked_path() -> None:
+    (fold,) = bundles.commit_folds(_commit_bundle())
+    assert fold.change == "change:one"
+    assert fold.heading[1] == "`change:one`: 2 commit(s), 1 changing none of the asked paths"
+    assert [text for _, text in fold.lines] == ["- `aaaaaaaaaaaa` Touches a (2026-12-29; Touches a)"]
+
+
+def test_a_commit_fold_with_no_asked_paths_gives_every_commit_a_line() -> None:
+    bundle = _commit_bundle()
+    bundle.commits_changing_no_asked_path.clear()
+    (fold,) = bundles.commit_folds(bundle)
+    assert fold.heading[1] == "`change:one`: 2 commit(s)" and len(fold.lines) == 2
+
+
+def test_listed_rows_leave_out_nothing_the_manifest_shows_and_render_withholds_them() -> None:
+    bundle = _commit_bundle()
+    every = bundles.listed_rows(bundle)
+    assert len(every) == 1 + 1 + 2  # the Change's item row, the edge, the fold's heading and its one commit line
+    rendered = bundles.render_manifest(bundle, set(every))
+    assert "`change:one` | change" not in rendered and "## Commits by Change" not in rendered
+    assert "left out: 1 item(s), 1 edge(s), 1 commit line(s)" in rendered
+    shown = bundles.render_manifest(bundle)
+    assert "`change:one` | change" in shown and "Touches a" in shown and "left out" not in shown
+
+
+def test_a_changed_row_has_another_digest() -> None:
+    before = set(bundles.listed_rows(_commit_bundle()))
+    bundle = _commit_bundle()
+    bundle.items["u-1"] = Item("change:one", "change", "One, retitled", record_uuid="u-1")
+    rendered = bundles.render_manifest(bundle, before)
+    assert "One, retitled" in rendered and "left out: 0 item(s), 1 edge(s), 1 commit line(s)" in rendered
+
+
+def test_the_rows_a_session_was_listed_are_kept_by_session(tmp_path: Path) -> None:
+    call_log.append_call(tmp_path, "gather", "a", [], 1, session="s", listed=["d1", "d2"])
+    call_log.append_call(tmp_path, "gather", "a", [], 1, session="s", listed=["d3"])
+    call_log.append_call(tmp_path, "gather", "a", [], 1, session="t", listed=["d4"])
+    call_log.append_call(tmp_path, "read", "a", [], 1, session="s", delivered={"k": "x"})
+    assert call_log.listed_in_session(tmp_path, "s") == {"d1", "d2", "d3"}
+    assert call_log.listed_in_session(tmp_path, "u") == set()
+    assert call_log.delivered_in_session(tmp_path, "s") == {"k": "x"}

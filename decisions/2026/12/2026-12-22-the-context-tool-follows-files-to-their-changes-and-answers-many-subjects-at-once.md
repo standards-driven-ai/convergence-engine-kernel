@@ -24,6 +24,8 @@ Every commit names its one Change by a `Change-UUID` trailer (`guideline:changes
 
 The tool also took one subject a call. A question about a hundred files took a hundred calls, each running its own queries (an N+1 pattern), and their answers repeated what they shared: on the kernel's own history, a hundred files made by nine Changes gave 6,373,211 characters (about 1.6 million tokens) and 2,292 queries asked one at a time, against 130,391 characters (about 33,000 tokens) and 23 queries asked once (measured on the branch that adds this, 2026-12-22). The same holds for every command that takes a subject, not only files.
 
+Once it answered many subjects at once, an `artifact` answer was still large, and mostly with what was not asked. Each commit was an items row listing every path the commit changed, and an edge from its Change besides; a commit made by a migration changes hundreds of paths. On the kernel at commit `7176bb8` (2026-12-29), `gather artifact` over 29 files gave 168,391 characters (about 42,000 tokens), 141,233 of them in 214 commit rows. `--known <session>` left out only texts, and an `artifact` answer is a manifest with no texts, so asking about three more files later in the same session gave 82,231 characters with `--known` and without.
+
 ## Decision
 
 The context tool reads commit trailers, answers questions about many subjects in one call, and gives each item once (`guideline:finding-context` § Ask the Tool by Task, § Asking About Many Subjects at Once).
@@ -41,6 +43,8 @@ The context tool reads commit trailers, answers questions about many subjects in
 - **A migration Change is counted.** A Change whose `covers_records` holds any `migrated` entry gives them as a count, however few, not one item each, and its item says it is a migration Change whose migrated texts need no reading; `--list-migrated` lists them. Its other covered records are listed as any Change's. Any other large set is held to the text budget, measured by the estimated tokens of its texts together, not by its number of files.
 - **A squash is split by each Change's paths.** Where squash merging is on (`squash_merge_allowed`), a commit naming several Changes gives each path only to the Changes whose stored `changed_paths` list it; elsewhere a commit's paths belong to every Change it names, as before.
 - **Commits before trailers are one item.** Every commit that changed a subject and names no Change is grouped as one `before Changes` item, with an edge from each subject it changed and the hashes `read` takes; no Change is inferred for them.
+- **A commit is a line under its Change, naming the paths asked about.** The manifest folds each Change's commits under it, one line each (hash, summary, date, paths), never an items row and an edge apiece. Where the answer was asked about paths (`gather artifact`, or any `made-by` step a recipe expands to Changes), a commit's line names only the asked paths it changed, each with the sections it altered, and a count of its other paths; the Change's commits that changed none of them are a count in its heading. `gather change` names every path of every commit, since there the Change itself is what was asked about; `read <hash>` gives a commit's patch.
+- **A session holds the manifest rows it was listed.** With `--known <session>`, `gather` logs a digest of each manifest row it lists (each item row, each edge, each Change's heading and commit line), and a later call of the same session leaves out a row it was listed unchanged and says how many of each kind it left out. A changed row has another digest and is listed again; the rows still shown name what was left out by key.
 
 ## Rationale
 
@@ -50,9 +54,11 @@ The cost of a context call is the tokens it returns, and most of what a hundred 
 
 Keying an item by its UUID makes the same record one item, and one delivered text, whichever name or path reached it and across a rename; showing its ID keeps the answer readable. Versions follow the same rule as subjects: a set-based reader keeps the cost of a question fixed by the question, and giving one version whole with the others as diffs costs what changed, not each whole text again. A migration touches records mechanically, so listing each migrated record costs tokens and says nothing of what the Change decided: on the kernel's own history, one migration Change made 64% of the items of a hundred-file answer. That holds for a migration of three records as for one of two hundred, so a migration is counted whatever its size, and a flag lists the records for the rare work that needs them; size alone is the budget's concern, and the budget measures what the texts cost, not how many files hold them. A squash keeps no commit per Change, but where squash merging is on each Change stores its `changed_paths` (`decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`), which tells the Changes in one squash apart. A commit made before trailers names no Change, and inventing one from dates would state what no record states; grouping them as one item keeps them visible at the cost of one row.
 
+A commit's paths other than the asked ones are what `gather change` and `read <hash>` exist to give; in an answer about files they are noise, and a migration's commit makes them most of it. Folding commits under their Change removes the empty columns of an items row and the edge that only said which Change a commit belongs to, and counting a Change's commits that changed no asked path keeps the count without the lines. Measured on the kernel at commit `7176bb8` (2026-12-29), with sizes estimated at four characters a token as the tool estimates them: `gather artifact` over 8 files went from 127,869 characters (about 32,000 tokens) to 19,141 (about 4,800); over 29 files from 168,391 (about 42,000) to 37,856 (about 9,500); three more files asked about after the 29 from 82,231 characters with `--known` or without, to 15,752 without and 10,547 with. A row digest rather than an item's identity decides what a session holds, because a row says more than which item it is: an item whose standing, version or size changed, or a commit line naming another asked path, is new to the session and is listed again.
+
 A session cannot be read from the call: the tool sees no conversation, and several sessions may share one repository's log. Reading one from a harness would tie the kernel to that harness's identity, against vendor independence. So the caller names it, and the tool keeps the deliveries under that name; a digest of each text means a session is never told it holds a text that has since changed.
 
-**When to revisit:** when a repository's history is too long to index whole on first use (index a bounded depth and say so); when the call log shows withheld texts read soon after in most sessions, or answers past the harness's inline limit (move the default); when a harness the kernel supports shows a different amount inline by default (move the default or let it follow the harness); when a Change's `covers_records` can no longer tell a migration from other work (record it on the Change); or when a harness offers a session identity every harness shares.
+**When to revisit:** when a repository's history is too long to index whole on first use (index a bounded depth and say so); when the call log shows withheld texts read soon after in most sessions, or answers past the harness's inline limit (move the default); when a harness the kernel supports shows a different amount inline by default (move the default or let it follow the harness); when a Change's `covers_records` can no longer tell a migration from other work (record it on the Change); when a session often needs the paths of a commit beyond those it asked about (name them again, or on request); when a bound on the whole answer is decided, which this Decision leaves open; or when a harness offers a session identity every harness shares.
 
 ## Options Considered
 
@@ -135,6 +141,49 @@ Each recipe declares its set; the budget is an advanced setting of the group's c
 
 - Texts the work only chooses from are paid for in full; a long answer passes what the harness shows inline, which leaves the session a preview and a file. A file count says nothing of size: one guideline can outweigh ten registries.
 
+### Fold commits under their Change, name only the asked paths, and let `--known` cover manifest rows (chosen)
+
+**Advantages**
+
+- The answer about files names what was asked: on the kernel, the 29-file answer fell to 22% of its size and the 8-file answer to 15%.
+- A later call of the session costs what is new to it, not the whole manifest again.
+- Nothing is lost: every commit is still counted under its Change, and `gather change` and `read <hash>` give the rest.
+
+**Disadvantages**
+
+- A session that needs a commit's other paths asks again, with `gather change` or `read <hash>`.
+- The call log grows by a digest for each row a `--known` call lists.
+
+### Keep every path of every commit as an items row
+
+**Advantages**
+
+- One call gives each commit whole, with no second call for its other paths.
+
+**Disadvantages**
+
+- Most of an answer about files is paths nobody asked about: 84% of the 29-file answer on the kernel.
+
+### Leave commits out by default and list them on request, with a bound on the whole answer
+
+**Advantages**
+
+- The smallest answer: the Changes and what they relate to, and a stated limit past which rows are counted, not listed.
+
+**Disadvantages**
+
+- It changes what the answer holds by default, not only how its rows are shaped, and a bound needs its own default and setting; that is a choice beyond this one, which leaves it open.
+
+### Let `--known` cover manifest rows by item identity
+
+**Advantages**
+
+- A smaller log: one key for each item, not a digest for each row.
+
+**Disadvantages**
+
+- A row whose item changed (its standing, version or size), or a commit line that now names another asked path, would be left out as held, so the session would miss the change.
+
 ### Ask git at query time, per call
 
 Run `git log` for the subject paths on each call, with no commit tables.
@@ -170,7 +219,7 @@ Run `git log` for the subject paths on each call, with no commit tables.
 
 ## Consequences
 
-A session changing code sees the Changes that made it, with the Decisions and standards they covered and conformed to, from one call, and can ask about every file it touches at once. Every command that takes a subject accepts many, and the many-subject form is normalized. `gather` gives the manifest by default for an exploratory recipe and a decided recipe's texts within the budget; a caller that needs every text in the same answer adds `--text`. The index's schema changed, so each repository's index is rebuilt once on first use. Every version question reads the version index set-based, so its query count holds however many records are asked about, and comparing a record's versions costs the diffs. An item keeps its identity across renames. A decided recipe's texts arrive in the call that asks for them, within the group's budget, and an exploratory recipe's manifest first; a repository's own recipes declare their set. A migration Change no longer crowds an answer, and its records are listed only on request; a squash of several Changes is told apart where squash merging is on, and commits before trailers stay visible as one item. The index's schema changed again for the squash split, so each index is rebuilt once more.
+A session changing code sees the Changes that made it, with the Decisions and standards they covered and conformed to, from one call, and can ask about every file it touches at once. Every command that takes a subject accepts many, and the many-subject form is normalized. `gather` gives the manifest by default for an exploratory recipe and a decided recipe's texts within the budget; a caller that needs every text in the same answer adds `--text`. The index's schema changed, so each repository's index is rebuilt once on first use. Every version question reads the version index set-based, so its query count holds however many records are asked about, and comparing a record's versions costs the diffs. An item keeps its identity across renames. A decided recipe's texts arrive in the call that asks for them, within the group's budget, and an exploratory recipe's manifest first; a repository's own recipes declare their set. A migration Change no longer crowds an answer, and its records are listed only on request; a squash of several Changes is told apart where squash merging is on, and commits before trailers stay visible as one item. The index's schema changed again for the squash split, so each index is rebuilt once more. An answer about files names, for each commit, only the asked paths it changed, and folds commits under their Change; a session naming itself with `--known` is not listed a manifest row twice unchanged. A session needing a commit's other paths asks `gather change` or `read <hash>`.
 
 ## Authors and Contributors
 

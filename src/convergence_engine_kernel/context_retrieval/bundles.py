@@ -9,13 +9,22 @@ text; `read <item…>` then gives the texts of many items in one answer.
 An item is kept by its identity, a record's UUID (with the section, when only one is meant), so a rename never makes one
 record two items or makes a session's delivered text look new; it is shown by its record ID (`kind:slug`), which reads
 better. An item that is no record (a file, a commit) is kept and shown by its path or hash.
+
+A commit is shown folded under its Change, one line each, never as an items row and an edge apiece. Where the answer was
+asked about paths, a commit's line names only the asked paths it changed, and the Change's commits that changed none of
+them are a count in its heading. With `--known <session>`, a manifest row an earlier call of that session listed unchanged
+(an item, an edge, a commit's line) is left out, and the answer says how many were.
 """
 
+import hashlib
+from collections.abc import Collection
 from dataclasses import dataclass, field
 
 CHARACTERS_PER_TOKEN = 4  # a rough English average; every size is labelled approximate
 LISTED = "listed"
 WHOLE = "whole"
+COMMIT = "commit"  # a commit item's kind, and the relationship from its Change to it
+ROW_DIGEST_LENGTH = 16
 
 
 @dataclass(frozen=True)
@@ -59,6 +68,7 @@ class Bundle:
     texts: dict[str, str] = field(default_factory=dict)  # item identity -> its text, only for items whose text was asked for
     known: dict[str, str] = field(default_factory=dict)  # item identity -> where its text was delivered before
     notes: list[str] = field(default_factory=list)
+    commits_changing_no_asked_path: set[str] = field(default_factory=set)  # commit keys, where the answer was asked about paths
 
     def add_item(self, item: Item) -> None:
         """Keep each item once; text taken whole outranks one section, which outranks a listing."""
@@ -122,14 +132,88 @@ def _size(item: Item, known: dict[str, str]) -> str:
     return f"~{tokens(item.characters):,} tokens"
 
 
-def render_manifest(bundle: Bundle) -> str:
+def _row_digest(part: str, row: str) -> str:
+    return hashlib.sha256(f"{part}\x1f{row}".encode()).hexdigest()[:ROW_DIGEST_LENGTH]
+
+
+def _item_row(item: Item, known: dict[str, str]) -> str:
+    title = item.title + (f" ({item.detail})" if item.detail else "")
+    return (
+        f"| `{_cell(item.key)}` | {_cell(item.kind)} | {_cell(title)} | {_cell(item.standing)} | {_cell(item.version)} "
+        f"| {_cell(item.included)} | {_cell(_size(item, known))} |"
+    )
+
+
+def _edge_digest(edge: BundleEdge) -> str:
+    return _row_digest("edge", "\x1f".join((edge.source, edge.relationship, edge.target, edge.version or "", edge.note or "")))
+
+
+@dataclass(frozen=True)
+class CommitFold:
+    """A Change's commits as the manifest shows them: a heading line, then one line for each commit, each line with the
+    digest that tells whether a session holds it already."""
+
+    change: str
+    heading: tuple[str, str]  # (digest, text)
+    lines: tuple[tuple[str, str], ...]
+
+
+def commit_folds(bundle: Bundle) -> list[CommitFold]:
+    """Each Change's commits, in the order the bundle reached them. A commit that changed no asked path is counted in the
+    heading, not given a line."""
+    by_change: dict[str, list[str]] = {}
+    notes: dict[tuple[str, str], str | None] = {}
+    for edge in bundle.edges:
+        if edge.relationship == COMMIT:
+            by_change.setdefault(edge.source, []).append(edge.target)
+            notes[(edge.source, edge.target)] = edge.note
+    commits = {item.key: item for item in bundle.items.values() if item.kind == COMMIT}
+    folds = []
+    for change, keys in by_change.items():
+        aside = [key for key in keys if key in bundle.commits_changing_no_asked_path]
+        heading = f"`{_cell(change)}`: {len(keys)} commit(s)"
+        if aside:
+            heading += f", {len(aside)} changing none of the asked paths"
+        lines = []
+        for key in keys:
+            item = commits.get(key)
+            if key in aside or item is None:
+                continue
+            note = notes[(change, key)]
+            text = f"- `{key}` {_cell(item.title)}" + (f" ({_cell(item.detail)})" if item.detail else "")
+            text += f"; named by {note}" if note else ""
+            text += f"; {_size(item, bundle.known)}" if item.included != LISTED or item.identity in bundle.known else ""
+            lines.append((_row_digest(COMMIT, f"{change}\x1f{text}"), text))
+        folds.append(CommitFold(change, (_row_digest("commits of", heading), heading), tuple(lines)))
+    return folds
+
+
+def listed_rows(bundle: Bundle) -> list[str]:
+    """The digest of every manifest row the bundle lists: what a session holds once it is given the manifest."""
+    found = [_row_digest("item", _item_row(item, bundle.known)) for item in bundle.items.values() if item.kind != COMMIT]
+    found += [_edge_digest(edge) for edge in bundle.edges if edge.relationship != COMMIT]
+    for fold in commit_folds(bundle):
+        found += [fold.heading[0], *(digest for digest, _ in fold.lines)]
+    return found
+
+
+def render_manifest(bundle: Bundle, listed_before: Collection[str] = frozenset()) -> str:
+    """The manifest: edges, items, each Change's commits, and coverage. A row whose digest is in `listed_before` (rows an
+    earlier call of the session listed, unchanged) is left out and counted."""
     text_characters = sum(
         item.characters or 0 for item in bundle.items.values() if item.included != LISTED and item.identity not in bundle.known
     )
     given_characters = sum(
         item.characters or 0 for item in bundle.items.values() if item.included != LISTED and item.identity in bundle.texts
     )
-    grouped = grouped_edges(bundle.edges)
+    shown_edges = [edge for edge in bundle.edges if edge.relationship != COMMIT]
+    new_edges = [edge for edge in shown_edges if _edge_digest(edge) not in listed_before]
+    grouped = grouped_edges(new_edges)
+    others = [item for item in bundle.items.values() if item.kind != COMMIT]
+    item_rows = [_item_row(item, bundle.known) for item in others]
+    new_item_rows = [row for row in item_rows if _row_digest("item", row) not in listed_before]
+    folds = commit_folds(bundle)
+    commit_count = sum(1 for item in bundle.items.values() if item.kind == COMMIT)
     if not text_characters:
         texts = "The steps list every item; `read <item…>` gives the texts of those you need, in one call."
     elif given_characters >= text_characters:
@@ -144,11 +228,14 @@ def render_manifest(bundle: Bundle) -> str:
             f"Text the steps include: about {tokens(text_characters):,} tokens, not included: add --text, "
             "or `read <item…>` for the items you need, in one call."
         )
+    counts = f"{len(bundle.subjects)} subject(s), {len(others)} item(s), {len(shown_edges)} edge(s) in {len(grouped)} row(s)"
+    if commit_count:
+        counts += f", {commit_count} commit(s) under {len(folds)} Change(s)"
     lines = [
         f"# {bundle.heading}",
         *bundle.notes,
         "",
-        f"{len(bundle.subjects)} subject(s), {len(bundle.items)} item(s), {len(bundle.edges)} edge(s) in {len(grouped)} row(s). {texts}",
+        f"{counts}. {texts}",
         "",
         "## Edges",
         "",
@@ -160,23 +247,35 @@ def render_manifest(bundle: Bundle) -> str:
         sources, targets = (", ".join(f"`{_cell(name)}`" for name in names) for names in (row.sources, row.targets))
         lines.append(f"| {sources} | {_cell(relationship)} | {targets} | {_cell(row.version)} |")
     if not grouped:
-        lines.append("| - | none | - | |")
+        lines.append("| - | none | - | |" if not shown_edges else "| - | every edge listed before | - | |")
     lines += [
         "",
         "## Items",
         "",
         "| Item | Kind | Title | Standing | Version | Includes | Size |",
         "| --- | --- | --- | --- | --- | --- | --- |",
+        *new_item_rows,
     ]
-    for item in bundle.items.values():
-        title = item.title + (f" ({item.detail})" if item.detail else "")
-        lines.append(
-            f"| `{_cell(item.key)}` | {_cell(item.kind)} | {_cell(title)} | {_cell(item.standing)} | {_cell(item.version)} "
-            f"| {_cell(item.included)} | {_cell(_size(item, bundle.known))} |"
-        )
+    held_commit_lines = 0
+    commit_lines: list[str] = []
+    for fold in folds:
+        new_lines = [text for digest, text in fold.lines if digest not in listed_before]
+        held = len(fold.lines) - len(new_lines)
+        held_commit_lines += held
+        if not new_lines and fold.heading[0] in listed_before:
+            continue
+        commit_lines += [fold.heading[1] + (f"; {held} listed before" if held else ""), *new_lines]
+    if commit_lines:
+        lines += ["", "## Commits by Change", "", *commit_lines]
     lines += ["", "Coverage:", *(f"- {line}" for line in bundle.coverage)]
     if bundle.known:
         lines.append(f"- {len(bundle.known)} item(s) already delivered in this session are named by ID only, without their text.")
+    held_rows = (len(item_rows) - len(new_item_rows), len(shown_edges) - len(new_edges), held_commit_lines)
+    if any(held_rows):
+        lines.append(
+            f"- Rows this session was listed before, unchanged, are left out: {held_rows[0]} item(s), {held_rows[1]} edge(s), "
+            f"{held_rows[2]} commit line(s); the rows shown still name them by key."
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -197,6 +296,6 @@ def render_texts(bundle: Bundle) -> str:
     return "\n".join(lines)
 
 
-def render_bundle(bundle: Bundle) -> str:
+def render_bundle(bundle: Bundle, listed_before: Collection[str] = frozenset()) -> str:
     texts = render_texts(bundle)
-    return render_manifest(bundle) + ("\n" + texts if texts else "")
+    return render_manifest(bundle, listed_before) + ("\n" + texts if texts else "")

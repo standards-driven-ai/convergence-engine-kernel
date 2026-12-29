@@ -69,9 +69,10 @@ def _deliver(
     session: str | None = None,
     delivered: dict[str, str] | None = None,
     budget: call_log.BudgetUse | None = None,
+    listed: list[str] | None = None,
 ) -> None:
     """Print the answer; a long topic set goes to a file, with its head and the file's path printed."""
-    call_log.append_call(root, command, subject, paths, len(text), session=session, delivered=delivered, budget=budget)
+    call_log.append_call(root, command, subject, paths, len(text), session=session, delivered=delivered, budget=budget, listed=listed)
     lines = text.splitlines()
     if not to_file_when_long or len(lines) <= LONG_OUTPUT_LINES:
         print(text, end="")
@@ -455,6 +456,7 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index)
     recipe = recipes.find_recipe(recipes.load_recipes(index.root), args.recipe)
     known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
+    listed_before = call_log.listed_in_session(index.root, args.known) if args.known else set()
     budget = text_budget.read_text_budget(index.root) if recipe.item_set == recipes.DECIDED and not (args.text or args.manifest) else None
     options = recipes.GatherOptions(
         text=args.text, budget_tokens=budget.tokens if budget else None, diffs=args.diffs, known=known, list_migrated=args.list_migrated
@@ -465,7 +467,7 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
         return EXIT_NOT_FOUND
     if budget is not None and gathered.tiers is not None:
         gathered.bundle.notes.append(_budget_note(recipe, budget, gathered.tiers))
-    text = bundles.render_bundle(gathered.bundle)
+    text = bundles.render_bundle(gathered.bundle, listed_before)
     paths = [item.path for item in gathered.bundle.items.values() if item.path]
     delivered = dict(gathered.delivered)
     if args.since_cited and gathered.subjects:
@@ -477,7 +479,8 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
             view.target.path for views in found.by_subject.values() for view in views if view.target and view.target.path not in paths
         ]
     use = _budget_use(recipe, budget, gathered.tiers, gathered) if budget is not None and gathered.tiers is not None else None
-    _deliver(index.root, "gather", f"{recipe.name} {' '.join(args.subject)}", text, paths, False, args.known, delivered, use)
+    listed = bundles.listed_rows(gathered.bundle) if args.known else None
+    _deliver(index.root, "gather", f"{recipe.name} {' '.join(args.subject)}", text, paths, False, args.known, delivered, use, listed)
     _report_missing(gathered.missing)
     return EXIT_NOT_FOUND if gathered.missing else 0
 
@@ -600,7 +603,8 @@ COMMANDS: dict[str, Callable[[OpenIndex, argparse.Namespace], int]] = {
 
 KNOWN_HELP = (
     "a name for this session, chosen by the caller (one per conversation, such as a UUID minted at its start): an item "
-    "whose text a call naming it already delivered, unchanged, is named by ID only; this call's deliveries are logged under it"
+    "whose text a call naming it already delivered, unchanged, is named by ID only, and on gather a manifest row it already "
+    "listed, unchanged, is left out; this call's deliveries and rows are logged under it"
 )
 
 

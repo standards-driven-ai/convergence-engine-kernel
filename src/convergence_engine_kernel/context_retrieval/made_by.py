@@ -5,7 +5,8 @@ No metadata goes into code files: every commit names its one Change by a `Change
 changed (`index.refresh_history`). A file's Changes are those of every commit that changed it, under its current path or
 one it had before a rename, and every Change whose `covers_records` names it. A Change's bundle is its record, each record
 it covers with the effect and the version that effect gave, each standard it conforms to at the version it names, the
-Assumptions it relies on, the objections it resolves, and its commits with the paths each changed.
+Assumptions it relies on, the objections it resolves, and its commits with the paths each changed: where the answer was
+asked about paths, only the asked paths each changed.
 
 Every read here is set-based: the queries for a thousand subjects are the queries for one.
 """
@@ -16,7 +17,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval import git_state, store
-from convergence_engine_kernel.context_retrieval.bundles import LISTED, Bundle, BundleEdge, Item
+from convergence_engine_kernel.context_retrieval.bundles import COMMIT, LISTED, Bundle, BundleEdge, Item
 from convergence_engine_kernel.context_retrieval.commit_sections import labels_by_path
 from convergence_engine_kernel.context_retrieval.index import HISTORY_SHALLOW
 from convergence_engine_kernel.context_retrieval.relations import Reader, label
@@ -37,7 +38,6 @@ CHANGE_RELATIONSHIPS = {
     "resolves_objections": "resolves",
 }
 MADE_BY = "made by"
-COMMIT = "commit"
 COMMIT_KEY_LENGTH = 12  # a commit's key in a bundle: long enough to stay unique in any repository the kernel serves
 NOT_HELD = "not held here"
 BEFORE_CHANGES = "before Changes"  # the one item standing for every commit that names no Change
@@ -62,6 +62,7 @@ class MadeBy:
     makings: dict[str, list[Making]]
     unnamed: dict[str, list[str]]
     changes: dict[str, store.Document]  # each Change's record here, by UUID
+    asked_paths: dict[str, set[str]]  # each commit -> the subjects' paths it changed, under the name each had then
 
 
 def made_by(reader: Reader, subject_paths: Mapping[str, Iterable[str]], covered: Mapping[str, Iterable[store.Document]]) -> MadeBy:
@@ -75,7 +76,9 @@ def made_by(reader: Reader, subject_paths: Mapping[str, Iterable[str]], covered:
     covering_changes = reader.documents(edge.source for edge in covering)
     commits: dict[tuple[str, str], dict[str, int]] = {}
     unnamed: dict[str, list[str]] = {subject: [] for subject in subject_paths}
+    asked_paths: dict[str, set[str]] = {}
     for row in rows:
+        asked_paths.setdefault(row.commit_id, set()).add(row.path)
         if row.change_uuid is None:
             if row.commit_id not in unnamed[row.subject]:
                 unnamed[row.subject].append(row.commit_id)
@@ -96,7 +99,7 @@ def made_by(reader: Reader, subject_paths: Mapping[str, Iterable[str]], covered:
     every = {making.change_uuid for listed in makings.values() for making in listed}
     held = store.documents_by_uuids(reader.conn, every)
     changes = {change_uuid: documents[0] for change_uuid, documents in held.items() if documents[0].kind == CHANGE_KIND}
-    return MadeBy(makings, unnamed, changes)
+    return MadeBy(makings, unnamed, changes, asked_paths)
 
 
 def _reversed(change_uuid: str) -> str:
@@ -219,11 +222,17 @@ def document_item(
     )
 
 
-def _commit_detail(committed_at: int, paths: list[str], sections: Mapping[str, list[str]]) -> str:
-    """When a commit was made and the paths it changed, each Markdown file with the sections it altered."""
+def _commit_detail(committed_at: int, paths: list[str], sections: Mapping[str, list[str]], asked: set[str] | None) -> str:
+    """When a commit was made and the paths it changed, each Markdown file with the sections it altered; where `asked`
+    is given, only the asked paths among them, with a count of the rest."""
     day = datetime.datetime.fromtimestamp(committed_at, tz=datetime.UTC).date().isoformat()
-    named = [f"{path} ({'; '.join(sections[path])})" if sections.get(path) else path for path in paths]
-    return f"{day}; {len(paths)} path(s): {', '.join(named)}" if paths else f"{day}; no path of its own"
+    if not paths:
+        return f"{day}; no path of its own"
+    shown = paths if asked is None else [path for path in paths if path in asked]
+    named = ", ".join(f"{path} ({'; '.join(sections[path])})" if sections.get(path) else path for path in shown)
+    if len(shown) == len(paths):
+        return f"{day}; {len(paths)} path(s): {named}"
+    return f"{day}; {len(shown)} of {len(paths)} path(s): {named}"
 
 
 def add_change_bundles(
@@ -235,11 +244,14 @@ def add_change_bundles(
     versions: CoveredVersions,
     diffs: bool,
     list_migrated: bool = False,
+    asked_paths: Mapping[str, set[str]] | None = None,
 ) -> None:
     """Add each Change's bundle: its record, what it covers, conforms to, relies on and resolves, and its commits with
-    their paths; each commit's patch only with `diffs`. A Change's `migrated` records are a count, whatever their number,
-    unless `list_migrated`: a migration touches records mechanically, so their texts say nothing of what it decided. Six
-    queries for every Change at once, and one `git show`."""
+    their paths; each commit's patch only with `diffs`. Where the answer was asked about paths (`asked_paths`: each
+    commit's asked paths), a commit names only those it changed, and one that changed none is marked so the manifest
+    counts it. A Change's `migrated` records are a count, whatever their number, unless `list_migrated`: a migration
+    touches records mechanically, so their texts say nothing of what it decided. Six queries for every Change at once,
+    and one `git show`."""
     wanted = list(dict.fromkeys(change_uuids))
     held = [changes[change_uuid] for change_uuid in wanted if change_uuid in changes]
     edges = [edge for edge in store.outbound_many(reader.conn, [d.file_id for d in held]) if edge.relation in CHANGE_RELATIONSHIPS]
@@ -309,6 +321,9 @@ def add_change_bundles(
     for commit in commits:
         key = commit.commit_id[:COMMIT_KEY_LENGTH]
         patch = (patches or {}).get(commit.commit_id)
+        asked = None if asked_paths is None else asked_paths.get(commit.commit_id, set())
+        if asked is not None and not asked and not patch:
+            bundle.commits_changing_no_asked_path.add(key)
         bundle.add_item(
             Item(
                 key,
@@ -319,7 +334,9 @@ def add_change_bundles(
                 None,
                 None,
                 len(patch) if patch else None,
-                _commit_detail(commit.committed_at, paths.get(commit.commit_id, []), labels_by_path(sections.get(commit.commit_id, []))),
+                _commit_detail(
+                    commit.committed_at, paths.get(commit.commit_id, []), labels_by_path(sections.get(commit.commit_id, [])), asked
+                ),
                 "whole" if patch else LISTED,
             )
         )
@@ -329,6 +346,14 @@ def add_change_bundles(
             BundleEdge(
                 change_key(commit.change_uuid, changes), COMMIT, key, None, None if commit.named_by == "trailer" else commit.named_by
             )
+        )
+    if asked_paths is not None and commits:
+        bundle.add_coverage(
+            [
+                "A commit's line names only the asked paths it changed, with a count of its others; a Change's commits that "
+                "changed none of them are counted in its heading: `gather change <change>` lists every commit with every path, "
+                "and `read <hash>` gives a commit's patch."
+            ]
         )
     if counted:
         total = sum(migrated[file_id] for file_id in counted)

@@ -222,7 +222,7 @@ def _made_by_step(
     if step.expand == "change":
         every = [making.change_uuid for makings in found.makings.values() for making in makings]
         made_by.add_change_bundles(
-            reader, root, bundle, every, found.changes, _versions(root, options), options.diffs, options.list_migrated
+            reader, root, bundle, every, found.changes, _versions(root, options), options.diffs, options.list_migrated, found.asked_paths
         )
     bundle.add_coverage(made_by.history_coverage(reader, found))
 
