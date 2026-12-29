@@ -41,6 +41,7 @@ No alternative was weighed: this Decision records a directive.
 - `guideline:sourcing-and-citation` gains § Where No Documentation Says, Test, and `pattern:citation-form` a sixth form with its example and conformance question.
 - A statement once left as `TODO(verify)` for want of documentation can be settled by a test.
 - A test result held in one record is not found by kind; until the source kind exists, a session finds it by the record that relies on it.
+- `backlog:source-records` gains a test-result form, so the source kind, once built, keeps such a result as a source.
 
 ## Authors and Contributors
 

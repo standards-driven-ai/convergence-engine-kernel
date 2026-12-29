@@ -20,7 +20,7 @@ cites_backlog_items:
 
 `source` as a record kind every engine and workspace can rely on, built before launch:
 
-1. **`source_form`**: one value saying what a source is, as stored, from a starter list of eight (`conversation-record`, `working-document`, `outbound-text`, `surface-capture`, `research-report`, `statement`, `compilation`, `received-document`), each with what it is and is not, tie-breaks, and invented examples. A source that fits no form signals a form to consider adding, not a gap to leave.
+1. **`source_form`**: one value saying what a source is, as stored, from a starter list of eight (`conversation-record`, `working-document`, `outbound-text`, `surface-capture`, `research-report`, `statement`, `compilation`, `received-document`), each with what it is and is not, tie-breaks, and invented examples. A source that fits no form signals a form to consider adding, not a gap to leave. A ninth form, for a **test result**, is added with them: the result of a test cited under `guideline:sourcing-and-citation` § Where No Documentation Says, Test, holding the date, the tool and its version, the steps and the outcome, so a test result is kept as a source and cited as one.
 2. **A template per form**, with the variation each form allows, so a source's information is not missing needlessly and agents work with sources reliably.
 3. **A required `source` field on every source record**: where the information came from. A URL, or a section of a page, with the time it was read; a physical item; a member's statement with its time; and so on.
 4. **Subjects by links**: what a source is about, as references to existing records (typed relationship fields, in the kernel's form), plus optional topics from a list each workspace owns. No shared topic list.
