@@ -15,6 +15,8 @@ governed_by:
   - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "Reading a Record at Several Versions"}
   - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "What Each Kind of Work Needs"}
   - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "Rules"}
+  - {record_kind: decision, record_uuid: 875fee2e-6f2e-4302-8d8d-edeb83fe8f24, record_title: "A migration that changes a record makes a version of it, and the tools show what a Change did to a record and a part's last ratified text", backs_section: "Ask the Tool by Task"}
+  - {record_kind: decision, record_uuid: 875fee2e-6f2e-4302-8d8d-edeb83fe8f24, record_title: "A migration that changes a record makes a version of it, and the tools show what a Change did to a record and a part's last ratified text", backs_section: "Reading a Part as Last Ratified"}
 ---
 
 # Finding Context
@@ -38,6 +40,7 @@ How a session, a subagent or a reviewer finds what a piece of work needs: the re
 | What did this Change do, and what did it rely on? | `gather change <change…>` (`--diffs` adds each commit's patch) | The Change; each record it covers, with the effect and the version it gave; each standard in `conforms_to` at the version it names; its `relies_on_assumptions` and `resolves_objections`; its commits with the paths each changed. A migration Change says so, and gives its migrated records as a count (`--list-migrated` lists them) |
 | The texts of items a manifest named | `read <item…>` (`--known <session>` leaves out what the session already holds) | Each item's whole text, or the section its key names, once; a commit's hash gives its patch |
 | What changed in a record between versions? | `read <record>@<version>… [<record>]` (`--against <version>` names the base; `--whole-versions` gives each whole) | One version whole and each other as a diff from it: from the current text when the record is also named without a version, else from the newest version named (§ Reading a Record at Several Versions) |
+| What of a standard's part waits for a ratification? | `read <standard> [--section <heading>] --ratified` | The part's latest text, and its last ratified text as a diff to it, or why it has none (§ Reading a Part as Last Ratified) |
 | What is written about a subject in words? | `topic "<words>"` | A candidate set, never a complete answer: ranked matches, literal matches, one link out of the best ten, and the other passes of their working-paper folders |
 
 `find "<words>"`, `show`, `read <subject>` and `run-sql` complete the set. `read` gives a record whose kind declares `read_whole` (a Decision) whole, however long; another long file gives its outline first, and `--section <heading>` gives one section.
@@ -59,6 +62,14 @@ Name a record at a version as `<record>@<version>`, in the version form a citati
 - **The base** is the version `--against` names; else the current text (the latest), when the record is also named without a version; else the newest version named.
 - **`--whole-versions`** gives each version's whole text instead, for work that needs them all.
 - A version the record never had, or one whose Change has not reached the default branch, is named in the answer with the reason, and the call exits as not found.
+
+## Reading a Part as Last Ratified
+
+A standard is in force part by part, once one Decision backing a part is ratified, but a part changed later under a Decision still draft is not ratified in its new text (`artifact-types/registry.md` § Computed Standing). `read <standard> --section <heading> --ratified` gives the section's latest text and, beside it, its last ratified text as a diff to the latest, or "unchanged"; without `--section` it does so for the whole file. Why: `decision:2026-12-29-a-migration-makes-a-version-and-the-tools-show-a-changes-diff-and-a-parts-ratified-text`.
+
+- **The last ratified text** is the part's text in the newest state of the default branch's first-parent line where every Decision backing it then was ratified: those its header names in `backs_section` for it or for the nearest heading above it that any entry names; failing those, those backing the standard whole; failing those too, every Decision it names. The whole file needs every Decision its header names.
+- **What it reads.** One read of the file and one search for its Decisions for each span of the line in which the file is unchanged, newest first, stopping at the first ratified one; a ratification mark is never removed, so the newest commit of a span answers for it. History is followed at the file's current path.
+- **No ratified text** is said, with the reason: a part added since the last ratification, a standard never ratified, or one naming no Decision.
 
 ## Following a Citation to a Living Record
 
