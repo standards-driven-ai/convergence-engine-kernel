@@ -1,9 +1,9 @@
 """The models a record, a pin or an agent definition may name: the kernel's `known-models.yaml` and a repository's
 additions in `.engine-harness.yaml` (`known_models`), a list that only grows (`guideline:model-pinning` § Known Models).
 
-A model the kernel lists with `tested_since` is tested: the day the kernel first pinned it in `model-grades.yaml`, which
-`guideline:harness-support` § Adding a Harness says follows testing with the engines. A repository's own additions are
-never tested. Neither list loses an entry, nor a tested model its date, so a record valid when made stays valid.
+A model the kernel lists with `tested_since` is tested: a recorded run has used it, and the date is the day of the first
+record in the kernel whose `recorded_by` the harness wrote naming it; a pin tests nothing. A repository's own additions
+are never tested. Neither list loses an entry, nor a tested model its date, so a record valid when made stays valid.
 
 Each harness reports models in its own form; `normalised_model` turns one into the kernel's ID and the effort it carries.
 """
@@ -29,7 +29,7 @@ _CLAUDE_MODEL_PREFIX = "claude-"
 
 @dataclass(frozen=True)
 class KnownModels:
-    tested: Mapping[str, datetime.date]  # model -> the day the kernel first pinned it
+    tested: Mapping[str, datetime.date]  # model -> the day a recorded run first used it
     untested: frozenset[str]
 
     @property
