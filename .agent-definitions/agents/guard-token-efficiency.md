@@ -8,7 +8,7 @@ model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
-applies_guardrail: {record_kind: guardrail, record_uuid: 308708dc-a816-4efe-95c2-7a16070cb644, record_title: "Token Efficiency", version: v1+509997}
+applies_guardrail: {record_kind: guardrail, record_uuid: 308708dc-a816-4efe-95c2-7a16070cb644, record_title: "Token Efficiency", version: v1+e9ca9f}
 ---
 
 # Reviewer for Token Efficiency
@@ -26,10 +26,11 @@ Is the content at the right altitude, in the right file, without bloat?
 - No preamble, recap or padding.
 - Content an agent rarely needs is not placed in files every session loads (the root `CLAUDE.md`, index registries).
 - Indexes stay thin: one line per entry.
+- **A changed Decision holds no passage it loses nothing without** (`guideline:writing-records` § Decisions, 7). Remove each passage in thought: if the Decision keeps its purpose, its clarity, its Rationale, its chosen option, its options, the weighing between them and each option's advantages and disadvantages, the passage is noise. What was turned over on the way to the ruling with no bearing on it is the usual case.
 
 ### Findings
 
-Per `pattern:review-findings`. Findings are `advisory`, unless the root `CLAUDE.md` grows with content that belongs elsewhere (`violation`).
+Per `pattern:review-findings`. Findings are `advisory`, except two that are `violation`: the root `CLAUDE.md` growing with content that belongs elsewhere, and a passage in a changed Decision that the removal test finds to be noise, named with the passage.
 
 ## Inputs
 
