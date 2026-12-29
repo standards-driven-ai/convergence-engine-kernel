@@ -27,6 +27,8 @@ from convergence_engine_kernel.records.guardrails_in_force import GuardrailInFor
 from tests.conftest import check_ids, fixed_uuid
 from tests.recorded_by_values import ENGINE_LEAD_UUID, MADE_BY_ENGINE_LEAD, MADE_BY_MEMBER, MEMBER
 
+NO_LOSS = ["none"]
+
 DAY = datetime.date(2026, 12, 8)
 KERNEL_DECISION = "b499ba2b-011d-4832-8c2a-deb83085e136"  # a Decision the pinned kernel holds
 KERNEL_BACKLOG_ITEM = "a2f3e875-c2d8-406d-93cb-8121208bebe8"
@@ -59,7 +61,9 @@ class TestCreateAssumption:
     AT = datetime.datetime(2026, 12, 8, 23, 59, 30, 123456, tzinfo=datetime.UTC)
 
     def test_an_agents_assumption_is_stamped_to_the_second_and_names_its_definition_and_model(self, tmp_path: Path) -> None:
-        path = create_assumption(tmp_path, self.AT, "pick-a-limit", "A limit of ten", "missing-requirement", MADE_BY_ENGINE_LEAD)
+        path = create_assumption(
+            tmp_path, self.AT, "pick-a-limit", "A limit of ten", "missing-requirement", MADE_BY_ENGINE_LEAD, losses_if_wrong=NO_LOSS
+        )
         assert path == tmp_path / "assumptions/2026/12/2026-12-08-pick-a-limit.md"
         assert "assumed_at: 2026-12-08T23:59:30Z\n" in path.read_text()
         written = fields(path)
@@ -70,21 +74,27 @@ class TestCreateAssumption:
 
     def test_the_slug_and_folder_take_the_utc_date_of_a_moment_given_in_another_zone(self, tmp_path: Path) -> None:
         evening_in_new_york = datetime.datetime(2026, 12, 31, 20, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=-5)))
-        path = create_assumption(tmp_path, evening_in_new_york, "pick-a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER)
+        path = create_assumption(
+            tmp_path, evening_in_new_york, "pick-a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+        )
         assert path == tmp_path / "assumptions/2027/01/2027-01-01-pick-a-limit.md"
         assert "assumed_at: 2027-01-01T01:00:00Z\n" in path.read_text()
 
     def test_a_members_assumption_names_the_member(self, tmp_path: Path) -> None:
-        path = create_assumption(tmp_path, self.AT, "pick-a-limit", "A limit of ten", "unclear-standard", MADE_BY_MEMBER)
+        path = create_assumption(
+            tmp_path, self.AT, "pick-a-limit", "A limit of ten", "unclear-standard", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+        )
         assert fields(path)["recorded_by"] == {"member_uuid": MEMBER}
 
     def test_a_moment_without_an_offset_is_refused(self, tmp_path: Path) -> None:
         with pytest.raises(InvalidArgument, match="offset"):
-            create_assumption(tmp_path, datetime.datetime(2026, 12, 8, 12), "a", "A", "missing-requirement", MADE_BY_MEMBER)
+            create_assumption(
+                tmp_path, datetime.datetime(2026, 12, 8, 12), "a", "A", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+            )
 
     def test_a_gap_kind_not_registered_is_refused(self, tmp_path: Path) -> None:
         with pytest.raises(InvalidArgument, match="gap-kinds"):
-            create_assumption(tmp_path, self.AT, "pick-a-limit", "A limit of ten", "a-guess", MADE_BY_MEMBER)
+            create_assumption(tmp_path, self.AT, "pick-a-limit", "A limit of ten", "a-guess", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS)
 
 
 class TestCreateObjection:
@@ -515,7 +525,7 @@ class TestCitesWhenCreated:
         change_uuid = fields(tmp_path / capsys.readouterr().out.strip())["change_uuid"]
         (tmp_path / "notes.md").write_text("text\n", encoding="utf-8")
         for arguments in (
-            ["assumption", "--slug", "a", "--title", "A", "--gap-kind", "missing-requirement"],
+            ["assumption", "--slug", "a", "--title", "A", "--gap-kind", "missing-requirement", "--loss-if-wrong", "none"],
             ["waiver", "--slug", "w", "--title", "W", "--check", "SECRET_SHAPE", "--path", "notes.md"],
         ):
             assert record_main(["new", "--root", str(tmp_path), *arguments, "--cites", str(change_uuid)]) == 0

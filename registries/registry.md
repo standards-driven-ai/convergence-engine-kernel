@@ -40,3 +40,5 @@ Every closed vocabulary the kernel defines. Every engine reads these at the kern
 | `registry:change-origins` | Change Origins |
 | `registry:change-effects` | Change Effects |
 | `registry:kept-relationship-field-names` | Kept Relationship Field Names |
+| `registry:loss-kinds` | Loss Kinds |
+| `registry:ask-answers` | Ask Answers |

@@ -1,4 +1,4 @@
-"""engine-measure: record the measures a session observes, and report all seven.
+"""engine-measure: record the measures a session observes, and report all eight.
 
 `record` appends one event to the main checkout's ignored measures log; `report` computes the measures from those
 events, the run logs, the git history and the context tool's call logs. Each measure is taken only when the member has
@@ -38,7 +38,7 @@ def _parser() -> argparse.ArgumentParser:
     question.add_argument("--answered-by", required=True, help="the standard that answered it, as kind:slug")
     readers = kinds.add_parser("blind-readers", help="whether the two blind readers agreed (measure 6)")
     readers.add_argument("--agreed", required=True, choices=sorted(events.RECORDED_EVENTS["blind-readers"]["agreed"] or ()))
-    show = commands.add_parser("report", help="all seven measures")
+    show = commands.add_parser("report", help="all eight measures")
     show.add_argument("--since", type=datetime.date.fromisoformat, help="count only what happened on or after this date (YYYY-MM-DD)")
     return parser
 
@@ -82,6 +82,7 @@ def _report(root: Path, arguments: argparse.Namespace) -> int:
             sources.standard_uses(root, given),
             since,
             on,
+            sources.ask_records(root),
         ),
         end="",
     )

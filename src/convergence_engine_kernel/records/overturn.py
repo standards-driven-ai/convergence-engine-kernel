@@ -109,6 +109,22 @@ def overturn_assumption(
     return path
 
 
+def remove_overturn(root: Path, record_path: str, kinds: RecordLocator) -> Path:
+    """Take off an Assumption's overturn not yet merged, for an overturn that is dropped; InvalidArgument, writing nothing,
+    when it has none or its overturn is merged to the default branch, where it is sealed with the record."""
+    path = root / record_path
+    located = kinds.locate(PurePosixPath(record_path))
+    if located is None or located.kind.name != ASSUMPTION_KIND or not path.is_file():
+        raise InvalidArgument(f"{record_path} is not an Assumption in this repository")
+    text = path.read_text(encoding="utf-8")
+    if OVERTURNED_FIELD not in (fields_of(text) or {}):
+        raise InvalidArgument(f"{record_path} carries no overturn to remove")
+    if _merged_with_overturn(root, record_path):
+        raise InvalidArgument(f"{record_path} is merged with its overturn, so it is sealed; a later record changes it")
+    path.write_text(without_mark(text, OVERTURNED_FIELD), encoding="utf-8")
+    return path
+
+
 def _merged_with_overturn(root: Path, record_path: str) -> bool:
     branch = default_branch(root)
     merged = file_at(root, branch, record_path) if branch is not None else None

@@ -165,16 +165,19 @@ kinds:
       assumed_at: {type: time, required: true}
       recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
       gap_kind: {type: vocabulary, vocabulary: gap-kinds, required: true}
+      losses_if_wrong: {type: vocabulary_list, vocabulary: loss-kinds, required: true}
       answer_owned_by_member_uuid: {type: uuid}
       permitted_by: {type: references}
       ratified: {type: mark}
       overturned: {type: structure, defined_in: "artifact-types/registry.md § Assumption, Objection and Waiver", checked_by: ASSUMPTION_OVERTURN, attested_by_named_member: true}
+      supersedes: {type: references, reference_kinds: [assumption]}
       cites_changes: {type: references, reference_kinds: [change]}
     sections: ["Gap", "Assumption", "Alternatives", "Why Reversible and Contained"]
     signed_by: accept-assumption
     governed_by:
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-12-08-an-assumption-records-a-gap-filled-without-its-owner"
+      - "decision:2026-12-28-a-live-assumption-is-locked-and-overturning-it-is-asked"
       - "guideline:assumptions-objections-and-waivers § Assumptions"
 
   - name: objection

@@ -43,8 +43,11 @@ from convergence_engine_kernel.record_kinds import (
     kernel_kinds,
 )
 from convergence_engine_kernel.record_scopes import REPOSITORY_WIDE_SCOPE, RecordScope, StandardModuleIdentity
+from convergence_engine_kernel.records.asks import AgentView, agent_view_value
 from convergence_engine_kernel.records.guardrails_in_force import guardrail_slug_problem, guardrails_in_force
+from convergence_engine_kernel.records.losses import losses_problem, losses_value
 from convergence_engine_kernel.records.objection_raising import RAISED_FIELD, RaisedBy, raised_value
+from convergence_engine_kernel.records.ratify import with_mark
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_value
 from convergence_engine_kernel.records.render import (
     append_index_row,
@@ -62,6 +65,7 @@ from convergence_engine_kernel.records.render import (
 )
 from convergence_engine_kernel.records.scopes import module_at
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field
+from convergence_engine_kernel.utc_times import utc_text
 from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY, MEMBER_REQUEST
 
 UuidMinter = Callable[[], str]
@@ -822,6 +826,15 @@ def create_declared(
     return _write_record(root, kind, slug, title, text, index, folder_day, placed)
 
 
+def _require_losses(losses: list[str]) -> str:
+    """The `losses_if_wrong` value for the judgement given by `--loss-if-wrong`; InvalidArgument when it is not one."""
+    require_registered_list("--loss-if-wrong", losses, read_vocabulary("loss-kinds"), "loss-kinds")
+    problem = losses_problem(losses)
+    if problem is not None:
+        raise InvalidArgument(f"--loss-if-wrong: {problem}")
+    return losses_value(losses)
+
+
 def create_assumption(
     root: Path,
     assumed_at: datetime.datetime,
@@ -831,10 +844,13 @@ def create_assumption(
     recorded_by: RecordedBy,
     mint: UuidMinter | None = None,
     scope: RecordScope = REPOSITORY_WIDE_SCOPE,
+    *,
+    losses_if_wrong: list[str],
 ) -> Path:
     """A draft Assumption at `assumptions/{YYYY}/{MM}/{date}-{slug}.md`, stamped with the moment it was assumed, in UTC
-    to the second, whose date names its slug and folder, and naming the one agent or member that made it; the Change that
-    relies on it lists it in `relies_on_assumptions` (guideline:assumptions-objections-and-waivers)."""
+    to the second, whose date names its slug and folder, naming the one agent or member that made it and the losses a wrong
+    fill could expose someone to; the Change that relies on it lists it in `relies_on_assumptions`
+    (guideline:assumptions-objections-and-waivers)."""
     kind = kernel_kinds()["assumption"]
     if assumed_at.utcoffset() is None:
         raise InvalidArgument("an Assumption's time is stamped with its offset, to be written in UTC")
@@ -843,6 +859,7 @@ def create_assumption(
     slug = decision_slug(assumed_on, require_slug_words(slug_words))
     require_line("--title", title)
     require_registered("--gap-kind", gap_kind, read_vocabulary("gap-kinds"), "gap-kinds")
+    losses = _require_losses(losses_if_wrong)
     _record_path(root, kind, slug, assumed_on)
     text = without_template_guidance(
         render_template(
@@ -856,10 +873,71 @@ def create_assumption(
                 "assumed_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "recorded_by": recorded_by_value(recorded_by),
                 "gap_kind": gap_kind,
+                "losses_if_wrong": losses,
             },
         )
     )
     return _write_record(root, kind, slug, title, text, None, assumed_on)
+
+
+@dataclass(frozen=True)
+class AskPut:
+    """What an ask is about and the agent's judgement of it, as `engine-record new ask` takes them."""
+
+    asked_member_uuid: str
+    gap_kind: str
+    losses_if_wrong: list[str]
+    agent_view: AgentView
+    shown_commit: str | None = None
+
+
+def create_ask(
+    root: Path,
+    asked_at: datetime.datetime,
+    slug_words: str,
+    title: str,
+    put: AskPut,
+    recorded_by: RecordedBy,
+    mint: UuidMinter | None = None,
+    scope: RecordScope = REPOSITORY_WIDE_SCOPE,
+) -> Path:
+    """An ask at `asks/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted, stamped with the moment it
+    was put, naming the member asked, the agent that asked and its view; the agent writes its own text of the ask in § Ask,
+    and the member's answer is written by `answer-ask` (artifact-types/registry.md § Ask)."""
+    kind = kernel_kinds()["ask"]
+    if asked_at.utcoffset() is None:
+        raise InvalidArgument("an ask's time is stamped with its offset, to be written in UTC")
+    slug = require_slug_words(slug_words)
+    require_line("--title", title)
+    if uuid_version(put.asked_member_uuid) != 4:
+        raise InvalidArgument(f"--asked-member-uuid {put.asked_member_uuid} is not a member's version 4 UUID")
+    require_registered("--gap-kind", put.gap_kind, read_vocabulary("gap-kinds"), "gap-kinds")
+    losses = _require_losses(put.losses_if_wrong)
+    if put.shown_commit is not None and re.fullmatch(r"[0-9a-f]{40}", put.shown_commit) is None:
+        raise InvalidArgument(f"--shown-commit {put.shown_commit} is not a full, lowercase commit hash")
+    ask_uuid = _minted_uuid(kind, mint)
+    day = minted_on(ask_uuid)
+    _record_path(root, kind, slug, day)
+    text = without_template_guidance(
+        render_template(
+            read_template("ask.template.md"),
+            {
+                "ask_uuid": ask_uuid,
+                "ask_slug": slug,
+                "title_yaml": yaml_quoted(title),
+                "title": title,
+                "scope": scope.as_flow_mapping(),
+                "asked_at": utc_text(asked_at.astimezone(datetime.UTC).replace(microsecond=0)),
+                "recorded_by": recorded_by_value(recorded_by),
+                "asked_member_uuid": put.asked_member_uuid,
+                "gap_kind": put.gap_kind,
+                "losses_if_wrong": losses,
+                "agent_view": agent_view_value(put.agent_view),
+            },
+        )
+    )
+    shown = f"shown_commit: {put.shown_commit}\n" if put.shown_commit is not None else ""
+    return _write_record(root, kind, slug, title, with_mark(text, shown) if shown else text, None, day)
 
 
 OBJECTABLE_KINDS = ("change", "decision")

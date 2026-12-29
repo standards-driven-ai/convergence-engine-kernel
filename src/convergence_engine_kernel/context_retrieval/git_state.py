@@ -73,6 +73,21 @@ def changed_between(root: Path, earlier: str, later: str) -> list[str] | None:
     return None if (output := _git(root, "diff", "--name-only", "-z", "--no-renames", earlier, later)) is None else _entries(output)
 
 
+def statuses_between(root: Path, earlier: str, later: str) -> list[tuple[str, str]] | None:
+    """(status letter, path) for each file that differs between two commits, renames and copies told apart as their own
+    letters; None when git cannot answer."""
+    output = _git(root, "diff", "--name-status", "-z", "--find-renames", earlier, later)
+    if output is None:
+        return None
+    entries, pairs = _entries(output), []
+    while entries:
+        status = entries.pop(0)
+        if status[:1] in ("R", "C"):
+            entries.pop(0)  # the old path; the new one follows
+        pairs.append((status[:1], entries.pop(0)))
+    return pairs
+
+
 def renamed_paths(root: Path, since: str | None = None) -> list[tuple[str, str]]:
     """(old path, new path) for every rename in the history (after `since`, when given), oldest first; empty outside git."""
     revisions = [f"{since}..HEAD"] if since else []

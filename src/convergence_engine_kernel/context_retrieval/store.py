@@ -412,6 +412,11 @@ def inbound(conn: sqlite3.Connection, document: Document) -> list[Edge]:
     return [edge for edge in edges if edge.target == document.file_id and edge.source != document.file_id]
 
 
+def files_with_relation(conn: sqlite3.Connection, relation: str) -> frozenset[int]:
+    """The files that hold at least one link under the relation, such as the Change an `overturned` mark names."""
+    return frozenset(int(row[0]) for row in conn.execute("SELECT DISTINCT file_id FROM links WHERE relation = ?", (relation,)))
+
+
 def outbound_many(conn: sqlite3.Connection, file_ids: Iterable[int]) -> list[Edge]:
     return _edges(conn, f"l.file_id {IN_SET}", (json_set(file_ids),))
 

@@ -13,7 +13,7 @@ import sqlite3
 import subprocess
 import sys
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.context_retrieval import (
     bundles,
@@ -34,7 +34,9 @@ from convergence_engine_kernel.context_retrieval.stems import query_words
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.kernel_data import pinned_kernel_commit
 from convergence_engine_kernel.lint.changes import changed_paths
-from convergence_engine_kernel.modules.loading import session_text
+from convergence_engine_kernel.modules.loading import kinds_in_force, session_text
+from convergence_engine_kernel.record_kinds import RecordLocator
+from convergence_engine_kernel.review.git import default_branch
 from convergence_engine_kernel.versions import history
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh as refresh_version_index
@@ -482,6 +484,47 @@ def run_sql(index: OpenIndex, args: argparse.Namespace) -> int:
     return 0
 
 
+ASSUMPTION_CITED_AS = "assumption"
+STATUS_WORDS = {"A": "added", "M": "changed", "D": "removed", "R": "renamed", "C": "copied", "T": "changed"}
+
+
+def run_assumptions_since(index: OpenIndex, args: argparse.Namespace) -> int:
+    """The Assumptions added, changed or removed since the commit a member was last shown, else since the branch left the
+    default branch: what a member asked to look again is told. Stores nothing."""
+    since = args.since or _branch_start(index.root)
+    if since is None or not git_state.commit_exists(index.root, since):
+        print(f"`{since or 'the default branch'}` names no commit here; give the commit the member was last shown", file=sys.stderr)
+        return EXIT_ERROR
+    statuses = git_state.statuses_between(index.root, since, "HEAD") or []
+    reader, kinds = _reader(index), kinds_in_force(index.root)
+    present = store.documents_by_paths(index.conn, [path for _, path in statuses])
+    lines = []
+    for status, path in statuses:
+        if _located_kind(kinds, path) != ASSUMPTION_CITED_AS:
+            continue
+        document = present.get(path)
+        if document is not None:
+            lines.append(f"{STATUS_WORDS.get(status, status)} | {path} | {document.title} | {reader.standing(document) or '-'}")
+        else:
+            lines.append(f"removed | {path}")
+    print(f"Assumptions changed since {since[:12]}: {len(lines)}.")
+    print("\n".join(lines))
+    return 0
+
+
+def _located_kind(kinds: RecordLocator, path: str) -> str | None:
+    located = kinds.locate(PurePosixPath(path))
+    return located.kind.cited_as if located is not None else None
+
+
+def _branch_start(root: Path) -> str | None:
+    branch = default_branch(root)
+    if branch is None:
+        return None
+    completed = subprocess.run(["git", "-C", str(root), "merge-base", branch, "HEAD"], capture_output=True, text=True, check=False)
+    return completed.stdout.strip() or None
+
+
 def run_misses(index: OpenIndex, args: argparse.Namespace) -> int:
     """What a change touched that no call gave, since a time: the miss log beside the run log."""
     since = datetime.datetime.fromisoformat(args.since)
@@ -512,6 +555,7 @@ COMMANDS: dict[str, Callable[[OpenIndex, argparse.Namespace], int]] = {
     "recipes": run_recipes,
     "run-sql": run_sql,
     "misses": run_misses,
+    "assumptions-since": run_assumptions_since,
 }
 
 
@@ -622,6 +666,8 @@ def parser() -> argparse.ArgumentParser:
     misses = sub.add_parser("misses", help="files changed since a commit that no call since a time gave")
     misses.add_argument("--since", required=True, help="an ISO time, such as when the session began")
     misses.add_argument("--base", default="HEAD", help="the commit the change started from (default HEAD)")
+    since = sub.add_parser("assumptions-since", help="the Assumptions added, changed or removed since a commit a member was last shown")
+    since.add_argument("since", nargs="?", help="the commit the member was last shown (default: where the branch left the default branch)")
     return p
 
 

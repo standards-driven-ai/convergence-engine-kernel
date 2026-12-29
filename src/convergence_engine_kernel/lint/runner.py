@@ -69,7 +69,13 @@ from convergence_engine_kernel.lint.configuration_checks import (
     subdirectory_heading,
 )
 from convergence_engine_kernel.lint.conflict_markers import check_conflict_markers
-from convergence_engine_kernel.lint.exception_checks import apply_waivers, check_assumption_gates, check_assumption_overturns, read_waivers
+from convergence_engine_kernel.lint.exception_checks import (
+    apply_waivers,
+    check_asks_and_losses,
+    check_assumption_gates,
+    check_assumption_overturns,
+    read_waivers,
+)
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.former_titles import former_titles
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, check_members_and_grants, machine_workspace_reader
@@ -1443,6 +1449,7 @@ def lint_scope(
     record_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731
     findings.extend(check_assumption_gates(local, record_text))
     findings.extend(check_assumption_overturns(local, record_text, lambda entry: reference_object_problem(entry, reference_versions, ())))
+    findings.extend(check_asks_and_losses(local, record_text, read_vocabulary("ask-answers")))
     waivers, waiver_findings = read_waivers(local, record_text, by_uuid, files.exists, guardrails_in_force(root, modules))
     findings = apply_waivers([*findings, *waiver_findings], waivers)
     kept = [finding for finding in findings if config.severities[finding.check_id] != "off"]

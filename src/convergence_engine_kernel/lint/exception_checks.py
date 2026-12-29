@@ -2,7 +2,9 @@
 
 An Assumption not yet accepted by the member who owns its answer names what permitted filling the gap without asking
 (ASSUMPTION_GATE), and its overturn, where it has one, is the mark `overturn_problems` describes
-(ASSUMPTION_OVERTURN). A waiver names a lint check a waiver may cover, or one guardrail in force here (the pinned kernel's, a
+(ASSUMPTION_OVERTURN). An Assumption and an ask each hold the agent's judgement of the losses a wrong fill risks, `none`
+standing alone (LOSSES_IF_WRONG); an ask holds the agent's view of it (ASK_AGENT_VIEW) and, once answered, the member's
+answer as a mark (ASK_ANSWERED). A waiver names a lint check a waiver may cover, or one guardrail in force here (the pinned kernel's, a
 selected standard module's or the repository's own, with no other in force under its slug), at a file that exists
 (WAIVER_TARGET); it applies only once marked, and only while the file it covers is unchanged since it was signed, so it
 never covers more than was signed (WAIVER_LAPSED otherwise). A finding a waiver covers is reported as a notice (WAIVED).
@@ -27,7 +29,9 @@ from convergence_engine_kernel.lint.checks import (
     is_sha256,
 )
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS, Finding
+from convergence_engine_kernel.records.asks import AGENT_VIEW_FIELD, ANSWERED_FIELD, ASK_KIND, agent_view_problems, answered_problems
 from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, ambiguity
+from convergence_engine_kernel.records.losses import LOSSES_FIELD, losses_problem
 from convergence_engine_kernel.records.overturn import CHANGE_KIND, OVERTURNED_FIELD, overturn_problems
 
 ASSUMPTION_KIND = "assumption"
@@ -106,6 +110,29 @@ def check_assumption_overturns(
         if OVERTURNED_FIELD in fields:
             problems = overturn_problems(fields[OVERTURNED_FIELD], reference_problem, change_titles.get)
             findings.extend(Finding("ASSUMPTION_OVERTURN", summary.path, problem) for problem in problems)
+    return findings
+
+
+def check_asks_and_losses(summaries: Iterable[RecordSummary], texts: Callable[[str], str], answers: frozenset[str]) -> list[Finding]:
+    """An Assumption's and an ask's `losses_if_wrong` hold `none` alone or the losses found (LOSSES_IF_WRONG); an ask's
+    `agent_view` holds its four notes (ASK_AGENT_VIEW), and its `answered`, where it has one, the member, an answer of
+    `registry:ask-answers` and when it was stated, in UTC (ASK_ANSWERED). A missing required field is FIELD_VALUE's."""
+    findings: list[Finding] = []
+    for summary in summaries:
+        if summary.kind_name not in (ASSUMPTION_KIND, ASK_KIND):
+            continue
+        fields = fields_of(texts(summary.path)) or {}
+        if LOSSES_FIELD in fields:
+            problem = losses_problem(fields[LOSSES_FIELD])
+            if problem is not None:
+                findings.append(Finding("LOSSES_IF_WRONG", summary.path, problem))
+        if summary.kind_name != ASK_KIND:
+            continue
+        if AGENT_VIEW_FIELD in fields:
+            findings.extend(Finding("ASK_AGENT_VIEW", summary.path, problem) for problem in agent_view_problems(fields[AGENT_VIEW_FIELD]))
+        if ANSWERED_FIELD in fields:
+            problems = answered_problems(fields[ANSWERED_FIELD], answers)
+            findings.extend(Finding("ASK_ANSWERED", summary.path, problem) for problem in problems)
     return findings
 
 

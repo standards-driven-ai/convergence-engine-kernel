@@ -479,7 +479,17 @@ class TestLint:
 
 
 class TestTheCommand:
-    ASSUMPTION: ClassVar[list[str]] = ["assumption", "--slug", "a-limit", "--title", "A limit", "--gap-kind", "missing-requirement"]
+    ASSUMPTION: ClassVar[list[str]] = [
+        "assumption",
+        "--slug",
+        "a-limit",
+        "--title",
+        "A limit",
+        "--gap-kind",
+        "missing-requirement",
+        "--loss-if-wrong",
+        "none",
+    ]
     BACKLOG: ClassVar[list[str]] = [
         "backlog",
         "--slug",

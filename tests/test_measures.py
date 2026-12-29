@@ -1,4 +1,4 @@
-"""The seven measures: recorded events, what is computed from the repository, and the command."""
+"""The eight measures: recorded events, what is computed from the repository, and the command."""
 
 import datetime
 import json
@@ -151,11 +151,11 @@ class TestReport:
         )
         assert "blind readings compared: 0" in text
         assert "battery runs: 0" in text
-        assert text.count("## ") == 7
+        assert text.count("## ") == 8
 
     def test_a_measure_switched_off_is_named_with_its_switch_and_not_computed(self) -> None:
         text = report.render_report([event("blind-readers", agreed="yes")], [], [], [], None, ["review-send-backs"])
-        assert text.count("## ") == 7
+        assert text.count("## ") == 8
         assert "blind readings compared" not in text
         assert "off: turn it on with advanced.measurement.blind_reader_agreement" in text
         assert "branches reviewed: 0" in text
@@ -266,4 +266,4 @@ class TestCommand:
         assert measure_main([*root, "report"]) == 0
         out = capsys.readouterr().out
         assert "not recorded: advanced.measurement.blind_reader_agreement is off" in out
-        assert out.count("off: turn it on with advanced.measurement.") == 7
+        assert out.count("off: turn it on with advanced.measurement.") == 8

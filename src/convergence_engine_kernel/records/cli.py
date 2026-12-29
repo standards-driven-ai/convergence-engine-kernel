@@ -12,7 +12,7 @@ from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing,
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.harness.known_models import known_models
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
-from convergence_engine_kernel.kernel_data import kernel_data_root
+from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.config import CONFIG_FILE, config_from_mapping, read_config
 from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
 from convergence_engine_kernel.lint.runner import known_capabilities, vocabularies_for
@@ -22,6 +22,7 @@ from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_fo
 from convergence_engine_kernel.modules.projects import project_directories, project_of
 from convergence_engine_kernel.record_kinds import RecordKind, kernel_kinds
 from convergence_engine_kernel.record_scopes import REPOSITORY_WIDE
+from convergence_engine_kernel.records.asks import AGENT_VIEW_KEYS, AgentView, answer_ask
 from convergence_engine_kernel.records.change_commands import (
     CHANGE_TRAILER_COMMANDS,
     covered_record_argument,
@@ -30,9 +31,11 @@ from convergence_engine_kernel.records.change_commands import (
 )
 from convergence_engine_kernel.records.create import (
     AgentConduct,
+    AskPut,
     ChangeLinks,
     cited_records_lines,
     create_agent_definition,
+    create_ask,
     create_assumption,
     create_backlog_item,
     create_change,
@@ -54,7 +57,7 @@ from convergence_engine_kernel.records.create import (
     with_cites_lines,
 )
 from convergence_engine_kernel.records.objection_raising import raised_by_given
-from convergence_engine_kernel.records.overturn import overturn_assumption
+from convergence_engine_kernel.records.overturn import overturn_assumption, remove_overturn
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.recorded_by import BriefGiven, RecordedBy, recorded_by_from_harness
 from convergence_engine_kernel.records.retitle import run_retitle
@@ -206,8 +209,28 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     assumption.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
     assumption.add_argument("--title", required=True, help="the Assumption in a few words; becomes its H1")
     assumption.add_argument("--gap-kind", required=True, help="a value from registry:gap-kinds")
+    _add_loss_argument(assumption)
     _add_scope_argument(assumption)
     _add_recorded_by_arguments(assumption)
+
+    ask = kinds.add_parser(
+        "ask", help="an ask put to the member who owns a gap's answer, at asks/{YYYY}/{MM}/{DD}/{slug}.md, in the agent's own words"
+    )
+    ask.add_argument("--slug", required=True, help="words joined by hyphens; the folders name the UTC day its UUID is minted")
+    ask.add_argument("--title", required=True, help="the ask in a few words; becomes its H1")
+    ask.add_argument("--asked-member-uuid", required=True, help="the member_uuid of the member who owns the answer")
+    ask.add_argument("--gap-kind", required=True, help="a value from registry:gap-kinds")
+    _add_loss_argument(ask)
+    for note, meaning in (
+        ("belongs-to-person", "whether the answer is the kind that belongs to a person"),
+        ("would-have-gone-ahead", "whether the agent would have gone ahead without asking"),
+        ("easily-undone", "whether the fill is easily undone"),
+        ("kept-contained", "whether the fill is kept contained"),
+    ):
+        ask.add_argument(f"--{note}", required=True, choices=("yes", "no"), help=f"the agent's view: {meaning}")
+    ask.add_argument("--shown-commit", default=None, help="the full commit the member is shown with the ask")
+    _add_scope_argument(ask)
+    _add_recorded_by_arguments(ask)
 
     objection = kinds.add_parser(
         "objection", help="a draft objection to a Change or a Decision, at objections/{YYYY}/{MM}/{date}-{slug}.md"
@@ -360,9 +383,19 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     )
     overturn.add_argument("record", help="the Assumption's path, relative to --root")
     overturn.add_argument("--root", default=".", help="the repository root (default: the current directory)")
-    overturn.add_argument("--member-uuid", required=True, help="the member_uuid of the member who agreed the overturn")
-    overturn.add_argument("--stated-at", required=True, help="when the member stated it, with an offset (ISO 8601); written in UTC")
-    overturn.add_argument("--change", required=True, help="the UUID of the Change that applies the overturn")
+    overturn.add_argument("--member-uuid", default=None, help="the member_uuid of the member who agreed the overturn")
+    overturn.add_argument("--stated-at", default=None, help="when the member stated it, with an offset (ISO 8601); written in UTC")
+    overturn.add_argument("--change", default=None, help="the UUID of the Change that applies the overturn")
+    overturn.add_argument(
+        "--remove", action="store_true", help="take off an overturn not yet merged, for one that is dropped; takes no other option"
+    )
+
+    answer = commands.add_parser("answer-ask", help="write the member's answer on an ask: a value of registry:ask-answers, never words")
+    answer.add_argument("record", help="the ask's path, relative to --root")
+    answer.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    answer.add_argument("--member-uuid", required=True, help="the member_uuid of the member who answered")
+    answer.add_argument("--answer", required=True, help="a value from registry:ask-answers")
+    answer.add_argument("--stated-at", required=True, help="when the member answered, with an offset (ISO 8601); written in UTC")
 
     principle = kinds.add_parser("principle", help="a principle, at principles/{slug}.md, listed in principles/registry.md if it exists")
     principle.add_argument("--slug", required=True, help="the principle's slug")
@@ -492,9 +525,17 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.command == "ratify":
         return _ratify(root, arguments, today)
     if arguments.command == "overturn-assumption":
+        return _overturn(root, arguments)
+    if arguments.command == "answer-ask":
         try:
-            path = overturn_assumption(
-                root, arguments.record, arguments.member_uuid, arguments.stated_at, arguments.change, kinds_in_force(root), find_record
+            path = answer_ask(
+                root,
+                arguments.record,
+                arguments.member_uuid,
+                arguments.answer,
+                arguments.stated_at,
+                read_vocabulary("ask-answers"),
+                kinds_in_force(root),
             )
         except KernelError as error:
             print(f"engine-record: {error}", file=sys.stderr)
@@ -580,7 +621,13 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             arguments.gap_kind,
             _recorded_by(root, arguments),
             scope=requested_scope(root, "assumption", arguments.scope, modules),
+            losses_if_wrong=arguments.loss_if_wrong,
         )
+    elif arguments.kind == "ask":
+        view = AgentView(*(getattr(arguments, note) == "yes" for note in AGENT_VIEW_KEYS))
+        put = AskPut(arguments.asked_member_uuid, arguments.gap_kind, arguments.loss_if_wrong, view, arguments.shown_commit)
+        scope = requested_scope(root, "ask", arguments.scope, modules)
+        path = create_ask(root, now(), arguments.slug, arguments.title, put, _recorded_by(root, arguments), scope=scope)
     elif arguments.kind == "objection":
         recorded_by = _recorded_by(root, arguments)
         raised = raised_by_given(recorded_by, arguments.raised_by, arguments.stated_at)
@@ -651,6 +698,34 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
     else:
         path = _create_declared(root, modules, arguments, today)
     return path
+
+
+def _add_loss_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--loss-if-wrong",
+        action="append",
+        required=True,
+        help="a value from registry:loss-kinds a wrong fill could expose someone to, or `none` alone when none was found (repeat)",
+    )
+
+
+def _overturn(root: Path, arguments: argparse.Namespace) -> int:
+    given = [f"--{name.replace('_', '-')}" for name in ("member_uuid", "stated_at", "change") if getattr(arguments, name) is not None]
+    if arguments.remove == bool(given) or (not arguments.remove and len(given) != 3):
+        print("engine-record: give --member-uuid, --stated-at and --change to write an overturn, or --remove alone", file=sys.stderr)
+        return 2
+    try:
+        if arguments.remove:
+            path = remove_overturn(root, arguments.record, kinds_in_force(root))
+        else:
+            path = overturn_assumption(
+                root, arguments.record, arguments.member_uuid, arguments.stated_at, arguments.change, kinds_in_force(root), find_record
+            )
+    except KernelError as error:
+        print(f"engine-record: {error}", file=sys.stderr)
+        return 2
+    print(path.relative_to(root))
+    return 0
 
 
 def _recorded_by(root: Path, arguments: argparse.Namespace) -> RecordedBy:

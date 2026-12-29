@@ -28,6 +28,7 @@ from convergence_engine_kernel.context_retrieval.extraction import FRONT_MATTER_
 from convergence_engine_kernel.context_retrieval.stems import query_words, stem_variants
 from convergence_engine_kernel.record_kinds import BACKS_SECTION_FIELD, DECLARATION_FILE, RELATIONSHIP_FIELDS
 from convergence_engine_kernel.record_scopes import GOVERNING_KINDS
+from convergence_engine_kernel.records.overturn import ASSUMPTION_KIND, OVERTURNED_FIELD
 from convergence_engine_kernel.standings import (
     Relationships,
     SealedRecord,
@@ -168,7 +169,19 @@ class Reader:
             stated.append(StatedConsideration(dirname(record.path), earlier[0] if earlier else None, prior))
         return stated
 
+    @cached_property
+    def overturned(self) -> frozenset[int]:
+        """The files of Assumptions that carry an `overturned` mark, found by the link to the Change the mark names."""
+        return store.files_with_relation(self.conn, OVERTURNED_FIELD)
+
     def standing(self, document: store.Document) -> str:
+        """Where a record stands, with an Assumption's overturn beside it wherever it is listed; the mark changes no standing."""
+        label = self._standing(document)
+        if document.kind == ASSUMPTION_KIND and document.file_id in self.overturned:
+            return f"{label}, overturned" if label else "overturned"
+        return label
+
+    def _standing(self, document: store.Document) -> str:
         if document.sealed and document.record_uuid in self.standings:
             report = self.standings[document.record_uuid]
             ended = f" by {', '.join(self.label_uuid(u) for u in report.ended_by)}" if report.ended_by else ""

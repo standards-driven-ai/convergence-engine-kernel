@@ -127,3 +127,5 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired` | One term, standard module: the standards package is retired |
 | `decision:2026-12-28-principles-and-tensions-stand-alone-and-a-tension-requires-the-principles-it-names` | Principles and tensions stand alone in principles standard modules, and a tension's module requires the principles it names |
 | `decision:2026-12-28-engine-migrate-raises-a-repositorys-own-records-with-their-kind` | engine-migrate raises the records of a repository's own kinds to their kind's version |
+| `decision:2026-12-28-a-live-assumption-is-locked-and-overturning-it-is-asked` | A live Assumption is locked, and overturning it is asked |
+| `decision:2026-12-28-an-ask-and-its-answer-are-kept-with-the-agents-own-text` | An ask and its answer are kept as a record holding the agent's own text |

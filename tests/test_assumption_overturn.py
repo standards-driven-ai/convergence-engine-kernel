@@ -19,6 +19,8 @@ from convergence_engine_kernel.yaml_loading import load_yaml
 from tests.conftest import check_ids, lint
 from tests.recorded_by_values import MADE_BY_MEMBER, MEMBER
 
+NO_LOSS = ["none"]
+
 CHANGE_UUID = "01a2a000-0000-7000-8000-000000000001"
 CHANGE_TITLE = "A change"
 STATED = datetime.datetime(2026, 12, 28, 9, 15, 0, tzinfo=datetime.UTC)
@@ -115,7 +117,9 @@ def overturn_command(root: Path, record: Path, *, change: str = CHANGE_UUID, sta
 class TestTheCommand:
     def test_it_writes_the_mark_in_utc_and_lint_accepts_it(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
         write_change(engine_repository)
-        record = create_assumption(engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER)
+        record = create_assumption(
+            engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+        )
         assert overturn_command(engine_repository, record) == 0
         assert capsys.readouterr().out.strip() == record.relative_to(engine_repository).as_posix()
         mark = (fields_of(record.read_text()) or {})["overturned"]
@@ -125,7 +129,9 @@ class TestTheCommand:
 
     def test_writing_it_again_replaces_the_earlier_one(self, engine_repository: Path) -> None:
         write_change(engine_repository)
-        record = create_assumption(engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER)
+        record = create_assumption(
+            engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+        )
         overturn_command(engine_repository, record)
         assert overturn_command(engine_repository, record, stated_at="2026-12-28T11:00:00Z") == 0
         text = record.read_text()
@@ -133,7 +139,9 @@ class TestTheCommand:
 
     def test_a_tampered_mark_is_reported(self, engine_repository: Path) -> None:
         write_change(engine_repository)
-        record = create_assumption(engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER)
+        record = create_assumption(
+            engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+        )
         overturn_command(engine_repository, record)
         record.write_text(record.read_text().replace("agreed: true", "agreed: false"))
         assert "ASSUMPTION_OVERTURN" in check_ids(lint(engine_repository))
@@ -150,7 +158,9 @@ class TestTheCommand:
         self, engine_repository: Path, capsys: pytest.CaptureFixture[str], change: str, stated_at: str
     ) -> None:
         write_change(engine_repository)
-        record = create_assumption(engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER)
+        record = create_assumption(
+            engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+        )
         before = record.read_text()
         assert overturn_command(engine_repository, record, change=change, stated_at=stated_at) == 2
         assert record.read_text() == before and "engine-record:" in capsys.readouterr().err
@@ -172,7 +182,9 @@ class TestTheCommand:
 
     def test_a_member_uuid_that_is_not_one_is_refused(self, engine_repository: Path) -> None:
         write_change(engine_repository)
-        record = create_assumption(engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER)
+        record = create_assumption(
+            engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
+        )
         with pytest.raises(InvalidArgument, match="version 4 UUID"):
             overturn_assumption(
                 engine_repository,
