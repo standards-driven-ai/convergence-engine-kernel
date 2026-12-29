@@ -21,6 +21,8 @@ A citation names the version it read in `version`: `v{n}` once merged, or `v{bas
 
 One commit of this Change also carries code of `change:a-living-standard-takes-its-standing-from-its-decisions`, since it shares files with the retirement of `read_at_commit`: a Decision's entry may name in `backs_section` the part of a standard it backs, `STANDARD_BACKED` checks each part, and `show` lists each named part's standing.
 
+The draft `decision:2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change` is revised in place, since it has not merged, to say the rewrite's `migrated` makes a version of each citing record but no citation of it out of date (`decision:2026-12-29-a-migration-makes-a-version-and-the-tools-show-a-changes-diff-and-a-parts-ratified-text`).
+
 ## Rationale
 
 The steward's request asked for the citation version form once it was ruled: numbers for merged versions, a Change tag for pending ones, a rewrite after merge, and the two since-cited gaps that waited on the form. A citation names a version, never a commit, as the maintainer ruled, so `read_at_commit` is retired rather than kept beside the form, and each number names exactly one state.
