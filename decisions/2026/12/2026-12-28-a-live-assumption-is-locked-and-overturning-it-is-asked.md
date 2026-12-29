@@ -126,7 +126,7 @@ The ruled words for the value a direction leaves open, the smallest step that pl
 - `engine-context-retrieval assumptions-since` lists the Assumptions changed since a commit, and every listing of the context tool shows an overturned Assumption as overturned.
 - `guideline:assumptions-objections-and-waivers` § Assumptions states the rules.
 - Built when the group's settings carry precedence and the `member_settings_take_precedence` sub-property (`backlog:group-and-personal-settings`), since the reader today lets a member's value replace the group's: the fill setting, the two danger settings and their mark. Until then the group's default, asking, holds everywhere.
-- Lint gains, with negative tests, a check that a live Assumption is never deleted, a check that an accepted Assumption is superseded only by an accepted one unless the danger setting for accepted Assumptions is on, and the owner match; standings note a replacement not yet in force.
+- Built in a later piece of work, each with negative tests: a lint check that a live Assumption is never deleted, a check that an accepted Assumption is superseded only by an accepted one unless the danger setting for accepted Assumptions is on, and the owner match; and a note in standings of a replacement not yet in force. Until then rules 3, 6 and 14 are kept by the agent and the member's review.
 - `backlog:a-recorded-assumption-reaches-a-person` closes once the fill setting is built.
 
 ## Authors and Contributors
