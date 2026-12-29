@@ -6,6 +6,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from convergence_engine_kernel.clock import now
 from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
 from convergence_engine_kernel.front_matter import split_front_matter
@@ -454,11 +455,6 @@ def _add_recorded_by_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def now() -> datetime.datetime:
-    """The clock an Assumption is stamped from; tests replace it."""
-    return datetime.datetime.now(datetime.UTC)
-
-
 def main(argv: list[str] | None = None) -> int:
     given = sys.argv[1:] if argv is None else argv
     # `new` offers the kinds in force at --root; `ratify` and `sign-statement` read the kinds in force at each path themselves.
@@ -482,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"engine-record: {error}", file=sys.stderr)
             return 2
         return 0
-    today = datetime.date.today()
+    today = now().date()
     if arguments.command == "ratify":
         return _ratify(root, arguments, today)
     if arguments.command == "overturn-assumption":
@@ -504,7 +500,7 @@ def main(argv: list[str] | None = None) -> int:
                 Path(arguments.key).expanduser(),
                 kinds_in_force(root),
                 members_for_signing(root, arguments.base),
-                datetime.datetime.now(datetime.UTC),
+                now(),
             )
         except KernelError as error:
             print(f"engine-record: {error}", file=sys.stderr)

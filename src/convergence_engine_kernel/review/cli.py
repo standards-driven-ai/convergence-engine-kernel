@@ -12,6 +12,7 @@ from typing import Any
 
 import yaml
 
+from convergence_engine_kernel.clock import today as utc_today
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.review import cost_phases, cost_trends, costs
@@ -107,7 +108,7 @@ def _gate(root: Path, base: str | None, head: str) -> int:
 def _write_context(root: Path, base: str | None, head: str, session_id: str | None, since_reviewed_head: str | None) -> int:
     """The review context, after asking the standard module closed-question guardrails of the change's records (every mode)."""
     scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
-    today = datetime.date.today()
+    today = utc_today()
     reports = check_changed_records(root, scope.change_set, session_id)
     briefs = {}
     for report in reports:
@@ -134,7 +135,7 @@ def _write_reviewers(root: Path, check: bool) -> int:
 
 def _explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since_reviewed_head: str | None) -> int:
     reading = explain_back(root, base, head, guardrail_slug, since_reviewed_head)
-    today = datetime.date.today()
+    today = utc_today()
     task_path = report_path(root, today, f"{guardrail_slug}.diff.md")
     task_path.write_text(reading.task, encoding="utf-8")
     for name in reading.reader_names:
@@ -234,7 +235,7 @@ def _run_hybrid(root: Path, arguments: argparse.Namespace) -> int:
         root, arguments.base, arguments.head, description, _slugs(arguments.guardrails), since_reviewed_head=arguments.since_reviewed_head
     )
     change_set, price = review.scope.change_set, review.closed_questions.input_price_per_million_tokens
-    today = datetime.date.today()
+    today = utc_today()
     extra: dict[str, object] = {"base": change_set.base, "head": change_set.head, "version_bump_only": list(change_set.version_bump_only)}
     json_path = report_path(root, today, "hybrid.json")
     json_path.write_text(run_json(review.run, price, extra) + "\n", encoding="utf-8")
@@ -267,7 +268,7 @@ def _closed_questions(root: Path, arguments: argparse.Namespace) -> int:
         f"{run.failed_requests} failed, {run.withheld_requests} withheld), {len(run.owed)} owed to the session's review agents"
     )
     if run.owed:
-        brief = report_path(root, datetime.date.today(), f"closed-questions-{arguments.provider}.md")
+        brief = report_path(root, utc_today(), f"closed-questions-{arguments.provider}.md")
         brief.write_text(owed_brief(report), encoding="utf-8")
         print(f"Owed to a review agent, with each check's review-agent form: {brief}")
         if report.owed_run_path:
@@ -306,7 +307,7 @@ def _evaluate(root: Path, arguments: argparse.Namespace) -> int:
 
 def _write_fixture_tasks(root: Path, guardrail_slug: str, fixtures_directory: str, fixtures: list[GuardrailFixture]) -> int:
     reviewer = fixture_reviewer(root, guardrail_slug)
-    directory = report_path(root, datetime.date.today(), f"{guardrail_slug}.fixtures")
+    directory = report_path(root, utc_today(), f"{guardrail_slug}.fixtures")
     directory.mkdir(exist_ok=True)
     for fixture in fixtures:
         task_path = directory / task_file_name(fixture)
@@ -326,7 +327,7 @@ def _run_fixtures(root: Path, arguments: argparse.Namespace) -> int:
         fixture_reviewer(root, arguments.guardrail)
         outcomes = scored_answers(fixtures, Path(arguments.answers))
     report = render_outcomes(arguments.guardrail, arguments.mode, outcomes)
-    path = report_path(root, datetime.date.today(), f"{arguments.guardrail}.fixtures.{arguments.mode}.md")
+    path = report_path(root, utc_today(), f"{arguments.guardrail}.fixtures.{arguments.mode}.md")
     path.write_text(report, encoding="utf-8")
     print(hit_rate(outcomes).render())
     print(path)

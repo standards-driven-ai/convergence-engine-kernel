@@ -9,6 +9,7 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.atomic_files import create_atomically
+from convergence_engine_kernel.clock import today as utc_today
 from convergence_engine_kernel.context_retrieval.review_context import ChangedPath, reviewer_context_lines
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.chain import chain_problems, grant_records
@@ -263,7 +264,7 @@ def scope_change(
     config = read_review_config(root)
     change_set = load_change_set(root, target_branch(root, base), head, config.generated_files, since_reviewed_head)
     available = available_guardrails(root, kernel_data_root())
-    selection = select_guardrails(change_set, config, available, today=today or datetime.date.today())
+    selection = select_guardrails(change_set, config, available, today=today or utc_today())
     return Scope(config, change_set, selection)
 
 
@@ -620,7 +621,7 @@ def evaluate_reference(
     tree = checkout(root, reference.head)
     change_set = load_change_set(tree, reference.base, reference.head, config.generated_files)
     available = available_guardrails(root, kernel_data_root())
-    scope = Scope(config, change_set, select_guardrails(change_set, config, available, today=datetime.date.today()))
+    scope = Scope(config, change_set, select_guardrails(change_set, config, available, today=utc_today()))
     covered = _hybrid_inputs(scope, guardrails, wanted)
     description = (root / reference.description).read_text(encoding="utf-8") if reference.description else None
     client = client_factory(main_checkout(root), closed_questions.model)

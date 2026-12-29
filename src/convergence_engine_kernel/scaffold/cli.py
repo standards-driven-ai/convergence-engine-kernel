@@ -1,10 +1,10 @@
 """engine-scaffold: create a new convergence engine repository from the kernel."""
 
 import argparse
-import datetime
 import sys
 from pathlib import Path, PurePosixPath
 
+from convergence_engine_kernel.clock import today as utc_today
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.scaffold.create import create_engine_repository, lock_environment
 
@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
             engine_purpose=arguments.engine_purpose,
             kernel_rev=arguments.kernel_rev,
             replace={PurePosixPath(path) for path in arguments.replace},
-            today=datetime.date.today(),
+            today=utc_today(),
             lock=None if arguments.no_lock else lock_environment,
         )
     except KernelError as error:
