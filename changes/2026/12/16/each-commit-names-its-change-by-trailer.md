@@ -32,7 +32,7 @@ The guideline's row for `CHANGED_PART_BACKED` states that a part only correction
 
 ## Rationale
 
-The maintainer asked for full support for Change records and commit trailers, signing included, tested enough to switch on in every repository. A repaired commit is signed again rather than left with its signature lost, as the trailer Decision records. The maintainer later ruled that commits of only backlog items and run logs need no Change, and then that a pull request whose only Change covers only backlog items is still backlog-only and that a backlog-only edit raises no version; the draft Decision `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`, added here, carries both. Where squash merging is on, a Change stores its commits so a squash does not lose them to it.
+The maintainer asked for full support for Change records and commit trailers, signing included, tested enough to switch on in every repository. A repaired commit is signed again rather than left with its signature lost, as the trailer Decision records. The maintainer later ruled that commits of only backlog items and run logs need no Change, and then that a pull request whose only Change covers only backlog items is still backlog-only and that a backlog-only edit raises no version, and later still that a backlog item takes no version whatever else its Change covers; the draft Decision `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`, added here, carries them all. Where squash merging is on, a Change stores its commits so a squash does not lose them to it.
 
 ## Consequences
 

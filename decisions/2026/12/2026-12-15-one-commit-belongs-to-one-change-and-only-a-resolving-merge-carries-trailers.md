@@ -21,7 +21,7 @@ A Change and the commits that carry it must be joined in one direction only, or 
 
 - **Changes are required everywhere**, workspaces included: `changes_required` is always on by default, and a repository is affected when it moves its kernel pin to one with this support (`backlog:changes-required-in-every-repository`).
 - **A commit with no Change is refused, failing closed**, where Changes are required, unless it changes only backlog items and the review battery's run logs. Backlog items and run logs record work found or checked, not a change to what the repository does, so such a commit needs no trailer, and a pull request made only of such commits records no Change. It names none even where a Change is selected, unless an open Change claims what it touches.
-- **A backlog-only edit makes no version** of the backlog items it edits: a Change covering only backlog items may still carry the edit, and raises none of their numbers.
+- **A backlog item takes no version**, whatever else its Change covers: a Change may carry an edit of backlog items, alone or beside other records, and raises none of their numbers, while the other records it covers take their versions. A citation of a backlog item names no version.
 - **A pull request whose only Changes cover only backlog items is backlog-only**, as one with no Change is: every path it changes, run logs aside, is a backlog item or such a Change's record. One predicate gives the answer, for the commit checks, the version index and the review battery alike.
 - **One commit belongs to exactly one Change; a Change may have many commits.** A commit spanning several Changes is refused: split it.
 - **Trailers go on commits.** Each commit names its Change in a `Change-UUID:` trailer; the Change does not list its commits.
@@ -32,7 +32,7 @@ A Change and the commits that carry it must be joined in one direction only, or 
 
 Recording the join on the commit puts it where the work is, at the moment it is made, and leaves git as the one home of which commits a Change has. A clean merge adds no work of its own, so a trailer on it would credit a Change with nothing; resolving a conflict is work, and it belongs to the Changes whose paths it reconciled.
 
-A backlog item changes nothing the repository does, so a version of it would only make the citations of it go out of date for edits no reader acts on; carrying such an edit in a Change, which some requests want for its record of why, should not make it count. Judging a pull request backlog-only by its paths alone would count the Change record it carries as a change to the repository, so a Change covering only backlog items is read as part of the backlog-only edit.
+A backlog item changes nothing the repository does, so a version of it would only make the citations of it go out of date for edits no reader acts on; carrying such an edit in a Change, which some requests want for its record of why, should not make it count, and neither should the other records a Change happens to cover beside it. Judging a pull request backlog-only by its paths alone would count the Change record it carries as a change to the repository, so a Change covering only backlog items is read as part of the backlog-only edit.
 
 **When to revisit:** when a host's merge methods cannot keep trailers on the commits they land.
 
@@ -42,7 +42,7 @@ No alternative was weighed: this Decision records a directive.
 
 ## Consequences
 
-- A backlog item's citation stays current through backlog-only edits; it goes out of date only when a Change that alters it beside other records reaches the default branch.
+- A backlog item's citation never goes out of date, and names no version to check.
 
 - A squash commit, which stands for many commits, is the one commit that may name several Changes, where squash merging is allowed (`decision:2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on`).
 
