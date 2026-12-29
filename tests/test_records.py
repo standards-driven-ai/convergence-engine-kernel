@@ -15,11 +15,13 @@ from convergence_engine_kernel.records.create import (
     create_fact,
     create_guardrail,
     create_guideline,
+    create_principle,
     create_registry,
     find_record,
 )
 from convergence_engine_kernel.records.render import (
     append_index_row,
+    append_module_index_row,
     reference_object_lines,
     render_template,
     without_template_guidance,
@@ -298,3 +300,125 @@ class TestCli:
         item = backlog_item(engine_repository)
         item.write_text(item.read_text().replace("categories: [gap]", "categories: [wish]"))
         assert check_ids(lint(engine_repository)) == ["FIELD_VALUE"]
+
+
+MODULE_UUID = fixed_uuid(7001, 4)
+MODULE_HEADING = "## In the `writing` Module"
+SECTIONED_REGISTRY = (
+    "---\ntitle: Decisions\n---\n\n# Decisions\n\n## About the Repository\n\n| Decision | Title |\n| --- | --- |\n"
+    "| `decision:2026-11-01-a` | A |\n\n"
+    f"{MODULE_HEADING}\n\n`standard-modules/writing/decisions/`.\n\n| Decision | Title |\n| --- | --- |\n"
+    "| `decision:2026-11-02-b` | B |\n\n"
+    "## In the `naming` Module\n\n`standard-modules/naming/decisions/`.\n\n| Decision | Title |\n| --- | --- |\n"
+    "| `decision:2026-11-03-c` | C |\n"
+)
+
+
+def held_module(repository: Path, registry_text: str | None = SECTIONED_REGISTRY, registry: str = "decisions/registry.md") -> Path:
+    """A repository holding the `writing` module, its index registry for one kind at its root (absent when None)."""
+    (repository / ".git").mkdir(parents=True, exist_ok=True)
+    module = repository / "standard-modules" / "writing"
+    module.mkdir(parents=True)
+    (module / "module.yaml").write_text(f"module_uuid: {MODULE_UUID}\nmodule_slug: writing\n", encoding="utf-8")
+    if registry_text is not None:
+        (repository / registry).parent.mkdir(parents=True, exist_ok=True)
+        (repository / registry).write_text(registry_text, encoding="utf-8")
+    return module
+
+
+def section_of(text: str, heading: str) -> str:
+    after = text.split(heading + "\n", 1)[1]
+    return after.split("\n## ", 1)[0]
+
+
+class TestModuleIndexRows:
+    """A record made inside a standard module is listed where the repository indexes that module's records: the module's own
+    index, else a section for the module in the repository's index; never dropped while either exists."""
+
+    def test_a_modules_decision_is_listed_in_its_section_of_the_repositorys_index(self, tmp_path: Path) -> None:
+        module = held_module(tmp_path)
+        create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        text = (tmp_path / "decisions" / "registry.md").read_text()
+        assert section_of(text, MODULE_HEADING).endswith("| `decision:2026-11-02-b` | B |\n| `decision:2026-11-25-inside` | Inside |\n")
+        assert text.count("2026-11-25-inside") == 1
+        assert "2026-11-25-inside" not in section_of(text, "## In the `naming` Module")
+
+    def test_the_cli_lists_a_modules_decision_too(self, tmp_path: Path) -> None:
+        module = held_module(tmp_path)
+        arguments = ["--slug", "inside", "--title", "Inside", "--concern", "vocabulary", "--date", "2026-11-25"]
+        assert record_main(["new", "--root", str(module), "decision", *arguments]) == 0
+        assert "`decision:2026-11-25-inside`" in section_of((tmp_path / "decisions" / "registry.md").read_text(), MODULE_HEADING)
+
+    def test_a_module_with_no_section_gets_one_in_the_repositorys_layout(self, tmp_path: Path) -> None:
+        held_module(tmp_path, SECTIONED_REGISTRY.replace("writing", "other"))
+        create_decision(tmp_path / "standard-modules" / "writing", DAY, "inside", "Inside", ["vocabulary"])
+        text = (tmp_path / "decisions" / "registry.md").read_text()
+        assert text.endswith(
+            f"\n\n{MODULE_HEADING}\n\n`standard-modules/writing/decisions/`.\n\n"
+            "| Decision | Title |\n| --- | --- |\n| `decision:2026-11-25-inside` | Inside |\n"
+        )
+
+    def test_a_modules_own_index_takes_the_row_before_the_repositorys(self, tmp_path: Path) -> None:
+        module = held_module(tmp_path)
+        (module / "decisions").mkdir()
+        (module / "decisions" / "registry.md").write_text("# Own\n\n| Decision | Title |\n| --- | --- |\n", encoding="utf-8")
+        create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        assert "2026-11-25-inside" in (module / "decisions" / "registry.md").read_text()
+        assert (tmp_path / "decisions" / "registry.md").read_text() == SECTIONED_REGISTRY
+
+    def test_another_kind_is_listed_in_its_modules_section_the_same_way(self, tmp_path: Path) -> None:
+        registry = "# Principles\n\n| Principle | Title |\n| --- | --- |\n| `principle:shared` | Shared |\n"
+        module = held_module(tmp_path, registry, "principles/registry.md")
+        create_principle(module, "plain-words", "Plain words")
+        text = (tmp_path / "principles" / "registry.md").read_text()
+        assert section_of(text, MODULE_HEADING) == (
+            "\n`standard-modules/writing/principles/`.\n\n| Principle | Title |\n| --- | --- |\n| `principle:plain-words` | Plain words |\n"
+        )
+
+    def test_an_index_that_cannot_take_the_row_is_refused_and_nothing_is_written(self, tmp_path: Path) -> None:
+        module = held_module(tmp_path, "# Decisions\n\nNo table yet.\n")
+        with pytest.raises(MalformedRecord, match=r"decisions/registry\.md"):
+            create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        assert not list(module.rglob("*-inside.md"))
+
+    def test_a_section_with_no_table_is_refused(self, tmp_path: Path) -> None:
+        module = held_module(
+            tmp_path, SECTIONED_REGISTRY.replace("| Decision | Title |\n| --- | --- |\n| `decision:2026-11-02-b` | B |\n", "")
+        )
+        with pytest.raises(MalformedRecord, match="writing"):
+            create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        assert not list(module.rglob("*-inside.md"))
+
+    def test_with_no_index_anywhere_the_record_is_written_unlisted(self, tmp_path: Path) -> None:
+        module = held_module(tmp_path, None)
+        path = create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        assert path.is_file() and not list(tmp_path.rglob("registry.md"))
+
+    def test_an_index_above_the_repository_is_never_written(self, tmp_path: Path) -> None:
+        (tmp_path / "decisions").mkdir()
+        (tmp_path / "decisions" / "registry.md").write_text(SECTIONED_REGISTRY, encoding="utf-8")
+        module = held_module(tmp_path / "repository", None)
+        create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        assert (tmp_path / "decisions" / "registry.md").read_text() == SECTIONED_REGISTRY
+
+
+class TestAppendModuleIndexRow:
+    LOCATION = "`standard-modules/writing/decisions/`."
+
+    def test_the_row_closes_the_modules_table_before_the_next_section(self) -> None:
+        text = append_module_index_row(SECTIONED_REGISTRY, MODULE_HEADING, self.LOCATION, "| `decision:x` | X |")
+        assert "| `decision:2026-11-02-b` | B |\n| `decision:x` | X |\n\n## In the `naming` Module" in text
+
+    def test_parameters_choose_the_section(self) -> None:
+        heading = "## In the `naming` Module"
+        text = append_module_index_row(SECTIONED_REGISTRY, heading, "`standard-modules/naming/decisions/`.", "| `decision:x` | X |")
+        assert text.endswith("| `decision:2026-11-03-c` | C |\n| `decision:x` | X |\n")
+
+    def test_a_missing_section_is_added_with_the_first_tables_header(self) -> None:
+        table = "| Kind | Name |\n| :-- | :-- |\n"
+        text = append_module_index_row(f"# R\n\n{table}| `k:a` | a |\n", MODULE_HEADING, self.LOCATION, "| `k:b` | b |")
+        assert text == f"# R\n\n{table}| `k:a` | a |\n\n{MODULE_HEADING}\n\n{self.LOCATION}\n\n{table}| `k:b` | b |\n"
+
+    def test_a_registry_with_no_table_is_refused(self) -> None:
+        with pytest.raises(MalformedRecord):
+            append_module_index_row("# R\n", MODULE_HEADING, self.LOCATION, "| `k:b` | b |")

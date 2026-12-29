@@ -73,6 +73,26 @@ def index_row(kind_name: str, slug: str, title: str) -> str:
     return f"| `{kind_name}:{slug}` | {title} |"
 
 
+def append_module_index_row(registry_text: str, heading: str, location_line: str, row: str) -> str:
+    """The registry with `row` closing the table of the section `heading` opens, the section that lists one standard module's
+    records; a missing section is added at the end in the same layout: the heading, the line naming where the module's records
+    sit, and a table under the registry's first table's header."""
+    lines = registry_text.splitlines()
+    table_lines = [index for index, line in enumerate(lines) if line.startswith("|")]
+    if len(table_lines) < 2:
+        raise MalformedRecord("the index registry has no table to add a row to")
+    if heading not in lines:
+        header = lines[table_lines[0] : table_lines[0] + 2]
+        return "\n".join([*lines, "", heading, "", location_line, "", *header, row]).rstrip("\n").lstrip("\n") + "\n"
+    start = lines.index(heading) + 1
+    end = next((index for index in range(start, len(lines)) if lines[index].startswith("#")), len(lines))
+    section_table = [index for index in table_lines if start <= index < end]
+    if len(section_table) < 2:
+        raise MalformedRecord(f"the index registry's section `{heading}` has no table to add a row to")
+    insert_at = section_table[-1] + 1
+    return "\n".join([*lines[:insert_at], row, *lines[insert_at:]]) + "\n"
+
+
 def append_index_row(registry_text: str, row: str) -> str:
     lines = registry_text.splitlines()
     table_lines = [index for index, line in enumerate(lines) if line.startswith("|")]

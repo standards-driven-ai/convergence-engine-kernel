@@ -10,7 +10,7 @@ from string import Template
 
 from convergence_engine_kernel.declarations import home_field_names
 from convergence_engine_kernel.empty_fields import header_without_empty_fields
-from convergence_engine_kernel.errors import InvalidArgument, RecordExists
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, RecordExists
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
 from convergence_engine_kernel.grants.model import QUALIFIED_CAPABILITY_SEPARATOR, is_qualified_capability
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, minted_on, uuid_version
@@ -47,6 +47,7 @@ from convergence_engine_kernel.records.guardrails_in_force import guardrail_slug
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_value
 from convergence_engine_kernel.records.render import (
     append_index_row,
+    append_module_index_row,
     decision_slug,
     index_row,
     reference_object_lines,
@@ -58,6 +59,7 @@ from convergence_engine_kernel.records.render import (
     without_template_guidance,
     yaml_flow_list,
 )
+from convergence_engine_kernel.records.scopes import module_at
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field
 from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY, MEMBER_REQUEST
 
@@ -89,15 +91,45 @@ def _write_record(
     field_values: dict[str, str] | None = None,
 ) -> Path:
     path = _record_path(root, kind, slug, day, field_values)
-    index_path = root / index_registry if index_registry else None
-    updated_index = None
-    if index_path is not None and index_path.is_file():
-        updated_index = append_index_row(index_path.read_text(encoding="utf-8"), index_row(kind.cited_as, slug, title))
+    listed = _listed_in_index(root, index_registry, index_row(kind.cited_as, slug, title)) if index_registry else None
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(header_without_empty_fields(text, kind.required_fields), encoding="utf-8")
-    if index_path is not None and updated_index is not None:
-        index_path.write_text(updated_index, encoding="utf-8")
+    if listed is not None:
+        listed[0].write_text(listed[1], encoding="utf-8")
     return path
+
+
+def _repository_indexing(module_root: Path, index_registry: str) -> Path | None:
+    """The directory of the repository that indexes the records of the standard module at `module_root` in its own
+    `index_registry`: the nearest above the module holding it, never above the repository's top (where `.git` sits)."""
+    for directory in module_root.parents:
+        if (directory / index_registry).is_file():
+            return directory
+        if (directory / ".git").exists():
+            return None
+    return None
+
+
+def _listed_in_index(root: Path, index_registry: str, row: str) -> tuple[Path, str] | None:
+    """The index registry a new record is listed in, and its text with the record's row, read before anything is written so
+    that a row which cannot be placed refuses the record rather than being dropped. At `root`, its own index; in a standard
+    module without one, the module's section of the repository's index (`append_module_index_row`). None only where neither
+    exists: the repository keeps no index of the kind."""
+    own = root / index_registry
+    module = None if own.is_file() else module_at(root)
+    repository = _repository_indexing(root, index_registry) if module is not None else None
+    index_path = own if module is None else (repository / index_registry if repository is not None else None)
+    if index_path is None or not index_path.is_file():
+        return None
+    text = index_path.read_text(encoding="utf-8")
+    try:
+        if module is None or repository is None:
+            return index_path, append_index_row(text, row)
+        heading = f"## In the `{module.standard_module_slug}` Module"
+        location = f"`{(root.relative_to(repository) / PurePosixPath(index_registry).parent).as_posix()}/`."
+        return index_path, append_module_index_row(text, heading, location, row)
+    except MalformedRecord as error:
+        raise MalformedRecord(f"{index_path}: {error}; the record is not written") from error
 
 
 # Homes run four folders deep at most: a Change sits at changes/{YYYY}/{MM}/{DD}/{slug}.md.
