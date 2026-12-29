@@ -13,6 +13,7 @@ from typing import Any
 from convergence_engine_kernel.versions.version_form import VERSION_FIELD, VERSION_FORM, parsed_version
 
 RETIRED_READ_AT_FIELD = "read_at_commit"
+UNVERSIONED_KINDS = frozenset({"backlog_item"})  # a backlog item takes no version (guideline:versioning § A Record's Number)
 _FULL_COMMIT = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
 
@@ -60,6 +61,8 @@ def version_problem(entry: dict[str, Any]) -> str | None:
     """What is wrong with one reference object's version, by its form alone."""
     if RETIRED_READ_AT_FIELD in entry:
         return f"{RETIRED_READ_AT_FIELD} is retired: name the version read in {VERSION_FIELD} (`engine-migrate` writes it)"
+    if VERSION_FIELD in entry and entry.get("record_kind") in UNVERSIONED_KINDS:
+        return f"a {entry['record_kind']} takes no version: cite it without {VERSION_FIELD}"
     if VERSION_FIELD in entry and parsed_version(entry[VERSION_FIELD]) is None:
         return f"{VERSION_FIELD} is {VERSION_FORM}"
     return None

@@ -7,11 +7,11 @@ counts once, and editing a Change record after it merged changes no count (the e
 
 import contextlib
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from convergence_engine_kernel.backlog_only import is_backlog_item_path, is_backlog_only_change
+from convergence_engine_kernel.backlog_only import is_backlog_item_path
 from convergence_engine_kernel.versions import history, store
 from convergence_engine_kernel.versions.change_records import (
     CHANGE_RECORDS_DIRECTORY,
@@ -90,12 +90,16 @@ def touch_rows(own: list[CommitChanges], texts: dict[str, str]) -> list[store.To
     return rows
 
 
-def counts_versions(conn: sqlite3.Connection, declaration: ChangeDeclaration) -> bool:
-    """Whether a Change makes versions of what it covers: a backlog-only Change, one covering only records its commits
-    touched as backlog items, makes none (guideline:versioning § A Record's Number)."""
-    paths = store.record_paths(conn, (item.record_uuid for item in declaration.covered))
-    backlog_items = {record_uuid for record_uuid, at in paths.items() if any(is_backlog_item_path(path) for path in at)}
-    return not is_backlog_only_change(declaration, backlog_items)
+def backlog_items_among(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> frozenset[str]:
+    """The records among those given that a commit touched as backlog items: a backlog item takes no version, whatever
+    else its Change covers (guideline:versioning § A Record's Number)."""
+    paths = store.record_paths(conn, record_uuids)
+    return frozenset(record_uuid for record_uuid, at in paths.items() if any(is_backlog_item_path(path) for path in at))
+
+
+def uncounted_records(conn: sqlite3.Connection, declaration: ChangeDeclaration) -> frozenset[str]:
+    """The records a Change covers of which it makes no version: its backlog items."""
+    return backlog_items_among(conn, (item.record_uuid for item in declaration.covered))
 
 
 def _record_appearances(conn: sqlite3.Connection, first_parent: list[CommitChanges], seq_of: dict[str, int], texts: dict[str, str]) -> None:
@@ -104,7 +108,7 @@ def _record_appearances(conn: sqlite3.Connection, first_parent: list[CommitChang
         for path, declaration in _declarations_added(entry, texts):
             if store.change_seq(conn, declaration.change_uuid) is None:
                 covered = [(item.record_uuid, item.effect) for item in declaration.covered]
-                store.insert_change(conn, declaration.change_uuid, seq, path, covered, counts_versions(conn, declaration))
+                store.insert_change(conn, declaration.change_uuid, seq, path, covered, uncounted_records(conn, declaration))
             else:
                 store.insert_change_edit(conn, declaration.change_uuid, seq, path)
 
@@ -232,6 +236,6 @@ def pull_request_index(root: Path, base: str, head: str) -> VersionIndex:
     pull_request = range_index(root, base, head)
     for declaration in _declarations_at(root, pull_request.tip):
         covered = [(item.record_uuid, item.effect) for item in declaration.covered]
-        store.replace_covered(pull_request.conn, declaration.change_uuid, covered, counts_versions(pull_request.conn, declaration))
+        store.replace_covered(pull_request.conn, declaration.change_uuid, covered, uncounted_records(pull_request.conn, declaration))
     store.clear_change_edits(pull_request.conn)
     return pull_request

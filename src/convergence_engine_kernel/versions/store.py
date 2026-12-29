@@ -13,7 +13,7 @@ from pathlib import Path
 
 INDEX_DIRECTORY = "convergence-engine"
 INDEX_FILE = "versions.sqlite"
-INDEX_FORMAT = "2"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
+INDEX_FORMAT = "3"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
 BUSY_TIMEOUT_SECONDS = 30
 
 TABLES = (
@@ -108,21 +108,25 @@ def insert_line_commit(conn: sqlite3.Connection, seq: int, commit_id: str, commi
     conn.execute("INSERT INTO line_commits (seq, commit_id, committed_at) VALUES (?, ?, ?)", (seq, commit_id, committed_at))
 
 
-def _insert_covered(conn: sqlite3.Connection, change_uuid: str, seq: int, covered: Iterable[tuple[str, str]], counted: bool) -> None:
+def _insert_covered(
+    conn: sqlite3.Connection, change_uuid: str, seq: int, covered: Iterable[tuple[str, str]], uncounted: frozenset[str]
+) -> None:
     conn.executemany(
         "INSERT INTO covered (change_uuid, record_uuid, effect, seq, counted) VALUES (?, ?, ?, ?, ?)",
-        [(change_uuid, record_uuid, effect, seq, int(counted)) for record_uuid, effect in covered],
+        [(change_uuid, record_uuid, effect, seq, int(record_uuid not in uncounted)) for record_uuid, effect in covered],
     )
 
 
-def replace_covered(conn: sqlite3.Connection, change_uuid: str, covered: Iterable[tuple[str, str]], counted: bool = True) -> None:
+def replace_covered(
+    conn: sqlite3.Connection, change_uuid: str, covered: Iterable[tuple[str, str]], uncounted: frozenset[str] = frozenset()
+) -> None:
     """A Change's declared records, replaced by those its record now declares, at the seq it first reached the line.
-    `counted` is False for a Change that makes no version of what it covers (a backlog-only Change)."""
+    `uncounted` are the records it makes no version of (its backlog items)."""
     seq = change_seq(conn, change_uuid)
     if seq is None:
         return
     conn.execute("DELETE FROM covered WHERE change_uuid = ?", (change_uuid,))
-    _insert_covered(conn, change_uuid, seq, covered, counted)
+    _insert_covered(conn, change_uuid, seq, covered, uncounted)
 
 
 def change_seq(conn: sqlite3.Connection, change_uuid: str) -> int | None:
@@ -131,10 +135,15 @@ def change_seq(conn: sqlite3.Connection, change_uuid: str) -> int | None:
 
 
 def insert_change(
-    conn: sqlite3.Connection, change_uuid: str, seq: int, path: str, covered: Iterable[tuple[str, str]], counted: bool = True
+    conn: sqlite3.Connection,
+    change_uuid: str,
+    seq: int,
+    path: str,
+    covered: Iterable[tuple[str, str]],
+    uncounted: frozenset[str] = frozenset(),
 ) -> None:
     conn.execute("INSERT INTO changes (change_uuid, seq, path) VALUES (?, ?, ?)", (change_uuid, seq, path))
-    _insert_covered(conn, change_uuid, seq, covered, counted)
+    _insert_covered(conn, change_uuid, seq, covered, uncounted)
 
 
 def insert_change_edit(conn: sqlite3.Connection, change_uuid: str, seq: int, path: str) -> None:
@@ -192,7 +201,7 @@ class ChangeSinceRow:
     change_uuid: str
     effect: str
     path: str  # the Change record's path where it reached the line
-    counted: bool = True  # False for a Change that makes no version of the record (a backlog-only Change)
+    counted: bool = True  # False where the Change makes no version of the record (a backlog item)
 
 
 def record_changes_after(conn: sqlite3.Connection, record_uuid: str, after_seq: int) -> list[ChangeSinceRow]:

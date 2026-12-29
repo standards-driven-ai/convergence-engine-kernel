@@ -124,9 +124,8 @@ class TestNumbers:
         found = refresh(tmp_path)
         assert queries.record_number(found, OTHER) == 1
         assert [version.change_uuid for version in queries.record_versions(found, OTHER)] == []
-        assert queries.citation_state(found, tmp_path, citation("v1", OTHER)).status == "current"
 
-    def test_a_change_covering_a_backlog_item_and_more_makes_a_version_of_each(self, tmp_path: Path) -> None:
+    def test_a_change_covering_a_backlog_item_and_more_makes_a_version_of_the_others_alone(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         backlog_path = "backlog/a-gap.md"
         repository.request("add-gap", "merge", change_uuid(2), [Covered(OTHER, "added")], {backlog_path: record_text(OTHER, "a-gap", "x")})
@@ -138,7 +137,35 @@ class TestNumbers:
             {backlog_path: record_text(OTHER, "a-gap", "y"), RECORD_PATH: record_text(RECORD, "record", "y")},
         )
         found = refresh(tmp_path)
-        assert (queries.record_number(found, OTHER), queries.record_number(found, RECORD)) == (2, 2)
+        assert (queries.record_number(found, OTHER), queries.record_number(found, RECORD)) == (1, 2)
+        assert queries.record_versions(found, OTHER) == []
+        assert [version.change_uuid for version in queries.record_versions(found, RECORD)] == [change_uuid(1), change_uuid(3)]
+
+    def test_a_pull_request_covering_a_backlog_item_and_more_counts_the_others_alone(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        backlog_path = "backlog/a-gap.md"
+        repository.request("add-gap", "merge", change_uuid(2), [Covered(OTHER, "added")], {backlog_path: record_text(OTHER, "a-gap", "x")})
+        base = repository.head()
+        repository.start_branch("edit-both")
+        repository.write(backlog_path, record_text(OTHER, "a-gap", "y"))
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "y"))
+        repository.write_change(change_uuid(3), [Covered(OTHER, "altered"), Covered(RECORD, "altered")])
+        repository.commit("Edit both", change_uuid(3))
+        pull_request = index.pull_request_index(tmp_path, base, "HEAD")
+        counted = pull_request.conn.execute("SELECT record_uuid, counted FROM covered WHERE change_uuid = ?", (change_uuid(3),))
+        assert dict(counted.fetchall()) == {OTHER: 0, RECORD: 1}
+
+    def test_a_backlog_item_is_cited_with_no_version(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.request(
+            "add-gap", "merge", change_uuid(2), [Covered(OTHER, "added")], {"backlog/a-gap.md": record_text(OTHER, "a-gap", "x")}
+        )
+        found = refresh(tmp_path)
+        unversioned = queries.citation_state(found, tmp_path, citation(None, OTHER))
+        versioned = queries.citation_state(found, tmp_path, citation("v1", OTHER))
+        assert (unversioned.status, versioned.status) == ("current", "invalid")
+        assert "takes no version" in versioned.detail
+        assert queries.citation_state(found, tmp_path, citation(None)).status == "invalid"  # any other record names one
 
     def test_a_backlog_item_edited_with_no_change_is_no_disagreement(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -396,6 +423,11 @@ class TestCitationsOfAResult:
             assert version_problem({"version": good}) is None
         for bad in ("v0", "3", "v3+", "v3+0a1b2", "v3+0A1B2C", "v3-0a1b2c", "V3", 3):
             assert version_problem({"version": bad}) is not None
+
+    def test_a_backlog_item_is_cited_with_no_version(self) -> None:
+        assert version_problem({"record_kind": "backlog_item", "record_uuid": OTHER}) is None
+        assert "takes no version" in (version_problem({"record_kind": "backlog_item", "version": "v1"}) or "")
+        assert version_problem({"record_kind": "decision", "version": "v1"}) is None
 
 
 class TestAgreement:

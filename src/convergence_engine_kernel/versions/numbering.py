@@ -111,7 +111,9 @@ def version_to_cite(
     Change of this request makes. `open_changes` maps each Change in the working tree, not yet merged, to the records it
     covers; `migrating`, to those it covers only as `migrated`. Where several cover the record and exactly one does more
     than migrate it, that one is cited, since a migration raises no number. The tag is unique among every Change covering
-    the record."""
+    the record. A backlog item takes no version, so is refused, whatever Changes cover it."""
+    if queries.is_backlog_item(index, record_uuid):
+        raise InvalidArgument(f"{record_uuid}: {queries.BACKLOG_ITEM_UNVERSIONED}")
     current = queries.record_number(index, record_uuid)
     covering = sorted(change for change, records in open_changes.items() if record_uuid in records)
     if change_uuid is not None:

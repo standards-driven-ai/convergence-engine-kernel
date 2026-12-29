@@ -15,7 +15,7 @@ from convergence_engine_kernel.versions import history, store
 from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, MIGRATING_EFFECT, misplaced_change_record
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
-from convergence_engine_kernel.versions.index import VersionIndex
+from convergence_engine_kernel.versions.index import VersionIndex, backlog_items_among
 from convergence_engine_kernel.versions.version_form import VERSION_FORM, PendingVersion, changes_named, parsed_version
 
 UNDECLARED_EFFECTS = frozenset({"superseded"})  # a Change may declare these without its commits touching the record
@@ -93,7 +93,7 @@ def line_position(index: VersionIndex, root: Path, revision: str) -> int:
 
 
 def _listed(row: store.ChangeSinceRow) -> bool:
-    """Whether a Change is a version of the record: a migration's touch and a backlog-only Change are not."""
+    """Whether a Change is a version of the record: a migration's touch, and any Change's of a backlog item, are not."""
     return row.counted and row.effect != MIGRATING_EFFECT
 
 
@@ -117,7 +117,7 @@ class RecordHistory:
 
     def versions(self) -> list[Version]:
         """Every Change that reached the line for the record, each with the record's number once it had; a migration's
-        mechanical touch, and a backlog-only Change, is no version of it."""
+        mechanical touch is no version of it, and a backlog item has none."""
         versions = []
         number = 1
         for row in self.rows:
@@ -279,9 +279,21 @@ def changes_since(index: VersionIndex, record_uuid: str, after_seq: int) -> list
     return record_history(index, record_uuid).changes_after(after_seq)
 
 
+BACKLOG_ITEM_UNVERSIONED = "a backlog item takes no version: cite it without one"
+
+
+def is_backlog_item(index: VersionIndex, record_uuid: str) -> bool:
+    """Whether the line holds the record as a backlog item, which takes no version (guideline:versioning § A Record's Number)."""
+    return record_uuid in backlog_items_among(index.conn, [record_uuid])
+
+
 def citation_state(index: VersionIndex, root: Path, citation: Citation) -> CitationState:
     if citation.workspace_uuid or not store.record_is_known(index.conn, citation.record_uuid):
         return CitationState(citation, "unchecked", "the record is held by another repository, which answers for it")
+    if is_backlog_item(index, citation.record_uuid):
+        if citation.version is not None:
+            return CitationState(citation, "invalid", BACKLOG_ITEM_UNVERSIONED)
+        return CitationState(citation, "current", "a backlog item takes no version, so its citation is never out of date")
     history = record_history(index, citation.record_uuid)
     seq = _read_seq(index, history, citation)
     if isinstance(seq, CitationState):

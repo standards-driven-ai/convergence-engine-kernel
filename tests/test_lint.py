@@ -464,6 +464,11 @@ class TestReferences:
     def test_each_malformed_reference_is_found(self, cites_decisions: str) -> None:
         assert check_decision(decision_text(HEADER + cites_decisions + "\n")) == ["REFERENCE_OBJECT"]
 
+    def test_a_backlog_item_is_cited_with_no_version(self) -> None:
+        cited = f"cites_backlog_items:\n  - {{record_kind: backlog_item, record_uuid: {fixed_uuid(9, 4)}, record_title: Y"
+        assert check_decision(decision_text(HEADER + cited + ", version: v1}\n")) == ["REFERENCE_OBJECT"]
+        assert check_decision(decision_text(HEADER + cited + "}\n")) == []
+
     def test_an_empty_reference_list_is_malformed_and_left_out(self) -> None:
         assert check_decision(decision_text(HEADER + "cites_decisions: []\n")) == ["REFERENCE_OBJECT", "EMPTY_OPTIONAL_FIELD"]
 

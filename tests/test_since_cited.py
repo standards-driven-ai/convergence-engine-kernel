@@ -508,3 +508,35 @@ def test_a_clone_without_the_pinned_commit_or_no_recorded_commit_fails_loud(tmp_
     with pytest.raises(KernelError, match="records no commit"):
         cli.kernel_history(index, kernel.path, None)
     assert cli.kernel_history(index, None, "f" * 40) is None
+
+
+def backlog_text(record_uuid: str, slug: str) -> str:
+    header = f'backlog_item_uuid: {record_uuid}\nbacklog_item_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 4\n'
+    return f"---\n{header}---\n\n# {slug}\n\nA gap.\n"
+
+
+def test_a_backlog_item_is_unversioned_with_its_current_text_and_needs_no_history(tmp_path: Path) -> None:
+    repository = seeded(tmp_path)
+    repository.write("backlog/a-gap.md", backlog_text(standing_uuid(30), "a-gap"))
+    body = "Follows `backlog:a-gap`."
+    references = reference("backlog_item", standing_uuid(30), "a-gap")
+    repository.write(CITING_PATH, guideline_text(CITING, "citing", body, f"governed_by:\n{references}"))
+    repository.commit("Cite a backlog item")
+    index = open_current_index(tmp_path)
+    reader = relations.Reader(index.conn, index.catalog)
+
+    def no_history() -> VersionIndex:
+        raise AssertionError("a backlog item needs no history")
+
+    found = since_cited.since_cited(reader, tmp_path, relations.require_subject(reader, CITING_PATH), (), no_history)
+    assert [view.status for view in found.views] == [since_cited.UNVERSIONED]
+    assert found.views[0].current_text is not None and "A gap." in found.views[0].current_text
+
+
+def test_a_backlog_item_cited_in_the_body_as_a_plain_id_is_unversioned(tmp_path: Path) -> None:
+    repository = seeded(tmp_path)
+    repository.write("backlog/a-gap.md", backlog_text(standing_uuid(30), "a-gap"))
+    repository.write(CITING_PATH, guideline_text(CITING, "citing", "Follows `backlog:a-gap` and `guideline:target`."))
+    repository.commit("Cite in prose")
+    statuses = {view.citation.record_uuid: view.status for view in answer(tmp_path).views}
+    assert statuses == {standing_uuid(30): since_cited.UNVERSIONED, TARGET: since_cited.NO_VERSION_CITED}

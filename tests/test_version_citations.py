@@ -189,6 +189,17 @@ class TestVersionToCite:
         assert version_to_cite(index, RECORD, coverage, None) == f"v2+{tag(open_change, 7)}"
         assert version_to_cite(index, OTHER, coverage, None) == "v1"
 
+    def test_a_backlog_item_takes_no_version_to_cite(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = seeded(tmp_path)
+        repository.write("backlog/a-gap.md", record_text(OTHER, "a-gap", "x"))
+        repository.commit("Log a gap")
+        index = refresh(tmp_path)
+        with pytest.raises(InvalidArgument, match="takes no version"):
+            version_to_cite(index, OTHER, {}, None)
+        assert version_to_cite(index, RECORD, {}, None) == "v1"
+        assert versions_main(["--root", str(tmp_path), "cite", OTHER]) == 2
+        assert "takes no version" in capsys.readouterr().err
+
     def test_several_open_changes_need_one_named(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)

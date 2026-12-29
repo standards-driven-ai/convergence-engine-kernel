@@ -13,6 +13,9 @@ that holds the pinned commit (`KernelHistory`). Its Changes are those up to the 
 the pinned one, the copy the installed kernel carries. Without such a clone it is held elsewhere, and the view says how
 to give one.
 
+A backlog item takes no version (guideline:versioning § A Record's Number), so a citation of it is listed as unversioned,
+with its current text when cited in a field.
+
 A living record cited by a plain ID (`kind:slug` or its UUID), in the body or in a front-matter field, names no version,
 so it is listed once as "no version cited", without its text: the reader can follow it with `show`, or cite it with a
 version.
@@ -44,6 +47,9 @@ NOT_RESOLVABLE = "not resolvable"
 NOT_LIVING = "not living"
 HELD_ELSEWHERE = "held elsewhere"
 NO_HISTORY = "no history here"
+UNVERSIONED = "unversioned"
+BACKLOG_ITEM_KIND = "backlog"  # how a backlog item's kind is cited
+BACKLOG_ITEM_DETAIL = "a backlog item takes no version, so its current text is the one to read"
 PROSE_FIELD = "body"  # the field a view names for a living record cited in the body as a plain ID
 
 
@@ -170,6 +176,8 @@ def _view_before_history(
     if not _is_living(reader, target):
         return CitedView(citation, target, NOT_LIVING, "its text is never edited in place, so every citation of it reads the same text")
     current = (root / target.path).read_text(encoding="utf-8")
+    if target.kind == BACKLOG_ITEM_KIND:
+        return CitedView(citation, target, UNVERSIONED, BACKLOG_ITEM_DETAIL, current_text=current)
     source = sources(target.path)
     if isinstance(source, str):
         return CitedView(citation, target, HELD_ELSEWHERE, source, current_text=current)
@@ -249,6 +257,9 @@ def plain_id_views(
         in_front_matter = edge.section == FRONT_MATTER_SECTION
         citation = Citation(edge.relation if in_front_matter else PROSE_FIELD, target.record_uuid, target.title, None)
         where = f"in {edge.relation}" if in_front_matter else f"in the body (§ {edge.section})"
+        if target.kind == BACKLOG_ITEM_KIND:
+            views[target.record_uuid] = CitedView(citation, target, UNVERSIONED, f"cited {where}; {BACKLOG_ITEM_DETAIL}")
+            continue
         detail = f"cited {where} as `{edge.raw}`, a plain ID, which names no version"
         views[target.record_uuid] = CitedView(citation, target, NO_VERSION_CITED, detail)
     return list(views.values())
