@@ -11,6 +11,9 @@ governed_by:
   - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Shape"}
   - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Example"}
   - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Conformance Question"}
+  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Shape"}
+  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Example"}
+  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Conformance Question"}
 cites_guidelines:
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
 ---
@@ -23,7 +26,7 @@ The citation a statement carries for its source, wherever `guideline:sourcing-an
 
 ## Shape
 
-A citation takes one of five forms, chosen by what its source is. A date alone ("the Tuesday conversation") is never a citation.
+A citation takes one of six forms, chosen by what its source is. A date alone ("the Tuesday conversation") is never a citation.
 
 ### A web source
 
@@ -45,6 +48,10 @@ A file of the Standards-Driven AI repositories that the citing repository cannot
 
 The record that holds it. A statement held only in a conversation is recorded before it is cited.
 
+### A test of the tool
+
+For a behaviour no documentation states (`guideline:sourcing-and-citation` § Where No Documentation Says, Test): the date it ran, the tool and its version, the steps, enough to repeat them, and the outcome observed; beside it, the documentation searched that says nothing on the point, cited in its own form with the date read.
+
 ## Example
 
 ```markdown
@@ -53,8 +60,9 @@ The example service's request timeout is raised to 60 seconds (Example Organizat
 Citations are dated only where the source may change (`decision:2026-12-03-a-citation-is-dated-only-where-its-source-may-change`).
 The citation forms are a data-shape pattern (`decision:2026-12-09-citation-forms-are-a-data-shape-pattern`, which holds the member's stated approval).
 The use-case standard module is declared by its manifest (`convergence-engine-standards`, `standard-modules/result-kind/use-case/module.yaml`).
+The example tool exits 0 when given no paths (tested 2026-12-09 with example-tool 4.2.1: ran `example-tool check` with no arguments in an empty repository; it printed nothing and exited 0; its documentation does not say, Check command, Example Organization, https://example.org/docs/check, read 2026-12-09).
 ```
 
 ## Conformance Question
 
-> Does this citation give every part its form above requires for its kind of source, is it more than a date alone, and does it cite a file of the kernel, an engine or the standards repository by repository and path rather than by web URL?
+> Does this citation give every part its form above requires for its kind of source, is it more than a date alone, does it cite a file of the kernel, an engine or the standards repository by repository and path rather than by web URL, and does a test of the tool give its date, tool and version, steps and outcome beside the documentation gap?

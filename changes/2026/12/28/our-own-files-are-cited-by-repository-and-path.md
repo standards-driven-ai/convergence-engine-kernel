@@ -1,19 +1,19 @@
 ---
 change_uuid: 01a2bde2-573b-77d4-9061-70a7903184f5
 change_slug: our-own-files-are-cited-by-repository-and-path
-title: "A file of the kernel, an engine or the standards repository is cited by repository and path"
+title: "A file of the kernel, an engine or the standards repository is cited by repository and path, and an undocumented behaviour by a test of the tool"
 record_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [sourcing]
 recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
-covers_records: [{record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, effect: altered}, {record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, effect: altered}, {record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, effect: added}]
+covers_records: [{record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, effect: altered}, {record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, effect: altered}, {record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, effect: added}, {record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
   - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Decisions", version: v1+237837}
 ---
 
-# A file of the kernel, an engine or the standards repository is cited by repository and path
+# A file of the kernel, an engine or the standards repository is cited by repository and path, and an undocumented behaviour by a test of the tool
 
 ## Change
 
@@ -21,9 +21,11 @@ conforms_to:
 
 In the pattern, the Decision is named for § Shape, § Example and § Conformance Question, each part the form changed (`CHANGED_PART_BACKED`).
 
+**A test of the tool.** Carried here, since this Change alters both standards in this pull request. `guideline:sourcing-and-citation` gains § Where No Documentation Says, Test, beside § The Owning Source: where no documentation says how a tool or vendor behaves, the behaviour is tested and the test may be cited; the documentation gap is still noted; and the test is recorded in the record whose statement rests on it, as `guideline:harness-support` § Notes already does, since the kernel keeps no store of test results. `pattern:citation-form` gains a sixth form, a test of the tool (the date, the tool and its version, the steps and the outcome, beside the gap), with an example and a clause of its conformance question. Both are backed by the draft Decision `decision:2026-12-28-where-no-documentation-says-a-test-is-cited`, added here and named with `backs_section` for each part it changed.
+
 ## Rationale
 
-The maintainer ruled, for this request, that the Standards-Driven AI repositories' own files are cited by repository file path, never by web URL. The citation pattern is where every citation's shape is given, so the form goes there and the guideline points to it. The Decision is a directive, and its standing rule is a line in the standards for its subject, as `guideline:writing-records` § Decisions, 10, requires. No lint check is added: a check would fail every engine at its next pin move, since the engine repository templates render web links to the kernel's files into each engine's `CLAUDE.md` and `README.md`.
+The maintainer ruled, for this request, that the Standards-Driven AI repositories' own files are cited by repository file path, never by web URL. The citation pattern is where every citation's shape is given, so the form goes there and the guideline points to it. The Decision is a directive, and its standing rule is a line in the standards for its subject, as `guideline:writing-records` § Decisions, 10, requires. The maintainer ruled, in the same request, that where no documentation says how a tool or vendor behaves, the engines test it and may cite the test; the citation pattern gives its form for the same reason. No lint check is added: a check would fail every engine at its next pin move, since the engine repository templates render web links to the kernel's files into each engine's `CLAUDE.md` and `README.md`.
 
 ## Consequences
 

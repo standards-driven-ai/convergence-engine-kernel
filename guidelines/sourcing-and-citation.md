@@ -9,6 +9,7 @@ governed_by:
   - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
   - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Citation Form"}
+  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Where No Documentation Says, Test"}
 ---
 
 # Sourcing and Citation
@@ -37,9 +38,18 @@ The owning source is the party that controls the fact: a vendor's own documentat
 - When a secondhand source reports a primary one, trace it to the primary before citing. If the primary cannot be reached, cite the secondhand source, say that it is secondhand, and mark the statement `TODO(verify)`.
 - Verify at the surface actually in use. General documentation may describe a capability a particular interface lacks; the surface a member would act on is the one that counts.
 
+## Where No Documentation Says, Test
+
+Where no documentation of a tool or vendor says how it behaves at the surface in use, test the behaviour and cite the test (why: `decision:2026-12-28-where-no-documentation-says-a-test-is-cited`).
+
+1. **Note the gap.** The statement still says what documentation was searched, where and when, and that it says nothing on the point (§ Absence Claims Need a Cited Search). A test never stands in for documentation that exists.
+2. **The citation carries** the date the test ran, the tool and its version, the steps, enough to repeat them, and the outcome observed, in the form `pattern:citation-form` § A test of the tool gives.
+3. **Record the test in the record whose statement rests on it**, as `guideline:harness-support` § Notes records what was verified live. The kernel keeps no store of test results: a run log and a procedure run record other work, and a consideration's working papers are removed once captured. Another record relying on the same result cites that record. Once a source kind exists (`backlog:source-records`), a test result is saved as a source and cited as one.
+4. **A test speaks for the version it ran.** State the behaviour of that version, not a promise of the tool's, and test again before relying on it at another version.
+
 ## Citation Form
 
-A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, a file of the kernel, an engine or the standards repository, or a member's statement. A file of these repositories is cited by the repository's name and the file's path, never by its web URL, consistently everywhere (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`).
+A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, a file of the kernel, an engine or the standards repository, a member's statement, or a test of the tool. A file of these repositories is cited by the repository's name and the file's path, never by its web URL, consistently everywhere (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`).
 
 ## Unknowns Are Marked, Never Filled
 
