@@ -53,6 +53,7 @@ from convergence_engine_kernel.records.create import (
     find_record,
     with_cites_lines,
 )
+from convergence_engine_kernel.records.objection_raising import raised_by_given
 from convergence_engine_kernel.records.overturn import overturn_assumption
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.recorded_by import BriefGiven, RecordedBy, recorded_by_from_harness
@@ -214,7 +215,15 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     objection.add_argument("--slug", required=True, help="the words after the date, joined by hyphens")
     objection.add_argument("--title", required=True, help="the objection in a few words; becomes its H1")
     objection.add_argument("--objects-to", required=True, help="the UUID of the Change or Decision objected to")
-    objection.add_argument("--date", type=_date, default=None, help="the day it is raised (default: today)")
+    objection.add_argument(
+        "--date", type=_date, default=None, help="the day it is raised (default: the day of --stated-at in UTC, else today)"
+    )
+    objection.add_argument(
+        "--raised-by", default=None, help="where an agent records it: the UUID of the member who raised it (with --stated-at)"
+    )
+    objection.add_argument(
+        "--stated-at", default=None, help="where an agent records it: when the member stated it, with an offset (ISO 8601); written in UTC"
+    )
     _add_scope_argument(objection)
     _add_recorded_by_arguments(objection)
 
@@ -573,14 +582,17 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             scope=requested_scope(root, "assumption", arguments.scope, modules),
         )
     elif arguments.kind == "objection":
+        recorded_by = _recorded_by(root, arguments)
+        raised = raised_by_given(recorded_by, arguments.raised_by, arguments.stated_at)
         path = create_objection(
             root,
-            arguments.date or today,
+            arguments.date or (raised.stated_at.date() if raised is not None else today),
             arguments.slug,
             arguments.title,
             arguments.objects_to,
-            _recorded_by(root, arguments),
+            recorded_by,
             scope=requested_scope(root, "objection", arguments.scope, modules),
+            raised=raised,
         )
     elif arguments.kind == "waiver":
         path = create_waiver(

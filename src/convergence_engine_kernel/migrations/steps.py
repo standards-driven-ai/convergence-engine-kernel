@@ -1168,9 +1168,11 @@ GRANTS_LEAVE_OUT_EMPTY_NARROWING = MigrationStep(
 # from 4 to 5, where `recorded_by` becomes required; a record with no `recorded_by`, one holding only the recording engine,
 # or one in the agent form written before `harness` and `effort` existed, is given a value. Where the repository holds a
 # member's attestation stating what made its records (`Backfill`, given by engine-migrate), each such record takes the
-# agent form it states, marked `attested_in` it; elsewhere, nothing is invented and the record says why the maker is not
-# known: `predates-named-agents` for the old agent form, written while an empty agent name stood for the main session,
-# `predates-field` for the rest. A member's form is left as it is. Change and Assumption stay at 2, unreleased.
+# agent form of the attestation's group that lists it, else of its `remaining` group, marked `attested_in` it; a value
+# an earlier run wrote from the same attestation is rewritten when the attestation now states otherwise. Elsewhere,
+# nothing is invented and the record says why the maker is not known: `predates-named-agents` for the old agent form,
+# written while an empty agent name stood for the main session, `predates-field` for the rest. A member's form is left as
+# it is. Change and Assumption stay at 2, unreleased.
 _RECORDED_BY_REQUIRED_RAISES = {"objection_uuid": 4, "backlog_item_uuid": 4}
 _RECORDED_BY_KINDS = ("change_uuid", "assumption_uuid", "objection_uuid", "backlog_item_uuid")
 _RECORDED_BY_LINE = re.compile(r"^recorded_by:[ \t]*(?P<value>[^\n]*)\n", re.MULTILINE)
@@ -1184,14 +1186,28 @@ _RECORDED_BY_FOLLOWS = {
 
 
 @dataclass(frozen=True)
-class Backfill:
-    """What a member's attestation states made a repository's records: the agent form's pairs after the engine
-    (`agent_definition: {…}, model: …, harness: …, effort: …`), the engine where a record names none, and the reference
-    object of the attestation itself."""
+class AttestedForm:
+    """One group of an attestation: the agent form's pairs after the engine (`agent_definition: {…}, model: …, harness:
+    …, effort: …`) and the engine where a record names none."""
 
     agent_pairs: str
     engine_uuid: str | None
+
+
+@dataclass(frozen=True)
+class Backfill:
+    """What a member's attestation states made a repository's records: the form each listed record takes, by UUID, the
+    form every other record takes (None where the attestation states none), and the attestation itself, by UUID and as a
+    reference object."""
+
+    attestation_uuid: str
     attested_in: str
+    by_record: Mapping[str, AttestedForm]
+    remaining: AttestedForm | None
+
+    def form_for(self, record_uuid: str | None) -> AttestedForm | None:
+        listed = self.by_record.get(record_uuid) if record_uuid is not None else None
+        return listed if listed is not None else self.remaining
 
 
 def _recorded_by_mapping(raw: str) -> Mapping[str, object] | None:
@@ -1209,53 +1225,77 @@ def _recorded_by_needs_value(value: Mapping[str, object] | None) -> bool:
     return not keys or ("agent_definition" in keys and "harness" not in keys)
 
 
-def _recorded_by_pending(text: str) -> bool:
+def _cites_attestation(value: Mapping[str, object], backfill: Backfill | None) -> bool:
+    """A value an earlier run wrote from this attestation, which follows it while the attestation is a draft."""
+    attested = value.get("attested_in")
+    return backfill is not None and isinstance(attested, Mapping) and attested.get("record_uuid") == backfill.attestation_uuid
+
+
+def _record_uuid(fields: str, key: str) -> str | None:
+    found = _top_level_key_line(key).search(fields)
+    return found.group(0).split(":", 1)[1].strip() if found is not None else None
+
+
+def _recorded_by_value_given(value: Mapping[str, object] | None, backfill: Backfill | None, record_uuid: str | None) -> str:
+    engine = value.get("engine_uuid") if value is not None else None
+    form = backfill.form_for(record_uuid) if backfill is not None else None
+    if backfill is not None and form is not None:
+        engine = engine if engine is not None else form.engine_uuid
+        head = f"engine_uuid: {engine}, " if engine is not None else ""
+        return f"{{{head}{form.agent_pairs}, attested_in: {backfill.attested_in}}}"
+    reason = "predates-named-agents" if value is not None and "agent_definition" in value else "predates-field"
+    head = f"engine_uuid: {engine}, " if engine is not None else ""
+    return f"{{{head}not_known_because: {reason}}}"
+
+
+def _replacement(fields: str, key: str, backfill: Backfill | None) -> str | None:
+    """The `recorded_by` value this record should take, or None where it keeps its own."""
+    line = _RECORDED_BY_LINE.search(fields)
+    record_uuid = _record_uuid(fields, key)
+    if line is None:
+        return _recorded_by_value_given(None, backfill, record_uuid)
+    value = _recorded_by_mapping(line["value"])
+    if value is None:
+        return None
+    if _recorded_by_needs_value(value):
+        return _recorded_by_value_given(value, backfill, record_uuid)
+    if _cites_attestation(value, backfill):
+        given = _recorded_by_value_given({"engine_uuid": value["engine_uuid"]} if "engine_uuid" in value else None, backfill, record_uuid)
+        return given if _recorded_by_mapping(given) != value else None
+    return None
+
+
+def _rises(fields: str, key: str) -> bool:
+    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
+    return key in _RECORDED_BY_REQUIRED_RAISES and version is not None and int(version["version"]) == _RECORDED_BY_REQUIRED_RAISES[key]
+
+
+def _recorded_by_pending(text: str, backfill: Backfill | None) -> bool:
     header = _RECORD_HEADER.match(text)
     if header is None or _identity_key(header["header"]) not in _RECORDED_BY_KINDS:
         return False
     fields, key = header["header"], _identity_key(header["header"])
-    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
-    if key in _RECORDED_BY_REQUIRED_RAISES and version is not None and int(version["version"]) == _RECORDED_BY_REQUIRED_RAISES[key]:
-        return True
-    line = _RECORDED_BY_LINE.search(fields)
-    if line is None:
-        return True
-    value = _recorded_by_mapping(line["value"])
-    return value is not None and _recorded_by_needs_value(value)
-
-
-def _recorded_by_value_given(value: Mapping[str, object] | None, backfill: Backfill | None) -> str:
-    engine = value.get("engine_uuid") if value is not None else None
-    if backfill is not None:
-        engine = engine if engine is not None else backfill.engine_uuid
-        head = f"engine_uuid: {engine}, " if engine is not None else ""
-        return f"{{{head}{backfill.agent_pairs}, attested_in: {backfill.attested_in}}}"
-    reason = "predates-named-agents" if value is not None and "agent_definition" in value else "predates-field"
-    head = f"engine_uuid: {engine}, " if engine is not None else ""
-    return f"{{{head}not_known_because: {reason}}}"
+    return _rises(fields, key) or _replacement(fields, key, backfill) is not None
 
 
 def _with_recorded_by(text: str, backfill: Backfill | None) -> str:
     header = _RECORD_HEADER.match(text)
     assert header is not None  # in_old_shape held
     fields, key = header["header"], _identity_key(header["header"])
-    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
-    if key in _RECORDED_BY_REQUIRED_RAISES and version is not None and int(version["version"]) == _RECORDED_BY_REQUIRED_RAISES[key]:
+    if _rises(fields, key):
         fields = _RECORD_SCHEMA_VERSION_LINE.sub(f"record_schema_version: {_RECORDED_BY_REQUIRED_RAISES[key] + 1}", fields, count=1)
+    given = _replacement(fields, key, backfill)
     line = _RECORDED_BY_LINE.search(fields)
-    if line is not None:
-        value = _recorded_by_mapping(line["value"])
-        if value is not None and _recorded_by_needs_value(value):
-            fields = fields[: line.start()] + f"recorded_by: {_recorded_by_value_given(value, backfill)}\n" + fields[line.end() :]
-    else:
-        new_line = f"recorded_by: {_recorded_by_value_given(None, backfill)}\n"
+    if given is not None and line is not None:
+        fields = fields[: line.start()] + f"recorded_by: {given}\n" + fields[line.end() :]
+    elif given is not None:
         at = len(fields)
         for follows in _RECORDED_BY_FOLLOWS[key]:
             found = _top_level_key_line(follows).search(fields)
             if found is not None:
                 at = found.end()
                 break
-        fields = fields[:at] + new_line + fields[at:]
+        fields = fields[:at] + f"recorded_by: {given}\n" + fields[at:]
     return text[: header.start("header")] + fields + text[header.end("header") :]
 
 
@@ -1264,7 +1304,7 @@ def recorded_by_is_required(backfill: Backfill | None) -> MigrationStep:
     return MigrationStep(
         step_slug="recorded-by-is-required",
         file_names=(),
-        in_old_shape=_recorded_by_pending,
+        in_old_shape=lambda text: _recorded_by_pending(text, backfill),
         migrate=lambda text: _with_recorded_by(text, backfill),
         file_suffixes=(".md",),
         applies_to=_is_not_a_template,

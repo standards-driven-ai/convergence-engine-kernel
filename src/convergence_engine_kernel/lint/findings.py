@@ -123,6 +123,7 @@ CHECK_IDS = (
     "KNOWN_MODELS",
     "ATTESTATION",
     "ATTESTATION_UNSIGNED",
+    "OBJECTION_RAISED",
     # Assumptions and waivers (guideline:assumptions-objections-and-waivers)
     "ASSUMPTION_GATE",
     "ASSUMPTION_OVERTURN",

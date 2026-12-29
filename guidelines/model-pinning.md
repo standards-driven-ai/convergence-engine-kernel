@@ -7,6 +7,7 @@ standing: active
 governed_by:
   - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
   - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Known Models"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "The Kernel's Defaults"}
 ---
 
 # Model Pinning
@@ -31,7 +32,7 @@ In `model-grades.yaml`, shipped with the kernel. `standard` is `advanced` for ev
 | `proficient` | `claude-sonnet-5-5` | none pinned |
 | `light` | `claude-haiku-5-5` | none pinned |
 
-Kimi K3.1 Pro is named through the `moonshotai` provider. Its ID is in the model catalog OpenCode reads (models.dev, provider `moonshotai`, read 2026-12-08T10:30:00Z); no session has run it. Its grade against the others is not yet measured.
+Kimi K3.1 Pro is named through the `moonshotai` provider. Its ID is in the model catalog OpenCode reads (models.dev, provider `moonshotai`, read 2026-12-08T10:30:00Z); no session has run it. Its grade against the others is not yet measured. It stays OpenCode's default while it is untested (§ Known Models), so until a recorded run has used it, an OpenCode session on the default pin can make no Assumption, Change, objection or backlog item in an official repository, and so no commit there; it works there on a tested model, or works in a workspace.
 
 ## Changing the Pins
 
@@ -59,8 +60,9 @@ A new harness gets its grades pinned in `model-grades.yaml` when it is added.
 Every model a pin, an agent definition or a record names is a known model (`decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model`).
 
 - **The list only grows.** The kernel's `known-models.yaml` maps each model ID it knows to `{tested_since: YYYY-MM-DD}` or `{}`; a repository adds its own in `.engine-harness.yaml`, `known_models: [ID, …]`. No entry is removed, since every record naming the model would then fail. Pins, an agent definition's `model` and its `harness_models` (normalised as `guideline:harness-support` § What Made a Record says) name listed models (`KNOWN_MODELS`).
-- **Tested** means the kernel's list gives the model `tested_since`: the day the kernel first pinned it in `model-grades.yaml`, read from that file's history. Pinning follows testing with the engines (`guideline:harness-support` § Adding a Harness), so a model the kernel pins is listed as tested in the same change (`KNOWN_MODELS` checks it in the kernel), and keeps its date after the pins move on. A repository's own additions are never tested. No other standing is stored: which models are pinned now is read from the pins.
+- **Tested** means a recorded run has used the model: the kernel's list gives it `tested_since`, the day of the first record in the kernel whose `recorded_by` the harness wrote naming it, the agent form without `attested_in`. That record shows the run, since only a harness's shell running an agent on that model writes it; a backfill shows none, and neither does a pin. `KNOWN_MODELS` checks in the kernel that each model with `tested_since` has such a record. A model keeps its date after the pins move on, and pinning a model does not test it. A repository's own additions are never tested. No other standing is stored: which models are pinned now is read from the pins.
 - **Where it matters.** A record made in an official repository names a tested model (`RECORDED_BY`); in its own workspaces a group may use any known model. A record valid when it was made stays valid, since neither its model's entry nor its date ever goes.
+- **Today** only `claude-opus-5-5` is tested. Claude Fable 5.2, Claude Sonnet 5.5, Claude Haiku 5.5, Kimi K3.1 Pro and GLM-5.4 are pinned or named but untested, so an agent on one of them makes no record of these kinds in an official repository until a recorded run has used it.
 
 ## Agent Definitions
 

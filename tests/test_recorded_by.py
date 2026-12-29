@@ -22,6 +22,7 @@ from convergence_engine_kernel.records.recorded_by import (
     MakerNotKnown,
     RecordedByContext,
     RecordingContext,
+    attested_groups,
     brief_content_problems,
     brief_file_text,
     brief_sha256,
@@ -556,3 +557,34 @@ class TestTheCommand:
     def test_the_old_arguments_are_gone(self, engine_repository: Path, removed: str) -> None:
         with pytest.raises(SystemExit):
             self.new(engine_repository, *self.ASSUMPTION, removed, "x")
+
+
+class TestAttestedGroups:
+    AGENT: ClassVar[dict[str, Any]] = {"agent_definition": {"record_kind": "agent_definition"}, "model": "m", "harness": "h", "effort": "e"}
+    FIRST, SECOND = "00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2"
+
+    def test_listed_groups_and_one_remaining_group_are_read_in_order(self) -> None:
+        groups, problems = attested_groups(
+            [{"applies_to": [self.FIRST, self.SECOND], "recorded_by": self.AGENT}, {"applies_to": "remaining", "recorded_by": self.AGENT}]
+        )
+        assert problems == []
+        assert [group.record_uuids for group in groups] == [(self.FIRST, self.SECOND), None]
+
+    @pytest.mark.parametrize(
+        ("value", "problem"),
+        [
+            (None, "list of groups"),
+            ([], "list of groups"),
+            ([{"recorded_by": AGENT}], "list of groups"),
+            ([{"applies_to": "remaining", "recorded_by": {"member_uuid": MEMBER}}], "an agent form"),
+            ([{"applies_to": "remaining", "recorded_by": {**AGENT, "attested_in": {}}}], "without attested_in"),
+            ([{"applies_to": [], "recorded_by": AGENT}], "non-empty list of record UUIDs"),
+            ([{"applies_to": ["not-a-uuid"], "recorded_by": AGENT}], "non-empty list of record UUIDs"),
+            ([{"applies_to": [FIRST], "recorded_by": AGENT}, {"applies_to": [FIRST], "recorded_by": AGENT}], "in more than one"),
+            ([{"applies_to": "remaining", "recorded_by": AGENT}, {"applies_to": "remaining", "recorded_by": AGENT}], "at most one group"),
+        ],
+    )
+    def test_a_malformed_statement_reads_as_no_groups_and_says_why(self, value: Any, problem: str) -> None:
+        groups, problems = attested_groups(value)
+        assert groups == ()
+        assert any(problem in found for found in problems)

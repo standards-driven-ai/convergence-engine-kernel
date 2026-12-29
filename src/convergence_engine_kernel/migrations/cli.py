@@ -17,7 +17,9 @@ import argparse
 import functools
 import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
@@ -25,6 +27,7 @@ from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.steps import (
     STEPS,
+    AttestedForm,
     Backfill,
     MigrationStep,
     migrated,
@@ -70,30 +73,46 @@ ATTESTATIONS_DIRECTORY = "attestations"
 
 def attestation_backfill(root: Path) -> Backfill | None:
     """What the repository's attestation states made its records, for the step that fills `recorded_by`; None where it
-    holds none. Two attestations stating it cannot both apply, so that is refused, as is one whose statement is not an
-    agent form (`artifact-types/registry.md` § What Made a Record)."""
+    holds none. Two attestations stating it cannot both apply, so that is refused, as is one whose groups are not each an
+    agent form with the records it applies to (`artifact-types/registry.md` § What Made a Record)."""
     from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
-    from convergence_engine_kernel.records.recorded_by import ATTESTATION_KIND, reference_flow
+    from convergence_engine_kernel.records.recorded_by import (
+        ATTESTATION_KIND,
+        STATES_RECORDED_BY_FIELD,
+        attested_groups,
+        reference_flow,
+    )
 
     directory = root / ATTESTATIONS_DIRECTORY
     found: list[Backfill] = []
     for path in sorted(directory.glob("*.md")) if directory.is_dir() else []:
         front_matter = split_front_matter(path.read_text(encoding="utf-8")).front_matter_text
         fields = (parse_front_matter(front_matter).fields if front_matter is not None else None) or {}
-        stated = fields.get("states_recorded_by")
-        cited = stated.get("agent_definition") if isinstance(stated, dict) else None
-        if not isinstance(stated, dict) or not isinstance(cited, dict) or not {"model", "harness", "effort"} <= set(stated):
-            raise MalformedRecord(
-                f"{path.relative_to(root)}: states_recorded_by is an agent form: agent_definition, model, harness and effort"
-            )
-        definition = reference_flow(cited["record_kind"], cited["record_uuid"], cited["record_title"], cited.get("version"))
-        pairs = f"agent_definition: {definition}, model: {stated['model']}, harness: {stated['harness']}, effort: {stated['effort']}"
-        engine = stated.get("engine_uuid")
+        groups, problems = attested_groups(fields.get(STATES_RECORDED_BY_FIELD))
+        forms = [_attested_form(group.recorded_by) for group in groups]
+        if problems or any(form is None for form in forms):
+            detail = "; ".join(problems) or "each group's recorded_by is an agent form: agent_definition, model, harness and effort"
+            raise MalformedRecord(f"{path.relative_to(root)}: {detail}")
+        by_record = {uuid: form for group, form in zip(groups, forms, strict=True) if group.record_uuids for uuid in group.record_uuids}
+        remaining = next((form for group, form in zip(groups, forms, strict=True) if group.record_uuids is None), None)
         attested = reference_flow(ATTESTATION_KIND, fields["attestation_uuid"], fields["title"])
-        found.append(Backfill(pairs, engine if isinstance(engine, str) else None, attested))
+        found.append(Backfill(fields["attestation_uuid"], attested, {u: f for u, f in by_record.items() if f is not None}, remaining))
     if len(found) > 1:
         raise MalformedRecord(f"{ATTESTATIONS_DIRECTORY}/ holds {len(found)} attestations of what made its records; one applies")
     return found[0] if found else None
+
+
+def _attested_form(stated: Mapping[str, Any]) -> AttestedForm | None:
+    """A group's agent form as the step writes it, or None where it lacks a key of the agent form."""
+    from convergence_engine_kernel.records.recorded_by import reference_flow
+
+    cited = stated.get("agent_definition")
+    if not isinstance(cited, Mapping) or not {"model", "harness", "effort"} <= set(stated):
+        return None
+    definition = reference_flow(cited["record_kind"], cited["record_uuid"], cited["record_title"], cited.get("version"))
+    pairs = f"agent_definition: {definition}, model: {stated['model']}, harness: {stated['harness']}, effort: {stated['effort']}"
+    engine = stated.get("engine_uuid")
+    return AttestedForm(pairs, engine if isinstance(engine, str) else None)
 
 
 def _held_standard_modules(root: Path) -> dict[str, str]:
@@ -123,10 +142,10 @@ def own_kinds(root: Path) -> dict[str, RecordKind]:
     return {kind.name: kind for kind in kinds.kinds if kind.name in names}
 
 
-def _own_steps_pending(name: str, text: str, own_steps: tuple[MigrationStep, ...]) -> list[str]:
+def _own_steps_pending(name: str, text: str, kernel_steps: tuple[MigrationStep, ...], own_steps: tuple[MigrationStep, ...]) -> list[str]:
     """The steps for the repository's own kinds a file still needs once the kernel's have run, found without running
     them, so a record they would refuse is still listed under `--check`."""
-    after_kernel = migrated(name, text)
+    after_kernel = migrated(name, text, kernel_steps)
     return [step.step_slug for step in own_steps if reads(step, name) and step.in_old_shape(after_kernel)]
 
 
@@ -224,20 +243,25 @@ def main(argv: list[str] | None = None) -> int:
     refused = 0
     for name in migrated_paths(_all_files(root), steps):
         text = (root / name).read_text(encoding="utf-8")
-        needed = pending_steps(name, text) + _own_steps_pending(name, text, steps[len(STEPS) :])
+        # The repository's own chain finds what a file needs, so a step that depends on the repository is counted too.
+        kernel_steps, own_steps = steps[: len(STEPS)], steps[len(STEPS) :]
+        try:
+            needed = pending_steps(name, text, kernel_steps) + _own_steps_pending(name, text, kernel_steps, own_steps)
+            if needed and not arguments.check:
+                replace_atomically(root / name, migrated(name, text, steps))
+        except KernelError as error:
+            refused += 1
+            outstanding += 1
+            print(f"engine-migrate: {name}: not migrated: {error}", file=sys.stderr)
+            continue
         if not needed:
             continue
         outstanding += 1
-        if arguments.check:
-            print(f"engine-migrate: {name} needs {', '.join(needed)}")
-            continue
-        try:
-            replace_atomically(root / name, migrated(name, text, steps))
-        except KernelError as error:
-            refused += 1
-            print(f"engine-migrate: {name}: not migrated: {error}", file=sys.stderr)
-            continue
-        print(f"engine-migrate: {name}: applied {', '.join(needed)}")
+        print(
+            f"engine-migrate: {name} needs {', '.join(needed)}"
+            if arguments.check
+            else f"engine-migrate: {name}: applied {', '.join(needed)}"
+        )
     if arguments.check:
         return 1 if outstanding else 0
     if refused:

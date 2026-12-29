@@ -9,6 +9,7 @@ from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.migrations import cli
 from convergence_engine_kernel.migrations.steps import (
     STEPS,
+    AttestedForm,
     Backfill,
     MigrationStep,
     migrated,
@@ -648,11 +649,19 @@ class TestRecordedByIsRequired:
     MEMBER = "d34b098e-07cd-4331-9010-6bf509f0f0dc"
     LEAD = '{record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1}'
     ATTESTED = '{record_kind: attestation, record_uuid: 00000000-0000-4000-8000-0000000000a1, record_title: "Earlier"}'
-    BACKFILL = Backfill(f"agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: not-known", ENGINE, ATTESTED)
+    ATTESTATION = "00000000-0000-4000-8000-0000000000a1"
+    LEAD_MEDIUM = AttestedForm(f"agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: medium", ENGINE)
+    DELEGATE = (
+        '{record_kind: agent_definition, record_uuid: 0b64b4e0-0000-4000-8000-000000000001, record_title: "Engine Delegate", version: v1}'
+    )
+    DELEGATE_MEDIUM = AttestedForm(f"agent_definition: {DELEGATE}, model: claude-opus-5-5, harness: claude-code, effort: medium", ENGINE)
+    LISTED = "00000000-0000-4000-8000-0000000000c1"
+    BACKFILL = Backfill(ATTESTATION, ATTESTED, {}, LEAD_MEDIUM)
+    GROUPED = Backfill(ATTESTATION, ATTESTED, {LISTED: DELEGATE_MEDIUM}, LEAD_MEDIUM)
 
-    def change(self, recorded_by: str | None) -> str:
+    def change(self, recorded_by: str | None, change_uuid: str = "x") -> str:
         line = f"recorded_by: {recorded_by}\n" if recorded_by is not None else ""
-        return f"---\nchange_uuid: x\nrecord_schema_version: 2\nrequest_uuid: r\n{line}---\n\n# C\n"
+        return f"---\nchange_uuid: {change_uuid}\nrecord_schema_version: 2\nrequest_uuid: r\n{line}---\n\n# C\n"
 
     def step(self, backfill: Backfill | None = None) -> MigrationStep:
         return recorded_by_is_required(backfill)
@@ -670,9 +679,31 @@ class TestRecordedByIsRequired:
 
     def test_an_attestation_backfills_the_agent_form_it_states_and_cites_itself(self) -> None:
         after = self.step(self.BACKFILL).migrate(self.change(None))
-        stated = f"agent_definition: {self.LEAD}, model: claude-opus-5-5, harness: claude-code, effort: not-known"
-        expected = f"{{engine_uuid: {self.ENGINE}, {stated}, attested_in: {self.ATTESTED}}}"
+        expected = f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}, attested_in: {self.ATTESTED}}}"
         assert after == self.change(expected)
+
+    def test_a_listed_record_takes_its_groups_form_and_any_other_the_remaining_groups(self) -> None:
+        listed = self.step(self.GROUPED).migrate(self.change(None, self.LISTED))
+        other = self.step(self.GROUPED).migrate(self.change(None))
+        assert f"{self.DELEGATE_MEDIUM.agent_pairs}, attested_in:" in listed
+        assert f"{self.LEAD_MEDIUM.agent_pairs}, attested_in:" in other
+
+    def test_with_no_remaining_group_an_unlisted_record_says_why_its_maker_is_not_known(self) -> None:
+        only_listed = Backfill(self.ATTESTATION, self.ATTESTED, {self.LISTED: self.DELEGATE_MEDIUM}, None)
+        after = self.step(only_listed).migrate(self.change(f"{{engine_uuid: {self.ENGINE}}}"))
+        assert after == self.change(f"{{engine_uuid: {self.ENGINE}, not_known_because: predates-field}}")
+
+    def test_a_value_written_from_the_attestation_follows_it_when_it_now_states_otherwise(self) -> None:
+        earlier = f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}, attested_in: {self.ATTESTED}}}"
+        record = self.change(earlier, self.LISTED)
+        assert self.step(self.GROUPED).in_old_shape(record)
+        assert f"{self.DELEGATE_MEDIUM.agent_pairs}, attested_in:" in self.step(self.GROUPED).migrate(record)
+        assert not self.step(self.BACKFILL).in_old_shape(record)
+
+    def test_a_value_citing_another_attestation_is_left(self) -> None:
+        other = self.ATTESTED.replace(self.ATTESTATION, "00000000-0000-4000-8000-0000000000a2")
+        record = self.change(f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}, attested_in: {other}}}", self.LISTED)
+        assert not self.step(self.GROUPED).in_old_shape(record)
 
     def test_a_record_keeps_the_engine_it_names_over_the_attestations(self) -> None:
         other = "11111111-1111-4111-8111-111111111111"
@@ -713,20 +744,43 @@ class TestRecordedByIsRequired:
         assert cli.attestation_backfill(tmp_path) is None
         directory = tmp_path / "attestations"
         directory.mkdir()
-        agent = f"agent_definition: {self.LEAD}, model: claude-opus-5-5, harness: claude-code, effort: not-known"
-        stated = f"{{engine_uuid: {self.ENGINE}, {agent}}}"
-        text = f'---\nattestation_uuid: 00000000-0000-4000-8000-0000000000a1\ntitle: "Earlier"\nstates_recorded_by: {stated}\n---\n'
+        lead = f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}}}"
+        delegate = f"{{engine_uuid: {self.ENGINE}, {self.DELEGATE_MEDIUM.agent_pairs}}}"
+        stated = f"[{{applies_to: [{self.LISTED}], recorded_by: {delegate}}}, {{applies_to: remaining, recorded_by: {lead}}}]"
+        text = f'---\nattestation_uuid: {self.ATTESTATION}\ntitle: "Earlier"\nstates_recorded_by: {stated}\n---\n'
         (directory / "2026-12-28-earlier.md").write_text(text, encoding="utf-8")
-        assert cli.attestation_backfill(tmp_path) == self.BACKFILL
+        assert cli.attestation_backfill(tmp_path) == self.GROUPED
         (directory / "2026-12-28-again.md").write_text(text, encoding="utf-8")
         with pytest.raises(MalformedRecord, match="one applies"):
             cli.attestation_backfill(tmp_path)
 
+    def test_engine_migrate_rewrites_a_value_the_attestation_now_states_otherwise(self, tmp_path: Path) -> None:
+        # Root cause: the run found the steps a file needed with the default chain, which holds no attestation, so a value
+        # an earlier run wrote from a draft attestation never followed the attestation's later groups.
+        (tmp_path / "attestations").mkdir()
+        delegate = f"{{engine_uuid: {self.ENGINE}, {self.DELEGATE_MEDIUM.agent_pairs}}}"
+        lead = f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}}}"
+        stated = f"[{{applies_to: [{self.LISTED}], recorded_by: {delegate}}}, {{applies_to: remaining, recorded_by: {lead}}}]"
+        attestation = (
+            f'---\nattestation_uuid: {self.ATTESTATION}\ntitle: "Earlier"\nrecord_schema_version: 1\nstates_recorded_by: {stated}\n---\n'
+        )
+        (tmp_path / "attestations" / "2026-12-28-earlier.md").write_text(attestation, encoding="utf-8")
+        (tmp_path / "changes").mkdir()
+        earlier = f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}, attested_in: {self.ATTESTED}}}"
+        record = tmp_path / "changes" / "c.md"
+        record.write_text(self.change(earlier, self.LISTED), encoding="utf-8")
+        assert cli.main([str(tmp_path), "--check"]) == 1
+        assert cli.main([str(tmp_path)]) == 0
+        assert f"{self.DELEGATE_MEDIUM.agent_pairs}, attested_in:" in record.read_text(encoding="utf-8")
+        assert cli.main([str(tmp_path), "--check"]) == 0
+
     def test_an_attestation_stating_no_agent_form_is_refused(self, tmp_path: Path) -> None:
         (tmp_path / "attestations").mkdir()
-        (tmp_path / "attestations" / "a.md").write_text("---\nattestation_uuid: x\ntitle: T\nstates_recorded_by: {model: m}\n---\n")
-        with pytest.raises(MalformedRecord, match="agent form"):
-            cli.attestation_backfill(tmp_path)
+        groups = "[{applies_to: remaining, recorded_by: {agent_definition: {record_kind: agent_definition}, model: m}}]"
+        for stated, refusal in (("{model: m}", "list of groups"), (groups, "agent form")):
+            (tmp_path / "attestations" / "a.md").write_text(f"---\nattestation_uuid: x\ntitle: T\nstates_recorded_by: {stated}\n---\n")
+            with pytest.raises(MalformedRecord, match=refusal):
+                cli.attestation_backfill(tmp_path)
 
 
 class TestConcernsNameStandardModules:

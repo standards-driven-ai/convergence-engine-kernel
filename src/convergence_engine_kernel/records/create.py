@@ -44,6 +44,7 @@ from convergence_engine_kernel.record_kinds import (
 )
 from convergence_engine_kernel.record_scopes import REPOSITORY_WIDE_SCOPE, RecordScope, StandardModuleIdentity
 from convergence_engine_kernel.records.guardrails_in_force import guardrail_slug_problem, guardrails_in_force
+from convergence_engine_kernel.records.objection_raising import RAISED_FIELD, RaisedBy, raised_value
 from convergence_engine_kernel.records.recorded_by import RecordedBy, recorded_by_value
 from convergence_engine_kernel.records.render import (
     append_index_row,
@@ -873,12 +874,18 @@ def create_objection(
     recorded_by: RecordedBy,
     mint: UuidMinter | None = None,
     scope: RecordScope = REPOSITORY_WIDE_SCOPE,
+    raised: RaisedBy | None = None,
 ) -> Path:
     """A draft objection at `objections/{YYYY}/{MM}/{date}-{slug}.md` to a Change or a Decision in this repository, naming
-    what made it; the raiser signs it with `ratify` under `raise-objection`."""
+    what made it and, where an agent records it for a member, who raised it (`raised`); the raiser signs it with `ratify`
+    under `raise-objection`."""
     kind = kernel_kinds()["objection"]
     slug = decision_slug(raised_on, require_slug_words(slug_words))
     require_line("--title", title)
+    if raised is not None and raised.stated_at.date() != raised_on:
+        raise InvalidArgument(
+            f"--stated-at falls on {raised.stated_at.date().isoformat()} in UTC, and the objection is raised on {raised_on.isoformat()}"
+        )
     found = find_record(root, objects_to_uuid) if uuid_version(objects_to_uuid) is not None else None
     if found is None or found[0] not in OBJECTABLE_KINDS:
         raise InvalidArgument(f"--objects-to {objects_to_uuid} names no Change or Decision in this repository or the pinned kernel")
@@ -899,6 +906,12 @@ def create_objection(
             },
         )
     )
+    if raised is not None:
+        text = text.replace(
+            f"recorded_by: {recorded_by_value(recorded_by)}\n",
+            f"recorded_by: {recorded_by_value(recorded_by)}\n{RAISED_FIELD}: {raised_value(raised)}\n",
+            1,
+        )
     return _write_record(root, kind, slug, title, text, None, raised_on)
 
 

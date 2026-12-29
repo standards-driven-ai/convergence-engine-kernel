@@ -196,6 +196,7 @@ kinds:
       raised_on: {type: date, required: true}
       objects_to: {type: reference, reference_kinds: [change, decision], required: true}
       recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
+      raised: {type: structure, defined_in: "artifact-types/registry.md § Assumption, Objection and Waiver", checked_by: OBJECTION_RAISED, attested_by_named_member: true}
       urgent: {type: flag}
       ratified: {type: mark}
       cites_decisions: {type: references, reference_kinds: [decision]}
@@ -241,8 +242,8 @@ kinds:
       - "guideline:assumptions-objections-and-waivers § Waivers"
 
   # An attestation: a member's statement of a fact no record holds, cited by the records it backs. The first states what
-  # made the records of a repository made before the kernel recorded it, and `engine-migrate` writes each such record's
-  # `recorded_by` from it (decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model).
+  # made the records of a repository made before the kernel recorded it, in groups each naming the records it applies
+  # to, and `engine-migrate` writes each such record's `recorded_by` from its group (decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model).
   - name: attestation
     cited_as: attestation
     record_schema_version: 1

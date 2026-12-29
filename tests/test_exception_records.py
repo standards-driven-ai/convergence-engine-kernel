@@ -30,6 +30,8 @@ from tests.recorded_by_values import ENGINE_LEAD_UUID, MADE_BY_ENGINE_LEAD, MADE
 DAY = datetime.date(2026, 12, 8)
 KERNEL_DECISION = "b499ba2b-011d-4832-8c2a-deb83085e136"  # a Decision the pinned kernel holds
 KERNEL_BACKLOG_ITEM = "a2f3e875-c2d8-406d-93cb-8121208bebe8"
+# An agent records an objection only for the member who raised it.
+RAISED_BY_MEMBER = ("--raised-by", MEMBER, "--stated-at", "2026-12-08T12:00:00Z")
 KERNEL_GUIDELINE = "1eb4b3e0-d182-4daf-90a5-63a09e7d92de"  # guideline:finding-context
 MARK = "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: waive-check, ratified_on: 2026-12-08}\n"
 GUARDRAIL_UUID = fixed_uuid(90, 4)
@@ -486,7 +488,7 @@ class TestCitesWhenCreated:
         ("arguments", "field", "cited"),
         [
             (
-                ["objection", "--slug", "look-again", "--title", "Look again", "--objects-to", KERNEL_DECISION],
+                ["objection", "--slug", "look-again", "--title", "Look again", "--objects-to", KERNEL_DECISION, *RAISED_BY_MEMBER],
                 "cites_decisions",
                 KERNEL_DECISION,
             ),
@@ -524,7 +526,7 @@ class TestCitesWhenCreated:
     def test_a_kind_it_declares_no_field_for_is_refused_and_nothing_is_written(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        arguments = ["objection", "--slug", "look-again", "--title", "Look again", "--objects-to", KERNEL_DECISION]
+        arguments = ["objection", "--slug", "look-again", "--title", "Look again", "--objects-to", KERNEL_DECISION, *RAISED_BY_MEMBER]
         assert record_main(["new", "--root", str(tmp_path), *arguments, "--cites", KERNEL_BACKLOG_ITEM]) == 2
         assert "declares no cites_backlog_items" in capsys.readouterr().err
         assert not (tmp_path / "objections").exists()

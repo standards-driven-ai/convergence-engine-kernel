@@ -108,9 +108,11 @@ from convergence_engine_kernel.lint.read_point_checks import (
 )
 from convergence_engine_kernel.lint.recorded_by_checks import (
     check_attestations,
+    check_objections_raised,
     check_recorded_by,
     check_stored_briefs,
     cited_definition_uuids,
+    run_models,
 )
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
@@ -844,9 +846,9 @@ def _known_models(root: Path) -> KnownModels | None:
         return None
 
 
-def _check_known_models(root: Path, local: list[RecordSummary], texts: Callable[[str], str]) -> list[Finding]:
-    """Pins and agent definitions name known models (KNOWN_MODELS); in the kernel, every model it pins is tested."""
-    from convergence_engine_kernel.harness.install import kernel_pinned_model_ids, pinned_model_ids  # reads the lint configuration
+def _check_known_models(root: Path, local: list[RecordSummary], texts: Callable[[str], str], kinds: RecordKinds) -> list[Finding]:
+    """Pins and agent definitions name known models (KNOWN_MODELS); in the kernel, every tested model has made a record."""
+    from convergence_engine_kernel.harness.install import pinned_model_ids  # reads the lint configuration
 
     try:
         known = known_models(root)
@@ -864,7 +866,7 @@ def _check_known_models(root: Path, local: list[RecordSummary], texts: Callable[
             except MalformedRecord:
                 continue  # AGENT_DEFINITION reports it
     is_kernel = (root / KNOWN_MODELS_FILE).resolve() == (kernel_data_root() / KNOWN_MODELS_FILE).resolve()
-    return check_known_models(known, pinned, definitions, kernel_pinned_model_ids() if is_kernel else None)
+    return check_known_models(known, pinned, definitions, run_models(local, texts, kinds) if is_kernel else None)
 
 
 def _attestation_unsigned(local: list[RecordSummary]) -> list[Finding]:
@@ -1420,13 +1422,14 @@ def lint_scope(
             local, change_text, kinds, recorded_by_context, definitions, cache(lambda record_uuid, path: former_titles(files.root, path))
         )
     )
-    findings.extend(check_attestations(local, change_text, recorded_by_context))
+    findings.extend(check_attestations(local, change_text, kinds, recorded_by_context))
+    findings.extend(check_objections_raised(local, change_text))
     findings.extend(
         check_stored_briefs(
             sorted(files.paths), files.text, config.personal_data_permitted, tuple(term.term for term in config.forbidden_terms)
         )
     )
-    findings.extend(_check_known_models(root, local, change_text))
+    findings.extend(_check_known_models(root, local, change_text, kinds))
     findings.extend(_attestation_unsigned(local))
     findings.extend(_check_run_logs(files, vocabularies))
     findings.extend(_check_procedures(files, modules))

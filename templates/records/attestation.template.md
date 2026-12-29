@@ -8,7 +8,7 @@ attested_on: $attested_on
 attested_by_member_uuid: $attested_by_member_uuid
 states_recorded_by: $states_recorded_by
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
-# states_recorded_by: {agent_definition: {record_kind: agent_definition, record_uuid: <…>, record_title: "<…>", version: v<n>}, model: <a known model>, harness: claude-code|opencode, effort: <a level>|not-known}   the agent form each record it backs takes
+# states_recorded_by: a list of groups, each {applies_to: [<record UUIDs>] | remaining, recorded_by: {agent_definition: {record_kind: agent_definition, record_uuid: <…>, record_title: "<…>", version: v<n>}, model: <a known model>, harness: claude-code|opencode, effort: <a level>|not-known}}   the agent form the records each group applies to take; `remaining` (one group at most) is every record no other group lists
 # ratified: {member_uuid: <the attesting member_uuid>, capability: attest-facts, ratified_on: YYYY-MM-DD, source: "<…>"}   the member's mark, written by `task record -- ratify`; without it, pending
 ---
 

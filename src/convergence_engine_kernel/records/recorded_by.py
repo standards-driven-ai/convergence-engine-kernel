@@ -56,6 +56,11 @@ EFFORT_NOT_KNOWN = "not-known"  # a backfill: nobody knows the effort it ran at
 _EFFORT = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 ATTESTATION_KIND = "attestation"
+# An attestation states one or more groups: each the agent form the records it applies to take, and either the records'
+# UUIDs or `remaining`, every record of the four kinds no other group lists (artifact-types/registry.md § What Made a Record).
+STATES_RECORDED_BY_FIELD = "states_recorded_by"
+APPLIES_TO_KEY = "applies_to"
+REMAINING_RECORDS = "remaining"
 # Set by the person or agent running the command (guideline:harness-support § What Made a Record).
 AGENT_NAME_VARIABLE = "ENGINE_AGENT_NAME"
 AGENT_MODEL_VARIABLE = "ENGINE_AGENT_MODEL"
@@ -268,6 +273,52 @@ def _agent_form_problems(value: Mapping[str, Any], context: RecordedByContext) -
     if ATTESTED_IN_KEY in value:
         problems.append(_attestation_problem(value[ATTESTED_IN_KEY], context))
     return [problem for problem in problems if problem is not None]
+
+
+# ---------- an attestation's groups ----------
+
+
+@dataclass(frozen=True)
+class AttestedGroup:
+    record_uuids: tuple[str, ...] | None  # None: every record no other group lists (`remaining`)
+    recorded_by: Mapping[str, Any]
+
+
+def attested_groups(value: Any) -> tuple[tuple[AttestedGroup, ...], list[str]]:
+    """An attestation's `states_recorded_by` read as its groups, with what is wrong with its shape; the groups are empty
+    when anything is. Each group is `{applies_to, recorded_by}`: `applies_to` a list of record UUIDs, or `remaining` in
+    at most one group; `recorded_by` an agent form without `attested_in`, which the attestation supplies. No record is
+    listed twice. Pure: whether each agent form is well formed is `recorded_by_problems`'s."""
+    shape = (
+        f"{STATES_RECORDED_BY_FIELD} is a list of groups, each {{{APPLIES_TO_KEY}: [record UUIDs] or {REMAINING_RECORDS}, "
+        f"{RECORDED_BY_FIELD}: an agent form}}"
+    )
+    if not isinstance(value, list) or not value:
+        return (), [shape]
+    groups: list[AttestedGroup] = []
+    problems: list[str] = []
+    listed: set[str] = set()
+    for entry in value:
+        if not isinstance(entry, Mapping) or set(entry) != {APPLIES_TO_KEY, RECORDED_BY_FIELD}:
+            return (), [shape]
+        applies_to, stated = entry[APPLIES_TO_KEY], entry[RECORDED_BY_FIELD]
+        if not isinstance(stated, Mapping) or AGENT_DEFINITION_KEY not in stated or ATTESTED_IN_KEY in stated:
+            problems.append(f"each group's {RECORDED_BY_FIELD} is an agent form, without {ATTESTED_IN_KEY}")
+            continue
+        if applies_to == REMAINING_RECORDS:
+            groups.append(AttestedGroup(None, stated))
+            continue
+        if not isinstance(applies_to, list) or not applies_to or any(uuid_version(item) is None for item in applies_to):
+            problems.append(f"{APPLIES_TO_KEY} is a non-empty list of record UUIDs, or {REMAINING_RECORDS}")
+            continue
+        twice = sorted(listed & set(applies_to))
+        if twice:
+            problems.append(f"each record is in one group: {', '.join(twice)} in more than one")
+        listed |= set(applies_to)
+        groups.append(AttestedGroup(tuple(applies_to), stated))
+    if sum(group.record_uuids is None for group in groups) > 1:
+        problems.append(f"at most one group applies to the {REMAINING_RECORDS} records")
+    return (tuple(groups), problems) if not problems else ((), problems)
 
 
 # ---------- reading what the harness and the repository supply ----------

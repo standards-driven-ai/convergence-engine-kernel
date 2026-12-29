@@ -9,7 +9,6 @@ import pytest
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.group_configuration.reading import brief_recording_for, forbidden_terms_of, is_workspace_repository
 from convergence_engine_kernel.harness.definitions import AgentDefinition, parse_agent_definition
-from convergence_engine_kernel.harness.install import kernel_pinned_model_ids
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE
 from convergence_engine_kernel.harness.known_models import (
     KnownModels,
@@ -20,7 +19,10 @@ from convergence_engine_kernel.harness.known_models import (
     repository_additions_from,
 )
 from convergence_engine_kernel.harness.renderers import render_agent_files
+from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.known_model_checks import PINS_SOURCE, check_known_models
+from convergence_engine_kernel.lint.recorded_by_checks import run_models
+from convergence_engine_kernel.record_kinds import kernel_kinds
 from tests.agent_definition_texts import as_record
 from tests.conftest import check_ids, lint
 
@@ -54,10 +56,11 @@ class TestTheKernelsList:
         with pytest.raises(MalformedRecord):
             kernel_known_models_from(raw)
 
-    def test_the_shipped_list_tests_every_model_the_kernel_pins(self) -> None:
+    def test_the_shipped_list_tests_only_models_a_recorded_run_has_used(self) -> None:
         shipped = known_models(Path(__file__).resolve().parents[1])
-        assert kernel_pinned_model_ids() <= frozenset(shipped.tested)
-        assert "zhipuai/glm-5.4" in shipped.untested
+        assert frozenset(shipped.tested) == {"claude-opus-5-5"}
+        # Kimi stays OpenCode's default pin, untested until a recorded run uses it.
+        assert {"moonshotai/kimi-k3.1-pro", "zhipuai/glm-5.4"} <= shipped.untested
 
 
 class TestARepositorysAdditions:
@@ -111,9 +114,14 @@ class TestTheCheck:
         assert [f.path for f in found] == ["agents/reader.md", "agents/reader.md"]
         assert "as `claude-b-model`" in found[1].message
 
-    def test_a_kernel_pin_without_a_date_is_reported_only_in_the_kernel(self) -> None:
-        assert check_known_models(KNOWN, ["zhipuai/glm-5.4"], [], None) == []
-        assert check_ids(check_known_models(KNOWN, ["zhipuai/glm-5.4"], [], ["zhipuai/glm-5.4"])) == ["KNOWN_MODELS"]
+    def test_a_tested_model_no_recorded_run_used_is_reported_only_in_the_kernel(self) -> None:
+        assert check_known_models(KNOWN, [], [], None) == []
+        found = check_known_models(KNOWN, [], [], [])
+        assert check_ids(found) == ["KNOWN_MODELS"] * len(KNOWN.tested)
+        assert check_known_models(KNOWN, [], [], list(KNOWN.tested)) == []
+
+    def test_a_pinned_model_no_run_used_is_known_and_untested_without_a_finding(self) -> None:
+        assert check_known_models(KNOWN, ["zhipuai/glm-5.4"], [], list(KNOWN.tested)) == []
 
     def test_lint_reports_a_definition_naming_a_model_not_known(self, engine_repository: Path) -> None:
         agents = engine_repository / ".agent-definitions" / "agents"
@@ -200,17 +208,59 @@ class TestAnAttestation:
         return sorted(f for f in check_ids(lint(root)) if f.startswith("ATTESTATION"))
 
     def test_an_unsigned_attestation_stating_an_agent_form_is_pending(self, engine_repository: Path) -> None:
-        self.write(engine_repository, f"{{agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: not-known}}")
+        agent = f"{{agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: medium}}"
+        self.write(engine_repository, f"[{{applies_to: remaining, recorded_by: {agent}}}]")
         assert self.found(engine_repository) == ["ATTESTATION_UNSIGNED"]
 
     @pytest.mark.parametrize(
         "states",
         [
-            "{member_uuid: 00000000-0000-4000-8000-0000000000b1}",
-            "{not_known_because: predates-field}",
-            f"{{agent_definition: {LEAD}, model: a-model, harness: claude-code, effort: high}}",
+            "[{applies_to: remaining, recorded_by: {member_uuid: 00000000-0000-4000-8000-0000000000b1}}]",
+            "[{applies_to: remaining, recorded_by: {not_known_because: predates-field}}]",
+            f"[{{applies_to: remaining, recorded_by: {{agent_definition: {LEAD}, model: a-model, harness: claude-code, effort: high}}}}]",
+            f"{{agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: high}}",
+            f"[{{applies_to: [00000000-0000-4000-8000-0000000000c9], recorded_by: {{agent_definition: {LEAD}, model: claude-opus-5-5, "
+            "harness: claude-code, effort: high}}]",
         ],
     )
-    def test_an_attestation_stating_anything_but_a_valid_agent_form_is_reported(self, engine_repository: Path, states: str) -> None:
+    def test_an_attestation_stating_anything_but_valid_groups_of_known_records_is_reported(
+        self, engine_repository: Path, states: str
+    ) -> None:
         self.write(engine_repository, states)
         assert "ATTESTATION" in self.found(engine_repository)
+
+
+class TestRunModels:
+    """Which models made records here in a run the harness reported: what makes a model tested in the kernel."""
+
+    AGENT = "agent_definition: " + LEAD.replace("{", "{{").replace("}", "}}") + ", model: {model}, harness: claude-code, effort: medium"
+    ATTESTED = '{record_kind: attestation, record_uuid: 00000000-0000-4000-8000-0000000000a1, record_title: "Earlier"}'
+
+    def models(self, values: dict[str, tuple[str, str]]) -> frozenset[str]:
+        summaries = [
+            RecordSummary(path, kind, kind, "s", f"00000000-0000-4000-8000-00000000000{i}")
+            for i, (path, (kind, _)) in enumerate(values.items())
+        ]
+        texts = {path: f"---\nrecorded_by: {value}\n---\n" for path, (_, value) in values.items()}
+        return run_models(summaries, texts.__getitem__, kernel_kinds())
+
+    def test_a_harness_written_agent_form_counts_its_model(self) -> None:
+        found = self.models(
+            {
+                "changes/a.md": ("change", "{" + self.AGENT.format(model="claude-opus-5-5") + "}"),
+                "backlog/b.md": ("backlog_item", "{" + self.AGENT.format(model="claude-sonnet-5-5") + "}"),
+            }
+        )
+        assert found == {"claude-opus-5-5", "claude-sonnet-5-5"}
+
+    def test_a_backfill_a_member_a_maker_not_known_and_another_kind_count_nothing(self) -> None:
+        backfilled = "{" + self.AGENT.format(model="claude-opus-5-5") + f", attested_in: {self.ATTESTED}}}"
+        found = self.models(
+            {
+                "changes/a.md": ("change", backfilled),
+                "changes/b.md": ("change", "{member_uuid: 00000000-0000-4000-8000-0000000000b1}"),
+                "changes/c.md": ("change", "{not_known_because: predates-field}"),
+                "decisions/d.md": ("decision", "{" + self.AGENT.format(model="claude-haiku-5-5") + "}"),
+            }
+        )
+        assert found == frozenset()
