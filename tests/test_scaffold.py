@@ -183,6 +183,29 @@ class TestGeneratedRepository:
         assert found == []
         assert "`convergence-engine-kernel` `artifact-types/registry.md`" in (tmp_path / "README.md").read_text()
 
+    def test_every_kernel_file_the_guides_name_ships_in_the_installed_kernel(self, tmp_path: Path) -> None:
+        """A cited kernel file is read locally, never from the web, so each one the guides name is in the installed package."""
+        create(tmp_path)
+        guides = "".join((tmp_path / name).read_text() for name in ("README.md", "CLAUDE.md"))
+        cited = set(re.findall(r"`convergence-engine-kernel` `([^`]+)`", guides))
+        cited |= set(
+            re.findall(r"`convergence-engine-kernel` at the pinned commit: ((?:`[^`]+`(?:, )?)+)", guides)[0].replace("`", "").split(", ")
+        )
+        shipped = tomllib.loads((KERNEL_ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+        assert {"artifact-types/registry.md", "record-kinds.yaml", "registries/terms.md", "guidelines/repository-routing.md"} <= cited
+        assert sorted(path for path in cited if path.split("/")[0] not in shipped and path not in shipped) == []
+        assert "benchmarks" not in shipped  # the comparison above can fail: not every kernel directory ships
+
+    def test_the_guides_say_how_to_read_a_kernel_file_locally(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        guide, readme = ((tmp_path / name).read_text() for name in ("CLAUDE.md", "README.md"))
+        installed = "`.venv/lib/python3.14/site-packages/convergence_engine_kernel/kernel_data/`"
+        assert "never from the web" in guide and "`task context -- read KIND:SLUG [--section …]`" in guide and installed in guide
+        assert "`task context -- read KIND:SLUG`" in readme and installed in readme
+        tasks = yaml.safe_load((tmp_path / "Taskfile.yml").read_text())["tasks"]
+        assert tasks["context"]["cmds"] == ["uv run --frozen engine-context-retrieval {{.CLI_ARGS}}"]
+        assert (tmp_path / ".python-version").read_text().strip() == "3.14"
+
     def test_a_template_naming_the_retired_web_url_placeholder_is_refused(self) -> None:
         templates = {PurePosixPath("README.md.tmpl"): "See ${kernel_web_url}/blob/${kernel_rev}/registries/terms.md\n"}
         with pytest.raises(MalformedRecord, match="unknown placeholder"):

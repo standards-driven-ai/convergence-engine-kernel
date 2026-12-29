@@ -9,7 +9,7 @@ from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import ForbiddenTerm
 from convergence_engine_kernel.lint.findings import CHECK_IDS, DEFAULT_SEVERITIES, FAIL_CLOSED_CHECK_IDS, NOTICE_CHECK_IDS, SEVERITIES
-from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN
+from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN, DEFAULT_CODE_HOST, OWN_FILE_WEB_VIEWS
 from convergence_engine_kernel.record_kinds import RecordKinds
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -37,6 +37,7 @@ _KEYS = (
     "personal_data_permitted",
     "changes_required",
     "squash_merge_allowed",
+    "code_host",
 )
 
 
@@ -65,6 +66,7 @@ class LintConfig:
     )
     changes_required: bool = True  # every commit names its Change; one with none is refused (guideline:changes-and-commits)
     squash_merge_allowed: bool = False  # a squash commit may carry several Changes, each storing its changed_paths
+    code_host: str = DEFAULT_CODE_HOST  # the host serving our own repositories, whose file links OWN_FILE_BY_PATH refuses
 
     @property
     def is_workspace(self) -> bool:
@@ -143,6 +145,9 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
     for key, value in merge_policy.items():
         if not isinstance(value, bool):
             raise MalformedRecord(f"{CONFIG_FILE}: {key} is true or false")
+    code_host = raw.get("code_host", DEFAULT_CODE_HOST)
+    if code_host not in OWN_FILE_WEB_VIEWS:
+        raise MalformedRecord(f"{CONFIG_FILE}: code_host is one of {', '.join(sorted(OWN_FILE_WEB_VIEWS))}")
     if require_principles:
         defaults["DECISION_PRINCIPLES"] = "blocking"  # required here, so a Decision without them fails
     severities = defaults | dict(checks_raw)
@@ -166,6 +171,7 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
         decisions_require_principles=require_principles,
         personal_data_permitted=personal_data,
         module_placement_root=placement_root.rstrip("/") if placement_root else None,
+        code_host=code_host,
         **merge_policy,
         **_grant_settings(raw),
     )

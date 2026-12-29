@@ -1154,7 +1154,7 @@ def _check_text(
             findings.extend(check_forbidden_terms(relative, text, config.forbidden_terms))
         findings.extend(check_secrets(relative, text))
         if not _in_dirs(relative, config.prose_citation_exempt_dirs):
-            findings.extend(check_own_files_cited_by_path(relative, text))
+            findings.extend(check_own_files_cited_by_path(relative, text, config.code_host))
         if relative.endswith(".md") and not _in_dirs(relative, config.prose_citation_exempt_dirs):
             findings.extend(check_links(relative, text, files.exists))
             findings.extend(check_prose_citations(relative, text, citations))

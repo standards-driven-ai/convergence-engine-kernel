@@ -49,6 +49,7 @@ packages = ["src/convergence_engine_kernel"]
 "templates" = "convergence_engine_kernel/kernel_data/templates"
 # The kinds as data, and the kernel's own records, which an engine's relationships and references may cite by UUID.
 "record-kinds.yaml" = "convergence_engine_kernel/kernel_data/record-kinds.yaml"
+"artifact-types" = "convergence_engine_kernel/kernel_data/artifact-types"
 # The default models each harness runs at each capability grade, and the agent definitions every repository runs.
 "model-grades.yaml" = "convergence_engine_kernel/kernel_data/model-grades.yaml"
 "known-models.yaml" = "convergence_engine_kernel/kernel_data/known-models.yaml"

@@ -52,6 +52,11 @@ tasks:
     cmds:
       - .githooks/pre-commit
 
+  context:
+    desc: "What a piece of work needs, this engine's records and the pinned kernel's (task context -- read|governs|cited-by|gather …; task context -- --help)"
+    cmds:
+      - uv run --frozen engine-context-retrieval {{.CLI_ARGS}}
+
   review:
     desc: "The review battery's tooling (task review -- scope|write-context|write-reviewers|…; task review -- --help)"
     cmds:
