@@ -110,6 +110,8 @@ class TestOptions:
             GRADE_FALLBACK_ORDER_KEY,
             TEXT_BUDGET,
             DELEGATE_BRIEF_KEY,
+            "advanced.assumptions.gap_in_optional",
+            "advanced.assumptions.gaps_proposed_as_standard_changes",
             "advanced.assumptions.no_view_revisions",
             "advanced.assumptions.settled_overturns_told",
             *measure_switches,
