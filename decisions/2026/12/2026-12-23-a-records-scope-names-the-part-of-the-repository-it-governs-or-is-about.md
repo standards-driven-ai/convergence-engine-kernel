@@ -101,7 +101,7 @@ Rename the value and let a non-governing record name a module by slug.
 - `engine-migrate` resolves each module-scoped record by the module manifests the repository holds, and refuses, naming the record, a scope it cannot resolve; lint's chain leaves such records pending (`SHAPE_CURRENT`).
 - A grant's keys and a mark's `covered_as` key are renamed; a workspace's grants move on its next pin move.
 - `guideline:engine-extensions` § Procedures From a Package is renamed § Procedures From a Standard Module, and every citation of it follows: the sealed `decision:2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel` is updated in place, since until the first release foundation work may bring a merged Decision's names up to date (`decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`).
-- "Standards package" stays where it names the defined term `standards-package` (`registry:terms`), a group's composition of standard modules and packages, which is not a standard module.
+- No "standards package" remains: the term `standards-package` is retired, and the kernel says "standard module" throughout (`decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired`).
 - A repository that declares kinds with `scope` raises their schema versions at its pin move, and lint reports its records behind their kind's version until they are migrated (`RECORD_SCHEMA_BEHIND`).
 
 ## Authors and Contributors
