@@ -157,7 +157,8 @@ class RecordedByContext:
     """What a check of `recorded_by` reads beyond the value: the known models (None where the list cannot be read, which
     its own check reports); whether only tested models count (an official repository); the shape check for reference
     objects; the title of an agent definition and of an attestation by UUID (None where none is known); and whether a
-    brief with a digest is stored here."""
+    brief with a digest is stored where it should be (always true in an official repository, whose briefs a member keeps
+    in their own workspace)."""
 
     known: KnownModels | None
     tested_required: bool
@@ -219,7 +220,10 @@ def _model_problem(model: Any, context: RecordedByContext) -> str | None:
         listed = ", ".join(sorted(known.all))
         return f"recorded_by.{MODEL_KEY} `{model}` is not a known model (guideline:model-pinning § Known Models): {listed}"
     if context.tested_required and model not in known.tested:
-        return f"recorded_by.{MODEL_KEY} `{model}` is known but untested, and an official repository's records name tested models only"
+        return (
+            f"recorded_by.{MODEL_KEY} `{model}` is known but untested, and an official repository's records name tested models "
+            "only, or a model the same branch gives tested_since"
+        )
     return None
 
 
@@ -512,7 +516,11 @@ def resolve_recorded_by(
             f"{', '.join(sorted(supplied.known.all))}"
         )
     if supplied.tested_required and agent.model not in supplied.known.tested:
-        raise InvalidArgument(f"`{agent.model}` is known but untested, and an official repository's records name tested models only")
+        raise InvalidArgument(
+            f"`{agent.model}` is known but untested, and an official repository's records name tested models only; to run it "
+            "for evaluation, give it tested_since in the kernel's known-models.yaml on the same branch as the run's records "
+            "(guideline:model-pinning § Known Models)"
+        )
     definition = definition_for(agent.name, agent.model, supplied.definitions)
     return MadeByAgent(
         engine_uuid if engine_uuid is not None else supplied.engine_uuid,
@@ -594,8 +602,9 @@ def _recording_context(root: Path, engine_uuid: str | None) -> RecordingContext:
 
 def recorded_by_from_harness(root: Path, member_uuid: str | None, engine_uuid: str | None, given: BriefGiven | None = None) -> RecordedBy:
     """`resolve_recorded_by` with what this process and repository supply; the engine defaults to the repository's own.
-    A full brief is checked and stored before the record cites it."""
-    from convergence_engine_kernel.group_configuration.reading import forbidden_terms_of, personal_data_permitted
+    A full brief is checked against the rules of the repository that keeps it, and stored there, before the record cites
+    it: this repository, or for an official repository the person's own workspace (`brief_store_root`)."""
+    from convergence_engine_kernel.group_configuration.reading import brief_store_root, forbidden_terms_of, personal_data_permitted
 
     given = given if given is not None else BriefGiven()
     environment = dict(os.environ)
@@ -605,8 +614,9 @@ def recorded_by_from_harness(root: Path, member_uuid: str | None, engine_uuid: s
         recorded = MadeByMember(default_engine, recorded.member_uuid)
     if isinstance(recorded, MadeByAgent) and recorded.brief is not None and recorded.brief.sha256 is not None:
         assert given.text is not None  # brief_recorded gave a digest only for a given text
-        problems = brief_content_problems(given.text, personal_data_permitted(root), forbidden_terms_of(root))
+        store_root = brief_store_root(root)
+        problems = brief_content_problems(given.text, personal_data_permitted(store_root), forbidden_terms_of(store_root))
         if problems:
             raise InvalidArgument("; ".join(problems))
-        store_brief(root, given.text)
+        store_brief(store_root, given.text)
     return recorded

@@ -1421,7 +1421,9 @@ def lint_scope(
         lambda entry: reference_object_problem(entry, reference_versions, ()),
         lambda record_uuid: definitions[record_uuid][0] if record_uuid in definitions else None,
         lambda record_uuid: attestations.get(record_uuid),
-        lambda digest: f"{BRIEFS_DIRECTORY}/{digest}.yaml" in files.paths,
+        # An official repository's briefs are kept in a member's own workspace, which it never reads: a digest is checked
+        # only where the brief is stored here.
+        lambda digest: not config.is_workspace or f"{BRIEFS_DIRECTORY}/{digest}.yaml" in files.paths,
     )
     findings.extend(
         check_recorded_by(

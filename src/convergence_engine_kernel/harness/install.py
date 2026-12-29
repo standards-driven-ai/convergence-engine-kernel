@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
-from convergence_engine_kernel.errors import KernelError, MalformedRecord
+from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.harness.definitions import (
@@ -32,6 +32,7 @@ from convergence_engine_kernel.harness.installations import (
     opencode_plugin_path,
     settings_text,
 )
+from convergence_engine_kernel.harness.local_settings import local_settings
 from convergence_engine_kernel.harness.model_grades import (
     GRADE_FALLBACK_ORDER_KEY,
     KERNEL_PINS_FILE,
@@ -59,7 +60,6 @@ from convergence_engine_kernel.harness.renderers import (
 )
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_kernel_file
 from convergence_engine_kernel.markdown import table_values
-from convergence_engine_kernel.review.git import main_checkout
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 CREATED = "created"
@@ -95,16 +95,6 @@ def read_harness_config(root: Path) -> HarnessConfig:
     return harness_config_from(_read_yaml(root / CONFIG_FILE, CONFIG_FILE))
 
 
-def _local_config_paths(root: Path) -> list[Path]:
-    """The person's local files: the main checkout's, then a worktree's own, which adds to it."""
-    try:
-        checkout = main_checkout(root)
-    except KernelError:  # not a git repository: only its own file
-        checkout = root
-    directories = dict.fromkeys(directory.resolve() for directory in (checkout, root))
-    return [directory / LOCAL_CONFIG_FILE for directory in directories]
-
-
 def capability_grades() -> tuple[str, ...]:
     """registry:capability-grades, most capable first."""
     return tuple(table_values(split_front_matter(read_kernel_file("registries/capability-grades.md")).body))
@@ -116,12 +106,7 @@ def read_grade_models(root: Path) -> GradeModels:
     grades = capability_grades()
     pins, standards = _pins_and_standard_grades(root, grades)
     unavailable: dict[str, frozenset[str]] = {}
-    for path in _local_config_paths(root):
-        local = _read_yaml(path, LOCAL_CONFIG_FILE)
-        if local is None:
-            continue
-        if not isinstance(local, dict) or set(local) - {UNAVAILABLE_MODELS_KEY}:
-            raise MalformedRecord(f"{path} holds {UNAVAILABLE_MODELS_KEY} only")
+    for _path, local in local_settings(root):
         for harness, models in unavailable_models_from(
             local.get(UNAVAILABLE_MODELS_KEY), f"{LOCAL_CONFIG_FILE}: {UNAVAILABLE_MODELS_KEY}"
         ).items():

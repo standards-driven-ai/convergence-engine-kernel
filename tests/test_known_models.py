@@ -56,11 +56,32 @@ class TestTheKernelsList:
         with pytest.raises(MalformedRecord):
             kernel_known_models_from(raw)
 
-    def test_the_shipped_list_tests_only_models_a_recorded_run_has_used(self) -> None:
+    def test_a_tested_model_may_stand_on_a_members_statement(self) -> None:
+        raw = {"known_models": {"claude-fable-5-2": {"tested_since": PINNED_ON, "tested_basis": "member-statement"}}}
+        parsed = kernel_known_models_from(raw)
+        assert parsed.tested == {"claude-fable-5-2": PINNED_ON} and parsed.stated == {"claude-fable-5-2"}
+        assert kernel_known_models_from({"known_models": {"claude-fable-5-2": {"tested_since": PINNED_ON}}}).stated == set()
+
+    @pytest.mark.parametrize(
+        "entry",
+        [{"tested_basis": "member-statement"}, {"tested_since": PINNED_ON, "tested_basis": "a-hunch"}],
+    )
+    def test_a_basis_without_a_date_or_outside_its_vocabulary_is_refused(self, entry: dict[str, object]) -> None:
+        with pytest.raises(MalformedRecord, match="tested_basis"):
+            kernel_known_models_from({"known_models": {"claude-fable-5-2": entry}})
+
+    def test_the_shipped_list_tests_the_models_run_or_stated_used_and_leaves_the_rest_for_evaluation(self) -> None:
         shipped = known_models(Path(__file__).resolve().parents[1])
-        assert frozenset(shipped.tested) == {"claude-opus-5-5"}
-        # Kimi stays OpenCode's default pin, untested until a recorded run uses it.
+        assert frozenset(shipped.tested) == {"claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5"}
+        assert shipped.stated == {"claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5"}
+        # Kimi stays OpenCode's default pin, untested until a run for evaluation uses it.
         assert {"moonshotai/kimi-k3.1-pro", "zhipuai/glm-5.4"} <= shipped.untested
+
+    def test_a_model_the_branch_gives_tested_since_is_tested_there(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        # A run for evaluation: the kernel's list on the branch gives the model its date, so the run's records are accepted.
+        (tmp_path / "known-models.yaml").write_text("known_models:\n  moonshotai/kimi-k3.1-pro: {tested_since: 2026-12-30}\n")
+        monkeypatch.setattr("convergence_engine_kernel.harness.known_models.kernel_data_root", lambda: tmp_path)
+        assert known_models(tmp_path).tested == {"moonshotai/kimi-k3.1-pro": datetime.date(2026, 12, 30)}
 
 
 class TestARepositorysAdditions:
@@ -120,6 +141,13 @@ class TestTheCheck:
         assert check_ids(found) == ["KNOWN_MODELS"] * len(KNOWN.tested)
         assert check_known_models(KNOWN, [], [], list(KNOWN.tested)) == []
 
+    def test_a_model_tested_on_a_members_statement_needs_no_recorded_run(self) -> None:
+        stated = KnownModels({"claude-opus-5-5": PINNED_ON, "claude-fable-5-2": PINNED_ON}, frozenset(), frozenset({"claude-fable-5-2"}))
+        assert check_known_models(stated, [], [], ["claude-opus-5-5"]) == []
+        assert [f.message for f in check_known_models(stated, [], [], [])] == [
+            "`claude-opus-5-5` has tested_since, and no record here was made by a run on it"
+        ]
+
     def test_a_pinned_model_no_run_used_is_known_and_untested_without_a_finding(self) -> None:
         assert check_known_models(KNOWN, ["zhipuai/glm-5.4"], [], list(KNOWN.tested)) == []
 
@@ -167,6 +195,20 @@ class TestWhereTheBriefSettingIsRead:
         (tmp_path / "group-configuration.yaml").write_text("advanced:\n  recording:\n    delegate_brief: full-brief\n", encoding="utf-8")
         assert not is_workspace_repository(tmp_path)
         assert brief_recording_for(tmp_path) == "off"
+
+    def test_an_official_repository_records_the_full_brief_where_a_local_file_names_a_workspace(self, tmp_path: Path) -> None:
+        self.write_lint_settings(tmp_path)
+        (tmp_path / ".engine-harness.local.yaml").write_text("delegate_briefs_workspace_uuid: 00000000-0000-4000-8000-0000000000e1\n")
+        assert brief_recording_for(tmp_path) == "full-brief"
+
+    @pytest.mark.parametrize(
+        "text",
+        ["delegate_briefs_workspace_uuid: ../my-workspace\n", "briefs_directory: /somewhere\n", "- a list\n"],
+    )
+    def test_a_local_file_naming_anything_but_a_workspace_uuid_is_refused(self, tmp_path: Path, text: str) -> None:
+        (tmp_path / ".engine-harness.local.yaml").write_text(text)
+        with pytest.raises(MalformedRecord):
+            brief_recording_for(tmp_path)
 
     def test_a_workspace_is_told_apart_and_its_terms_read(self, tmp_path: Path) -> None:
         self.write_lint_settings(tmp_path, "workspace_identity_file: workspace.yaml\n")

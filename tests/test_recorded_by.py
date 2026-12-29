@@ -2,6 +2,7 @@
 ATTESTATION, BRIEF_STORED and BRIEF_REUSED (artifact-types/registry.md § What Made a Record)."""
 
 import datetime
+import subprocess
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -9,6 +10,7 @@ import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
+from convergence_engine_kernel.grants.workspaces import register_workspace
 from convergence_engine_kernel.harness.known_models import KnownModels
 from convergence_engine_kernel.records import cli as record_cli
 from convergence_engine_kernel.records.recorded_by import (
@@ -49,6 +51,7 @@ CLAUDE_CODE_LEAD = {"CLAUDECODE": "1", "CLAUDE_EFFORT": "high", "ENGINE_AGENT_NA
 OPENCODE_LEAD = {"OPENCODE": "1", "ENGINE_AGENT_NAME": "engine-lead", "ENGINE_AGENT_MODEL": "anthropic/claude-opus-5-5#max"}
 ATTESTATION_UUID = "00000000-0000-4000-8000-0000000000a1"
 DIGEST = "a" * 64
+BRIEFS_WORKSPACE = "00000000-0000-4000-8000-0000000000e1"
 
 
 def version_of(record_uuid: str) -> str:
@@ -191,6 +194,14 @@ class TestResolving:
         assert resolve(environment).model == "zhipuai/glm-5.4"
         with pytest.raises(InvalidArgument, match="untested"):
             resolve(environment, supplied=context(tested_required=True))
+
+    def test_an_untested_model_refused_in_an_official_repository_is_told_how_to_run_it_for_evaluation(self) -> None:
+        opencode = {"OPENCODE": "1", "ENGINE_AGENT_NAME": "engine-lead", "ENGINE_AGENT_MODEL": "zhipuai/glm-5.4#high"}
+        with pytest.raises(InvalidArgument, match="for evaluation, give it tested_since"):
+            resolve(opencode, supplied=context(tested_required=True))
+        evaluated = KnownModels({**TESTED, "zhipuai/glm-5.4": datetime.date(2026, 12, 30)}, frozenset())
+        supplied = RecordingContext(ENGINE, DEFINITIONS, evaluated, True, "off", version_of)
+        assert resolve(opencode, supplied=supplied).model == "zhipuai/glm-5.4"
 
     def test_the_agent_form_is_refused_where_no_harness_marks_the_shell(self) -> None:
         with pytest.raises(InvalidArgument, match="no harness marks this shell"):
@@ -464,6 +475,24 @@ class TestLint:
         self.write_change(engine_repository, value, "another-change", 2)
         assert self.found(engine_repository, "RECORDED_BY", "BRIEF_STORED", "BRIEF_REUSED") == ["BRIEF_REUSED"]
 
+    def test_an_official_repositorys_record_citing_a_brief_kept_elsewhere_passes(self, engine_repository: Path) -> None:
+        value = (
+            f"{{agent_definition: {self.CITED}, model: claude-opus-5-5, harness: claude-code, effort: high, brief: {{sha256: {DIGEST}}}}}"
+        )
+        self.write_change(engine_repository, value)
+        assert self.found(engine_repository, "RECORDED_BY", "BRIEF_STORED") == []
+        self.write_change(engine_repository, value, "another-change", 2)
+        assert self.found(engine_repository, "RECORDED_BY", "BRIEF_STORED", "BRIEF_REUSED") == ["BRIEF_REUSED"]
+
+    def test_a_workspaces_record_citing_a_brief_not_stored_there_is_reported(self, engine_repository: Path) -> None:
+        lint_settings = engine_repository / ".engine-lint.yaml"
+        lint_settings.write_text(lint_settings.read_text() + "workspace_identity_file: workspace.yaml\n")
+        self.write_change(
+            engine_repository,
+            f"{{agent_definition: {self.CITED}, model: claude-opus-5-5, harness: claude-code, effort: high, brief: {{sha256: {DIGEST}}}}}",
+        )
+        assert any("names no brief stored" in f.message for f in lint(engine_repository) if f.check_id == "RECORDED_BY")
+
     @pytest.mark.parametrize(
         ("name", "text"),
         [
@@ -558,6 +587,75 @@ class TestTheCommand:
         )
         assert self.new(engine_repository, *self.ASSUMPTION[:2], "b-limit", *self.ASSUMPTION[3:], "--purpose", "Review") == 2
         assert "records no delegate's brief" in capsys.readouterr().err
+
+    def keep_briefs_in(self, engine_repository: Path, tmp_path: Path, personal_data_permitted: bool = False) -> Path:
+        """A workspace listed in this machine's directory, named in the official repository's git-ignored local file."""
+        checkout = tmp_path / "member-workspace"
+        checkout.mkdir()
+        (checkout / "workspace.yaml").write_text(f"workspace_uuid: {BRIEFS_WORKSPACE}\nworkspace_slug: own\nworkspace_name: Own\n")
+        if personal_data_permitted:
+            (checkout / ".engine-lint.yaml").write_text("personal_data_permitted: true\nworkspace_identity_file: workspace.yaml\n")
+        for arguments in (["init", "-q", "-b", "main"], ["add", "-A"]):
+            subprocess.run(["git", "-C", str(checkout), *arguments], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(checkout), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "w"],
+            check=True,
+            capture_output=True,
+        )
+        register_workspace(BRIEFS_WORKSPACE, checkout)
+        (engine_repository / ".engine-harness.local.yaml").write_text(f"delegate_briefs_workspace_uuid: {BRIEFS_WORKSPACE}\n")
+        return checkout
+
+    def test_an_official_repositorys_brief_is_kept_in_the_named_workspace_and_cited_by_digest(
+        self, engine_repository: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        checkout = self.keep_briefs_in(engine_repository, tmp_path)
+        monkeypatch.setenv("ENGINE_AGENT_NAME", "engine-delegate")
+        brief = tmp_path / "brief.md"
+        brief.write_text("Review the diff.\n")
+        assert self.new(engine_repository, *self.ASSUMPTION, "--brief-file", str(brief)) == 0
+        made_by = header(engine_repository / capsys.readouterr().out.strip())["recorded_by"]
+        digest = brief_sha256("Review the diff.")
+        assert made_by["brief"] == {"sha256": digest}
+        assert stored_brief_text((checkout / "briefs" / f"{digest}.yaml").read_text()) == "Review the diff.\n"
+        assert not (engine_repository / "briefs").exists()
+        assert not {"RECORDED_BY", "BRIEF_STORED"} & set(check_ids(lint(engine_repository)))
+
+    def test_with_a_workspace_named_a_delegate_in_an_official_repository_gives_its_brief(
+        self, engine_repository: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self.keep_briefs_in(engine_repository, tmp_path)
+        monkeypatch.setenv("ENGINE_AGENT_NAME", "engine-delegate")
+        assert self.new(engine_repository, *self.ASSUMPTION) == 2
+        assert "give --brief-file" in capsys.readouterr().err
+
+    def test_a_named_workspace_this_machine_cannot_find_is_refused_and_nothing_is_written(
+        self, engine_repository: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        (engine_repository / ".engine-harness.local.yaml").write_text(f"delegate_briefs_workspace_uuid: {BRIEFS_WORKSPACE}\n")
+        monkeypatch.setenv("ENGINE_AGENT_NAME", "engine-delegate")
+        brief = tmp_path / "brief.md"
+        brief.write_text("Review the diff.\n")
+        assert self.new(engine_repository, *self.ASSUMPTION, "--brief-file", str(brief)) == 2
+        assert "not in this machine's workspace directory" in capsys.readouterr().err
+        assert not (engine_repository / "assumptions").exists()
+
+    @pytest.mark.parametrize(("permitted", "exit_code"), [(False, 2), (True, 0)])
+    def test_a_brief_kept_in_a_workspace_meets_that_workspaces_rules(
+        self,
+        engine_repository: Path,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        permitted: bool,
+        exit_code: int,
+    ) -> None:
+        self.keep_briefs_in(engine_repository, tmp_path, personal_data_permitted=permitted)
+        monkeypatch.setenv("ENGINE_AGENT_NAME", "engine-delegate")
+        brief = tmp_path / "brief.md"
+        brief.write_text("Read /Users/someone/notes.\n")
+        assert self.new(engine_repository, *self.ASSUMPTION, "--brief-file", str(brief)) == exit_code
+        assert ("path on one machine" in capsys.readouterr().err) is not permitted
 
     def test_an_unreadable_brief_file_is_refused(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert self.new(engine_repository, *self.ASSUMPTION, "--brief-file", str(engine_repository / "absent.md")) == 2

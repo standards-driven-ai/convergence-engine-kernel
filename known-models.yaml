@@ -2,14 +2,17 @@
 # that made it from this list with a repository's own additions (`known_models` in .engine-harness.yaml); pins and an
 # agent definition's `model` and `harness_models` draw from it too. `tested_since` is the day a recorded run first used
 # the model: the day of the first record here whose `recorded_by` the harness wrote naming it (an agent form without
-# `attested_in`). A model with it is tested, and never loses it; pinning a model does not test it. An entry is never
-# removed, since the records naming it would then fail.
+# `attested_in`). Where no such record shows it, `tested_basis: member-statement` says a member stated that sessions have
+# used the model, and `tested_since` is the day of that statement. A model with it is tested, and never loses it; pinning
+# a model does not test it. An entry is never removed, since the records naming it would then fail. A model run for
+# evaluation gets `tested_since` on the same branch as the run's records.
 known_models:
-  claude-fable-5-2: {}
+  # Used by sessions before a record here named them; the maintainer counted them tested on that day.
+  claude-fable-5-2: {tested_since: 2026-12-29, tested_basis: member-statement}
   claude-opus-5-5: {tested_since: 2026-12-28}
-  claude-sonnet-5-5: {}
-  claude-haiku-5-5: {}
-  # OpenCode's default pin at `advanced`; untested until a recorded run uses it.
+  claude-sonnet-5-5: {tested_since: 2026-12-29, tested_basis: member-statement}
+  claude-haiku-5-5: {tested_since: 2026-12-29, tested_basis: member-statement}
+  # OpenCode's default pin at `advanced`; untested until a run for evaluation uses it.
   moonshotai/kimi-k3.1-pro: {}
   # The second blind reader's model on OpenCode (.engine-review.yaml); untested.
   zhipuai/glm-5.4: {}

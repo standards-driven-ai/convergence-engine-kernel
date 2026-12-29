@@ -337,9 +337,9 @@ class TestInstall:
         with pytest.raises(MalformedRecord, match="opus is not a full model ID"):
             install(repository, [CLAUDE_CODE])
 
-    def test_the_local_file_holds_only_unavailable_models(self, repository: Path, home: Path) -> None:
+    def test_the_local_file_holds_only_its_listed_keys(self, repository: Path, home: Path) -> None:
         (repository / ".engine-harness.local.yaml").write_text("model_grades: {default: {claude-code: {frontier: [claude-opus-5-5]}}}\n")
-        with pytest.raises(MalformedRecord, match="holds unavailable_models only"):
+        with pytest.raises(MalformedRecord, match="holds only unavailable_models, delegate_briefs_workspace_uuid"):
             install(repository, [CLAUDE_CODE])
 
     def test_the_main_checkouts_local_file_and_a_worktrees_add_up(self, tmp_path: Path) -> None:
