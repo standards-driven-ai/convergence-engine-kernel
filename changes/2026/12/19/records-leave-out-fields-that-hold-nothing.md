@@ -8,7 +8,7 @@ concerns: [vocabulary, guardrails]
 covers_records: [{record_uuid: 21ae2058-2913-4cf6-af43-bb775503f00b, effect: added}, {record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, effect: altered}, {record_uuid: 53e27b18-c0e1-46d7-938e-f050b7b20cbe, effect: added}, {record_uuid: 62d97dc8-313b-4c57-b0cc-53a01ca8cdce, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: not-known, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
 conforms_to:
   - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "The Record Header", version: v1+0291ef}
 ---
