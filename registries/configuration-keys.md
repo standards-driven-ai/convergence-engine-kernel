@@ -161,7 +161,7 @@ The kernel's list of known models, at the kernel's root, which only grows (`guid
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
-| `known_models` | Mapping of a model ID to `{tested_since: YYYY-MM-DD}` or `{}` | Required | Every model a pin, agent definition or record may name; `tested_since` is the day the kernel first pinned it |
+| `known_models` | Mapping of a model ID to `{tested_since: YYYY-MM-DD}` or `{}` | Required | Every model a pin, agent definition or record may name; `tested_since` is the day a recorded run first used it, the day of the first record in the kernel whose `recorded_by` the harness wrote naming it |
 
 ## model-grades.yaml
 
