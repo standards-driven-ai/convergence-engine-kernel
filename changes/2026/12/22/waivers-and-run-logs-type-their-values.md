@@ -25,9 +25,9 @@ In the same request the guideline's Assumption and objection parts say that each
 
 Later in the same request, § Assumptions states that an overturn of an Assumption is kept as a mark, `overturned`, written by `engine-record overturn-assumption` and counted only under the member's signed statement; the mechanism is `change:an-assumptions-overturn-is-kept-as-a-mark`, and one Change alters this guideline in the request, so its text is carried here.
 
-Later still, § Objections says a member records an objection from their own terminal, outside any harness, since the tools refuse `--member-uuid` inside one (`change:a-record-names-what-made-it`); its text is carried here for the same reason.
+Later still, § Objections says a member records an objection from their own terminal, outside any harness, since the tools refuse `--member-uuid` inside one, or states it to an agent, which records it for them with `raised` naming the member (`change:a-record-names-what-made-it`); its text is carried here for the same reason.
 
-The guideline's `governed_by` names, in `backs_section`, the Decisions this request adds for the parts it changed: § Assumptions, by `decision:2026-12-28-an-assumptions-overturn-is-kept-as-a-mark` and `decision:2026-12-22-a-record-names-what-made-it`, and § Objections, by the latter (`CHANGED_PART_BACKED`).
+The guideline's `governed_by` names, in `backs_section`, the Decisions this request adds for the parts it changed: § Assumptions, by `decision:2026-12-28-an-assumptions-overturn-is-kept-as-a-mark` and `decision:2026-12-22-a-record-names-what-made-it`, and § Objections, by the latter and by `decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model` (`CHANGED_PART_BACKED`).
 
 ## Rationale
 

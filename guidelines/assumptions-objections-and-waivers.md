@@ -12,6 +12,7 @@ governed_by:
   - {record_kind: decision, record_uuid: ba321dd1-142b-4a07-a463-95ee4c07a9ab, record_title: "An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it", backs_section: "Assumptions"}
   - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Assumptions"}
   - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Objections"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Objections"}
 ---
 
 # Assumptions, Objections and Waivers
@@ -30,7 +31,7 @@ The three records that account for exceptions to settled work: a gap filled with
 
 ## Objections
 
-1. **Any member holding `raise-objection` may object** to a Change or a Decision in force: `task record -- new objection --slug … --title … --objects-to UUID --member-uuid …`, run from their own terminal outside any harness, which writes the member in `recorded_by`, then sign it with `task record -- ratify` under `raise-objection`. An agent never raises one; it records a backlog item instead.
+1. **Any member holding `raise-objection` may object** to a Change or a Decision in force, and sign it with `task record -- ratify` under `raise-objection`. The member records it from their own terminal (`task record -- new objection --slug … --title … --objects-to UUID --member-uuid …`, which writes the member in `recorded_by`), or states it to an agent, which records it for them with `--raised-by MEMBER_UUID --stated-at TIME`: `recorded_by` is then the agent's form and `raised: {member_uuid, stated_at}` names the member and when they stated it, in UTC (`OBJECTION_RAISED`). `raised` names a member as actor, so where members and grants govern it counts only under that member's signed statement. An agent never raises an objection of its own, and never writes the member form of `recorded_by`; it records a backlog item instead.
 2. **The record objected to stays in force.** An objection blocks no work it does not concern; only the work it names may be held while it is open.
 3. **Urgent or not.** Mark it `urgent: true` when waiting would cause harm; it then goes to whoever may resolve it now. A non-urgent objection waits in the queue the members who may resolve it read.
 4. **It is resolved by a later record:** a Change or Decision that lists it in `resolves_objections` and says in its Rationale whether it is upheld or dismissed, and why. An objection no record resolves is open. A raiser who withdraws one resolves it the same way, with a Change saying so.
