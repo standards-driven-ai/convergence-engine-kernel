@@ -44,6 +44,8 @@ The ruling restores what the kinds-and-fields Decision meant `scope` to say, and
 
 Naming the module by UUID, with the slug beside it, follows the kernel's rule that a path or a slug is never an identifier across repositories: the UUID is what a grant compares, and the slug keeps the header readable. A mapping keyed by `scope_kind` reads the same in both cases, keeps the repository-wide case to one key, and never states the repository's own kind, which nothing reads. Deriving a Change's scope from its covered records keeps the two from disagreeing, and leaving the choice to the author only where the records span several scopes keeps the tool from guessing.
 
+A scope the tools wrote correctly can still stop resolving, so lint checks that the module it names is one the repository holds or selects (`SCOPE_RESOLVES`). The tools cannot prevent a module being renamed or removed after the record named it, a merge that brings in a record from a branch where the module still existed, a record copied from another repository, a hand edit or a typo; only a check over what is written finds those. The saving in effort comes from the tools writing the field, so no session has to look up a module's UUID; the check is the backstop behind them, and as a lint rule it costs no model tokens and runs on every commit.
+
 **When to revisit:** a record that is about a part of the repository smaller than a standard module, or about another repository; a scope kind beyond these two; a non-governing kind found to need placement after all.
 
 ## Options Considered
