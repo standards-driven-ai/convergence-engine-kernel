@@ -12,6 +12,7 @@ from convergence_engine_kernel.change_trailers.part_backing import (
     new_backing,
     only_corrects,
     record_kind_of,
+    resolved_by_merge,
     unbacked_parts,
 )
 from convergence_engine_kernel.section_alterations import ADDED, ALTERED, REMOVED, RETITLED, FileAlteration, SectionAlteration
@@ -257,3 +258,23 @@ class TestCorrections:
 
     def test_over_a_range_a_commit_naming_no_change_is_no_correction(self, repository: Repository) -> None:
         assert len(self._range(repository, "")) == 1
+
+
+class TestMerges:
+    def test_a_merge_counts_only_for_the_parts_it_changed_against_every_parent(self) -> None:
+        assert resolved_by_merge([_altered("Alpha", "Beta"), _altered("Beta")]) == _altered("Beta")
+
+    def test_a_clean_merge_resolves_nothing(self) -> None:
+        assert resolved_by_merge([_altered("Alpha"), _altered("Beta")]) is None
+        assert resolved_by_merge([_altered("Alpha"), None]) is None
+
+    def test_a_correction_brought_in_by_a_clean_merge_stays_a_correction(self, repository: Repository) -> None:
+        base = repository.git("rev-parse", "HEAD").strip()
+        repository.git("checkout", "-q", "-b", "fix")
+        repository.commit({"guidelines/guide.md": guideline(BODY.replace("B.", "B, spelled right."))}, CORRECTING_CHANGE)
+        repository.git("checkout", "-q", "main")
+        named = guideline(BODY.replace("A.", "A, ruled."), (OLD_DECISION, None), (NEW_DECISION, "Alpha"))
+        repository.commit({**NEW, "guidelines/guide.md": named}, ALTERING_CHANGE)
+        repository.git("merge", "-q", "--no-edit", "fix")
+        head = repository.git("rev-parse", "HEAD").strip()
+        assert [finding.message for finding in changed_part_findings(repository.root, base, head, frozenset(), EFFECTS)] == []

@@ -133,23 +133,46 @@ def only_corrects(change_uuids: Iterable[str], record_uuid: str, change_effects:
     return bool(named) and all(change_effects.get(change_uuid, {}).get(record_uuid) == CORRECTED_EFFECT for change_uuid in named)
 
 
+def _alteration_against(root: Path, parent: str, commit: str, path: str) -> FileAlteration | None:
+    patch = parse_patch(
+        git.run(root, "diff", "-U0", "--full-index", "--no-renames", "--no-color", "--no-ext-diff", parent, commit, "--", path)
+    )
+    if not patch:
+        return None
+    texts = git.read_objects(root, [blob for blob in (patch[0].old_blob, patch[0].new_blob) if blob])
+    old = texts.get(patch[0].old_blob) if patch[0].old_blob else None
+    new = texts.get(patch[0].new_blob) if patch[0].new_blob else None
+    return sections_altered(old, new, patch[0].hunks)
+
+
+def resolved_by_merge(against_parents: Iterable[FileAlteration | None]) -> FileAlteration | None:
+    """What a merge itself did to a file: only the parts it changed against every parent, never what one parent brought
+    in. Pure."""
+    found = list(against_parents)
+    if any(alteration is None for alteration in found):
+        return None
+    alterations = [alteration for alteration in found if alteration is not None]
+    shared = frozenset.intersection(*(frozenset(top_part(a) for a in alteration.sections) for alteration in alterations))
+    if not shared:
+        return None
+    first = alterations[0]
+    return FileAlteration(None, False, tuple(a for a in first.sections if top_part(a) in shared))
+
+
 def _commit_alterations(
     root: Path, commits: Iterable[git.CommitFacts], path: str, record_uuid: str, change_effects: Mapping[str, Mapping[str, str]]
 ) -> list[tuple[bool, FileAlteration]]:
+    """What each commit of the range did to one standard, with whether it only corrects it; a merge counts only for what
+    it resolved."""
     found = []
     for commit in commits:
         if path not in commit.paths:
             continue
-        before = commit.parents[0] if commit.parents else git.EMPTY_TREE
-        patch = parse_patch(
-            git.run(root, "diff", "-U0", "--full-index", "--no-renames", "--no-color", "--no-ext-diff", before, commit.commit, "--", path)
-        )
-        blobs = [blob for file_patch in patch for blob in (file_patch.old_blob, file_patch.new_blob) if blob]
-        texts = git.read_objects(root, blobs)
-        for file_patch in patch:
-            old = texts.get(file_patch.old_blob) if file_patch.old_blob else None
-            new = texts.get(file_patch.new_blob) if file_patch.new_blob else None
-            found.append((only_corrects(commit.change_uuids, record_uuid, change_effects), sections_altered(old, new, file_patch.hunks)))
+        parents = commit.parents or (git.EMPTY_TREE,)
+        against = [_alteration_against(root, parent, commit.commit, path) for parent in parents]
+        altered = against[0] if len(against) == 1 else resolved_by_merge(against)
+        if altered is not None:
+            found.append((only_corrects(commit.change_uuids, record_uuid, change_effects), altered))
     return found
 
 
