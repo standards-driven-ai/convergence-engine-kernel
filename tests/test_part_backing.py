@@ -8,7 +8,9 @@ import pytest
 from convergence_engine_kernel.change_trailers.part_backing import (
     NewBacking,
     changed_part_findings,
+    corrected_parts,
     new_backing,
+    only_corrects,
     record_kind_of,
     unbacked_parts,
 )
@@ -45,7 +47,7 @@ class Repository:
     def git(self, *arguments: str) -> str:
         return subprocess.run(["git", "-C", str(self.root), *arguments], capture_output=True, text=True, check=True).stdout
 
-    def commit(self, files: dict[str, str | None]) -> str:
+    def commit(self, files: dict[str, str | None], change_uuid: str | None = None) -> str:
         for path, text in files.items():
             target = self.root / path
             if text is None:
@@ -54,7 +56,7 @@ class Repository:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
         self.git("add", "-A")
-        self.git("commit", "-q", "-m", "step")
+        self.git("commit", "-q", "-m", "step", *(["--trailer", f"Change-UUID: {change_uuid}"] if change_uuid else []))
         return self.git("rev-parse", "HEAD").strip()
 
 
@@ -68,7 +70,7 @@ def repository(tmp_path: Path) -> Repository:
 def findings_after(repository: Repository, files: dict[str, str | None], index_registries: frozenset[str] = frozenset()) -> list[str]:
     base = repository.git("rev-parse", "HEAD").strip()
     head = repository.commit(files)
-    return [finding.message for finding in changed_part_findings(repository.root, base, head, index_registries)]
+    return [finding.message for finding in changed_part_findings(repository.root, base, head, index_registries, {})]
 
 
 NEW = {"decisions/new.md": decision(NEW_DECISION)}
@@ -205,3 +207,53 @@ class TestPureParts:
 
     def test_the_header_is_never_a_part(self) -> None:
         assert unbacked_parts(FileAlteration(None, True, ()), NewBacking(frozenset({"A"}), False), ()) == []
+
+
+CORRECTING_CHANGE = "01a27cc1-0000-7000-8000-00000000000c"
+ALTERING_CHANGE = "01a27cc1-0000-7000-8000-00000000000a"
+EFFECTS = {CORRECTING_CHANGE: {GUIDELINE: "corrected"}, ALTERING_CHANGE: {GUIDELINE: "altered"}}
+
+
+def _altered(*parts: str, whole: str | None = None) -> FileAlteration:
+    return FileAlteration(whole, False, tuple(SectionAlteration((part,), ALTERED) for part in parts))
+
+
+class TestCorrections:
+    def test_a_part_only_corrections_changed_is_exempt(self) -> None:
+        assert corrected_parts([(True, _altered("Beta")), (False, _altered("Alpha"))]) == {"Beta"}
+
+    def test_a_part_an_altering_commit_also_changed_is_not(self) -> None:
+        assert corrected_parts([(True, _altered("Beta")), (False, _altered("Beta"))]) == frozenset()
+
+    def test_an_altering_commit_that_adds_the_standard_leaves_nothing_exempt(self) -> None:
+        assert corrected_parts([(False, _altered(whole=ADDED)), (True, _altered("Beta"))]) == frozenset()
+
+    @pytest.mark.parametrize(
+        ("changes", "corrects"),
+        [((CORRECTING_CHANGE,), True), ((ALTERING_CHANGE,), False), ((CORRECTING_CHANGE, ALTERING_CHANGE), False), ((), False)],
+    )
+    def test_a_commit_corrects_only_when_every_change_it_names_corrects(self, changes: tuple[str, ...], corrects: bool) -> None:
+        assert only_corrects(changes, GUIDELINE, EFFECTS) is corrects
+
+    def test_a_change_covering_the_standard_under_no_effect_does_not_correct(self) -> None:
+        assert only_corrects(("01a27cc1-0000-7000-8000-0000000000ff",), GUIDELINE, EFFECTS) is False
+
+    def _range(self, repository: Repository, beta_change: str, alpha_change: str = ALTERING_CHANGE) -> list[str]:
+        base = repository.git("rev-parse", "HEAD").strip()
+        named = guideline(BODY, (OLD_DECISION, None), (NEW_DECISION, "Alpha"))
+        repository.commit({**NEW, "guidelines/guide.md": named.replace("A.", "A, ruled.")}, alpha_change)
+        head = repository.commit(
+            {"guidelines/guide.md": named.replace("A.", "A, ruled.").replace("B.", "B, spelled right.")}, beta_change or None
+        )
+        return [finding.message for finding in changed_part_findings(repository.root, base, head, frozenset(), EFFECTS)]
+
+    def test_over_a_range_a_part_changed_only_by_a_correction_needs_no_decision(self, repository: Repository) -> None:
+        assert self._range(repository, CORRECTING_CHANGE) == []
+
+    def test_over_a_range_the_same_part_changed_by_an_altering_change_needs_one(self, repository: Repository) -> None:
+        assert self._range(repository, ALTERING_CHANGE) == [
+            "§ Beta is changed in this range, but no Decision this range adds names § Beta in backs_section"
+        ]
+
+    def test_over_a_range_a_commit_naming_no_change_is_no_correction(self, repository: Repository) -> None:
+        assert len(self._range(repository, "")) == 1

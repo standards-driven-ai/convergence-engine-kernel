@@ -289,6 +289,20 @@ def check_commits(root: Path, commit_range: CommitRange, policy: MergePolicy, in
         return _unresolved(label, str(error))
 
 
+def _change_effects(state: _RangeState) -> dict[str, dict[str, str]]:
+    """Each Change at the head, to the effect it records on each record it covers."""
+    effects: dict[str, dict[str, str]] = {}
+    for change_uuid, record in state.head_changes.items():
+        covered = record.fields.get("covers_records")
+        entries = covered if isinstance(covered, list) else []
+        effects[change_uuid] = {
+            str(entry["record_uuid"]): str(entry["effect"])
+            for entry in entries
+            if isinstance(entry, dict) and "record_uuid" in entry and "effect" in entry
+        }
+    return effects
+
+
 def _check_resolved(
     root: Path, commit_range: CommitRange, policy: MergePolicy, index_registries: frozenset[str], label: str
 ) -> list[Finding]:
@@ -334,7 +348,7 @@ def _check_resolved(
     if policy.squash_merge_allowed and not commit_range.on_default_branch:
         findings += _paths_policy_findings(state, commit_paths, own_commits)
     findings += _record_findings(root, commit_range, index_registries, state)
-    findings += changed_part_findings(root, commit_range.base, commit_range.head, index_registries)
+    findings += changed_part_findings(root, commit_range.base, commit_range.head, index_registries, _change_effects(state))
     added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
     for change_uuid in state.opened:
         record = state.head_changes[change_uuid]

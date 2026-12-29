@@ -21,6 +21,8 @@ conforms_to:
 
 `engine-lint commits` gains `CHANGED_PART_BACKED`: where a standard's header names a Decision the range adds, every part of it the range adds, changes, moves or retitles is named in `backs_section` on such a Decision's entry, by its heading or one above it; a removed part is answered for by the part above it, and a removed top-level part or a changed opening by a new Decision backing the standard whole. The context tool's index gains the sections each commit altered in a Markdown file (`section_alterations`, `context_retrieval/commit_sections`), shown by `show` and `gather` where a Change is shown, and, for a living record, each section with the Changes that altered it; the index's format number rises. The draft Decision `decision:2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them` is added here.
 
+A correction needs no Decision: a top-level part that every commit of the range changed under Changes recording the standard as `corrected` is exempt, read from each commit's own diff only for a standard with an unnamed part, and failing closed for a commit naming no Change or any altering one.
+
 ## Rationale
 
 The request asked that a standard say which of its sections each Decision governs, checked in the pull request that adds the Decision, and that a reader tell from a Change which sections of a standard it altered, derived in the context tool with nothing new written into Change records. The check reads the same range as the other range checks; the derivation maps each commit's patch to the headings of the file on each side, and was tested against this pull request's own commits before it was kept.

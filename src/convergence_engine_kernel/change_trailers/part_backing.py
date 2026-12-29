@@ -6,6 +6,11 @@ included), whose parts are its headings below the title; a heading under a named
 the range did to each standard is the diff from the base (where it meets the head) to the head, mapped to headings
 (`section_alterations`). The check reads only a standard whose header, at the head, names a Decision the range adds; a
 standard changed with no new Decision behind it is outside this check.
+
+A correction alters no meaning (`guideline:versioning` § A Record's Number), so it needs no Decision: a part every commit
+of the range changed under Changes recording the standard as `corrected` is exempt. The exemption is read per top-level
+part, from each commit's own diff, and fails closed: a commit naming no Change, or any Change that alters the standard,
+leaves the part to be backed.
 """
 
 from collections.abc import Iterable, Mapping
@@ -32,6 +37,8 @@ from convergence_engine_kernel.section_alterations import (
 from convergence_engine_kernel.versions.change_records import front_matter_fields, is_change_record_path
 
 CHECK_ID = "CHANGED_PART_BACKED"
+CORRECTED_EFFECT = "corrected"
+OPENING = ""  # the top-level part an alteration of the text under the title belongs to
 DECISION_KIND = "decision"
 REGISTRY_KIND = "registry"  # a standard unless it is an index, as STANDARD_BACKED reads it
 UUID_SUFFIX = "_uuid"
@@ -102,13 +109,61 @@ def unbacked_parts(altered: FileAlteration, backing: NewBacking, top_parts: Iter
     return problems
 
 
+def top_part(alteration: SectionAlteration) -> str:
+    return alteration.trail[0] if alteration.trail else OPENING
+
+
+def corrected_parts(commit_alterations: Iterable[tuple[bool, FileAlteration]]) -> frozenset[str]:
+    """The top-level parts that only correcting commits changed, from each commit's (made only under Changes recording the
+    standard as `corrected`, what it did to the standard). A commit that adds or removes the standard whole decides every
+    part, so it leaves none exempt unless it corrects. Pure."""
+    correcting: set[str] = set()
+    altering: set[str] = set()
+    for only_corrects, altered in commit_alterations:
+        if altered.whole is not None and not only_corrects:
+            return frozenset()
+        parts = {top_part(alteration) for alteration in altered.sections}
+        (correcting if only_corrects else altering).update(parts)
+    return frozenset(correcting - altering)
+
+
+def only_corrects(change_uuids: Iterable[str], record_uuid: str, change_effects: Mapping[str, Mapping[str, str]]) -> bool:
+    """Whether a commit's Changes all record the standard as `corrected`; a commit naming none does not. Pure."""
+    named = list(change_uuids)
+    return bool(named) and all(change_effects.get(change_uuid, {}).get(record_uuid) == CORRECTED_EFFECT for change_uuid in named)
+
+
+def _commit_alterations(
+    root: Path, commits: Iterable[git.CommitFacts], path: str, record_uuid: str, change_effects: Mapping[str, Mapping[str, str]]
+) -> list[tuple[bool, FileAlteration]]:
+    found = []
+    for commit in commits:
+        if path not in commit.paths:
+            continue
+        before = commit.parents[0] if commit.parents else git.EMPTY_TREE
+        patch = parse_patch(
+            git.run(root, "diff", "-U0", "--full-index", "--no-renames", "--no-color", "--no-ext-diff", before, commit.commit, "--", path)
+        )
+        blobs = [blob for file_patch in patch for blob in (file_patch.old_blob, file_patch.new_blob) if blob]
+        texts = git.read_objects(root, blobs)
+        for file_patch in patch:
+            old = texts.get(file_patch.old_blob) if file_patch.old_blob else None
+            new = texts.get(file_patch.new_blob) if file_patch.new_blob else None
+            found.append((only_corrects(commit.change_uuids, record_uuid, change_effects), sections_altered(old, new, file_patch.hunks)))
+    return found
+
+
 def _uuid_kind_and_fields(text: str | None) -> tuple[str | None, Mapping[str, Any]]:
     fields = front_matter_fields(text) if text is not None else None
     return record_kind_of(fields), fields or {}
 
 
-def changed_part_findings(root: Path, base: str, head: str, index_registries: frozenset[str]) -> list[Finding]:
-    """CHANGED_PART_BACKED over a range: two `git cat-file` reads and one `git diff`, however many standards it touches."""
+def changed_part_findings(
+    root: Path, base: str, head: str, index_registries: frozenset[str], change_effects: Mapping[str, Mapping[str, str]]
+) -> list[Finding]:
+    """CHANGED_PART_BACKED over a range: two `git cat-file` reads and one `git diff`, however many standards it touches,
+    and a diff per commit only for a standard with a part no new Decision names. `change_effects` maps each Change at the
+    head to the effect it records on each record it covers."""
     start = git.merge_base(root, base, head) or base
     changed = sorted(path for path in git.tree_differences(root, start, head) if path.endswith(".md") and not is_change_record_path(path))
     if not changed:
@@ -136,10 +191,18 @@ def changed_part_findings(root: Path, base: str, head: str, index_registries: fr
         )
     }
     findings = []
+    commits: list[git.CommitFacts] | None = None
     for path, backing in standards.items():
         old_text, new_text = texts.get(f"{start}:{path}"), texts[f"{head}:{path}"]
         patch = patches.get(path)
         altered = sections_altered(old_text, new_text, patch.hunks if patch else ())
         top_parts = headings(split_front_matter(new_text).body, 2)
+        if altered.whole is None and unbacked_parts(altered, backing, top_parts):
+            commits = git.commits_in_range(root, start, head) if commits is None else commits
+            _, fields = _uuid_kind_and_fields(new_text)
+            record_uuid = str(next(iter(fields.values())))
+            exempt = corrected_parts(_commit_alterations(root, commits, path, record_uuid, change_effects))
+            kept = tuple(alteration for alteration in altered.sections if top_part(alteration) not in exempt)
+            altered = FileAlteration(altered.whole, altered.header, kept)
         findings += [Finding(CHECK_ID, path, message) for message in unbacked_parts(altered, backing, top_parts)]
     return findings

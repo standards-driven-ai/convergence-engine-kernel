@@ -15,6 +15,9 @@ FIELD_SEPARATOR = "\x1f"
 COMMIT_SEPARATOR = "\x1e"
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git's empty tree, the parent side of a root commit
+
+
 @dataclass(frozen=True)
 class CommitFacts:
     """One commit: its parents, tree, trailers, and the paths it changed against its first parent."""
