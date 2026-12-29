@@ -15,7 +15,7 @@ from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.versions import history, queries, store
-from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
+from convergence_engine_kernel.versions.change_records import MIGRATING_EFFECT, ChangeDeclaration, change_declaration, is_change_record_path
 from convergence_engine_kernel.versions.index import VersionIndex, refresh
 from convergence_engine_kernel.versions.version_form import MergedVersion, PendingVersion, change_tag, parsed_version
 
@@ -100,16 +100,28 @@ def number_citations(root: Path, paths: Iterable[str], number_of: NumberOf, writ
     return found
 
 
-def version_to_cite(index: VersionIndex, record_uuid: str, open_changes: Mapping[str, frozenset[str]], change_uuid: str | None) -> str:
+def version_to_cite(
+    index: VersionIndex,
+    record_uuid: str,
+    open_changes: Mapping[str, frozenset[str]],
+    change_uuid: str | None,
+    migrating: Mapping[str, frozenset[str]] | None = None,
+) -> str:
     """The version to write when citing a record now: `v{n}` for what has merged, or `v{n}+{tag}` for the version an open
     Change of this request makes. `open_changes` maps each Change in the working tree, not yet merged, to the records it
-    covers. The tag is unique among every Change covering the record."""
+    covers; `migrating`, to those it covers only as `migrated`. Where several cover the record and exactly one does more
+    than migrate it, that one is cited, since a migration raises no number. The tag is unique among every Change covering
+    the record."""
     current = queries.record_number(index, record_uuid)
     covering = sorted(change for change, records in open_changes.items() if record_uuid in records)
     if change_uuid is not None:
         if change_uuid not in covering:
             raise InvalidArgument(f"Change {change_uuid} is not open here covering {record_uuid}")
         covering = [change_uuid]
+    elif len(covering) > 1 and migrating:
+        version_making = [change for change in covering if record_uuid not in migrating.get(change, frozenset())]
+        if len(version_making) == 1:
+            covering = version_making
     if not covering:
         return str(MergedVersion(current))
     if len(covering) > 1:
@@ -134,17 +146,34 @@ def versions_to_cite(root: Path) -> Callable[[str], str]:
         if history.is_shallow(root):
             raise
         return lambda record_uuid: FIRST_VERSION
-    open_changes = open_change_coverage(root, history.tracked_paths(root, "changes"), index)
-    return lambda record_uuid: version_to_cite(index, record_uuid, open_changes, None)
+    change_paths = history.tracked_paths(root, "changes")
+    open_changes = open_change_coverage(root, change_paths, index)
+    migrating = open_change_migrations(root, change_paths, index)
+    return lambda record_uuid: version_to_cite(index, record_uuid, open_changes, None, migrating)
+
+
+def _open_declarations(root: Path, paths: Iterable[str], index: VersionIndex) -> list[ChangeDeclaration]:
+    """Each Change record in the working tree that has not reached the default branch."""
+    found = []
+    for relative in sorted(path for path in paths if is_change_record_path(path)):
+        declaration = change_declaration((root / relative).read_text(encoding="utf-8"))
+        if declaration is not None and store.change_seq(index.conn, declaration.change_uuid) is None:
+            found.append(declaration)
+    return found
 
 
 def open_change_coverage(root: Path, paths: Iterable[str], index: VersionIndex) -> dict[str, frozenset[str]]:
     """Each Change record in the working tree that has not reached the default branch, to the records it covers."""
+    return {d.change_uuid: frozenset(item.record_uuid for item in d.covered) for d in _open_declarations(root, paths, index)}
+
+
+def open_change_migrations(root: Path, paths: Iterable[str], index: VersionIndex) -> dict[str, frozenset[str]]:
+    """Each such Change that covers a record as `migrated`, to those records."""
     found = {}
-    for relative in sorted(path for path in paths if is_change_record_path(path)):
-        declaration = change_declaration((root / relative).read_text(encoding="utf-8"))
-        if declaration is not None and store.change_seq(index.conn, declaration.change_uuid) is None:
-            found[declaration.change_uuid] = frozenset(item.record_uuid for item in declaration.covered)
+    for declaration in _open_declarations(root, paths, index):
+        migrated = frozenset(item.record_uuid for item in declaration.covered if item.effect == MIGRATING_EFFECT)
+        if migrated:
+            found[declaration.change_uuid] = migrated
     return found
 
 

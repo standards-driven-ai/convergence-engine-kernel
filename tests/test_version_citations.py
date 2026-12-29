@@ -13,6 +13,7 @@ from convergence_engine_kernel.versions.index import refresh
 from convergence_engine_kernel.versions.numbering import (
     numbered_front_matter,
     open_change_coverage,
+    open_change_migrations,
     version_to_cite,
     versioned_read_points,
 )
@@ -197,6 +198,43 @@ class TestVersionToCite:
         assert version_to_cite(index, RECORD, coverage, change_uuid(8)) == f"v1+{tag(change_uuid(8))}"
         with pytest.raises(InvalidArgument):
             version_to_cite(index, RECORD, coverage, change_uuid(9))
+
+    def test_a_change_that_only_migrates_it_gives_way_to_the_one_that_alters_it(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        index = refresh(tmp_path)
+        coverage = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
+        migrating = {change_uuid(7): frozenset({RECORD})}
+        assert version_to_cite(index, RECORD, coverage, None, migrating) == f"v1+{tag(change_uuid(8))}"
+
+    def test_only_migrating_changes_still_need_one_named(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        index = refresh(tmp_path)
+        coverage = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
+        migrating = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
+        with pytest.raises(InvalidArgument):
+            version_to_cite(index, RECORD, coverage, None, migrating)
+
+    def test_a_change_migrating_another_record_does_not_give_way(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        index = refresh(tmp_path)
+        coverage = {change_uuid(7): frozenset({RECORD, OTHER}), change_uuid(8): frozenset({RECORD})}
+        with pytest.raises(InvalidArgument):
+            version_to_cite(index, RECORD, coverage, None, {change_uuid(7): frozenset({OTHER})})
+
+    def test_migrating_coverage_is_read_from_the_open_change_records(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("request")
+        migrating_change, altering_change = change_uuid(0x2000007), change_uuid(0x2000008)
+        repository.write_change(migrating_change, [Covered(RECORD, "migrated"), Covered(OTHER, "added")])
+        repository.commit("Migrate", migrating_change)
+        repository.write_change(altering_change, [Covered(RECORD, "altered")])
+        repository.commit("Alter", altering_change)
+        index = refresh(tmp_path, "main")
+        paths = [path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*.md")]
+        assert open_change_migrations(tmp_path, paths, index) == {migrating_change: frozenset({RECORD})}
+        coverage = open_change_coverage(tmp_path, paths, index)
+        migrating = open_change_migrations(tmp_path, paths, index)
+        assert version_to_cite(index, RECORD, coverage, None, migrating).endswith(tag(altering_change))
 
 
 class TestRetiredReadPoints:

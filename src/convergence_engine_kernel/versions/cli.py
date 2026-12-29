@@ -76,7 +76,7 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         "stale": lambda: _stale(root, index, arguments.paths),
         "at-date": lambda: _at_date(index, arguments.moment),
         "agreement": lambda: _print_agreement(queries.agreement_problems(index, _index_registries(root))),
-        "cite": lambda: _say(numbering.version_to_cite(index, arguments.record_uuid, _open_changes(root, index), arguments.change)),
+        "cite": lambda: _say(_version_to_cite(root, index, arguments.record_uuid, arguments.change)),
         "number-citations": lambda: _number_citations(root, index, arguments.paths, arguments.check),
     }
     return answers[command]()
@@ -86,8 +86,11 @@ def _tracked_markdown(root: Path) -> list[str]:
     return history.tracked_paths(root, "*.md")
 
 
-def _open_changes(root: Path, index: VersionIndex) -> dict[str, frozenset[str]]:
-    return numbering.open_change_coverage(root, history.tracked_paths(root, "changes"), index)
+def _version_to_cite(root: Path, index: VersionIndex, record_uuid: str, change_uuid: str | None) -> str:
+    change_paths = history.tracked_paths(root, "changes")
+    open_changes = numbering.open_change_coverage(root, change_paths, index)
+    migrating = numbering.open_change_migrations(root, change_paths, index)
+    return numbering.version_to_cite(index, record_uuid, open_changes, change_uuid, migrating)
 
 
 def _number_citations(root: Path, index: VersionIndex, paths: list[str], check: bool) -> int:
