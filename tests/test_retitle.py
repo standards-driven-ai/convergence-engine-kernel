@@ -8,11 +8,13 @@ import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.harness.known_models import KnownModels
+from convergence_engine_kernel.kernel_data import is_pre_release
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
 from convergence_engine_kernel.lint.former_titles import former_titles, titles_in_patch
 from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by
 from convergence_engine_kernel.lint.repository_checks import check_references
 from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.records import retitle as retitle_module
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.recorded_by import RecordedByContext
 from convergence_engine_kernel.records.retitle import (
@@ -73,12 +75,28 @@ class TestReferences:
         assert rewritten == "See `backlog:the-gap`, backlog:the-gap. Not backlog:a-gap-more nor xbacklog:a-gap nor guideline:a-gap.\n"
 
 
+class TestPreRelease:
+    @pytest.mark.parametrize(
+        ("version", "pre_release"), [("0.1.0", True), ("0.12.3", True), ("1.0.0", False), ("10.0.0", False), ("2.3.4", False)]
+    )
+    def test_only_a_zero_major_is_a_pre_release(self, version: str, pre_release: bool) -> None:
+        assert is_pre_release(version) is pre_release
+
+
 class TestSafeToReslug:
     def record(self, kind: str = "backlog_item", slug: str = "a-gap", path: str = "backlog/a-gap.md") -> Record:
         return Record(path, kernel_kinds()[kind], BACKLOG, slug, "A gap")
 
     def test_a_record_only_on_this_branch_with_a_free_slug_is_safe(self) -> None:
         assert reslug_refusal(self.record(), "the-gap", False, False) is None
+
+    def test_a_merged_record_is_safe_only_under_the_foundation_work_allowance(self) -> None:
+        assert reslug_refusal(self.record(), "the-gap", True, False, foundation_work=True) is None
+        assert "reached the default branch" in (reslug_refusal(self.record(), "the-gap", True, False) or "")
+
+    def test_the_allowance_still_keeps_a_slug_keyed_kinds_slug(self) -> None:
+        refusal = reslug_refusal(self.record("guardrail", "a-gap", "guardrails/a-gap.md"), "the-gap", True, False, foundation_work=True)
+        assert "key other files select" in (refusal or "")
 
     @pytest.mark.parametrize(
         ("record_kind", "slug", "path", "new", "merged", "taken", "why"),
@@ -244,6 +262,10 @@ def repository_with_sealed_decisions(root: Path) -> Path:
 
 
 class TestFoundationWork:
+    @pytest.fixture(autouse=True)
+    def before_the_first_release(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(retitle_module, "before_first_release", lambda: True)
+
     def test_a_merged_sealed_decision_is_refused_without_it_naming_the_allowance(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
         with pytest.raises(InvalidArgument, match="--foundation-work"):
@@ -267,10 +289,50 @@ class TestFoundationWork:
         with pytest.raises(InvalidArgument, match="sealed record"):
             plan_retitle(root, CHANGE, "Another", None, False, foundation_work=True)
 
-    def test_a_merged_sealed_decision_keeps_its_slug(self, tmp_path: Path) -> None:
+    def test_it_reslugs_a_merged_sealed_decision_and_every_citation_of_it(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
-        with pytest.raises(InvalidArgument, match="reached the default branch"):
-            plan_retitle(root, DECISION, "New rules hold", "2026-12-01-new-rules-hold", False, foundation_work=True)
+        plan = run_retitle(root, DECISION, None, "2026-12-01-new-rules-hold", False, False, lambda _: None, foundation_work=True)
+        moved = "decisions/2026/12/2026-12-01-new-rules-hold.md"
+        assert f"move {DECISION_PATH} -> {moved}" in describe(plan)
+        assert not (root / DECISION_PATH).exists()
+        assert "decision_slug: 2026-12-01-new-rules-hold" in (root / moved).read_text(encoding="utf-8")
+        assert "`decision:2026-12-01-new-rules-hold`" in (root / CITING_DECISION_PATH).read_text(encoding="utf-8")
+        assert any("other repositories" in note for note in plan.notes)
+
+    def test_it_reslugs_a_merged_living_record_and_its_index_row(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        run_retitle(root, "guideline:rules", None, "laws", False, False, lambda _: None, foundation_work=True)
+        assert (root / "guidelines/laws.md").is_file()
+        assert "`guideline:laws`" in (root / "guidelines/registry.md").read_text(encoding="utf-8")
+        assert "`guideline:laws`" in (root / "backlog/a-gap.md").read_text(encoding="utf-8")
+
+    def test_a_reslug_a_sealed_change_cites_by_slug_is_refused_and_writes_nothing(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        git(root, "checkout", "-q", "main")
+        (root / CHANGE_PATH).write_text((root / CHANGE_PATH).read_text(encoding="utf-8") + "\nSee `decision:2026-12-01-old-rules-hold`.\n")
+        git(root, "commit", "-q", "-am", "cite by slug")
+        git(root, "checkout", "-q", "work")
+        git(root, "merge", "-q", "main", "-m", "bring main")
+        with pytest.raises(InvalidArgument, match=f"may not edit cite it by slug \\({CHANGE_PATH}\\)"):
+            plan_retitle(root, DECISION, None, "2026-12-01-new-rules-hold", False, foundation_work=True)
+        assert git(root, "status", "--porcelain") == ""
+
+    def test_a_reslug_still_keeps_a_dated_slugs_date(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        with pytest.raises(InvalidArgument, match="keeps its date"):
+            plan_retitle(root, DECISION, None, "2026-12-09-new-rules-hold", False, foundation_work=True)
+
+    def test_after_the_first_release_it_is_refused(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        monkeypatch.setattr(retitle_module, "before_first_release", lambda: False)
+        for title, slug, copies_only in (("New rules hold", None, False), (None, "2026-12-01-new-rules-hold", False), (None, None, True)):
+            with pytest.raises(InvalidArgument, match="ended at the kernel's first release"):
+                plan_retitle(root, DECISION, title, slug, copies_only, foundation_work=True)
+
+    def test_after_the_first_release_a_retitle_without_it_still_runs(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        monkeypatch.setattr(retitle_module, "before_first_release", lambda: False)
+        assert "guidelines/rules.md" in plan_retitle(root, GUIDELINE, "New rules", None, False).texts
 
     def test_copies_only_rewrites_sealed_decisions_copies_too(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")

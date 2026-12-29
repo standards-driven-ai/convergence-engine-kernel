@@ -345,8 +345,9 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     retitle.add_argument(
         "--foundation-work",
         action="store_true",
-        help="until the first release: retitle a sealed Decision in place, and rewrite sealed Decisions' copies too "
-        "(decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence); a slug is kept",
+        help="until the first release: retitle a sealed Decision in place and rewrite sealed Decisions' copies too, and "
+        "reslug a merged record where every citation here can be rewritten "
+        "(decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence)",
     )
     retitle.add_argument("--dry-run", action="store_true", help="list every file it would change, and change nothing")
     retitle.add_argument("--root", default=".", help="the repository root (default: the current directory)")

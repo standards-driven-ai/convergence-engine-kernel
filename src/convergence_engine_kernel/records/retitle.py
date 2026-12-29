@@ -12,7 +12,9 @@ A sealed record that has reached the default branch is never rewritten: as a cit
 with, which lint accepts (§ The Record Header, rule 6); as the record retitled, it is refused. Until the first release,
 `--foundation-work` makes the exception the foundation-work allowance grants
 (`decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`): a sealed Decision is retitled in place, and
-the copies sealed Decisions hold are rewritten with the rest. A reslug is refused unless it is safe (`reslug_refusal`).
+the copies sealed Decisions hold are rewritten with the rest; a merged record, a sealed Decision included, may be
+reslugged, so long as every citation of it here can be rewritten. The kernel is before its first release while its
+version is 0.x.x (`kernel_data.before_first_release`). A reslug is refused unless it is safe (`reslug_refusal`).
 """
 
 import json
@@ -27,6 +29,7 @@ from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.kernel_data import before_first_release
 from convergence_engine_kernel.lint.config import CONFIG_FILE
 from convergence_engine_kernel.record_kinds import LocatedRecord, RecordKind, RecordKinds, kernel_kinds
 from convergence_engine_kernel.records.create import find_record
@@ -151,17 +154,19 @@ def retitled_index_row(text: str, citation: str, title: str) -> str:
     return "".join(lines)
 
 
-def reslug_refusal(record: Record, slug: str, on_default_branch: bool, slug_taken: bool) -> str | None:
+def reslug_refusal(record: Record, slug: str, on_default_branch: bool, slug_taken: bool, foundation_work: bool = False) -> str | None:
     """Why reslugging `record` to `slug` is not safe, or None when it is. Pure.
 
     Safe means nothing the tool cannot rewrite names the old slug: the record has not reached the default branch (once
     it has, merged sealed records may cite it by slug, other repositories may cite it through their kernel pin or a
     selected standard module, and history keeps its old path); its kind's slug is no key other files select it by; its
     home holds the slug in its file name alone; the new slug fits its kind and is free. The version index keys on UUID,
-    so it needs nothing."""
+    so it needs nothing. Under the foundation-work allowance (`foundation_work`), reaching the default branch is no bar:
+    the citations this repository holds are rewritten, and `plan_retitle` refuses where one is held in a sealed record
+    it may not edit."""
     if record.kind.name in SLUG_KEYED_KINDS:
         return f"a {record.kind.name}'s slug is a key other files select or run it by ({', '.join(sorted(SLUG_KEYED_KINDS))})"
-    if on_default_branch:
+    if on_default_branch and not foundation_work:
         return (
             "it has reached the default branch, so sealed records, other repositories and history may cite its slug; "
             "retitle it and keep the slug"
@@ -289,11 +294,13 @@ def plan_retitle(
     root: Path, name: str, title: str | None, slug: str | None, copies_only: bool, foundation_work: bool = False
 ) -> RetitlePlan:
     """What a retitle would write; nothing is written. Refused (InvalidArgument) where it is not safe. `foundation_work`
-    applies the foundation-work allowance to sealed Decisions (module docstring)."""
+    applies the foundation-work allowance (module docstring), refused once the kernel is released."""
     kinds = kernel_kinds()
     tracked = _tracked(root)
     records = _records(root, kinds, tracked)
     target = _named(records, name)
+    if foundation_work and not before_first_release():
+        raise InvalidArgument("the foundation-work allowance ended at the kernel's first release: --foundation-work is refused")
     if copies_only:
         return _plan_copies(root, name, tracked, records, target, foundation_work)
     if target is None:
@@ -316,20 +323,33 @@ def plan_retitle(
     new_path = None
     if slug is not None and slug != target.slug:
         taken = any(record.kind.cited_as == target.kind.cited_as and record.slug == slug for record in records)
-        refusal = reslug_refusal(target, slug, on_default_branch, taken)
+        refusal = reslug_refusal(target, slug, on_default_branch, taken, foundation_work)
         if refusal is not None:
             raise InvalidArgument(f"cannot reslug {target.kind.cited_as}:{target.slug}: {refusal}")
         new_path = str(PurePosixPath(target.path).with_name(f"{slug}.md"))
     else:
         slug = None
     texts, kept = _rewrite_copies(root, tracked, records, target, new_title, slug, foundation_work)
+    if slug is not None:
+        old_citation = f"{target.kind.cited_as}:{target.slug}"
+        unrewritten = [
+            path
+            for path in kept
+            if reslugged_citations((root / path).read_text(encoding="utf-8"), target.kind.cited_as, target.slug, slug)[1]
+        ]
+        if unrewritten:
+            raise InvalidArgument(
+                f"cannot reslug {old_citation}: sealed records it may not edit cite it by slug ({', '.join(unrewritten)})"
+            )
     own = texts.get(target.path, (root / target.path).read_text(encoding="utf-8"))
     texts[target.path] = retitled_record_text(own, target.kind, target.title, new_title, slug)
-    notes = (
+    notes: tuple[str, ...] = (
         ("an agent definition's title reaches the harness once `engine-harness install` renders it again",)
         if (target.kind.name == "agent_definition")
         else ()
     )
+    if slug is not None and on_default_branch:
+        notes += ("other repositories citing its old slug, through their kernel pin or a selected standard module, change it there",)
     return RetitlePlan(target.path, new_path, texts, kept, notes)
 
 

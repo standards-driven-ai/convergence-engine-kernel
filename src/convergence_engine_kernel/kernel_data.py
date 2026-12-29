@@ -25,6 +25,22 @@ def packaged_kernel_data() -> Path | None:
     return packaged if (packaged / "registries").is_dir() else None
 
 
+def before_first_release() -> bool:
+    """Whether the installed kernel is a pre-release: its version's major is 0, which stays so until the official
+    release (`decision:2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages`). False, failing
+    closed, when no version can be read."""
+    try:
+        version = distribution("convergence-engine-kernel").version
+    except PackageNotFoundError:
+        return False
+    return is_pre_release(version)
+
+
+def is_pre_release(version: str) -> bool:
+    """Whether a kernel version `MAJOR.MINOR.PATCH` is a pre-release, 0.x.x. Pure."""
+    return re.fullmatch(r"0\.\d+\.\d+(?:\S*)", version) is not None
+
+
 def pinned_kernel_commit() -> str | None:
     """The kernel commit this installation was built from, as the installer recorded it (PEP 610's `direct_url.json`);
     None for an editable install or one not made from git."""
