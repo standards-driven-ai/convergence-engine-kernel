@@ -34,14 +34,14 @@ Telling the kernel from the standards repository: the kernel holds what every en
 
 ## Selecting, Combining and Overriding Standards
 
-A group selects whichever standards packages are relevant to its engine's discipline, may combine several standard modules or packages into a package of its own, and settles conflicts between them by its own rulings; each action keeps one ruling package (`decision:2026-11-25-standards-packages-are-selected-and-composed`).
+A group selects whichever standard modules are relevant to its engine's discipline, any number, may select several together, and settles conflicts between them by its own rulings; each action keeps one ruling standard module (`decision:2026-11-25-standards-packages-are-selected-and-composed`, in the one term `decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired` gives it). A curated composition of standard modules, chosen as a whole, is not built yet (`backlog:curated-compositions-of-standard-modules`).
 
-- **A minor adjustment to a selected package** (someone likes a writing package but wants a few changes for their own voice) is an override in their own workspace. The base package stays untouched, so its updates arrive without upkeep. Overrides follow this precedence (`decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package`):
-  - **Kernel standards** may only be narrowed by a package or a workspace, never loosened.
-  - **A package's standards** may be adjusted in either direction by workspace overrides. Each override is logged and survives the package's updates.
-  - **A package standard marked as a safeguard** may only be narrowed.
+- **A minor adjustment to a selected standard module** (someone likes a writing standard module but wants a few changes for their own voice) is an override in their own workspace. The selected standard module stays untouched, so its updates arrive without upkeep. Overrides follow this precedence (`decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package`):
+  - **Kernel standards** may only be narrowed by a standard module or a workspace, never loosened.
+  - **A standard module's standards** may be adjusted in either direction by workspace overrides. Each override is logged and survives the standard module's updates.
+  - **A standard module's standard marked as a safeguard** may only be narrowed.
   - **Privacy:** an individual may turn privacy protections off for themselves alone. Nobody may release another person's private or proprietary information without that person's documented permission.
-- **Changing the base package, or publishing a new one,** is optional: a choice for whoever wants the change shared, made in the repository that owns the package.
+- **Changing the selected standard module, or publishing a new one,** is optional: a choice for whoever wants the change shared, made in the repository that owns the standard module.
 - **Pinning a selected standard module**, in an engine or a workspace: `selected-modules.yaml` and its lock (`artifact-types/registry.md` § Standard Module Selection and Lock).
 
 ## When Work Needs a Change Elsewhere

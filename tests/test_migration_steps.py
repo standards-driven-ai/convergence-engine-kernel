@@ -723,3 +723,36 @@ class TestRecordedByIsRequired:
         (tmp_path / "attestations" / "a.md").write_text("---\nattestation_uuid: x\ntitle: T\nstates_recorded_by: {model: m}\n---\n")
         with pytest.raises(MalformedRecord, match="agent form"):
             cli.attestation_backfill(tmp_path)
+
+
+class TestConcernsNameStandardModules:
+    """decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired: the concern is renamed, nothing
+    else."""
+
+    STEP = STEP_BY_SLUG["concerns-name-standard-modules"]
+
+    def test_a_block_list_is_renamed(self) -> None:
+        text = "---\ndecision_uuid: u\ntitle: D\nconcerns:\n  - vocabulary\n  - standards-packages\n---\n\n# D\n"
+        assert self.STEP.in_old_shape(text)
+        assert self.STEP.migrate(text) == text.replace("  - standards-packages\n", "  - standard-modules\n")
+
+    def test_the_value_alone_is_renamed_wherever_it_stands_in_the_list(self) -> None:
+        text = "---\ndecision_uuid: u\ntitle: D\nconcerns: [standards-packages]\n---\n"
+        assert self.STEP.migrate(text) == "---\ndecision_uuid: u\ntitle: D\nconcerns: [standard-modules]\n---\n"
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "---\ndecision_uuid: u\ntitle: D\nconcerns: [vocabulary]\n---\n\nconcerns: [standards-packages]\n",
+            '---\ndecision_uuid: u\ntitle: "Standards-packages"\nconcerns: [standards-packages-old, my-standards-packages]\n---\n',
+            "---\ndecision_uuid: u\ntitle: D\nnotes: [standards-packages]\n---\n",
+            "# Notes\n\nconcerns: [standards-packages]\n",
+        ],
+        ids=["only in a body", "a longer value", "another field", "a page with no header"],
+    )
+    def test_what_names_no_retired_concern_is_left_alone(self, text: str) -> None:
+        assert not self.STEP.in_old_shape(text) and self.STEP.migrate(text) == text
+
+    def test_a_template_is_left_alone(self) -> None:
+        assert not reads(self.STEP, "templates/records/decision.template.md")
+        assert reads(self.STEP, "decisions/2026/12/d.md")

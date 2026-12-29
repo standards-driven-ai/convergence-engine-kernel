@@ -124,3 +124,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model` | A record names its harness, its effort, a delegate and a known model, or why what made it is not known |
 | `decision:2026-12-28-a-passage-a-decision-loses-nothing-without-is-cut` | A passage a Decision loses nothing without is cut, and token-efficiency checks every changed Decision for one |
 | `decision:2026-12-28-where-no-documentation-says-a-test-is-cited` | Where no documentation says how a tool behaves, it is tested and the test is cited |
+| `decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired` | One term, standard module: the standards package is retired |

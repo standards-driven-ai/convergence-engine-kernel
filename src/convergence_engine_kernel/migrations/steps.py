@@ -1268,6 +1268,49 @@ def recorded_by_is_required(backfill: Backfill | None) -> MigrationStep:
 
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
+# The concern `standards-packages` becomes `standard-modules`, once the term "standards package" was retired for "standard
+# module" (decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired). A value changes, not a key or
+# a type, so no record_schema_version rises; the step rewrites a record's `concerns`, written as a flow list or a block list,
+# and nothing else, in any repository's records.
+_RETIRED_CONCERN = "standards-packages"
+_CONCERN_NOW = "standard-modules"
+_CONCERNS_FIELD = re.compile(r"^concerns:(?P<flow>[^\n]*)\n(?P<block>(?:[ \t]+-[^\n]*\n)*)", re.MULTILINE)
+_RETIRED_CONCERN_VALUE = re.compile(rf"(?<![a-z0-9-]){re.escape(_RETIRED_CONCERN)}(?![a-z0-9-])")
+
+
+def _concerns_field(text: str) -> tuple[re.Match[str], re.Match[str]] | None:
+    header = _RECORD_HEADER.match(text)
+    if header is None:
+        return None
+    field = _CONCERNS_FIELD.search(header.group("header"))
+    return (header, field) if field is not None else None
+
+
+def _names_the_retired_concern(text: str) -> bool:
+    found = _concerns_field(text)
+    return found is not None and bool(_RETIRED_CONCERN_VALUE.search(found[1].group(0)))
+
+
+def _concerns_naming_standard_modules(text: str) -> str:
+    found = _concerns_field(text)
+    if found is None:
+        return text
+    header, field = found
+    start = header.start("header") + field.start()
+    end = header.start("header") + field.end()
+    return text[:start] + _RETIRED_CONCERN_VALUE.sub(_CONCERN_NOW, field.group(0)) + text[end:]
+
+
+CONCERNS_NAME_STANDARD_MODULES = MigrationStep(
+    step_slug="concerns-name-standard-modules",
+    file_names=(),
+    in_old_shape=_names_the_retired_concern,
+    migrate=_concerns_naming_standard_modules,
+    file_suffixes=(".md",),
+    applies_to=_is_not_a_template,
+)
+
+
 STEPS = (
     dropping_top_level_key("record-kinds-without-declaration-version", "record-kinds.yaml", "declaration_version"),
     dropping_top_level_key("module-manifest-without-manifest-version", "module.yaml", "manifest_version"),
@@ -1304,6 +1347,7 @@ STEPS = (
     KINDS_SUPERSEDE_THEIR_OWN_KIND,
     GRANTS_LEAVE_OUT_EMPTY_NARROWING,
     recorded_by_is_required(None),
+    CONCERNS_NAME_STANDARD_MODULES,
 )
 
 

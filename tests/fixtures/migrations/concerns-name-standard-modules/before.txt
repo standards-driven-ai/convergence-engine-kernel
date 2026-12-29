@@ -1,0 +1,10 @@
+---
+backlog_item_uuid: 00000000-0000-4000-8000-000000000001
+backlog_item_slug: b
+title: "B"
+concerns: [change-control, standards-packages]
+---
+
+# B
+
+The concern `standards-packages` is named in the body too, and stays.

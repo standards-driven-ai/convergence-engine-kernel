@@ -19,7 +19,7 @@ What a Decision or backlog item is about, stored in its `concerns` list (`decisi
 | `session-conduct` | How an agent session works: its first steps, its plan, when it asks |
 | `privacy` | Keeping personal and confidential data where it belongs |
 | `sourcing` | Citing where a fact or a record comes from, and checking that it resolves |
-| `standards-packages` | Selecting, combining and overriding standards |
+| `standard-modules` | Writing, selecting, combining and overriding standard modules |
 | `vocabulary` | Terms, field names and closed vocabularies |
 | `documentation` | How documents are written, organized and linked |
 | `efficiency` | What work costs in time and tokens, and keeping it small |

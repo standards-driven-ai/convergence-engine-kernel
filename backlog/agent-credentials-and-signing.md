@@ -11,7 +11,7 @@ recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definitio
 trigger: "Soon after open-sourcing, or earlier; not gated on another trigger"
 concerns: [privacy, change-control]
 cites_backlog_items:
-  - {record_kind: backlog_item, record_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c, record_title: "Release identity: a signed official list of engines and standards packages"}
+  - {record_kind: backlog_item, record_uuid: 976cda7a-d97c-45ae-a20b-3a65d985b01c, record_title: "Release identity: a signed official list of engines and standard modules"}
 ---
 
 # Agent access to credentials, and signing across trust boundaries
