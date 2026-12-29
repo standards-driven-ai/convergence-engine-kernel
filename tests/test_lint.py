@@ -367,7 +367,7 @@ class TestRatificationMark:
         assert result.findings == [] and result.summary is not None and result.summary.ratified
         assert result.summary.sources == ()
 
-    @pytest.mark.parametrize("stated_at", ["2026-11-26T10:00:00-08:00", "2026-11-26T10:00:00+05:30", "2026-11-26T10:00:00-00:01"])
+    @pytest.mark.parametrize("stated_at", ["2026-11-26T06:00:00-12:00", "2026-11-26T10:00:00+05:30", "2026-11-26T10:00:00-00:01"])
     def test_a_stated_time_with_another_offset_is_not_in_utc(self, stated_at: str) -> None:
         stated = STATED_MARK.replace("}\n", f", stated_at: {stated_at}}}\n")
         located = LocatedRecord(kind=DECISION, expected_slug=DECISION_SLUG)
@@ -382,7 +382,7 @@ class TestRatificationMark:
         assert check_decision(decision_text(HEADER + stated)) == []
 
     def test_a_stated_time_falls_on_ratified_on_in_utc(self) -> None:
-        stated = STATED_MARK.replace("}\n", ", stated_at: 2026-11-26T23:30:00-08:00}\n")
+        stated = STATED_MARK.replace("}\n", ", stated_at: 2026-11-26T19:30:00-12:00}\n")
         assert sorted(check_decision(decision_text(HEADER + stated))) == ["RATIFICATION_MARK", "TIME_IN_UTC"]
 
     @pytest.mark.parametrize(

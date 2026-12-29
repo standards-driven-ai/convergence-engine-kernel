@@ -31,7 +31,7 @@ def fields(path: Path) -> dict[str, Any]:
 
 class TestWhoRaisedIt:
     def test_an_agents_record_takes_the_member_and_the_time_in_utc(self) -> None:
-        raised = raised_by_given(MADE_BY_ENGINE_LEAD, MEMBER, "2026-12-28T10:05:00-08:00")
+        raised = raised_by_given(MADE_BY_ENGINE_LEAD, MEMBER, "2026-12-28T06:05:00-12:00")
         assert raised == RaisedBy(MEMBER, STATED)
         other = raised_by_given(MADE_BY_ENGINE_LEAD, OTHER_MEMBER, "2026-12-28T18:05:00Z")
         assert other == RaisedBy(OTHER_MEMBER, STATED)

@@ -33,7 +33,7 @@ PERMISSION = {
     "member_uuid": fixed_uuid(70, 4),
     "capability": "permit-workspace-content",
     "ratified_on": datetime.date(2026, 11, 27),
-    "stated_at": "2026-11-27T10:15:00-08:00",
+    "stated_at": "2026-11-27T06:15:00-12:00",
 }
 T0 = datetime.datetime(2026, 11, 27, 12, 0, tzinfo=datetime.UTC)
 

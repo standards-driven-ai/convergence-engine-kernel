@@ -994,7 +994,7 @@ class TestRatify:
         write(workspace, ".engine-lint.yaml", WORKSPACE_LINT + "grants_required_from_on: 2026-12-08\n")
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        stated = Ratification(DELEGATE, datetime.date(2026, 12, 8), None, stated_at="2026-12-08T10:00:00-08:00")
+        stated = Ratification(DELEGATE, datetime.date(2026, 12, 8), None, stated_at="2026-12-08T06:00:00-12:00")
         assert len(self.ratify(workspace, path, stated)) == 1
         assert "source" not in (workspace / path).read_text().split("ratified:", 1)[1].splitlines()[0]
         assert "quote" not in (workspace / path).read_text()
@@ -1093,7 +1093,7 @@ class TestRatify:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
         common = ["ratify", path, "--root", str(workspace), "--member-uuid", DELEGATE, "--source", SOURCE, "--date", "2026-12-08"]
-        assert record_main([*common, "--stated-at", "2026-12-08T10:00:00-08:00"]) == 2
+        assert record_main([*common, "--stated-at", "2026-12-08T06:00:00-12:00"]) == 2
         stated = ["--stated-at", "2026-12-08T10:00:00Z"]
         with pytest.raises(SystemExit):
             record_main([*common, *stated, "--quote", "Approved."])  # a mark keeps no words of the approval

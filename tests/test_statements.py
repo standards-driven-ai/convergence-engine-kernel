@@ -176,7 +176,7 @@ class TestTheStatement:
     @pytest.mark.parametrize(
         ("change", "expected"),
         [
-            (lambda text: text.replace("made_at: 2026-12-08T04:10:07Z", "made_at: 2026-12-07T20:10:07-08:00"), "in UTC"),
+            (lambda text: text.replace("made_at: 2026-12-08T04:10:07Z", "made_at: 2026-12-07T16:10:07-12:00"), "in UTC"),
             (lambda text: text.replace("member_uuid: ", "member: "), "in that order"),
             (lambda text: text.replace("before_sha256: null", "before_sha256: abc"), "SHA-256"),
             (lambda text: text.replace(f"after_sha256: {digest(b'x')}", "after_sha256: null"), "neither before nor after"),

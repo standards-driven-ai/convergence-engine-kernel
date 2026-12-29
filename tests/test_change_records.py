@@ -75,7 +75,7 @@ class TestGuardrailPassed:
             ("passed", "holds exactly"),
             ({**PASSED, "guardrails": []}, "lists the slugs"),
             ({**PASSED, "guardrails": ["Hidden Choice"]}, "lists the slugs"),
-            ({**PASSED, "passed_at": "2026-12-07T03:36:00-08:00"}, "in UTC"),
+            ({**PASSED, "passed_at": "2026-12-06T23:36:00-12:00"}, "in UTC"),
             ({**PASSED, "passed_at": "2026-12-07T11:36:00"}, "in UTC"),
             ({**PASSED, "passed_at": "2026-12-07"}, "in UTC"),
             ({**PASSED, "source": "somewhere"}, "source must be"),

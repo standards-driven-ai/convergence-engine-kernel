@@ -15,8 +15,8 @@ from convergence_engine_kernel.records import cli as record_cli
 from convergence_engine_kernel.records.cli import main as record_main
 
 SOURCE = Path(clock.__file__).resolve().parent
-# A west-of-UTC zone: at 03:50Z its local day is still the day before.
-WEST_OF_UTC = "America/Los_Angeles"
+# The westernmost zone, UTC-12: at 03:50Z its local day is still the day before.
+WEST_OF_UTC = "Etc/GMT+12"
 LATE_AT_NIGHT_IN_THE_WEST = datetime.datetime(2026, 12, 29, 3, 50, tzinfo=datetime.UTC)
 
 

@@ -478,7 +478,7 @@ class TestInARepository:
     def test_a_run_time_with_another_offset_is_not_in_utc(self, engine_repository: Path) -> None:
         root = with_procedures(engine_repository, RELEASE)
         path = start_run(root, "release", SESSION, now=lambda: STARTED)
-        path.write_text(path.read_text().replace("2026-12-03T00:05:00Z", "2026-12-02T16:05:00-08:00"))
+        path.write_text(path.read_text().replace("2026-12-03T00:05:00Z", "2026-12-02T12:05:00-12:00"))
         assert check_ids(lint(root)) == ["TIME_IN_UTC"]
         assert open_run(open_runs(root, SESSION)[0]).run.started_at == STARTED
 
