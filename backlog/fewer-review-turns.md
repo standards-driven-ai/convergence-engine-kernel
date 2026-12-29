@@ -37,7 +37,8 @@ Turns, not what is read, drive what a review costs. Each turn re-reads the revie
   - the report: 1.1 (34% of output tokens);
   - reading back a saved output: 0.5, after reading or listing the change in 132 of 151 cases;
   - history: 0.2; anything else: 0.1.
-- **How the change was known:** each backfilled run's reviewed commits were taken from its log where it records them, and otherwise from the base its reviewers diffed against, up to the commit before its log.
+- **How the change was known:** each backfilled run's reviewed commits were taken from its log where it records them, and otherwise from the base its reviewers diffed against, up to the commit before its log. These inferred ranges are accepted as the baseline's.
+- **What the turns found:** the backfills also carry each guardrail's findings by verdict class, counted from its reviewers' reports: 677 findings (237 violation, 32 escalation, 23 pending-approval, 385 advisory), 5.8 turns per finding. The blind readers give no verdicts, so their count is only the findings their comparison led to fix, which the run logs record. Turns per finding by guardrail run from 3.7 (decision-retrospective) to 18.8 (versioning-semantics), a figure to watch beside turns per reviewer so fewer turns never means fewer findings.
 - **By guardrail:** ruling-conformance (20.0 turns per reviewer), reference-semantics (17.7), decision-retrospective (17.0) and standards-conformance (16.7) take 48% of all turns; the blind readers (explain-back) take 4.9.
 
 ## Intended Shape

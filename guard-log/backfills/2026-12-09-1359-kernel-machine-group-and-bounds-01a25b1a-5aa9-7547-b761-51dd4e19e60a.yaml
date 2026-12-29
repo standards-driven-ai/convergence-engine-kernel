@@ -1,12 +1,13 @@
 # The cost and time of a run logged before run logs recorded them (guideline:review-battery § Run Log), recovered from
 # the harness's transcripts and written by `engine-review backfill-run-log`. Turns by class, where given, follow
-# registry:turn-classes at backfilled_by_kernel_commit. What the run reviewed is not recovered.
+# registry:turn-classes at backfilled_by_kernel_commit. Findings, where given, are counted from each
+# reviewer's report. What the run reviewed is not recovered.
 run_log_backfill_uuid: 01a2811f-99b4-710a-bb15-b2edc57ba753
 record_schema_version: 1
 backfills_run_log_uuid: 01a25b1a-5aa9-7547-b761-51dd4e19e60a
 backfilled: true
-backfilled_on: 2026-12-28
-backfilled_by_kernel_commit: ed88f2b7cf279c4436accd3b6f7f04f94e62607d
+backfilled_on: 2026-12-29
+backfilled_by_kernel_commit: d2e5bfead37b63633e923076edf9f79fd2b1d4cc
 cost:
   measured: true
   totals:
@@ -1456,3 +1457,69 @@ time:
   elapsed_seconds: 749
   paused_seconds: 0
   pause_threshold_minutes: 10
+findings:
+  decision-retrospective:
+    violation: 2
+    escalation: 2
+    pending-approval: 0
+    advisory: 4
+  explain-back:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
+  external-claims:
+    violation: 14
+    escalation: 0
+    pending-approval: 0
+    advisory: 2
+  intake-completeness:
+    violation: 5
+    escalation: 0
+    pending-approval: 0
+    advisory: 2
+  privacy-and-forbidden-names:
+    violation: 2
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
+  ratification-backing:
+    violation: 4
+    escalation: 0
+    pending-approval: 6
+    advisory: 1
+  reference-integrity:
+    violation: 5
+    escalation: 0
+    pending-approval: 0
+    advisory: 2
+  reference-semantics:
+    violation: 2
+    escalation: 0
+    pending-approval: 0
+    advisory: 2
+  ruling-conformance:
+    violation: 4
+    escalation: 4
+    pending-approval: 0
+    advisory: 3
+  standard-form:
+    violation: 1
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
+  standards-conformance:
+    violation: 6
+    escalation: 3
+    pending-approval: 0
+    advisory: 9
+  token-efficiency:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 6
+  versioning-semantics:
+    violation: 1
+    escalation: 0
+    pending-approval: 0
+    advisory: 2
