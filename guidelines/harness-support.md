@@ -4,6 +4,12 @@ guideline_slug: harness-support
 title: "Harness Support"
 record_schema_version: 3
 standing: active
+governed_by:
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "What Made a Record"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "What Made a Record"}
+  - {record_kind: decision, record_uuid: 96e29958-62cb-4163-8571-bc576c083c5f, record_title: "Agent definitions are living records, and a reviewer cites its guardrail at a version", backs_section: "Agent and Skill Definitions"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Matrix"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Notes"}
 ---
 
 # Harness Support
