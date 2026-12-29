@@ -17,11 +17,13 @@ conforms_to:
 
 ## Change
 
-`guardrail:token-efficiency` gains a checklist item: a changed Decision holds no passage it loses nothing without, tested by removing the passage and asking whether the Decision keeps its purpose, clarity, Rationale, chosen option, options, the weighing between them and each option's advantages and disadvantages. A passage that fails the test is a `violation`; the guardrail's other findings stay `advisory`. Its reviewer, `agent-definition:guard-token-efficiency`, is rewritten by `engine-review write-reviewers` and installed. The draft directive `decision:2026-12-28-a-passage-a-decision-loses-nothing-without-is-cut`, added here, backs it and revises the earlier Decision behind `guideline:writing-records` § Decisions, 7; the guideline's sharpened rule 7 is committed under `change:a-living-standard-takes-its-standing-from-its-decisions`, that guideline's altering Change in this pull request.
+`guardrail:token-efficiency` gains a checklist item: a changed Decision holds no passage it loses nothing without, tested by removing the passage and asking whether the Decision keeps its purpose, its clarity, its ruling, every reason for or against an option and the weighing between them. A passage is judged by what it does wherever it sits, under an option, in the Rationale or in the Decision section: one that records how a view was formed or an act already done, and bears on nothing in the ruling, is noise; evidence a reason rests on, such as a trial result or a measurement, never is. A passage that fails the test is a `violation`; the guardrail's other findings stay `advisory`. Its reviewer, `agent-definition:guard-token-efficiency`, is rewritten by `engine-review write-reviewers` and installed. The draft directive `decision:2026-12-28-a-passage-a-decision-loses-nothing-without-is-cut`, added here, backs it and revises the earlier Decision behind `guideline:writing-records` § Decisions, 7; the guideline's sharpened rule 7 is committed under `change:a-living-standard-takes-its-standing-from-its-decisions`, that guideline's altering Change in this pull request.
 
 ## Rationale
 
 The maintainer ruled that Decisions are kept lean by a removal test and that an existing guardrail reviewing changed Decisions asks it at violation severity, with no new guardrail. Token efficiency already reviews records for bloat, so the item joins its checklist.
+
+The item and the Decision's first point were reworded after a blind trial of the first wording, which listed the Decision's sections as what may be lost: it missed noise that sat in those sections and flagged evidence a reason rested on. The severity is unchanged until the trial is run again.
 
 ## Consequences
 

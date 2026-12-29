@@ -16,7 +16,7 @@ Is the content at the right altitude, in the right file, without bloat?
 - No preamble, recap or padding.
 - Content an agent rarely needs is not placed in files every session loads (the root `CLAUDE.md`, index registries).
 - Indexes stay thin: one line per entry.
-- **A changed Decision holds no passage it loses nothing without** (`guideline:writing-records` § Decisions, 7). Remove each passage in thought: if the Decision keeps its purpose, its clarity, its Rationale, its chosen option, its options, the weighing between them and each option's advantages and disadvantages, the passage is noise. What was turned over on the way to the ruling with no bearing on it is the usual case.
+- **A changed Decision holds no passage it loses nothing without** (`guideline:writing-records` § Decisions, 7). Judge each passage by what it does, wherever it sits, under an option, in the Rationale or in the Decision section alike: a passage that records how a view was formed or an act already done, and bears on nothing in the ruling, is noise. Remove each passage in thought: if the Decision keeps its purpose, its clarity, its ruling, every reason for or against an option and the weighing between them, the passage is noise. Evidence a reason rests on, such as a trial result or a measurement, bears on the decision and is never noise.
 
 ## Findings
 
