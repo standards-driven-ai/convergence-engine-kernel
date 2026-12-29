@@ -371,6 +371,8 @@ def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
         "decisions/2026/12/2026-12-15-the-context-tool-shows-what-changed-in-a-living-record-since-it-was-cited.md",
         "decisions/2026/12/2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once.md",
         "decisions/2026/12/2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them.md",
+        "decisions/2026/12/2026-12-29-a-migration-makes-a-version-and-the-tools-show-a-changes-diff-and-a-parts-ratified-text.md",
+        "decisions/2026/12/2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap.md",
     }
     conn.close()
 
