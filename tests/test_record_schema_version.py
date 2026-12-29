@@ -89,7 +89,8 @@ def test_engine_migrate_stamps_a_record_written_before_versions(engine_with_post
     write_posture(engine_with_postures, version_line="")
     assert migrate_cli.main([str(engine_with_postures), "--check"]) == 1
     assert migrate_cli.main([str(engine_with_postures)]) == 0
-    assert "record_schema_version: 1\n" in (engine_with_postures / "postures" / "careful.md").read_text()
+    # Stamped at version 1, then raised to the version its kind states now.
+    assert "record_schema_version: 2\n" in (engine_with_postures / "postures" / "careful.md").read_text()
     assert migrate_cli.main([str(engine_with_postures), "--check"]) == 0
 
 

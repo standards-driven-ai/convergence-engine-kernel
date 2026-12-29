@@ -6,12 +6,14 @@ declaration into typed kinds and places a file in its kind from where it sits.
 
 import datetime
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
-from convergence_engine_kernel.declarations import ATTESTED_KEY, check_declaration, home_field_names
+from convergence_engine_kernel.declarations import ATTESTED_KEY, RECORD_SCHEMA_VERSION_FIELD, check_declaration, home_field_names
+from convergence_engine_kernel.empty_fields import holds_nothing
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.identity import UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
@@ -97,6 +99,29 @@ class RecordKind:
         """The fields naming a member as the one who did or supplied something, which count only under that member's
         signed statement."""
         return tuple(field for field in self.fields if field.attested_by_named_member)
+
+    def shape_problems(self, fields: Mapping[str, Any]) -> list[str]:
+        """How a record's header fields fall outside the kind's current shape, which its keys alone tell: a required
+        field missing or holding nothing, a field the kind does not declare, a group it must hold one of. Empty when the
+        header is in that shape."""
+        problems = []
+        missing = [name for name in self.required_fields if name not in fields or holds_nothing(fields[name])]
+        unknown = [name for name in fields if name not in self.allowed_field_set and name != RECORD_SCHEMA_VERSION_FIELD]
+        if missing:
+            problems.append(f"missing fields, or required fields that hold nothing: {', '.join(missing)}")
+        if unknown:
+            problems.append(f"fields not allowed on a {self.name}: {', '.join(unknown)} (allowed: {', '.join(self.allowed_fields)})")
+        problems += [
+            f"a {self.name} holds exactly one of {', '.join(group)}"
+            for group in self.required_one_of
+            if len([name for name in group if name in fields]) != 1
+        ]
+        problems += [
+            f"a {self.name} holds at least one of {', '.join(group)}"
+            for group in self.required_any_of
+            if not any(name in fields for name in group)
+        ]
+        return problems
 
     def fields_of_type(self, *field_types: str) -> tuple[FieldDeclaration, ...]:
         return tuple(field for field in self.fields if field.field_type in field_types)

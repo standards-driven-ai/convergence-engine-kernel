@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_schema_version
-from convergence_engine_kernel.empty_fields import empty_fields, holds_nothing
+from convergence_engine_kernel.empty_fields import empty_fields
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
@@ -477,21 +477,8 @@ def _check_home_fields(context: _RecordContext, fields: dict[str, Any], located:
 
 
 def _check_allowed(context: _RecordContext, fields: dict[str, Any]) -> None:
-    kind = context.kind
-    missing = [name for name in kind.required_fields if name not in fields or holds_nothing(fields[name])]
-    unknown = [name for name in fields if name not in kind.allowed_field_set and name != RECORD_SCHEMA_VERSION_FIELD]
-    if missing:
-        context.report("FIELDS_ALLOWED", f"missing fields, or required fields that hold nothing: {', '.join(missing)}")
-    if unknown:
-        context.report(
-            "FIELDS_ALLOWED", f"fields not allowed on a {kind.name}: {', '.join(unknown)} (allowed: {', '.join(kind.allowed_fields)})"
-        )
-    for group in kind.required_one_of:
-        if len([name for name in group if name in fields]) != 1:
-            context.report("FIELDS_ALLOWED", f"a {kind.name} holds exactly one of {', '.join(group)}")
-    for group in kind.required_any_of:
-        if not any(name in fields for name in group):
-            context.report("FIELDS_ALLOWED", f"a {kind.name} holds at least one of {', '.join(group)}")
+    for problem in context.kind.shape_problems(fields):
+        context.report("FIELDS_ALLOWED", problem)
 
 
 def _check_schema_version(context: _RecordContext, fields: dict[str, Any]) -> None:

@@ -16,8 +16,12 @@ from convergence_engine_kernel.migrations.steps import (
     pending_steps,
     reads,
     recorded_by_is_required,
+    records_of_own_kinds_at_their_kinds_version,
     records_state_structured_scopes,
+    steps_resolving_repository,
 )
+from convergence_engine_kernel.record_kinds import RecordKind, parse_kind
+from tests.test_engine_kinds import declare, posture_kind
 
 FIXTURES = Path(__file__).parent / "fixtures" / "migrations"
 STEP_BY_SLUG = {step.step_slug: step for step in STEPS}
@@ -756,3 +760,63 @@ class TestConcernsNameStandardModules:
     def test_a_template_is_left_alone(self) -> None:
         assert not reads(self.STEP, "templates/records/decision.template.md")
         assert reads(self.STEP, "decisions/2026/12/d.md")
+
+
+class TestRecordsOfOwnKindsAtTheirKindsVersion:
+    SLUG = "records-of-own-kinds-at-their-kinds-version"
+
+    @staticmethod
+    def kind(version: int = 2, **overrides: object) -> RecordKind:
+        return parse_kind(posture_kind(record_schema_version=version, **overrides))
+
+    def step(self, version: int = 2, **overrides: object) -> MigrationStep:
+        return records_of_own_kinds_at_their_kinds_version({"posture": self.kind(version, **overrides)})
+
+    def test_the_before_fixture_becomes_the_after_fixture_and_rises_once(self) -> None:
+        before, after = fixture(self.SLUG, "before"), fixture(self.SLUG, "after")
+        step = self.step()
+        assert step.in_old_shape(before) and step.migrate(before) == after
+        assert not step.in_old_shape(after) and step.migrate(after) == after
+
+    def test_a_record_at_its_kinds_version_or_of_another_kind_is_left_alone(self) -> None:
+        before = fixture(self.SLUG, "before")
+        assert not self.step(version=1).in_old_shape(before)
+        assert not records_of_own_kinds_at_their_kinds_version({}).in_old_shape(before)
+        decision = fixture("records-state-structured-scopes", "after")
+        assert not self.step().in_old_shape(decision)
+
+    def test_a_record_not_in_its_kinds_shape_is_refused_naming_what_it_lacks_or_holds_beyond_it(self) -> None:
+        fields = {**posture_kind()["fields"], "severity": {"type": "text", "required": True}}
+        lacking = self.step(fields=fields)
+        with pytest.raises(MalformedRecord, match=r"missing fields.*severity"):
+            lacking.migrate(fixture(self.SLUG, "before"))
+        beyond = fixture(self.SLUG, "before").replace("standing: active\n", "standing: active\nretired_key: x\n")
+        with pytest.raises(MalformedRecord, match="not allowed on a posture: retired_key"):
+            self.step().migrate(beyond)
+
+    def test_it_is_not_in_the_kernels_chain_and_engine_migrate_appends_it_last(self) -> None:
+        assert self.SLUG not in STEP_BY_SLUG
+        chain = steps_resolving_repository(lambda slug: slug, {}, None, {"posture": self.kind()})
+        assert chain[-1].step_slug == self.SLUG and len(chain) == len(STEPS) + 1
+        assert len(steps_resolving_repository(lambda slug: slug, {}, None, {})) == len(STEPS)
+
+    def test_engine_migrate_raises_a_repositorys_own_records_and_refuses_one_out_of_shape(self, tmp_path: Path) -> None:
+        declare(tmp_path, posture_kind(record_schema_version=2))
+        (tmp_path / "postures").mkdir()
+        record = tmp_path / "postures" / "careful.md"
+        record.write_text(fixture(self.SLUG, "before"), encoding="utf-8")
+        assert cli.main([str(tmp_path), "--check"]) == 1
+        assert cli.main([str(tmp_path)]) == 0
+        assert record.read_text(encoding="utf-8") == fixture(self.SLUG, "after")
+        assert cli.main([str(tmp_path), "--check"]) == 0
+        stray = tmp_path / "postures" / "stray.md"
+        stray.write_text(fixture(self.SLUG, "before").replace("careful", "stray").replace("standing: active\n", "extra: x\n"))
+        assert cli.main([str(tmp_path), "--check"]) == 1
+        assert cli.main([str(tmp_path)]) == 2
+        assert "record_schema_version: 1" in stray.read_text(encoding="utf-8")
+
+    def test_own_kinds_are_read_from_the_repositorys_own_declaration_alone(self, tmp_path: Path) -> None:
+        (tmp_path / "decisions").mkdir()
+        assert cli.own_kinds(tmp_path) == {}
+        declare(tmp_path, posture_kind(record_schema_version=2))
+        assert set(cli.own_kinds(tmp_path)) == {"posture"}

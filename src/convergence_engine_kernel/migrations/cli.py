@@ -23,8 +23,18 @@ from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
-from convergence_engine_kernel.migrations.steps import Backfill, migrated, migrated_paths, pending_steps, steps_resolving_repository
+from convergence_engine_kernel.migrations.steps import (
+    STEPS,
+    Backfill,
+    MigrationStep,
+    migrated,
+    migrated_paths,
+    pending_steps,
+    reads,
+    steps_resolving_repository,
+)
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
+from convergence_engine_kernel.record_kinds import RecordKind, accepted_declarations, repository_declaration
 from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.versions.index import refresh
 from convergence_engine_kernel.versions.numbering import (
@@ -100,6 +110,24 @@ def _held_standard_modules(root: Path) -> dict[str, str]:
             raise MalformedRecord(f"two standard modules here are both `{identity.standard_module_slug}`; give each its own slug")
         found[identity.standard_module_slug] = identity.standard_module_uuid
     return found
+
+
+def own_kinds(root: Path) -> dict[str, RecordKind]:
+    """The kinds the repository declares in its own root `record-kinds.yaml`, by name: none where it declares none, or
+    where its declaration breaks a rule, which lint reports (EXTENSION_DECLARATION)."""
+    declaration = repository_declaration(root)
+    if declaration is None:
+        return {}
+    kinds, taken = accepted_declarations([], [declaration])
+    names = {kind["name"] for kind in declaration.kinds} if taken else set()
+    return {kind.name: kind for kind in kinds.kinds if kind.name in names}
+
+
+def _own_steps_pending(name: str, text: str, own_steps: tuple[MigrationStep, ...]) -> list[str]:
+    """The steps for the repository's own kinds a file still needs once the kernel's have run, found without running
+    them, so a record they would refuse is still listed under `--check`."""
+    after_kernel = migrated(name, text)
+    return [step.step_slug for step in own_steps if reads(step, name) and step.in_old_shape(after_kernel)]
 
 
 def _move_records(root: Path, paths: list[str], check: bool) -> int:
@@ -190,11 +218,13 @@ def main(argv: list[str] | None = None) -> int:
     except KernelError as error:
         print(f"engine-migrate: {error}", file=sys.stderr)
         return 2
-    steps = steps_resolving_repository(lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()), standard_modules, backfill)
+    steps = steps_resolving_repository(
+        lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()), standard_modules, backfill, own_kinds(root)
+    )
     refused = 0
     for name in migrated_paths(_all_files(root), steps):
         text = (root / name).read_text(encoding="utf-8")
-        needed = pending_steps(name, text)
+        needed = pending_steps(name, text) + _own_steps_pending(name, text, steps[len(STEPS) :])
         if not needed:
             continue
         outstanding += 1

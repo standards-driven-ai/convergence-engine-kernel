@@ -126,3 +126,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-28-where-no-documentation-says-a-test-is-cited` | Where no documentation says how a tool behaves, it is tested and the test is cited |
 | `decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired` | One term, standard module: the standards package is retired |
 | `decision:2026-12-28-principles-and-tensions-stand-alone-and-a-tension-requires-the-principles-it-names` | Principles and tensions stand alone in principles standard modules, and a tension's module requires the principles it names |
+| `decision:2026-12-28-engine-migrate-raises-a-repositorys-own-records-with-their-kind` | engine-migrate raises the records of a repository's own kinds to their kind's version |

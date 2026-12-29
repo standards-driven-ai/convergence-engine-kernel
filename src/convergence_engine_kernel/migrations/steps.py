@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 
 from convergence_engine_kernel import identity
 from convergence_engine_kernel.empty_fields import empty_fields, header_without_empty_fields
@@ -21,6 +22,9 @@ from convergence_engine_kernel.front_matter import yaml_quoted
 from convergence_engine_kernel.relationship_fields import english_plural
 from convergence_engine_kernel.tool_commands import runnable
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
+
+if TYPE_CHECKING:  # record_kinds reads this module's migrate command, so its kinds are named here for types alone
+    from convergence_engine_kernel.record_kinds import RecordKind
 
 MIGRATE_COMMAND = runnable("engine-migrate")
 OLDER_SHAPE_HINT = f" a file in an older shape is brought up to date by `{MIGRATE_COMMAND}`"
@@ -901,8 +905,9 @@ RECORDS_NAME_WHAT_MADE_THEM = MigrationStep(
 # chain it is given none, so a module's record stays pending and SHAPE_CURRENT names the migrate command, and engine-migrate
 # refuses, naming the record and the value, a scope it cannot resolve (a value that is no standard module this repository
 # holds, or not one slug). Each kernel kind with `scope` rises one schema version, at the version copied here and frozen
-# with the step; a Change and an Assumption do not, since the same unreleased kernel raises both to 2. A kind declared
-# outside the kernel keeps its version, as the steps cannot tell which of its records to raise.
+# with the step; a Change and an Assumption do not, since the same unreleased kernel raises both to 2. A record of a kind
+# declared outside the kernel keeps its version here; engine-migrate's last step raises it once its kind rises
+# (`records_of_own_kinds_at_their_kinds_version`).
 _KINDS_BEFORE_STRUCTURED_SCOPES = {
     "backlog_item": 3,
     "checklist": 2,
@@ -1266,6 +1271,59 @@ def recorded_by_is_required(backfill: Backfill | None) -> MigrationStep:
     )
 
 
+# A kind a repository declares itself has no kernel step, so its records would keep the version they were written to
+# however far the repository raised the kind (decision:2026-12-28-engine-migrate-raises-a-repositorys-own-records-with-their-kind).
+# engine-migrate gives this step the repository's own kinds, by name, and it runs last: a record of one of them behind its
+# kind's declared version rises to it once its header holds exactly the fields that version allows, since a shape is told
+# from its keys alone; a record not yet in that shape is refused, naming what it lacks or holds beyond it. In lint's chain
+# it is not run, and RECORD_SCHEMA_BEHIND names the migrate command.
+OWN_KINDS_STEP_SLUG = "records-of-own-kinds-at-their-kinds-version"
+
+
+def _behind_own_kind(text: str, own_kinds: Mapping[str, RecordKind]) -> tuple[re.Match[str], RecordKind, re.Match[str]] | None:
+    """The header, its own kind and its version line, when the record is of a kind given and behind that kind's version."""
+    header = _RECORD_HEADER.match(text)
+    if header is None:
+        return None
+    kind = own_kinds.get(_identity_key(header["header"]).removesuffix("_uuid").removesuffix("_slug"))
+    version = _RECORD_SCHEMA_VERSION_LINE.search(header["header"])
+    if kind is None or version is None or int(version["version"]) >= kind.record_schema_version:
+        return None
+    return header, kind, version
+
+
+def _raised_to_own_kind(text: str, own_kinds: Mapping[str, RecordKind]) -> str:
+    found = _behind_own_kind(text, own_kinds)
+    if found is None:
+        return text
+    header, kind, version = found
+    try:
+        fields = load_yaml(header["header"])
+    except YAMLError as error:
+        raise MalformedRecord(f"its header does not parse ({str(error).splitlines()[0]}); correct it, then migrate again") from error
+    problems = kind.shape_problems(fields if isinstance(fields, dict) else {})
+    if problems:
+        raise MalformedRecord(
+            f"a {kind.name} at version {kind.record_schema_version} of its schema holds other fields: {'; '.join(problems)}; "
+            "bring the record to that shape, then migrate again"
+        )
+    raised = f"record_schema_version: {kind.record_schema_version}"
+    fields_text = header["header"][: version.start()] + raised + header["header"][version.end() :]
+    return text[: header.start("header")] + fields_text + text[header.end("header") :]
+
+
+def records_of_own_kinds_at_their_kinds_version(own_kinds: Mapping[str, RecordKind]) -> MigrationStep:
+    """The step raising the records of the repository's own kinds, given those kinds by name."""
+    return MigrationStep(
+        step_slug=OWN_KINDS_STEP_SLUG,
+        file_names=(),
+        in_old_shape=lambda text: _behind_own_kind(text, own_kinds) is not None,
+        migrate=lambda text: _raised_to_own_kind(text, own_kinds),
+        file_suffixes=(".md",),
+        applies_to=_is_not_a_template,
+    )
+
+
 # Formats that counted their own shape: removed, since a shape is told from its keys (the rename rule).
 # A selection migrated this way no longer matches its lock's digest, so `engine-module lock` runs after it.
 # The concern `standards-packages` becomes `standard-modules`, once the term "standards package" was retired for "standard
@@ -1352,19 +1410,24 @@ STEPS = (
 
 
 def steps_resolving_repository(
-    resolve_guardrail: GuardrailResolver, standard_modules: Mapping[str, str], backfill: Backfill | None = None
+    resolve_guardrail: GuardrailResolver,
+    standard_modules: Mapping[str, str],
+    backfill: Backfill | None = None,
+    own_kinds: Mapping[str, RecordKind] | None = None,
 ) -> tuple[MigrationStep, ...]:
     """The chain as engine-migrate runs it: the waiver step given what resolves a guardrail's slug among the guardrails in
     force, and the scope step given the repository's standard modules (each one's UUID, by slug), so a guardrail waiver or
-    a scope it cannot resolve is refused rather than left; and the step that fills `recorded_by` given the repository's
-    attestation, where it holds one."""
+    a scope it cannot resolve is refused rather than left; the step that fills `recorded_by` given the repository's
+    attestation, where it holds one; and, last, the step raising the records of the kinds the repository declares itself,
+    given those kinds by name."""
     given = (
         waivers_name_what_they_waive(resolve_guardrail),
         records_state_structured_scopes(standard_modules),
         recorded_by_is_required(backfill),
     )
     resolving = {step.step_slug: step for step in given}
-    return tuple(resolving.get(step.step_slug, step) for step in STEPS)
+    own = (records_of_own_kinds_at_their_kinds_version(own_kinds),) if own_kinds else ()
+    return tuple(resolving.get(step.step_slug, step) for step in STEPS) + own
 
 
 def migrated(path: str, text: str, steps: tuple[MigrationStep, ...] = STEPS) -> str:
