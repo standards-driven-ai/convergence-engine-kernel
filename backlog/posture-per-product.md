@@ -11,7 +11,7 @@ recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definitio
 trigger: "Software Product defines its first standards that need a posture"
 concerns: [standard-modules, vocabulary]
 cites_decisions:
-  - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standards packages are selected and composed by each group"}
+  - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standard modules are selected and composed by each group"}
 ---
 
 # A selectable posture per product that guides assumptions

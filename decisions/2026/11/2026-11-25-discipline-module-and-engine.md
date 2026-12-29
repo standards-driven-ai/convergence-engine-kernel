@@ -17,7 +17,7 @@ Seven engine repositories exist or are about to, and capabilities such as releas
 
 ## Decision
 
-The terms are defined in `registry:terms` (`discipline`, `module`, `engine`, `kernel`, `domain`, `standards-package`). An engine covers exactly one discipline.
+The terms are defined in `registry:terms` (`discipline`, `module`, `engine`, `kernel`, `domain`). An engine covers exactly one discipline.
 
 Five ordered questions classify one use of a skill into one of six outcomes, the first question that decides deciding. The questions, the outcomes, their stored values and the short labels agents use are in `registry:discipline-test-outcomes`. A label never carries "a job for …"; that phrase only explains the family.
 

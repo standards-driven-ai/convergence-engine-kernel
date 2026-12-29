@@ -24,8 +24,8 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-11-25-discipline-module-and-engine` | Discipline, standard module and engine |
 | `decision:2026-11-25-engines-are-generated-from-one-scaffold` | Engines are generated from one scaffold that pins the kernel |
 | `decision:2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit` | A dependent pull request may pin an unmerged kernel commit |
-| `decision:2026-11-25-standards-packages-are-selected-and-composed` | Standards packages are selected and composed by each group |
-| `decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package` | A workspace override may only narrow the kernel and a safeguard, and may adjust a package either way |
+| `decision:2026-11-25-standards-packages-are-selected-and-composed` | Standard modules are selected and composed by each group |
+| `decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package` | A workspace override may only narrow the kernel and a safeguard, and may adjust a standard module either way |
 | `decision:2026-11-25-the-kernel-is-pinned-by-commit-until-open-sourced` | Engines pin the kernel by commit until it is open-sourced, then by semantic version |
 | `decision:2026-11-25-engines-beyond-the-installed-are-found-through-one-catalog-per-list` | Engines beyond those installed are found through one generated catalog per list |
 | `decision:2026-11-25-trade-off-criteria-fall-in-three-tiers` | Trade-off criteria fall in three tiers: Fixed Guarantees, Firm Qualities, Flexible Refinements |

@@ -33,7 +33,7 @@ Every run must be told apart from every other, and two runs of one procedure sta
 
 A procedure may process a list whose full set of items is not known when it starts and grows while it is processed: the pages a crawl finds, the findings a review raises. Appending keeps what the guard relies on: items already listed, and what is recorded for them, never change, so work done is never undone or hidden, and each appended item is owed until its steps close, so a growing list can never let a session end with work outstanding. Recording which session appended an item, and when, says why the list grew and holds that session to the items it added, even in a run another session started.
 
-**When to revisit:** if a branch must be chosen by a condition the tool evaluates rather than one the session records; if an item must be removed from a list once begun; when a standards package ships procedures; if a run must be handed from one session to another.
+**When to revisit:** if a branch must be chosen by a condition the tool evaluates rather than one the session records; if an item must be removed from a list once begun; when a standard module ships procedures; if a run must be handed from one session to another.
 
 ## Options Considered
 

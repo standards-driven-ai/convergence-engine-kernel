@@ -61,7 +61,7 @@ Sections: What, Why It Matters, Context to Resume, and Intended Shape when known
 
 **Registry**: `registry_uuid`, `registry_slug`, `title`, `standing`.
 
-**Concerns.** The kernel holds the baseline values: `repository-structure`, `decision-records`, `change-control`, `guardrails`, `session-conduct`, `privacy`, `sourcing`, `standards-packages`, `vocabulary`, `documentation`, `efficiency`. Engines add their own.
+**Concerns.** The kernel holds the baseline values: `repository-structure`, `decision-records`, `change-control`, `guardrails`, `session-conduct`, `privacy`, `sourcing`, `standard-modules`, `vocabulary`, `documentation`, `efficiency`. Engines add their own.
 
 **Terms.** The kernel adds `member` (one of the people a group's engines serve), `the-individual` (how a record refers to a person without storing their details; an engine may override it), `the-maintainer` and `the-maintainers`, and removes the term the kernel used before for the person the engines served.
 

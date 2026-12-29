@@ -113,7 +113,7 @@ The accounting rule answers the open question. Without it, a reviser of a supers
 ## Consequences
 
 - The kernel's Decision kind carries `supersedes`, `revises`, `extends`, `retires`, `carries_forward` and `related_paths`.
-- Retrieval's later-records recipes read `retires` and `carries_forward`, and read only the relationship fields of sealed kinds (a standards package's `extends` is not a Decision relationship).
+- Retrieval's later-records recipes read `retires` and `carries_forward`, and read only the relationship fields of sealed kinds (a relationship between standard modules is not a Decision relationship).
 - Which repositories a target may sit in is decided in `decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards`.
 
 ## Authors and Contributors

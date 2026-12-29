@@ -20,16 +20,16 @@ Work runs in many parallel requests against one workspace, each under pinned ver
 - Every commit and record states exactly the pins used to make it.
 - Updating pins is its own process, never done by many parallel agents. A group configures it: the steward reports updates and the group decides, or the steward updates on its own, possibly at a quiet time.
 - After a pin update merges, work in flight is checked again against the new pins.
-- The kernel provider runs the review batteries on the official engines before it releases a kernel update. A workspace may pin a kernel version to test for itself, or stay open to upgrades. An unofficial engine or standards package tests itself before declaring support for a kernel version. Who tests official standards packages is open.
+- The kernel provider runs the review batteries on the official engines before it releases a kernel update. A workspace may pin a kernel version to test for itself, or stay open to upgrades. An unofficial engine or standard module tests itself before declaring support for a kernel version. Who tests official standard modules is open.
 - Results are not given a separate "provisional" state.
 
 ## Rationale
 
 The ruling separates recording from updating and puts testing where it is cheapest. Recording the exact pins on every commit and record makes each result reproducible and lets a later check know what governed it, whatever happened to the pins afterwards. Because recording is complete, updating can be a separate step: one process moves pins when a group chooses, so parallel agents never race to change the same pins, and the friction an update causes, rechecking work in flight, can be placed at a time when little work tends to run. A pin update in every agent would trade that friction for collisions on every run.
 
-Testing follows the same reasoning about scale. A battery run in every workspace on every patch catches breaks in a workspace's own content, but its cost grows with every user and every patch, while a run by the kernel provider before release is paid once and protects every workspace using the official engines. The workspace that wants its own assurance keeps it by pinning a kernel version and testing before it moves, so nothing is taken away from the cautious; it simply stops being everyone's default. Where the provider's run would be paid by others, as with unofficial engines and packages, the party that declares support pays for the test; who pays for official standards packages depends on funding not yet arranged, so it stays open. A provisional state for results was weighed and set aside: it was neither defined clearly nor shown to be worth its cost against the alternatives, and complete pins on every record already say what a result rests on.
+Testing follows the same reasoning about scale. A battery run in every workspace on every patch catches breaks in a workspace's own content, but its cost grows with every user and every patch, while a run by the kernel provider before release is paid once and protects every workspace using the official engines. The workspace that wants its own assurance keeps it by pinning a kernel version and testing before it moves, so nothing is taken away from the cautious; it simply stops being everyone's default. Where the provider's run would be paid by others, as with unofficial engines and standard modules, the party that declares support pays for the test; who pays for official standard modules depends on funding not yet arranged, so it stays open. A provisional state for results was weighed and set aside: it was neither defined clearly nor shown to be worth its cost against the alternatives, and complete pins on every record already say what a result rests on.
 
-**When to revisit:** when kernel releases carry semantic versions (`backlog:kernel-versioning`); when testing official standards packages needs a funded owner; if a clearly defined provisional result shows a benefit over the alternatives.
+**When to revisit:** when kernel releases carry semantic versions (`backlog:kernel-versioning`); when testing official standard modules needs a funded owner; if a clearly defined provisional result shows a benefit over the alternatives.
 
 ## Options Considered
 
@@ -49,7 +49,7 @@ Every commit and record states its pins; one configured process updates them; th
 
 - Work in flight must be rechecked after a pin update merges, which adds friction.
 - A break specific to one workspace's content is not caught by the provider's run unless that workspace pins and tests for itself.
-- The cost of testing official standards packages has no owner yet.
+- The cost of testing official standard modules has no owner yet.
 
 ### Each workspace re-runs the battery when its pins move
 
