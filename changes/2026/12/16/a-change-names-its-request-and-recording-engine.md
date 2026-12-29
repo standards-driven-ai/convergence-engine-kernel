@@ -52,6 +52,8 @@ This Change alters four records: the change kind's part of `artifact-types/regis
 
 § Computed Standing states that a pull request adding a Decision to a standard names it for each part it adds or changes, except a part only a correction changed (`CHANGED_PART_BACKED`).
 
+The registry's `governed_by` names, in `backs_section`, the Decisions this request adds for each part it changed (`CHANGED_PART_BACKED`), among them `decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model` for § What Made a Record, § Attestation and § Kinds.
+
 ## Rationale
 
 The maintainer ruled the new Change fields, that stored paths and commits exist only where squash merging can destroy the commit-to-Change link, that a Change names the standards it applied rather than citing Decisions, which a standard comes between, and that the Governing Standards section, which duplicated `conforms_to`, goes. `changes_required` defaults on because Changes are required everywhere once supported. The other alterations were ruled later in the same request and are built under the Changes named; one Change alters a record in a pull request (`guideline:versioning` § A Record's Number, 4), so their text is carried here. `PRINCIPLE_PLACEMENT` checks what `decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them` rules and nothing checked before. The change kind's shape changes follow `guideline:shapes-and-migrations`: the kind is at 2 on this branch and unshipped, so they join that rise, and `engine-migrate` stored `active` where the two registries added here stored a draft standing.

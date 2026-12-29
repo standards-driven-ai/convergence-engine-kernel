@@ -4,6 +4,37 @@ registry_slug: artifact-types
 title: "Record Kinds and the Record Header"
 record_schema_version: 1
 standing: active
+governed_by:
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "What Made a Record"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "What Made a Record"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Attestation"}
+  - {record_kind: decision, record_uuid: 96e29958-62cb-4163-8571-bc576c083c5f, record_title: "Agent definitions are living records, and a reviewer cites its guardrail at a version", backs_section: "Agent Definition"}
+  - {record_kind: decision, record_uuid: 96e29958-62cb-4163-8571-bc576c083c5f, record_title: "Agent definitions are living records, and a reviewer cites its guardrail at a version", backs_section: "Kinds"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Kinds"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Assumption, Objection and Waiver"}
+  - {record_kind: decision, record_uuid: ba321dd1-142b-4a07-a463-95ee4c07a9ab, record_title: "An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it", backs_section: "Assumption, Objection and Waiver"}
+  - {record_kind: decision, record_uuid: 2150fe1d-6081-4c1d-82fd-62468b0fc999, record_title: "A waiver names what it waives by reference or check ID, and its hashes, commits and paths are typed", backs_section: "Assumption, Objection and Waiver"}
+  - {record_kind: decision, record_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, record_title: "A record names what made it: an agent definition at a version and the model, or a member", backs_section: "Backlog Item"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "Backlog Item"}
+  - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it", backs_section: "Change"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "Checklist"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "Fact"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "Guideline"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "Pattern"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "Principle and Tension"}
+  - {record_kind: decision, record_uuid: d71a421a-2164-481c-a0cf-3ff965078097, record_title: "A living standard takes its standing from the Decisions that back it", backs_section: "Computed Standing"}
+  - {record_kind: decision, record_uuid: c0157cdc-8a73-4a9c-bd8c-a1483271f63b, record_title: "A Change shows the sections it altered, and a Decision a pull request adds names each part it changes", backs_section: "Computed Standing"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "Decision"}
+  - {record_kind: decision, record_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, record_title: "A record's scope names the part of the repository it governs or is about", backs_section: "Decision"}
+  - {record_kind: decision, record_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, record_title: "A record's scope names the part of the repository it governs or is about", backs_section: "Procedure and Procedure Run"}
+  - {record_kind: decision, record_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, record_title: "A record's scope names the part of the repository it governs or is about", backs_section: "Standard Module Manifest"}
+  - {record_kind: decision, record_uuid: 21ae2058-2913-4cf6-af43-bb775503f00b, record_title: "A record leaves out fields that hold nothing", backs_section: "The Record Header"}
+  - {record_kind: decision, record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, record_title: "A citation names a merged version by its number, and a pending one by the end of its Change's UUID", backs_section: "The Record Header"}
+  - {record_kind: decision, record_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, record_title: "A record's scope names the part of the repository it governs or is about", backs_section: "The Record Header"}
+  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically", backs_section: "The Record Header"}
+  - {record_kind: decision, record_uuid: 78efaa85-8987-479e-aa12-c2cd46be20de, record_title: "A record is retitled by the record tools, which rewrite every copy of its title, and reslugged only before it merges; a sealed record keeps the title it was written with", backs_section: "The Record Header"}
+  - {record_kind: decision, record_uuid: 9ebdf23f-a631-44a4-bcfc-675d342788bf, record_title: "A member named as the one who acted counts only under that member's signed statement", backs_section: "The Record Header"}
+  - {record_kind: decision, record_uuid: d71a421a-2164-481c-a0cf-3ff965078097, record_title: "A living standard takes its standing from the Decisions that back it", backs_section: "The Record Header"}
 ---
 
 # Record Kinds and the Record Header
