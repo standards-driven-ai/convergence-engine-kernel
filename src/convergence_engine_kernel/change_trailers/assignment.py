@@ -3,7 +3,8 @@
 1. An explicit choice: the `Change-UUID` trailer the commit message already carries, unless a path it commits is
    claimed only by other Changes.
 2. Else the open Changes that claim the commit's paths: a Change claims its own record, each record it declares in
-   `covers_records`, and each path in its `changed_paths`. Exactly one claiming every claimed path wins.
+   `covers_records`, and each path in its `changed_paths`. Exactly one claiming every claimed path wins, unless another
+   Change is selected in this worktree: then the commit is refused, never credited silently to the claiming Change.
 3. Else none, where every path it commits is a backlog item or a run log, which need no Change (`needs_no_change`), even
    with a Change selected: a backlog-only edit is no part of a Change that does not claim it.
 4. Else the Change selected in this worktree.
@@ -86,11 +87,16 @@ def _by_claims(paths: frozenset[str], claimed: Mapping[str, frozenset[str]], sel
             return Assigned((selected,), "selected, among the Changes claiming its paths")
         return Refused(f"its paths are claimed alike by {', '.join(sorted(common))}: {_how_to_name()}")
     (winner,) = common
-    unclaimed = sorted(paths - owned.keys())
-    if unclaimed and selected is not None and selected != winner:
+    if selected is not None and selected != winner:
+        unclaimed = sorted(paths - owned.keys())
+        if unclaimed:
+            return Refused(
+                f"{', '.join(owned)} belong to Change {winner}, and {', '.join(unclaimed)} would go with them, though Change "
+                f"{selected} is selected: {SPLIT}, or name the Change explicitly"
+            )
         return Refused(
-            f"{', '.join(owned)} belong to Change {winner}, and {', '.join(unclaimed)} would go with them, though Change "
-            f"{selected} is selected: {SPLIT}, or name the Change explicitly"
+            f"{', '.join(owned)} belong to Change {winner}, though Change {selected} is selected: commit it under "
+            f"{winner} with `git commit --trailer 'Change-UUID: {winner}'` or `{SELECT_COMMAND} {winner}`, or {SPLIT}"
         )
     return Assigned((winner,), "claimed by its paths")
 

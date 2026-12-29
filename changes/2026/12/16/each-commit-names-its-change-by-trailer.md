@@ -30,6 +30,8 @@ The guideline's § What a Change Names says a Change names the standards it appl
 
 The guideline's row for `CHANGED_PART_BACKED` states that a part only corrections changed needs no Decision.
 
+Later in this pull request, the hook stopped crediting a commit to the one Change claiming its paths while another Change is selected in the worktree: it refuses the commit, naming the claiming Change, the trailer and `engine-record select-change`. Before, the claiming Change won silently over the selection whenever every path was claimed. `guideline:changes-and-commits` § Which Change a Commit Belongs To, steps 2 and 4, and the Decision's refusal point say so.
+
 ## Rationale
 
 The maintainer asked for full support for Change records and commit trailers, signing included, tested enough to switch on in every repository. A repaired commit is signed again rather than left with its signature lost, as the trailer Decision records. The maintainer later ruled that commits of only backlog items and run logs need no Change, and then that a pull request whose only Change covers only backlog items is still backlog-only and that a backlog-only edit raises no version, and later still that a backlog item takes no version whatever else its Change covers; the draft Decision `decision:2026-12-15-one-commit-belongs-to-one-change-and-only-a-resolving-merge-carries-trailers`, added here, carries them all. Where squash merging is on, a Change stores its commits so a squash does not lose them to it.

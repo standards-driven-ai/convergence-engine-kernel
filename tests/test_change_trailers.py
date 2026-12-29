@@ -81,6 +81,23 @@ class TestTheRule:
         found = assign_change((), frozenset({"guidelines/g.md", "README.md"}), self.claimed(), C2, self.OPEN, True)
         assert isinstance(found, Refused) and "README.md" in found.message
 
+    @pytest.mark.parametrize(
+        "paths",
+        [frozenset({"guidelines/g.md"}), frozenset({"guidelines/g.md", "guidelines/h.md"})],
+        ids=["one claimed path", "several paths all claimed by one Change"],
+    )
+    def test_paths_another_change_claims_are_refused_when_a_different_change_is_selected(self, paths: frozenset[str]) -> None:
+        # Root cause of the silent credit: a lone claiming Change won over the selected one whenever every path was claimed.
+        claimed = {"guidelines/g.md": frozenset({C1}), "guidelines/h.md": frozenset({C1})}
+        found = assign_change((), paths, claimed, C2, self.OPEN, True)
+        assert isinstance(found, Refused)
+        assert C1 in found.message and C2 in found.message
+        assert "select-change" in found.message and "Change-UUID" in found.message
+
+    def test_paths_the_selected_change_claims_alone_take_it(self) -> None:
+        claimed = {"guidelines/g.md": frozenset({C1})}
+        assert assign_change((), frozenset({"guidelines/g.md"}), claimed, C1, self.OPEN, True) == Assigned((C1,), "claimed by its paths")
+
     def test_a_path_claimed_alike_by_two_takes_the_selected_one(self) -> None:
         claimed = {"src/x.py": frozenset({C1, C2})}
         assert assign_change((), frozenset({"src/x.py"}), claimed, C2, self.OPEN, True) == Assigned(
@@ -128,7 +145,11 @@ class TestTheRule:
 
     def test_a_backlog_item_a_change_claims_goes_with_that_change(self) -> None:
         claimed = {"backlog/a-gap.md": frozenset({C1})}
-        assert assign_change((), frozenset({"backlog/a-gap.md"}), claimed, C2, self.OPEN, True) == Assigned((C1,), "claimed by its paths")
+        assert assign_change((), frozenset({"backlog/a-gap.md"}), claimed, None, self.OPEN, True) == Assigned((C1,), "claimed by its paths")
+
+    def test_a_backlog_item_a_change_claims_is_refused_while_another_is_selected(self) -> None:
+        claimed = {"backlog/a-gap.md": frozenset({C1})}
+        assert isinstance(assign_change((), frozenset({"backlog/a-gap.md"}), claimed, C2, self.OPEN, True), Refused)
 
     def test_a_backlog_item_with_other_paths_still_goes_with_the_selected_change(self) -> None:
         paths = frozenset({"backlog/a-gap.md", "src/a.py"})
@@ -209,7 +230,9 @@ class TestTheHook:
         refused = repository.commit("both", check=False)
         assert refused.returncode != 0 and "split this commit" in refused.stderr
 
-    def test_a_covered_record_names_its_change_over_the_selection(self, tmp_path: Path) -> None:
+    def test_a_covered_record_is_refused_while_another_change_is_selected(self, tmp_path: Path) -> None:
+        # Root cause of the silent credit: the covering Change won over the selected one, so the commit went to a Change
+        # the session had not chosen and nothing said so.
         repository = TrailerRepository(tmp_path, {"changes_required": True})
         repository.write_change(1, "first", covers=((RECORD_UUID, "added"),))
         repository.commit("one")
@@ -217,6 +240,9 @@ class TestTheHook:
         repository.commit("two")
         repository.select(2)
         repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        refused = repository.commit("the record", check=False)
+        assert refused.returncode != 0 and C1 in refused.stderr + refused.stdout and "select-change" in refused.stderr + refused.stdout
+        repository.select(1)
         repository.commit("the record")
         assert repository.trailers() == [C1]
 
