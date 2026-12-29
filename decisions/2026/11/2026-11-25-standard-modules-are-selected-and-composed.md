@@ -1,6 +1,6 @@
 ---
 decision_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8
-decision_slug: 2026-11-25-standards-packages-are-selected-and-composed
+decision_slug: 2026-11-25-standard-modules-are-selected-and-composed
 title: "Standard modules are selected and composed by each group"
 record_schema_version: 3
 scope: {scope_kind: repository-wide}
@@ -25,7 +25,7 @@ Standards are selectable and composable, and ideally extensible, reusable and mo
 
 1. **Selection.** A group selects whichever standard modules it likes that are relevant to the engine's discipline: any number, not one.
 2. **Composition.** A group may combine several standard modules for one discipline into a standard module of its own. Its rulings settle any conflict between them. Each action still has exactly one ruling standard module; a composition is compatible with that rule and is one way to satisfy it.
-3. **Overrides.** A minor adjustment to a selected standard module is made as an override in the group's own workspace, so the base standard module can update without upkeep on the group's side. Overrides take effect in a precedence order that never lets them loosen a kernel standard or a safeguard (`decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package`). Changing the base standard module, or publishing a new one, is optional.
+3. **Overrides.** A minor adjustment to a selected standard module is made as an override in the group's own workspace, so the base standard module can update without upkeep on the group's side. Overrides take effect in a precedence order that never lets them loosen a kernel standard or a safeguard (`decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-standard-module`). Changing the base standard module, or publishing a new one, is optional.
 
 The term is in `registry:terms` (`module`); where each kind of change is made is in `guideline:repository-routing` § Selecting, Combining and Overriding Standards.
 

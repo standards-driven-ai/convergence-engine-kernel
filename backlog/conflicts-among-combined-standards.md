@@ -22,7 +22,7 @@ A way to identify the conflicts among standards a group has combined from severa
 
 ## Why It Matters
 
-A group may now combine several standard modules for one discipline, and its rulings settle conflicts between them (`decision:2026-11-25-standards-packages-are-selected-and-composed`). A conflict nobody notices is ruled differently by each session, which is the variance an engine exists to remove. Without a way to publish the result, every group that wants the same combination rules the same conflicts again.
+A group may now combine several standard modules for one discipline, and its rulings settle conflicts between them (`decision:2026-11-25-standard-modules-are-selected-and-composed`). A conflict nobody notices is ruled differently by each session, which is the variance an engine exists to remove. Without a way to publish the result, every group that wants the same combination rules the same conflicts again.
 
 ## Context to Resume
 

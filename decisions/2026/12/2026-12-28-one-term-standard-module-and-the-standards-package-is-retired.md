@@ -19,7 +19,7 @@ cites_backlog_items:
 
 ## Challenge Statement
 
-The kernel used two terms for the unit of standards a repository selects. `registry:terms` defined `module` (a standard module: a versioned bundle of standards with a manifest, selected and pinned) and `standards-package` (how one group practises a discipline at a point in time, which a group may build by combining standard modules or packages). `decision:2026-11-23-a-standard-is-a-ratified-item-in-the-standards-layer` made the standards package the interchangeable unit with a manifest, `standards-package.yaml`, and `decision:2026-11-25-standards-packages-are-selected-and-composed` ruled how packages are selected, composed and adjusted. What was built is the standard module: its manifest, selection, lock, cache and loader. No standards package, and no `standards-package.yaml`, exists in any repository, yet the word appeared in the kernel's terms, its concerns vocabulary, its routing guideline, its agent guide and its backlog, so a reader met two words for what is, in practice, one thing, and could not tell which a rule meant.
+The kernel used two terms for the unit of standards a repository selects. `registry:terms` defined `module` (a standard module: a versioned bundle of standards with a manifest, selected and pinned) and `standards-package` (how one group practises a discipline at a point in time, which a group may build by combining standard modules or packages). `decision:2026-11-23-a-standard-is-a-ratified-item-in-the-standards-layer` made the standards package the interchangeable unit with a manifest, `standards-package.yaml`, and `decision:2026-11-25-standard-modules-are-selected-and-composed` ruled how packages are selected, composed and adjusted. What was built is the standard module: its manifest, selection, lock, cache and loader. No standards package, and no `standards-package.yaml`, exists in any repository, yet the word appeared in the kernel's terms, its concerns vocabulary, its routing guideline, its agent guide and its backlog, so a reader met two words for what is, in practice, one thing, and could not tell which a rule meant.
 
 ## Decision
 
@@ -27,7 +27,7 @@ The kernel used two terms for the unit of standards a repository selects. `regis
 2. **The rulings that named packages hold for standard modules.** A group selects whichever standard modules are relevant to its engine's discipline, any number; may select several together, its own rulings settling conflicts between them, so that each action keeps one ruling standard module; and makes minor adjustments as overrides in its workspace (`guideline:repository-routing` § Selecting, Combining and Overriding Standards).
 3. **The concern is renamed.** `registry:concerns`'s `standards-packages` becomes `standard-modules`, and the kernel migration step `concerns-name-standard-modules` rewrites the value in every record's `concerns`, in the kernel and in any repository at its pin move. A value changes, not a key or a type, so no kind's schema version rises.
 4. **Compositions are deferred.** A curated, tested, versioned composition of standard modules for a purpose, chosen as a whole by a non-specialist, with each module fetched once and shared between compositions, is a backlog item (`backlog:curated-compositions-of-standard-modules`). Its name gets a naming pass when it is built.
-5. **Sealed Decisions are renamed in place; their slugs and sealed copies keep the old word.** Nothing is released yet, so under the foundation-work allowance (`decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`) the sealed Decisions that said "standards package" say "standard module" in their text and titles, and their titles move with `engine-record retitle --foundation-work`. This Decision still revises the two that ruled on packages, so the change of ruling keeps its record. A merged record's slug never changes (`decision:2026-12-28-a-record-is-retitled-by-the-record-tools-and-reslugged-only-before-it-merges`), so `decision:2026-11-25-standards-packages-are-selected-and-composed` and `decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package` keep their slugs, and every citation of them stays as it is; a sealed Change keeps the title it copied, which lint accepts as a title the record has held.
+5. **Sealed Decisions are renamed in place, slugs included.** Nothing is released yet, so under the foundation-work allowance (`decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`) the sealed Decisions that said "standards package" say "standard module" in their text and titles, and their titles and slugs move with `engine-record retitle --foundation-work`, which rewrites every citation the kernel holds. This Decision still revises the two that ruled on packages, so the change of ruling keeps its record. So `decision:2026-11-25-standard-modules-are-selected-and-composed` and `decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-standard-module` take new slugs (`decision:2026-12-28-a-record-is-retitled-by-the-record-tools-and-reslugged-only-before-it-merges`); a sealed Change keeps the title it copied, which lint accepts as a title the record has held, and another repository citing an old slug changes it at its own pin move.
 
 ## Rationale
 
@@ -35,7 +35,7 @@ A term earns its place by naming something a reader must tell apart from everyth
 
 A group's own composition of standards, which the package also stood for, is a real need but not yet a built thing, so it is recorded as a backlog item with its defined target rather than kept alive as a term with no artifact behind it. Naming it now would fix a word before its shape is known.
 
-Renaming the term in place in the sealed Decisions, rather than leaving it as the record of what was ruled when, is what the foundation-work allowance exists for: before the first release nobody outside the group relies on a sealed Decision's exact words, and a reader who met the retired word there would have to translate it. Keeping the revising Decision as well keeps the reason the unit changed. Slugs are the one exception, since a slug once merged may be cited from places no tool can rewrite.
+Renaming the term in place in the sealed Decisions, rather than leaving it as the record of what was ruled when, is what the foundation-work allowance exists for: before the first release nobody outside the group relies on a sealed Decision's exact words, and a reader who met the retired word there would have to translate it. Keeping the revising Decision as well keeps the reason the unit changed. Slugs move too, since before the first release the record tools can rewrite every citation this repository holds, and the fresh start at release leaves no other copy.
 
 Renaming the concern by a migration step, rather than leaving the old value, keeps one vocabulary value per meaning and lets every repository move in one step at its pin move, as `guideline:shapes-and-migrations` § Migrating asks.
 
@@ -56,7 +56,7 @@ Keep `module` as the one term, remove `standards-package`, rename the concern, a
 **Disadvantages**
 
 - Each repository using the concern value migrates it at its next pin move.
-- Two sealed Decisions keep the old word in their slugs, and sealed Changes in the titles they copied.
+- Sealed Changes keep the old word in the titles they copied, and another repository citing an old slug must change it at its pin move.
 
 ### Keep both terms and define the difference
 
@@ -75,7 +75,7 @@ Keep `standards-package` for a group's composition of standard modules.
 
 - `registry:terms` loses `standards-package`, and its `module` row no longer speaks of combining modules into a package; `registry:concerns` names `standard-modules`; `guideline:repository-routing` § Selecting, Combining and Overriding Standards speaks of standard modules; the kernel's `CLAUDE.md` and backlog items follow.
 - No code, template, scaffold file or configuration key named the standards package, so no key migrates; the concern value migrates by `concerns-name-standard-modules`.
-- Sealed Decisions say "standard module" in their text and titles, renamed in place under the foundation-work allowance; this Decision revises the two that ruled on packages. Their slugs, and the titles sealed Changes copied, keep the old word.
+- Sealed Decisions say "standard module" in their text and titles, renamed in place under the foundation-work allowance; this Decision revises the two that ruled on packages. Two take new slugs, with every citation in the kernel rewritten; the titles sealed Changes copied keep the old word.
 - Another repository moving its kernel pin runs `engine-migrate`, which renames the concern in its records, and changes its own prose by hand.
 
 ## Authors and Contributors

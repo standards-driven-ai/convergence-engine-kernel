@@ -34,9 +34,9 @@ Telling the kernel from the standards repository: the kernel holds what every en
 
 ## Selecting, Combining and Overriding Standards
 
-A group selects whichever standard modules are relevant to its engine's discipline, any number, may select several together, and settles conflicts between them by its own rulings; each action keeps one ruling standard module (`decision:2026-11-25-standards-packages-are-selected-and-composed`, in the one term `decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired` gives it). A curated composition of standard modules, chosen as a whole, is not built yet (`backlog:curated-compositions-of-standard-modules`).
+A group selects whichever standard modules are relevant to its engine's discipline, any number, may select several together, and settles conflicts between them by its own rulings; each action keeps one ruling standard module (`decision:2026-11-25-standard-modules-are-selected-and-composed`, in the one term `decision:2026-12-28-one-term-standard-module-and-the-standards-package-is-retired` gives it). A curated composition of standard modules, chosen as a whole, is not built yet (`backlog:curated-compositions-of-standard-modules`).
 
-- **A minor adjustment to a selected standard module** (someone likes a writing standard module but wants a few changes for their own voice) is an override in their own workspace. The selected standard module stays untouched, so its updates arrive without upkeep. Overrides follow this precedence (`decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package`):
+- **A minor adjustment to a selected standard module** (someone likes a writing standard module but wants a few changes for their own voice) is an override in their own workspace. The selected standard module stays untouched, so its updates arrive without upkeep. Overrides follow this precedence (`decision:2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-standard-module`):
   - **Kernel standards** may only be narrowed by a standard module or a workspace, never loosened.
   - **A standard module's standards** may be adjusted in either direction by workspace overrides. Each override is logged and survives the standard module's updates.
   - **A standard module's standard marked as a safeguard** may only be narrowed.

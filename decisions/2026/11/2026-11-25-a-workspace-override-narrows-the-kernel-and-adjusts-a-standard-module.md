@@ -1,6 +1,6 @@
 ---
 decision_uuid: fe7ab568-c5de-48b0-8388-75f00818b7bb
-decision_slug: 2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-package
+decision_slug: 2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-standard-module
 title: "A workspace override may only narrow the kernel and a safeguard, and may adjust a standard module either way"
 record_schema_version: 3
 scope: {scope_kind: repository-wide}
@@ -15,7 +15,7 @@ cites_decisions:
 
 ## Challenge Statement
 
-A group selects and combines standard modules (`decision:2026-11-25-standards-packages-are-selected-and-composed`), and someone who likes a standard module but wants a few changes, such as a writing standard module adjusted for their own voice, makes them as an override in their own workspace. If a workspace ruling could only narrow a rule, never loosen it, a voice adjustment that loosens a standard module's standard would have no lawful form; yet loosening a kernel standard or a safeguard such as privacy must stay impossible.
+A group selects and combines standard modules (`decision:2026-11-25-standard-modules-are-selected-and-composed`), and someone who likes a standard module but wants a few changes, such as a writing standard module adjusted for their own voice, makes them as an override in their own workspace. If a workspace ruling could only narrow a rule, never loosen it, a voice adjustment that loosens a standard module's standard would have no lawful form; yet loosening a kernel standard or a safeguard such as privacy must stay impossible.
 
 ## Decision
 
