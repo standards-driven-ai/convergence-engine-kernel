@@ -108,6 +108,11 @@ tasks:
     cmds:
       - uv run --frozen engine-review {{.CLI_ARGS}}
 
+  benchmark-sections:
+    desc: "Time working out the sections each commit altered, on a synthetic history of large standards (task benchmark-sections -- 1000 4000)"
+    cmds:
+      - uv run --frozen python benchmarks/sections_at_scale.py {{.CLI_ARGS}}
+
   benchmark-context:
     desc: "Time engine-context-retrieval on synthetic repositories of many records (task benchmark-context -- 10000 100000)"
     cmds:

@@ -7,6 +7,7 @@ section. Blank lines are left out, so a hunk git slides across a section boundar
 changed. Pure: the caller reads the texts and the patch from git.
 """
 
+import bisect
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ RETITLED = "retitled"  # its heading line was replaced, in the same hunk, by one
 SECTION_EFFECTS = (ADDED, ALTERED, REMOVED, MOVED, RETITLED)
 FRONT_MATTER_DELIMITER = "---"
 TITLE_LEVEL = 1
+_HEADING_OR_FENCE_STARTS = ("#", "`", "~")  # the first character, past any indent, of a heading or a fence line
 _HUNK_HEADER = re.compile(r"^(@@+) (.*?) @@+")
 
 
@@ -53,12 +55,26 @@ class FileAlteration:
 
 @dataclass(frozen=True)
 class LineSections:
-    """For each line of a text (index 0 is line 1): its section's trail, whether it is in the header, and its heading
-    level when it is a heading line outside fences (0 otherwise)."""
+    """Where a text's sections begin, so any line's section is found without walking every line: its header's length,
+    and each heading line outside fences, in order, as (index, level, trail). Index 0 is line 1."""
 
-    trails: tuple[tuple[str, ...], ...]
-    in_header: tuple[bool, ...]
-    heading_levels: tuple[int, ...]
+    header_length: int
+    headings: tuple[tuple[int, int, tuple[str, ...]], ...]
+    heading_starts: tuple[int, ...]  # each heading's index, for bisecting
+
+    def in_header(self, index: int) -> bool:
+        return index < self.header_length
+
+    def heading_level(self, index: int) -> int:
+        """The line's heading level when it is a heading line outside fences; 0 otherwise."""
+        position = bisect.bisect_left(self.heading_starts, index)
+        found = position < len(self.headings) and self.heading_starts[position] == index
+        return self.headings[position][1] if found else 0
+
+    def trail(self, index: int) -> tuple[str, ...]:
+        """The line's section: the headings below the title that are open at it, outermost first."""
+        position = bisect.bisect_right(self.heading_starts, index) - 1
+        return self.headings[position][2] if position >= 0 else ()
 
 
 def _header_length(lines: Sequence[str]) -> int:
@@ -69,24 +85,28 @@ def _header_length(lines: Sequence[str]) -> int:
 
 
 def line_sections(text: str) -> LineSections:
-    lines = text.splitlines()
+    return _sections_of_lines(text.splitlines())
+
+
+def _sections_of_lines(lines: Sequence[str]) -> LineSections:
     header_length = _header_length(lines)
     open_headings: list[tuple[int, str]] = []
-    trails: list[tuple[str, ...]] = []
-    levels: list[int] = []
+    headings: list[tuple[int, int, tuple[str, ...]]] = []
     in_fence = False
-    for number, line in enumerate(lines):
-        level = 0
-        if number >= header_length:
-            if FENCE.match(line):
-                in_fence = not in_fence
-            elif not in_fence:
-                level = heading_level(line)
+    # Only a line starting, past any indent, as a heading or a fence can open a section, so the rest are passed over at once.
+    candidates = [number for number, line in enumerate(lines) if line.lstrip().startswith(_HEADING_OR_FENCE_STARTS)]
+    for number in candidates:
+        if number < header_length:
+            continue
+        line = lines[number]
+        if FENCE.match(line):
+            in_fence = not in_fence
+            continue
+        level = 0 if in_fence else heading_level(line)
         if level:
             open_headings = [(lv, text) for lv, text in open_headings if lv < level] + [(level, line[level + 1 :].strip())]
-        trails.append(tuple(text for lv, text in open_headings if lv > TITLE_LEVEL))
-        levels.append(level)
-    return LineSections(tuple(trails), tuple(number < header_length for number in range(len(lines))), tuple(levels))
+            headings.append((number, level, tuple(text for lv, text in open_headings if lv > TITLE_LEVEL)))
+    return LineSections(header_length, tuple(headings), tuple(number for number, _, _ in headings))
 
 
 @dataclass
@@ -105,12 +125,13 @@ def _read_side(sections: LineSections, lines: Sequence[str], hunks: Sequence[tup
             index = number - 1
             if index < 0 or index >= len(lines) or not lines[index].strip():
                 continue
-            if sections.in_header[index]:
+            level = sections.heading_level(index)
+            if sections.in_header(index):
                 side.header = True
-            elif sections.heading_levels[index] > TITLE_LEVEL:
-                side.headings.append((hunk_number, sections.trails[index], sections.heading_levels[index]))
+            elif level > TITLE_LEVEL:
+                side.headings.append((hunk_number, sections.trail(index), level))
             else:
-                side.altered.add(sections.trails[index])
+                side.altered.add(sections.trail(index))
     return side
 
 
@@ -152,8 +173,9 @@ def sections_altered(old_text: str | None, new_text: str | None, hunks: Sequence
         return FileAlteration(ADDED, False, ())
     if new_text is None:
         return FileAlteration(REMOVED, False, ())
-    old = _read_side(line_sections(old_text), old_text.splitlines(), [hunk.deleted for hunk in hunks])
-    new = _read_side(line_sections(new_text), new_text.splitlines(), [hunk.added for hunk in hunks])
+    old_lines, new_lines = old_text.splitlines(), new_text.splitlines()
+    old = _read_side(_sections_of_lines(old_lines), old_lines, [hunk.deleted for hunk in hunks])
+    new = _read_side(_sections_of_lines(new_lines), new_lines, [hunk.added for hunk in hunks])
     retitled = _retitles(old.headings, new.headings)
     old_heads = {trail for _, trail, _ in old.headings} - {old_trail for old_trail, _ in retitled}
     new_heads = {trail for _, trail, _ in new.headings} - {new_trail for _, new_trail in retitled}

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.context_retrieval import commit_sections
 from convergence_engine_kernel.section_alterations import (
     ADDED,
     ALTERED,
@@ -53,20 +54,30 @@ class TestLineSections:
     def test_each_line_takes_its_innermost_heading_below_the_title(self) -> None:
         sections = line_sections(BASE)
         lines = BASE.splitlines()
-        assert sections.trails[lines.index("Opening.")] == ()
-        assert sections.trails[lines.index("First.")] == ("One",)
-        assert sections.trails[lines.index("Deeper.")] == ("One", "Deep")
-        assert sections.trails[lines.index("Second.")] == ("Two",)
+        assert sections.trail(lines.index("Opening.")) == ()
+        assert sections.trail(lines.index("First.")) == ("One",)
+        assert sections.trail(lines.index("Deeper.")) == ("One", "Deep")
+        assert sections.trail(lines.index("Second.")) == ("Two",)
 
     def test_a_heading_in_a_fence_or_the_header_is_not_a_heading(self) -> None:
         sections = line_sections(BASE)
         lines = BASE.splitlines()
-        assert sections.heading_levels[lines.index("## not a heading")] == 0
-        assert sections.trails[lines.index("## not a heading")] == ("Two",)
-        assert sections.in_header[1] and not sections.in_header[lines.index("# T")]
+        assert sections.heading_level(lines.index("## not a heading")) == 0
+        assert sections.trail(lines.index("## not a heading")) == ("Two",)
+        assert sections.in_header(1) and not sections.in_header(lines.index("# T"))
+        assert sections.heading_level(lines.index("## Two")) == 2
+
+    def test_an_indented_fence_hides_its_headings_and_a_line_before_any_heading_is_the_opening(self) -> None:
+        text = "Before.\n# T\n\n## A\n\n   ~~~\n## hidden\n   ~~~\n\n### B\n\nIn B.\n"
+        sections = line_sections(text)
+        lines = text.splitlines()
+        assert sections.trail(0) == ()
+        assert sections.heading_level(lines.index("## hidden")) == 0 and sections.trail(lines.index("## hidden")) == ("A",)
+        assert sections.trail(lines.index("In B.")) == ("A", "B")
+        assert sections.heading_level(lines.index("### B")) == 3
 
     def test_a_text_without_a_header_has_none(self) -> None:
-        assert not any(line_sections("# T\n\n## A\n").in_header)
+        assert not line_sections("# T\n\n## A\n").in_header(0)
 
 
 class TestSectionsAltered:
@@ -158,3 +169,20 @@ class TestSectionLabel:
     )
     def test_names_the_section_and_what_was_done(self, alteration: SectionAlteration, label: str) -> None:
         assert section_label(alteration) == label
+
+
+class TestSectionRows:
+    def test_reading_texts_a_run_of_commits_at_a_time_finds_the_same_rows(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        _git(tmp_path, "init", "-q", "-b", "main")
+        _git(tmp_path, "config", "user.name", "t")
+        _git(tmp_path, "config", "user.email", "t@example.invalid")
+        text = BASE
+        for number, (old, new) in enumerate([("First.", "First, one."), ("Second.", "Second, two."), ("Deeper.", "Deeper, three.")]):
+            text = text.replace(old, new)
+            (tmp_path / "record.md").write_text(text, encoding="utf-8")
+            _git(tmp_path, "add", "-A")
+            _git(tmp_path, "commit", "-q", "-m", f"c{number}")
+        whole = commit_sections.section_rows(tmp_path, "HEAD", None)
+        monkeypatch.setattr(commit_sections, "COMMITS_PER_READ", 1)
+        assert commit_sections.section_rows(tmp_path, "HEAD", None) == whole
+        assert {(row.trail, row.effect) for row in whole} == {(None, ADDED), (("Two",), ALTERED), (("One", "Deep"), ALTERED)}

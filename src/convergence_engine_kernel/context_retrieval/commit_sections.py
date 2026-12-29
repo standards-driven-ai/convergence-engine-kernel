@@ -41,15 +41,22 @@ def _row(commit: str, path: str, alteration: SectionAlteration) -> store.Section
     return store.SectionRow(commit, path, alteration.trail, alteration.effect, former)
 
 
+COMMITS_PER_READ = 200  # the commits whose file texts are held at once: memory stays flat however long the history
+
+
 def section_rows(root: Path, head: str, since: str | None) -> list[store.SectionRow]:
     """Every section each commit `head` reaches and `since` does not altered in a Markdown file other than a Change
-    record: one `git log` and one `git cat-file`."""
+    record: one `git log`, and one `git cat-file` for each run of `COMMITS_PER_READ` commits."""
     patches = git_state.markdown_patches(root, head, since)
     if patches is None:
         raise KernelError(f"git could not read the patches of {head}, which the index of the sections commits altered needs")
-    parsed = {commit: [p for p in parse_patch(patch) if not is_change_record_path(p.path)] for commit, patch in patches.items()}
-    texts = read_blobs(root, _blobs(file for files in parsed.values() for file in files))
-    return [row for commit, files in parsed.items() for file in files for row in _rows(commit, file, texts)]
+    parsed = [(commit, [p for p in parse_patch(patch) if not is_change_record_path(p.path)]) for commit, patch in patches.items()]
+    rows: list[store.SectionRow] = []
+    for start in range(0, len(parsed), COMMITS_PER_READ):
+        run = parsed[start : start + COMMITS_PER_READ]
+        texts = read_blobs(root, _blobs(file for _, files in run for file in files))
+        rows += [row for commit, files in run for file in files for row in _rows(commit, file, texts)]
+    return rows
 
 
 def _blobs(files: Iterable[FilePatch]) -> set[str]:
