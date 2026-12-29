@@ -203,7 +203,10 @@ class TestMeasuredRunLog:
     def test_new_run_log_fills_the_cost_and_time_from_the_transcripts(
         self, measured_engine: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID]) == 0
+        assert (
+            review_main(["--root", str(measured_engine), "new-run-log", "--findings", "standards-conformance=", "--session", SESSION_ID])
+            == 0
+        )
         log = yaml.safe_load((measured_engine / capsys.readouterr().out.strip()).read_text())
         (reviewer,) = log["cost"]["reviewers"]
         assert (reviewer["guardrail"], reviewer["agent_type"], reviewer["effort"], reviewer["tool_calls"]) == (
@@ -216,7 +219,10 @@ class TestMeasuredRunLog:
         assert lint(measured_engine) == []
 
     def test_each_reviewer_says_what_it_read(self, measured_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID]) == 0
+        assert (
+            review_main(["--root", str(measured_engine), "new-run-log", "--findings", "standards-conformance=", "--session", SESSION_ID])
+            == 0
+        )
         log = yaml.safe_load((measured_engine / capsys.readouterr().out.strip()).read_text())
         assert log["cost"]["reviewers"][0]["reading"]["change"]["files"] == 1  # README.md, the change
         assert log["cost"]["reviewers"][0]["turns_by_class"] == {"read-change": {"turns": 1, "in_a_row": 0}}
@@ -226,7 +232,10 @@ class TestMeasuredRunLog:
         assert "reading:" in capsys.readouterr().out
 
     def test_a_run_log_holds_no_session_path_or_task_description(self, measured_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID]) == 0
+        assert (
+            review_main(["--root", str(measured_engine), "new-run-log", "--findings", "standards-conformance=", "--session", SESSION_ID])
+            == 0
+        )
         text = (measured_engine / capsys.readouterr().out.strip()).read_text()
         for private in (
             SESSION_ID,
@@ -244,7 +253,10 @@ class TestMeasuredRunLog:
     ) -> None:
         meta = next((costs.config_directory() / "projects").glob(f"*/{SESSION_ID}/subagents/a.meta.json"))
         meta.write_text(json.dumps({"agentType": "general-purpose", "description": "standards-conformance review"}))
-        assert review_main(["--root", str(measured_engine), "new-run-log", "--session", SESSION_ID]) == 2
+        assert (
+            review_main(["--root", str(measured_engine), "new-run-log", "--findings", "standards-conformance=", "--session", SESSION_ID])
+            == 2
+        )
         assert "no cache reads, so its reviewers were not found" in capsys.readouterr().err
         assert not (measured_engine / "guard-log").exists()
 

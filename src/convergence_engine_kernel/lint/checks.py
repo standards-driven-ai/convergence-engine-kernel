@@ -751,12 +751,13 @@ def _run_log_lint_problem(lint: Any) -> str | None:
 
 
 def _run_log_guardrails_problem(guardrails: Any, version: int) -> str | None:
-    keys = {"ran", "not_applicable", "not_blocking"} | ({"reasons"} if version >= 2 else set())
-    required = {"ran", "not_applicable"} | ({"reasons"} if version >= 2 else set())
+    since_version_two = {"reasons", "findings"} if version >= 2 else set()
+    keys = {"ran", "not_applicable", "not_blocking"} | since_version_two
+    required = {"ran", "not_applicable"} | since_version_two
     if not isinstance(guardrails, dict) or not required <= set(guardrails) <= keys:
-        reasons = ", reasons" if version >= 2 else ""
+        reasons = ", reasons, findings" if version >= 2 else ""
         return f"guardrails holds ran, not_applicable{reasons} and, optionally, not_blocking"
-    if not all(_slug_list(guardrails[key]) for key in guardrails if key != "reasons"):
+    if not all(_slug_list(guardrails[key]) for key in guardrails if key not in ("reasons", "findings")):
         return "guardrails.ran, guardrails.not_applicable and guardrails.not_blocking are lists of guardrail slugs"
     if not set(guardrails.get("not_blocking", [])) <= set(guardrails["ran"]):
         return "guardrails.not_blocking lists only guardrails that ran"
@@ -766,7 +767,16 @@ def _run_log_guardrails_problem(guardrails: Any, version: int) -> str | None:
             return "guardrails.reasons gives each guardrail that ran or was not applicable, and only those, its reason"
         if not all(is_text(reason) for reason in reasons.values()):
             return "guardrails.reasons gives each reason in one line"
+        return _findings_problem(guardrails["findings"], guardrails["ran"], "guardrails.findings")
     return None
+
+
+def _findings_problem(findings: Any, ran: list[str], where: str) -> str | None:
+    """Each guardrail that ran, and only those, with its reviewers' findings by verdict class."""
+    if not isinstance(findings, dict) or set(findings) != set(ran):
+        return f"{where} gives each guardrail that ran, and only those, its findings by verdict class"
+    problems = [_counts_problem(counts, VERDICT_CLASSES, f"{where}.{slug}") for slug, counts in findings.items()]
+    return next((problem for problem in problems if problem), None)
 
 
 def _counts_problem(counts: Any, fields: tuple[str, ...], where: str) -> str | None:
@@ -905,15 +915,19 @@ def _run_log_cost_problem(cost: Any) -> str | None:
 
 
 def check_run_log_backfill(
-    path: str, record: Any, run_log_uuid_by_name: Mapping[str, str], turn_classes: frozenset[str] = frozenset()
+    path: str,
+    record: Any,
+    run_log_uuid_by_name: Mapping[str, str],
+    turn_classes: frozenset[str] = frozenset(),
+    ran_by_name: Mapping[str, list[str]] | None = None,
 ) -> list[Finding]:
     """A backfill beside a run log: named as the log it adds to, which it names; the kernel commit that wrote it; a measured
-    cost and its time, nothing else."""
+    cost and its time and, where counted, the findings of each guardrail the log says ran; nothing else."""
     if not isinstance(record, dict):
         return [Finding("RUN_LOG", path, "a run log backfill is a YAML mapping")]
     expected = ["run_log_backfill_uuid", RECORD_SCHEMA_VERSION_FIELD, *RUN_LOG_BACKFILL_FIELDS[1:]]
-    if list(record) != expected:
-        return [Finding("RUN_LOG", path, f"a run log backfill holds exactly {', '.join(expected)}, in that order")]
+    if list(record) not in (expected, expected[:-1]):
+        return [Finding("RUN_LOG", path, f"a run log backfill holds exactly {', '.join(expected)} (the last optional), in that order")]
     name = path.rsplit("/", 1)[-1]
     cost = record["cost"]
     problems = [
@@ -937,6 +951,7 @@ def check_run_log_backfill(
             else "cost is a measured cost"
         ),
         _counts_problem(record["time"], RUN_LOG_TIME_FIELDS, "time"),
+        _findings_problem(record["findings"], (ran_by_name or {}).get(name, []), "findings") if "findings" in record else None,
     ]
     return [Finding("RUN_LOG", path, problem) for problem in problems if problem]
 

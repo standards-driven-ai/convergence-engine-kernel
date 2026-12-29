@@ -811,6 +811,7 @@ def _check_run_logs(files: RepositoryFiles, vocabularies: Vocabularies) -> list[
     findings: list[Finding] = []
     paths_by_uuid: dict[str, list[str]] = {}
     uuid_by_name: dict[str, str] = {}
+    ran_by_name: dict[str, list[str]] = {}
     for relative in sorted(path for path in files.paths if PurePosixPath(path).parent == PurePosixPath(RUN_LOG_DIRECTORY)):
         if not relative.endswith(".yaml"):
             continue
@@ -823,13 +824,16 @@ def _check_run_logs(files: RepositoryFiles, vocabularies: Vocabularies) -> list[
         if isinstance(record, dict) and isinstance(record.get("run_log_uuid"), str):
             paths_by_uuid.setdefault(record["run_log_uuid"], []).append(relative)
             uuid_by_name[PurePosixPath(relative).name] = record["run_log_uuid"]
+            guardrails = record.get("guardrails")
+            if isinstance(guardrails, dict) and isinstance(guardrails.get("ran"), list):
+                ran_by_name[PurePosixPath(relative).name] = guardrails["ran"]
     for relative in sorted(path for path in files.paths if PurePosixPath(path).parent == PurePosixPath(RUN_LOG_BACKFILL_DIRECTORY)):
         try:
             record = load_yaml(files.text(relative))
         except YAMLError as error:
             findings.append(Finding("RUN_LOG", relative, f"does not parse: {str(error).splitlines()[0]}"))
             continue
-        findings.extend(check_run_log_backfill(relative, record, uuid_by_name, vocabularies.of("turn-classes")))
+        findings.extend(check_run_log_backfill(relative, record, uuid_by_name, vocabularies.of("turn-classes"), ran_by_name))
     findings += [
         Finding("UUID_UNIQUE", paths[0], f"the same UUID is used by {', '.join(paths)}")
         for paths in paths_by_uuid.values()

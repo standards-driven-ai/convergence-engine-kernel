@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, RUN_LOG_RERUN_PASS, RUN_LOG_SCHEMA_VERSION
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, RUN_LOG_RERUN_PASS, RUN_LOG_SCHEMA_VERSION, VERDICT_CLASSES
 from convergence_engine_kernel.utc_times import UTCTimeDumper
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -57,6 +57,7 @@ class RunLog:
     selection_reasons: dict[str, str]  # each guardrail that ran or was not applicable, and why
     cost: dict[str, Any]  # measured, or `{measured: false}`
     time: dict[str, int] | None = None  # when measured
+    guardrail_findings: dict[str, dict[str, int]] = field(default_factory=dict)  # each guardrail that ran: its findings by verdict
     not_blocking: tuple[str, ...] = ()  # among ran: beside a signed Change during a signing trial, its findings recorded, never blocking
     catches: tuple[dict[str, str], ...] = field(default=())
 
@@ -75,6 +76,9 @@ def _guardrails(log: RunLog) -> dict[str, Any]:
     if log.not_blocking:
         guardrails["not_blocking"] = list(log.not_blocking)
     guardrails["reasons"] = {slug: log.selection_reasons[slug] for slug in (*log.ran, *log.not_applicable)}
+    guardrails["findings"] = {
+        slug: {verdict: log.guardrail_findings[slug].get(verdict, 0) for verdict in VERDICT_CLASSES} for slug in log.ran
+    }
     return guardrails
 
 

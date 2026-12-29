@@ -643,6 +643,7 @@ kinds:
       backfilled_by_kernel_commit: {type: text, required: true}
       cost: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       time: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
+      findings: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
     sections: []
     signed_by: null
     governed_by:

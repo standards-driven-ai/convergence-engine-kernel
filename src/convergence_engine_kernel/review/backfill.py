@@ -19,7 +19,12 @@ import yaml
 from convergence_engine_kernel.atomic_files import create_atomically
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
-from convergence_engine_kernel.record_kinds import RUN_LOG_BACKFILL_DIRECTORY, RUN_LOG_BACKFILL_SCHEMA_VERSION, RUN_LOG_DIRECTORY
+from convergence_engine_kernel.record_kinds import (
+    RUN_LOG_BACKFILL_DIRECTORY,
+    RUN_LOG_BACKFILL_SCHEMA_VERSION,
+    RUN_LOG_DIRECTORY,
+    VERDICT_CLASSES,
+)
 from convergence_engine_kernel.review.costs import guardrail_of
 from convergence_engine_kernel.utc_times import UTCTimeDumper, as_aware_time
 from convergence_engine_kernel.yaml_loading import load_yaml
@@ -28,7 +33,8 @@ BLIND_READING_GUARDRAIL = "explain-back"
 HEADER = (
     "# The cost and time of a run logged before run logs recorded them (guideline:review-battery § Run Log), recovered from\n"
     "# the harness's transcripts and written by `engine-review backfill-run-log`. Turns by class, where given, follow\n"
-    "# registry:turn-classes at backfilled_by_kernel_commit. What the run reviewed is not recovered.\n"
+    "# registry:turn-classes at backfilled_by_kernel_commit. Findings, where given, are counted from each\n"
+    "# reviewer's report. What the run reviewed is not recovered.\n"
 )
 _WORD = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -92,9 +98,15 @@ def window_start(directory: Path, logged: LoggedRun, earliest: datetime.timedelt
 
 
 def render_backfill(
-    backfill_uuid: str, logged: LoggedRun, cost: dict[str, Any], time: dict[str, int], today: datetime.date, kernel_commit: str
+    backfill_uuid: str,
+    logged: LoggedRun,
+    cost: dict[str, Any],
+    time: dict[str, int],
+    today: datetime.date,
+    kernel_commit: str,
+    guardrail_findings: dict[str, dict[str, int]] | None = None,
 ) -> str:
-    record = {
+    record: dict[str, Any] = {
         "run_log_backfill_uuid": backfill_uuid,
         "record_schema_version": RUN_LOG_BACKFILL_SCHEMA_VERSION,
         "backfills_run_log_uuid": logged.run_log_uuid,
@@ -104,6 +116,10 @@ def render_backfill(
         "cost": cost,
         "time": time,
     }
+    if guardrail_findings is not None:
+        record["findings"] = {
+            slug: {verdict: guardrail_findings[slug].get(verdict, 0) for verdict in VERDICT_CLASSES} for slug in logged.ran
+        }
     return HEADER + yaml.dump(record, Dumper=UTCTimeDumper, sort_keys=False, allow_unicode=True)
 
 
@@ -119,18 +135,26 @@ def write_backfill(
     today: datetime.date,
     kernel_commit: str,
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
+    guardrail_findings: dict[str, dict[str, int]] | None = None,
 ) -> Path:
-    """The backfill beside the run log; refused when the log is not a version-1 log here, or one is already written."""
+    """The backfill beside the run log; refused when the log is not a version-1 log here, or one is already written, or
+    findings are given other than for each guardrail the log says ran."""
     if logged.schema_version >= 2:
         raise InvalidArgument(f"{logged.name} already records its cost: only a run logged before schema version 2 is backfilled")
     if not (root / RUN_LOG_DIRECTORY / logged.name).is_file():
         raise InvalidArgument(f"{logged.name} is not a run log in {RUN_LOG_DIRECTORY}/")
     if not cost.get("totals", {}).get("cache_read_tokens"):
         raise InvalidArgument(f"no reviewer of {logged.name} was found in the session's transcripts, so nothing is backfilled")
+    if guardrail_findings is not None and set(guardrail_findings) != set(logged.ran):
+        missing, unknown = sorted(set(logged.ran) - set(guardrail_findings)), sorted(set(guardrail_findings) - set(logged.ran))
+        raise InvalidArgument(
+            f"give each guardrail {logged.name} says ran its findings, and only those: "
+            f"missing {missing or 'none'}, not run {unknown or 'none'}"
+        )
     path = backfill_path(root, logged)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        create_atomically(path, render_backfill(mint_uuid(), logged, cost, time, today, kernel_commit))
+        create_atomically(path, render_backfill(mint_uuid(), logged, cost, time, today, kernel_commit, guardrail_findings))
     except FileExistsError:
         raise InvalidArgument(f"{path.relative_to(root)} already exists: a run is backfilled once") from None
     return path

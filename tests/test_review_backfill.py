@@ -16,11 +16,15 @@ from convergence_engine_kernel.review.git import running_kernel_commit
 from tests.conftest import fixed_uuid, lint
 from tests.test_review import git
 from tests.test_review_costs import TestAgentRuns, assistant, bash
-from tests.test_run_log import KERNEL, MEASURED, RAN_AT, TIME, TURN_CLASSES, version_one
+from tests.test_run_log import KERNEL, MEASURED, NONE_FOUND, RAN_AT, TIME, TURN_CLASSES, version_one
 
 RAN = ("explain-back", "privacy-and-forbidden-names", "reference-integrity", "reference-semantics")
 LOG_UUID = fixed_uuid(1, 7)
 NAME = f"2026-11-27-1740-kernel-review-checks-{LOG_UUID}.yaml"
+TODAY = datetime.date(2026, 12, 16)
+ALL_RAN = {"ran": list(RAN), "not_applicable": []}
+FINDINGS: dict[str, dict[str, int]] = {"explain-back": {"advisory": 3}} | {slug: {} for slug in RAN[1:]}
+WRONG_FINDINGS: dict[str, dict[str, int]] = {slug: {} for slug in (*RAN[:-1], "token-efficiency")}
 
 
 class TestLegacyGuardrail:
@@ -86,6 +90,16 @@ class TestWrite:
         with pytest.raises(InvalidArgument, match="not a run log"):
             backfill.read_run_log(write_log(tmp_path, "broken.yaml", guardrails="none"))
 
+    def test_findings_are_given_for_each_guardrail_the_log_says_ran_or_not_at_all(self, tmp_path: Path) -> None:
+        logged = backfill.read_run_log(write_log(tmp_path, NAME, guardrails=ALL_RAN))
+        with pytest.raises(InvalidArgument, match=r"missing \['reference-semantics'\], not run \['token-efficiency'\]"):
+            backfill.write_backfill(tmp_path, logged, MEASURED, TIME, TODAY, KERNEL, guardrail_findings=WRONG_FINDINGS)
+        path = backfill.write_backfill(tmp_path, logged, MEASURED, TIME, TODAY, KERNEL, guardrail_findings=FINDINGS)
+        record = yaml.safe_load(path.read_text())
+        assert list(record)[-1] == "findings" and record["findings"]["explain-back"] == {**NONE_FOUND, "advisory": 3}
+        assert record["findings"]["reference-semantics"] == NONE_FOUND
+        assert check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES, {NAME: list(RAN)}) == []
+
 
 class TestLint:
     @pytest.mark.parametrize(
@@ -105,12 +119,38 @@ class TestLint:
     def test_each_breach_is_reported(self, changes: dict[str, Any], message: str, tmp_path: Path) -> None:
         record = yaml.safe_load(
             backfill.render_backfill(
-                fixed_uuid(9, 7), backfill.read_run_log(write_log(tmp_path, NAME)), MEASURED, TIME, datetime.date(2026, 12, 16), KERNEL
+                fixed_uuid(9, 7),
+                backfill.read_run_log(write_log(tmp_path, NAME, guardrails=ALL_RAN)),
+                MEASURED,
+                TIME,
+                datetime.date(2026, 12, 16),
+                KERNEL,
             )
         )
         record.update(changes)
         findings = check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES)
         assert any(message in finding.message for finding in findings), findings
+
+    @pytest.mark.parametrize(
+        "findings, message",
+        [
+            ({"explain-back": NONE_FOUND}, "findings gives each guardrail that ran, and only those"),
+            ({slug: NONE_FOUND for slug in RAN} | {"explain-back": {"violation": 1}}, "findings.explain-back holds exactly"),
+            ({slug: NONE_FOUND for slug in RAN} | {"explain-back": {**NONE_FOUND, "violation": "1"}}, "counts are whole numbers"),
+        ],
+    )
+    def test_each_findings_breach_is_reported(self, findings: dict[str, Any], message: str, tmp_path: Path) -> None:
+        logged = backfill.read_run_log(write_log(tmp_path, NAME, guardrails=ALL_RAN))
+        record = yaml.safe_load(backfill.render_backfill(fixed_uuid(9, 7), logged, MEASURED, TIME, TODAY, KERNEL, FINDINGS))
+        record["findings"] = findings
+        found = check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES, {NAME: list(RAN)})
+        assert any(message in finding.message for finding in found), found
+
+    def test_findings_beside_a_log_not_found_are_reported(self, tmp_path: Path) -> None:
+        logged = backfill.read_run_log(write_log(tmp_path, NAME, guardrails=ALL_RAN))
+        record = yaml.safe_load(backfill.render_backfill(fixed_uuid(9, 7), logged, MEASURED, TIME, TODAY, KERNEL, FINDINGS))
+        found = check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES)
+        assert any("findings gives each guardrail that ran" in finding.message for finding in found), found
 
     def test_the_shape_is_a_mapping_in_order(self) -> None:
         assert "YAML mapping" in check_run_log_backfill("p", [], {})[0].message
@@ -176,6 +216,12 @@ class TestCommand:
         assert review_main([*arguments, *given]) == 0
         written = yaml.safe_load((engine_repository / "guard-log" / "backfills" / log_name).read_text())
         assert written["cost"]["reviewers"][0]["turns_by_class"] == {"read-reference": {"turns": 1, "in_a_row": 0}}
+        assert lint(engine_repository) == []
+        (engine_repository / "guard-log" / "backfills" / log_name).unlink()
+        counted = [f"--findings={slug}=" for slug in RAN[1:]] + ["--findings=explain-back=violation:1"]
+        assert review_main([*arguments, *given, *counted]) == 0
+        written = yaml.safe_load((engine_repository / "guard-log" / "backfills" / log_name).read_text())
+        assert written["findings"]["explain-back"] == {**NONE_FOUND, "violation": 1}
         assert lint(engine_repository) == []
 
 

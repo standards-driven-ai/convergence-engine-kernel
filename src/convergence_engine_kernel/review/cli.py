@@ -15,7 +15,7 @@ import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
-from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, VERDICT_CLASSES
 from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs, turn_classes, turn_trends
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
@@ -289,7 +289,8 @@ def _backfill_run_log(root: Path, arguments: argparse.Namespace) -> int:
     )
     time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
     today = datetime.datetime.now(datetime.UTC).date()
-    path = backfill.write_backfill(root, logged, costs.run_log_cost(runs, None), time, today, kernel_commit)
+    found = _findings_by_guardrail(arguments.findings) if arguments.findings else None
+    path = backfill.write_backfill(root, logged, costs.run_log_cost(runs, None), time, today, kernel_commit, guardrail_findings=found)
     print(f"{path.relative_to(root)}\t{len(runs)} reviewer(s)")
     return 0
 
@@ -428,6 +429,30 @@ def lint_count(text: str) -> tuple[str, int]:
     return check_id, int(count)
 
 
+def guardrail_findings(text: str) -> tuple[str, dict[str, int]]:
+    """`GUARDRAIL=VERDICT:COUNT,...`: a guardrail's findings by verdict class; `GUARDRAIL=` when it found nothing."""
+    guardrail, separator, listed = text.partition("=")
+    counts: dict[str, int] = {}
+    for item in filter(None, listed.split(",")):
+        verdict, colon, count = item.partition(":")
+        if not colon or verdict not in VERDICT_CLASSES or verdict in counts or not count.isdigit():
+            verdicts = ", ".join(VERDICT_CLASSES)
+            raise argparse.ArgumentTypeError(f"{text!r}: each item is VERDICT:COUNT, once each, VERDICT one of {verdicts}")
+        counts[verdict] = int(count)
+    if not separator or not guardrail:
+        raise argparse.ArgumentTypeError(f"{text!r} is not GUARDRAIL=VERDICT:COUNT,... (GUARDRAIL= for none)")
+    return guardrail, counts
+
+
+def _findings_by_guardrail(pairs: list[tuple[str, dict[str, int]]]) -> dict[str, dict[str, int]]:
+    by_guardrail: dict[str, dict[str, int]] = {}
+    for guardrail, counts in pairs:
+        if guardrail in by_guardrail:
+            raise InvalidArgument(f"--findings gives {guardrail} twice; give each guardrail once, with all its reviewers' findings")
+        by_guardrail[guardrail] = counts
+    return by_guardrail
+
+
 def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
     measurement = _measure(root, arguments)
     findings = dict(arguments.lint_finding)
@@ -442,6 +467,7 @@ def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
         head=arguments.head,
         since_reviewed_head=arguments.since_reviewed_head,
         time=None if measurement is None else measurement.time,
+        guardrail_findings=_findings_by_guardrail(arguments.findings),
     )
     print(path.relative_to(root))
     return 0
@@ -511,6 +537,7 @@ def _parser() -> argparse.ArgumentParser:
         "--base", default=None, help="the branch the change merges into (default: `base` in .engine-review.yaml on the default branch)"
     )
     log.add_argument("--lint-finding", type=lint_count, action="append", default=[], help="CHECK_ID=COUNT found before fixes; repeat")
+    _findings_argument(log, "required for each")
     log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
     _since_reviewed_head_argument(log)
     _measurement_arguments(log)
@@ -552,6 +579,7 @@ def _parser() -> argparse.ArgumentParser:
         "its turns by class",
     )
     backfilling.add_argument("--reviewed-head", help="the commit the run reviewed; given with --reviewed-since")
+    _findings_argument(backfilling, "counted from each reviewer's report; give all or none")
     trends = commands.add_parser(
         "cost-trends",
         help="per domain, across run logs: what guardrails and rework add to the first pass, cost against change size, and turns "
@@ -560,6 +588,17 @@ def _parser() -> argparse.ArgumentParser:
     trends.add_argument("repositories", nargs="+", help="each repository whose guard-log/ to read")
     trends.add_argument("--graph", help="also write a small SVG graph here")
     return parser
+
+
+def _findings_argument(command: argparse.ArgumentParser, which: str) -> None:
+    command.add_argument(
+        "--findings",
+        type=guardrail_findings,
+        action="append",
+        default=[],
+        help=f"GUARDRAIL=VERDICT:COUNT,... for each guardrail that ran ({which}): all its reviewers' findings by verdict class "
+        "(GUARDRAIL= for none); repeat",
+    )
 
 
 def _measurement_arguments(command: argparse.ArgumentParser) -> None:

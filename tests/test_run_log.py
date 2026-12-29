@@ -1,5 +1,6 @@
 """The run log record kind: written by `engine-review new-run-log`, checked by `engine-lint`."""
 
+import argparse
 import datetime
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
@@ -12,6 +13,7 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.checks import Vocabularies, check_run_log
 from convergence_engine_kernel.review.battery import write_run_log
+from convergence_engine_kernel.review.cli import guardrail_findings
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.costs import NOT_MEASURED
 from convergence_engine_kernel.review.run_log import (
@@ -38,6 +40,10 @@ RAN_AT = datetime.datetime(2026, 11, 27, 17, 40, tzinfo=datetime.UTC)
 LOG_UUID = fixed_uuid(1, 7)
 PATH = f"guard-log/2026-11-27-1740-kernel-review-checks-{LOG_UUID}.yaml"
 SINCE, HEAD, KERNEL = "a" * 40, "b" * 40, "c" * 40
+FOUND = {"standards-conformance": {"violation": 1, "advisory": 2}}
+FINDINGS = ("--findings", "standards-conformance=")
+NONE_FOUND = {"violation": 0, "escalation": 0, "pending-approval": 0, "advisory": 0}
+ONE_REASON = {"explain-back": "1 reviewed path(s) on its surfaces (all)"}
 REASONS = {"explain-back": "1 reviewed path(s) on its surfaces (all)", "token-efficiency": "no reviewed path on its surfaces (records)"}
 TOTALS = {
     "requests": 3,
@@ -76,6 +82,7 @@ def run_log(**changes: Any) -> RunLog:
         "reviewed": ReviewedRange(SINCE, HEAD),
         "change_size": ChangeSize(1, 3, 2),
         "kernel_commit": KERNEL,
+        "guardrail_findings": {"explain-back": {"violation": 1, "advisory": 2}},
         "selection_reasons": REASONS,
         "cost": MEASURED,
         "time": TIME,
@@ -135,6 +142,7 @@ class TestRender:
             "not_applicable": [],
             "not_blocking": ["explain-back"],
             "reasons": {"explain-back": REASONS["explain-back"]},
+            "findings": {"explain-back": {"violation": 1, "escalation": 0, "pending-approval": 0, "advisory": 2}},
         }
         assert check_run_log(PATH.replace("kernel-review-checks", "b"), rendered, VOCABULARIES) == []
 
@@ -231,8 +239,48 @@ class TestLint:
             ({"rerun_of_run_log_uuid": fixed_uuid(9, 7)}, "rerun_of_run_log_uuid is given exactly when"),
             ({"run_pass": "rerun-after-fixes", "rerun_of_run_log_uuid": fixed_uuid(9, 4)}, "version 7 UUID"),
             ({"guardrails": {"ran": ["explain-back"], "not_applicable": []}}, "ran, not_applicable, reasons"),
-            ({"guardrails": {"ran": ["explain-back"], "not_applicable": [], "reasons": {}}}, "gives each guardrail"),
-            ({"guardrails": {"ran": ["explain-back"], "not_applicable": [], "reasons": {"explain-back": "a\nb"}}}, "one line"),
+            (
+                {"guardrails": {"ran": ["explain-back"], "not_applicable": [], "reasons": {}, "findings": {"explain-back": NONE_FOUND}}},
+                "gives each guardrail",
+            ),
+            (
+                {
+                    "guardrails": {
+                        "ran": ["explain-back"],
+                        "not_applicable": [],
+                        "reasons": {"explain-back": "a\nb"},
+                        "findings": {"explain-back": NONE_FOUND},
+                    }
+                },
+                "one line",
+            ),
+            ({"guardrails": {"ran": ["explain-back"], "not_applicable": [], "reasons": ONE_REASON}}, "reasons, findings"),
+            (
+                {"guardrails": {"ran": ["explain-back"], "not_applicable": [], "reasons": ONE_REASON, "findings": {}}},
+                "and only those, its findings",
+            ),
+            (
+                {
+                    "guardrails": {
+                        "ran": ["explain-back"],
+                        "not_applicable": [],
+                        "reasons": ONE_REASON,
+                        "findings": {"explain-back": {"violation": 1}},
+                    }
+                },
+                "guardrails.findings.explain-back holds exactly violation, escalation, pending-approval, advisory",
+            ),
+            (
+                {
+                    "guardrails": {
+                        "ran": ["explain-back"],
+                        "not_applicable": [],
+                        "reasons": ONE_REASON,
+                        "findings": {"explain-back": {**NONE_FOUND, "advisory": -1}},
+                    }
+                },
+                "guardrails.findings.explain-back counts are whole numbers",
+            ),
             ({"cost": {"agent_runs": 1}}, "a measured cost, or exactly {measured: false}"),
             ({"cost": {"measured": False, "totals": TOTALS}}, "a measured cost, or exactly {measured: false}"),
             ({"cost": {**MEASURED, "approximate_tokens": 5}}, "a measured cost holds measured, totals, reviewers"),
@@ -309,7 +357,7 @@ class TestLint:
 
 def write_log_now(root: str) -> str:
     """One `engine-review new-run-log`, as a separate process makes it, in the same minute as every other."""
-    return write_run_log(Path(root), None, "agentic", {}, NOT_MEASURED, RAN_AT).name
+    return write_run_log(Path(root), None, "agentic", {}, NOT_MEASURED, RAN_AT, guardrail_findings=FOUND).name
 
 
 @pytest.fixture
@@ -337,7 +385,9 @@ class TestNewRunLog:
     def test_it_writes_a_clean_log_from_the_scope(self, logged_engine: Path) -> None:
         findings = {"FORBIDDEN_TERM": 2}
         uuid = lambda: fixed_uuid(5, 7)  # noqa: E731
-        path = write_run_log(logged_engine, None, None, findings, MEASURED, RAN_AT, uuid, time=TIME, kernel_commit=lambda: KERNEL)
+        path = write_run_log(
+            logged_engine, None, None, findings, MEASURED, RAN_AT, uuid, time=TIME, kernel_commit=lambda: KERNEL, guardrail_findings=FOUND
+        )
         assert written(path)["kernel_commit"] == KERNEL
         assert path.relative_to(logged_engine).as_posix() == f"guard-log/2026-11-27-1740-change-{fixed_uuid(5, 7)}.yaml"
         log = written(path)
@@ -348,6 +398,7 @@ class TestNewRunLog:
                 "standards-conformance": "1 reviewed path(s) on its surfaces (all)",
                 "token-efficiency": "no reviewed path on its surfaces (records)",
             },
+            "findings": {"standards-conformance": {"violation": 1, "escalation": 0, "pending-approval": 0, "advisory": 2}},
         }
         assert (log["mode"], log["lint"], log["cost"], log["time"]) == ("agentic", {"findings": {"FORBIDDEN_TERM": 2}}, MEASURED, TIME)
         readme_lines = len(git(logged_engine, "show", "main:README.md").splitlines())
@@ -358,7 +409,7 @@ class TestNewRunLog:
         git(logged_engine, "commit", "-q", "-am", "the change")
         head = git(logged_engine, "rev-parse", "HEAD").strip()
         merge_base = git(logged_engine, "merge-base", "main", "HEAD").strip()
-        log = written(write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT))
+        log = written(write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, guardrail_findings=FOUND))
         assert (log["reviewed_since"], log["reviewed_head"], log["run_pass"]) == (merge_base, head, "first")
         assert "rerun_of_run_log_uuid" not in log and log["cost"] == {"measured": False} and "time" not in log
         assert lint(logged_engine) == []
@@ -366,18 +417,32 @@ class TestNewRunLog:
     def test_a_re_runs_log_names_the_run_it_follows_and_counts_only_the_fix(self, logged_engine: Path) -> None:
         git(logged_engine, "commit", "-q", "-am", "the change")
         reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
-        first = written(write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, lambda: fixed_uuid(3, 7)))
+        first = written(
+            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, lambda: fixed_uuid(3, 7), guardrail_findings=FOUND)
+        )
         (logged_engine / "decisions" / "fixed.md").write_text("# Fixed\n")
         git(logged_engine, "add", "-A")
         git(logged_engine, "commit", "-q", "-m", "the fix")
         fixed_head = git(logged_engine, "rev-parse", "HEAD").strip()
-        log = written(write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, since_reviewed_head=reviewed_head))
+        log = written(
+            write_run_log(
+                logged_engine,
+                None,
+                None,
+                {},
+                NOT_MEASURED,
+                RAN_AT,
+                since_reviewed_head=reviewed_head,
+                guardrail_findings={"standards-conformance": {}, "token-efficiency": {"advisory": 1}},
+            )
+        )
+        assert log["guardrails"]["findings"]["token-efficiency"] == {**NONE_FOUND, "advisory": 1}
         assert (log["reviewed_head"], log["reviewed_since"]) == (fixed_head, reviewed_head)
         assert (log["run_pass"], log["rerun_of_run_log_uuid"]) == ("rerun-after-fixes", first["run_log_uuid"])
         assert log["change_size"]["files_changed"] == 2  # the fix and the earlier run's log, both since the head reviewed
         assert log["change_size"]["lines_removed"] == 0
         assert log["guardrails"]["ran"] == ["standards-conformance", "token-efficiency"]
-        readme_only = written(write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, head="HEAD~1"))
+        readme_only = written(write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, head="HEAD~1", guardrail_findings=FOUND))
         assert readme_only["reviewed_head"] == reviewed_head
         assert readme_only["guardrails"]["not_applicable"] == ["token-efficiency"]
 
@@ -385,19 +450,56 @@ class TestNewRunLog:
         git(logged_engine, "commit", "-q", "-am", "the change")
         reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
         with pytest.raises(InvalidArgument, match=f"records reviewed_head {reviewed_head[:12]}"):
-            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, since_reviewed_head=reviewed_head)
+            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, since_reviewed_head=reviewed_head, guardrail_findings=FOUND)
+
+    @pytest.mark.parametrize(
+        "given, message",
+        [
+            ({}, r"missing \['standards-conformance'\], not run none"),
+            ({**FOUND, "token-efficiency": {}}, r"missing none, not run \['token-efficiency'\]"),
+        ],
+    )
+    def test_findings_are_given_for_each_guardrail_that_ran_and_only_those(
+        self, logged_engine: Path, given: dict[str, dict[str, int]], message: str
+    ) -> None:
+        with pytest.raises(InvalidArgument, match=message):
+            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, guardrail_findings=given)
+
+    def test_findings_are_read_as_guardrail_then_counts_by_verdict(self) -> None:
+        assert guardrail_findings("explain-back=violation:2,advisory:0") == ("explain-back", {"violation": 2, "advisory": 0})
+        assert guardrail_findings("explain-back=") == ("explain-back", {})
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "explain-back",
+            "=violation:1",
+            "explain-back=fault:1",
+            "explain-back=violation",
+            "explain-back=violation:-1",
+            "explain-back=violation:1,violation:2",
+        ],
+    )
+    def test_findings_not_in_the_form_are_refused(self, text: str) -> None:
+        with pytest.raises(argparse.ArgumentTypeError):
+            guardrail_findings(text)
+
+    def test_a_guardrail_given_twice_is_refused(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        arguments = ["--root", str(logged_engine), "new-run-log", *FINDINGS, *FINDINGS]
+        assert review_main(arguments) == 2
+        assert "gives standards-conformance twice" in capsys.readouterr().err
 
     def test_a_kernel_that_records_no_commit_is_refused(self, logged_engine: Path) -> None:
         with pytest.raises(InvalidArgument, match="records no commit"):
-            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, kernel_commit=lambda: None)
+            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, kernel_commit=lambda: None, guardrail_findings=FOUND)
         assert not (logged_engine / "guard-log").exists()
 
     def test_a_measured_cost_without_cache_reads_or_time_is_refused(self, logged_engine: Path) -> None:
         empty = {**MEASURED, "totals": {**TOTALS, "cache_read_tokens": 0}, "reviewers": []}
         with pytest.raises(InvalidArgument, match="holds no cache reads, so its reviewers were not found"):
-            write_run_log(logged_engine, None, None, {}, empty, RAN_AT, time=TIME)
+            write_run_log(logged_engine, None, None, {}, empty, RAN_AT, time=TIME, guardrail_findings=FOUND)
         with pytest.raises(InvalidArgument, match="comes with its time"):
-            write_run_log(logged_engine, None, None, {}, MEASURED, RAN_AT)
+            write_run_log(logged_engine, None, None, {}, MEASURED, RAN_AT, guardrail_findings=FOUND)
         assert not (logged_engine / "guard-log").exists()
 
     def test_the_command_takes_since_and_refuses_a_commit_not_under_the_head(
@@ -405,7 +507,7 @@ class TestNewRunLog:
     ) -> None:
         git(logged_engine, "commit", "-q", "-am", "the change")
         reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
-        assert review_main(["--root", str(logged_engine), "new-run-log"]) == 0
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 0
         capsys.readouterr()
         assert review_main(["--root", str(logged_engine), "new-run-log", "--since-reviewed-head", reviewed_head]) == 0
         log = written(logged_engine / capsys.readouterr().out.strip())
@@ -414,19 +516,19 @@ class TestNewRunLog:
         git(logged_engine, "commit", "-q", "--allow-empty", "-m", "beside")
         elsewhere = git(logged_engine, "rev-parse", "HEAD").strip()
         git(logged_engine, "checkout", "-q", "change")
-        assert review_main(["--root", str(logged_engine), "new-run-log", "--since-reviewed-head", elsewhere]) == 2
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS, "--since-reviewed-head", elsewhere]) == 2
         assert f"({elsewhere[:12]}) is not an ancestor of HEAD" in capsys.readouterr().err
 
     def test_an_unknown_mode_or_a_minted_uuid_already_named_is_refused(self, logged_engine: Path) -> None:
         with pytest.raises(InvalidArgument, match="battery-modes"):
-            write_run_log(logged_engine, None, "fast", {}, NOT_MEASURED, RAN_AT)
-        write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT, lambda: LOG_UUID)
+            write_run_log(logged_engine, None, "fast", {}, NOT_MEASURED, RAN_AT, guardrail_findings=FOUND)
+        write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT, lambda: LOG_UUID, guardrail_findings=FOUND)
         with pytest.raises(InvalidArgument, match="already exists"):
-            write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT, lambda: LOG_UUID)
+            write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT, lambda: LOG_UUID, guardrail_findings=FOUND)
 
     def test_two_logs_on_one_branch_in_one_minute_are_both_written(self, logged_engine: Path) -> None:
-        first = write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT)
-        second = write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT)
+        first = write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT, guardrail_findings=FOUND)
+        second = write_run_log(logged_engine, None, "agentic", {}, NOT_MEASURED, RAN_AT, guardrail_findings=FOUND)
         assert first != second and all(path.name.startswith("2026-11-27-1740-change-") for path in (first, second))
         assert lint(logged_engine) == []
 
@@ -441,7 +543,7 @@ class TestNewRunLog:
     def test_the_command_reads_lint_counts_and_says_when_a_run_is_not_measured(
         self, logged_engine: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        arguments = ["--root", str(logged_engine), "new-run-log", "--mode", "hybrid", "--lint-finding", "RUN_LOG=1"]
+        arguments = ["--root", str(logged_engine), "new-run-log", *FINDINGS, "--mode", "hybrid", "--lint-finding", "RUN_LOG=1"]
         assert review_main(arguments) == 0
         captured = capsys.readouterr()
         assert "not measured: advanced.measurement.battery_costs is off" in captured.err
@@ -450,4 +552,4 @@ class TestNewRunLog:
 
     def test_a_malformed_count_is_refused(self, logged_engine: Path) -> None:
         with pytest.raises(SystemExit):
-            review_main(["--root", str(logged_engine), "new-run-log", "--lint-finding", "RUN_LOG=0"])
+            review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS, "--lint-finding", "RUN_LOG=0"])

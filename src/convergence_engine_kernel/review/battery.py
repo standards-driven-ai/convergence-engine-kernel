@@ -679,15 +679,18 @@ def write_run_log(
     since_reviewed_head: str | None = None,
     time: dict[str, int] | None = None,
     kernel_commit: Callable[[], str | None] = running_kernel_commit,
+    guardrail_findings: dict[str, dict[str, int]] | None = None,
 ) -> Path:
     """A new run log for the battery just run; its guardrails, their reasons and the change's size come from the scope, not
     from memory, and it records the head reviewed, from which the next re-run's `--since-reviewed-head` starts. A re-run
-    names the run log whose head it started from, and is refused when none here records that head."""
+    names the run log whose head it started from, and is refused when none here records that head. Each guardrail that ran
+    is given its findings by verdict class, and only those."""
     scope = scope_change(root, base, head, today=now.date(), since_reviewed_head=since_reviewed_head)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
     change_set = scope.change_set
+    ran = tuple(scope.selection.selected)
     running_kernel = kernel_commit()
     if running_kernel is None:
         raise InvalidArgument("the kernel these tools run from records no commit, so the run log cannot name the versions that ran")
@@ -699,13 +702,20 @@ def write_run_log(
                 f"no run log in {RUN_LOG_DIRECTORY}/ records reviewed_head {change_set.since_reviewed_head[:12]}, "
                 "so this re-run cannot name the run it follows; log that run first"
             )
+    given = guardrail_findings or {}
+    if set(given) != set(ran):
+        missing, unknown = sorted(set(ran) - set(given)), sorted(set(given) - set(ran))
+        raise InvalidArgument(
+            f"give each guardrail that ran its findings by verdict, and only those (--findings GUARDRAIL=VERDICT:COUNT,...; "
+            f"GUARDRAIL= for none): missing {missing or 'none'}, not run {unknown or 'none'}"
+        )
     log = RunLog(
         run_log_uuid=mint_uuid(),
         ran_at=minute_in_utc(now),
         branch=git(root, "rev-parse", "--abbrev-ref", "HEAD").strip(),
         mode=chosen,
         lint_findings=lint_findings,
-        ran=tuple(scope.selection.selected),
+        ran=ran,
         not_applicable=scope.selection.not_applicable,
         reviewed=ReviewedRange(
             since=git(root, "rev-parse", "--verify", f"{change_set.diff_start}^{{commit}}").strip(),
@@ -714,6 +724,7 @@ def write_run_log(
         ),
         change_size=change_size(root, change_set),
         kernel_commit=running_kernel,
+        guardrail_findings=given,
         selection_reasons=selection_reasons(scope),
         cost=checked_cost(cost, time),
         time=time,

@@ -1,6 +1,7 @@
 """Turns across runs, from the runs whose logs or backfills recorded each reviewer's `turns_by_class`: each guardrail set
-against the others and all of them together, per engine and with the models that ran, beside its cost and the findings
-that led to a fix (the run log's `catches`); and per run, turns per reviewer by class (`registry:turn-classes`), with
+against the others and all of them together, per engine and with the models that ran, beside its cost, its findings by
+verdict class (where the log or backfill recorded them) and the findings that led to a fix (the run log's `catches`);
+and per run, turns per reviewer by class (`registry:turn-classes`), with
 the kernel commit that classed them, so counts classed by different rules are never mixed unawares.
 
 Pure apart from `read_run_turns`.
@@ -12,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.record_kinds import RUN_LOG_BACKFILL_DIRECTORY, RUN_LOG_DIRECTORY
+from convergence_engine_kernel.record_kinds import RUN_LOG_BACKFILL_DIRECTORY, RUN_LOG_DIRECTORY, VERDICT_CLASSES
 from convergence_engine_kernel.review.cost_trends import repository_domain
 from convergence_engine_kernel.review.turn_classes import class_parents, top_class
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
@@ -35,6 +36,18 @@ class RunTurns:
     classed_at_kernel_commit: str | None
     reviewers: tuple[ReviewerCounts, ...]
     fixes_by_guardrail: dict[str, int]  # the run log's catches, by the guardrail that caught each
+    findings_by_guardrail: dict[str, dict[str, int]] | None = None  # by verdict class; None when not recorded
+
+
+def _recorded_findings(log: Any, backfill: Any) -> dict[str, dict[str, int]] | None:
+    """The findings by guardrail and verdict class a version-2 log records, else its backfill; None when neither does."""
+    guardrails = log.get("guardrails") if isinstance(log, dict) else None
+    logged = guardrails.get("findings") if isinstance(guardrails, dict) else None
+    backfilled = backfill.get("findings") if isinstance(backfill, dict) else None
+    for findings in (logged, backfilled):
+        if isinstance(findings, dict):
+            return {str(slug): dict(counts) for slug, counts in findings.items() if isinstance(counts, dict)}
+    return None
 
 
 def _reviewer(entry: Any) -> ReviewerCounts | None:
@@ -57,7 +70,14 @@ def run_turns(name: str, log: Any, backfill: Any, default_domain: str) -> RunTur
             fixes = Counter(str(catch.get("by")) for catch in listed if isinstance(catch, dict))
             commit = record.get(commit_field)
             domain = str(cost["domain"]) if isinstance(cost.get("domain"), str) else default_domain
-            return RunTurns(name[:-_UUID_AND_SUFFIX], domain, commit if isinstance(commit, str) else None, reviewers, dict(fixes))
+            return RunTurns(
+                name[:-_UUID_AND_SUFFIX],
+                domain,
+                commit if isinstance(commit, str) else None,
+                reviewers,
+                dict(fixes),
+                _recorded_findings(log, backfill),
+            )
     return None
 
 
@@ -91,19 +111,37 @@ def _guardrail_row(engine: str, label: str, runs: Sequence[RunTurns], guardrails
     cache_reads = sum(reviewer.cache_read_tokens for reviewer in reviewers)
     return (
         f"| {engine} | {label} | {models} | {ran} | {len(reviewers)} | {turns:,} | {_per(turns, len(reviewers))} | "
-        f"{round(cache_reads / len(reviewers)) if reviewers else 0:,} | {fixes} | {_per(turns, fixes)} |"
+        f"{round(cache_reads / len(reviewers)) if reviewers else 0:,} | {_findings_cells(runs, guardrails)} | {fixes} | "
+        f"{_per(turns, fixes)} |"
     )
+
+
+def _findings_cells(runs: Sequence[RunTurns], guardrails: set[str]) -> str:
+    """Findings by verdict class and turns per finding, over only the runs that recorded findings."""
+    counted = [run for run in runs if run.findings_by_guardrail is not None]
+    by_verdict = Counter[str]()
+    for run in counted:
+        for guardrail, counts in (run.findings_by_guardrail or {}).items():
+            if guardrail in guardrails:
+                by_verdict.update({verdict: counts.get(verdict, 0) for verdict in VERDICT_CLASSES})
+    turns = sum(sum(r.turns_by_class.values()) for run in counted for r in run.reviewers if r.guardrail in guardrails)
+    if not counted:
+        return "- | -"
+    split = "/".join(str(by_verdict[verdict]) for verdict in VERDICT_CLASSES)
+    return f"{by_verdict.total()} ({split}) | {_per(turns, by_verdict.total())}"
 
 
 def render_turns_by_guardrail(runs: Sequence[RunTurns]) -> str:
     """Per engine, each guardrail against the others (most turns first) and all together, then turns per reviewer by class
-    per run. A fix is a finding that led to a change, as the run log's `catches` record it."""
+    per run. Findings, and turns per finding, count only the runs that recorded findings; a fix is a finding that led to a
+    change, as the run log's `catches` record it."""
     if not runs:
         return "No run recorded turns by class.\n"
+    split = "/".join(VERDICT_CLASSES)
     lines = [
-        "| Engine | Guardrail | Models | Runs | Reviewers | Turns | Turns per reviewer | Cache reads per reviewer | Fixes "
-        "| Turns per fix |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Engine | Guardrail | Models | Runs | Reviewers | Turns | Turns per reviewer | Cache reads per reviewer | "
+        f"Findings ({split}) | Turns per finding | Fixes | Turns per fix |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for engine in sorted({run.domain for run in runs}):
         own = [run for run in runs if run.domain == engine]
