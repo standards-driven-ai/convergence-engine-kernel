@@ -132,6 +132,7 @@ from convergence_engine_kernel.lint.text_checks import (
     check_dates_beside_references,
     check_forbidden_terms,
     check_links,
+    check_own_files_cited_by_path,
     check_prose_citations,
     check_secrets,
     check_stale_pending,
@@ -1123,6 +1124,8 @@ def _check_text(
         if relative not in config.forbidden_term_exempt_files:
             findings.extend(check_forbidden_terms(relative, text, config.forbidden_terms))
         findings.extend(check_secrets(relative, text))
+        if not _in_dirs(relative, config.prose_citation_exempt_dirs):
+            findings.extend(check_own_files_cited_by_path(relative, text))
         if relative.endswith(".md") and not _in_dirs(relative, config.prose_citation_exempt_dirs):
             findings.extend(check_links(relative, text, files.exists))
             findings.extend(check_prose_citations(relative, text, citations))

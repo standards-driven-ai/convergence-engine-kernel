@@ -17,7 +17,6 @@ from convergence_engine_kernel.kernel_data import RECORD_TEMPLATES
 from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE, SLUG_PATTERN
 
 KERNEL_GIT_URL = "https://github.com/standards-driven-ai/convergence-engine-kernel.git"
-KERNEL_WEB_URL = "https://github.com/standards-driven-ai/convergence-engine-kernel"
 MINIMUM_RELEASE_AGE_DAYS = 14
 TEMPLATE_SUFFIX = ".tmpl"
 _DOT_PREFIX = "dot-"
@@ -107,7 +106,6 @@ def plan_engine_files(
             "engine_package": engine_package(identity.engine_slug),
             "kernel_rev": kernel_rev,
             "kernel_git_url": KERNEL_GIT_URL,
-            "kernel_web_url": KERNEL_WEB_URL,
             "exclude_newer": exclude_newer,
             "registry_uuid": mint_registry_uuid(),
         }

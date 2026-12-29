@@ -42,7 +42,7 @@ Its reference alone.
 
 ### A file of the kernel, an engine or the standards repository
 
-A file of the Standards-Driven AI repositories that the citing repository cannot cite as a record: the repository's name and the file's path in it, each in backticks, with what says which state of it was read as `artifact-types/registry.md` § Citing Sources gives. Never its web URL (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`).
+A file of the Standards-Driven AI repositories that the citing repository cannot cite as a record: the repository's name and the file's path in it, each in backticks, with what says which state of it was read as `artifact-types/registry.md` § Citing Sources gives. Never its web URL (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`): lint refuses a link to a file, tree or raw view of one of these repositories in any scanned file, records and templates alike (`OWN_FILE_BY_PATH`).
 
 ### A member's statement
 

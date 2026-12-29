@@ -685,6 +685,35 @@ class TestRepository:
         transient = {"GRANT_MISSING", "CHANGE_UNSIGNED", "CITATION_PENDING", "ATTESTATION_UNSIGNED"}
         assert [finding for finding in lint(kernel_root) if finding.check_id not in transient] == []
 
+    def test_our_own_files_are_cited_by_path_never_by_web_url(self, engine_repository: Path) -> None:
+        """OWN_FILE_BY_PATH (decision:2026-12-28-our-own-files-are-cited-by-repository-and-path), over records and every
+        other scanned file, the engine repository templates included where they are scanned."""
+        host = "https://github.com/standards-driven-ai/"
+        cited = engine_repository / "guidelines" / "own-file.md"
+        cited.write_text(f"See {host}convergence-engine-kernel/blob/main/registries/terms.md.\n")
+        template = engine_repository / "notes.toml"
+        template.write_text(
+            f'source = "https://raw.githubusercontent.com/{host.removeprefix("https://github.com/")}software-design-convergence-engine/main/x"\n'
+        )
+        tree = engine_repository / "pyproject-extra.yaml"
+        tree.write_text(f"standards: {host}convergence-engine-standards/tree/main/standard-modules\n")
+        found = [(finding.check_id, finding.path) for finding in lint(engine_repository) if finding.check_id == "OWN_FILE_BY_PATH"]
+        assert found == [
+            ("OWN_FILE_BY_PATH", "guidelines/own-file.md:1"),
+            ("OWN_FILE_BY_PATH", "notes.toml:1"),
+            ("OWN_FILE_BY_PATH", "pyproject-extra.yaml:1"),
+        ]
+
+    def test_a_repository_url_another_host_or_a_path_is_not_a_web_citation_of_our_own_file(self, engine_repository: Path) -> None:
+        host = "https://github.com/standards-driven-ai/"
+        (engine_repository / "notes.toml").write_text(
+            f'kernel = "git+{host}convergence-engine-kernel"\n'
+            f'guide = "{host}.github/blob/main/CONTRIBUTING.md"\n'
+            'other = "https://github.com/astral-sh/uv/blob/main/README.md"\n'
+            'cited = "`convergence-engine-kernel` `registries/terms.md`"\n'
+        )
+        assert [finding for finding in lint(engine_repository) if finding.check_id == "OWN_FILE_BY_PATH"] == []
+
     def test_a_marks_source_must_resolve(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
         path = create_decision(engine_repository, datetime.date(2026, 11, 25), "r", "R", ["vocabulary"], record_minter)
         unresolved = MARK.replace("https://example.invalid/review/1", "decision:2026-11-20-missing")

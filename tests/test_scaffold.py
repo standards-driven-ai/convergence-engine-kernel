@@ -15,6 +15,7 @@ from convergence_engine_kernel.errors import InvalidArgument, KernelError, Malfo
 from convergence_engine_kernel.harness.install import UNCHANGED, install
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE, merged_claude_code_settings
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.lint.text_checks import check_own_files_cited_by_path
 from convergence_engine_kernel.review.battery import ReviewerFileDrift, read_review_config, reviewer_file_drift
 from convergence_engine_kernel.scaffold.cli import main as scaffold_main
 from convergence_engine_kernel.scaffold.create import (
@@ -24,7 +25,7 @@ from convergence_engine_kernel.scaffold.create import (
     use_repository_hooks,
     workspace_only_templates,
 )
-from convergence_engine_kernel.scaffold.plan import exclude_newer_for, output_path
+from convergence_engine_kernel.scaffold.plan import EngineIdentity, exclude_newer_for, output_path, plan_engine_files
 from tests.conftest import KERNEL_REV
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
@@ -153,7 +154,7 @@ class TestGeneratedRepository:
         assert f'rev = "{KERNEL_REV}"' in pyproject
         assert 'exclude-newer = "2026-11-11T00:00:00Z"' in pyproject
         assert 'requires-python = ">=3.14"' in pyproject
-        assert KERNEL_REV in (tmp_path / "README.md").read_text()
+        assert "`convergence-engine-kernel`" in (tmp_path / "README.md").read_text()
 
     def test_the_readme_and_the_agent_guide_take_the_repository_name_as_their_heading(self, tmp_path: Path) -> None:
         create(tmp_path)
@@ -164,9 +165,27 @@ class TestGeneratedRepository:
         create(tmp_path)
         guide = (tmp_path / "CLAUDE.md").read_text()
         assert "## Where a Change Belongs" in guide
-        assert f"/blob/{KERNEL_REV}/guidelines/repository-routing.md" in guide
+        assert "`convergence-engine-kernel` `guidelines/repository-routing.md`, at the pinned commit" in guide
         assert "`bookkeeping-convergence-engine`" in guide and "`convergence-engine-standards` |" in guide
         assert (Path(__file__).resolve().parents[1] / "guidelines" / "repository-routing.md").is_file()
+
+    def test_no_generated_file_cites_one_of_our_own_files_by_web_url(self, tmp_path: Path) -> None:
+        """decision:2026-12-28-our-own-files-are-cited-by-repository-and-path: the templates name the kernel's files by
+        repository and path, so no engine starts with a web citation the check would refuse."""
+        create(tmp_path)
+        generated = [path for path in tmp_path.rglob("*") if path.is_file() and ".git" not in path.parts]
+        found = [
+            finding
+            for path in generated
+            for finding in check_own_files_cited_by_path(str(path.relative_to(tmp_path)), path.read_text(encoding="utf-8"))
+        ]
+        assert found == []
+        assert "`convergence-engine-kernel` `artifact-types/registry.md`" in (tmp_path / "README.md").read_text()
+
+    def test_a_template_naming_the_retired_web_url_placeholder_is_refused(self) -> None:
+        templates = {PurePosixPath("README.md.tmpl"): "See ${kernel_web_url}/blob/${kernel_rev}/registries/terms.md\n"}
+        with pytest.raises(MalformedRecord, match="unknown placeholder"):
+            plan_engine_files(EngineIdentity("0" * 32, "x", "X", "X."), KERNEL_REV, "2026-11-11T00:00:00Z", templates, {}, lambda: "0" * 32)
 
     def test_the_python_version_and_the_uv_cache_are_pinned_inside_the_repository(self, tmp_path: Path) -> None:
         create(tmp_path)

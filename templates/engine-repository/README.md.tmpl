@@ -6,7 +6,7 @@ The ${engine_name} convergence engine. ${engine_purpose}
 
 ## What this is
 
-A convergence engine: standards, guardrails, records and tools that direct AI agents so that independent sessions given the same request reach the same result. This one covers a single discipline, stated above. It is built on the [convergence engine kernel](${kernel_web_url}), pinned at one commit in `pyproject.toml`, and works on its own: a steward is optional.
+A convergence engine: standards, guardrails, records and tools that direct AI agents so that independent sessions given the same request reach the same result. This one covers a single discipline, stated above. It is built on the convergence engine kernel (`convergence-engine-kernel`), pinned at one commit in `pyproject.toml`, and works on its own: a steward is optional.
 
 ## Documentation index
 
@@ -19,8 +19,8 @@ A convergence engine: standards, guardrails, records and tools that direct AI ag
 | This engine's vocabularies | `registries/registry.md` |
 | Open ideas, improvements, gaps and debt | `backlog/README.md` |
 | Record shapes (copied from the kernel) | `templates/records/` |
-| What every record's header holds, and why | The kernel's [`artifact-types/registry.md`](${kernel_web_url}/blob/${kernel_rev}/artifact-types/registry.md) at the pinned commit |
-| The terms every engine shares | The kernel's [`registries/terms.md`](${kernel_web_url}/blob/${kernel_rev}/registries/terms.md) |
+| What every record's header holds, and why | `convergence-engine-kernel` `artifact-types/registry.md`, at the pinned commit |
+| The terms every engine shares | `convergence-engine-kernel` `registries/terms.md`, at the pinned commit |
 | What lint checks | `.engine-lint.yaml`; run `task lint` |
 | Every task | `task --list` |
 

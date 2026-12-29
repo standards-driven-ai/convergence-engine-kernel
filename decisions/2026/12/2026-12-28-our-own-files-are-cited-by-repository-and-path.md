@@ -34,7 +34,8 @@ No alternative was weighed: this Decision records a directive.
 ## Consequences
 
 - `pattern:citation-form` gains a fifth form, and its conformance question asks for it.
-- No lint check is added yet: the engine repository templates render web links to the kernel's files into every engine's `CLAUDE.md` and `README.md`, so a check would fail every engine at its next pin move until those templates are settled.
+- The engine repository templates name the kernel's files by repository and path, and the scaffold no longer offers a placeholder for the kernel's web address, so a template that still used one is refused when an engine is created.
+- Lint refuses a link to a file, tree or raw view of one of these repositories, on the code host, in every scanned file outside `prose_citation_exempt_dirs` (`OWN_FILE_BY_PATH`): records, templates, configuration and code alike, so a template is checked in the kernel before any engine renders it, and an engine's own files are checked in the engine. The repository's own address stays lawful, since a dependency is fetched from it. The check knows the code host the repositories are served from today; a move to another host changes its pattern.
 - Existing web links to these repositories' files are corrected as the files that hold them are next changed.
 
 ## Authors and Contributors

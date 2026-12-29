@@ -141,6 +141,28 @@ def check_links(path: str, text: str, exists: Callable[[str], bool]) -> list[Fin
     return findings
 
 
+# A web URL to a file in one of the Standards-Driven AI repositories (the kernel, an engine, the standards repository): a
+# file, tree or raw view on the code host. The repository's own URL stays lawful, since a dependency is fetched from it.
+_OWN_FILE_WEB_URL = re.compile(
+    r"https?://(?:github\.com/standards-driven-ai/(?:convergence-engine-[a-z0-9-]+|[a-z0-9-]+-convergence-engine)/(?:blob|tree|raw)/"
+    r"|raw\.githubusercontent\.com/standards-driven-ai/(?:convergence-engine-[a-z0-9-]+|[a-z0-9-]+-convergence-engine)/)\S*"
+)
+
+
+def check_own_files_cited_by_path(path: str, text: str) -> list[Finding]:
+    """OWN_FILE_BY_PATH. A file of the kernel, an engine or the standards repository is cited by repository and path, never
+    by web URL (decision:2026-12-28-our-own-files-are-cited-by-repository-and-path)."""
+    return [
+        Finding(
+            "OWN_FILE_BY_PATH",
+            f"{path}:{line_number}",
+            f"`{match.group(0)}` names one of our own files by web URL; cite the repository's name and the file's path in it",
+        )
+        for line_number, line in enumerate(text.splitlines(), start=1)
+        for match in _OWN_FILE_WEB_URL.finditer(line)
+    ]
+
+
 def check_secrets(path: str, text: str) -> list[Finding]:
     findings: list[Finding] = []
     for label, pattern in SECRET_PATTERNS.items():
