@@ -150,6 +150,19 @@ def _sources_for(project: Scope, selection: Selection, root_selection: Selection
     return selection if project is None else with_root_sources(selection, root_selection, _label(project))
 
 
+def _fetch_pinned(sources: dict[str, ModuleSourceReader], pins: dict[str, dict[str, list[str]]]) -> None:
+    """For each source, every commit pinned there in one fetch, then every pinned standard module's files in one more."""
+    for url, by_commit in pins.items():
+        source = sources[url]
+        source.fetch(by_commit)
+        source.prefetch(
+            {
+                commit: [directory for slug in slugs for directory in directories_named(source, commit, slug)]
+                for commit, slugs in by_commit.items()
+            }
+        )
+
+
 def _resolve_selected(
     root: Path,
     selection: Selection,
@@ -158,18 +171,15 @@ def _resolve_selected(
     open_source: SourceOpener,
     sources: dict[str, ModuleSourceReader],
 ) -> list[ResolvedModule]:
-    """`sources` holds the sources already opened in this run, by URL, so each is asked about a tag only once."""
+    """`sources` holds the sources already opened in this run, by URL, so each lists its tags only once."""
     standings = module_standings()
     previous_by_uuid = {entry.module_uuid: entry for entry in previous}
-    wanted: dict[tuple[str, str], list[str]] = {}
+    pins: dict[str, dict[str, list[str]]] = {}  # url -> commit -> the module slugs pinned there
     for selected in selection.modules:
         url = selection.source(selected.source_slug).url
         source = sources.setdefault(url, open_source(cache_root(root), url))
-        commit = source.resolve_rev(selected.rev)
-        source.fetch(commit)
-        wanted.setdefault((url, commit), []).extend(directories_named(source, commit, selected.module_slug))
-    for (url, commit), directories in wanted.items():
-        sources[url].prefetch(commit, directories)  # every selected standard module's files from one source, in one fetch
+        pins.setdefault(url, {}).setdefault(source.resolve_rev(selected.rev), []).append(selected.module_slug)
+    _fetch_pinned(sources, pins)
     return [
         resolve_module(
             sources[selection.source(selected.source_slug).url],
@@ -326,10 +336,17 @@ def _resolve_bundles(
 ) -> list[ResolvedBundle]:
     standings = module_standings()
     previous_by_uuid = {entry.bundle_uuid: entry for entry in previous}
-    resolved = []
+    pinned: dict[str, set[str]] = {}
     for wanted in selection.bundles:
         url = selection.source(wanted.source_slug).url
         source = sources.setdefault(url, open_source(cache_root(root), url))
+        pinned.setdefault(url, set()).add(source.resolve_rev(wanted.rev))
+    for url, commits in pinned.items():
+        sources[url].fetch(commits)  # every bundle's commit from one source in one fetch; each reads only its bundle.yaml
+    resolved = []
+    for wanted in selection.bundles:
+        url = selection.source(wanted.source_slug).url
+        source = sources[url]
         resolved.append(
             resolve_bundle(
                 source,
@@ -549,15 +566,20 @@ def add_modules(
     source_url = known.get(source_slug) or str(url)
     sources: dict[str, ModuleSourceReader] = {}
     source = sources.setdefault(source_url, open_source(cache_root(root), source_url))
-    added = []
+    pinned: list[tuple[str, str, str]] = []  # (module_slug, pin, commit)
     for module_slug, rev in wanted:
         pin = rev if rev is not None else source.newest_release(module_slug)
         if pin is None:
             raise InvalidArgument(f"{module_slug} has no release ({module_slug}-MAJOR.MINOR.PATCH) at {source_url}; give its rev")
         if not is_module_rev(module_slug, pin):
             raise InvalidArgument(f"{pin} is neither a full commit nor {module_slug}'s own release tag ({module_slug}-MAJOR.MINOR.PATCH)")
-        commit = source.resolve_rev(pin)
-        source.fetch(commit)
+        pinned.append((module_slug, pin, source.resolve_rev(pin)))
+    by_commit: dict[str, list[str]] = {}
+    for module_slug, _, commit in pinned:
+        by_commit.setdefault(commit, []).append(module_slug)
+    _fetch_pinned(sources, {source_url: by_commit})
+    added = []
+    for module_slug, pin, commit in pinned:
         _, manifest = find_module(source, commit, module_slug, f"{source_url} at {pin}", module_standings())
         added.append(SelectedModule(module_slug, manifest.module_uuid, source_slug, pin))
     extended = replace(
@@ -720,13 +742,13 @@ def sync_modules(root: Path, open_source: SourceOpener = open_git_source) -> lis
     entries = list(locked.values())
     missing = [entry for entry in entries if cached_digest(root, entry.module_uuid, entry.commit) != entry.content_sha256]
     sources: dict[str, ModuleSourceReader] = {}
-    by_commit: dict[tuple[str, str], list[str]] = {}
+    by_source: dict[str, dict[str, list[str]]] = {}  # url -> commit -> the locked paths there
     for entry in missing:
-        source = sources.setdefault(entry.url, open_source(cache_root(root), entry.url))
-        source.fetch(entry.commit)
-        by_commit.setdefault((entry.url, entry.commit), []).append(entry.path)
-    for (url, commit), paths in by_commit.items():
-        sources[url].prefetch(commit, paths)
+        sources.setdefault(entry.url, open_source(cache_root(root), entry.url))
+        by_source.setdefault(entry.url, {}).setdefault(entry.commit, []).append(entry.path)
+    for url, by_commit in by_source.items():
+        sources[url].fetch(by_commit)
+        sources[url].prefetch(by_commit)
     results = [(entry, False) for entry in entries if entry not in missing]
     for entry in missing:
         source = sources[entry.url]

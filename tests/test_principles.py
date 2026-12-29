@@ -309,15 +309,28 @@ class TestPrinciplesStandAlone:
             path, kind, kind, Path(path).stem, f"00000000-0000-4000-8000-{number:012d}", references=references, selected_module_slug=module
         )
 
-    def test_a_principles_module_may_hold_principles_tensions_and_decisions(self) -> None:
+    def test_a_principles_module_may_hold_one_principle_or_tension_and_its_decisions(self) -> None:
         records = [
             self.record("principle", "standard-modules/values/principles/a.md", 1),
-            self.record("tension", "standard-modules/values/tensions/t.md", 2, 1, 1),
             self.record("decision", "standard-modules/values/decisions/d.md", 3),
+            self.record("tension", "standard-modules/tensions/tensions/t.md", 2, 1, 1),
+            self.record("decision", "standard-modules/tensions/decisions/e.md", 6),
             self.record("guideline", "standard-modules/other/guidelines/g.md", 4),
+            self.record("guideline", "standard-modules/other/guidelines/h.md", 7),
             self.record("guideline", "guidelines/g.md", 5),
         ]
         assert check_principles_stand_alone(records, self.module_root_of, self.HELD) == []
+
+    @pytest.mark.parametrize("second", ["principle", "tension"])
+    def test_a_second_principle_or_tension_in_one_module_is_refused_at_the_manifest(self, second: str) -> None:
+        records = [
+            self.record("principle", "standard-modules/values/principles/a.md", 1),
+            self.record(second, f"standard-modules/values/{second}s/b.md", 2),
+            self.record("decision", "standard-modules/values/decisions/d.md", 3),
+        ]
+        (finding,) = check_principles_stand_alone(records, self.module_root_of, self.HELD)
+        assert (finding.check_id, finding.path) == ("PRINCIPLES_STAND_ALONE", "standard-modules/values/module.yaml")
+        assert f"it holds principle:a, {second}:b; a principles standard module holds one principle or one tension" in finding.message
 
     @pytest.mark.parametrize("kind", ["principle", "tension"])
     def test_a_principle_or_tension_beside_a_standard_is_refused_at_the_manifest(self, kind: str) -> None:
@@ -405,11 +418,14 @@ class TestPrinciplesStandAlone:
         for record, folder in ((loud, "principles"), (tension, "tensions")):
             (module / folder).mkdir(exist_ok=True)
             record.rename(module / folder / record.name)
-        assert [finding.check_id for finding in found(engine_repository, "PRINCIPLES_STAND_ALONE", "TENSION_REQUIRES")] == [
-            "TENSION_REQUIRES"
+        assert sorted(finding.check_id for finding in found(engine_repository, "PRINCIPLES_STAND_ALONE", "TENSION_REQUIRES")) == [
+            "PRINCIPLES_STAND_ALONE",
+            "TENSION_REQUIRES",
         ]
         create_guideline(module, "beside", "Beside", mint=record_minter)
         stand_alone = found(engine_repository, "PRINCIPLES_STAND_ALONE")
         assert [(finding.check_id, finding.path) for finding in stand_alone] == [
             ("PRINCIPLES_STAND_ALONE", "standard-modules/values/module.yaml")
-        ]
+        ] * 2
+        messages = " | ".join(finding.message for finding in stand_alone)
+        assert "and also guideline:beside" in messages and "holds one principle or one tension" in messages

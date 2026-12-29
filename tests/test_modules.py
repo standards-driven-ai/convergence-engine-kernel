@@ -26,6 +26,7 @@ from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.runner import lint_repository, vocabularies_for
+from convergence_engine_kernel.modules import git_source
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY, module_directory
 from convergence_engine_kernel.modules.cli import main as module_main
 from convergence_engine_kernel.modules.git_source import GitSource
@@ -554,6 +555,113 @@ class TestSyncAndLoad:
             ModuleResolutionFailed, match="the kind use_case is declared by standard module use-case and standard module layered-functions"
         ):
             add_module(workspace, "layered-functions", "standards", release(standards, "layered-functions"))
+
+
+NETWORK_VERBS = ("fetch", "ls-remote", "clone")
+
+
+class NetworkCalls:
+    """Counts the git commands that reach a source, by the source's URL: what a test of fetching asserts on."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []  # (verb, source url)
+
+    def count(self, verb: str, url: str | None = None) -> int:
+        return sum(1 for called, called_url in self.calls if called == verb and url in (None, called_url))
+
+
+@pytest.fixture
+def network(monkeypatch: pytest.MonkeyPatch) -> NetworkCalls:
+    calls = NetworkCalls()
+    real_run_git = git_source._run_git
+
+    def counting(arguments: list[str], cwd: Path | None = None, stdin: bytes | None = None) -> bytes:
+        verbs = [argument for argument in arguments if not argument.startswith("-") and "=" not in argument]
+        if verbs and verbs[0] in NETWORK_VERBS and cwd is not None:
+            url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+            calls.calls.append((verbs[0], url))
+        return real_run_git(arguments, cwd, stdin)
+
+    monkeypatch.setattr(git_source, "_run_git", counting)
+    return calls
+
+
+def principle_modules(standards: SourceRepository, count: int) -> list[str]:
+    """`count` small standard modules, the first half released at one commit and the rest at the next; their slugs."""
+    slugs = [f"principle-{index}" for index in range(count)]
+    for index, slug in enumerate(slugs):
+        standards.write(f"standard-modules/principles/{slug}/module.yaml", manifest(slug, fixed_uuid(700 + index, 4)))
+        standards.write(f"standard-modules/principles/{slug}/standard.md", f"# {slug}\n")
+        if index in (count // 2 - 1, count - 1):
+            standards.commit(f"principles up to {slug}")
+            for released in slugs[: index + 1]:
+                if not standards.git("tag", "--list", f"{released}-0.1.0"):
+                    release(standards, released, "0.1.0")
+    return slugs
+
+
+class TestOneFetchPerSource:
+    """However many standard modules one source serves, a run lists its tags once, fetches the commits it needs together,
+    and their standard modules' files in one more fetch, so one principle or tension to a standard module costs nothing
+    per module (decision:2026-12-28-principles-and-tensions-stand-alone-and-a-tension-requires-the-principles-it-names)."""
+
+    def test_adding_many_modules_at_two_commits(self, workspace: Path, standards: SourceRepository, network: NetworkCalls) -> None:
+        slugs = principle_modules(standards, 6)
+        locked = add_modules(workspace, [(slug, None) for slug in slugs], "standards", standards.url)
+        assert len({entry.commit for entry in locked}) == 2
+        assert (network.count("ls-remote"), network.count("fetch"), network.count("clone")) == (1, 2, 0)
+
+    def test_a_warm_lock_fetches_nothing(self, workspace: Path, standards: SourceRepository, network: NetworkCalls) -> None:
+        slugs = principle_modules(standards, 6)
+        add_modules(workspace, [(slug, None) for slug in slugs], "standards", standards.url)
+        network.calls.clear()
+        lock_modules(workspace)
+        assert (network.count("ls-remote"), network.count("fetch")) == (1, 0)
+
+    def test_a_cold_lock_and_a_cold_sync_fetch_twice(self, workspace: Path, standards: SourceRepository, network: NetworkCalls) -> None:
+        slugs = principle_modules(standards, 6)
+        add_modules(workspace, [(slug, None) for slug in slugs], "standards", standards.url)
+        shutil.rmtree(workspace / CACHE_DIRECTORY)
+        network.calls.clear()
+        lock_modules(workspace)
+        assert (network.count("ls-remote"), network.count("fetch")) == (1, 2)
+        shutil.rmtree(workspace / CACHE_DIRECTORY)
+        network.calls.clear()
+        assert all(fetched for _, fetched in sync_modules(workspace))
+        assert (network.count("ls-remote"), network.count("fetch")) == (0, 2)
+
+    def test_the_count_does_not_grow_with_the_modules(self, workspace: Path, standards: SourceRepository, network: NetworkCalls) -> None:
+        slugs = principle_modules(standards, 12)
+        add_modules(workspace, [(slug, None) for slug in slugs], "standards", standards.url)
+        assert (network.count("ls-remote"), network.count("fetch")) == (1, 2)
+
+    def test_each_source_is_asked_on_its_own(
+        self, workspace: Path, standards: SourceRepository, network: NetworkCalls, tmp_path: Path
+    ) -> None:
+        slugs = principle_modules(standards, 4)
+        other = SourceRepository(tmp_path / "other")
+        shutil.copytree(standards.path, other.path, symlinks=True)
+        add_modules(workspace, [(slug, None) for slug in slugs[:2]], "standards", standards.url)
+        add_modules(workspace, [(slug, None) for slug in slugs[2:]], "other", other.url)
+        network.calls.clear()
+        shutil.rmtree(workspace / CACHE_DIRECTORY)
+        lock_modules(workspace)
+        assert [(network.count("ls-remote", url), network.count("fetch", url)) for url in (standards.url, other.url)] == [(1, 2), (1, 2)]
+
+    def test_a_required_module_costs_a_fetch_per_level(self, workspace: Path, standards: SourceRepository, network: NetworkCalls) -> None:
+        select(workspace, standards, "function-inventory")
+        assert (network.count("ls-remote"), network.count("fetch")) == (1, 3)  # the commit, then each level's files
+
+    def test_a_commit_pin_lists_no_tags(self, workspace: Path, standards: SourceRepository, network: NetworkCalls) -> None:
+        add_module(workspace, "use-case", "standards", standards.git("rev-parse", "use-case-0.1.0"), standards.url)
+        assert (network.count("ls-remote"), network.count("fetch")) == (0, 2)
+
+    def test_a_commit_the_source_lacks_is_named(self, workspace: Path, standards: SourceRepository) -> None:
+        source = GitSource(workspace / CACHE_DIRECTORY, standards.url)
+        with pytest.raises(ModuleResolutionFailed, match=r"could not be fetched"):
+            source.fetch(["0" * 40])
+        with pytest.raises(ModuleResolutionFailed, match=r"is not a full commit"):
+            source.fetch(["use-case-0.1.0"])
 
 
 class TestLintWithTheUseCaseModule:

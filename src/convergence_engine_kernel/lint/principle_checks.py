@@ -156,8 +156,8 @@ def check_ended_principles(local: Iterable[RecordSummary], by_uuid: Mapping[str,
 def check_principles_stand_alone(
     local: Iterable[RecordSummary], module_root_of: Callable[[str], str | None], held: Mapping[str, HeldModule]
 ) -> list[Finding]:
-    """PRINCIPLES_STAND_ALONE. A standard module the repository holds that holds a principle or a tension holds nothing but
-    principles, tensions and Decisions."""
+    """PRINCIPLES_STAND_ALONE. A standard module the repository holds that holds a principle or a tension holds exactly one
+    of them, and beside it only the Decisions that admit it."""
     by_root: dict[str, list[RecordSummary]] = {}
     for summary in local:
         root = module_root_of(summary.path)
@@ -167,15 +167,28 @@ def check_principles_stand_alone(
     for root, summaries in sorted(by_root.items()):
         if not any(summary.kind_name in (PRINCIPLE_KIND, TENSION_KIND) for summary in summaries):
             continue
+        module = held.get(root)
+        where = module.manifest_path if module else root
         others = sorted(f"{summary.cited_as}:{summary.slug}" for summary in summaries if summary.kind_name not in PRINCIPLES_MODULE_KINDS)
         if others:
-            module = held.get(root)
             findings.append(
                 Finding(
                     "PRINCIPLES_STAND_ALONE",
-                    module.manifest_path if module else root,
+                    where,
                     f"it holds principles or tensions and also {', '.join(others)}; a principle or tension stands alone in a"
                     " principles standard module, which holds only principles, tensions and the Decisions that admit them",
+                )
+            )
+        held_together = sorted(
+            f"{summary.cited_as}:{summary.slug}" for summary in summaries if summary.kind_name in (PRINCIPLE_KIND, TENSION_KIND)
+        )
+        if len(held_together) > 1:
+            findings.append(
+                Finding(
+                    "PRINCIPLES_STAND_ALONE",
+                    where,
+                    f"it holds {', '.join(held_together)}; a principles standard module holds one principle or one tension, so"
+                    " each is selected, required and released on its own",
                 )
             )
     return findings

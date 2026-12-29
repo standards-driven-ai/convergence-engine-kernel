@@ -110,7 +110,7 @@ def _read_remote(listed: ListedEngine, cache_root: Path) -> Provided:
     commit = current_commit(listed)
     try:
         source = GitSource(cache_root, listed.repository)
-        source.fetch(commit)
+        source.fetch([commit])
         paths = source.file_paths(commit)
         needed = list(_needed_paths(paths))
         if needed:
