@@ -153,6 +153,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     decision.add_argument("--title", required=True, help="the Decision's title; becomes its H1")
     decision.add_argument("--concern", action="append", required=True, help="a value from registry:concerns (repeat for each)")
     decision.add_argument("--date", type=_date, default=None, help="the decision date (default: today)")
+    _add_scope_argument(decision)
 
     backlog = kinds.add_parser("backlog", help="a backlog item, at backlog/{slug}.md")
     backlog.add_argument("--slug", required=True, help="the item's words, joined by hyphens; unique in the repository")
@@ -548,7 +549,7 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             known_capabilities(modules),
         )
     elif arguments.kind == "decision":
-        scope = requested_scope(root, "decision", None, modules)
+        scope = requested_scope(root, "decision", arguments.scope, modules)
         path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern, scope=scope)
     elif arguments.kind == "change":
         links = ChangeLinks(

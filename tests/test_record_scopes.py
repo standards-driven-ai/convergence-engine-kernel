@@ -261,6 +261,36 @@ class TestCreators:
         with pytest.raises(InvalidArgument, match="sits in"):
             requested_scope(module, "backlog_item", "repository-wide", no_modules())
 
+    def new_decision(self, root: Path, slug: str, *extra: str) -> int:
+        arguments = ["new", "--root", str(root), "decision", "--slug", slug, "--title", slug, "--concern", "vocabulary"]
+        return record_main([*arguments, "--date", "2026-12-23", *extra])
+
+    def test_new_decision_inside_a_module_takes_its_scope_left_out_or_named(self, tmp_path: Path) -> None:
+        module = self.module_repository(tmp_path)
+        assert self.new_decision(module, "left-out") == 0
+        assert self.new_decision(module, "named", "--scope", "writing") == 0
+        for slug in ("left-out", "named"):
+            text = (module / "decisions" / "2026" / "12" / f"2026-12-23-{slug}.md").read_text(encoding="utf-8")
+            assert f"scope: {WRITING_SCOPE.as_flow_mapping()}\n" in text
+
+    def test_new_decision_at_the_home_is_repository_wide_left_out_or_named(self, tmp_path: Path) -> None:
+        self.module_repository(tmp_path)
+        assert self.new_decision(tmp_path, "left-out") == 0
+        assert self.new_decision(tmp_path, "named", "--scope", "repository-wide") == 0
+        for slug in ("left-out", "named"):
+            text = (tmp_path / "decisions" / "2026" / "12" / f"2026-12-23-{slug}.md").read_text(encoding="utf-8")
+            assert "scope: {scope_kind: repository-wide}\n" in text
+
+    @pytest.mark.parametrize(("where", "requested", "named"), [("module", "repository-wide", "sits in"), ("home", "writing", "governs")])
+    def test_new_decision_refuses_a_scope_where_it_does_not_sit(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], where: str, requested: str, named: str
+    ) -> None:
+        module = self.module_repository(tmp_path)
+        root = module if where == "module" else tmp_path
+        assert self.new_decision(root, "refused", "--scope", requested) == 2
+        assert named in capsys.readouterr().err
+        assert not list(tmp_path.rglob("*-refused.md"))
+
     def test_a_modules_records_are_read_with_its_scope(self, tmp_path: Path, record_minter: Callable[[], str]) -> None:
         module = self.module_repository(tmp_path)
         inside = create_decision(
