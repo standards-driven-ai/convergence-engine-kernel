@@ -23,6 +23,8 @@ from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_o
 from convergence_engine_kernel.versions.change_records import COVERS_FIELD, EFFECTS_VOCABULARY, MEMBER_REQUEST
 from convergence_engine_kernel.versions.citations import is_full_commit
 
+ASSUMPTION_UUID_VERSION = 4  # an Assumption is a standing record (record-kinds.yaml)
+
 CHANGE_KIND = "change"
 REVIEW_CONFIG_FILE = ".engine-review.yaml"
 GUARDRAIL_PASSED_FIELDS = ("guardrails", "passed_at", "source")
@@ -143,13 +145,24 @@ def check_change_sign_offs(
     return findings
 
 
-STORED_FIELDS = ("changed_paths", "branch_commits")
+STORED_FIELDS = ("changed_paths", "branch_commits", "assumption_paths")
+
+
+def _is_assumption_paths(value: Any) -> bool:
+    return isinstance(value, dict) and all(
+        isinstance(key, str)
+        and uuid_version(key) == ASSUMPTION_UUID_VERSION
+        and isinstance(paths, list)
+        and all(isinstance(p, str) for p in paths)
+        for key, paths in value.items()
+    )
 
 
 def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callable[[str], str], squash_merge_allowed: bool) -> list[Finding]:
-    """Where squash merging is off, no Change stores `changed_paths` or `branch_commits`: git gives them (CHANGE_PATHS_POLICY).
-    Where it is on, both are required before the Change merges, which `engine-lint commits` checks; `branch_commits` is a
-    list of full commit hashes wherever it is."""
+    """Where squash merging is off, no Change stores `changed_paths`, `branch_commits` or `assumption_paths`: git gives them
+    (CHANGE_PATHS_POLICY). Where it is on, they are required before the Change merges, which `engine-lint commits` checks;
+    `branch_commits` is a list of full commit hashes, and `assumption_paths` maps each Assumption's UUID to a list of
+    paths, wherever they are."""
     findings: list[Finding] = []
     for summary in summaries:
         if summary.kind_name != CHANGE_KIND:
@@ -164,6 +177,9 @@ def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callabl
         commits = fields.get("branch_commits")
         if "branch_commits" in fields and not (isinstance(commits, list) and all(is_full_commit(commit) for commit in commits)):
             findings.append(Finding("CHANGE_PATHS_POLICY", summary.path, "branch_commits is a list of full, lowercase commit hashes"))
+        if "assumption_paths" in fields and not _is_assumption_paths(fields["assumption_paths"]):
+            message = "assumption_paths maps each Assumption's UUID to a list of the paths committed under it"
+            findings.append(Finding("CHANGE_PATHS_POLICY", summary.path, message))
     return findings
 
 

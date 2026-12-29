@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "5"
+SCHEMA_VERSION = "6"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
 # Column weights for BM25: record ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)
@@ -66,6 +66,13 @@ TABLES = (
         commit_id TEXT NOT NULL, change_uuid TEXT NOT NULL, named_by TEXT NOT NULL, PRIMARY KEY (commit_id, change_uuid)) WITHOUT ROWID""",
     "CREATE INDEX commit_changes_by_change ON commit_changes (change_uuid)",
     "CREATE TABLE commit_paths (commit_id TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (commit_id, path)) WITHOUT ROWID",
+    # The paths a commit holds under each Assumption: every path it changed, for each Assumption its
+    # `Relies-On-Assumption-UUID` trailers name, and, where squash merging is on, the paths a Change record it holds
+    # stores for an Assumption in `assumption_paths` that it changed.
+    """CREATE TABLE commit_assumptions (
+        commit_id TEXT NOT NULL, assumption_uuid TEXT NOT NULL, path TEXT NOT NULL,
+        PRIMARY KEY (commit_id, assumption_uuid, path)) WITHOUT ROWID""",
+    "CREATE INDEX commit_assumptions_by_assumption ON commit_assumptions (assumption_uuid)",
     "CREATE INDEX commit_paths_by_path ON commit_paths (path)",
     # Where squash merging is on, a commit naming several Changes gives each path only to the Changes whose stored
     # `changed_paths` list it; a commit with no row here gives every path to every Change it names.
@@ -709,6 +716,7 @@ class CommitRow:
     change_uuids: tuple[tuple[str, str], ...]  # (Change UUID, how the commit names it)
     paths: tuple[str, ...]
     path_changes: tuple[tuple[str, str], ...] = ()  # (path, Change UUID) where a squash's paths are split by Change
+    assumption_paths: tuple[tuple[str, str], ...] = ()  # (Assumption UUID, path) for each path it holds under an Assumption
 
 
 @dataclass(frozen=True)
@@ -718,7 +726,15 @@ class RenameRow:
     renamed_at: int
 
 
-HISTORY_TABLES = ("commits", "commit_changes", "commit_paths", "commit_path_changes", "commit_sections", "path_renames")
+HISTORY_TABLES = (
+    "commits",
+    "commit_changes",
+    "commit_paths",
+    "commit_path_changes",
+    "commit_assumptions",
+    "commit_sections",
+    "path_renames",
+)
 
 
 @dataclass(frozen=True)
@@ -782,6 +798,10 @@ def insert_history(conn: sqlite3.Connection, commits: Sequence[CommitRow], renam
     conn.executemany(
         "INSERT OR IGNORE INTO commit_path_changes (commit_id, path, change_uuid) VALUES (?, ?, ?)",
         [(row.commit_id, path, change_uuid) for row in commits for path, change_uuid in row.path_changes],
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO commit_assumptions (commit_id, assumption_uuid, path) VALUES (?, ?, ?)",
+        [(row.commit_id, assumption_uuid, path) for row in commits for assumption_uuid, path in row.assumption_paths],
     )
     conn.executemany(
         "INSERT OR IGNORE INTO path_renames (old_path, new_path, renamed_at) VALUES (?, ?, ?)",
@@ -863,6 +883,78 @@ def paths_of_commits(conn: sqlite3.Connection, commit_ids: Iterable[str]) -> dic
     query = f"SELECT commit_id, path FROM main.commit_paths WHERE commit_id {IN_SET} ORDER BY path"
     for commit_id, path in conn.execute(query, (json_set(commit_ids),)):
         found.setdefault(str(commit_id), []).append(str(path))
+    return found
+
+
+def assumptions_of_commits(conn: sqlite3.Connection, commit_ids: Iterable[str]) -> dict[str, dict[str, set[str]]]:
+    """The paths each commit holds under each Assumption, by commit then Assumption: one query."""
+    found: dict[str, dict[str, set[str]]] = {}
+    query = f"SELECT commit_id, assumption_uuid, path FROM main.commit_assumptions WHERE commit_id {IN_SET}"
+    for commit_id, assumption_uuid, path in conn.execute(query, (json_set(commit_ids),)):
+        found.setdefault(str(commit_id), {}).setdefault(str(assumption_uuid), set()).add(str(path))
+    return found
+
+
+PRESENT = "present"
+MOVED = "moved"
+GONE = "gone"
+
+
+@dataclass(frozen=True)
+class CommittedFile:
+    """A path committed under an Assumption, with the first commit to hold it there, the Change that commit names, and
+    the file now: `present` at that path, `moved` to `current_path` by renames since, or `gone`."""
+
+    assumption_uuid: str
+    path: str
+    commit_id: str
+    change_uuid: str | None
+    state: str
+    current_path: str
+
+
+def committed_files(conn: sqlite3.Connection, root: Path, assumption_uuids: Iterable[str]) -> list[CommittedFile]:
+    """The files committed under each Assumption, each with its first commit and whether it is present, moved (renames
+    followed) or gone from the working tree: two queries, however many Assumptions."""
+    query = f"""SELECT ca.assumption_uuid, ca.path, c.commit_id, min(c.history_order), c.committed_at
+        FROM main.commit_assumptions ca JOIN main.commits c ON c.commit_id = ca.commit_id
+        WHERE ca.assumption_uuid {IN_SET}
+        GROUP BY ca.assumption_uuid, ca.path ORDER BY ca.assumption_uuid, ca.path"""
+    rows = [(str(a), str(p), str(c), int(t)) for a, p, c, _, t in conn.execute(query, (json_set(assumption_uuids),))]
+    changes = changes_of_commits(conn, {commit for _, _, commit, _ in rows})
+    later = paths_after_renames(conn, {(path, at) for _, path, _, at in rows})
+    found = []
+    for assumption_uuid, path, commit, at in rows:
+        current = later[(path, at)]
+        state = (PRESENT if current == path else MOVED) if (root / current).is_file() else GONE
+        named = changes.get(commit, [])
+        found.append(CommittedFile(assumption_uuid, path, commit, named[0] if named else None, state, current))
+    return found
+
+
+def changes_of_commits(conn: sqlite3.Connection, commit_ids: Iterable[str]) -> dict[str, list[str]]:
+    """The Changes each commit names, by commit, in UUID order: one query."""
+    found: dict[str, list[str]] = {}
+    query = f"SELECT commit_id, change_uuid FROM main.commit_changes WHERE commit_id {IN_SET} ORDER BY change_uuid"
+    for commit_id, change_uuid in conn.execute(query, (json_set(commit_ids),)):
+        found.setdefault(str(commit_id), []).append(str(change_uuid))
+    return found
+
+
+def paths_after_renames(conn: sqlite3.Connection, starts: Iterable[tuple[str, int]]) -> dict[tuple[str, int], str]:
+    """Where each (path, from when) is now, following every rename of it at or after that time: one query."""
+    wanted = sorted(set(starts))
+    query = """
+        WITH RECURSIVE names(start, since, path, at) AS (
+            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[0]'), json_extract(value, '$[1]')
+            FROM json_each(?)
+            UNION SELECT names.start, names.since, r.new_path, r.renamed_at FROM names
+            JOIN main.path_renames r ON r.old_path = names.path AND r.renamed_at >= names.at
+        )
+        SELECT start, since, path, max(at) FROM names GROUP BY start, since"""
+    found = {(path, at): path for path, at in wanted}
+    for start, since, path, _ in conn.execute(query, (json.dumps(wanted),)):
+        found[(str(start), int(since))] = str(path)
     return found
 
 

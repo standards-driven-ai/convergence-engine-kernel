@@ -3,17 +3,21 @@ it merges.
 
 A squash commit loses the commits that name each Change, so where squash merging is allowed each Change stores
 `changed_paths`, every path the commits naming it change in the range, its own record included, and `branch_commits`,
-those commits. The commit that records the list is left out of it, since a commit cannot name itself. After a squash
+those commits, and `assumption_paths`, the paths its commits naming each Assumption change, Change and Assumption records
+left out, since a squash keeps none of the branch's `Relies-On-Assumption-UUID` trailers. The commit that records the
+list is left out of it, since a commit cannot name itself. After a squash
 merge the listed commits stay reachable only through the host's pull-request ref, not the default branch. Elsewhere git
-gives both, and neither is stored (CHANGE_PATHS_POLICY).
+gives them, and none is stored (CHANGE_PATHS_POLICY).
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from convergence_engine_kernel.change_trailers import git
+from convergence_engine_kernel.change_trailers.assumption_trailers import never_rests
 from convergence_engine_kernel.change_trailers.branch_changes import (
+    ASSUMPTION_PATHS_FIELD,
     BRANCH_COMMITS_FIELD,
     CHANGED_PATHS_FIELD,
     change_records,
@@ -27,33 +31,58 @@ from convergence_engine_kernel.lint.config import MergePolicy
 _BARE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")
 _FIELD_LINE = re.compile(rf"^{CHANGED_PATHS_FIELD}:[^\n]*\n(?:[ \t]+-[^\n]*\n)*", re.MULTILINE)
 _COMMITS_LINE = re.compile(rf"^{BRANCH_COMMITS_FIELD}:[^\n]*\n(?:[ \t]+-[^\n]*\n)*", re.MULTILINE)
+_ASSUMPTIONS_LINE = re.compile(rf"^{ASSUMPTION_PATHS_FIELD}:[^\n]*\n(?:[ \t]+[^\n]*\n)*", re.MULTILINE)
 
 
 @dataclass(frozen=True)
 class ChangeWork:
     paths: frozenset[str]
     commits: tuple[str, ...]  # oldest first
+    assumption_paths: dict[str, frozenset[str]] = field(default_factory=dict)  # Assumption -> paths committed under it
 
 
 def work_by_change(root: Path, base: str, head: str) -> dict[str, ChangeWork]:
     """Each Change named in the range, with every path its commits change and those commits, oldest first."""
     paths: dict[str, set[str]] = {}
     commits: dict[str, list[str]] = {}
+    assumptions: dict[str, dict[str, set[str]]] = {}
     for commit in git.commits_in_range(root, base, head):
         if len(commit.change_uuids) == 1 and not commit.is_merge:
             paths.setdefault(commit.change_uuids[0], set()).update(commit.paths)
             commits.setdefault(commit.change_uuids[0], []).append(commit.commit)
-    return {change_uuid: ChangeWork(frozenset(paths[change_uuid]), tuple(commits[change_uuid])) for change_uuid in paths}
+            for assumption_uuid in commit.assumption_uuids:
+                resting = assumptions.setdefault(commit.change_uuids[0], {}).setdefault(assumption_uuid, set())
+                resting.update(path for path in commit.paths if not never_rests(path))
+    return {
+        change_uuid: ChangeWork(
+            frozenset(paths[change_uuid]),
+            tuple(commits[change_uuid]),
+            {assumption_uuid: frozenset(held) for assumption_uuid, held in assumptions.get(change_uuid, {}).items() if held},
+        )
+        for change_uuid in paths
+    }
 
 
-def with_changed_paths(text: str, paths: frozenset[str], commits: tuple[str, ...]) -> str:
-    """A Change record's text with `changed_paths` set to `paths` and `branch_commits` to `commits`, replacing each field or
-    adding it after `concerns`."""
+def _quoted(path: str) -> str:
+    return path if _BARE_PATH.match(path) else yaml_quoted(path)
+
+
+def with_changed_paths(
+    text: str, paths: frozenset[str], commits: tuple[str, ...], assumption_paths: dict[str, frozenset[str]] | None = None
+) -> str:
+    """A Change record's text with `changed_paths` set to `paths`, `branch_commits` to `commits` and `assumption_paths` to
+    `assumption_paths` (left out when empty), replacing each field or adding them after `concerns`."""
     split = split_front_matter(text)
     header = split.front_matter_text or ""
-    rendered = ", ".join(path if _BARE_PATH.match(path) else yaml_quoted(path) for path in sorted(paths))
+    rendered = ", ".join(_quoted(path) for path in sorted(paths))
     lines = f"{CHANGED_PATHS_FIELD}: [{rendered}]\n{BRANCH_COMMITS_FIELD}: [{', '.join(commits)}]\n"
+    if assumption_paths:
+        lines += f"{ASSUMPTION_PATHS_FIELD}:\n" + "".join(
+            f"  {assumption_uuid}: [{', '.join(_quoted(path) for path in sorted(held))}]\n"
+            for assumption_uuid, held in sorted(assumption_paths.items())
+        )
     header = _COMMITS_LINE.sub("", header, count=1)
+    header = _ASSUMPTIONS_LINE.sub("", header, count=1)
     if _FIELD_LINE.search(header):
         header = _FIELD_LINE.sub(lines.replace("\\", "\\\\"), header, count=1)
     else:
@@ -62,8 +91,8 @@ def with_changed_paths(text: str, paths: frozenset[str], commits: tuple[str, ...
 
 
 def write_changed_paths(root: Path, base: str, policy: MergePolicy) -> list[str]:
-    """Write `changed_paths` and `branch_commits` on every open Change named in `base..HEAD`; the paths of the records it
-    rewrote."""
+    """Write `changed_paths`, `branch_commits` and `assumption_paths` on every open Change named in `base..HEAD`; the paths of the
+    records it rewrote."""
     if not policy.squash_merge_allowed:
         raise InvalidArgument("squash merging is off here (squash_merge_allowed), so a Change stores no changed_paths: git gives them")
     if git.resolve(root, base) is None:
@@ -77,7 +106,7 @@ def write_changed_paths(root: Path, base: str, policy: MergePolicy) -> list[str]
         path = root / record.path
         text = path.read_text(encoding="utf-8")
         work = by_change[record.change_uuid]
-        updated = header_without_empty_fields(with_changed_paths(text, work.paths | {record.path}, work.commits))
+        updated = header_without_empty_fields(with_changed_paths(text, work.paths | {record.path}, work.commits, work.assumption_paths))
         if updated != text:
             path.write_text(updated, encoding="utf-8")
             written.append(record.path)

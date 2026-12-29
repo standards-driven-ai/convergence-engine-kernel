@@ -24,8 +24,8 @@ from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KE
 from convergence_engine_kernel.grants.workspaces import workspace_identity_problems
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
 from convergence_engine_kernel.group_configuration.options import SUBDIRECTORY_HEADING as GROUP_SUBDIRECTORY_HEADING
-from convergence_engine_kernel.group_configuration.reading import kernel_options
-from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
+from convergence_engine_kernel.group_configuration.reading import kernel_options, read_group_settings
+from convergence_engine_kernel.group_configuration.settings import GroupConfiguration, group_configuration_problems
 from convergence_engine_kernel.harness.definitions import (
     AGENT_DEFINITION_KIND,
     AGENT_DEFINITIONS,
@@ -72,6 +72,7 @@ from convergence_engine_kernel.lint.conflict_markers import check_conflict_marke
 from convergence_engine_kernel.lint.exception_checks import (
     apply_waivers,
     check_asks_and_losses,
+    check_assumption_gaps,
     check_assumption_gates,
     check_assumption_overturns,
     read_waivers,
@@ -983,6 +984,26 @@ def _configuration_reader(files: RepositoryFiles) -> Callable[[str], Mapping[str
     return read
 
 
+GAP_IN_OPTIONAL_KEY = "advanced.assumptions.gap_in_optional"
+
+
+def gap_in_optional_reader(root: Path) -> Callable[[str | None], bool]:
+    """Whether `gap_in` is optional for a member (the group's value for None), the group's settings read once and only when
+    an Assumption without it is met; where they cannot be read, the default, required, holds."""
+    settings: list[GroupConfiguration | None] = []
+
+    def optional_for(member_uuid: str | None) -> bool:
+        if not settings:
+            try:
+                settings.append(read_group_settings(root).configuration)
+            except KernelError:
+                settings.append(None)
+        configuration = settings[0]
+        return configuration is not None and configuration.setting(GAP_IN_OPTIONAL_KEY, member_uuid).value is True
+
+    return optional_for
+
+
 def _check_procedures(files: RepositoryFiles, modules: LoadedModules) -> list[Finding]:
     """Every procedure in `procedures/`, every procedure a standard module held here ships, and every run in `procedure-runs/`,
     alone and read together, with the procedures the standard modules in force ship."""
@@ -1493,6 +1514,7 @@ def lint_scope(
     findings.extend(_check_shapes_current(files))
     record_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731
     findings.extend(check_assumption_gates(local, record_text))
+    findings.extend(check_assumption_gaps(local, record_text, gap_in_optional_reader(root)))
     findings.extend(check_assumption_overturns(local, record_text, lambda entry: reference_object_problem(entry, reference_versions, ())))
     findings.extend(check_asks_and_losses(local, record_text, read_vocabulary("ask-answers")))
     waivers, waiver_findings = read_waivers(local, record_text, by_uuid, files.exists, guardrails_in_force(root, modules))

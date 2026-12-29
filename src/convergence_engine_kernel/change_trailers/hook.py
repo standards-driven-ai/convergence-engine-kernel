@@ -6,6 +6,11 @@
 - A squash (`git merge --squash`, SQUASH_MSG present) carries one trailer for each Change whose record it adds, and
   several only where squash merging is allowed.
 - Any other commit belongs to the one Change `assignment.assign_change` names.
+
+The `Relies-On-Assumption-UUID` trailers the committer writes, read from the message's trailer block alone, are kept. The
+commit is refused when one names no Assumption record in the tree being committed, when it is a merge or a squash (whose
+files were committed, or are stored, under the Assumption already), or when it holds a Change or Assumption record, which
+never rests on an Assumption: a commit naming an Assumption holds only files resting on every Assumption it names.
 """
 
 from dataclasses import dataclass
@@ -13,6 +18,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.assignment import Assigned, Refused, assign_change, claims
+from convergence_engine_kernel.change_trailers.assumption_trailers import never_rests, unknown_assumptions
 from convergence_engine_kernel.change_trailers.branch_changes import (
     INDEX,
     change_records,
@@ -23,6 +29,7 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.lint.config import MergePolicy
+from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER
 
 SQUASH_REFUSED = "squash merging is off in this repository (squash_merge_allowed in .engine-lint.yaml): merge or rebase instead"
 
@@ -53,6 +60,33 @@ def _squashed_changes(root: Path) -> tuple[str, ...]:
 
 def trailered_message(root: Path, message: str, policy: MergePolicy) -> TrailerOutcome:
     """The commit message with its trailers, or why the commit is refused."""
+    named = git.trailer_values(message, ASSUMPTION_TRAILER)
+    if named:
+        refused = _assumption_trailer_refusal(root, named)
+        if refused is not None:
+            return TrailerOutcome(None, refused)
+    return _with_change_trailers(root, message, policy)
+
+
+def _assumption_trailer_refusal(root: Path, named: tuple[str, ...]) -> str | None:
+    """Why a commit may not carry these Assumption trailers, or None."""
+    if git.git_path(root, "MERGE_HEAD").is_file():
+        return f"a merge carries no {ASSUMPTION_TRAILER} trailer: its files were committed under their Assumptions already"
+    if git.git_path(root, "SQUASH_MSG").is_file():
+        return f"a squash carries no {ASSUMPTION_TRAILER} trailer: the relying Change stores each Assumption's paths (write-changed-paths)"
+    unknown = unknown_assumptions(root, named, [INDEX])
+    if unknown:
+        return f"{ASSUMPTION_TRAILER} names no Assumption record in this commit's tree: {', '.join(unknown)}"
+    records = sorted(path for path in git.staged_paths(root) if never_rests(path))
+    if records:
+        return (
+            f"a commit naming an Assumption holds only files resting on every Assumption it names, and a Change or Assumption "
+            f"record never does: commit {', '.join(records)} on its own"
+        )
+    return None
+
+
+def _with_change_trailers(root: Path, message: str, policy: MergePolicy) -> TrailerOutcome:
     explicit = git.trailer_values(message)
     paths: frozenset[str] | None = None
     merge_head = git.git_path(root, "MERGE_HEAD")

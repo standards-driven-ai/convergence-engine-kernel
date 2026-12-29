@@ -102,6 +102,22 @@ def _refuse_in_progress(root: Path) -> None:
             raise InvalidArgument(f"a merge, rebase, cherry-pick or revert is in progress ({name}): finish or abort it first")
 
 
+def remade_commit(root: Path, commit: git.CommitFacts, parents: tuple[str, ...], identity: git.CommitIdentity, message: str) -> str:
+    """The commit made again over its tree with new parents and message, its author, committer and times kept; a signed
+    commit is signed again, and where git cannot sign it, InvalidArgument, so a signature is never dropped."""
+    signed = git.is_signed(root, commit.commit)
+    try:
+        return git.commit_tree(root, commit.tree, parents, replace(identity, message=message), sign=signed)
+    except HistoryUnavailable as error:
+        if not signed:
+            raise
+        raise InvalidArgument(
+            f"{commit.commit} is signed, and git could not sign it again, so nothing was rewritten: set the key git signs"
+            " with (`git config user.signingkey …`, and `gpg.format ssh` or `x509` for those keys), then run this again"
+            f" ({error})"
+        ) from error
+
+
 def add_missing_change_trailers(root: Path, policy: MergePolicy, assignments: Mapping[str, str], dry_run: bool) -> RepairResult:
     """Trailer every unpushed commit the plan assigns, rewriting the branch once; nothing when any commit is refused."""
     _refuse_in_progress(root)
@@ -123,17 +139,7 @@ def add_missing_change_trailers(root: Path, policy: MergePolicy, assignments: Ma
             continue
         identity = git.commit_identity(root, commit.commit)
         message = git.with_trailers(identity.message, added) if added else identity.message
-        signed = git.is_signed(root, commit.commit)
-        try:
-            rewritten[commit.commit] = git.commit_tree(root, commit.tree, parents, replace(identity, message=message), sign=signed)
-        except HistoryUnavailable as error:
-            if not signed:
-                raise
-            raise InvalidArgument(
-                f"{commit.commit} is signed, and git could not sign it again, so nothing was rewritten: set the key git signs"
-                " with (`git config user.signingkey …`, and `gpg.format ssh` or `x509` for those keys), then run this again"
-                f" ({error})"
-            ) from error
+        rewritten[commit.commit] = remade_commit(root, commit, parents, identity, message)
     new_head = rewritten.get(old_head, old_head)
     git.update_ref(root, branch, new_head, old_head, "engine-record add-missing-change-trailers")
     return RepairResult(plan, rewritten, new_head)

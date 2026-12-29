@@ -135,6 +135,7 @@ kinds:
       covers_records: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_COVERS}
       changed_paths: {type: paths}
       branch_commits: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
+      assumption_paths: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
       requested_in: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_REQUEST_LINK}
       request_uuid: {type: uuid}
       recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}
@@ -177,6 +178,7 @@ kinds:
       ratified: {type: mark}
       overturned: {type: structure, defined_in: "artifact-types/registry.md § Assumption, Objection and Waiver", checked_by: ASSUMPTION_OVERTURN, attested_by_named_member: true}
       supersedes: {type: references, reference_kinds: [assumption]}
+      gap_in: {type: references}
       cites_changes: {type: references, reference_kinds: [change]}
     sections: ["Gap", "Assumption", "Alternatives", "Why Reversible and Contained"]
     signed_by: accept-assumption
@@ -184,6 +186,7 @@ kinds:
       - "decision:2026-11-26-the-kernel-record-kinds-and-their-fields"
       - "decision:2026-12-08-an-assumption-records-a-gap-filled-without-its-owner"
       - "decision:2026-12-28-a-live-assumption-is-locked-and-overturning-it-is-asked"
+      - "decision:2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap"
       - "guideline:assumptions-objections-and-waivers § Assumptions"
 
   - name: objection

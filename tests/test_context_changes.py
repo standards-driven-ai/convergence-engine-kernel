@@ -25,7 +25,12 @@ CHANGE_ONE = "01a29000-0000-7000-8000-000000000001"
 CHANGE_TWO = "01a29000-0000-7000-8000-000000000002"
 CHANGE_SQUASHED = "01a29000-0000-7000-8000-000000000003"
 MANY = 40
-KERNEL_RECIPE_SETS = {"edit-record": "decided", "change": "decided", "change-impact": "exploratory", "artifact": "exploratory"}
+KERNEL_RECIPE_SETS = {
+    "edit-record": "decided",
+    "change": "decided",
+    "change-impact": "exploratory",
+    "artifact": "exploratory",
+}
 
 
 def git(root: Path, *arguments: str) -> str:

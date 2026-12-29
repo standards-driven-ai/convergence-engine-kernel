@@ -54,6 +54,7 @@ from convergence_engine_kernel.records.create import (
     create_tension,
     create_waiver,
     find_record,
+    gap_in_argument,
     with_cites_lines,
 )
 from convergence_engine_kernel.records.objection_raising import raised_by_given
@@ -210,6 +211,12 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     assumption.add_argument("--title", required=True, help="the Assumption in a few words; becomes its H1")
     assumption.add_argument("--gap-kind", required=True, help="a value from registry:gap-kinds")
     _add_loss_argument(assumption)
+    assumption.add_argument(
+        "--gap-in",
+        action="append",
+        default=[],
+        help="UUID, UUID=section:HEADING or UUID=part:WORDS: the record where the gap is, or the nearest that would hold it (repeat)",
+    )
     _add_scope_argument(assumption)
     _add_recorded_by_arguments(assumption)
 
@@ -325,6 +332,16 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
         help="COMMIT=CHANGE_UUID: the explicit choice for one commit (repeat)",
     )
     repair.add_argument("--dry-run", action="store_true", help="say what would be added, and change nothing")
+
+    assumption_trailers = commands.add_parser(
+        "add-assumption-trailers",
+        help="add a Relies-On-Assumption-UUID trailer to unpushed commits whose changes rest on an Assumption; pushed ones never",
+    )
+    assumption_trailers.add_argument(
+        "assignment", nargs="+", type=_field_assignment, help="COMMIT=ASSUMPTION_UUID: one Assumption the commit's changes rest on"
+    )
+    assumption_trailers.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    assumption_trailers.add_argument("--dry-run", action="store_true", help="say what would be added, and change nothing")
 
     select = commands.add_parser("select-change", help="the Change this worktree's commits name when nothing else decides; print it")
     select.add_argument("change", nargs="?", default=None, help="an open Change's UUID or slug (left out: print the selection)")
@@ -634,6 +651,7 @@ def _create_record(root: Path, modules: LoadedModules, arguments: argparse.Names
             _recorded_by(root, arguments),
             scope=requested_scope(root, "assumption", arguments.scope, modules),
             losses_if_wrong=arguments.loss_if_wrong,
+            gap_in=[gap_in_argument(text) for text in arguments.gap_in],
         )
     elif arguments.kind == "ask":
         view = AgentView(*(getattr(arguments, note) == "yes" for note in AGENT_VIEW_KEYS))

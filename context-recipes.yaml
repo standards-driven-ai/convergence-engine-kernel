@@ -9,7 +9,11 @@
 # the objections it resolves, and its commits with their paths (a migration Change's migrated records as a count,
 # `--list-migrated` to list them). Its commits are folded under it, one line each; where `expand: change` follows a
 # `made-by` step, a commit's line names only the subjects' paths it changed, and commits that changed none are counted.
-# Commits that name no Change are one `before Changes` item, never a Change. A recipe
+# Commits that name no Change are one `before Changes` item, never a Change. A file, or a Change's commit, shows the
+# Assumptions it was committed under (`committed under`): those its commits name in `Relies-On-Assumption-UUID`
+# trailers, from the first such commit. A `committed-files` step takes, for an Assumption subject, the files committed
+# under it, not every file that rests on it: each with its first commit and whether it is present, moved (renames
+# followed) or gone, Change and Assumption records left out. A recipe
 # whose `subject_form` is `paths` takes paths, directories or globs, which need not be records, and only `made-by` steps.
 #
 # Each recipe declares its `item_set`. `decided`: the work needs every text the steps take whole, so the answer gives
@@ -22,7 +26,7 @@
 
 recipes:
   edit-record:
-    description: "Change one record: the record, what governs it and every later record that changed that, its kind's definition and template, what it cites, what cites it, and the Changes that made it"
+    description: "Change one record: the record, what governs it and every later record that changed that, its kind's definition and template, what it cites, what cites it, and the Changes that made it, and for an Assumption the files committed under it"
     subject: a record ID, UUID or path
     item_set: decided
     steps:
@@ -33,6 +37,7 @@ recipes:
       - {take: cites, content: listing, why: "it cites this, in a field or in its text; read before relying on it"}
       - {take: cited-by, content: listing, why: "cites it; check after a change"}
       - {take: made-by, content: listing, why: "made it; `gather change <it>` gives its bundle"}
+      - {take: committed-files, content: listing, why: "committed under it (an Assumption): read before overturning it"}
 
   change-impact:
     description: "Before changing or removing a file: everything a change to it may reach, listed with the reason, and the Changes that made it"

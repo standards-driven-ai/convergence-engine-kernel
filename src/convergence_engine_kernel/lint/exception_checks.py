@@ -1,17 +1,18 @@
 """Lint's checks of Assumptions and waivers, and the waivers' effect on findings (guideline:assumptions-objections-and-waivers).
 
 An Assumption not yet accepted by the member who owns its answer names what permitted filling the gap without asking
-(ASSUMPTION_GATE), and its overturn, where it has one, is the mark `overturn_problems` describes
-(ASSUMPTION_OVERTURN). An Assumption and an ask each hold the agent's judgement of the losses a wrong fill risks, `none`
-standing alone (LOSSES_IF_WRONG); an ask holds the agent's view of it (ASK_AGENT_VIEW) and, once answered, the member's
-answer as a mark (ASK_ANSWERED). A waiver names a lint check a waiver may cover, or one guardrail in force here (the pinned kernel's, a
-selected standard module's or the repository's own, with no other in force under its slug), at a file that exists
-(WAIVER_TARGET); it applies only once marked, and only while the file it covers is unchanged since it was signed, so it
-never covers more than was signed (WAIVER_LAPSED otherwise). A finding a waiver covers is reported as a notice (WAIVED).
-The form of each field (a reference, a check ID, a path, a digest, a fingerprint) is its type's, reported once by
-FIELD_VALUE, REFERENCE_OBJECT, REFERENCE_RESOLVES or FIELDS_ALLOWED; a waiver whose fields fail them covers nothing, and
-WAIVER_TARGET does not report the same fault again. Lint never reads today's date: a waiver past its `expires_on` still
-applies here, and is reported by a query that passes the date.
+(ASSUMPTION_GATE) and where its gap is (ASSUMPTION_GAP_IN, unless the owner's setting makes it optional), and its
+overturn, where it has one, is the mark `overturn_problems` describes (ASSUMPTION_OVERTURN). An Assumption and an ask
+each hold the agent's judgement of the losses a wrong fill risks, `none` standing alone (LOSSES_IF_WRONG); an ask holds
+the agent's view of it (ASK_AGENT_VIEW) and, once answered, the member's answer as a mark (ASK_ANSWERED). A waiver names
+a lint check a waiver may cover, or one guardrail in force here (the pinned kernel's, a selected standard module's or
+the repository's own, with no other in force under its slug), at a file that exists (WAIVER_TARGET); it applies only
+once marked, and only while the file it covers is unchanged since it was signed, so it never covers more than was signed
+(WAIVER_LAPSED otherwise). A finding a waiver covers is reported as a notice (WAIVED). The form of each field (a
+reference, a check ID, a path, a digest, a fingerprint) is its type's, reported once by FIELD_VALUE, REFERENCE_OBJECT,
+REFERENCE_RESOLVES or FIELDS_ALLOWED; a waiver whose fields fail them covers nothing, and WAIVER_TARGET does not report
+the same fault again. Lint never reads today's date: a waiver past its `expires_on` still applies here, and is reported
+by a query that passes the date.
 """
 
 import hashlib
@@ -92,6 +93,32 @@ def check_assumption_gates(summaries: Iterable[RecordSummary], texts: Callable[[
                     "not accepted by the member who owns its answer, and names nothing in permitted_by that lets it stand meanwhile",
                 )
             )
+    return findings
+
+
+GAP_IN_FIELD = "gap_in"
+OWNER_FIELD = "answer_owned_by_member_uuid"
+
+
+def check_assumption_gaps(
+    summaries: Iterable[RecordSummary], texts: Callable[[str], str], gap_in_optional_for: Callable[[str | None], bool]
+) -> list[Finding]:
+    """An Assumption names where its gap is in `gap_in`, unless `advanced.assumptions.gap_in_optional` is on for its owner,
+    or for the group where it names none (ASSUMPTION_GAP_IN); the entries' form is REFERENCE_OBJECT's."""
+    findings: list[Finding] = []
+    for summary in summaries:
+        if summary.kind_name != ASSUMPTION_KIND:
+            continue
+        fields = fields_of(texts(summary.path)) or {}
+        if fields.get(GAP_IN_FIELD):
+            continue
+        owner = fields.get(OWNER_FIELD)
+        if not gap_in_optional_for(owner if isinstance(owner, str) else None):
+            message = (
+                "names no gap_in: the record where its gap is, or the nearest record that would hold it"
+                " (a member may make it optional for their own Assumptions: advanced.assumptions.gap_in_optional)"
+            )
+            findings.append(Finding("ASSUMPTION_GAP_IN", summary.path, message))
     return findings
 
 

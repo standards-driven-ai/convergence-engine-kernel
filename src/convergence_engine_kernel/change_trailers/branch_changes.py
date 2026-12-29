@@ -25,6 +25,7 @@ from convergence_engine_kernel.versions.index import default_branch_ref
 INDEX = ":"  # the tree git is about to commit
 CHANGED_PATHS_FIELD = "changed_paths"
 BRANCH_COMMITS_FIELD = "branch_commits"
+ASSUMPTION_PATHS_FIELD = "assumption_paths"
 
 
 @dataclass(frozen=True)

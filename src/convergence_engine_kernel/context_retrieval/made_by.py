@@ -8,12 +8,17 @@ it covers with the effect and the version that effect gave, each standard it con
 Assumptions it relies on, the objections it resolves, and its commits with the paths each changed: where the answer was
 asked about paths, only the asked paths each changed.
 
+A commit names the Assumptions its files rest on in `Relies-On-Assumption-UUID` trailers, which the index holds with the
+paths of each (where squash merging is on, also the paths a relying Change stores): a file shows each Assumption it was
+committed under, from the first such commit, and a Change's commits show the Assumptions each names
+(decision:2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap).
+
 Every read here is set-based: the queries for a thousand subjects are the queries for one.
 """
 
 import datetime
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval import git_state, store
@@ -42,6 +47,8 @@ COMMIT_KEY_LENGTH = 12  # a commit's key in a bundle: long enough to stay unique
 NOT_HELD = "not held here"
 BEFORE_CHANGES = "before Changes"  # the one item standing for every commit that names no Change
 BEFORE_CHANGES_KIND = "commits naming no Change"
+COMMITTED_UNDER = "committed under"  # a file, or a commit, committed under an Assumption: never every file resting on it
+ASSUMPTION_KIND = "assumption"
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,7 @@ class MadeBy:
     unnamed: dict[str, list[str]]
     changes: dict[str, store.Document]  # each Change's record here, by UUID
     asked_paths: dict[str, set[str]]  # each commit -> the subjects' paths it changed, under the name each had then
+    rests_on: dict[str, dict[str, str]] = field(default_factory=dict)  # subject -> Assumption -> its first commit holding it there
 
 
 def made_by(reader: Reader, subject_paths: Mapping[str, Iterable[str]], covered: Mapping[str, Iterable[store.Document]]) -> MadeBy:
@@ -99,7 +107,39 @@ def made_by(reader: Reader, subject_paths: Mapping[str, Iterable[str]], covered:
     every = {making.change_uuid for listed in makings.values() for making in listed}
     held = store.documents_by_uuids(reader.conn, every)
     changes = {change_uuid: documents[0] for change_uuid, documents in held.items() if documents[0].kind == CHANGE_KIND}
-    return MadeBy(makings, unnamed, changes, asked_paths)
+    named = store.assumptions_of_commits(reader.conn, {row.commit_id for row in rows})
+    rests_on: dict[str, dict[str, str]] = {}
+    for row in rows:  # newest first, so the last commit seen holding the path under an Assumption is the first
+        for assumption_uuid, paths in named.get(row.commit_id, {}).items():
+            if row.path in paths:
+                rests_on.setdefault(row.subject, {})[assumption_uuid] = row.commit_id
+    return MadeBy(makings, unnamed, changes, asked_paths, rests_on)
+
+
+def assumption_keys(reader: Reader, bundle: Bundle, assumption_uuids: Iterable[str]) -> dict[str, str]:
+    """Add an item for each Assumption, its record's where it is held here; returns each one's key in the bundle."""
+    wanted = sorted(set(assumption_uuids))
+    held = store.documents_by_uuids(reader.conn, wanted)
+    documents = [found[0] for found in held.values() if found[0].kind == ASSUMPTION_KIND]
+    reader.prime(documents)
+    keys: dict[str, str] = {}
+    for assumption_uuid in wanted:
+        document = next((d for d in documents if d.record_uuid == assumption_uuid), None)
+        if document is None:
+            keys[assumption_uuid] = f"assumption {assumption_uuid}"
+            bundle.add_item(Item(keys[assumption_uuid], f"assumption, {NOT_HELD}", "(no record here)"))
+        else:
+            keys[assumption_uuid] = label(document)
+            bundle.add_item(document_item(reader, document))
+    return keys
+
+
+def add_committed_under(reader: Reader, bundle: Bundle, made: MadeBy) -> None:
+    """An edge from each subject to each Assumption it was committed under, with the first commit to hold it there."""
+    keys = assumption_keys(reader, bundle, {u for found in made.rests_on.values() for u in found})
+    for subject, found in made.rests_on.items():
+        for assumption_uuid, commit in sorted(found.items()):
+            bundle.add_edge(BundleEdge(subject, COMMITTED_UNDER, keys[assumption_uuid], None, f"since {commit[:COMMIT_KEY_LENGTH]}"))
 
 
 def _reversed(change_uuid: str) -> str:
@@ -318,6 +358,8 @@ def add_change_bundles(
     for row in store.sections_of_commits(reader.conn, [commit.commit_id for commit in commits]):
         sections.setdefault(row.commit_id, []).append(row)
     patches = git_state.commit_patches(root, [commit.commit_id for commit in commits]) if diffs and commits else {}
+    resting = store.assumptions_of_commits(reader.conn, [commit.commit_id for commit in commits])
+    resting_keys = assumption_keys(reader, bundle, {u for found in resting.values() for u in found}) if resting else {}
     for commit in commits:
         key = commit.commit_id[:COMMIT_KEY_LENGTH]
         patch = (patches or {}).get(commit.commit_id)
@@ -347,6 +389,8 @@ def add_change_bundles(
                 change_key(commit.change_uuid, changes), COMMIT, key, None, None if commit.named_by == "trailer" else commit.named_by
             )
         )
+        for assumption_uuid in sorted(resting.get(commit.commit_id, {})):
+            bundle.add_edge(BundleEdge(key, COMMITTED_UNDER, resting_keys[assumption_uuid]))
     if asked_paths is not None and commits:
         bundle.add_coverage(
             [

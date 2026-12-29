@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from convergence_engine_kernel.versions.history import CHANGE_TRAILER, HistoryUnavailable
+from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER, CHANGE_TRAILER, HistoryUnavailable
 
 FIELD_SEPARATOR = "\x1f"
 COMMIT_SEPARATOR = "\x1e"
@@ -27,6 +27,7 @@ class CommitFacts:
     tree: str
     change_uuids: tuple[str, ...]
     paths: tuple[str, ...]
+    assumption_uuids: tuple[str, ...] = ()  # its `Relies-On-Assumption-UUID` trailers
 
     @property
     def is_merge(self) -> bool:
@@ -76,22 +77,23 @@ def git_directory(root: Path) -> Path:
     return Path(run(root, "rev-parse", "--path-format=absolute", "--git-dir").strip())
 
 
-def trailer_values(message: str) -> tuple[str, ...]:
-    """The `Change-UUID` trailer values a commit message carries, as git reads trailers."""
+def trailer_values(message: str, key: str = CHANGE_TRAILER) -> tuple[str, ...]:
+    """The values of one trailer (`Change-UUID` by default) a commit message carries, as git reads trailers."""
     output = run(Path("."), "interpret-trailers", "--parse", "--no-divider", stdin=message)
     values = []
     for line in output.splitlines():
-        key, _, value = line.partition(":")
-        if key.strip().lower() == CHANGE_TRAILER.lower() and value.strip():
+        found, _, value = line.partition(":")
+        if found.strip().lower() == key.lower() and value.strip():
             values.append(value.strip())
     return tuple(values)
 
 
-def with_trailers(message: str, change_uuids: Iterable[str]) -> str:
-    """The message with a `Change-UUID` trailer for each Change it does not yet name, added by `git interpret-trailers`."""
+def with_trailers(message: str, uuids: Iterable[str], key: str = CHANGE_TRAILER) -> str:
+    """The message with a trailer (`Change-UUID` by default) for each UUID it does not yet name, added by
+    `git interpret-trailers`."""
     arguments = ["interpret-trailers", "--no-divider", "--if-exists", "addIfDifferent"]
-    for change_uuid in change_uuids:
-        arguments += ["--trailer", f"{CHANGE_TRAILER}: {change_uuid}"]
+    for uuid in uuids:
+        arguments += ["--trailer", f"{key}: {uuid}"]
     return run(Path("."), *arguments, stdin=message)
 
 
@@ -145,8 +147,21 @@ def read_objects(root: Path, names: Iterable[str]) -> dict[str, str]:
 _LOG_FORMAT = (
     "--format="
     + COMMIT_SEPARATOR
-    + FIELD_SEPARATOR.join(("%H", "%P", "%T", f"%(trailers:key={CHANGE_TRAILER},valueonly,separator=%x2C)", ""))
+    + FIELD_SEPARATOR.join(
+        (
+            "%H",
+            "%P",
+            "%T",
+            f"%(trailers:key={CHANGE_TRAILER},valueonly,separator=%x2C)",
+            f"%(trailers:key={ASSUMPTION_TRAILER},valueonly,separator=%x2C)",
+            "",
+        )
+    )
 )
+
+
+def _values(joined: str) -> tuple[str, ...]:
+    return tuple(value.strip() for value in joined.split(",") if value.strip())
 
 
 def commits_in_range(root: Path, base: str, head: str) -> list[CommitFacts]:
@@ -162,14 +177,15 @@ def commits_of(root: Path, *revisions: str) -> list[CommitFacts]:
     )  # fmt: skip
     found = []
     for block in output.split(COMMIT_SEPARATOR)[1:]:
-        commit, parents, tree, trailers, names = block.split(FIELD_SEPARATOR, 4)
+        commit, parents, tree, trailers, assumption_trailers, names = block.split(FIELD_SEPARATOR, 5)
         found.append(
             CommitFacts(
                 commit=commit,
                 parents=tuple(parents.split()),
                 tree=tree,
-                change_uuids=tuple(value.strip() for value in trailers.split(",") if value.strip()),
+                change_uuids=_values(trailers),
                 paths=tuple(path.strip("\n") for path in names.split("\0") if path.strip("\n")),
+                assumption_uuids=_values(assumption_trailers),
             )
         )
     return found

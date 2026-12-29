@@ -124,23 +124,29 @@ class LoggedCommit:
     summary: str
     trailer_change_uuids: tuple[str, ...]
     paths: tuple[tuple[str, str], ...]  # (status letters, path)
+    trailer_assumption_uuids: tuple[str, ...] = ()  # the Assumptions its `Relies-On-Assumption-UUID` trailers name
+
+
+def _values(joined: str) -> tuple[str, ...]:
+    return tuple(value.strip() for value in joined.split(",") if value.strip())
 
 
 def _logged(output: str) -> list[LoggedCommit]:
     found = []
     for block in output.split(COMMIT_MARK)[1:]:
-        commit, committed_at, trailers, summary, rest = block.split(FIELD, 4)
+        commit, committed_at, trailers, assumption_trailers, summary, rest = block.split(FIELD, 5)
         entries = [entry for entry in rest.split("\0") if entry.strip("\n")]
         pairs = tuple((entries[i].strip("\n"), entries[i + 1]) for i in range(0, len(entries) - 1, 2))
-        uuids = tuple(value.strip() for value in trailers.split(",") if value.strip())
-        found.append(LoggedCommit(commit.strip(), int(committed_at), summary, uuids, pairs))
+        found.append(LoggedCommit(commit.strip(), int(committed_at), summary, _values(trailers), pairs, _values(assumption_trailers)))
     return found
 
 
-def commit_history(root: Path, head: str, since: str | None, trailer_key: str) -> list[LoggedCommit] | None:
+def commit_history(root: Path, head: str, since: str | None, trailer_key: str, assumption_key: str) -> list[LoggedCommit] | None:
     """Every commit `head` reaches and `since` does not (every one when None), newest first in history order (a commit
-    before its parents, whatever their times), in one `git log`."""
-    log_format = f"--format={COMMIT_MARK}%H{FIELD}%ct{FIELD}%(trailers:key={trailer_key},valueonly,separator=%x2C){FIELD}%s{FIELD}"
+    before its parents, whatever their times), with the values of its Change trailer and its Assumption trailers, in one
+    `git log`."""
+    trailers = "".join(f"%(trailers:key={key},valueonly,separator=%x2C){FIELD}" for key in (trailer_key, assumption_key))
+    log_format = f"--format={COMMIT_MARK}%H{FIELD}%ct{FIELD}{trailers}%s{FIELD}"
     revisions = [head] if since is None else [head, f"^{since}"]
     output = _git(
         root, "log", "--topo-order", "--no-renames", "--diff-merges=dense-combined", "--name-status", "-z", log_format, *revisions, "--"

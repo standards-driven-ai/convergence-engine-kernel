@@ -20,6 +20,8 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
   guardrail's pass shown by a run log added in the range; the requirement is read from the tree that merges it.
 - CHANGED_PART_BACKED: each part of a standard the range adds or changes is named, in `backs_section`, by a Decision the
   range adds, where the standard's header names one (`part_backing`).
+- ASSUMPTION_TRAILER_RESOLVES: each `Relies-On-Assumption-UUID` trailer names an Assumption record at `head`.
+- ASSUMPTION_TRAILER_RELIED_ON: the Change of a commit carrying one lists that Assumption in `relies_on_assumptions`.
 """
 
 from collections.abc import Mapping
@@ -31,7 +33,9 @@ from yaml import YAMLError
 
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.assignment import needs_no_change
+from convergence_engine_kernel.change_trailers.assumption_trailers import assumption_uuids_at, never_rests
 from convergence_engine_kernel.change_trailers.branch_changes import (
+    ASSUMPTION_PATHS_FIELD,
     BRANCH_COMMITS_FIELD,
     CHANGED_PATHS_FIELD,
     ChangeRecord,
@@ -154,6 +158,35 @@ def _paths_of(record: ChangeRecord) -> frozenset[str] | None:
     return frozenset(path for path in value if isinstance(path, str))
 
 
+def _assumption_paths_of(record: ChangeRecord) -> dict[str, frozenset[str]] | None:
+    value = record.fields.get(ASSUMPTION_PATHS_FIELD)
+    if not isinstance(value, dict):
+        return None
+    return {str(key): frozenset(str(path) for path in paths) for key, paths in value.items() if isinstance(paths, list)}
+
+
+def _assumption_paths_findings(record: ChangeRecord, commits: list[git.CommitFacts]) -> list[Finding]:
+    """Where squash merging is allowed, a Change stores for each Assumption its commits name the paths those commits
+    change, Change and Assumption records left out, checked while its commits are present."""
+    expected: dict[str, set[str]] = {}
+    for commit in commits:
+        if not commit.is_merge:
+            for assumption_uuid in commit.assumption_uuids:
+                expected.setdefault(assumption_uuid, set()).update(path for path in commit.paths if not never_rests(path))
+    wanted = {assumption_uuid: frozenset(paths) for assumption_uuid, paths in expected.items() if paths}
+    stored = _assumption_paths_of(record)
+    if stored is None:
+        if not wanted:
+            return []
+        message = f"its commits name {', '.join(sorted(wanted))}, so it stores {ASSUMPTION_PATHS_FIELD} (write-changed-paths)"
+        return [Finding("CHANGE_PATHS_POLICY", record.path, message)]
+    if stored == wanted:
+        return []
+    differing = sorted(set(stored) ^ set(wanted) | {key for key in set(stored) & set(wanted) if stored[key] != wanted[key]})
+    message = f"{ASSUMPTION_PATHS_FIELD} differ from what its commits naming each Assumption changed: {', '.join(differing)}"
+    return [Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, message)]
+
+
 def _commits_listed(record: ChangeRecord) -> tuple[str, ...] | None:
     value = record.fields.get(BRANCH_COMMITS_FIELD)
     if not isinstance(value, list):
@@ -214,6 +247,7 @@ def _paths_policy_findings(
     for change_uuid in state.opened:
         record = state.head_changes[change_uuid]
         findings += _branch_commits_findings(record, own_commits.get(change_uuid, []))
+        findings += _assumption_paths_findings(record, own_commits.get(change_uuid, []))
         stored = _paths_of(record)
         if stored is None:
             findings.append(
@@ -289,6 +323,32 @@ def check_commits(root: Path, commit_range: CommitRange, policy: MergePolicy, in
         return _unresolved(label, str(error))
 
 
+def _relied_on(record: ChangeRecord | None) -> frozenset[str]:
+    entries = record.fields.get("relies_on_assumptions") if record is not None else None
+    return frozenset(
+        str(entry["record_uuid"]) for entry in entries or [] if isinstance(entry, dict) and "record_uuid" in entry
+    ) if isinstance(entries, list) else frozenset()  # fmt: skip
+
+
+def _assumption_trailer_findings(root: Path, commits: list[git.CommitFacts], state: _RangeState, head: str) -> list[Finding]:
+    """Each Assumption trailer names an Assumption record at the tip, which the commit's Change relies on."""
+    named = [commit for commit in commits if commit.assumption_uuids]
+    if not named:
+        return []
+    held = assumption_uuids_at(root, [head])
+    findings = []
+    for commit in named:
+        relied = frozenset().union(*(_relied_on(state.head_changes.get(owner)) for owner in commit.change_uuids))
+        for assumption_uuid in commit.assumption_uuids:
+            if assumption_uuid not in held:
+                message = f"names Assumption {assumption_uuid}, whose record is not in the range's tip"
+                findings.append(Finding("ASSUMPTION_TRAILER_RESOLVES", commit.commit, message))
+            elif assumption_uuid not in relied:
+                message = f"names Assumption {assumption_uuid}, which no Change of this commit lists in relies_on_assumptions"
+                findings.append(Finding("ASSUMPTION_TRAILER_RELIED_ON", commit.commit, message))
+    return findings
+
+
 def _change_effects(state: _RangeState) -> dict[str, dict[str, str]]:
     """Each Change at the head, to the effect it records on each record it covers."""
     effects: dict[str, dict[str, str]] = {}
@@ -348,6 +408,7 @@ def _check_resolved(
     if policy.squash_merge_allowed and not commit_range.on_default_branch:
         findings += _paths_policy_findings(state, commit_paths, own_commits)
     findings += _record_findings(root, commit_range, index_registries, state)
+    findings += _assumption_trailer_findings(root, commits, state, commit_range.head)
     findings += changed_part_findings(root, commit_range.base, commit_range.head, index_registries, _change_effects(state))
     added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
     for change_uuid in state.opened:

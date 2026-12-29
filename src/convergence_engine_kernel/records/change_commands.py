@@ -5,6 +5,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from convergence_engine_kernel.change_trailers.assumption_trailers import add_assumption_trailers
 from convergence_engine_kernel.change_trailers.branch_changes import ChangeRecord, merged_change_uuids
 from convergence_engine_kernel.change_trailers.changed_paths import write_changed_paths
 from convergence_engine_kernel.change_trailers.hook import add_change_trailer
@@ -20,7 +21,9 @@ from convergence_engine_kernel.versions.change_records import (
     front_matter_fields,
 )
 
-CHANGE_TRAILER_COMMANDS = frozenset({"add-change-trailer", "add-missing-change-trailers", "select-change", "write-changed-paths"})
+CHANGE_TRAILER_COMMANDS = frozenset(
+    {"add-change-trailer", "add-missing-change-trailers", "add-assumption-trailers", "select-change", "write-changed-paths"}
+)
 PREFIX = "engine-record"
 
 
@@ -104,12 +107,28 @@ def _repair(root: Path, arguments: argparse.Namespace) -> int:
     return 1 if plan.pushed_untrailered else 0
 
 
+def _add_assumption_trailers(root: Path, arguments: argparse.Namespace) -> int:
+    assignments: dict[str, list[str]] = {}
+    for commit, assumption_uuid in arguments.assignment:
+        assignments.setdefault(commit, []).append(assumption_uuid)
+    rewritten = add_assumption_trailers(root, assignments, arguments.dry_run)
+    if arguments.dry_run:
+        for commit, assumption_uuids in assignments.items():
+            print(f"{PREFIX}: would add to {commit}: {', '.join(assumption_uuids)}")
+        return 0
+    for old, new in rewritten.items():
+        print(f"{PREFIX}: {old} is now {new}")
+    return 0
+
+
 def run_change_trailer_command(root: Path, arguments: argparse.Namespace) -> int:
     try:
         if arguments.command == "add-change-trailer":
             return _trail(root, arguments)
         if arguments.command == "add-missing-change-trailers":
             return _repair(root, arguments)
+        if arguments.command == "add-assumption-trailers":
+            return _add_assumption_trailers(root, arguments)
         if arguments.command == "select-change":
             return _select(root, arguments)
         for written in write_changed_paths(root, arguments.base, merge_policy_in(root)):

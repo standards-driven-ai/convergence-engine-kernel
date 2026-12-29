@@ -44,7 +44,7 @@ from convergence_engine_kernel.modules.projects import project_of
 from convergence_engine_kernel.modules.selection import SELECTION_FILE
 from convergence_engine_kernel.record_kinds import DECLARATION_FILE
 from convergence_engine_kernel.versions.change_records import change_declaration, front_matter_fields, is_change_record_path
-from convergence_engine_kernel.versions.history import CHANGE_TRAILER, is_shallow, read_blobs
+from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER, CHANGE_TRAILER, is_shallow, read_blobs
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 INDEXED_COMMIT = "indexed_commit"
@@ -52,6 +52,7 @@ HISTORY_COMMIT = "history_commit"  # the HEAD whose history the commit tables ho
 HISTORY_SHALLOW = "history_shallow"  # "1" when that history was read in a shallow clone, so it stops at the boundary
 HISTORY_SQUASH_SPLIT = "history_squash_split"  # "1" when squash commits were split by `changed_paths`; a change rebuilds
 CHANGED_PATHS_FIELD = "changed_paths"
+ASSUMPTION_PATHS_FIELD = "assumption_paths"  # the paths a Change stores for each Assumption, read where squash merging is on
 NAMED_BY_TRAILER = "trailer"
 NAMED_BY_RECORD_ADDED = "adds its record"  # a commit with no trailer belongs to the Changes whose records it adds
 CATALOG_KEY = "catalog_key"
@@ -245,7 +246,7 @@ def _apply(
 def _commit_rows(root: Path, logged: list[git_state.LoggedCommit], split_squashes: bool) -> list[store.CommitRow]:
     """Each commit with the Changes it names: by its trailers, or, with none, by the Change records it adds (a squash).
     With `split_squashes` (squash merging is on), a commit naming several Changes gives each path to the Changes whose
-    stored `changed_paths` list it."""
+    stored `changed_paths` list it, and the paths a Change record stores for an Assumption are held under it."""
     added = {
         commit.commit: [f"{commit.commit}:{path}" for status, path in commit.paths if status == "A" and is_change_record_path(path)]
         for commit in logged
@@ -266,8 +267,26 @@ def _commit_rows(root: Path, logged: list[git_state.LoggedCommit], split_squashe
                 named.append((declaration.change_uuid, NAMED_BY_RECORD_ADDED))
         paths = tuple(dict.fromkeys(path for _, path in commit.paths))
         split = _split_by_changed_paths(paths, {change_uuid for change_uuid, _ in named}, records.get(commit.commit, []), texts)
-        rows.append(store.CommitRow(commit.commit, commit.committed_at, commit.summary, tuple(named), paths, split))
+        held = _assumption_paths(paths, commit.trailer_assumption_uuids, records.get(commit.commit, []), texts)
+        rows.append(store.CommitRow(commit.commit, commit.committed_at, commit.summary, tuple(named), paths, split, held))
     return rows
+
+
+def _assumption_paths(
+    paths: tuple[str, ...], trailer_assumptions: tuple[str, ...], record_specs: list[str], texts: dict[str, str]
+) -> tuple[tuple[str, str], ...]:
+    """(Assumption, path) for each path the commit holds under an Assumption: every path, for each Assumption its trailers
+    name; and each path it changed that a Change record it holds stores for an Assumption in `assumption_paths`, read
+    only where squash merging is on, since a squash keeps none of the branch's trailers."""
+    held = {(assumption_uuid, path) for assumption_uuid in trailer_assumptions for path in paths}
+    changed = set(paths)
+    for spec in record_specs:
+        stored = (front_matter_fields(texts.get(spec, "")) or {}).get(ASSUMPTION_PATHS_FIELD)
+        if isinstance(stored, dict):
+            for assumption_uuid, listed in stored.items():
+                if isinstance(listed, list):
+                    held |= {(str(assumption_uuid), str(path)) for path in listed if str(path) in changed}
+    return tuple(sorted(held))
 
 
 def _split_by_changed_paths(
@@ -301,7 +320,7 @@ def refresh_history(conn: sqlite3.Connection, root: Path, head: str) -> None:
     since = stored if resumable else None
     if since is None:
         store.clear_history(conn)
-    logged = git_state.commit_history(root, head, since, CHANGE_TRAILER)
+    logged = git_state.commit_history(root, head, since, CHANGE_TRAILER, ASSUMPTION_TRAILER)
     renames = git_state.renames_in_history(root, head, since)
     if logged is None or renames is None:
         raise KernelError(f"git could not read the history of {head}, which the index of commits and their Changes needs")

@@ -847,6 +847,48 @@ def _require_losses(losses: list[str]) -> str:
     return losses_value(losses)
 
 
+@dataclass(frozen=True)
+class GapIn:
+    """Where an Assumption's gap is, as `--gap-in` gives it: a record, and the section or part of it, where one applies."""
+
+    record_uuid: str
+    place_key: str | None = None  # `section` or `part`
+    place: str | None = None
+
+
+GAP_IN_PLACES = ("section", "part")
+
+
+def gap_in_argument(text: str) -> GapIn:
+    """`UUID`, `UUID=section:HEADING` or `UUID=part:WORDS`; InvalidArgument for any other form. Pure."""
+    record_uuid, separator, rest = text.partition("=")
+    if not separator:
+        return GapIn(record_uuid)
+    place_key, colon, place = rest.partition(":")
+    if not colon or place_key not in GAP_IN_PLACES or not place.strip():
+        raise InvalidArgument(f"--gap-in {text}: give UUID, UUID=section:HEADING or UUID=part:WORDS")
+    require_line("--gap-in", place)
+    return GapIn(record_uuid, place_key, place.strip())
+
+
+def _gap_in_value(root: Path, gaps: list[GapIn], version_of: Callable[[str], str] | None) -> str:
+    """The `gap_in` field naming each record at the version it is read, with its section or part; empty when none is given.
+    InvalidArgument when a UUID names no record here, in the pinned kernel or in a standard module in force."""
+    if not gaps:
+        return ""
+    found = _referenced_records(root, [gap.record_uuid for gap in gaps], "--gap-in")
+    if version_of is None:
+        from convergence_engine_kernel.versions.numbering import versions_to_cite
+
+        version_of = versions_to_cite(root)
+    lines = []
+    for gap, (kind, record_uuid, title) in zip(gaps, found, strict=True):
+        place = f", {gap.place_key}: {yaml_quoted(gap.place)}" if gap.place_key and gap.place else ""
+        reference = f"record_kind: {kind}, record_uuid: {record_uuid}, record_title: {yaml_quoted(title)}{place}"
+        lines.append(f"  - {{{reference}, version: {version_of(record_uuid)}}}")
+    return "gap_in:\n" + "\n".join(lines) + "\n"
+
+
 def create_assumption(
     root: Path,
     assumed_at: datetime.datetime,
@@ -858,6 +900,8 @@ def create_assumption(
     scope: RecordScope = REPOSITORY_WIDE_SCOPE,
     *,
     losses_if_wrong: list[str],
+    gap_in: list[GapIn] | None = None,
+    version_of: Callable[[str], str] | None = None,
 ) -> Path:
     """A draft Assumption at `assumptions/{YYYY}/{MM}/{date}-{slug}.md`, stamped with the moment it was assumed, in UTC
     to the second, whose date names its slug and folder, naming the one agent or member that made it and the losses a wrong
@@ -873,6 +917,7 @@ def create_assumption(
     require_registered("--gap-kind", gap_kind, read_vocabulary("gap-kinds"), "gap-kinds")
     losses = _require_losses(losses_if_wrong)
     _record_path(root, kind, slug, assumed_on)
+    gaps = _gap_in_value(root, gap_in or [], version_of)
     text = without_template_guidance(
         render_template(
             read_template("assumption.template.md"),
@@ -886,6 +931,7 @@ def create_assumption(
                 "recorded_by": recorded_by_value(recorded_by),
                 "gap_kind": gap_kind,
                 "losses_if_wrong": losses,
+                "gap_in": gaps,
             },
         )
     )

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from convergence_engine_kernel.change_trailers.assumption_trailers import never_rests
 from convergence_engine_kernel.context_retrieval import call_log, made_by, store, text_budget
 from convergence_engine_kernel.context_retrieval.answers import Answer, Member
 from convergence_engine_kernel.context_retrieval.bundles import LISTED, WHOLE, Bundle, BundleEdge, Item
@@ -25,12 +26,14 @@ from convergence_engine_kernel.context_retrieval.relations import (
     subject_coverage_many,
 )
 from convergence_engine_kernel.kernel_data import kernel_data_root
+from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER
 from convergence_engine_kernel.versions.index import refresh as refresh_version_index
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 RECIPES_FILE = "context-recipes.yaml"
 SUBJECT_STEP = "subject"
 MADE_BY_STEP = "made-by"
+COMMITTED_FILES_STEP = "committed-files"  # an Assumption subject's files: those committed under it, present, moved or gone
 ANSWERS: dict[str, Callable[[Reader, list[store.Document]], dict[int, Answer]]] = {
     "governs": governs_many,
     "cites": cites_many,
@@ -45,6 +48,7 @@ SUBJECT_FORMS = frozenset({RECORDS_FORM, PATHS_FORM})
 DECIDED = "decided"  # the work needs every text the steps take whole: given in the call, within the text budget
 EXPLORATORY = "exploratory"  # the work chooses from what the steps list: the manifest first
 ITEM_SETS = frozenset({DECIDED, EXPLORATORY})
+RECORDS_LEFT_OUT = frozenset({made_by.CHANGE_KIND, made_by.ASSUMPTION_KIND})  # what never counts as resting on an Assumption
 
 
 class RecipeError(ValueError):
@@ -80,8 +84,9 @@ def parse_step(raw: Any, recipe: str) -> Step:
     if not isinstance(raw, dict):
         raise RecipeError(f"a step of recipe {recipe} must be a mapping")
     take = _text(raw.get("take"), f"recipe {recipe}: take")
-    if take not in (SUBJECT_STEP, MADE_BY_STEP) and take not in ANSWERS:
-        raise RecipeError(f"recipe {recipe} takes unknown answer {take}; known: {', '.join([SUBJECT_STEP, MADE_BY_STEP, *ANSWERS])}")
+    if take not in (SUBJECT_STEP, MADE_BY_STEP, COMMITTED_FILES_STEP) and take not in ANSWERS:
+        known = ", ".join([SUBJECT_STEP, MADE_BY_STEP, COMMITTED_FILES_STEP, *ANSWERS])
+        raise RecipeError(f"recipe {recipe} takes unknown answer {take}; known: {known}")
     expand = raw.get("expand")
     if expand is not None and expand not in EXPANSIONS:
         raise RecipeError(f"recipe {recipe}: expand must be one of {', '.join(sorted(EXPANSIONS))}")
@@ -153,7 +158,7 @@ def select(
     `answers` holds each answer the recipe takes, already read for every subject at once."""
     chosen: list[tuple[Member, str, Step]] = []
     for step in recipe.steps:
-        if step.take == MADE_BY_STEP:
+        if step.take in (MADE_BY_STEP, COMMITTED_FILES_STEP):
             continue
         if step.take == SUBJECT_STEP:
             members = [Member(subject.path, SUBJECT_STEP, step.why)]
@@ -219,12 +224,58 @@ def _made_by_step(
                 bundle.add_item(Item(key, f"change, {made_by.NOT_HELD}", "(no record here)"))
             bundle.add_edge(BundleEdge(subject, made_by.MADE_BY, key))
     made_by.add_before_changes(bundle, found)
+    made_by.add_committed_under(reader, bundle, found)
     if step.expand == "change":
         every = [making.change_uuid for makings in found.makings.values() for making in makings]
         made_by.add_change_bundles(
             reader, root, bundle, every, found.changes, _versions(root, options), options.diffs, options.list_migrated, found.asked_paths
         )
     bundle.add_coverage(made_by.history_coverage(reader, found))
+
+
+def _left_out(path: str, document: store.Document | None) -> bool:
+    """A Change or Assumption record, held now or gone, never rests on an Assumption."""
+    return never_rests(path) or (document is not None and document.kind in RECORDS_LEFT_OUT)
+
+
+def _committed_files_step(reader: Reader, root: Path, bundle: Bundle, step: Step, documents: list[store.Document]) -> None:
+    """For each Assumption subject, the files committed under it, Change and Assumption records left out, each with its
+    first commit, that commit's Change, and whether it is present, moved or gone. Two queries for every subject."""
+    assumptions = {str(d.record_uuid): d for d in documents if d.kind == made_by.ASSUMPTION_KIND and d.record_uuid}
+    if not assumptions:
+        return
+    found = store.committed_files(reader.conn, root, assumptions)
+    held = store.documents_by_paths(reader.conn, [row.current_path for row in found if row.state != store.GONE])
+    changes = store.documents_by_uuids(reader.conn, {row.change_uuid for row in found if row.change_uuid})
+    kept = [row for row in found if not _left_out(row.path, held.get(row.current_path) if row.state != store.GONE else None)]
+    reader.prime([held[row.current_path] for row in kept if row.state != store.GONE and row.current_path in held])
+    for row in kept:
+        document = held.get(row.current_path) if row.state != store.GONE else None
+        item = made_by.document_item(reader, document) if document is not None else Item(row.path, "file", row.path, row.path)
+        bundle.add_item(item)
+        change = changes.get(row.change_uuid or "")
+        state = f"moved to {row.current_path}" if row.state == store.MOVED else row.state
+        made = f", {label(change[0])}" if change else ""
+        bundle.add_edge(
+            BundleEdge(
+                label(assumptions[row.assumption_uuid]),
+                step.why,
+                item.key,
+                None,
+                f"{state}; from {row.commit_id[: made_by.COMMIT_KEY_LENGTH]}{made}",
+            )
+        )
+    counted = {row.assumption_uuid for row in kept}
+    unnamed = len(set(assumptions) - counted)
+    bundle.add_coverage([COMMITTED_FILES_COVERAGE + (f" No commit names {unnamed} of them." if unnamed else "")])
+
+
+COMMITTED_FILES_COVERAGE = (
+    "An Assumption's files are the files committed under it, not every file that rests on it: the paths of the commits "
+    f"naming it in a {ASSUMPTION_TRAILER} trailer and, where squash merging is on, the paths a relying Change stores for "
+    "it, each from its first such commit and shown present, moved (renames followed) or gone; Change and Assumption "
+    "records are left out."
+)
 
 
 def _versions(root: Path, options: GatherOptions) -> made_by.CoveredVersions:
@@ -282,6 +333,9 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
                 tier_of[item.identity] = min(tier_of.get(item.identity, len(recipe.steps)), recipe.steps.index(step))
             if step.take != SUBJECT_STEP or item.key != label(document):
                 bundle.add_edge(BundleEdge(label(document), step.why, item.key, None, None if step.take == SUBJECT_STEP else member.why))
+    for step in recipe.steps:
+        if step.take == COMMITTED_FILES_STEP:
+            _committed_files_step(reader, root, bundle, step, documents)
     made_by_steps = [step for step in recipe.steps if step.take == MADE_BY_STEP]
     for step in made_by_steps:
         _made_by_step(reader, root, bundle, step, {label(d): {d.path} for d in documents}, {label(d): [d] for d in documents}, options)

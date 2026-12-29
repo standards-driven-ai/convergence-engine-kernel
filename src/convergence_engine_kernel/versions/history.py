@@ -15,6 +15,7 @@ from convergence_engine_kernel.errors import KernelError
 FIELD = "\x1f"  # between the fields of one commit in a --format line
 COMMIT_MARK = "\x1e"  # starts each commit's header in log output
 CHANGE_TRAILER = "Change-UUID"
+ASSUMPTION_TRAILER = "Relies-On-Assumption-UUID"  # an Assumption a commit's changes rest on, one trailer for each
 NULL_BLOB = "0" * 40
 
 

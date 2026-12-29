@@ -116,6 +116,8 @@ CHECK_IDS = (
     "CHANGE_SQUASH_ALLOWED",
     "CHANGE_REVIEWED",
     "CHANGED_PART_BACKED",
+    "ASSUMPTION_TRAILER_RESOLVES",
+    "ASSUMPTION_TRAILER_RELIED_ON",
     # An agent definition's own fields, as engine-harness install reads them (pattern:agent-definition-source)
     "AGENT_DEFINITION",
     "RECORDED_BY",
@@ -128,6 +130,7 @@ CHECK_IDS = (
     # Assumptions and waivers (guideline:assumptions-objections-and-waivers)
     "ASSUMPTION_GATE",
     "ASSUMPTION_OVERTURN",
+    "ASSUMPTION_GAP_IN",
     "LOSSES_IF_WRONG",
     "ASK_AGENT_VIEW",
     "ASK_ANSWERED",
