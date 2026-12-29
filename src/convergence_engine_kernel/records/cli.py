@@ -342,6 +342,12 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     retitle.add_argument(
         "--copies-only", action="store_true", help="set every copy of the title here to the record's current title, wherever it is held"
     )
+    retitle.add_argument(
+        "--foundation-work",
+        action="store_true",
+        help="until the first release: retitle a sealed Decision in place, and rewrite sealed Decisions' copies too "
+        "(decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence); a slug is kept",
+    )
     retitle.add_argument("--dry-run", action="store_true", help="list every file it would change, and change nothing")
     retitle.add_argument("--root", default=".", help="the repository root (default: the current directory)")
 
@@ -516,7 +522,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if arguments.command == "retitle":
         try:
-            run_retitle(root, arguments.record, arguments.title, arguments.slug, arguments.copies_only, arguments.dry_run, print)
+            run_retitle(
+                root,
+                arguments.record,
+                arguments.title,
+                arguments.slug,
+                arguments.copies_only,
+                arguments.dry_run,
+                print,
+                arguments.foundation_work,
+            )
         except KernelError as error:
             print(f"engine-record: {error}", file=sys.stderr)
             return 2

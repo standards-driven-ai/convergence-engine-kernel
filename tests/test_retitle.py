@@ -201,6 +201,96 @@ class TestRetitle:
         assert 'record_title: "Renamed rules"' in plan.texts["backlog/a-gap.md"]
 
 
+DECISION = "7e3f8f1b-9c6d-4a5e-8f4b-3d4e5f607182"
+CITING_DECISION = "8f4a9a2c-ad7e-4b6f-9a5c-4e5f60718293"
+DECISION_PATH = "decisions/2026/12/2026-12-01-old-rules-hold.md"
+CITING_DECISION_PATH = "decisions/2026/12/2026-12-02-rules-are-cited.md"
+
+
+def decision_text(title: str) -> str:
+    return f'---\ndecision_uuid: {DECISION}\ndecision_slug: 2026-12-01-old-rules-hold\ntitle: "{title}"\n---\n\n# {title}\n\nText.\n'
+
+
+def citing_decision_text(cited_title: str) -> str:
+    return (
+        f'---\ndecision_uuid: {CITING_DECISION}\ndecision_slug: 2026-12-02-rules-are-cited\ntitle: "Rules are cited"\n'
+        f'cites_decisions:\n  - {{record_kind: decision, record_uuid: {DECISION}, record_title: "{cited_title}"}}\n---\n\n'
+        "# Rules are cited\n\nSee `decision:2026-12-01-old-rules-hold`.\n"
+    )
+
+
+def repository_with_sealed_decisions(root: Path) -> Path:
+    """The repository of `repository`, whose default branch also holds a sealed Decision, another citing it, and a
+    merged Change citing it."""
+    repository(root)
+    git(root, "checkout", "-q", "main")
+    for path, text in (
+        (DECISION_PATH, decision_text("Old rules hold")),
+        (CITING_DECISION_PATH, citing_decision_text("Old rules hold")),
+        (
+            CHANGE_PATH,
+            change_text("Old rules").replace(
+                "version: v1}", f'version: v1}}\n  - {{record_kind: decision, record_uuid: {DECISION}, record_title: "Old rules hold"}}'
+            ),
+        ),
+    ):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text, encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "decisions")
+    git(root, "checkout", "-q", "work")
+    git(root, "merge", "-q", "main", "-m", "bring main")
+    return root
+
+
+class TestFoundationWork:
+    def test_a_merged_sealed_decision_is_refused_without_it_naming_the_allowance(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        with pytest.raises(InvalidArgument, match="--foundation-work"):
+            plan_retitle(root, DECISION, "New rules hold", None, False)
+
+    def test_it_retitles_a_merged_sealed_decision_and_the_copies_sealed_decisions_hold(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        plan = run_retitle(root, DECISION, "New rules hold", None, False, False, lambda _: None, foundation_work=True)
+        assert sorted(plan.texts) == [DECISION_PATH, CITING_DECISION_PATH]
+        assert (root / DECISION_PATH).read_text(encoding="utf-8") == decision_text("New rules hold")
+        assert (root / CITING_DECISION_PATH).read_text(encoding="utf-8") == citing_decision_text("New rules hold")
+
+    def test_a_merged_change_keeps_its_copy(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        plan = run_retitle(root, DECISION, "New rules hold", None, False, False, lambda _: None, foundation_work=True)
+        assert plan.kept_sealed == (CHANGE_PATH,)
+        assert 'record_title: "Old rules hold"' in (root / CHANGE_PATH).read_text(encoding="utf-8")
+
+    def test_a_merged_sealed_record_of_another_kind_is_still_refused(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        with pytest.raises(InvalidArgument, match="sealed record"):
+            plan_retitle(root, CHANGE, "Another", None, False, foundation_work=True)
+
+    def test_a_merged_sealed_decision_keeps_its_slug(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        with pytest.raises(InvalidArgument, match="reached the default branch"):
+            plan_retitle(root, DECISION, "New rules hold", "2026-12-01-new-rules-hold", False, foundation_work=True)
+
+    def test_copies_only_rewrites_sealed_decisions_copies_too(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        (root / "guidelines/rules.md").write_text(guideline_text("Renamed rules"), encoding="utf-8")
+        cites_guideline = f'cites_guidelines:\n  - {{record_kind: guideline, record_uuid: {GUIDELINE}, record_title: "Old rules"}}\n'
+        citing = citing_decision_text("Old rules hold").replace("cites_decisions:\n", cites_guideline + "cites_decisions:\n")
+        (root / CITING_DECISION_PATH).write_text(citing, encoding="utf-8")
+        without = plan_retitle(root, GUIDELINE, None, None, True)
+        with_allowance = plan_retitle(root, GUIDELINE, None, None, True, foundation_work=True)
+        assert CITING_DECISION_PATH not in without.texts
+        assert 'record_title: "Renamed rules"' in with_allowance.texts[CITING_DECISION_PATH]
+
+    def test_the_command_line_takes_the_flag(self, tmp_path: Path) -> None:
+        root = repository_with_sealed_decisions(tmp_path / "repository")
+        arguments = ["retitle", DECISION, "--title", "New rules hold", "--root", str(root)]
+        assert record_main(arguments) == 2
+        assert record_main([*arguments, "--foundation-work"]) == 0
+        assert (root / DECISION_PATH).read_text(encoding="utf-8") == decision_text("New rules hold")
+
+
 class TestFormerTitles:
     def test_a_patchs_title_lines_are_read(self) -> None:
         patch = '@@ -3 +3 @@\n-title: "Old rules"\n+title: "New rules"\n context\n+titles: x\n'

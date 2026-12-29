@@ -9,8 +9,10 @@ What a retitle rewrites (`artifact-types/registry.md` § The Record Header, rule
 - its row in an index registry (`index_registries` in `.engine-lint.yaml`).
 
 A sealed record that has reached the default branch is never rewritten: as a citer it keeps the title it was written
-with, which lint accepts (§ The Record Header, rule 6); as the record retitled, it is refused. A reslug is refused unless
-it is safe (`reslug_refusal`).
+with, which lint accepts (§ The Record Header, rule 6); as the record retitled, it is refused. Until the first release,
+`--foundation-work` makes the exception the foundation-work allowance grants
+(`decision:2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence`): a sealed Decision is retitled in place, and
+the copies sealed Decisions hold are rewritten with the rest. A reslug is refused unless it is safe (`reslug_refusal`).
 """
 
 import json
@@ -36,6 +38,8 @@ from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 # guardrail is selected by slug in `.engine-review.yaml` and run as `guard-{slug}`, a registry is named by slug as a
 # field's vocabulary, and an agent definition's slug is the agent name the harness runs it as.
 SLUG_KEYED_KINDS = frozenset({"guardrail", "registry", "agent_definition"})
+# The sealed kinds the foundation-work allowance lets a session edit in place until the first release.
+FOUNDATION_WORK_KINDS = frozenset({"decision"})
 _FLOW_OBJECT = re.compile(r"\{[^{}]*\}")
 _TITLE_VALUE = r"""(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\n]|'')*'|[^,}\n]*[^,}\s])"""
 _FLOW_TITLE = re.compile(rf"(?P<key>\brecord_title:[ \t]*){_TITLE_VALUE}")
@@ -244,12 +248,17 @@ def _with_references(text: str, path: str, record_uuid: str, title: str) -> str:
     return "---\n" + retitled_references(split.front_matter_text, record_uuid, title)[0] + "---\n" + split.body
 
 
+def _sealed_here(record: Record, foundation_work: bool) -> bool:
+    """Whether `record`, once on the default branch, is left as it is: sealed, and not a kind foundation work edits."""
+    return record.kind.is_sealed and not (foundation_work and record.kind.name in FOUNDATION_WORK_KINDS)
+
+
 def _rewrite_copies(
-    root: Path, tracked: list[str], records: list[Record], target: Record, title: str, slug: str | None
+    root: Path, tracked: list[str], records: list[Record], target: Record, title: str, slug: str | None, foundation_work: bool
 ) -> tuple[dict[str, str], tuple[str, ...]]:
     """Every file holding a copy of the title or, with `slug`, the old slug, with its new text; and the sealed records
     already on the default branch, which keep theirs."""
-    sealed_paths = {record.path for record in records if record.kind.is_sealed and record.path != target.path}
+    sealed_paths = {record.path for record in records if _sealed_here(record, foundation_work) and record.path != target.path}
     kept = _on_default_branch(root, sealed_paths)
     registries = set(_index_registries(root))
     citation = f"{target.kind.cited_as}:{target.slug}"
@@ -276,14 +285,17 @@ def _rewrite_copies(
     return texts, tuple(kept_naming)
 
 
-def plan_retitle(root: Path, name: str, title: str | None, slug: str | None, copies_only: bool) -> RetitlePlan:
-    """What a retitle would write; nothing is written. Refused (InvalidArgument) where it is not safe."""
+def plan_retitle(
+    root: Path, name: str, title: str | None, slug: str | None, copies_only: bool, foundation_work: bool = False
+) -> RetitlePlan:
+    """What a retitle would write; nothing is written. Refused (InvalidArgument) where it is not safe. `foundation_work`
+    applies the foundation-work allowance to sealed Decisions (module docstring)."""
     kinds = kernel_kinds()
     tracked = _tracked(root)
     records = _records(root, kinds, tracked)
     target = _named(records, name)
     if copies_only:
-        return _plan_copies(root, name, tracked, records, target)
+        return _plan_copies(root, name, tracked, records, target, foundation_work)
     if target is None:
         raise InvalidArgument(f"{name} names no record this repository holds; to refresh copies of one held elsewhere, use --copies-only")
     if title is None and slug is None:
@@ -292,8 +304,15 @@ def plan_retitle(root: Path, name: str, title: str | None, slug: str | None, cop
     if "\n" in new_title or not new_title.strip():
         raise InvalidArgument("--title is one line of text")
     on_default_branch = bool(_on_default_branch(root, [target.path]))
-    if target.kind.is_sealed and on_default_branch:
-        raise InvalidArgument(f"{target.path} is a sealed record that has reached the default branch: it keeps its title and slug")
+    if _sealed_here(target, foundation_work) and on_default_branch:
+        allowance = (
+            " (a Decision is retitled under the foundation-work allowance with --foundation-work)"
+            if target.kind.name in FOUNDATION_WORK_KINDS
+            else ""
+        )
+        raise InvalidArgument(
+            f"{target.path} is a sealed record that has reached the default branch: it keeps its title and slug{allowance}"
+        )
     new_path = None
     if slug is not None and slug != target.slug:
         taken = any(record.kind.cited_as == target.kind.cited_as and record.slug == slug for record in records)
@@ -303,7 +322,7 @@ def plan_retitle(root: Path, name: str, title: str | None, slug: str | None, cop
         new_path = str(PurePosixPath(target.path).with_name(f"{slug}.md"))
     else:
         slug = None
-    texts, kept = _rewrite_copies(root, tracked, records, target, new_title, slug)
+    texts, kept = _rewrite_copies(root, tracked, records, target, new_title, slug, foundation_work)
     own = texts.get(target.path, (root / target.path).read_text(encoding="utf-8"))
     texts[target.path] = retitled_record_text(own, target.kind, target.title, new_title, slug)
     notes = (
@@ -314,7 +333,9 @@ def plan_retitle(root: Path, name: str, title: str | None, slug: str | None, cop
     return RetitlePlan(target.path, new_path, texts, kept, notes)
 
 
-def _plan_copies(root: Path, name: str, tracked: list[str], records: list[Record], target: Record | None) -> RetitlePlan:
+def _plan_copies(
+    root: Path, name: str, tracked: list[str], records: list[Record], target: Record | None, foundation_work: bool
+) -> RetitlePlan:
     """Copies of the title of a record held here or elsewhere (the pinned kernel, a standard module in force) set to its
     current title, as after a kernel pin move that retitled it."""
     if target is None:
@@ -323,7 +344,7 @@ def _plan_copies(root: Path, name: str, tracked: list[str], records: list[Record
             raise InvalidArgument(f"{name} names no record here, in the pinned kernel or in a standard module in force (give its UUID)")
         kind = kernel_kinds()[found[0]]
         target = Record(path="", kind=kind, record_uuid=name, slug="", title=found[1])
-    texts, kept = _rewrite_copies(root, tracked, records, target, target.title, None)
+    texts, kept = _rewrite_copies(root, tracked, records, target, target.title, None, foundation_work)
     texts.pop(target.path, None)
     return RetitlePlan(None, None, texts, kept)
 
@@ -346,9 +367,16 @@ def describe(plan: RetitlePlan) -> list[str]:
 
 
 def run_retitle(
-    root: Path, name: str, title: str | None, slug: str | None, copies_only: bool, dry_run: bool, say: Callable[[str], None]
+    root: Path,
+    name: str,
+    title: str | None,
+    slug: str | None,
+    copies_only: bool,
+    dry_run: bool,
+    say: Callable[[str], None],
+    foundation_work: bool = False,
 ) -> RetitlePlan:
-    plan = plan_retitle(root, name, title, slug, copies_only)
+    plan = plan_retitle(root, name, title, slug, copies_only, foundation_work)
     for line in describe(plan):
         say(line)
     if not dry_run:
