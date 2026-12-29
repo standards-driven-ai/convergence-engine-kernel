@@ -5,6 +5,7 @@ import datetime
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -14,9 +15,14 @@ from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import config_from_mapping
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.lint.principle_checks import check_principle_placement
+from convergence_engine_kernel.lint.principle_checks import (
+    HeldModule,
+    check_principle_placement,
+    check_principles_stand_alone,
+    check_tension_requirements,
+)
 from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.records.create import create_decision, create_principle, create_tension
+from convergence_engine_kernel.records.create import create_decision, create_guideline, create_principle, create_tension
 from tests.conftest import lint
 
 TODAY = datetime.date(2026, 12, 8)
@@ -279,3 +285,131 @@ class TestPrinciplePlacement:
             self.summary("decision", "standard-modules/m/decisions/d.md", self.PRINCIPLE_UUID),
         ]
         assert check_principle_placement(records, False, self.inside_a_module) == []
+
+
+class TestPrinciplesStandAlone:
+    """PRINCIPLES_STAND_ALONE and TENSION_REQUIRES
+    (decision:2026-12-28-principles-and-tensions-stand-alone-and-a-tension-requires-the-principles-it-names)."""
+
+    HELD: ClassVar[dict[str, HeldModule]] = {
+        "standard-modules/values": HeldModule("standard-modules/values/module.yaml", "values", frozenset()),
+        "standard-modules/tensions": HeldModule("standard-modules/tensions/module.yaml", "tensions", frozenset({"values"})),
+        "standard-modules/loose": HeldModule("standard-modules/loose/module.yaml", "loose", frozenset()),
+    }
+
+    @staticmethod
+    def module_root_of(path: str) -> str | None:
+        parts = path.split("/")
+        return "/".join(parts[:2]) if parts[0] == "standard-modules" else None
+
+    @staticmethod
+    def record(kind: str, path: str, number: int, *principles: int, module: str | None = None) -> RecordSummary:
+        references = tuple(RecordReference("principles", "principle", f"00000000-0000-4000-8000-{n:012d}", "P") for n in principles)
+        return RecordSummary(
+            path, kind, kind, Path(path).stem, f"00000000-0000-4000-8000-{number:012d}", references=references, selected_module_slug=module
+        )
+
+    def test_a_principles_module_may_hold_principles_tensions_and_decisions(self) -> None:
+        records = [
+            self.record("principle", "standard-modules/values/principles/a.md", 1),
+            self.record("tension", "standard-modules/values/tensions/t.md", 2, 1, 1),
+            self.record("decision", "standard-modules/values/decisions/d.md", 3),
+            self.record("guideline", "standard-modules/other/guidelines/g.md", 4),
+            self.record("guideline", "guidelines/g.md", 5),
+        ]
+        assert check_principles_stand_alone(records, self.module_root_of, self.HELD) == []
+
+    @pytest.mark.parametrize("kind", ["principle", "tension"])
+    def test_a_principle_or_tension_beside_a_standard_is_refused_at_the_manifest(self, kind: str) -> None:
+        records = [
+            self.record(kind, f"standard-modules/values/{kind}s/a.md", 1),
+            self.record("guideline", "standard-modules/values/guidelines/naming.md", 2),
+            self.record("pattern", "standard-modules/values/patterns/shape.md", 3),
+        ]
+        (finding,) = check_principles_stand_alone(records, self.module_root_of, self.HELD)
+        assert (finding.check_id, finding.path) == ("PRINCIPLES_STAND_ALONE", "standard-modules/values/module.yaml")
+        assert "guideline:naming, pattern:shape" in finding.message
+
+    def test_a_module_whose_manifest_does_not_parse_is_reported_at_its_directory(self) -> None:
+        records = [
+            self.record("principle", "standard-modules/broken/principles/a.md", 1),
+            self.record("guideline", "standard-modules/broken/g.md", 2),
+        ]
+        (finding,) = check_principles_stand_alone(records, self.module_root_of, self.HELD)
+        assert finding.path == "standard-modules/broken"
+
+    def test_a_tension_may_name_principles_of_its_own_module_or_one_it_requires(self) -> None:
+        records = [
+            self.record("principle", "standard-modules/values/principles/a.md", 1),
+            self.record("principle", "standard-modules/tensions/principles/b.md", 2),
+            self.record("tension", "standard-modules/tensions/tensions/t.md", 3, 1, 2),
+        ]
+        installed = [self.record("principle", "principles/c.md", 4, module="values")]
+        records.append(self.record("tension", "standard-modules/tensions/tensions/u.md", 5, 2, 4))
+        assert check_tension_requirements(records, installed, self.module_root_of, self.HELD) == []
+
+    def test_a_tension_naming_a_principle_of_a_module_it_does_not_require_is_refused(self) -> None:
+        records = [
+            self.record("principle", "standard-modules/loose/principles/a.md", 1),
+            self.record("principle", "standard-modules/tensions/principles/b.md", 2),
+            self.record("tension", "standard-modules/tensions/tensions/t.md", 3, 1, 2),
+        ]
+        (finding,) = check_tension_requirements(records, [], self.module_root_of, self.HELD)
+        assert (finding.check_id, finding.path) == ("TENSION_REQUIRES", "standard-modules/tensions/tensions/t.md")
+        assert "principle:a is defined in loose, which tensions does not require" in finding.message
+
+    def test_a_tension_naming_a_selected_modules_principle_it_does_not_require_is_refused(self) -> None:
+        records = [
+            self.record("principle", "standard-modules/tensions/principles/b.md", 2),
+            self.record("tension", "standard-modules/tensions/tensions/t.md", 3, 4, 2),
+        ]
+        installed = [self.record("principle", "principles/c.md", 4, module="elsewhere")]
+        (finding,) = check_tension_requirements(records, installed, self.module_root_of, self.HELD)
+        assert "principle:c is defined in elsewhere" in finding.message
+
+    def test_a_tension_in_a_module_naming_a_home_principle_is_refused(self) -> None:
+        records = [
+            self.record("principle", "principles/a.md", 1),
+            self.record("principle", "standard-modules/tensions/principles/b.md", 2),
+            self.record("tension", "standard-modules/tensions/tensions/t.md", 3, 1, 2),
+        ]
+        (finding,) = check_tension_requirements(records, [], self.module_root_of, self.HELD)
+        assert "principle:a is defined at the repository's home" in finding.message
+
+    def test_a_tension_at_the_home_and_an_unknown_principle_are_left_to_other_checks(self) -> None:
+        records = [
+            self.record("principle", "standard-modules/loose/principles/a.md", 1),
+            self.record("tension", "tensions/t.md", 3, 1, 9),
+            self.record("tension", "standard-modules/tensions/tensions/u.md", 4, 9, 8),
+        ]
+        assert check_tension_requirements(records, [], self.module_root_of, self.HELD) == []
+
+    def test_lint_runs_both_checks_over_a_held_module(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
+        config = engine_repository / ".engine-lint.yaml"
+        config.write_text(config.read_text().replace("governed_dirs:\n", "governed_dirs:\n  - standard-modules\n", 1))
+        module = engine_repository / "standard-modules" / "values"
+        module.mkdir(parents=True)
+        (module / "module.yaml").write_text(
+            'module_uuid: 00000000-0000-4000-8000-000000000777\nmodule_slug: values\nmodule_name: "Values"\n'
+            'module_purpose: "What is valued."\nstanding: active\n'
+        )
+        loud = create_principle(engine_repository, "fail-loud", "Fail loud", mint=record_minter)
+        home = create_principle(engine_repository, "stay-available", "Stay available", mint=record_minter)
+        tension = create_tension(
+            engine_repository,
+            "loud-or-available",
+            "Loud or available",
+            [uuid_of(loud, "principle"), uuid_of(home, "principle")],
+            mint=record_minter,
+        )
+        for record, folder in ((loud, "principles"), (tension, "tensions")):
+            (module / folder).mkdir(exist_ok=True)
+            record.rename(module / folder / record.name)
+        assert [finding.check_id for finding in found(engine_repository, "PRINCIPLES_STAND_ALONE", "TENSION_REQUIRES")] == [
+            "TENSION_REQUIRES"
+        ]
+        create_guideline(module, "beside", "Beside", mint=record_minter)
+        stand_alone = found(engine_repository, "PRINCIPLES_STAND_ALONE")
+        assert [(finding.check_id, finding.path) for finding in stand_alone] == [
+            ("PRINCIPLES_STAND_ALONE", "standard-modules/values/module.yaml")
+        ]

@@ -90,10 +90,13 @@ from convergence_engine_kernel.lint.module_checks import (
 )
 from convergence_engine_kernel.lint.owned_file_checks import check_owned_files_in_folder, owned_file_paths
 from convergence_engine_kernel.lint.principle_checks import (
+    HeldModule,
     check_decision_principles,
     check_ended_principles,
     check_principle_placement,
+    check_principles_stand_alone,
     check_tension_pairs,
+    check_tension_requirements,
     check_undeclared_tensions,
 )
 from convergence_engine_kernel.lint.read_point_checks import (
@@ -577,6 +580,24 @@ def _extend_vocabularies(files: RepositoryFiles, values: dict[str, frozenset[str
         values[slug] = merged
         findings += [Finding("VOCABULARY_EXTENSION", problem.label, problem.message) for problem in problems]
     return findings
+
+
+def _held_modules_for_principles(files: RepositoryFiles) -> dict[str, HeldModule]:
+    """Each standard module this repository holds whose manifest is valid, by its directory: what the principle checks
+    compare a tension with. MODULE_MANIFEST reports the others."""
+    standings = module_standings()
+    held = {}
+    for root in module_roots(files.paths):
+        manifest_path = f"{root}/{MANIFEST_FILE}"
+        try:
+            raw = load_yaml(files.text(manifest_path))
+        except YAMLError:
+            continue
+        if manifest_problems(raw, standings):
+            continue
+        manifest = parse_manifest(raw)
+        held[root] = HeldModule(manifest_path, manifest.module_slug, frozenset(required.module_slug for required in manifest.requires))
+    return held
 
 
 def _held_module_standings(files: RepositoryFiles) -> list[tuple[str, str, str]]:
@@ -1338,6 +1359,11 @@ def lint_scope(
         )
     )
     findings.extend(check_tension_pairs(local))
+    held_principle_modules = _held_modules_for_principles(files)
+    findings.extend(check_principles_stand_alone(local, lambda path: module_root_of(path, held_module_roots), held_principle_modules))
+    findings.extend(
+        check_tension_requirements(local, installed, lambda path: module_root_of(path, held_module_roots), held_principle_modules)
+    )
     findings.extend(check_undeclared_tensions(local, installed))
     findings.extend(check_ended_principles(local, by_uuid))
     findings.extend(_check_index_registries(files, config, kinds, local))

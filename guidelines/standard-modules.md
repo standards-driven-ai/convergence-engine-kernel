@@ -10,6 +10,7 @@ governed_by:
   - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
   - {record_kind: decision, record_uuid: 6410e4fe-75a8-4dd3-8e4a-ffab63839199, record_title: "Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force"}
+  - {record_kind: decision, record_uuid: 7033e3df-7d60-47e5-a2f2-0cd969dfc5fe, record_title: "Principles and tensions stand alone in principles standard modules, and a tension's module requires the principles it names", backs_section: "Principles"}
 ---
 
 # Standard modules
@@ -63,6 +64,8 @@ How a standard module (a released, versioned set of standards an engine or works
 ## Principles
 
 - A principle is a `principle` record, written once: in a principles standard module when a selectable standard rests on it, in an engine's repository when only that engine's conduct does; never in a standard's own standard module. A principles standard module requires nothing but a broader principles standard module, and a standard that cites a principle requires its principles standard module directly. Two standard modules defining one principle slug cannot be locked together.
+- A tension stands alone in the same way: write it in a principles standard module, or in an engine's repository when only that engine's conduct rests on it; never beside a standard. A principles standard module holds only principles, tensions and the Decisions that admit them (`PRINCIPLES_STAND_ALONE`), so no standard's release can take away a principle or tension that others rest on.
+- A tension's standard module defines, or requires directly, every principle the tension names; never a principle at the repository's home (`TENSION_REQUIRES`, where the module is written). So a lock that holds a tension holds both its principles.
 - Each standard's parts and each Decision name the principles they realize under `principles`; a sentence that restates a principle is replaced by the reference (`guideline:writing-records` § Principles).
 
 ## Facets

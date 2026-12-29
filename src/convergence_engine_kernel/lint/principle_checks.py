@@ -4,10 +4,13 @@
 A Decision names the principles that ground it (`principles`), and the principles it sets aside (`principles_set_aside`); a
 tension names exactly two principles. Where `decisions_require_principles` is set, a Decision without `principles` fails;
 elsewhere one notice counts them. A Decision that sets a principle aside with no tension record naming both, and a record
-resting on a principle that has ended, are notices: a re-check list, not a fault.
+resting on a principle that has ended, are notices: a re-check list, not a fault. A principle or tension stands alone in a
+principles standard module, and a tension's module requires the principles it names
+(decision:2026-12-28-principles-and-tensions-stand-alone-and-a-tension-requires-the-principles-it-names).
 """
 
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 
 from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
@@ -18,6 +21,18 @@ PRINCIPLE_KIND = "principle"
 TENSION_KIND = "tension"
 PRINCIPLES_FIELD = "principles"
 PRINCIPLES_SET_ASIDE_FIELD = "principles_set_aside"
+# What a principles standard module may hold beside principles and tensions: the Decisions that admit them.
+PRINCIPLES_MODULE_KINDS = frozenset({PRINCIPLE_KIND, TENSION_KIND, DECISION_KIND})
+
+
+@dataclass(frozen=True)
+class HeldModule:
+    """A standard module the repository holds, as the principle checks need it: its manifest's path, its slug and the
+    slugs of the standard modules it requires directly."""
+
+    manifest_path: str
+    module_slug: str
+    required_slugs: frozenset[str]
 
 
 def _named(summary: RecordSummary, field_name: str) -> list[str]:
@@ -135,4 +150,81 @@ def check_ended_principles(local: Iterable[RecordSummary], by_uuid: Mapping[str,
                         f"it rests on principle:{principle.slug}, which is {principle.standing}; re-check it",
                     )
                 )
+    return findings
+
+
+def check_principles_stand_alone(
+    local: Iterable[RecordSummary], module_root_of: Callable[[str], str | None], held: Mapping[str, HeldModule]
+) -> list[Finding]:
+    """PRINCIPLES_STAND_ALONE. A standard module the repository holds that holds a principle or a tension holds nothing but
+    principles, tensions and Decisions."""
+    by_root: dict[str, list[RecordSummary]] = {}
+    for summary in local:
+        root = module_root_of(summary.path)
+        if root is not None:
+            by_root.setdefault(root, []).append(summary)
+    findings = []
+    for root, summaries in sorted(by_root.items()):
+        if not any(summary.kind_name in (PRINCIPLE_KIND, TENSION_KIND) for summary in summaries):
+            continue
+        others = sorted(f"{summary.cited_as}:{summary.slug}" for summary in summaries if summary.kind_name not in PRINCIPLES_MODULE_KINDS)
+        if others:
+            module = held.get(root)
+            findings.append(
+                Finding(
+                    "PRINCIPLES_STAND_ALONE",
+                    module.manifest_path if module else root,
+                    f"it holds principles or tensions and also {', '.join(others)}; a principle or tension stands alone in a"
+                    " principles standard module, which holds only principles, tensions and the Decisions that admit them",
+                )
+            )
+    return findings
+
+
+def check_tension_requirements(
+    local: Iterable[RecordSummary],
+    installed: Iterable[RecordSummary],
+    module_root_of: Callable[[str], str | None],
+    held: Mapping[str, HeldModule],
+) -> list[Finding]:
+    """TENSION_REQUIRES. Each principle a tension in a held standard module names is defined in that module or in a standard
+    module it requires directly; never at the repository's home."""
+    local = list(local)
+    local_principles = {summary.record_uuid: summary for summary in local if summary.kind_name == PRINCIPLE_KIND}
+    installed_principles = {summary.record_uuid: summary for summary in installed if summary.kind_name == PRINCIPLE_KIND}
+    slug_of_root = {root: module.module_slug for root, module in held.items()}
+    findings = []
+    for tension in local:
+        root = module_root_of(tension.path) if tension.kind_name == TENSION_KIND else None
+        if root is None or root not in held:
+            continue
+        module = held[root]
+        for principle_uuid in sorted(set(_named(tension, PRINCIPLES_FIELD))):
+            if principle_uuid in local_principles:
+                principle = local_principles[principle_uuid]
+                defining_root = module_root_of(principle.path)
+                if defining_root == root:
+                    continue
+                defining_slug = slug_of_root.get(defining_root) if defining_root is not None else None
+                if defining_root is None:
+                    problem = f"principle:{principle.slug} is defined at the repository's home, outside any standard module"
+                elif defining_slug is None or defining_slug in module.required_slugs:
+                    continue
+                else:
+                    problem = f"principle:{principle.slug} is defined in {defining_slug}, which {module.module_slug} does not require"
+            elif principle_uuid in installed_principles:
+                principle = installed_principles[principle_uuid]
+                defining_slug = principle.selected_module_slug
+                if defining_slug is None or defining_slug in module.required_slugs:
+                    continue
+                problem = f"principle:{principle.slug} is defined in {defining_slug}, which {module.module_slug} does not require"
+            else:
+                continue
+            findings.append(
+                Finding(
+                    "TENSION_REQUIRES",
+                    tension.path,
+                    f"{problem}; a tension's standard module defines or requires directly every principle the tension names",
+                )
+            )
     return findings
