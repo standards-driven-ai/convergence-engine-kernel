@@ -10,6 +10,9 @@ governed_by:
   - {record_kind: decision, record_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d, record_title: "A squash commit carries a trailer for each Change, and Changes store their paths only where squash merging is on"}
   - {record_kind: decision, record_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, record_title: "A Change names the records it covers, what asked for it and the engine that recorded it, and its sign-off is read from the tree that merged it"}
   - {record_kind: decision, record_uuid: c0157cdc-8a73-4a9c-bd8c-a1483271f63b, record_title: "A Change shows the sections it altered, and a Decision a pull request adds names each part it changes", backs_section: "The Checks"}
+  - {record_kind: decision, record_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, record_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is", backs_section: "Assumption Trailers"}
+  - {record_kind: decision, record_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, record_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is", backs_section: "Squash Merging"}
+  - {record_kind: decision, record_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, record_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is", backs_section: "The Checks"}
 ---
 
 # Changes and Commits
@@ -69,11 +72,24 @@ A squash merge of several commits keeps neither the commits' trailers nor which 
 - In the pull request, each Change's `changed_paths` equals what its commits change, and its `branch_commits` are its commits (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
 - On the default branch, a squash commit's changed paths are the union of its Changes' `changed_paths`; a path listed that exists on neither side (added and removed again) is allowed (`CHANGE_PATHS_MATCH_SQUASH`).
 
-Where it is off, no Change stores `changed_paths` or `branch_commits` (`CHANGE_PATHS_POLICY`): git gives them from the commits that name it.
+- Beside them, each Change stores `assumption_paths`, written by the same command: for each Assumption its commits name in a `Relies-On-Assumption-UUID` trailer, the paths those commits change, Change and Assumption records left out, since the squash keeps none of those trailers either (§ Assumption Trailers). In the pull request they equal what those commits change (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
+
+Where it is off, no Change stores `changed_paths`, `branch_commits` or `assumption_paths` (`CHANGE_PATHS_POLICY`): git gives them from the commits that name it.
 
 ## Repairing Commits Made Without the Hook
 
 `engine-record add-missing-change-trailers` trailers every commit missing its trailer that no remote-tracking branch holds, by the same rule: `--assign COMMIT=CHANGE` is the explicit choice for one commit, the Changes open at HEAD claim paths, and the worktree's selection decides the rest. A clean merge stays without one. It makes the commits again over the same trees, authors, committers and times, so the working tree and index never change, and moves the branch once, only when every commit could be assigned; `--dry-run` shows the plan. **A pushed commit is never rewritten**: it is reported, and it stays without its trailer. Run it before the first push. It refuses while a merge, rebase, cherry-pick or revert is in progress. A signed commit is signed again with the key git is configured to sign with (`user.signingkey`, and `gpg.format` for an SSH or X.509 key); where git cannot sign, the repair is refused, naming that fix, and nothing is rewritten, so a signature is never dropped. An unsigned commit stays unsigned.
+
+## Assumption Trailers
+
+A commit names each Assumption its files rest on in a `Relies-On-Assumption-UUID: <assumption_uuid>` trailer, one for each, beside its one `Change-UUID` (`git commit --trailer 'Relies-On-Assumption-UUID: …'`). Why: `decision:2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap`.
+
+- **Read from the trailer block alone**, as git reads trailers (git-interpret-trailers Documentation, Git project, https://git-scm.com/docs/git-interpret-trailers, § Description, read 2026-12-16); the key quoted anywhere else in a message names nothing.
+- **A commit naming an Assumption holds only files resting on every Assumption it names.** Commit the Change and Assumption records on their own, since they never rest on one. The `commit-msg` hook refuses a trailer naming no Assumption record in the tree being committed, and one on a commit holding a Change or Assumption record; whether each other file rests on the Assumption is the committer's to judge.
+- **A merge or a squash takes none.** Its files were committed under their Assumptions already, or, where squash merging is on, are stored in the relying Change's `assumption_paths` (§ Squash Merging); the hook refuses one.
+- **The Change whose commit names an Assumption relies on it**, listing it in `relies_on_assumptions`.
+- **Before a push**, `engine-record add-assumption-trailers COMMIT=ASSUMPTION_UUID… [--dry-run]` adds trailers to unpushed commits, making each again over the same tree as `add-missing-change-trailers` does and signing a signed one again; a pushed commit is never rewritten, so a file found later to rest on the Assumption is named by the next commit that changes it.
+- **What it gives.** The files committed under an Assumption, not every file that rests on it: every path a commit naming it changed, and, where squash merging is on, the paths a relying Change stores for it, each from its first such commit and shown present, moved or gone (`guideline:finding-context`).
 
 ## The Checks
 
@@ -86,8 +102,10 @@ Where it is off, no Change stores `changed_paths` or `branch_commits` (`CHANGE_P
 | `CHANGE_TRAILER_RESOLVES` | A trailer is not a version 7 UUID, names no Change record at `head`, or, outside a merge, names a Change already merged |
 | `CHANGE_HAS_COMMITS` | A Change opened in the range has no commit that changes anything but Change records |
 | `CHANGE_RECORDS_IN_COMMITS` | A Change declares a record its commits did not touch, its commits touch a record it does not declare, two Changes alter one record, its record is outside its day's folder, or, on the default branch, a merged Change record was edited (`guideline:versioning` § The Index) |
-| `CHANGE_PATHS_POLICY` | Where squash is allowed, a Change opened in the range stores no `changed_paths`; where it is not, any Change stores them (record lint) |
-| `CHANGE_PATHS_MATCH_SQUASH` | Where squash is allowed, stored paths differ from the commits', or a squash commit's paths from its Changes' |
+| `CHANGE_PATHS_POLICY` | Where squash is allowed, a Change opened in the range stores no `changed_paths`, or no `assumption_paths` where its commits name an Assumption; where it is not, any Change stores them (record lint) |
+| `CHANGE_PATHS_MATCH_SQUASH` | Where squash is allowed, stored paths differ from the commits', `assumption_paths` from what the commits naming each Assumption change, or a squash commit's paths from its Changes' |
+| `ASSUMPTION_TRAILER_RESOLVES` | A `Relies-On-Assumption-UUID` trailer names no Assumption record at `head` |
+| `ASSUMPTION_TRAILER_RELIED_ON` | A commit names an Assumption its Change does not list in `relies_on_assumptions` |
 | `CHANGE_SQUASH_ALLOWED` | With `--default-branch`, a commit landed carrying several Changes where squash merging is off |
 | `CHANGE_REVIEWED` | A Change opened in the range carries neither a member's mark nor, where none of its paths requires one, a guardrail's pass shown by a run log the range adds. `change_signer` is read from the tree that merges the Change |
 | `CHANGED_PART_BACKED` | Where a standard's header names a Decision the range adds, a part of it the range adds, changes, moves or retitles is named in `backs_section` on no such Decision's entry, by its heading or one above it; a removed part is answered for by the part above it, and a removed top-level part or a changed opening by a new Decision backing the standard whole. A standard the range adds is backed whole or part by part; the header is no part. A top-level part only correcting commits changed, each under Changes recording the standard `corrected`, needs no Decision. Read from where the base meets the head (`decision:2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them`) |
