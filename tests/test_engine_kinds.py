@@ -375,3 +375,50 @@ class TestNewRecordOfADeclaredKind:
         (engine_with_postures / "record-kinds.yaml").unlink()
         with pytest.raises(SystemExit):
             self.new(engine_with_postures, "--field", "standing=active")
+
+
+class TestIndexedKinds:
+    """A kind declared `indexed` has every record listed in its index registry, created where it is missing."""
+
+    def new(self, root: Path, slug: str = "bold") -> int:
+        return record_main(["new", "--root", str(root), "posture", "--slug", slug, "--title", slug.title(), "--field", "standing=active"])
+
+    def test_a_new_record_creates_the_kinds_missing_index(self, engine_with_postures: Path) -> None:
+        declare(engine_with_postures, posture_kind(indexed=True))
+        (engine_with_postures / "postures" / "careful.md").unlink()
+        assert self.new(engine_with_postures) == 0
+        index = (engine_with_postures / "postures" / "registry.md").read_text(encoding="utf-8")
+        assert "registry_slug: postures\n" in index and "# Posture Registry\n" in index
+        assert index.endswith("| Posture | Title |\n| --- | --- |\n| `posture:bold` | Bold |\n")
+        assert findings(engine_with_postures) == []
+
+    def test_a_record_no_index_lists_is_reported(self, engine_with_postures: Path) -> None:
+        declare(engine_with_postures, posture_kind(indexed=True))
+        assert [(finding.check_id, finding.path) for finding in findings(engine_with_postures)] == [
+            ("RECORD_INDEXED", "postures/careful.md")
+        ]
+        assert self.new(engine_with_postures) == 0
+        assert [(finding.check_id, finding.path) for finding in findings(engine_with_postures)] == [
+            ("RECORD_INDEXED", "postures/careful.md")
+        ]
+
+    def test_a_kind_not_indexed_is_never_listed_even_where_an_index_exists(self, engine_with_postures: Path) -> None:
+        index = engine_with_postures / "postures" / "registry.md"
+        index.write_text("# Postures\n\n| Posture | Title |\n| --- | --- |\n", encoding="utf-8")
+        assert self.new(engine_with_postures) == 0
+        assert "posture:bold" not in index.read_text(encoding="utf-8")
+        assert "RECORD_INDEXED" not in [finding.check_id for finding in findings(engine_with_postures)]
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"indexed": False},
+            {"indexed": "yes"},
+            {"indexed": True, "homes": ["{standing}/{slug}.md"]},
+            {"indexed": True, "homes": ["{slug}.md"]},
+        ],
+    )
+    def test_indexed_is_true_on_a_kind_created_in_a_named_directory(self, engine_with_postures: Path, overrides: dict[str, Any]) -> None:
+        declare(engine_with_postures, posture_kind(**overrides))
+        messages = [finding.message for finding in findings(engine_with_postures) if finding.check_id == "EXTENSION_DECLARATION"]
+        assert any("indexed is `true` when present" in message for message in messages)

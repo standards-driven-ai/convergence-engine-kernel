@@ -389,10 +389,30 @@ class TestModuleIndexRows:
             create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
         assert not list(module.rglob("*-inside.md"))
 
-    def test_with_no_index_anywhere_the_record_is_written_unlisted(self, tmp_path: Path) -> None:
+    def test_with_no_index_anywhere_the_repositorys_index_is_created_with_the_modules_section(self, tmp_path: Path) -> None:
         module = held_module(tmp_path, None)
         path = create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
-        assert path.is_file() and not list(tmp_path.rglob("registry.md"))
+        text = (tmp_path / "decisions" / "registry.md").read_text()
+        assert path.is_file() and text.startswith("---\nregistry_uuid: ") and "registry_slug: decisions\n" in text
+        assert section_of(text, MODULE_HEADING) == (
+            "\n`standard-modules/writing/decisions/`.\n\n| Decision | Title |\n| --- | --- |\n| `decision:2026-11-25-inside` | Inside |\n"
+        )
+        assert not (module / "decisions" / "registry.md").exists()
+
+    def test_a_module_that_is_its_own_repository_gets_its_own_index(self, tmp_path: Path) -> None:
+        module = held_module(tmp_path / "outer", None)
+        (module / ".git").mkdir()
+        create_principle(module, "plain-words", "Plain words")
+        text = (module / "principles" / "registry.md").read_text()
+        assert text.rstrip().endswith("| Principle | Title |\n| --- | --- |\n| `principle:plain-words` | Plain words |")
+        assert "## In the" not in text and not (tmp_path / "outer" / "principles").exists()
+
+    def test_a_repositorys_own_record_goes_to_its_table_before_the_modules_sections(self, tmp_path: Path) -> None:
+        held_module(tmp_path)
+        create_decision(tmp_path, DAY, "outside", "Outside", ["vocabulary"])
+        text = (tmp_path / "decisions" / "registry.md").read_text()
+        assert "| `decision:2026-11-01-a` | A |\n| `decision:2026-11-25-outside` | Outside |\n\n" + MODULE_HEADING in text
+        assert text.count("2026-11-25-outside") == 1
 
     def test_an_index_above_the_repository_is_never_written(self, tmp_path: Path) -> None:
         (tmp_path / "decisions").mkdir()
@@ -400,6 +420,138 @@ class TestModuleIndexRows:
         module = held_module(tmp_path / "repository", None)
         create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
         assert (tmp_path / "decisions" / "registry.md").read_text() == SECTIONED_REGISTRY
+
+
+def governed_module(root: Path) -> Path:
+    """The `writing` module held by the engine at `root`, whose records lint governs."""
+    config = root / ".engine-lint.yaml"
+    config.write_text(config.read_text(encoding="utf-8").replace("governed_dirs:\n", "governed_dirs:\n  - standard-modules\n", 1))
+    return held_module(root, None)
+
+
+def index_findings(root: Path) -> list[tuple[str, str, str]]:
+    return [
+        (finding.check_id, finding.path, finding.message)
+        for finding in lint(root)
+        if finding.check_id in {"REGISTRY_SYNC", "RECORD_INDEXED"}
+    ]
+
+
+class TestModuleIndexLint:
+    """Lint reads the module-section layout: a module's records listed in its section of the repository's index, or in the
+    module's own index, are listed; one no index lists is reported."""
+
+    def test_a_modules_rows_in_its_section_of_a_configured_index_are_in_step(self, engine_repository: Path) -> None:
+        module = governed_module(engine_repository)
+        create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        assert "## In the `writing` Module" in (engine_repository / "decisions" / "registry.md").read_text()
+        assert index_findings(engine_repository) == []
+
+    def test_a_modules_record_missing_from_a_configured_index_is_registry_sync(self, engine_repository: Path) -> None:
+        module = governed_module(engine_repository)
+        create_decision(module, DAY, "inside", "Inside", ["vocabulary"])
+        index = engine_repository / "decisions" / "registry.md"
+        index.write_text(index.read_text().replace("| `decision:2026-11-25-inside` | Inside |\n", ""))
+        assert index_findings(engine_repository) == [("REGISTRY_SYNC", "decisions/registry.md", "not listed: decision:2026-11-25-inside")]
+
+    def test_a_record_its_modules_own_index_lists_is_listed(self, engine_repository: Path) -> None:
+        module = governed_module(engine_repository)
+        (module / "principles").mkdir()
+        (module / "principles" / "registry.md").write_text("# Own\n\n| Principle | Title |\n| --- | --- |\n", encoding="utf-8")
+        create_principle(module, "plain-words", "Plain words")
+        assert index_findings(engine_repository) == []
+        own = module / "principles" / "registry.md"
+        own.write_text(own.read_text().replace("| `principle:plain-words` | Plain words |\n", ""))
+        assert index_findings(engine_repository) == [
+            (
+                "RECORD_INDEXED",
+                "standard-modules/writing/principles/plain-words.md",
+                "no index lists principle:plain-words; its row belongs in `standard-modules/writing/principles/registry.md`",
+            )
+        ]
+
+    def test_a_record_whose_index_is_missing_is_reported(self, engine_repository: Path) -> None:
+        module = governed_module(engine_repository)
+        create_principle(module, "plain-words", "Plain words")
+        assert index_findings(engine_repository) == []
+        (engine_repository / "principles" / "registry.md").unlink()
+        assert index_findings(engine_repository) == [
+            (
+                "RECORD_INDEXED",
+                "standard-modules/writing/principles/plain-words.md",
+                "no index lists principle:plain-words; its row belongs in `principles/registry.md`, which is missing",
+            )
+        ]
+
+    def test_a_created_index_is_an_index_not_a_standard(self, engine_repository: Path) -> None:
+        create_principle(engine_repository, "plain-words", "Plain words")
+        assert not [finding for finding in lint(engine_repository) if finding.path == "principles/registry.md"]
+
+
+class TestMissingIndexes:
+    """No record of an indexed kind is left unlisted: where its index is missing, engine-record creates it with the row."""
+
+    def test_a_missing_index_the_scaffold_writes_is_created_from_the_scaffolds_template(self, tmp_path: Path) -> None:
+        create_decision(tmp_path, DAY, "first", "First", ["vocabulary"])
+        text = (tmp_path / "decisions" / "registry.md").read_text()
+        assert 'title: "Decision Registry"\n' in text and "registry_slug: decisions\n" in text
+        assert text.endswith("| Decision | Title |\n| --- | --- |\n| `decision:2026-11-25-first` | First |\n")
+
+    @pytest.mark.parametrize(
+        ("make", "index", "heading"),
+        [
+            (lambda root: create_principle(root, "plain-words", "Plain words"), "principles/registry.md", "Principle"),
+            (lambda root: create_guideline(root, "plain-words", "Plain words"), "guidelines/registry.md", "Guideline"),
+        ],
+    )
+    def test_each_indexed_kind_gets_its_own_index(self, tmp_path: Path, make: Callable[[Path], Path], index: str, heading: str) -> None:
+        make(tmp_path)
+        text = (tmp_path / index).read_text()
+        assert f"| {heading} | Title |\n| --- | --- |\n" in text and "Plain words |\n" in text
+
+    def test_a_kind_the_scaffold_has_no_index_for_gets_the_kernels_index_template(
+        self, tmp_path: Path, record_minter: Callable[[], str]
+    ) -> None:
+        create_principle(tmp_path, "plain-words", "Plain words", mint=record_minter)
+        text = (tmp_path / "principles" / "registry.md").read_text()
+        assert text.startswith("---\nregistry_uuid: ") and "registry_slug: principles\n" in text
+        assert 'title: "Principle Registry"\n' in text and "\n# Principle Registry\n" in text and "#  " not in text
+        assert "`engine-record new principle`" in text and "Template guidance" not in text
+        assert text.endswith("| Principle | Title |\n| --- | --- |\n| `principle:plain-words` | Plain words |\n")
+
+    def test_the_created_index_lints_clean(self, engine_repository: Path) -> None:
+        index = engine_repository / "decisions" / "registry.md"
+        index.unlink()
+        decision(engine_repository)
+        assert index.is_file() and lint_clean(engine_repository)
+
+    def test_a_kind_that_is_not_indexed_gets_no_index(self, engine_repository: Path) -> None:
+        backlog_item(engine_repository)
+        assert not (engine_repository / "backlog" / "registry.md").exists()
+
+    def test_an_existing_index_is_never_replaced(self, tmp_path: Path) -> None:
+        (tmp_path / "principles").mkdir()
+        (tmp_path / "principles" / "registry.md").write_text("# Mine\n\n| P | T |\n| --- | --- |\n", encoding="utf-8")
+        create_principle(tmp_path, "plain-words", "Plain words")
+        assert (
+            tmp_path / "principles" / "registry.md"
+        ).read_text() == "# Mine\n\n| P | T |\n| --- | --- |\n| `principle:plain-words` | Plain words |\n"
+
+
+class TestAppendIndexRow:
+    def test_the_row_closes_the_last_table_before_the_first_modules_section(self) -> None:
+        text = append_index_row(SECTIONED_REGISTRY, "| `decision:x` | X |")
+        assert "| `decision:2026-11-01-a` | A |\n| `decision:x` | X |\n\n" + MODULE_HEADING in text
+        assert text.count("decision:x") == 1
+
+    def test_a_registry_with_only_module_sections_is_refused(self) -> None:
+        only_sections = f"# R\n\n{MODULE_HEADING}\n\n`m/`.\n\n| Decision | Title |\n| --- | --- |\n"
+        with pytest.raises(MalformedRecord, match="repository's own records"):
+            append_index_row(only_sections, "| `decision:x` | X |")
+
+    def test_another_heading_does_not_end_the_repositorys_tables(self) -> None:
+        text = append_index_row("# R\n\n## Notes\n\n| D | T |\n| --- | --- |\n| `d:a` | A |\n", "| `d:b` | B |")
+        assert text.endswith("| `d:a` | A |\n| `d:b` | B |\n")
 
 
 class TestAppendModuleIndexRow:

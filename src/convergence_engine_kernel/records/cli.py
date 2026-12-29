@@ -288,11 +288,11 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     consideration.add_argument("--earlier-pass", default=None, help="the UUID of the pass this one follows")
     consideration.add_argument("--prior-work", action="append", default=[], help="the UUID of earlier work this pass starts from (repeat)")
 
-    member = kinds.add_parser("member", help="a member of the group, at members/{slug}.md, listed in members/registry.md when it exists")
+    member = kinds.add_parser("member", help="a member of the group, at members/{slug}.md, listed in members/registry.md")
     member.add_argument("--slug", required=True, help="a handle: never a name, an account or an address")
     member.add_argument("--title", required=True, help="the member's role in the group, in a few words; becomes its H1")
 
-    grant = kinds.add_parser("grant", help="a draft grant, at grants/{date}-{slug}.md, listed in grants/registry.md when it exists")
+    grant = kinds.add_parser("grant", help="a draft grant, at grants/{date}-{slug}.md, listed in grants/registry.md")
     grant.add_argument("--slug", required=True, help="the words after the date, joined by hyphens; never the member's handle")
     grant.add_argument("--title", required=True, help="what the grant gives; becomes its H1")
     grant.add_argument("--member-uuid", required=True, help="the member_uuid of the member who holds it")
@@ -404,14 +404,12 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     answer.add_argument("--answer", required=True, help="a value from registry:ask-answers")
     answer.add_argument("--stated-at", required=True, help="when the member answered, with an offset (ISO 8601); written in UTC")
 
-    principle = kinds.add_parser("principle", help="a principle, at principles/{slug}.md, listed in principles/registry.md if it exists")
+    principle = kinds.add_parser("principle", help="a principle, at principles/{slug}.md, listed in principles/registry.md")
     principle.add_argument("--slug", required=True, help="the principle's slug")
     principle.add_argument("--title", required=True, help="the principle's title; becomes its H1")
     _add_scope_argument(principle)
 
-    fact = kinds.add_parser(
-        "fact", help="a stable fact concluded from sources, at facts/{slug}.md, listed in facts/registry.md if it exists"
-    )
+    fact = kinds.add_parser("fact", help="a stable fact concluded from sources, at facts/{slug}.md, listed in facts/registry.md")
     fact.add_argument("--slug", required=True, help="the fact's slug")
     fact.add_argument("--title", required=True, help="the fact in a few words; becomes its H1")
     fact.add_argument("--source", action="append", default=[], help="the UUID of a record the fact was concluded from (repeat)")
@@ -419,9 +417,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     fact.add_argument("--recheck-on", type=_date, default=None, help="the day after which it is rechecked")
     fact.add_argument("--recheck-when", default=None, help="the event that would change it")
     _add_scope_argument(fact)
-    pattern = kinds.add_parser(
-        "pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md if it exists"
-    )
+    pattern = kinds.add_parser("pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md")
     pattern.add_argument("--slug", required=True, help="the pattern's slug")
     pattern.add_argument("--title", required=True, help="the pattern's title; becomes its H1")
     pattern.add_argument(
@@ -431,7 +427,7 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     )
     _add_scope_argument(pattern)
 
-    tension = kinds.add_parser("tension", help="a tension between two principles, at tensions/{slug}.md")
+    tension = kinds.add_parser("tension", help="a tension between two principles, at tensions/{slug}.md, listed in tensions/registry.md")
     tension.add_argument("--slug", required=True, help="the tension's slug")
     tension.add_argument("--title", required=True, help="the tension's title; becomes its H1")
     tension.add_argument("--principle", action="append", required=True, help="the UUID of one of the two principles (twice)")

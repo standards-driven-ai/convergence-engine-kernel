@@ -912,9 +912,10 @@ class TestModulesHeldInARepository:
         )
         layered = f"{{scope_kind: standard-module, standard_module_uuid: {LAYERED_UUID}, standard_module_slug: layered-functions}}"
         decision.write_text(text.replace("{scope}", layered), encoding="utf-8")
-        assert lint_with_modules(held) == []
+        # The Decision is written by hand, so no index lists it; that rule is not the subject here.
+        assert [finding for finding in lint_with_modules(held) if finding.check_id != "RECORD_INDEXED"] == []
         decision.write_text(text.replace("{scope}", "{scope_kind: repository-wide}"), encoding="utf-8")
-        found = lint_with_modules(held)
+        found = [finding for finding in lint_with_modules(held) if finding.check_id != "RECORD_INDEXED"]
         assert [finding.check_id for finding in found] == ["FIELD_VALUE"]
         assert "the standard module the record sits in" in found[0].message
 
@@ -1730,8 +1731,9 @@ class TestFacets:
         (held / ".engine-lint.yaml").write_text(
             "governed_dirs: [standard-modules]\nscanned_suffixes: []\nexcluded_dirs: [.git]\n", encoding="utf-8"
         )
-        # The facet registry is a standard like any vocabulary, so it names its Decision; that rule is not the subject here.
-        assert [finding for finding in lint_with_modules(held) if finding.check_id != "STANDARD_BACKED"] == []
+        # The facet registry is a standard like any vocabulary, so it names its Decision, and is listed in an index; those rules
+        # are not the subject here.
+        assert [finding for finding in lint_with_modules(held) if finding.check_id not in {"STANDARD_BACKED", "RECORD_INDEXED"}] == []
         stray = held / "standard-modules/general/http-apis/conditional-parts/edge-network-cdn/standard.md"
         stray.parent.mkdir(parents=True)
         stray.write_text("## At the edge\n")

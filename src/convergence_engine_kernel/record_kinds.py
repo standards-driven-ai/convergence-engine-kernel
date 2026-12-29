@@ -21,6 +21,7 @@ from convergence_engine_kernel.record_scopes import StandardModuleIdentity
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 DECLARATION_FILE = "record-kinds.yaml"
+INDEX_REGISTRY_FILE = "registry.md"
 
 SLUG_WORD = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 SLUG_PATTERN = re.compile(rf"^{SLUG_WORD}$")
@@ -61,6 +62,7 @@ class RecordKind:
     record_schema_version: int = 1  # the kind's current schema version; each record states the one it was written to
     purpose: str | None = None  # one sentence saying what the kind's records hold (guideline:record-kind-standard)
     required_any_of: tuple[tuple[str, ...], ...] = ()  # groups of which a record holds at least one field
+    indexed: bool = False  # every record is listed in the kind's index registry (`index_registry`)
 
     @property
     def uuid_version(self) -> int:
@@ -77,6 +79,12 @@ class RecordKind:
     @property
     def slug_pattern(self) -> re.Pattern[str]:
         return SLUG_PATTERN_OF_FORM[self.slug_form]
+
+    @property
+    def index_registry(self) -> str | None:
+        """Where an indexed kind's index registry sits, relative to the repository or standard module that holds its records:
+        `registry.md` in the first directory of the home records are created at. None for a kind that is not indexed."""
+        return f"{PurePosixPath(self.homes[-1]).parts[0]}/{INDEX_REGISTRY_FILE}" if self.indexed else None
 
     @property
     def is_sealed(self) -> bool:
@@ -300,6 +308,7 @@ def parse_kind(raw: dict[str, Any]) -> RecordKind:
         record_schema_version=raw["record_schema_version"],
         purpose=raw.get("purpose"),
         required_any_of=tuple(tuple(group) for group in raw.get("required_any_of", [])),
+        indexed=raw.get("indexed") is True,
     )
 
 

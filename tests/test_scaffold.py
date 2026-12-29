@@ -85,6 +85,7 @@ EXPECTED_FILES = sorted(
         "templates/records/fact.template.md",
         "templates/records/guardrail.template.md",
         "templates/records/guideline.template.md",
+        "templates/records/index-registry.template.md",
         "templates/records/objection.template.md",
         "templates/records/pattern.template.md",
         "templates/records/principle.template.md",

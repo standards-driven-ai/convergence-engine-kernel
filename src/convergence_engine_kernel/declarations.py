@@ -7,6 +7,7 @@ reads a file or raises for a malformed declaration.
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.identity import IdentityClass
@@ -82,6 +83,7 @@ _KIND_KEYS = frozenset(
         "governed_by",
         "folder_record",
         "read_whole",
+        "indexed",
         "template",
         "record_schema_version",
         "purpose",
@@ -332,6 +334,7 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         problems.append(_problem(f"kind {label}: purpose is one sentence saying what the kind's records hold"))
     if "read_whole" in kind and kind["read_whole"] is not True:
         problems.append(_problem(f"kind {label}: read_whole is `true` when present, left out otherwise"))
+    problems.extend(_indexed_problems(label, kind, homes))
     markers = kind.get("section_markers", {})
     if not isinstance(markers, dict) or not all(isinstance(text, str) and section in kind["sections"] for section, text in markers.items()):
         problems.append(_problem(f"kind {label}: section_markers maps a declared section to the text it must hold"))
@@ -348,6 +351,19 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
 def home_field_names(home: str) -> list[str]:
     """The record fields a home names a directory after: every `{field_name}` but `{slug}`."""
     return [name for name in HOME_FIELD_PLACEHOLDER.findall(home) if name != SLUG_PLACEHOLDER]
+
+
+def _indexed_problems(label: str, kind: dict[str, Any], homes: Any) -> list[DeclarationProblem]:
+    """`indexed` is `true` when present, on a Markdown kind whose records are created in a named directory, where its index
+    registry sits."""
+    if "indexed" not in kind:
+        return []
+    created_at = homes[-1] if _is_text_list(homes) and homes else ""
+    first_directory = PurePosixPath(created_at).parts[0] if "/" in created_at else ""
+    if kind["indexed"] is not True or kind.get("storage") != "markdown" or not first_directory or "{" in first_directory:
+        message = "indexed is `true` when present, on a Markdown kind whose last home starts with a named directory"
+        return [_problem(f"kind {label}: {message}")]
+    return []
 
 
 def _home_field_problems(label: str, homes: Any, fields: dict[Any, Any]) -> list[DeclarationProblem]:

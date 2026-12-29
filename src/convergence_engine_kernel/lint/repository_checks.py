@@ -222,3 +222,41 @@ def check_stored_standing(local: list[RecordSummary], held_modules: Iterable[tup
     stored = [summary.path for summary in local if summary.standing == DRAFT_STANDING]
     stored += [manifest_path for _, manifest_path, standing in held_modules if standing == DRAFT_STANDING]
     return [Finding("STORED_STANDING", path, message) for path in stored]
+
+
+def index_registry_of(index_registry: str, module_root: str | None, exists: Callable[[str], bool]) -> str:
+    """The index registry that lists a record: its standard module's own `index_registry` where the module keeps one, else the
+    repository's, where a module's records sit in the module's section (artifact-types/registry.md § Registry)."""
+    own = f"{module_root}/{index_registry}" if module_root is not None else index_registry
+    return own if exists(own) else index_registry
+
+
+def is_index_registry_path(path: str, index_registries: Iterable[str], module_roots: Iterable[str]) -> bool:
+    """Whether `path` is where an indexed kind's index registry sits, at the repository's root or a standard module's."""
+    roots = ("", *(f"{root}/" for root in module_roots))
+    return any(path == f"{root}{index}" for index in index_registries for root in roots)
+
+
+def check_records_indexed(
+    local: Iterable[RecordSummary],
+    index_registries: Mapping[str, str | None],
+    module_root_of: Callable[[str], str | None],
+    exists: Callable[[str], bool],
+    listed_in: Callable[[str], frozenset[tuple[str, str]]],
+    checked_by_registry_sync: frozenset[str],
+) -> list[Finding]:
+    """Every record of an indexed kind is listed in the index registry that lists it (`index_registry_of`); a missing index
+    lists nothing. An index the lint configuration names is left to REGISTRY_SYNC, which reports its unlisted records. An
+    index registry is not itself listed."""
+    findings: list[Finding] = []
+    for summary in local:
+        index_registry = index_registries.get(summary.kind_name)
+        if index_registry is None or summary.path.rsplit("/", 1)[-1] == "registry.md":
+            continue
+        index = index_registry_of(index_registry, module_root_of(summary.path), exists)
+        if index in checked_by_registry_sync or (summary.cited_as, summary.slug) in listed_in(index):
+            continue
+        missing = "" if exists(index) else ", which is missing"
+        message = f"no index lists {summary.cited_as}:{summary.slug}; its row belongs in `{index}`{missing}"
+        findings.append(Finding("RECORD_INDEXED", summary.path, message))
+    return findings

@@ -123,12 +123,14 @@ from convergence_engine_kernel.lint.recorded_by_checks import (
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
     check_index_registry,
+    check_records_indexed,
     check_references,
     check_standards_backed,
     check_stored_standing,
     check_unique_slugs,
     check_unique_uuids,
     checked_references,
+    is_index_registry_path,
     parse_index_registry,
     records_by_uuid,
 )
@@ -714,20 +716,60 @@ def _check_index_registries(
     files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, summaries: list[RecordSummary]
 ) -> list[Finding]:
     findings: list[Finding] = []
+    held_module_roots = module_roots(files.paths)
     for registry_path, kind_name in config.index_registries.items():
         if registry_path not in files.paths:
             findings.append(Finding("REGISTRY_SYNC", registry_path, "the index registry named in the lint configuration is missing"))
             continue
         directory = PurePosixPath(registry_path).parent
-        # A kind whose home names a directory after a field (patterns under their type) is listed from below its index.
+        # A kind whose home names a directory after a field (patterns under their type) is listed from below its index; a
+        # standard module that keeps no index of its own is listed in its section of this one.
         present = {
             summary.slug
             for summary in summaries
-            if summary.kind_name == kind_name and directory in PurePosixPath(summary.path).parents and summary.path != registry_path
+            if summary.kind_name == kind_name
+            and summary.path != registry_path
+            and _listed_under(summary.path, directory, module_root_of(summary.path, held_module_roots), files.paths)
         }
         index = parse_index_registry(registry_path, files.text(registry_path))
         findings.extend(check_index_registry(index, kind_name, kinds[kind_name].cited_as, present))
     return findings
+
+
+def _listed_under(path: str, directory: PurePosixPath, module_root: str | None, paths: frozenset[str]) -> bool:
+    """Whether the repository's index of `directory` lists the record at `path`: one under the directory itself, or under the
+    same directory of a standard module that keeps no index there of its own."""
+    parents = PurePosixPath(path).parents
+    if module_root is None:
+        return directory in parents
+    return f"{module_root}/{directory}/registry.md" not in paths and PurePosixPath(module_root) / directory in parents
+
+
+def _check_records_indexed(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, local: list[RecordSummary]) -> list[Finding]:
+    held_module_roots = module_roots(files.paths)
+    listed: dict[str, frozenset[tuple[str, str]]] = {}
+
+    def listed_in(index: str) -> frozenset[tuple[str, str]]:
+        if index not in listed:
+            listed[index] = frozenset(parse_index_registry(index, files.text(index)).listed) if index in files.paths else frozenset()
+        return listed[index]
+
+    return check_records_indexed(
+        local,
+        {kind.name: kind.index_registry for kind in kinds.kinds},
+        lambda path: module_root_of(path, held_module_roots),
+        lambda path: path in files.paths,
+        listed_in,
+        frozenset(config.index_registries),
+    )
+
+
+def _index_registry_paths(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds) -> set[str]:
+    """The index registries here: those the lint configuration names, and each indexed kind's at the root or a standard
+    module's."""
+    declared = [kind.index_registry for kind in kinds.kinds if kind.index_registry is not None]
+    held_module_roots = module_roots(files.paths)
+    return set(config.index_registries) | {path for path in files.paths if is_index_registry_path(path, declared, held_module_roots)}
 
 
 def _structure_reference_problems(files: RepositoryFiles, raw: Any, known_check_ids: frozenset[str]) -> list[str]:
@@ -1375,7 +1417,8 @@ def lint_scope(
     findings.extend(check_undeclared_tensions(local, installed))
     findings.extend(check_ended_principles(local, by_uuid))
     findings.extend(_check_index_registries(files, config, kinds, local))
-    findings.extend(check_standards_backed(local, texts, config.index_registries))
+    findings.extend(_check_records_indexed(files, config, kinds, local))
+    findings.extend(check_standards_backed(local, texts, _index_registry_paths(files, config, kinds)))
     findings.extend(check_stored_standing(local, _held_module_standings(files)))
     findings.extend(_check_configuration_described(files))
     findings.extend(_check_group_configuration(files))

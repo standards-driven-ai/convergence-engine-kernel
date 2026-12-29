@@ -1,6 +1,7 @@
 """Pure building blocks for a new record: validated slugs, rendered templates, index rows."""
 
 import datetime
+import re
 from string import Template
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
@@ -73,6 +74,18 @@ def index_row(kind_name: str, slug: str, title: str) -> str:
     return f"| `{kind_name}:{slug}` | {title} |"
 
 
+MODULE_SECTION_HEADING = re.compile(r"^## In the `[^`]+` Module$")
+
+
+def module_section_heading(standard_module_slug: str) -> str:
+    """The heading of the section of an index registry that lists one standard module's records."""
+    return f"## In the `{standard_module_slug}` Module"
+
+
+def is_module_section_heading(line: str) -> bool:
+    return MODULE_SECTION_HEADING.match(line) is not None
+
+
 def append_module_index_row(registry_text: str, heading: str, location_line: str, row: str) -> str:
     """The registry with `row` closing the table of the section `heading` opens, the section that lists one standard module's
     records; a missing section is added at the end in the same layout: the heading, the line naming where the module's records
@@ -94,9 +107,12 @@ def append_module_index_row(registry_text: str, heading: str, location_line: str
 
 
 def append_index_row(registry_text: str, row: str) -> str:
+    """The registry with `row` closing its last table before the first standard module's section, the table that lists the
+    repository's own records."""
     lines = registry_text.splitlines()
-    table_lines = [index for index, line in enumerate(lines) if line.startswith("|")]
+    first_section = next((index for index, line in enumerate(lines) if is_module_section_heading(line)), len(lines))
+    table_lines = [index for index, line in enumerate(lines[:first_section]) if line.startswith("|")]
     if len(table_lines) < 2:
-        raise MalformedRecord("the index registry has no table to add a row to")
+        raise MalformedRecord("the index registry has no table for the repository's own records to add a row to")
     insert_at = table_lines[-1] + 1
     return "\n".join([*lines[:insert_at], row, *lines[insert_at:]]) + "\n"

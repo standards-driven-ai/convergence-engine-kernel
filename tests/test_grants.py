@@ -635,10 +635,36 @@ ALL_STATEMENT = "  - {effect: allow, capabilities: [ratify-decision, grant-capab
 VOCABULARY_STATEMENT = "  - {effect: allow, capabilities: [ratify-decision], within: {concerns: [vocabulary]}}\n"
 
 
+# The indexed kinds these fixtures write by hand, by directory, with a UUID for each index; `write` lists each record as
+# engine-record would, so the fixtures stay clean of RECORD_INDEXED.
+INDEXED_DIRECTORIES = {
+    "members": ("member", fixed_uuid(951, 4)),
+    "grants": ("grant", fixed_uuid(952, 4)),
+    "decisions": ("decision", fixed_uuid(953, 4)),
+}
+
+
 def write(root: Path, relative: str, text: str) -> None:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+    directory = relative.split("/", 1)[0]
+    if directory in INDEXED_DIRECTORIES and path.name != "registry.md":
+        list_in_index(root, directory, text)
+
+
+def list_in_index(root: Path, directory: str, text: str) -> None:
+    kind, index_uuid = INDEXED_DIRECTORIES[directory]
+    slug = next((line.split(": ", 1)[1] for line in text.splitlines() if line.startswith(f"{kind}_slug: ")), None)
+    if slug is None:
+        return
+    index = root / directory / "registry.md"
+    if not index.is_file():
+        header = f'---\nregistry_uuid: {index_uuid}\nregistry_slug: {directory}\ntitle: "{directory.title()}"\nrecord_schema_version: 1\n'
+        index.write_text(f"{header}standing: active\n---\n\n# {directory.title()}\n\nThe index.\n\n| Record | Title |\n| --- | --- |\n")
+    row = f"| `{kind}:{slug}` | {slug} |\n"
+    if row not in index.read_text(encoding="utf-8"):
+        index.write_text(index.read_text(encoding="utf-8") + row, encoding="utf-8")
 
 
 @pytest.fixture

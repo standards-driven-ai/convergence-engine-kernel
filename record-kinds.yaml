@@ -25,6 +25,10 @@
 # guardrail's or a checklist's `enforces` the standards it checks, and a guardrail's `mechanism` the files that carry it out; each is stated
 # only where the relation is the record's own, never repeating its kind's `governed_by`.
 # `folder_record: true` marks a kind whose record describes the folder it sits in, so every file there inherits it.
+# `indexed: true` marks a kind whose every record is listed in its index registry, `registry.md` in the first directory of
+# the kind's last home (the home `engine-record new` writes to), at the repository's root or the standard module's that holds
+# the record: `engine-record new` lists each record it creates there, creating the index where it is missing, and lint
+# reports a record no index lists (RECORD_INDEXED; artifact-types/registry.md § Registry).
 # `read_whole: true` makes engine-context-retrieval's `read` give a record of the kind whole, however long, where a long
 # file otherwise gives its outline first (a Decision's reasons run across all of its sections).
 # Only the Markdown kinds are read as records; the YAML kinds' own checks read their fields here. A standard module or an engine
@@ -48,6 +52,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["{slug}/registry.md", "registries/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/registry.template.md
     fields:
@@ -71,6 +76,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["decisions/{YYYY}/{MM}/{slug}.md"]
+    indexed: true
     slug_form: dated-words
     slug_date_field: decided_on
     template: templates/records/decision.template.md
@@ -351,6 +357,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["guardrails/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/guardrail.template.md
     fields:
@@ -416,6 +423,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["guidelines/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/guideline.template.md
     fields:
@@ -445,6 +453,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["patterns/{pattern_type}/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/pattern.template.md
     fields:
@@ -478,6 +487,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["checklists/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/checklist.template.md
     fields:
@@ -507,6 +517,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["principles/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/principle.template.md
     fields:
@@ -533,6 +544,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["tensions/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/tension.template.md
     fields:
@@ -590,6 +602,7 @@ kinds:
     storage: markdown
     repository: engine
     homes: ["facts/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/fact.template.md
     fields:
@@ -621,6 +634,7 @@ kinds:
     storage: markdown
     repository: workspace
     homes: ["members/{slug}.md"]
+    indexed: true
     slug_form: words
     template: templates/records/member.template.md
     fields:
@@ -645,6 +659,7 @@ kinds:
     storage: markdown
     repository: workspace
     homes: ["grants/{slug}.md"]
+    indexed: true
     slug_form: dated-words
     slug_date_field: starts_on
     template: templates/records/grant.template.md

@@ -331,9 +331,13 @@ class TestHoldingRepository:
                 scope=module_scope(StandardModuleIdentity(LAYERED_UUID, "layered-functions")),
             )
         found = [finding for finding in lint_with_modules(held) if "/patterns/" in finding.path or "pattern-types" in finding.path]
-        # Each pattern and the standard module's types registry is placed, typed and read; what is left is that each names its Decision.
-        assert {finding.check_id for finding in found} == {"STANDARD_BACKED"}
-        assert len(found) == 4  # three patterns and the types registry
+        # Each pattern and the standard module's types registry is placed, typed, read and, but for the registry written by hand,
+        # listed; what is left is that each names its Decision.
+        assert {finding.check_id for finding in found} == {"STANDARD_BACKED", "RECORD_INDEXED"}
+        assert [finding.path for finding in found if finding.check_id == "RECORD_INDEXED"] == [
+            f"{module.relative_to(held)}/registries/pattern-types.md"
+        ]
+        assert len(found) == 5  # three patterns and the types registry, which is also unlisted
 
     def test_held_statements_and_rings(self, held: Path) -> None:
         (held / "standard-modules/general/function-inventory/standard.md").write_text("Uses `use-case#anything`.\n", encoding="utf-8")

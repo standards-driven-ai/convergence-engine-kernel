@@ -54,6 +54,7 @@ from convergence_engine_kernel.records.render import (
     append_module_index_row,
     decision_slug,
     index_row,
+    module_section_heading,
     reference_object_lines,
     render_template,
     require_line,
@@ -69,7 +70,7 @@ from convergence_engine_kernel.utc_times import utc_text
 from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY, MEMBER_REQUEST
 
 UuidMinter = Callable[[], str]
-GUARDRAIL_REGISTRY = "guardrails/registry.md"
+INDEX_REGISTRY_TEMPLATE = "index-registry.template.md"
 
 
 def _minted_uuid(kind: RecordKind, mint: UuidMinter | None) -> str:
@@ -91,50 +92,73 @@ def _write_record(
     slug: str,
     title: str,
     text: str,
-    index_registry: str | None,
     day: datetime.date | None = None,
     field_values: dict[str, str] | None = None,
+    mint: UuidMinter | None = None,
 ) -> Path:
     path = _record_path(root, kind, slug, day, field_values)
-    listed = _listed_in_index(root, index_registry, index_row(kind.cited_as, slug, title)) if index_registry else None
+    listed = _listed_in_index(root, kind, index_row(kind.cited_as, slug, title), mint)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(header_without_empty_fields(text, kind.required_fields), encoding="utf-8")
     if listed is not None:
+        listed[0].parent.mkdir(parents=True, exist_ok=True)
         listed[0].write_text(listed[1], encoding="utf-8")
     return path
 
 
 def _repository_indexing(module_root: Path, index_registry: str) -> Path | None:
-    """The directory of the repository that indexes the records of the standard module at `module_root` in its own
-    `index_registry`: the nearest above the module holding it, never above the repository's top (where `.git` sits)."""
+    """The directory of the repository whose `index_registry` lists the records of the standard module at `module_root`:
+    the nearest above the module holding it, else the repository's top (where `.git` sits), where it is created. None where
+    the module is itself the repository, or no repository encloses it: the module then keeps its own index."""
+    if (module_root / ".git").exists():
+        return None
     for directory in module_root.parents:
-        if (directory / index_registry).is_file():
+        if (directory / index_registry).is_file() or (directory / ".git").exists():
             return directory
-        if (directory / ".git").exists():
-            return None
     return None
 
 
-def _listed_in_index(root: Path, index_registry: str, row: str) -> tuple[Path, str] | None:
-    """The index registry a new record is listed in, and its text with the record's row, read before anything is written so
-    that a row which cannot be placed refuses the record rather than being dropped. At `root`, its own index; in a standard
-    module without one, the module's section of the repository's index (`append_module_index_row`). None only where neither
-    exists: the repository keeps no index of the kind."""
-    own = root / index_registry
-    module = None if own.is_file() else module_at(root)
-    repository = _repository_indexing(root, index_registry) if module is not None else None
-    index_path = own if module is None else (repository / index_registry if repository is not None else None)
-    if index_path is None or not index_path.is_file():
+def _listed_in_index(root: Path, kind: RecordKind, row: str, mint: UuidMinter | None) -> tuple[Path, str] | None:
+    """The index registry a new record of an indexed kind is listed in, and its text with the record's row, read before
+    anything is written so that a row which cannot be placed refuses the record rather than being dropped. At `root`, its
+    own index; in a standard module without one, the module's section of the repository's index
+    (`append_module_index_row`). An index that does not exist yet is created from its template, so no record is left
+    unlisted. None only for a kind that is not indexed."""
+    index_registry = kind.index_registry
+    if index_registry is None:
         return None
-    text = index_path.read_text(encoding="utf-8")
+    module = None if (root / index_registry).is_file() else module_at(root)
+    repository = _repository_indexing(root, index_registry) if module is not None else None
+    index_path = (root if repository is None else repository) / index_registry
+    text = index_path.read_text(encoding="utf-8") if index_path.is_file() else _new_index_text(kind, index_registry, mint)
     try:
         if module is None or repository is None:
             return index_path, append_index_row(text, row)
-        heading = f"## In the `{module.standard_module_slug}` Module"
         location = f"`{(root.relative_to(repository) / PurePosixPath(index_registry).parent).as_posix()}/`."
-        return index_path, append_module_index_row(text, heading, location, row)
+        return index_path, append_module_index_row(text, module_section_heading(module.standard_module_slug), location, row)
     except MalformedRecord as error:
         raise MalformedRecord(f"{index_path}: {error}; the record is not written") from error
+
+
+def _new_index_text(kind: RecordKind, index_registry: str, mint: UuidMinter | None) -> str:
+    """A new, empty index registry for `kind`: the engine repository's template for it where the scaffold has one, else the
+    kernel's index template."""
+    registry_uuid = _minted_uuid(kernel_kinds()["registry"], mint)
+    scaffolded = kernel_data_root() / ENGINE_REPOSITORY_TEMPLATES / f"{index_registry}.tmpl"
+    if scaffolded.is_file():
+        return Template(scaffolded.read_text(encoding="utf-8")).substitute(registry_uuid=registry_uuid)
+    kind_words = kind.name.replace("_", " ")
+    kind_heading = kind_words.title()
+    values = {
+        "registry_uuid": registry_uuid,
+        "registry_slug": PurePosixPath(index_registry).parent.name,
+        "title_yaml": yaml_quoted(f"{kind_heading} Registry"),
+        "title": f"{kind_heading} Registry",
+        "kind_words": kind_words,
+        "kind_heading": kind_heading,
+        "cited_as": kind.cited_as,
+    }
+    return without_template_guidance(render_template(read_template(INDEX_REGISTRY_TEMPLATE), values))
 
 
 # Homes run four folders deep at most: a Change sits at changes/{YYYY}/{MM}/{DD}/{slug}.md.
@@ -269,7 +293,7 @@ def create_decision(
             },
         )
     )
-    return _write_record(root, kind, slug, title, text, "decisions/registry.md", decision_date)
+    return _write_record(root, kind, slug, title, text, decision_date, mint=mint)
 
 
 BARE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_./-]*$")  # written bare in a flow list; any other path is quoted
@@ -348,7 +372,7 @@ def create_change(
         )
     )
     text = text.replace("\n\n---\n", "\n---\n", 1) if not link_lines else text
-    return _write_record(root, kind, slug, title, text, None, day)
+    return _write_record(root, kind, slug, title, text, day, mint=mint)
 
 
 def create_backlog_item(
@@ -390,7 +414,7 @@ def create_backlog_item(
             },
         )
     )
-    return _write_record(root, kind, slug, title, text, None)
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 STANDARD_MODEL_GRADE = "standard"
@@ -480,7 +504,7 @@ def create_registry(root: Path, slug_words: str, title: str, mint: UuidMinter | 
             {"registry_uuid": _minted_uuid(kind, mint), "registry_slug": slug, "title_yaml": yaml_quoted(title), "title": title},
         )
     )
-    return _write_record(root, kind, slug, title, text, "registries/registry.md")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def create_guardrail(root: Path, slug_words: str, title: str, review_pass: str, mint: UuidMinter | None = None) -> Path:
@@ -501,18 +525,7 @@ def create_guardrail(root: Path, slug_words: str, title: str, review_pass: str, 
             },
         )
     )
-    _ensure_guardrail_registry(root, mint)
-    return _write_record(root, kind, slug, title, text, GUARDRAIL_REGISTRY)
-
-
-def _ensure_guardrail_registry(root: Path, mint: UuidMinter | None) -> None:
-    """Write the engine's guardrail index registry, as the scaffold does, when it is missing, so the new guardrail is listed."""
-    path = root / GUARDRAIL_REGISTRY
-    if path.is_file():
-        return
-    template = (kernel_data_root() / ENGINE_REPOSITORY_TEMPLATES / f"{GUARDRAIL_REGISTRY}.tmpl").read_text(encoding="utf-8")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(Template(template).substitute(registry_uuid=_minted_uuid(kernel_kinds()["registry"], mint)), encoding="utf-8")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def create_guideline(root: Path, slug_words: str, title: str, mint: UuidMinter | None = None) -> Path:
@@ -526,7 +539,7 @@ def create_guideline(root: Path, slug_words: str, title: str, mint: UuidMinter |
             {"guideline_uuid": _minted_uuid(kind, mint), "guideline_slug": slug, "title_yaml": yaml_quoted(title), "title": title},
         )
     )
-    return _write_record(root, kind, slug, title, text, "guidelines/registry.md")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def create_member(root: Path, slug_words: str, title: str, mint: UuidMinter | None = None) -> Path:
@@ -540,7 +553,7 @@ def create_member(root: Path, slug_words: str, title: str, mint: UuidMinter | No
             {"member_uuid": _minted_uuid(kind, mint), "member_slug": slug, "title_yaml": yaml_quoted(title), "title": title},
         )
     )
-    return _write_record(root, kind, slug, title, text, "members/registry.md")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def grant_capabilities(role: str | None, capabilities: list[str], known_capabilities: frozenset[str]) -> list[str]:
@@ -603,21 +616,21 @@ def create_grant(
             },
         )
     )
-    return _write_record(root, kind, slug, title, text, "grants/registry.md")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def create_principle(
     root: Path, slug_words: str, title: str, scope: RecordScope = REPOSITORY_WIDE_SCOPE, mint: UuidMinter | None = None
 ) -> Path:
     """A principle at `principles/{slug}.md` under `root` (a standard module's directory, with that module as its `scope`, for one
-    in a principles standard module), listed in `principles/registry.md` when that index exists."""
+    in a principles standard module), listed in its index (`_listed_in_index`)."""
     kind = kernel_kinds()["principle"]
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     _record_path(root, kind, slug)
     values = {"principle_uuid": _minted_uuid(kind, mint), "principle_slug": slug, "title_yaml": yaml_quoted(title), "title": title}
     text = without_template_guidance(render_template(read_template("principle.template.md"), {**values, "scope": scope.as_flow_mapping()}))
-    return _write_record(root, kind, slug, title, text, "principles/registry.md")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def create_pattern(
@@ -630,7 +643,7 @@ def create_pattern(
     mint: UuidMinter | None = None,
 ) -> Path:
     """A pattern at `patterns/{pattern_type}/{slug}.md` under `root` (a standard module's directory, with that module as its `scope`, for
-    one in a standard module), listed in `patterns/registry.md` when that index exists. `pattern_types` are the types in force
+    one in a standard module), listed in its index (`_listed_in_index`). `pattern_types` are the types in force
     there: the kernel's, the selected standard modules' and the repository's own."""
     kind = kernel_kinds()["pattern"]
     slug = require_slug_words(slug_words)
@@ -647,7 +660,7 @@ def create_pattern(
         "pattern_type": pattern_type,
     }
     text = without_template_guidance(render_template(read_template("pattern.template.md"), values))
-    return _write_record(root, kind, slug, title, text, "patterns/registry.md", field_values=placed)
+    return _write_record(root, kind, slug, title, text, field_values=placed, mint=mint)
 
 
 def create_tension(
@@ -677,7 +690,7 @@ def create_tension(
         "principle_lines": reference_object_lines(related),
     }
     text = without_template_guidance(render_template(read_template("tension.template.md"), values))
-    return _write_record(root, kind, slug, title, text, "tensions/registry.md")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def create_fact(
@@ -720,7 +733,7 @@ def create_fact(
         "recheck_lines": "\n".join(recheck),
     }
     text = without_template_guidance(render_template(read_template("fact.template.md"), values))
-    return _write_record(root, kind, slug, title, text, "facts/registry.md")
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def create_consideration(
@@ -761,7 +774,7 @@ def create_consideration(
         "relations": "".join(f"{relation}\n" for relation in relations),
     }
     text = without_template_guidance(render_template(read_template(f"{kind.cited_as}.template.md"), values))
-    return _write_record(root, kind, slug, title, text, None)
+    return _write_record(root, kind, slug, title, text, mint=mint)
 
 
 def _declared_field_values(kind: RecordKind, given: dict[str, str], vocabularies: Mapping[str, frozenset[str]]) -> dict[str, str]:
@@ -796,8 +809,8 @@ def create_declared(
 ) -> Path:
     """A record of any declared kind (the kernel's, a selected standard module's, the repository's own) from the template its
     declaration names, filled with the kind's identity fields, `title`, `scope`, the kind's date for a dated slug, and the
-    `--field` values. A placeholder the template keeps with no value is refused, never written blank. The record is listed
-    in the index registry at its home's first directory, `{directory}/registry.md`, when that index exists."""
+    `--field` values. A placeholder the template keeps with no value is refused, never written blank. A record of an indexed
+    kind is listed in its index registry (`_listed_in_index`), created where missing."""
     if kind.shape == "event":
         raise InvalidArgument(f"a {kind.name} is an event, written by the tool that records it, never created by hand")
     missing = [f"{name}: ${name}" for name in (kind.uuid_field, kind.slug_field) if f"${name}" not in template_text]
@@ -822,8 +835,7 @@ def create_declared(
         "scope": scope.as_flow_mapping(),
     }
     text = without_template_guidance(render_template(template_text, substitutions))
-    index = f"{PurePosixPath(kind.homes[-1]).parts[0]}/registry.md"
-    return _write_record(root, kind, slug, title, text, index, folder_day, placed)
+    return _write_record(root, kind, slug, title, text, folder_day, placed, mint=mint)
 
 
 def _require_losses(losses: list[str]) -> str:
@@ -877,7 +889,7 @@ def create_assumption(
             },
         )
     )
-    return _write_record(root, kind, slug, title, text, None, assumed_on)
+    return _write_record(root, kind, slug, title, text, assumed_on, mint=mint)
 
 
 @dataclass(frozen=True)
@@ -937,7 +949,7 @@ def create_ask(
         )
     )
     shown = f"shown_commit: {put.shown_commit}\n" if put.shown_commit is not None else ""
-    return _write_record(root, kind, slug, title, with_mark(text, shown) if shown else text, None, day)
+    return _write_record(root, kind, slug, title, with_mark(text, shown) if shown else text, day, mint=mint)
 
 
 OBJECTABLE_KINDS = ("change", "decision")
@@ -990,7 +1002,7 @@ def create_objection(
             f"recorded_by: {recorded_by_value(recorded_by)}\n{RAISED_FIELD}: {raised_value(raised)}\n",
             1,
         )
-    return _write_record(root, kind, slug, title, text, None, raised_on)
+    return _write_record(root, kind, slug, title, text, raised_on, mint=mint)
 
 
 def _waives_line(root: Path, check_id: str) -> str:
@@ -1054,4 +1066,4 @@ def create_waiver(
     if finding_message is not None:
         fingerprint = finding_fingerprint(check_id, applies_to_path, finding_message)
         text = text.replace("\ncontent_sha256:", f"\nfinding_fingerprint: {yaml_quoted(fingerprint)}\ncontent_sha256:", 1)
-    return _write_record(root, kind, slug, title, text, None, waived_on)
+    return _write_record(root, kind, slug, title, text, waived_on, mint=mint)
