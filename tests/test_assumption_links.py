@@ -3,6 +3,8 @@
 hook, the repair and the range checks, the context tool's reading of it, `gap_in` as the tool writes it, and its lint."""
 
 import datetime
+import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -15,6 +17,7 @@ from convergence_engine_kernel.change_trailers.assumption_trailers import (
 from convergence_engine_kernel.change_trailers.changed_paths import write_changed_paths
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
 from convergence_engine_kernel.context_retrieval import cli as context_cli
+from convergence_engine_kernel.context_retrieval import store
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.lint.checks import RecordSummary
@@ -360,6 +363,33 @@ class TestTheContextTool:
     ) -> None:
         out = self.run(repository, capsys, "gather", "change", C1)
         assert self.committed(out)
+
+
+class TestFollowingRenames:
+    """A file's renames are followed in order, the last winning even when several fall in one second."""
+
+    @pytest.fixture
+    def conn(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(":memory:")
+        store.create_tables(conn)
+        yield conn
+        conn.close()
+
+    def test_a_chain_in_one_second_ends_at_its_last_name(self, conn: sqlite3.Connection) -> None:
+        store.insert_history(conn, [], [store.RenameRow("a.py", "b.py", 100), store.RenameRow("b.py", "c.py", 100)])
+        assert store.paths_after_renames(conn, [("a.py", 100), ("b.py", 100), ("x.py", 100)]) == {
+            ("a.py", 100): "c.py",
+            ("b.py", 100): "c.py",
+            ("x.py", 100): "x.py",
+        }
+
+    def test_a_rename_before_the_first_commit_is_not_followed(self, conn: sqlite3.Connection) -> None:
+        store.insert_history(conn, [], [store.RenameRow("a.py", "b.py", 50)])
+        assert store.paths_after_renames(conn, [("a.py", 100)]) == {("a.py", 100): "a.py"}
+
+    def test_a_cycle_in_one_second_ends(self, conn: sqlite3.Connection) -> None:
+        store.insert_history(conn, [], [store.RenameRow("a.py", "b.py", 100), store.RenameRow("b.py", "a.py", 100)])
+        assert store.paths_after_renames(conn, [("a.py", 100)])[("a.py", 100)] in {"a.py", "b.py"}
 
 
 class TestSquashedHistory:

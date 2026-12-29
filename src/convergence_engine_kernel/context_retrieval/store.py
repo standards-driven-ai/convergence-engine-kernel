@@ -942,16 +942,17 @@ def changes_of_commits(conn: sqlite3.Connection, commit_ids: Iterable[str]) -> d
 
 
 def paths_after_renames(conn: sqlite3.Connection, starts: Iterable[tuple[str, int]]) -> dict[tuple[str, int], str]:
-    """Where each (path, from when) is now, following every rename of it at or after that time: one query."""
+    """Where each (path, from when) is now, following every rename of it at or after that time, the last rename in the
+    chain winning even within one second: one query."""
     wanted = sorted(set(starts))
     query = """
-        WITH RECURSIVE names(start, since, path, at) AS (
-            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[0]'), json_extract(value, '$[1]')
+        WITH RECURSIVE names(start, since, path, at, depth) AS (
+            SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[0]'), json_extract(value, '$[1]'), 0
             FROM json_each(?)
-            UNION SELECT names.start, names.since, r.new_path, r.renamed_at FROM names
-            JOIN main.path_renames r ON r.old_path = names.path AND r.renamed_at >= names.at
+            UNION SELECT names.start, names.since, r.new_path, r.renamed_at, names.depth + 1 FROM names
+            JOIN main.path_renames r ON r.old_path = names.path AND r.renamed_at >= names.at AND names.depth < 64
         )
-        SELECT start, since, path, max(at) FROM names GROUP BY start, since"""
+        SELECT start, since, path, max(depth) FROM names GROUP BY start, since"""
     found = {(path, at): path for path, at in wanted}
     for start, since, path, _ in conn.execute(query, (json.dumps(wanted),)):
         found[(str(start), int(since))] = str(path)
