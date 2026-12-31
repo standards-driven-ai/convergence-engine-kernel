@@ -6,6 +6,7 @@ record_schema_version: 1
 scope: repository
 decided_on: 2026-12-09
 concerns: [sourcing, guardrails]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-31, stated_at: "2026-12-31T23:11:01Z"}
 extends:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
 related_records:
