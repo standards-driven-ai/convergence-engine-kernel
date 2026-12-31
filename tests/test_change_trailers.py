@@ -25,6 +25,7 @@ from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.config import MergePolicy, merge_policy_in
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.migrations.steps import migrated
 from convergence_engine_kernel.records.cli import main as record_main
 from tests.change_trailers_repository import OTHER_RECORD_UUID, RECORD_UUID, TrailerRepository, change_uuid, record_text
 
@@ -34,6 +35,37 @@ RATIFIED = (
     "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2026-12-15, source: x/y}\n"
 )
 C1, C2, C3 = change_uuid(1), change_uuid(2), change_uuid(3)
+
+
+def old_shape_change(number: int, slug: str, extra: str = "", body: str = "") -> str:
+    """A Change record in an older shape, which the migration chain rewrites."""
+    return (
+        f'---\nchange_uuid: {change_uuid(number)}\nchange_slug: {slug}\ntitle: "{slug}"\nscope: repository\n{extra}---\n\n# {slug}\n{body}'
+    )
+
+
+RENAMED_CITATION = ("\nSee `guideline:old-name` § Old heading.\n", "\nSee `guideline:new-name` § New heading.\n")
+
+
+def reshaping_branch(
+    repository: TrailerRepository, beyond: str = "", effect: str = "migrated", citation: tuple[str, str] = ("", "")
+) -> str:
+    """Change 2's record committed in an older shape, citing `citation[0]`, beside a guideline `old-name` with the heading
+    `Old heading`; then Change 1, covering a guideline as `effect`, written beside the guideline renamed `new-name` with
+    the heading `New heading` and Change 2's record as the migration chain rewrites it, its citation `citation[1]`, plus
+    `beyond`. The path of Change 2's record."""
+    other = repository.change_path(2, "second")
+    cited_before, cited_after = citation
+    repository.write(other, old_shape_change(2, "second", RATIFIED, cited_before))
+    repository.write("guidelines/old-name.md", record_text(OTHER_RECORD_UUID, "old-name", "## Old heading\n\ntext"))
+    repository.commit("second", "--trailer", f"Change-UUID: {C2}")
+    repository.write_change(1, "first", covers=((RECORD_UUID, effect),), extra=RATIFIED)
+    repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+    (repository.root / "guidelines/old-name.md").unlink()
+    repository.write("guidelines/new-name.md", record_text(OTHER_RECORD_UUID, "new-name", "## New heading\n\ntext"))
+    reshaped = migrated(other, old_shape_change(2, "second", RATIFIED, cited_before))
+    repository.write(other, (reshaped.replace(cited_before, cited_after) if cited_before else reshaped) + beyond)
+    return other
 
 
 def ids(findings: list[Finding]) -> list[str]:
@@ -154,6 +186,32 @@ class TestTheRule:
     def test_a_backlog_item_with_other_paths_still_goes_with_the_selected_change(self) -> None:
         paths = frozenset({"backlog/a-gap.md", "src/a.py"})
         assert assign_change((), paths, {}, C2, self.OPEN, True) == Assigned((C2,), "selected in this worktree")
+
+    def test_a_migrating_change_may_reshape_another_changes_record(self) -> None:
+        paths = frozenset({"guidelines/g.md", "changes/b.md"})
+        found = assign_change((C1,), paths, self.claimed(), None, self.OPEN, True, frozenset({"changes/b.md"}), frozenset({C1}))
+        assert isinstance(found, Assigned) and found.change_uuids == (C1,) and "reshapes 1 other Change records" in found.reason
+
+    def test_a_change_that_migrates_nothing_may_not_reshape_another_changes_record(self) -> None:
+        paths = frozenset({"guidelines/g.md", "changes/b.md"})
+        found = assign_change((C1,), paths, self.claimed(), None, self.OPEN, True, frozenset({"changes/b.md"}), frozenset({C2}))
+        assert isinstance(found, Refused) and "changes/b.md" in found.message
+
+    def test_a_record_changed_beyond_the_migration_is_still_another_changes(self) -> None:
+        paths = frozenset({"guidelines/g.md", "changes/b.md"})
+        found = assign_change((C1,), paths, self.claimed(), None, self.OPEN, True, frozenset(), frozenset({C1}))
+        assert isinstance(found, Refused) and "changes/b.md" in found.message
+
+    def test_a_document_another_change_covers_is_never_taken_by_a_reshape(self) -> None:
+        paths = frozenset({"src/b.py", "guidelines/g.md", "changes/a.md"})
+        found = assign_change((C2,), paths, self.claimed(), None, self.OPEN, True, frozenset({"changes/a.md"}), frozenset({C2}))
+        assert isinstance(found, Refused) and "guidelines/g.md" in found.message
+
+    def test_a_commit_of_reshapes_alone_is_judged_by_the_ordinary_rule(self) -> None:
+        found = assign_change(
+            (C1,), frozenset({"changes/b.md"}), self.claimed(), None, self.OPEN, True, frozenset({"changes/b.md"}), frozenset({C1})
+        )
+        assert isinstance(found, Refused)
 
 
 class TestTheHook:
@@ -291,6 +349,43 @@ class TestTheHook:
             assert committed.returncode != 0 and "squash merging is off" in committed.stderr
         else:
             assert sorted(repository.trailers()) == sorted([C1, C2])
+
+    def test_a_migrating_commit_may_reshape_another_open_changes_record(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        reshaping_branch(repository)
+        repository.commit("migrate", "--trailer", f"Change-UUID: {C1}")
+        assert repository.trailers() == [C1]
+
+    def test_a_reshape_may_rewrite_citations_of_what_the_commit_renames(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        reshaping_branch(repository, citation=RENAMED_CITATION)
+        repository.commit("migrate", "--trailer", f"Change-UUID: {C1}")
+        assert repository.trailers() == [C1]
+
+    @pytest.mark.parametrize(
+        "citation",
+        [
+            ("\nSee `guideline:old-name`.\n", "\nSee `guideline:other-name`.\n"),
+            ("\nSee `guideline:old-name`.\n", "\nSee `backlog:new-name`.\n"),
+            ("\nSee § Old heading.\n", "\nSee § Other heading.\n"),
+            ("\nSee `guideline:old-name`.\n", "\nSee `guideline:new-name`, renamed.\n"),
+        ],
+        ids=["a-slug-the-commit-does-not-rename-to", "another-kind", "a-heading-the-commit-does-not-rename-to", "other-words"],
+    )
+    def test_a_citation_rewritten_other_than_to_the_commits_renames_is_refused(self, tmp_path: Path, citation: tuple[str, str]) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        other = reshaping_branch(repository, citation=citation)
+        refused = repository.commit("migrate", "--trailer", f"Change-UUID: {C1}", check=False)
+        assert refused.returncode != 0 and other in refused.stderr + refused.stdout
+
+    @pytest.mark.parametrize(("beyond", "effect"), [("\nAn edit of its own.\n", "migrated"), ("", "added")])
+    def test_a_reshape_beyond_the_migration_or_under_a_change_migrating_nothing_is_refused(
+        self, tmp_path: Path, beyond: str, effect: str
+    ) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        other = reshaping_branch(repository, beyond, effect)
+        refused = repository.commit("migrate", "--trailer", f"Change-UUID: {C1}", check=False)
+        assert refused.returncode != 0 and other in refused.stderr + refused.stdout
 
     def test_a_rebase_keeps_each_commits_trailer(self, tmp_path: Path) -> None:
         repository = TrailerRepository(tmp_path, {"changes_required": True})
@@ -544,6 +639,41 @@ class TestTheRangeChecks:
         repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
         repository.commit("work")
         assert ids(self.check(repository)) == ["CHANGE_RECORDS_IN_COMMITS"]
+
+    def test_a_migrating_commit_reshaping_another_changes_record_passes(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        reshaping_branch(repository)
+        repository.commit("migrate", "--trailer", f"Change-UUID: {C1}")
+        assert "CHANGE_COMMIT_TRAILED" not in ids(self.check(repository))
+
+    def test_a_reshape_rewriting_citations_of_what_the_commit_renames_passes(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        reshaping_branch(repository, citation=RENAMED_CITATION)
+        repository.commit("migrate", "--trailer", f"Change-UUID: {C1}")
+        assert "CHANGE_COMMIT_TRAILED" not in ids(self.check(repository))
+
+    def test_a_citation_rewritten_to_a_name_the_commit_does_not_rename_to_is_told_to_split(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        other = reshaping_branch(repository, citation=("\nSee `guideline:old-name`.\n", "\nSee `guideline:other-name`.\n"))
+        repository.commit("migrate", "--no-verify", "--trailer", f"Change-UUID: {C1}")
+        messages = [finding.message for finding in self.check(repository) if finding.check_id == "CHANGE_COMMIT_TRAILED"]
+        assert len(messages) == 1 and other in messages[0] and "split this commit" in messages[0]
+
+    @pytest.mark.parametrize(
+        ("beyond", "effect", "why"),
+        [
+            ("\nAn edit of its own.\n", "migrated", "beyond what the migration chain and the commit's renames write"),
+            ("", "added", "declares no record"),
+        ],
+    )
+    def test_a_reshape_beyond_the_migration_or_under_a_change_migrating_nothing_is_told_to_split(
+        self, tmp_path: Path, beyond: str, effect: str, why: str
+    ) -> None:
+        repository = self._pull_request(tmp_path)
+        other = reshaping_branch(repository, beyond, effect)
+        repository.commit("migrate", "--no-verify", "--trailer", f"Change-UUID: {C1}")
+        messages = [finding.message for finding in self.check(repository) if finding.check_id == "CHANGE_COMMIT_TRAILED"]
+        assert len(messages) == 1 and other in messages[0] and why in messages[0] and "split this commit" in messages[0]
 
     def test_an_unknown_base_fails_closed(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)

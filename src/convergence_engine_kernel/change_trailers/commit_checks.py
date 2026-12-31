@@ -6,7 +6,9 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
   It fails closed: nothing else is judged on a partial answer.
 - CHANGE_COMMIT_TRAILED: every commit names exactly one Change, but one changing only backlog items and run logs may name
   none; a clean merge names none; a merge that resolved conflicts
-  names the Changes it resolves.
+  names the Changes it resolves. A commit changing another open Change's own record changes it only by a reshape, under a
+  Change that declares a record `migrated`: as the migration chain writes it, with citations of what the commit renames
+  rewritten to their new names (`record_reshaping`).
 - CHANGE_TRAILER_RESOLVES: each trailer names a Change record at `head`; a commit other than a merge names one opened in
   the range, never one already merged.
 - CHANGE_HAS_COMMITS: each Change opened in the range has a commit that changes more than Change records.
@@ -57,8 +59,10 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
     change_records,
 )
 from convergence_engine_kernel.change_trailers.changed_paths import assumption_paths_of, sections_by_change
+from convergence_engine_kernel.change_trailers.commit_renames import read_commit_renames
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.part_backing import changed_part_findings
+from convergence_engine_kernel.change_trailers.record_reshaping import is_migration_reshape
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.change_checks import REVIEW_CONFIG_FILE, ReadConfiguration
@@ -68,7 +72,7 @@ from convergence_engine_kernel.records.assumption_lock import AssumptionState, R
 from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
 from convergence_engine_kernel.statements.gate import RUN_LOG_DIRECTORY, shown_by_run_log
 from convergence_engine_kernel.versions import history, queries
-from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION
+from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION, COVERS_FIELD, MIGRATING_EFFECT
 from convergence_engine_kernel.versions.index import pull_request_index, range_index
 from convergence_engine_kernel.yaml_loading import load_yaml
 
@@ -178,7 +182,43 @@ def _commit_findings(
         findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, f"names {len(commit.change_uuids)} Changes: split this commit"))
     elif not owners and policy.changes_required and not needs_no_change(commit.paths):
         findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, "names no Change: add its trailer (add-missing-change-trailers)"))
+    elif len(owners) == 1 and commit.parents:
+        findings += _other_record_findings(root, commit, owners[0], state)
     return findings, owners
+
+
+def _migrates(record: ChangeRecord | None) -> bool:
+    covered = record.fields.get(COVERS_FIELD) if record is not None else None
+    return isinstance(covered, list) and any(isinstance(entry, dict) and entry.get("effect") == MIGRATING_EFFECT for entry in covered)
+
+
+def _other_record_findings(root: Path, commit: git.CommitFacts, owner: str, state: _RangeState) -> list[Finding]:
+    """A commit changes another open Change's own record only by a reshape (`record_reshaping`), under a migrating Change."""
+    others = sorted(
+        path
+        for path in commit.paths
+        if state.change_paths_at_head.get(path, owner) != owner and state.change_paths_at_head[path] in state.opened
+    )
+    if not others:
+        return []
+    names = [name for path in others for name in (f"{commit.parents[0]}:{path}", f"{commit.commit}:{path}")]
+    texts = git.read_objects(root, names)
+    migrates = _migrates(state.head_changes.get(owner))
+    renames = read_commit_renames(root, commit.parents[0], commit.commit, commit.paths) if migrates else None
+    findings = []
+    for path in others:
+        before, after = texts.get(f"{commit.parents[0]}:{path}"), texts.get(f"{commit.commit}:{path}")
+        if before is None:
+            continue  # the record is added here: the commit adding another Change's record is judged by its trailer alone
+        if after is None or not migrates or not is_migration_reshape(path, before, after, renames):
+            why = (
+                "beyond what the migration chain and the commit's renames write"
+                if migrates
+                else "though its Change declares no record `migrated`"
+            )
+            message = f"changes {path}, Change {state.change_paths_at_head[path]}'s own record, {why}: split this commit"
+            findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, message))
+    return findings
 
 
 def _paths_of(record: ChangeRecord) -> frozenset[str] | None:

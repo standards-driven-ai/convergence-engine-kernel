@@ -10,7 +10,10 @@
 4. Else the Change selected in this worktree.
 5. Else none: refused where Changes are required, naming the commands that settle it.
 
-A commit spanning several Changes is refused: split it.
+A commit spanning several Changes is refused: split it. One exception: a commit whose Change migrates (declares a record
+`migrated` in `covers_records`) may also reshape other open Changes' own records, each changed only as the migration
+chain writes it, with citations of what the commit renames rewritten to their new names (`reshaped`,
+`record_reshaping`); those records are left out of the rule above, and never a record another Change covers.
 """
 
 from collections.abc import Iterable, Mapping
@@ -39,6 +42,7 @@ class OpenChange:
     record_path: str
     covered_record_uuids: frozenset[str]
     changed_paths: frozenset[str]
+    migrates: bool = False  # it declares a record `migrated` in `covers_records`
 
 
 @dataclass(frozen=True)
@@ -108,8 +112,29 @@ def assign_change(
     selected: str | None,
     open_change_uuids: frozenset[str],
     changes_required: bool,
+    reshaped: frozenset[str] = frozenset(),
+    migrating: frozenset[str] = frozenset(),
 ) -> Assigned | Refused:
-    """The Change a commit belongs to, by the rule in this module's docstring."""
+    """The Change a commit belongs to, by the rule in this module's docstring. `reshaped` are the staged Change records
+    changed only as the migration chain writes them; `migrating` the open Changes that declare a record `migrated`."""
+    rest = paths - reshaped
+    if reshaped and rest:
+        found = _assign(explicit, rest, claimed, selected, open_change_uuids, changes_required)
+        if isinstance(found, Assigned) and len(found.change_uuids) == 1 and found.change_uuids[0] in migrating:
+            return Assigned(
+                found.change_uuids, f"{found.reason}; it reshapes {len(paths & reshaped)} other Change records as its migration writes them"
+            )
+    return _assign(explicit, paths, claimed, selected, open_change_uuids, changes_required)
+
+
+def _assign(
+    explicit: tuple[str, ...],
+    paths: frozenset[str],
+    claimed: Mapping[str, frozenset[str]],
+    selected: str | None,
+    open_change_uuids: frozenset[str],
+    changes_required: bool,
+) -> Assigned | Refused:
     if len(set(explicit)) > 1:
         return Refused(f"its message names {len(set(explicit))} Changes: {SPLIT}")
     if explicit:

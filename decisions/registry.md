@@ -138,3 +138,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-31-commits-are-dated-in-utc-unless-a-group-names-its-zone` | Commits are dated in UTC unless a group names its zone, and the commit hook refuses a date in another |
 | `decision:2026-12-31-until-a-repositorys-first-release-tag-the-record-tools-carry-out-the-foundation-work-allowance` | Until a repository's first release tag, the record tools carry out the foundation-work allowance |
 | `decision:2026-12-31-a-workspace-selects-a-published-bundle-by-slug-with-the-module-tool` | A workspace selects a bundle the standards repository publishes by slug, with the module tool |
+| `decision:2026-12-31-a-migrating-commit-may-reshape-other-open-changes-records-as-the-migration-writes-them` | A migrating commit may reshape other open Changes' records as the migration writes them |

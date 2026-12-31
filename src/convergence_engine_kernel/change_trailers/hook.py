@@ -32,7 +32,9 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
     open_changes,
     record_uuids_at,
 )
+from convergence_engine_kernel.change_trailers.commit_renames import read_commit_renames
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
+from convergence_engine_kernel.change_trailers.record_reshaping import is_migration_reshape
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER, RELEASE_TRAILER, REPAIR_TRAILER, path_trailer
@@ -54,8 +56,27 @@ def _ordinary(root: Path, explicit: tuple[str, ...], policy: MergePolicy, paths:
     head = "HEAD" if git.resolve(root, "HEAD") else None
     claimed = claims(changes, record_uuids_at(root, [INDEX, *([head] if head else [])], paths))
     return assign_change(
-        explicit, paths, claimed, selected_change(root), frozenset(change.change_uuid for change in changes), policy.changes_required
+        explicit,
+        paths,
+        claimed,
+        selected_change(root),
+        frozenset(change.change_uuid for change in changes),
+        policy.changes_required,
+        _reshaped_records(root, paths, [change.record_path for change in changes]) if head else frozenset(),
+        frozenset(change.change_uuid for change in changes if change.migrates),
     )
+
+
+def _reshaped_records(root: Path, paths: frozenset[str], record_paths: list[str]) -> frozenset[str]:
+    """The staged Change records, already at HEAD, that the index changes only by a reshape: as the migration chain
+    writes them, with citations of what the staged change renames rewritten to their new names."""
+    candidates = sorted(paths & set(record_paths))
+    texts = git.read_objects(root, [name for path in candidates for name in (f"HEAD:{path}", f":{path}")])
+    present = [path for path in candidates if f"HEAD:{path}" in texts and f":{path}" in texts]
+    if not present:
+        return frozenset()
+    renames = read_commit_renames(root, "HEAD", "", paths)
+    return frozenset(path for path in present if is_migration_reshape(path, texts[f"HEAD:{path}"], texts[f":{path}"], renames))
 
 
 def _squashed_changes(root: Path) -> tuple[str, ...]:

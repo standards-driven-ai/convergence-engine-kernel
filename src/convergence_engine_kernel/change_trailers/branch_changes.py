@@ -16,6 +16,7 @@ from convergence_engine_kernel.versions.change_records import (
     CHANGE_UUID_FIELD,
     CHANGE_UUID_VERSION,
     COVERS_FIELD,
+    MIGRATING_EFFECT,
     front_matter_fields,
     is_change_record_path,
     record_uuid_of,
@@ -67,7 +68,8 @@ def as_open_change(record: ChangeRecord) -> OpenChange:
     covered_uuids = frozenset(
         entry["record_uuid"] for entry in covered or [] if isinstance(entry, dict) and isinstance(entry.get("record_uuid"), str)
     ) if isinstance(covered, list) else frozenset()  # fmt: skip
-    return OpenChange(record.change_uuid, record.path, covered_uuids, _string_set(record.fields.get(CHANGED_PATHS_FIELD)))
+    migrates = isinstance(covered, list) and any(isinstance(entry, dict) and entry.get("effect") == MIGRATING_EFFECT for entry in covered)
+    return OpenChange(record.change_uuid, record.path, covered_uuids, _string_set(record.fields.get(CHANGED_PATHS_FIELD)), migrates)
 
 
 def open_changes(root: Path, revision: str, merged: frozenset[str]) -> list[OpenChange]:

@@ -19,6 +19,9 @@ governed_by:
   - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "The Checks"}
   - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Commits That Fail Lint on Their Own Tree"}
   - {record_kind: decision, record_uuid: 424482e2-51fd-42a4-b7fe-30ed87952d77, record_title: "Commits are dated in UTC unless a group names its zone, and the commit hook refuses a date in another", backs_section: "Commit Dates"}
+  - {record_kind: decision, record_uuid: d97ccb4a-54d5-48a6-b1ca-ee518ad666a1, record_title: "A migrating commit may reshape other open Changes' records as the migration writes them", backs_section: "Which Change a Commit Belongs To"}
+  - {record_kind: decision, record_uuid: d97ccb4a-54d5-48a6-b1ca-ee518ad666a1, record_title: "A migrating commit may reshape other open Changes' records as the migration writes them", backs_section: "The Checks"}
+  - {record_kind: decision, record_uuid: d97ccb4a-54d5-48a6-b1ca-ee518ad666a1, record_title: "A migrating commit may reshape other open Changes' records as the migration writes them", backs_section: "Commits That Fail Lint on Their Own Tree"}
 ---
 
 # Changes and Commits
@@ -55,6 +58,8 @@ Every commit carries exactly one `Change-UUID:` trailer, added by the `commit-ms
 5. **Nothing settles it.** The commit is refused, naming the three commands above; only where `changes_required: false` is it made without a trailer.
 
 A worktree may hold many open Changes; a Change may have many commits; a commit has one Change.
+
+One exception keeps a shape change whole: a commit whose Change declares a record `migrated` in `covers_records` may also change other open Changes' own records, each only as the migration chain writes it from its text in the commit's parent, with citations of records and headings the same commit renames rewritten to their new names. A record is renamed where a path the commit removes and one it adds hold the same UUID; a heading, where a record the commit changes holds another heading in its place. The hook leaves those records out when it chooses the commit's Change; a record changed in any other way, or under a Change that migrates nothing, is still another Change's, and a record another Change covers is never taken this way (`decision:2026-12-31-a-migrating-commit-may-reshape-other-open-changes-records-as-the-migration-writes-them`).
 
 ## Backlog-Only Changes
 
@@ -116,7 +121,7 @@ Why: `decision:2026-12-31-commits-are-dated-in-utc-unless-a-group-names-its-zone
 | Check | Fails when |
 | --- | --- |
 | `CHANGE_RANGE_UNRESOLVED` | The range cannot be read whole: a revision not here, a shallow boundary inside it, git failing. Nothing else is judged, and the check is always blocking |
-| `CHANGE_COMMIT_TRAILED` | A commit names no Change where Changes are required and it is not backlog-only (§ Backlog-Only Changes), or several outside a squash; a clean merge names one; a resolving merge names none where required |
+| `CHANGE_COMMIT_TRAILED` | A commit names no Change where Changes are required and it is not backlog-only (§ Backlog-Only Changes), or several outside a squash; a clean merge names one; a resolving merge names none where required; a commit changes another open Change's own record beyond what the migration chain and the commit's renames write, or under a Change that declares nothing `migrated` (§ Which Change a Commit Belongs To) |
 | `CHANGE_TRAILER_RESOLVES` | A trailer is not a version 7 UUID, names no Change record at `head`, or, outside a merge, names a Change already merged |
 | `CHANGE_HAS_COMMITS` | A Change opened in the range has no commit that changes anything but Change records |
 | `CHANGE_RECORDS_IN_COMMITS` | A Change declares a record its commits did not touch, its commits touch a record it does not declare, its record is outside its day's folder, or, on the default branch, a merged Change record was edited (`guideline:versioning` § The Index) |
@@ -140,8 +145,8 @@ Record lint (`engine-lint .`) keeps checking each Change on its own: `CHANGE_COV
 
 Only a pull request's final commit must pass lint. The `pre-commit` hook lints the working directory, which holds more than the commit being made, so a commit can pass the hook while its own tree fails. In the kernel's pull request #17, 72 of 296 commits failed lint on their own tree, from three causes:
 
-1. **A shape change committed one record a commit.** Each other open Change record stays in the old shape until its own commit names its Change (56 of the 72).
+1. **A shape change committed one record a commit.** Each other open Change record stayed in the old shape until its own commit named its Change (56 of the 72). A migrating commit now reshapes those records itself (§ Which Change a Commit Belongs To), so this cause is gone.
 2. **A citation of a record a later commit, under another Change, adds** (9).
 3. **A kind changed apart from its template or vocabulary** (7).
 
-The root is that a commit names one Change while the working directory holds the work of several. Where two Changes each cite what the other adds, no order of their commits passes at every step. A fault is searched along the default branch's first-parent line, where every tree is a merged head that passed. A narrow exception for migrating commits is recorded with its trigger, a second pull request with a like share (`backlog:a-migrating-commit-may-reshape-another-open-changes-record`).
+The root is that a commit names one Change while the working directory holds the work of several. Where two Changes each cite what the other adds, no order of their commits passes at every step. A fault is searched along the default branch's first-parent line, where every tree is a merged head that passed.
