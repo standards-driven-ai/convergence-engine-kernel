@@ -19,7 +19,6 @@ Every key the kernel's configuration files accept, under the file that holds it,
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
 | `governed_dirs` | List of directory paths | Not set | The directories whose Markdown files are records. Every Markdown file in them must be a record kind the kernel knows in that place |
-| `index_registries` | Mapping of a registry path to a record kind | Not set | Each index registry and the kind it lists. Lint checks that the index lists exactly the records of that kind in its directory |
 | `engine_identity_file` | A path | Not set, for a repository that is not an engine | The engine's identity file, normally `engine.yaml`, checked against the engine identity fields |
 | `forbidden_terms` | List of `{term, say_instead}` | Not set | Words that must not appear in any scanned file, each with what to say instead |
 | `scanned_suffixes` | List of file suffixes | Not set | Which files lint reads for forbidden terms, secrets, links and citations, by their suffix |
