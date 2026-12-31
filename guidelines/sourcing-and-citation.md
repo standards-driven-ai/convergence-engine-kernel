@@ -60,7 +60,7 @@ Such reasons come from members. An agent never writes an unsupported reason: it 
 
 ## Citation Form
 
-A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, a file of the kernel, an engine or the standards repository, a member's statement, or a test of the tool. A file of these repositories is cited by the repository's name and the file's path, never by its web URL, consistently everywhere (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`).
+A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, a file of the kernel, an engine or the standards repository, a member's statement, or a test of the tool. A file of these repositories is cited by the repository's name and the file's path, never by its web URL, consistently everywhere (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`). A claim about how another of these repositories behaves, such as the kernel described from a workspace, is not a fact about the outside world under § What Needs a Citation and is not held to § The Owning Source, but it is cited all the same: by the repository, the commit read, and the file or function.
 
 ## Unknowns Are Marked, Never Filled
 
