@@ -121,6 +121,7 @@ class TestOptions:
             "advanced.assumptions.gaps_proposed_as_standard_changes",
             "advanced.assumptions.no_view_revisions",
             "advanced.assumptions.settled_overturns_told",
+            "other.commit_timezone",
             *measure_switches,
         }
         assert set(options) == known
@@ -136,6 +137,11 @@ class TestOptions:
         assert options[CITATION].default == "member-uuid-only" and options[CITATION].cascades
         assert options[BATTERY_COSTS].default is False and options[BATTERY_COSTS].tier == "advanced"
         assert not options[BATTERY_COSTS].cascades
+
+    def test_the_commit_timezone_takes_utc_or_any_zone(self) -> None:
+        option = kernel_options()["other.commit_timezone"]
+        assert (option.tier, option.default, option.open_kind) == ("other", "UTC", "an IANA time zone name")
+        assert option.accepts("Europe/Paris") and not option.accepts("Nowhere/Here")
 
     def test_every_tier_has_a_section_name(self) -> None:
         assert {tier_section(tier) for tier in TIERS} == {"set_at_initialization", "other", "advanced"}
