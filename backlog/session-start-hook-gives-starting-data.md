@@ -28,10 +28,10 @@ Today a session spends its first turns finding these facts, or relies on what it
 
 - Raised when the workspace directory became the local setting `local.workspace_directory` in place of an environment variable.
 - A setting is still pulled when the work first needs it (`guideline:configuration` § Reading a Setting, 2): the hook gives only what every session needs, and nothing a session must re-read when it changes.
-- Which harnesses offer a hook before the first turn, and how its output reaches the agent: `guideline:harness-support`.
+- How Claude Code's SessionStart hook hands its output to the agent: `guideline:harness-support` note 16. `guideline:harness-support` records no way yet for an OpenCode plugin to hand output to the agent before the first turn (note 17 says only what the plugin runs as it loads); finding one is part of this backlog item.
 
 ## Intended Shape
 
 - An `engine-harness install` hook that runs `engine-config get … --json` for a fixed, small set of keys and prints a few lines.
 - Its cost measured against the turns it saves before it is turned on by default.
-- OpenCode gets the same hooks before the first turn, `engine-config notices` included: today only Claude Code runs it (`guideline:configuration` § Configuration in an Official Repository, 3), so an OpenCode session starting in an official repository is not told up front where the group workspace is laxer, though the repository's settings still apply. How an OpenCode plugin hands output to the agent at session start: `guideline:harness-support`.
+- OpenCode gets the same hooks before the first turn, `engine-config notices` included: today only Claude Code runs it (`guideline:configuration` § Configuration in an Official Repository, 3), so an OpenCode session starting in an official repository is not told up front where the group workspace is laxer, though the repository's settings still apply.

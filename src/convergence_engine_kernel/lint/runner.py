@@ -29,7 +29,7 @@ from convergence_engine_kernel.lint.changes import (
 )
 from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_engine_identity, check_record, check_run_log
 from convergence_engine_kernel.lint.citation_graph_checks import RelationContext, check_former_names, check_relations_in_prose
-from convergence_engine_kernel.lint.config import CONFIG_FILE, ENGINE_LINT_SETTINGS, LintConfig, read_config
+from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, LINT_SECTION, LintConfig, read_config
 from convergence_engine_kernel.lint.configuration_checks import (
     CONFIGURATION_KEYS_REGISTRY,
     check_configuration_described,
@@ -606,9 +606,9 @@ def _run_providers(
     findings: list[Finding] = []
     for provider_slug in config.extensions:
         if provider_slug not in sites:
-            raise MalformedRecord(f"{CONFIG_FILE}: extensions lists {provider_slug}, which no selected or held standard module provides")
+            raise MalformedRecord(f"{LINT_SECTION}: extensions lists {provider_slug}, which no selected or held standard module provides")
         if len(sites[provider_slug]) > 1:
-            raise MalformedRecord(f"{CONFIG_FILE}: the check provider {provider_slug} is offered by more than one standard module")
+            raise MalformedRecord(f"{LINT_SECTION}: the check provider {provider_slug} is offered by more than one standard module")
         ((directory, kind_names, provider),) = sites[provider_slug]
         record_paths = tuple(sorted(summary.path for summary in local if summary.kind_name in kind_names))
         findings.extend(run_provider(directory, provider, root, record_paths))

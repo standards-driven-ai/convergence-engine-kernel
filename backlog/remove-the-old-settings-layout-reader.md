@@ -34,3 +34,4 @@ Until it is removed, two layouts are read, and a group workspace can stay on the
 
 - The two readers and their tests are deleted; `engine-migrate` keeps the move itself, for a repository that skipped a version.
 - A working tree or a group workspace still in the old layout is refused, naming `engine-migrate`.
+- The old local files' ignore lines (`.engine-review.local.yaml`, `.engine-harness.local.yaml`) are dropped from the kernel's `.gitignore`; `engine-migrate` leaves them in place until then, since another checkout keeps its old file until it moves it.

@@ -15,7 +15,7 @@ from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN
 from convergence_engine_kernel.record_kinds import RecordKinds
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-CONFIG_FILE = "lint"  # how messages name the section
+LINT_SECTION = "lint"  # how messages name the section
 ENGINE_LINT_SETTINGS = ".engine-settings/engine-managed/lint.yaml"  # where a repository changes the lint section
 _REPOSITORY_KEYS = ("personal_data_permitted", "grants_required_from_on", "grant_expiry_required")
 _KEYS = (
@@ -80,7 +80,7 @@ class LintConfig:
 def _string_list(raw: dict[str, Any], key: str) -> tuple[str, ...]:
     value = raw.get(key, [])
     if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
-        raise MalformedRecord(f"{CONFIG_FILE}: {key} must be a list of strings")
+        raise MalformedRecord(f"{LINT_SECTION}: {key} must be a list of strings")
     return tuple(value)
 
 
@@ -90,7 +90,7 @@ def _pending_citations(raw: dict[str, Any]) -> frozenset[tuple[str, str]]:
     for value in _string_list(raw, "pending_citations"):
         match = CITATION_TOKEN.match(value)
         if not match:
-            raise MalformedRecord(f"{CONFIG_FILE}: pending_citations entries are `kind:slug`, not {value}")
+            raise MalformedRecord(f"{LINT_SECTION}: pending_citations entries are `kind:slug`, not {value}")
         cited.append((match.group(1), match.group(2)))
     return frozenset(cited)
 
@@ -99,57 +99,57 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
     """`provider_check_ids` are the check IDs that the providers of the selected standard modules, and of the standard modules the
     repository holds, declare; `checks` may also set them."""
     if not isinstance(raw, dict):
-        raise MalformedRecord(f"{CONFIG_FILE} must be a YAML mapping")
+        raise MalformedRecord(f"{LINT_SECTION} must be a YAML mapping")
     unknown = sorted(set(raw) - set(_KEYS))
     if unknown:
-        raise MalformedRecord(f"{CONFIG_FILE}: unknown keys {', '.join(unknown)}")
+        raise MalformedRecord(f"{LINT_SECTION}: unknown keys {', '.join(unknown)}")
 
     index_registries = raw.get("index_registries", {})
     if not isinstance(index_registries, dict) or not all(
         isinstance(path, str) and kind in kinds.names for path, kind in index_registries.items()
     ):
-        raise MalformedRecord(f"{CONFIG_FILE}: index_registries maps a registry path to a record kind ({', '.join(kinds.names)})")
+        raise MalformedRecord(f"{LINT_SECTION}: index_registries maps a registry path to a record kind ({', '.join(kinds.names)})")
 
     identity_file = raw.get("engine_identity_file")
     if identity_file is not None and (not isinstance(identity_file, str) or not identity_file):
-        raise MalformedRecord(f"{CONFIG_FILE}: engine_identity_file must be a path")
+        raise MalformedRecord(f"{LINT_SECTION}: engine_identity_file must be a path")
 
     terms_raw = raw.get("forbidden_terms", [])
     if not isinstance(terms_raw, list) or not all(
         isinstance(entry, dict) and set(entry) == {"term", "say_instead"} and all(isinstance(v, str) and v for v in entry.values())
         for entry in terms_raw
     ):
-        raise MalformedRecord(f"{CONFIG_FILE}: forbidden_terms entries hold exactly term and say_instead")
+        raise MalformedRecord(f"{LINT_SECTION}: forbidden_terms entries hold exactly term and say_instead")
 
     checks_raw = raw.get("checks", {})
     if not isinstance(checks_raw, dict):
-        raise MalformedRecord(f"{CONFIG_FILE}: checks maps a check ID to a severity")
+        raise MalformedRecord(f"{LINT_SECTION}: checks maps a check ID to a severity")
     known_check_ids = (*CHECK_IDS, *sorted(provider_check_ids))
     for check_id, severity in checks_raw.items():
         if check_id not in known_check_ids or severity not in SEVERITIES:
-            raise MalformedRecord(f"{CONFIG_FILE}: checks.{check_id} must be a known check set to {', '.join(SEVERITIES)}")
+            raise MalformedRecord(f"{LINT_SECTION}: checks.{check_id} must be a known check set to {', '.join(SEVERITIES)}")
         if check_id in FAIL_CLOSED_CHECK_IDS and severity != "blocking":
-            raise MalformedRecord(f"{CONFIG_FILE}: checks.{check_id} fails closed and is always blocking")
+            raise MalformedRecord(f"{LINT_SECTION}: checks.{check_id} fails closed and is always blocking")
     defaults = {
         check_id: DEFAULT_SEVERITIES.get(check_id, "notice" if check_id in NOTICE_CHECK_IDS else "blocking") for check_id in known_check_ids
     }
     personal_data = raw.get("personal_data_permitted", False)
     if not isinstance(personal_data, bool):
-        raise MalformedRecord(f"{CONFIG_FILE}: personal_data_permitted is true or false")
+        raise MalformedRecord(f"{LINT_SECTION}: personal_data_permitted is true or false")
     require_principles = raw.get("decisions_require_principles", False)
     if not isinstance(require_principles, bool):
-        raise MalformedRecord(f"{CONFIG_FILE}: decisions_require_principles is true or false")
+        raise MalformedRecord(f"{LINT_SECTION}: decisions_require_principles is true or false")
     placement_root = raw.get("module_placement_root")
     if placement_root is not None and (not isinstance(placement_root, str) or not placement_root or placement_root.startswith("/")):
         raise MalformedRecord(
-            f"{CONFIG_FILE}: module_placement_root is the directory, relative to the root, where classified standard modules sit"
+            f"{LINT_SECTION}: module_placement_root is the directory, relative to the root, where classified standard modules sit"
         )
     if require_principles:
         defaults["DECISION_PRINCIPLES"] = "blocking"  # required here, so a Decision without them fails
     severities = defaults | dict(checks_raw)
     extensions = _string_list(raw, "extensions")
     if len(set(extensions)) != len(extensions):
-        raise MalformedRecord(f"{CONFIG_FILE}: extensions lists each check provider once")
+        raise MalformedRecord(f"{LINT_SECTION}: extensions lists each check provider once")
 
     return LintConfig(
         governed_dirs=_string_list(raw, "governed_dirs"),
@@ -175,16 +175,16 @@ def _grant_settings(raw: dict[str, Any]) -> dict[str, Any]:
     """Where a repository's members and grants live, and when its marks must name a grant (guideline:members-and-grants)."""
     workspace_uuid = raw.get("members_and_grants_workspace_uuid")
     if workspace_uuid is not None and uuid_version(workspace_uuid) != 4:
-        raise MalformedRecord(f"{CONFIG_FILE}: members_and_grants_workspace_uuid must be the workspace's version 4 UUID")
+        raise MalformedRecord(f"{LINT_SECTION}: members_and_grants_workspace_uuid must be the workspace's version 4 UUID")
     required_from = raw.get("grants_required_from_on")
     if required_from is not None and (not isinstance(required_from, datetime.date) or isinstance(required_from, datetime.datetime)):
-        raise MalformedRecord(f"{CONFIG_FILE}: grants_required_from_on must be a date (YYYY-MM-DD)")
+        raise MalformedRecord(f"{LINT_SECTION}: grants_required_from_on must be a date (YYYY-MM-DD)")
     expiry_required = raw.get("grant_expiry_required", False)
     if not isinstance(expiry_required, bool):
-        raise MalformedRecord(f"{CONFIG_FILE}: grant_expiry_required must be true or false")
+        raise MalformedRecord(f"{LINT_SECTION}: grant_expiry_required must be true or false")
     identity_file = raw.get("workspace_identity_file")
     if identity_file is not None and (not isinstance(identity_file, str) or not identity_file):
-        raise MalformedRecord(f"{CONFIG_FILE}: workspace_identity_file must be a path")
+        raise MalformedRecord(f"{LINT_SECTION}: workspace_identity_file must be a path")
     return {
         "members_and_grants_workspace_uuid": workspace_uuid,
         "grants_required_from_on": required_from,
@@ -201,11 +201,11 @@ def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str |
     try:
         raw = load_yaml(text)
     except YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} {source} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedRecord(f"{LINT_SECTION} {source} does not parse: {str(error).splitlines()[0]}") from error
     if raw is None:
         return None
     if not isinstance(raw, dict):
-        raise MalformedRecord(f"{CONFIG_FILE} {source} must be a mapping")
+        raise MalformedRecord(f"{LINT_SECTION} {source} must be a mapping")
     workspace_uuid: str | None = _grant_settings(raw)["members_and_grants_workspace_uuid"]
     return workspace_uuid
 

@@ -1,6 +1,6 @@
 # The kernel's defaults for the review section (registry:configuration-keys § review). A repository's own
-# .engine-settings/ names only what it changes; a mapping is changed child by child, and a child set to null is removed
-# (guideline:configuration § Layers). A kernel advance changes these, and every repository that left a key unset follows.
+# .engine-settings/ names only what it changes; each value combines with the one beneath as its key's facts say
+# (registry:configuration-combining-rules). A kernel advance changes these, and every repository that left a key unset follows.
 
 base: main
 
@@ -45,7 +45,7 @@ agent_models:
     guard-explain-back-reader-a: claude-haiku-5-5
     guard-explain-back-reader-b: claude-sonnet-5-5
   # Every reviewer on OpenCode runs on Kimi K3.1 Pro (guideline:model-pinning § Guardrail Reviewers), except the second blind
-  # reader, on GLM-5.4, so the two readers run on different models there too. Both IDs are in models.dev (read 2026-12-08); neither has been run.
+  # reader, on GLM-5.4, so the two readers run on different models there too. Where both IDs are listed: guideline:model-pinning § Guardrail Reviewers; neither has been run.
   by_harness:
     opencode: moonshotai/kimi-k3.1-pro
   by_agent_in_harness:

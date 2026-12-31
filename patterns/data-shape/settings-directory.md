@@ -32,7 +32,7 @@ A repository's settings files, the kernel's facts about each key, and the forms 
 | `local/{section}.yaml` | This checkout's own values; git-ignored, never committed |
 | `group-managed/{engine_slug}.yaml` | An engine's own settings, described in the engine's own registry |
 
-The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a file for every section. Nothing else belongs in `.engine-settings/`.
+The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a file for every section but `machine`, whose values only this machine's settings hold. Nothing else belongs in `.engine-settings/`.
 
 ### A key's facts
 
@@ -56,7 +56,7 @@ Under each setting's heading in `registry:configuration-keys` (`### \`{key}\``, 
 
 | Form | Where | Meaning |
 | --- | --- | --- |
-| `value` | Any layer the key's facts list | The value itself; a mapping changes child by child, a child set to null is removed |
+| `value` | Any layer the key's facts list | The value itself, combined with the value beneath as the key's `combines` says (`registry:configuration-combining-rules`) |
 | `{value: …, enabled_by: mark}` | A key with a `capability` | The value, turned on by the mark of a member whose grant holds the capability |
 | `{value: …, member_settings_take_precedence: true}` | The group's value of a `when-group-allows` key | Members' own values win for this key |
 | `{removes: [entry, …], value: [entry, …]}` | The group's value of an `adds` key | Entries taken out of the list beneath, then entries added; an entry given as a mapping takes out the entry holding every pair it gives |

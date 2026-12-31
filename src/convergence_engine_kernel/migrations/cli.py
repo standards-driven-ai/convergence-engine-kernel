@@ -71,12 +71,12 @@ def _move_records(root: Path, paths: list[str], check: bool) -> int:
 SETTINGS_INTO_ONE_DIRECTORY = "settings-into-one-directory"
 LOCAL_IGNORE_LINE = f"{SETTINGS_DIRECTORY}/{LOCAL_DIRECTORY}/"
 _SETTINGS_HEADER = "# Moved by engine-migrate ({step}); this layer names only what it changes. Every key: registry:configuration-keys.\n"
-_OLD_IGNORE_LINES = (".engine-review.local.yaml", ".engine-harness.local.yaml")
 
 
 def _ignored_local_settings(text: str) -> str:
-    """`.gitignore` with the local settings directory ignored and the old local files' lines gone."""
-    lines = [line for line in text.splitlines() if line.strip() not in _OLD_IGNORE_LINES]
+    """`.gitignore` with the local settings directory ignored. The old local files' lines stay: another checkout of the
+    repository keeps its own until it runs this move (backlog:remove-the-old-settings-layout-reader)."""
+    lines = text.splitlines()
     if LOCAL_IGNORE_LINE not in (line.strip() for line in lines):
         lines += ["# This checkout's own settings: private strings, paths on this machine; never committed", LOCAL_IGNORE_LINE]
     return "\n".join(lines) + "\n"

@@ -1,5 +1,5 @@
 # How the review battery works in the kernel's own repository: only what differs from the kernel's defaults
-# (settings-defaults/review.yaml). A mapping is changed child by child; a child set to null is removed. Every key:
+# (settings-defaults/review.yaml). Each value combines with the one beneath as its key's facts say (registry:configuration-combining-rules). Every key:
 # registry:configuration-keys § review. After changing it, run `task review -- write-reviewers`.
 
 base: origin/main

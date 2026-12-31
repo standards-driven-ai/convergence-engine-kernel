@@ -28,3 +28,6 @@ dist/
 .env
 # This checkout's own settings: private strings, paths on this machine; never committed
 .engine-settings/local/
+# The old layout's local files, until every checkout has moved its own (backlog:remove-the-old-settings-layout-reader)
+.engine-review.local.yaml
+.engine-harness.local.yaml

@@ -10,7 +10,7 @@ governed_by:
 
 # Configuration Combining Rules
 
-How a layer's value for a setting combines with the value beneath it: a key's `combines` among its facts in `registry:configuration-keys`, `replaces` where none is given (`guideline:configuration` § Layers, 3; why: `decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`).
+How a layer's value for a setting combines with the value beneath it: a key's `combines` among its facts in `registry:configuration-keys`, `replaces` where none is given (why: `decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`).
 
 | Value | Meaning |
 | --- | --- |

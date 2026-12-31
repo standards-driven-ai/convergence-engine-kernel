@@ -898,7 +898,9 @@ class TestEngineMigrate:
         assert yaml.safe_load((tmp_path / engine_managed("review")).read_text())["base"] == "origin/main"
         assert yaml.safe_load((tmp_path / ".engine-settings/local/review.yaml").read_text()) == {"forbidden_strings": ["Jane"]}
         ignored = (tmp_path / ".gitignore").read_text().splitlines()
-        assert ".engine-settings/local/" in ignored and ".engine-review.local.yaml" not in ignored
+        assert ".engine-settings/local/" in ignored and ".engine-review.local.yaml" in ignored, (
+            "another checkout keeps its old file until it moves"
+        )
         assert read_settings(tmp_path).get("review.default_mode").value == "hybrid"
         assert migrate_main([str(tmp_path), "--check"]) == 0
 

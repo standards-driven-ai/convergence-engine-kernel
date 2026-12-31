@@ -17,7 +17,7 @@ model_grades:
       light: [claude-haiku-5-5]
     opencode:
       # Kimi K3.1 Pro through the Moonshot AI provider, at the advanced grade until it is graded against the others.
-      # The models.dev catalog OpenCode reads lists this ID (providers/moonshotai, read 2026-12-08); no session has run it
+      # The ID and where it is listed: guideline:model-pinning § Guardrail Reviewers. No session has run it
       # (backlog:model-and-harness-support).
       advanced: [moonshotai/kimi-k3.1-pro]
 models: {}

@@ -239,7 +239,7 @@ set_in: [engine]
 
 ### `members_and_grants_workspace_uuid`
 
-In a workspace only, never an official repository: the workspace whose members and grants this workspace's marks rely on. Lint reads its default branch through this machine's workspace directory (`guideline:members-and-grants` § Where Members and Grants Are Read) Values: A workspace's version 4 UUID. When not set: this repository holds its own members and grants.
+In a workspace only, never an official repository: the workspace whose members and grants this workspace's marks rely on. Lint reads its default branch through this machine's workspace directory (`guideline:members-and-grants` § Where Members and Grants Are Read). Values: A workspace's version 4 UUID. When not set: this repository holds its own members and grants.
 
 ```yaml
 set_in: [engine]
@@ -280,7 +280,7 @@ values: [false, true]
 
 ### `module_placement_root`
 
-Where the repository's classified standard modules sit. When set, lint checks each held standard module's classification values against `registries/domains.md` and the sub-classification registries it names, and that the standard module's directory follows them (`MODULE_CLASSIFICATION`) Values: A directory, relative to the root.
+Where the repository's classified standard modules sit. When set, lint checks each held standard module's classification values against `registries/domains.md` and the sub-classification registries it names, and that the standard module's directory follows them (`MODULE_CLASSIFICATION`). Values: A directory, relative to the root.
 
 ```yaml
 set_in: [engine]
@@ -346,7 +346,7 @@ The owners' choices for one repository, in its root `group-managed/repository.ya
 
 ### `personal_data_permitted`
 
-Whether this repository may hold personal data, such as a member cited by name beside their `member_uuid`. The kernel, an engine and the standards repository never do; a group's own workspace may. Off, every member is cited by `member_uuid` alone, whatever they chose (`records.decision_citation`)
+Whether this repository may hold personal data, such as a member cited by name beside their `member_uuid`. The kernel, an engine and the standards repository never do; a group's own workspace may. Off, every member is cited by `member_uuid` alone, whatever they chose (`records.decision_citation`).
 
 ```yaml
 set_in: [repository]
@@ -409,7 +409,7 @@ renamed_from: [review.closed_questions.workspace_content_permitted_by]
 
 ### `decision_citation`
 
-How a member is cited in a Decision's Authors and Contributors: by `member_uuid` alone, or by name beside it. A repository that holds no personal data (`repository.personal_data_permitted` off) always cites by `member_uuid` alone. It cascades: a folder sets it for its own subtree, over each member's choice; a section that will be published sets `member-uuid-only` (ruled by `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`)
+How a member is cited in a Decision's Authors and Contributors: by `member_uuid` alone, or by name beside it. A repository that holds no personal data (`repository.personal_data_permitted` off) always cites by `member_uuid` alone. It cascades: a folder sets it for its own subtree, over each member's choice; a section that will be published sets `member-uuid-only` (ruled by `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`).
 
 ```yaml
 set_in: [module, group-preset, group, member, preset, repository, folder]
@@ -425,7 +425,7 @@ renamed_from: [other.decision_citation]
 
 ### `grade_fallback_order`
 
-Where an agent runs when no model of the capability grade it asks for is available, in the group's harnesses. `more-capable-first`: on the next more capable grade, then each above it, and only then on less capable grades, so work never runs on a weaker model while a stronger one is offered. `less-capable-first`: on the next less capable grade first, then each below it, then the more capable ones, which spends less. `engine-harness install` reads it and names every fallback it makes (ruled by `decision:2026-12-06-the-consideration-process-is-a-kernel-procedure-and-models-are-pinned-by-discipline-and-grade`)
+Where an agent runs when no model of the capability grade it asks for is available, in the group's harnesses. `more-capable-first`: on the next more capable grade, then each above it, and only then on less capable grades, so work never runs on a weaker model while a stronger one is offered. `less-capable-first`: on the next less capable grade first, then each below it, then the more capable ones, which spends less. `engine-harness install` reads it and names every fallback it makes (ruled by `decision:2026-12-06-the-consideration-process-is-a-kernel-procedure-and-models-are-pinned-by-discipline-and-grade`).
 
 ```yaml
 set_in: [module, group-preset, group]
@@ -539,7 +539,7 @@ The choices `engine-config setup` asks when the group starts; every other settin
 
 ### `ratification`
 
-How the member ratifies a record. `read-the-record`: a session shows the member the record and the member ratifies it after reading it. `state-to-an-agent`: the member may state the ruling to an agent, and the statement counts as the ratification; the mark records its time as `stated_at`, never the words (`guideline:members-and-grants` § Ratifying a Record) (ruled by `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`)
+How the member ratifies a record. `read-the-record`: a session shows the member the record and the member ratifies it after reading it. `state-to-an-agent`: the member may state the ruling to an agent, and the statement counts as the ratification; the mark records its time as `stated_at`, never the words (`guideline:members-and-grants` § Ratifying a Record) (ruled by `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`).
 
 ```yaml
 set_in: [group, member]
@@ -551,7 +551,7 @@ renamed_from: [set_at_initialization.ratification]
 
 ### `posture`
 
-The group's posture, chosen once when it initializes; it sets many defaults, recorded in that Decision's table. `permissive`: every member holds the steward's request-prioritization, urgent-marking and stall-lifting capabilities, by a grant setup writes to each, and setup offers each new member a role holding them. `restrictive`: the group's ratifier holds them, bundled with `standards-maintainer`, and a member holds only what is granted (ruled by `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`)
+The group's posture, chosen once when it initializes; it sets many defaults, recorded in that Decision's table. `permissive`: every member holds the steward's request-prioritization, urgent-marking and stall-lifting capabilities, by a grant setup writes to each, and setup offers each new member a role holding them. `restrictive`: the group's ratifier holds them, bundled with `standards-maintainer`, and a member holds only what is granted (ruled by `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`).
 
 ```yaml
 set_in: [group]
@@ -574,7 +574,7 @@ set_in: [local]
 
 ### `offers_postponed_until`
 
-The offers a member asked to hear again later, each with the day it is made again: `remind-later` on an offer sets it, seven days on (guideline:configuration § Measurement Settings) Values: A mapping from a setting's name to a date (`YYYY-MM-DD`).
+The offers a member asked to hear again later, each with the day it is made again: `remind-later` on an offer sets it, seven days on (`guideline:configuration` § Measurement Settings). Values: A mapping from a setting's name to a date (`YYYY-MM-DD`).
 
 ```yaml
 set_in: [local]
