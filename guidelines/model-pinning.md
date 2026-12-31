@@ -6,6 +6,7 @@ record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
+  - {record_kind: decision, record_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9, record_title: "An experiment's subjects receive only what the experiment gives them"}
 ---
 
 # Model Pinning
@@ -55,11 +56,9 @@ A new harness gets its grades pinned in `model-grades.yaml` when it is added.
 
 ## Agent Definitions
 
-An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-agent-definitions/agents/`, rendered in every repository that pins the kernel) names one of:
+An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-agent-definitions/agents/`, rendered in every repository that pins the kernel) names its model in one of three ways, whose fields are in `pattern:agent-definition-source` § Shape: a grade, one fixed model, or a harness's own model for it there, which wins over the other two in that harness. A role names a grade, or `standard`, never a model (§ Grades and Disciplines).
 
-- `model_grade`: a grade or `standard`, with `discipline` when its work belongs to one, and `lead_chooses_model: true` to render one more copy, `{name}-{model}`, for each further model the grade offers;
-- `model`: one model by the kernel's ID;
-- `harness_models`: a harness's own name for the model it runs this agent on there, which wins over the other two in that harness.
+A definition whose model is named by whoever starts it names none of these: the kernel's `experiment-subject`, whose model each experiment's frame names (`guideline:consideration` § Roles and Grades).
 
 `engine-harness install` renders each into every harness's agent file. In Claude Code a subagent runs on a pinned version only through its agent definition (TODO(verify): code.claude.com/docs/en/sub-agents).
 

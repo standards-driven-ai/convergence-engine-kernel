@@ -5,18 +5,21 @@
 - Claude Code's Stop hook (code.claude.com/docs/en/hooks § Stop, read 2026-12-02): the input carries `session_id` and
   `stop_hook_active` ("true when Claude Code is already continuing as a result of a stop hook"); a hook blocks with
   `{"decision": "block", "reason": …}` on exit 0, and `systemMessage` is a warning shown to the person.
-- Claude Code's subagent hooks (code.claude.com/docs/en/hooks § SubagentStart and § SubagentStop, read 2026-12-05):
-  both inputs carry the session's `session_id` and the subagent's `agent_id`; SubagentStop adds `stop_hook_active` and
-  blocks as Stop does, the subagent receiving the reason; SubagentStart cannot block but adds
-  `hookSpecificOutput.additionalContext` to the subagent's context before its first prompt. A subagent's shell
+- Claude Code's subagent hooks (code.claude.com/docs/en/hooks § SubagentStart and § SubagentStop, read 2026-12-05;
+  `agent_type` read 2026-12-18): both inputs carry the session's `session_id`, the subagent's `agent_id` and its
+  `agent_type`, the `name` of its agent definition (an empty string for Claude Code's internal agents); SubagentStop
+  adds `stop_hook_active` and blocks as Stop does, the subagent receiving the reason; SubagentStart cannot block but
+  adds `hookSpecificOutput.additionalContext` to the subagent's context before its first prompt. A subagent's shell
   commands are given no variable naming it, so SubagentStart tells it its identity.
 """
 
 import json
 import shlex
+from dataclasses import dataclass
 from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.harness.definitions import EXPERIMENT_SUBJECT_AGENT
 from convergence_engine_kernel.stop_guard.loop_guard import BLOCK, StopVerdict
 from convergence_engine_kernel.stop_guard.obligations import ConditionOutcome
 
@@ -83,6 +86,29 @@ def _continuing(payload: dict[str, Any], hook_name: str) -> bool:
     return continuing
 
 
+def _agent_type(payload: dict[str, Any], hook_name: str) -> str:
+    agent_type = payload.get("agent_type", "")
+    if not isinstance(agent_type, str):
+        raise InvalidArgument(f"the {hook_name} hook input's agent_type is a string")
+    return agent_type
+
+
+@dataclass(frozen=True)
+class ClaudeCodeSubagent:
+    identity: str  # what its own procedure runs carry (`subagent_identity`)
+    agent_type: str  # the name of its agent definition; empty when the input names none
+
+    @property
+    def is_experiment_subject(self) -> bool:
+        """A subject of an experiment, which the guard neither instructs nor holds (`guideline:stop-guard` § Subagents)."""
+        return self.agent_type == EXPERIMENT_SUBJECT_AGENT
+
+
+def _subagent(payload: dict[str, Any], hook_name: str) -> ClaudeCodeSubagent:
+    identity = subagent_identity(_named(payload, "session_id", hook_name), _named(payload, "agent_id", hook_name))
+    return ClaudeCodeSubagent(identity, _agent_type(payload, hook_name))
+
+
 def subagent_identity(session_id: str, agent_id: str) -> str:
     """The identity a subagent records its procedure runs under, so the guard holds it, not its session, to them."""
     return f"{session_id}{SUBAGENT_MARK}{agent_id}"
@@ -94,17 +120,15 @@ def claude_code_stop_input(payload_text: str) -> tuple[str, bool]:
     return _named(payload, "session_id", "Stop"), _continuing(payload, "Stop")
 
 
-def claude_code_subagent_stop_input(payload_text: str) -> tuple[str, bool]:
-    """The subagent's identity and whether it is already continuing because of a block, from a SubagentStop input."""
+def claude_code_subagent_stop_input(payload_text: str) -> tuple[ClaudeCodeSubagent, bool]:
+    """The subagent and whether it is already continuing because of a block, from a SubagentStop hook's input."""
     payload = _hook_payload(payload_text, "SubagentStop")
-    identity = subagent_identity(_named(payload, "session_id", "SubagentStop"), _named(payload, "agent_id", "SubagentStop"))
-    return identity, _continuing(payload, "SubagentStop")
+    return _subagent(payload, "SubagentStop"), _continuing(payload, "SubagentStop")
 
 
-def claude_code_subagent_start_input(payload_text: str) -> str:
-    """The subagent's identity, from a SubagentStart hook's input."""
-    payload = _hook_payload(payload_text, "SubagentStart")
-    return subagent_identity(_named(payload, "session_id", "SubagentStart"), _named(payload, "agent_id", "SubagentStart"))
+def claude_code_subagent_start_input(payload_text: str) -> ClaudeCodeSubagent:
+    """The subagent, from a SubagentStart hook's input."""
+    return _subagent(_hook_payload(payload_text, "SubagentStart"), "SubagentStart")
 
 
 def claude_code_subagent_start_output(identity: str) -> str:

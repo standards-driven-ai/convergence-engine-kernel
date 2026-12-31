@@ -99,3 +99,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-09-facets-make-standard-modules-composable` | Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force |
 | `decision:2026-12-09-a-record-owns-the-files-it-lists-in-a-workspace` | In a workspace, a record owns the files it lists in owned_files |
 | `decision:2026-12-14-kinds-for-workspaces-come-from-what-the-workspace-selects` | A kind held in workspaces comes from what the workspace selects, and a declaration that cannot be read stops engine-record |
+| `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them` | An experiment's subjects receive only what the experiment gives them |
