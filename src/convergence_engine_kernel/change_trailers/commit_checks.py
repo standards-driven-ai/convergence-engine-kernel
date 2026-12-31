@@ -65,6 +65,7 @@ from convergence_engine_kernel.change_trailers.part_backing import changed_part_
 from convergence_engine_kernel.change_trailers.record_reshaping import is_migration_reshape
 from convergence_engine_kernel.documents.assumption_lock import AssumptionState, RangeAssumptions, range_findings
 from convergence_engine_kernel.errors import KernelError, MalformedDocument
+from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.change_checks import REVIEW_CONFIG_FILE, ReadConfiguration
 from convergence_engine_kernel.lint.config import MergePolicy
@@ -72,7 +73,7 @@ from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
 from convergence_engine_kernel.statements.gate import RUN_LOG_DIRECTORY, shown_by_run_log
 from convergence_engine_kernel.versions import history, queries
-from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION, COVERS_FIELD, MIGRATING_EFFECT
+from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION, COVERS_FIELD, MIGRATING_EFFECT, front_matter_fields
 from convergence_engine_kernel.versions.index import pull_request_index, range_index
 from convergence_engine_kernel.yaml_loading import load_yaml
 
@@ -475,11 +476,15 @@ def _assumption_trailer_findings(
 
 
 def _assumption_states(root: Path, revision: str) -> dict[str, AssumptionState]:
+    paths = [path for path in git.tree_paths(root, revision, ASSUMPTIONS_DIRECTORY) if path.endswith(".md")]
+    texts = git.read_objects(root, [f"{revision}:{path}" for path in paths])
     found = {}
-    for path, fields in document_fields_at(root, revision, ASSUMPTIONS_DIRECTORY).items():
+    for path in paths:
+        text = texts.get(f"{revision}:{path}", "")
+        fields = front_matter_fields(text) or {}
         uuid = fields.get(ASSUMPTION_UUID_FIELD)
         if isinstance(uuid, str):
-            found[uuid] = AssumptionState(uuid, path, fields)
+            found[uuid] = AssumptionState(uuid, path, fields, split_front_matter(text).body)
     return found
 
 

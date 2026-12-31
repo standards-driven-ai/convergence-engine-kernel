@@ -152,6 +152,11 @@ class TestTheDocumentChecks:
 
 
 SUPERSEDES_OLD = [{"document_kind": "assumption", "document_uuid": OLD, "document_title": "Old"}]
+ADOPTING = [{"document_kind": "decision", "document_uuid": fixed_uuid(70, 7)}]
+SETTLED_TEXT = (
+    "## Assumption\n\n`dynamodb-item-design#split-by-update-rate` gives one answer on "
+    "`docs/design/rates.md`: the two parts change five times apart, so the schema is split.\n"
+)
 
 
 def checked(
@@ -213,15 +218,42 @@ class TestTheRangeChecks:
         accepted_on = settings(assumptions_setting(unasked_overturns_of_accepted={"value": True, "enabled_by": MARK}))
         assert checked(base, head, accepted_on) == []
 
+    def told_replacement(self, permitted_by: list[dict[str, Any]] | None = None, body: str | None = None) -> AssumptionState:
+        fields = {"supersedes": SUPERSEDES_OLD, "permitted_by": ADOPTING if permitted_by is None else permitted_by}
+        return AssumptionState(NEW, f"assumptions/2026/12/{NEW[:8]}.md", fields, SETTLED_TEXT if body is None else body)
+
     def test_a_settled_overturn_is_told_only_where_the_group_turns_it_on_and_never_for_an_accepted_one(self) -> None:
         told = settings(assumptions_setting(settled_overturns_told=True))
-        adopting = [{"document_kind": "decision", "document_uuid": fixed_uuid(70, 7)}]
-        head = {OLD: state(OLD), NEW: state(NEW, supersedes=SUPERSEDES_OLD, permitted_by=adopting)}
+        head = {OLD: state(OLD), NEW: self.told_replacement()}
         assert checked({OLD: state(OLD)}, head, told) == []
         assert checked({OLD: state(OLD)}, head) == [("ASSUMPTION_OVERTURN_ASKED", f"{OLD[:8]}.md")]
         accepted = {OLD: state(OLD, ratified=ACCEPTED)}
         assert checked(accepted, {**accepted, NEW: head[NEW]}, told) == [("ASSUMPTION_OVERTURN_ASKED", f"{OLD[:8]}.md")]
         assert SETTLED_OVERTURNS_TOLD_KEY in OPTIONS
+
+    @pytest.mark.parametrize(
+        ("permitted_by", "body"),
+        [
+            ([], None),
+            ([{"document_kind": "decision", "document_uuid": LOCK_DECISION_UUID}], None),
+            ([{"document_kind": "backlog_item", "document_uuid": fixed_uuid(71, 7)}], None),
+            (None, "## Assumption\n\nThe rates on `docs/design/rates.md` are five times apart, so the schema is split.\n"),
+            (None, "## Assumption\n\n`dynamodb-item-design#split-by-update-rate` says to split at five times apart.\n"),
+        ],
+        ids=["no-decision", "the-lock-decision", "not-a-decision", "no-statement", "no-fact"],
+    )
+    def test_a_told_overturn_under_a_standard_must_show_its_decision_statement_and_fact(
+        self, permitted_by: list[dict[str, Any]] | None, body: str | None
+    ) -> None:
+        told = settings(assumptions_setting(settled_overturns_told=True))
+        head = {OLD: state(OLD), NEW: self.told_replacement(permitted_by, body)}
+        assert ("ASSUMPTION_OVERTURN_ASKED", f"{OLD[:8]}.md") in checked({OLD: state(OLD)}, head, told)
+
+    def test_a_fact_may_be_cited_to_a_document(self) -> None:
+        told = settings(assumptions_setting(settled_overturns_told=True))
+        body = "`dynamodb-item-design#split-by-update-rate` on the rates `decision:2026-12-30-member-rates`: split.\n"
+        head = {OLD: state(OLD), NEW: self.told_replacement(body=body)}
+        assert checked({OLD: state(OLD)}, head, told) == []
 
     def test_a_fill_recorded_without_asking_needs_document_and_no_loss(self) -> None:
         lock = [{"document_kind": "decision", "document_uuid": LOCK_DECISION_UUID}]
@@ -268,3 +300,28 @@ class TestEngineLintCommits:
         repository.write("src/a.py", "LIMIT = 5\n")
         repository.commit("code")
         assert not {"ASSUMPTION_LIVE_KEPT", "ASSUMPTION_OVERTURN_ASKED"} & set(self.check(repository))
+
+    def _told_replacement(self, repository: TrailerRepository, cites: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        from convergence_engine_kernel.group_configuration import assumption_settings
+        from tests.test_assumption_links import ASSUMPTION, assumption_text
+
+        told = settings(assumptions_setting(settled_overturns_told=True))
+        monkeypatch.setattr(assumption_settings, "group_assumption_settings", lambda _root: told)
+        header = assumption_text(NEW, "a-split").split("\n---\n", 1)[0]
+        repository.write(
+            "assumptions/2026/12/2026-12-31-a-split.md",
+            header
+            + f"\nsupersedes: [{{document_kind: assumption, document_uuid: {ASSUMPTION}}}]\n"
+            + f"permitted_by: [{{document_kind: decision, document_uuid: {fixed_uuid(70, 7)}}}]\n---\n\n# a-split\n\n{cites}\n",
+        )
+        repository.commit("replace it", "--no-verify")
+
+    def test_a_told_overturn_is_read_from_the_replacements_text(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        repository = self._branch(tmp_path)
+        self._told_replacement(repository, "`dynamodb-item-design#split-by-update-rate` on `docs/design/rates.md`: split.", monkeypatch)
+        assert "ASSUMPTION_OVERTURN_ASKED" not in self.check(repository)
+
+    def test_a_told_overturn_citing_no_statement_is_reported(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        repository = self._branch(tmp_path)
+        self._told_replacement(repository, "The rates on `docs/design/rates.md` are five times apart: split.", monkeypatch)
+        assert "ASSUMPTION_OVERTURN_ASKED" in self.check(repository)

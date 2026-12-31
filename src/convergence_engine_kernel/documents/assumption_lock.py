@@ -10,26 +10,32 @@ Over a range, an Assumption at its base being live (engine-lint commits):
 - ASSUMPTION_OVERTURN_ASKED: a live Assumption the range replaces (an added Assumption lists it in `supersedes`) or alters
   (a Change opened in the range covers it as `altered`) carries its owner's agreement in `overturned`, or was told under
   one of: the danger setting for it, accepted or not; the owner's "don't ask me about this one again", on an ask citing
-  it or an Assumption it replaced; or, for one nobody accepted, `advanced.assumptions.settled_overturns_told` with the
-  replacement naming the Decision that adopts the standard in `permitted_by`. A told overturn writes no mark.
+  it or an Assumption it replaced; or, for one nobody accepted, `advanced.assumptions.settled_overturns_told` with a
+  replacement that names the Decision adopting the standard in `permitted_by` (never the lock Decision, which permits
+  fills) and cites in its text the statement and a fact on record (rule 11's test; its tier and its single answer are
+  the agent's to judge). A told overturn writes no mark.
 - ASSUMPTION_FILL: an Assumption the range adds that names the lock Decision in `permitted_by` (filled under
   `advanced.assumptions.gap_filling: record`) needs that setting, and names no loss.
 - ASSUMPTION_STANDARDS_GAP: an Assumption the range adds for a gap in the standards, where its owner has
   `advanced.assumptions.gaps_proposed_as_standard_changes` on, is refused: the change to the standard is proposed instead.
 """
 
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from convergence_engine_kernel.group_configuration.assumption_settings import AssumptionSettings
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.modules.statements import STATEMENT_TOKEN
 
 LOCK_DECISION_UUID = "d32bf388-83f1-419a-b777-612071c43cf5"  # the Decision a fill under `gap_filling: record` names
 DECISION_KIND = "decision"
 STANDARDS_GAP_KINDS = frozenset({"missing-standard", "unclear-standard"})
 DO_NOT_ASK_AGAIN = "do-not-ask-again"
 NO_LOSS = "none"
+# A fact is cited to a document (`kind:slug`) or a file by its path, in backticks.
+_FACT_CITATION = re.compile(r"`(?:[a-z][a-z0-9-]*:[a-z0-9][a-z0-9.-]*|[^`\s#]+/[^`\s#]+)`")
 
 
 def _uuids(value: Any, kind: str | None = None) -> tuple[str, ...]:
@@ -48,6 +54,7 @@ class AssumptionState:
     assumption_uuid: str
     path: str
     fields: Mapping[str, Any]
+    body: str = ""
 
     @property
     def accepted(self) -> bool:
@@ -65,6 +72,13 @@ class AssumptionState:
     @property
     def permitted_by_decisions(self) -> tuple[str, ...]:
         return _uuids(self.fields.get("permitted_by"), DECISION_KIND)
+
+    @property
+    def told_under_an_adopted_standard(self) -> bool:
+        """Whether, as a replacement, it shows what rule 11 lets a told overturn rest on: an adopting Decision in
+        `permitted_by` other than the lock Decision, and a statement and a fact on record cited in its text."""
+        adopting = [uuid for uuid in self.permitted_by_decisions if uuid != LOCK_DECISION_UUID]
+        return bool(adopting) and bool(STATEMENT_TOKEN.search(self.body)) and bool(_FACT_CITATION.search(self.body))
 
 
 def owner_findings(assumptions: Iterable[AssumptionState]) -> list[Finding]:
@@ -150,7 +164,7 @@ def range_findings(
         state = assumptions.head.get(uuid) or assumptions.base[uuid]
         if "overturned" in state.fields or _told_without_asking(uuid, assumptions):
             continue
-        settled = settings.tells_settled_overturns() and any(r.permitted_by_decisions for r in replacements.get(uuid, []))
+        settled = settings.tells_settled_overturns() and any(r.told_under_an_adopted_standard for r in replacements.get(uuid, []))
         if settled and not state.accepted:
             continue
         unexplained.append(uuid)

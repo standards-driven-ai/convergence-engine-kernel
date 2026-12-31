@@ -31,7 +31,7 @@ Found during: Planning, 2026-11-28.
 - A standard that contradicts itself or is unclear will not work. This needs in-depth consideration and care, since optimal standards are a prerequisite for success.
 - Conflicts between standards combined in one selection are a different concern: `backlog:conflicts-among-combined-standards`.
 - **Fit to settle a choice.** Agents can apply a statement about a value a project picks without asking anyone only when the statement is fit for it (`decision:2026-12-28-a-live-assumption-is-locked-and-overturning-it-is-asked`, rule 11). The check looks for:
-  - the author's mark, saying whether the statement settles the value or only bounds it; where it settles, a closed list of options, each with the circumstance that calls for it. Under a bare ceiling, independent agents chose values several times apart; under graded options, the value named;
+  - its tier: only a fixed guarantee or a firm quality can settle a value, so a statement meant to settle one is placed in one of those tiers, and no mark beside it is read; where it settles, a closed list of options, each with the circumstance that calls for it. Under a bare ceiling, independent agents chose values several times apart; under graded options, the value named;
   - each option's circumstance stated as a fact a project can have on record;
   - a bound that gives both sides, or says which side is open on purpose; advice and defaults told apart from a rule;
   - which costs the statement weighed, and which steps go to the owner;
