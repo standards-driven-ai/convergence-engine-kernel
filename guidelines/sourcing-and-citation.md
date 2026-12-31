@@ -10,6 +10,8 @@ governed_by:
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
   - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Citation Form"}
   - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Where No Documentation Says, Test"}
+  - {record_kind: decision, record_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, record_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "A Reason No Reader Can Check"}
+  - {record_kind: decision, record_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, record_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "What Needs a Citation"}
 ---
 
 # Sourcing and Citation
@@ -21,7 +23,7 @@ Which statements need a citation, whose source counts, and what a statement says
 Every statement is one of three kinds. Decide which, in this order:
 
 1. **Another party's claim**, quoted or reported ("the service's documentation says images are not production-ready"): cited to the party that made it, as an external fact.
-2. **The writer's own claim**: an assessment, comparison, judgment or recommendation the text makes itself (an option's advantage, "the stronger reviewer"). It is not cited; it is supported. Its support is visible in the text or in the work it summarizes: the facts it rests on, the reasoning, or a member's stated experience. Every supporting fact that needs a citation under item 3 carries one. A claim with no visible support is an inference and is marked as one (§ Unknowns Are Marked, Never Filled).
+2. **The writer's own claim**: an assessment, comparison, judgment or recommendation the text makes itself (an option's advantage, "the stronger reviewer"). It is not cited; it is supported. Its support is visible in the text or in the work it summarizes: the facts it rests on, the reasoning, or a member's stated experience, labelled where no reader can check it (§ A Reason No Reader Can Check). Every supporting fact that needs a citation under item 3 carries one. A claim with no visible support is an inference and is marked as one (§ Unknowns Are Marked, Never Filled).
 3. **A fact about the outside world**: cited, unless it is general knowledge:
    - **Universal:** the meaning or origin of a word, a mathematical or logical fact, or a term's definition as any standard reference of its field gives it.
    - **General in the field the work belongs to:** it depends on no version, date, number, price, limit or current offering, and the field's standard references state it the same way ("Postgres supports recursive queries").
@@ -46,6 +48,15 @@ Where no documentation of a tool or vendor says how it behaves at the surface in
 2. **The citation carries** the date the test ran, the tool and its version, the steps, enough to repeat them, and the outcome observed, in the form `pattern:citation-form` § A test of the tool gives.
 3. **Record the test in the record whose statement rests on it**, as `guideline:harness-support` § Notes records what was verified live. The kernel keeps no store of test results: a run log and a procedure run record other work, and a consideration's working papers are removed once captured. Another record relying on the same result cites that record. Once a source kind exists (`backlog:source-records`), a test result is saved as a source and cited as one.
 4. **A test speaks for the version it ran.** State the behaviour of that version, not a promise of the tool's, and test again before relying on it at another version.
+
+## A Reason No Reader Can Check
+
+A reason that rests on nothing a reader can check (no source, test, record or reasoning in the text) is one of two things (why: `decision:2026-12-31-a-reason-no-reader-can-check-is-cited-tested-or-labelled-as-a-claim`). The common case is recalled testing that no record holds: a member remembers trying something and how it turned out.
+
+1. **Cited or tested.** Its owning source is found and cited, or the behaviour is tested and the test cited (§ Where No Documentation Says, Test).
+2. **A claim or a supposition, labelled and attributed**, where it influenced the decision. A claim states something as fact, such as a trial recalled; a supposition states a belief about what is or will be. The reason opens with its label, **Claim held by** or **Supposition held by**, and the member who holds it, named as `guideline:writing-records` § Decisions, 5, names an author. One that influenced nothing is cut (`guideline:writing-records` § Decisions, 7).
+
+Such reasons come from members. An agent never writes an unsupported reason: it cites, tests or leaves the reason out.
 
 ## Citation Form
 
