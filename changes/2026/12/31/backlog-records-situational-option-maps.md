@@ -19,6 +19,8 @@ conforms_to:
 
 The backlog gains `backlog:situational-option-maps`: a map per kind of situation of its option types, when each wins, the high-level trade-offs and the information that settles a choice, loaded as the standards direct, with each option remarked on and those not ruled out tested. Until the kinds of situation are defined, the item gathers tagged notes of options considered and missed and how each was settled, and it starts with four.
 
+The item's trigger and § Context to Resume name the migration work in general terms: moving existing repositories and projects onto the convergence engines.
+
 ## Rationale
 
 The maintainer ruled that situational option maps be recorded as a backlog item, gathering tagged notes until the migration work lets the kinds of situation be defined, and seeded with four missed options. The seeds are stated by situation rather than by the working names of the considerations they came from, which no record resolves. It follows `artifact-types/registry.md` § Backlog Item: a trigger, a cited record, and every section filled.
