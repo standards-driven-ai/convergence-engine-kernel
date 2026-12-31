@@ -8,7 +8,7 @@ import json
 import math
 import sqlite3
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -958,22 +958,43 @@ def _latest_holds(conn: sqlite3.Connection, assumption_uuids: str) -> dict[tuple
     return {(str(a), str(p)): int(o) for a, p, o in conn.execute(query, (assumption_uuids,))}
 
 
+@dataclass(frozen=True)
+class AssumptionReleases:
+    """When each (Assumption, path) was last released and last held, by history order (larger is newer)."""
+
+    released: Mapping[tuple[str, str], int]
+    held: Mapping[tuple[str, str], int]
+
+    def drops(self, assumption_uuid: str, path: str, current_path: str) -> bool:
+        """Whether a later commit released the file, by the name it was committed under or the name it has now, and no
+        commit after that release named it again."""
+        release = max(self.released.get((assumption_uuid, path), -1), self.released.get((assumption_uuid, current_path), -1))
+        return release > self.held.get((assumption_uuid, path), -1)
+
+
+def assumption_releases(conn: sqlite3.Connection, assumption_uuids: Iterable[str]) -> AssumptionReleases:
+    """The release trailers (`Releases-Assumption-Path`) on the Assumptions given, read against the commits holding each
+    path: two queries, the second only where any release is found. A repair needs no reader of its own, since the index
+    keeps a repaired path among the commit's `commit_assumptions` rows."""
+    wanted = json_set(assumption_uuids)
+    released = _latest_releases(conn, wanted)
+    return AssumptionReleases(released, _latest_holds(conn, wanted) if released else {})
+
+
 def committed_files(conn: sqlite3.Connection, root: Path, assumption_uuids: Iterable[str]) -> list[CommittedFile]:
     """The files committed under each Assumption, each with its first commit and whether it is present, moved (renames
     followed) or gone from the working tree. A file a commit repairs (`Repairs-Assumption-Path`) is committed under it
     from that commit; one a later commit releases (`Releases-Assumption-Path`), by the name it was committed under or the
-    name it has now, is left out until a later commit names it again. Four queries at most, however many Assumptions."""
+    name it has now, is left out until a later commit names it again. Four queries at most, however many Assumptions.
+    This is the one reader of an Assumption's files: the context tool's answer and the danger settings both read it."""
     assumption_uuids = list(assumption_uuids)
     starts = assumption_file_starts(conn, assumption_uuids)
-    wanted = json_set(assumption_uuids)
-    released = _latest_releases(conn, wanted)
-    held_until = _latest_holds(conn, wanted) if released else {}
+    releases = assumption_releases(conn, assumption_uuids)
     later = paths_after_renames(conn, {(start.path, start.committed_at) for start in starts})
     found = []
     for start in starts:
         current = later[(start.path, start.committed_at)]
-        release = max(released.get((start.assumption_uuid, start.path), -1), released.get((start.assumption_uuid, current), -1))
-        if release > held_until.get((start.assumption_uuid, start.path), -1):
+        if releases.drops(start.assumption_uuid, start.path, current):
             continue
         state = (PRESENT if current == start.path else MOVED) if (root / current).is_file() else GONE
         found.append(CommittedFile(start.assumption_uuid, start.path, start.commit_id, state, current))

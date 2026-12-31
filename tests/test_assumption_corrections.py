@@ -28,6 +28,7 @@ from tests.test_assumption_links import (
     RATIFIED,
     SQUASH,
     TRAILER,
+    assumption_text,
     relies_on,
     with_assumption,
 )
@@ -244,3 +245,25 @@ class TestGapInTakesRecordsOnly:
                 losses_if_wrong=["none"],
                 gap_in=[GapIn("src/a.py")],
             )
+
+
+class TestAReplacementPending:
+    def test_an_assumption_a_draft_would_supersede_says_so_beside_its_standing(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        repository = TrailerRepository(tmp_path, hook=False)
+        with_assumption(repository)
+        replacement = assumption_text(OTHER_ASSUMPTION, "a-new-limit").replace(
+            "scope:", f'supersedes:\n  - {{record_kind: assumption, record_uuid: {ASSUMPTION}, record_title: "a-limit"}}\nscope:'
+        )
+        repository.write("assumptions/2026/12/2026-12-29-a-new-limit.md", replacement)
+        repository.commit("start", "--trailer", f"Change-UUID: {C1}")
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert "replacement pending" in capsys.readouterr().out
+
+    def test_an_assumption_nothing_would_supersede_says_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = TrailerRepository(tmp_path, hook=False)
+        with_assumption(repository)
+        repository.commit("start", "--trailer", f"Change-UUID: {C1}")
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert "replacement pending" not in capsys.readouterr().out
