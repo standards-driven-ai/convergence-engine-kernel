@@ -54,7 +54,7 @@ def _commits(argv: list[str]) -> int:
     try:
         modules = load_selected_modules(root)
         config = read_config(root, modules.kinds, modules.check_ids)
-        policy, index_registries = merge_policy_in(root), frozenset(config.index_registries)
+        policy, index_registries = merge_policy_in(root), frozenset(modules.kinds.index_registries)
         if arguments.pre_push:
             findings = [
                 finding

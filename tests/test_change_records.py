@@ -191,7 +191,6 @@ class TestCoversRecords:
 
 CHANGE_ROOT_STATEMENT = "  - {effect: allow, capabilities: [ratify-decision, ratify-change, grant-capability, raise-objection]}\n"
 WORKSPACE_LINT = """governed_dirs: [members, grants, decisions, changes]
-index_registries: {}
 workspace_identity_file: workspace.yaml
 scanned_suffixes: [".md", ".yaml"]
 excluded_dirs: [".git"]

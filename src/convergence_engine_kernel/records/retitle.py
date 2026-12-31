@@ -6,7 +6,7 @@ What a retitle rewrites (`artifact-types/registry.md` § The Record Header, rule
   repository's tracked text files;
 - the `record_title` of every reference object naming it, in Markdown front matter and in YAML files, `recorded_by`'s
   agent definition included;
-- its row in an index registry (`index_registries` in `.engine-lint.yaml`).
+- its row in its kind's index registry (`RecordKind.index_registry`).
 
 A sealed record that has reached the default branch is never rewritten: as a citer it keeps the title it was written
 with, which lint accepts (§ The Record Header, rule 6); as the record retitled, it is refused. Until the first release,
@@ -31,13 +31,11 @@ from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.lint.config import CONFIG_FILE
 from convergence_engine_kernel.record_kinds import LocatedRecord, RecordKind, RecordKinds, kernel_kinds
 from convergence_engine_kernel.records.create import find_record
 from convergence_engine_kernel.releases import before_first_release
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import default_branch_ref
-from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 # Kinds whose slug is a key other files select or run them by, so a reslug would break what the tool cannot see: a
 # guardrail is selected by slug in `.engine-review.yaml` and run as `guard-{slug}`, a registry is named by slug as a
@@ -232,16 +230,6 @@ def _on_default_branch(root: Path, paths: Iterable[str]) -> frozenset[str]:
     return frozenset(path for path in wanted if f"{branch}:{path}" in held)
 
 
-def _index_registries(root: Path) -> list[str]:
-    path = root / CONFIG_FILE
-    try:
-        raw = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    except YAMLError:
-        return []
-    registries = raw.get("index_registries") if isinstance(raw, dict) else None
-    return sorted(registries) if isinstance(registries, dict) else []
-
-
 # ---------- planning and applying ----------
 
 
@@ -267,7 +255,7 @@ def _rewrite_copies(
     already on the default branch, which keep theirs."""
     sealed_paths = {record.path for record in records if _sealed_here(record, foundation_work) and record.path != target.path}
     kept = _on_default_branch(root, sealed_paths)
-    registries = set(_index_registries(root))
+    registries = set(kernel_kinds().index_registries)
     citation = f"{target.kind.cited_as}:{target.slug}"
     texts: dict[str, str] = {}
     kept_naming = []

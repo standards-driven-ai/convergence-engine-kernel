@@ -398,8 +398,9 @@ class TestIndexedKinds:
             ("RECORD_INDEXED", "postures/careful.md")
         ]
         assert self.new(engine_with_postures) == 0
+        # The index now held at the root is kept in step by REGISTRY_SYNC, which names the record it leaves out.
         assert [(finding.check_id, finding.path) for finding in findings(engine_with_postures)] == [
-            ("RECORD_INDEXED", "postures/careful.md")
+            ("REGISTRY_SYNC", "postures/registry.md")
         ]
 
     def test_a_kind_not_indexed_is_never_listed_even_where_an_index_exists(self, engine_with_postures: Path) -> None:

@@ -158,7 +158,6 @@ def repository(root: Path) -> Path:
     files = {
         "guidelines/rules.md": guideline_text("Old rules"),
         CHANGE_PATH: change_text("Old rules"),
-        ".engine-lint.yaml": "index_registries:\n  guidelines/registry.md: guideline\n",
         "guidelines/registry.md": "# Guidelines\n\n| Guideline | Title |\n| --- | --- |\n| `guideline:rules` | Old rules |\n",
     }
     for path, text in files.items():

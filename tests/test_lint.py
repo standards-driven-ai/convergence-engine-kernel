@@ -620,7 +620,7 @@ class TestConfig:
             {"unknown_key": 1},
             {"checks": {"NOT_A_CHECK": "blocking"}},
             {"checks": {"SECTIONS": "loud"}},
-            {"index_registries": {"decisions/registry.md": "ruling"}},
+            {"index_registries": {"decisions/registry.md": "decision"}},
             {"forbidden_terms": [{"term": "x"}]},
             {"governed_dirs": "decisions"},
             {"engine_identity_file": ""},

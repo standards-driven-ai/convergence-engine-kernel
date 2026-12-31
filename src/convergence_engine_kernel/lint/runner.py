@@ -713,15 +713,16 @@ def _run_providers(
     return findings
 
 
-def _check_index_registries(
-    files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, summaries: list[RecordSummary]
-) -> list[Finding]:
+def _root_index_registries(files: RepositoryFiles, kinds: RecordKinds) -> dict[str, str]:
+    """The index registries at the repository's root, each indexed kind's where it is held, and the kind each lists. One
+    that is missing lists nothing, so RECORD_INDEXED reports each record of its kind here."""
+    return {path: kind_name for path, kind_name in kinds.index_registries.items() if path in files.paths}
+
+
+def _check_index_registries(files: RepositoryFiles, kinds: RecordKinds, summaries: list[RecordSummary]) -> list[Finding]:
     findings: list[Finding] = []
     held_module_roots = module_roots(files.paths)
-    for registry_path, kind_name in config.index_registries.items():
-        if registry_path not in files.paths:
-            findings.append(Finding("REGISTRY_SYNC", registry_path, "the index registry named in the lint configuration is missing"))
-            continue
+    for registry_path, kind_name in _root_index_registries(files, kinds).items():
         directory = PurePosixPath(registry_path).parent
         # A kind whose home names a directory after a field (patterns under their type) is listed from below its index; a
         # standard module that keeps no index of its own is listed in its section of this one.
@@ -761,7 +762,7 @@ def _check_records_indexed(files: RepositoryFiles, config: LintConfig, kinds: Re
         lambda path: module_root_of(path, held_module_roots),
         lambda path: path in files.paths,
         listed_in,
-        frozenset(config.index_registries),
+        frozenset(_root_index_registries(files, kinds)),
     )
 
 
@@ -770,7 +771,7 @@ def _index_registry_paths(files: RepositoryFiles, config: LintConfig, kinds: Rec
     module's."""
     declared = [kind.index_registry for kind in kinds.kinds if kind.index_registry is not None]
     held_module_roots = module_roots(files.paths)
-    return set(config.index_registries) | {path for path in files.paths if is_index_registry_path(path, declared, held_module_roots)}
+    return {path for path in files.paths if is_index_registry_path(path, declared, held_module_roots)}
 
 
 def _structure_reference_problems(files: RepositoryFiles, raw: Any, known_check_ids: frozenset[str]) -> list[str]:
@@ -1458,7 +1459,7 @@ def lint_scope(
     )
     findings.extend(check_undeclared_tensions(local, installed))
     findings.extend(check_ended_principles(local, by_uuid))
-    findings.extend(_check_index_registries(files, config, kinds, local))
+    findings.extend(_check_index_registries(files, kinds, local))
     findings.extend(_check_records_indexed(files, config, kinds, local))
     findings.extend(check_standards_backed(local, texts, _index_registry_paths(files, config, kinds)))
     findings.extend(check_stored_standing(local, _held_module_standings(files)))

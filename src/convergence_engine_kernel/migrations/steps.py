@@ -62,6 +62,29 @@ def dropping_top_level_key(step_slug: str, file_name: str, key: str) -> Migratio
     )
 
 
+def _top_level_block(key: str) -> re.Pattern[str]:
+    """A top-level key and every line of its value below it (indented, or a list's `- ` items), with the comment lines
+    directly above it, which describe it."""
+    return re.compile(rf"^(?:#[^\n]*\n)*{re.escape(key)}:[^\n]*(?:\n(?:[ \t]+|- )[^\n]*)*(?:\n|\Z)", re.MULTILINE)
+
+
+def dropping_top_level_block(step_slug: str, file_name: str, key: str) -> MigrationStep:
+    """A step that removes a top-level key whose value runs over several lines, with its comment, and the blank line that
+    set it apart, so no two blank lines are left together."""
+    block = _top_level_block(key)
+
+    def without_block(text: str) -> str:
+        found = block.search(text)
+        if found is None:
+            return text
+        start, end = found.span()
+        if text[end : end + 1] == "\n" and (start == 0 or text[start - 2 : start] == "\n\n"):
+            end += 1
+        return text[:start] + text[end:]
+
+    return MigrationStep(step_slug, (file_name,), lambda text: bool(block.search(text)), without_block)
+
+
 # `module_version` in a pin or a manifest: a standard module's version lives only in its release tag. Block lines and flow pairs.
 _MODULE_VERSION_LINE = re.compile(r"^[ \t]*module_version:[^\n]*\n", re.MULTILINE)
 _MODULE_VERSION_PAIR = re.compile(r"\bmodule_version: *(?:\"[^\"]*\"|'[^']*'|[^,}\n]*), *")
@@ -1446,6 +1469,7 @@ STEPS = (
     GRANTS_LEAVE_OUT_EMPTY_NARROWING,
     recorded_by_is_required(None),
     CONCERNS_NAME_STANDARD_MODULES,
+    dropping_top_level_block("lint-configuration-without-index-registries", ".engine-lint.yaml", "index_registries"),
 )
 
 

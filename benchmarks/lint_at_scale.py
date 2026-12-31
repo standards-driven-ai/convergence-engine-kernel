@@ -21,9 +21,7 @@ SECTIONS = (
     "\n## Challenge Statement\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Rationale\n\nBecause.\n\n**When to revisit:** never.\n\n"
     "## Options Considered\n\n### One (chosen)\n\n## Consequences\n\nSome.\n"
 )
-CONFIG = (
-    "governed_dirs: [decisions]\nindex_registries:\n  decisions/registry.md: decision\nscanned_suffixes: ['.md']\nexcluded_dirs: ['.git']\n"
-)
+CONFIG = "governed_dirs: [decisions]\nscanned_suffixes: ['.md']\nexcluded_dirs: ['.git']\n"
 
 
 def record_uuid(number: int) -> str:

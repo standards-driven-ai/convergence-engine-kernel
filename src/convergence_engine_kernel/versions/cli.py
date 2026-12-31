@@ -13,12 +13,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
-from convergence_engine_kernel.lint.config import CONFIG_FILE
+from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.versions import history, numbering, parts, queries, text_diffs
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 from convergence_engine_kernel.versions.citations import citations_of
 from convergence_engine_kernel.versions.index import VersionIndex, pull_request_index, refresh
-from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 EXIT_ACT = 1
 EXIT_UNAVAILABLE = 2
@@ -31,15 +30,9 @@ def prepare(root: Path) -> None:
     history.write_commit_graph(root)
 
 
-def _index_registries(root: Path) -> frozenset[str]:
-    """The index registries named in the lint configuration: their rows follow the records they list."""
-    path = root / CONFIG_FILE
-    try:
-        raw = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    except YAMLError:
-        return frozenset()
-    registries = raw.get("index_registries", {}) if isinstance(raw, dict) else {}
-    return frozenset(registries) if isinstance(registries, dict) else frozenset()
+def _index_registries() -> frozenset[str]:
+    """The kernel's indexed kinds' index registries: their rows follow the records they list."""
+    return frozenset(kernel_kinds().index_registries)
 
 
 def _print_agreement(problems: list[queries.AgreementProblem]) -> int:
@@ -68,7 +61,7 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         return 0
     if command == "check-changes":
         pull_request = pull_request_index(root, arguments.base, arguments.head)
-        return _print_agreement(queries.agreement_problems(pull_request, _index_registries(root)))
+        return _print_agreement(queries.agreement_problems(pull_request, _index_registries()))
     if command == "diff" and arguments.base:
         return _diff(root, pull_request_index(root, arguments.base, "HEAD"), arguments.record_uuid, arguments.change)
     index = refresh(root, arguments.branch, rebuild=command == "refresh" and arguments.rebuild)
@@ -80,7 +73,7 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         "diff": lambda: _diff(root, index, arguments.record_uuid, arguments.change),
         "stale": lambda: _stale(root, index, arguments.paths),
         "at-date": lambda: _at_date(index, arguments.moment),
-        "agreement": lambda: _print_agreement(queries.agreement_problems(index, _index_registries(root))),
+        "agreement": lambda: _print_agreement(queries.agreement_problems(index, _index_registries())),
         "cite": lambda: _say(_version_to_cite(root, index, arguments.record_uuid, arguments.change)),
         "number-citations": lambda: _number_citations(root, index, arguments.paths, arguments.check),
     }

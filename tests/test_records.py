@@ -8,6 +8,7 @@ import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, RecordExists
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import (
     create_backlog_item,
@@ -486,6 +487,33 @@ class TestModuleIndexLint:
     def test_a_created_index_is_an_index_not_a_standard(self, engine_repository: Path) -> None:
         create_principle(engine_repository, "plain-words", "Plain words")
         assert not [finding for finding in lint(engine_repository) if finding.path == "principles/registry.md"]
+
+
+class TestIndexesFromKindDeclarations:
+    """The index registries are the indexed kinds' own, from their declarations; the lint configuration names none."""
+
+    def test_each_indexed_kind_names_its_index_and_no_other_kind_has_one(self) -> None:
+        indexes = kernel_kinds().index_registries
+        assert indexes["decisions/registry.md"] == "decision" and indexes["principles/registry.md"] == "principle"
+        assert set(indexes.values()) == {kind.name for kind in kernel_kinds().kinds if kind.indexed}
+
+    def test_an_index_held_at_the_root_is_kept_in_step_with_no_configuration(self, engine_repository: Path) -> None:
+        create_principle(engine_repository, "plain-words", "Plain words")
+        assert index_findings(engine_repository) == []
+        index = engine_repository / "principles" / "registry.md"
+        index.write_text(index.read_text() + "| `principle:gone` | Gone |\n")
+        assert [(check, path) for check, path, _ in index_findings(engine_repository)] == [("REGISTRY_SYNC", "principles/registry.md")]
+
+    def test_a_missing_root_index_leaves_its_records_to_record_indexed(self, engine_repository: Path) -> None:
+        create_principle(engine_repository, "plain-words", "Plain words")
+        (engine_repository / "principles" / "registry.md").unlink()
+        assert index_findings(engine_repository) == [
+            (
+                "RECORD_INDEXED",
+                "principles/plain-words.md",
+                "no index lists principle:plain-words; its row belongs in `principles/registry.md`, which is missing",
+            )
+        ]
 
 
 class TestMissingIndexes:

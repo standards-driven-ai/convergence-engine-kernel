@@ -23,7 +23,6 @@ CONFIG_FILE = ".engine-lint.yaml"
 MERGE_POLICY_KEYS = ("changes_required", "squash_merge_allowed")  # guideline:changes-and-commits § Merge Policy
 _KEYS = (
     "governed_dirs",
-    "index_registries",
     "engine_identity_file",
     "forbidden_terms",
     "scanned_suffixes",
@@ -51,7 +50,6 @@ _KEYS = (
 @dataclass(frozen=True)
 class LintConfig:
     governed_dirs: tuple[str, ...]
-    index_registries: dict[str, str]
     engine_identity_file: str | None
     forbidden_terms: list[ForbiddenTerm]
     scanned_suffixes: tuple[str, ...]
@@ -121,12 +119,6 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
     if unknown:
         raise MalformedRecord(f"{CONFIG_FILE}: unknown keys {', '.join(unknown)}")
 
-    index_registries = raw.get("index_registries", {})
-    if not isinstance(index_registries, dict) or not all(
-        isinstance(path, str) and kind in kinds.names for path, kind in index_registries.items()
-    ):
-        raise MalformedRecord(f"{CONFIG_FILE}: index_registries maps a registry path to a record kind ({', '.join(kinds.names)})")
-
     identity_file = raw.get("engine_identity_file")
     if identity_file is not None and (not isinstance(identity_file, str) or not identity_file):
         raise MalformedRecord(f"{CONFIG_FILE}: engine_identity_file must be a path")
@@ -175,7 +167,6 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
 
     return LintConfig(
         governed_dirs=_string_list(raw, "governed_dirs"),
-        index_registries=dict(index_registries),
         engine_identity_file=identity_file,
         forbidden_terms=[ForbiddenTerm(term=entry["term"], say_instead=entry["say_instead"]) for entry in terms_raw],
         scanned_suffixes=_string_list(raw, "scanned_suffixes"),

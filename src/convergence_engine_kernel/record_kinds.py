@@ -234,6 +234,12 @@ class RecordKinds:
     def names(self) -> tuple[str, ...]:
         return tuple(kind.name for kind in self.kinds)
 
+    @property
+    def index_registries(self) -> dict[str, str]:
+        """Each indexed kind's index registry, relative to the repository or standard module that holds its records, and the
+        kind it lists; the kinds' declarations are the one list of them."""
+        return {kind.index_registry: kind.name for kind in self.kinds if kind.index_registry is not None}
+
     def by_cited_as(self, cited_as: str) -> RecordKind | None:
         return next((kind for kind in self.kinds if kind.cited_as == cited_as), None)
 

@@ -252,7 +252,7 @@ class TestGeneratedRepository:
         create(tmp_path)
         config = yaml.safe_load((tmp_path / ".engine-lint.yaml").read_text(encoding="utf-8"))
         assert "guardrails" in config["governed_dirs"]
-        assert config["index_registries"]["guardrails/registry.md"] == "guardrail"
+        assert "index_registries" not in config
         index = (tmp_path / "guardrails" / "registry.md").read_text(encoding="utf-8")
         assert "registry_slug: guardrails\n" in index and index.rstrip().endswith("| --- | --- |")
 

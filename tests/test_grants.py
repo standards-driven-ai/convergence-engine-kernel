@@ -604,7 +604,6 @@ class TestCoverage:
 ROOT_SLUG = "2026-12-07-the-root"
 DELEGATED_SLUG = "2026-12-07-vocabulary-decisions"
 WORKSPACE_LINT = """governed_dirs: [members, grants, decisions]
-index_registries: {}
 workspace_identity_file: workspace.yaml
 scanned_suffixes: [".md", ".yaml"]
 excluded_dirs: [".git"]

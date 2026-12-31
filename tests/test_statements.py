@@ -39,7 +39,7 @@ pytestmark = pytest.mark.skipif(shutil.which("ssh-keygen") is None, reason="need
 
 FOUNDER, EDITOR = fixed_uuid(901, 4), fixed_uuid(902, 4)
 NOW = datetime.datetime(2026, 12, 8, 4, 10, 7, tzinfo=datetime.UTC)
-LINT = 'governed_dirs: [members, decisions, changes]\nindex_registries: {}\nscanned_suffixes: [".md"]\nexcluded_dirs: [".git"]\n'
+LINT = 'governed_dirs: [members, decisions, changes]\nscanned_suffixes: [".md"]\nexcluded_dirs: [".git"]\n'
 DECISION = "decisions/2026/12/2026-12-08-a-ruling.md"
 ROOT_SLUG = "2026-12-07-the-root"
 ROOT_GRANT_TEXT = (

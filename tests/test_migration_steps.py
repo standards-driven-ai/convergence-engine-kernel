@@ -874,3 +874,24 @@ class TestRecordsOfOwnKindsAtTheirKindsVersion:
         assert cli.own_kinds(tmp_path) == {}
         declare(tmp_path, posture_kind(record_schema_version=2))
         assert set(cli.own_kinds(tmp_path)) == {"posture"}
+
+
+class TestLintConfigurationWithoutIndexRegistries:
+    step = STEP_BY_SLUG["lint-configuration-without-index-registries"]
+
+    @pytest.mark.parametrize(
+        ("before", "after"),
+        [
+            ("a: 1\nindex_registries: {}\nb: 2\n", "a: 1\nb: 2\n"),
+            ("a: 1\n\nindex_registries:\n  - decisions/registry.md\n  - guidelines/registry.md\n\nb: 2\n", "a: 1\n\nb: 2\n"),
+            ("index_registries:\n- decisions/registry.md\nb: 2\n", "b: 2\n"),
+            ("a: 1\n\nindex_registries:\n  decisions/registry.md: decision", "a: 1\n\n"),
+        ],
+    )
+    def test_the_key_goes_with_every_line_of_its_value(self, before: str, after: str) -> None:
+        assert self.step.migrate(before) == after
+
+    def test_a_nested_key_of_the_same_name_and_its_neighbours_stay(self) -> None:
+        text = "extensions:\n  index_registries: {}\n# about b\nb: 2\n"
+        assert not self.step.in_old_shape(text)
+        assert self.step.migrate(text) == text
