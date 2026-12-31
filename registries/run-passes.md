@@ -3,7 +3,7 @@ registry_uuid: 2f3fdcdd-0415-4113-bd7e-88a15a2f4c68
 registry_slug: run-passes
 title: "Run Passes"
 record_schema_version: 1
-standing: draft
+standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 420d3dda-0e38-4ab4-bdc7-b9c533adcbfc, record_title: "Every review run records what it reviewed, its size and its full cost"}
   - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}

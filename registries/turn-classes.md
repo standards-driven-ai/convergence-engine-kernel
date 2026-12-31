@@ -3,7 +3,7 @@ registry_uuid: dbb979c7-42c0-4c67-b3f5-a09efd77cd12
 registry_slug: turn-classes
 title: "Turn Classes"
 record_schema_version: 1
-standing: draft
+standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 420d3dda-0e38-4ab4-bdc7-b9c533adcbfc, record_title: "Every review run records what it reviewed, its size and its full cost"}
   - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}
