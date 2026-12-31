@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "6"
+SCHEMA_VERSION = "7"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
 # Column weights for BM25: record ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)
@@ -73,6 +73,10 @@ TABLES = (
         commit_id TEXT NOT NULL, assumption_uuid TEXT NOT NULL, path TEXT NOT NULL,
         PRIMARY KEY (commit_id, assumption_uuid, path)) WITHOUT ROWID""",
     "CREATE INDEX commit_assumptions_by_assumption ON commit_assumptions (assumption_uuid)",
+    # A file a later commit releases from an Assumption by a `Releases-Assumption-Path` trailer: it does not rest on it.
+    """CREATE TABLE commit_assumption_releases (
+        commit_id TEXT NOT NULL, assumption_uuid TEXT NOT NULL, path TEXT NOT NULL,
+        PRIMARY KEY (commit_id, assumption_uuid, path)) WITHOUT ROWID""",
     "CREATE INDEX commit_paths_by_path ON commit_paths (path)",
     # Where squash merging is on, a commit naming several Changes gives each path only to the Changes whose stored
     # `changed_paths` list it; a commit with no row here gives every path to every Change it names.
@@ -717,6 +721,7 @@ class CommitRow:
     paths: tuple[str, ...]
     path_changes: tuple[tuple[str, str], ...] = ()  # (path, Change UUID) where a squash's paths are split by Change
     assumption_paths: tuple[tuple[str, str], ...] = ()  # (Assumption UUID, path) for each path it holds under an Assumption
+    assumption_releases: tuple[tuple[str, str], ...] = ()  # (Assumption UUID, path) for each file it releases from one
 
 
 @dataclass(frozen=True)
@@ -732,6 +737,7 @@ HISTORY_TABLES = (
     "commit_paths",
     "commit_path_changes",
     "commit_assumptions",
+    "commit_assumption_releases",
     "commit_sections",
     "path_renames",
 )
@@ -802,6 +808,10 @@ def insert_history(conn: sqlite3.Connection, commits: Sequence[CommitRow], renam
     conn.executemany(
         "INSERT OR IGNORE INTO commit_assumptions (commit_id, assumption_uuid, path) VALUES (?, ?, ?)",
         [(row.commit_id, assumption_uuid, path) for row in commits for assumption_uuid, path in row.assumption_paths],
+    )
+    conn.executemany(
+        "INSERT OR IGNORE INTO commit_assumption_releases (commit_id, assumption_uuid, path) VALUES (?, ?, ?)",
+        [(row.commit_id, assumption_uuid, path) for row in commits for assumption_uuid, path in row.assumption_releases],
     )
     conn.executemany(
         "INSERT OR IGNORE INTO path_renames (old_path, new_path, renamed_at) VALUES (?, ?, ?)",
@@ -934,14 +944,37 @@ class CommittedFile:
     current_path: str
 
 
+def _latest_releases(conn: sqlite3.Connection, assumption_uuids: str) -> dict[tuple[str, str], int]:
+    query = f"""SELECT r.assumption_uuid, r.path, max(c.history_order)
+        FROM main.commit_assumption_releases r JOIN main.commits c ON c.commit_id = r.commit_id
+        WHERE r.assumption_uuid {IN_SET} GROUP BY r.assumption_uuid, r.path"""
+    return {(str(a), str(p)): int(o) for a, p, o in conn.execute(query, (assumption_uuids,))}
+
+
+def _latest_holds(conn: sqlite3.Connection, assumption_uuids: str) -> dict[tuple[str, str], int]:
+    query = f"""SELECT ca.assumption_uuid, ca.path, max(c.history_order)
+        FROM main.commit_assumptions ca JOIN main.commits c ON c.commit_id = ca.commit_id
+        WHERE ca.assumption_uuid {IN_SET} GROUP BY ca.assumption_uuid, ca.path"""
+    return {(str(a), str(p)): int(o) for a, p, o in conn.execute(query, (assumption_uuids,))}
+
+
 def committed_files(conn: sqlite3.Connection, root: Path, assumption_uuids: Iterable[str]) -> list[CommittedFile]:
     """The files committed under each Assumption, each with its first commit and whether it is present, moved (renames
-    followed) or gone from the working tree: two queries, however many Assumptions."""
+    followed) or gone from the working tree. A file a commit repairs (`Repairs-Assumption-Path`) is committed under it
+    from that commit; one a later commit releases (`Releases-Assumption-Path`), by the name it was committed under or the
+    name it has now, is left out until a later commit names it again. Four queries at most, however many Assumptions."""
+    assumption_uuids = list(assumption_uuids)
     starts = assumption_file_starts(conn, assumption_uuids)
+    wanted = json_set(assumption_uuids)
+    released = _latest_releases(conn, wanted)
+    held_until = _latest_holds(conn, wanted) if released else {}
     later = paths_after_renames(conn, {(start.path, start.committed_at) for start in starts})
     found = []
     for start in starts:
         current = later[(start.path, start.committed_at)]
+        release = max(released.get((start.assumption_uuid, start.path), -1), released.get((start.assumption_uuid, current), -1))
+        if release > held_until.get((start.assumption_uuid, start.path), -1):
+            continue
         state = (PRESENT if current == start.path else MOVED) if (root / current).is_file() else GONE
         found.append(CommittedFile(start.assumption_uuid, start.path, start.commit_id, state, current))
     return found

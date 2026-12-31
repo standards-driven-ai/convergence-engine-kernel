@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from convergence_engine_kernel.change_trailers.assumption_trailers import never_rests
 from convergence_engine_kernel.context_retrieval import git_state, store
 from convergence_engine_kernel.context_retrieval.catalog import KindCatalog, ModuleDeclarer, catalog_from_declarations
 from convergence_engine_kernel.context_retrieval.commit_sections import section_rows
@@ -268,7 +269,8 @@ def _commit_rows(root: Path, logged: list[git_state.LoggedCommit], split_squashe
         paths = tuple(dict.fromkeys(path for _, path in commit.paths))
         split = _split_by_changed_paths(paths, {change_uuid for change_uuid, _ in named}, records.get(commit.commit, []), texts)
         held = _assumption_paths(paths, commit.trailer_assumption_uuids, records.get(commit.commit, []), texts)
-        rows.append(store.CommitRow(commit.commit, commit.committed_at, commit.summary, tuple(named), paths, split, held))
+        held = tuple(sorted(set(held) | {pair for pair in commit.repairs if not never_rests(pair[1])}))
+        rows.append(store.CommitRow(commit.commit, commit.committed_at, commit.summary, tuple(named), paths, split, held, commit.releases))
     return rows
 
 

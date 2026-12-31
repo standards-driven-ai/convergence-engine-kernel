@@ -118,6 +118,7 @@ CHECK_IDS = (
     "CHANGED_PART_BACKED",
     "ASSUMPTION_TRAILER_RESOLVES",
     "ASSUMPTION_TRAILER_RELIED_ON",
+    "ASSUMPTION_TRAILER_REPAIR",
     # An agent definition's own fields, as engine-harness install reads them (pattern:agent-definition-source)
     "AGENT_DEFINITION",
     "RECORDED_BY",

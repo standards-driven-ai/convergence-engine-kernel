@@ -24,11 +24,11 @@ An Assumption records a gap an agent filled without the member who owns the answ
 1. **A commit names each Assumption its files rest on** in a `Relies-On-Assumption-UUID:` trailer, one for each, beside its one `Change-UUID` trailer, read from the message's trailer block alone, never from words elsewhere in it. The committer writes it at the commit that makes a file rest on the Assumption. A commit naming an Assumption holds only files resting on every Assumption it names, and a merge or a squash takes none. The `commit-msg` hook keeps the trailer, and refuses one that names no Assumption record, one on a merge or a squash, and one on a commit holding a Change or Assumption record, which never rests on an Assumption; that a file rests on each Assumption named is the committer's to judge. The Change whose commit carries one lists that Assumption in `relies_on_assumptions`.
 2. **The answer is the files committed under the Assumption, not every file that rests on it:** every path changed by a commit carrying its trailer, Change and Assumption records left out, each from the first such commit and shown present, moved (renames followed) or gone. It is derived from the commits, so it only grows: a file that stops resting stays listed, and one never changed under the trailer is not. The tool's answer and the overturn's instructions say so.
 3. **Where squash merging is on, the relying Change stores each Assumption's paths** in `assumption_paths`, under the policy of `changed_paths` and written by the same command, since a squash keeps none of the branch's trailers. One reader, the context tool's index, takes both sources: the trailers, and, where squash merging is on, the stored paths a commit changes. While the pull request's commits are present, `engine-lint commits` checks that the stored paths are those the trailer commits change (`CHANGE_PATHS_POLICY` where missing, `CHANGE_PATHS_MATCH_SQUASH` where different).
-4. **A trailer is added only before a push.** `engine-record add-assumption-trailers COMMIT=ASSUMPTION` adds one to an unpushed commit and never rewrites a pushed one; a file found later to rest on the Assumption is named by the next commit that changes it.
+4. **A trailer is added only before a push, and corrected by a later commit.** `engine-record add-assumption-trailers COMMIT=ASSUMPTION` adds one to an unpushed commit and never rewrites a pushed one. A pushed trailer that is wrong is corrected by a later commit, which may change nothing else, carrying a repair trailer, `Repairs-Assumption-Path: {assumption_uuid} {path}`, for a file that rests on the Assumption and no commit named, or a release trailer, `Releases-Assumption-Path: {assumption_uuid} {path}`, for a file named that does not rest on it. A repaired file is committed under the Assumption from the repairing commit; a released one leaves the answer until a later commit names it again. Several commits may carry trailers for one Change or one Assumption. The hook refuses a correction on a merge or a squash, naming no Assumption record, or repairing a file not in the tree or a Change or Assumption record; `engine-lint commits` refuses one naming no Assumption record at the range's tip, or releasing a file no earlier commit holds under it (`ASSUMPTION_TRAILER_REPAIR`). Where squash merging is on, the relying Change's `assumption_paths` take the corrections its own commits make, and squash merging keeps that path.
 5. **The checks.** `engine-lint commits` refuses a trailer that names no Assumption record at the range's tip (`ASSUMPTION_TRAILER_RESOLVES`) and one whose commit's Change does not list the Assumption in `relies_on_assumptions` (`ASSUMPTION_TRAILER_RELIED_ON`).
 6. **The context tool shows it in answers it already gives, with no separate view:** a file's answer (`gather artifact`) gives the Assumptions it was committed under, each with its first commit; an Assumption's answer (`gather edit-record`) gives its files, each with its first commit and whether it is present, moved or gone; `gather change` gives the Assumptions each commit names.
 7. **A danger setting** of the lock Decision is read on the files of rule 2 that are present or moved; where no commit names an Assumption a Change relies on, on the paths of the relying work, as before.
-8. **No citation is asked of content.** An Assumption is not cited in code, documents or tests, and no notice is given when one goes uncited; a comment that names one is allowed. Agents ask the context tool once, up front, for every file the work will touch, in one call for all of them; they ask again only for files added later, naming the earlier call so that only what is new comes back (`guideline:finding-context`).
+8. **No citation is asked of content.** An Assumption is not cited in code, documents or tests; a comment that names one is allowed. Agents ask the context tool once, up front, for every file the work will touch, in one call for all of them; they ask again only for files added later, naming the earlier call so that only what is new comes back (`guideline:finding-context`).
 9. **An Assumption names where its gap is** in `gap_in`: reference objects in the form `conforms_to` uses, each naming a record and, where one applies, a section or a part, at the version read. A gap can sit in a record of any kind a standard module declares, so the name is kept in `registry:kept-relationship-field-names`. It is required for every gap kind; where no single record holds the gap, it names the nearest record that would, in the standard module expected to settle it. A member may make it optional for their own Assumptions (`advanced.assumptions.gap_in_optional`).
 10. **A member creating standards may have gaps proposed as changes to the standard** (`advanced.assumptions.gaps_proposed_as_standard_changes`, off by default): on, an agent that meets a standards gap proposes the standard's change in place of recording an Assumption. Signalling a gap to the repository that owns the standard is a backlog item (`backlog:signal-standards-gaps-to-the-repository-that-owns-the-standard`).
 
@@ -38,7 +38,7 @@ The rules a session follows are `guideline:assumptions-objections-and-waivers` Â
 
 The author knows, at the moment of the commit, which files rest on the choice; in a measurement of small work, every author named them whole and exactly. A trailer keeps that knowledge where the work is made, in the commit, without writing any path: the paths come from git, as a Change's do. It is narrower than the relying Changes' files wherever a Change's commits do more than the Assumption reaches, and it gives the state each file started at, which a list of paths would not. It costs one line per Assumption per commit and nothing in any record, so the repetition measured for a list of paths written into each gap's record does not arise.
 
-What it cannot do is be corrected after a push, since pushed commits are never rewritten. A file that comes to rest on the Assumption is named by the commit that changes it; one that rests on it without ever being changed again cannot be added. That gap is accepted as the price of keeping the link in history rather than in a record nobody checks against it, and the answer says what it is, the files committed under the Assumption, so that no reader takes it for every file that rests on it. A squash loses the trailers, so where squash merging is on the Change stores the paths, as it already stores `changed_paths` for the same reason, and a check holds the two sources together while both exist. The committing rule keeps a commit's paths honest where the hook cannot judge rest: it refuses what never rests, and the merge that would name a whole branch. Keeping the reading in one place, the index, keeps a later switch to another arm cheap: a stored list or a derived starting set would change what the index reads, not what the tool or the settings ask.
+Pushed commits are never rewritten, so a wrong trailer is corrected by a later commit carrying a repair or a release trailer, which keeps the correction in history beside the link it corrects, with no second store to keep in step; an otherwise empty commit serves where no file changes. The answer still says what it is, the files committed under the Assumption, so that no reader takes it for every file that rests on it. A squash loses the trailers, so where squash merging is on the Change stores the paths, as it already stores `changed_paths` for the same reason, and a check holds the two sources together while both exist. The committing rule keeps a commit's paths honest where the hook cannot judge rest: it refuses what never rests, and the merge that would name a whole branch. Keeping the reading in one place, the index, keeps a later switch to another arm cheap: a stored list or a derived starting set would change what the index reads, not what the tool or the settings ask.
 
 A citation in content is dropped because nothing reads it, nothing can check it, and most work has nowhere to put it. What it was for, an agent learning which Assumptions a file rests on before changing it, the context tool now answers from the trailers. One call up front for every file costs one answer, where a call per file repeats the same Changes and Assumptions for each; asking again only for files added later, against the earlier call, returns only what is new.
 
@@ -59,7 +59,7 @@ A citation in content is dropped because nothing reads it, nothing can check it,
 
 **Disadvantages**
 
-- A pushed commit cannot be corrected; a file that rests on the Assumption and is never changed again cannot be added.
+- A pushed trailer is corrected only by a later commit carrying a repair or a release trailer, one line per file.
 - A second trailer for the hook and the checks to carry, and, where squash merging is on, a stored list beside it that must agree.
 
 ### Nothing stored; the files of every relying Change as the starting set
@@ -82,6 +82,26 @@ A citation in content is dropped because nothing reads it, nothing can check it,
 **Disadvantages**
 
 - Each path written again for every gap the work fills; later reliance has no home once the Assumption is locked.
+
+### Corrections stored as a list on the relying Change
+
+**Advantages**
+
+- Would also carry corrections through a squash.
+
+**Disadvantages**
+
+- A second store beside the trailers that must agree with them, and a Change that is already merged cannot hold a later correction.
+
+### No correction after a push
+
+**Advantages**
+
+- Nothing to build.
+
+**Disadvantages**
+
+- A file left out, a file named wrongly or a reverted commit leaves the answer wrong for good.
 
 ### The citation in content kept as a requirement
 
@@ -111,7 +131,7 @@ A citation in content is dropped because nothing reads it, nothing can check it,
 - `registry:configuration-keys` gains `advanced.assumptions.gap_in_optional` and `advanced.assumptions.gaps_proposed_as_standard_changes`, each with its friction and its risk.
 - The guideline no longer asks an Assumption to be cited in content.
 - A squash, by git or by a host, keeps the trailers only in the message body, where they are never read; where squash merging is on, the stored `assumption_paths` stand in for them.
-- How a wrong trailer is corrected after a push, and a bound on the size of the whole answer, are not settled here.
+- Git trailers gain `Repairs-Assumption-Path` and `Releases-Assumption-Path`; the hook, `engine-lint commits` (`ASSUMPTION_TRAILER_REPAIR`), `engine-record write-changed-paths` and the context tool's index read them, the index keeping releases in a table of their own.
 
 ## Authors and Contributors
 

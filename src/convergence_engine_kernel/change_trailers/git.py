@@ -9,7 +9,15 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER, CHANGE_TRAILER, HistoryUnavailable
+from convergence_engine_kernel.versions.history import (
+    ASSUMPTION_TRAILER,
+    CHANGE_TRAILER,
+    RELEASE_TRAILER,
+    REPAIR_TRAILER,
+    HistoryUnavailable,
+    path_trailer_format,
+    path_trailers,
+)
 
 FIELD_SEPARATOR = "\x1f"
 COMMIT_SEPARATOR = "\x1e"
@@ -28,6 +36,8 @@ class CommitFacts:
     change_uuids: tuple[str, ...]
     paths: tuple[str, ...]
     assumption_uuids: tuple[str, ...] = ()  # its `Relies-On-Assumption-UUID` trailers
+    repairs: tuple[tuple[str, str], ...] = ()  # (Assumption, path) for each `Repairs-Assumption-Path` trailer
+    releases: tuple[tuple[str, str], ...] = ()  # (Assumption, path) for each `Releases-Assumption-Path` trailer
 
     @property
     def is_merge(self) -> bool:
@@ -154,6 +164,8 @@ _LOG_FORMAT = (
             "%T",
             f"%(trailers:key={CHANGE_TRAILER},valueonly,separator=%x2C)",
             f"%(trailers:key={ASSUMPTION_TRAILER},valueonly,separator=%x2C)",
+            path_trailer_format(REPAIR_TRAILER),
+            path_trailer_format(RELEASE_TRAILER),
             "",
         )
     )
@@ -177,7 +189,7 @@ def commits_of(root: Path, *revisions: str) -> list[CommitFacts]:
     )  # fmt: skip
     found = []
     for block in output.split(COMMIT_SEPARATOR)[1:]:
-        commit, parents, tree, trailers, assumption_trailers, names = block.split(FIELD_SEPARATOR, 5)
+        commit, parents, tree, trailers, assumption_trailers, repairs, releases, names = block.split(FIELD_SEPARATOR, 7)
         found.append(
             CommitFacts(
                 commit=commit,
@@ -186,6 +198,8 @@ def commits_of(root: Path, *revisions: str) -> list[CommitFacts]:
                 change_uuids=_values(trailers),
                 paths=tuple(path.strip("\n") for path in names.split("\0") if path.strip("\n")),
                 assumption_uuids=_values(assumption_trailers),
+                repairs=path_trailers(repairs),
+                releases=path_trailers(releases),
             )
         )
     return found

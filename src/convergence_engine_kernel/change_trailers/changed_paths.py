@@ -4,13 +4,15 @@ it merges.
 A squash commit loses the commits that name each Change, so where squash merging is allowed each Change stores
 `changed_paths`, every path the commits naming it change in the range, its own record included, and `branch_commits`,
 those commits, and `assumption_paths`, the paths its commits naming each Assumption change, Change and Assumption records
-left out, since a squash keeps none of the branch's `Relies-On-Assumption-UUID` trailers. The commit that records the
+left out, since a squash keeps none of the branch's `Relies-On-Assumption-UUID` trailers; a repair trailer on one of its
+commits adds its file, and a release trailer drops a file an earlier commit of it named. The commit that records the
 list is left out of it, since a commit cannot name itself. After a squash
 merge the listed commits stay reachable only through the host's pull-request ref, not the default branch. Elsewhere git
 gives them, and none is stored (CHANGE_PATHS_POLICY).
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -41,24 +43,36 @@ class ChangeWork:
     assumption_paths: dict[str, frozenset[str]] = field(default_factory=dict)  # Assumption -> paths committed under it
 
 
+def assumption_paths_of(commits: Iterable[git.CommitFacts]) -> dict[str, frozenset[str]]:
+    """The paths one Change's commits, oldest first, hold under each Assumption: each commit naming it adds the paths it
+    changes, a repair adds its file, a release drops its file; Change and Assumption records left out, merges skipped.
+    Pure."""
+    held: dict[str, set[str]] = {}
+    for commit in commits:
+        if commit.is_merge:
+            continue
+        for assumption_uuid in commit.assumption_uuids:
+            held.setdefault(assumption_uuid, set()).update(path for path in commit.paths if not never_rests(path))
+        for assumption_uuid, path in commit.repairs:
+            if not never_rests(path):
+                held.setdefault(assumption_uuid, set()).add(path)
+        for assumption_uuid, path in commit.releases:
+            held.get(assumption_uuid, set()).discard(path)
+    return {assumption_uuid: frozenset(paths) for assumption_uuid, paths in held.items() if paths}
+
+
 def work_by_change(root: Path, base: str, head: str) -> dict[str, ChangeWork]:
     """Each Change named in the range, with every path its commits change and those commits, oldest first."""
     paths: dict[str, set[str]] = {}
     commits: dict[str, list[str]] = {}
-    assumptions: dict[str, dict[str, set[str]]] = {}
+    own: dict[str, list[git.CommitFacts]] = {}
     for commit in git.commits_in_range(root, base, head):
         if len(commit.change_uuids) == 1 and not commit.is_merge:
             paths.setdefault(commit.change_uuids[0], set()).update(commit.paths)
             commits.setdefault(commit.change_uuids[0], []).append(commit.commit)
-            for assumption_uuid in commit.assumption_uuids:
-                resting = assumptions.setdefault(commit.change_uuids[0], {}).setdefault(assumption_uuid, set())
-                resting.update(path for path in commit.paths if not never_rests(path))
+            own.setdefault(commit.change_uuids[0], []).append(commit)
     return {
-        change_uuid: ChangeWork(
-            frozenset(paths[change_uuid]),
-            tuple(commits[change_uuid]),
-            {assumption_uuid: frozenset(held) for assumption_uuid, held in assumptions.get(change_uuid, {}).items() if held},
-        )
+        change_uuid: ChangeWork(frozenset(paths[change_uuid]), tuple(commits[change_uuid]), assumption_paths_of(own[change_uuid]))
         for change_uuid in paths
     }
 

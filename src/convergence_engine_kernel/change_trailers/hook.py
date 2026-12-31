@@ -11,6 +11,12 @@ The `Relies-On-Assumption-UUID` trailers the committer writes, read from the mes
 commit is refused when one names no Assumption record in the tree being committed, when it is a merge or a squash (whose
 files were committed, or are stored, under the Assumption already), or when it holds a Change or Assumption record, which
 never rests on an Assumption: a commit naming an Assumption holds only files resting on every Assumption it names.
+
+A `Repairs-Assumption-Path` or `Releases-Assumption-Path` trailer (`{assumption_uuid} {path}`) corrects, on a later commit
+that may change nothing, the files committed under an Assumption: a file that rests on it and no commit named, or one
+named that does not rest on it. Each is refused on a merge or a squash, where it names no Assumption record in the tree
+being committed, or where it is malformed; a repair is refused for a file not in that tree, and for a Change or
+Assumption record, which never rests on an Assumption.
 """
 
 from dataclasses import dataclass
@@ -29,7 +35,7 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.lint.config import MergePolicy
-from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER
+from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER, RELEASE_TRAILER, REPAIR_TRAILER, path_trailer
 
 SQUASH_REFUSED = "squash merging is off in this repository (squash_merge_allowed in .engine-lint.yaml): merge or rebase instead"
 
@@ -65,6 +71,11 @@ def trailered_message(root: Path, message: str, policy: MergePolicy) -> TrailerO
         refused = _assumption_trailer_refusal(root, named)
         if refused is not None:
             return TrailerOutcome(None, refused)
+    corrections = {key: git.trailer_values(message, key) for key in (REPAIR_TRAILER, RELEASE_TRAILER)}
+    if any(corrections.values()):
+        refused = _path_trailer_refusal(root, corrections)
+        if refused is not None:
+            return TrailerOutcome(None, refused)
     return _with_change_trailers(root, message, policy)
 
 
@@ -83,6 +94,32 @@ def _assumption_trailer_refusal(root: Path, named: tuple[str, ...]) -> str | Non
             f"a commit naming an Assumption holds only files resting on every Assumption it names, and a Change or Assumption "
             f"record never does: commit {', '.join(records)} on its own"
         )
+    return None
+
+
+def _path_trailer_refusal(root: Path, corrections: dict[str, tuple[str, ...]]) -> str | None:
+    """Why a commit may not carry these repair and release trailers, or None."""
+    keys = " or ".join(key for key, values in corrections.items() if values)
+    if git.git_path(root, "MERGE_HEAD").is_file() or git.git_path(root, "SQUASH_MSG").is_file():
+        return f"a merge or a squash carries no {keys} trailer: make the correction on a commit of its own"
+    pairs: dict[str, list[tuple[str, str]]] = {}
+    for key, values in corrections.items():
+        for value in values:
+            pair = path_trailer(value)
+            if pair is None:
+                return f"{key}: `{value}` is not `ASSUMPTION_UUID PATH`"
+            pairs.setdefault(key, []).append(pair)
+    unknown = unknown_assumptions(root, (uuid for found in pairs.values() for uuid, _ in found), [INDEX])
+    if unknown:
+        return f"{keys} names no Assumption record in this commit's tree: {', '.join(unknown)}"
+    repaired = [path for _, path in pairs.get(REPAIR_TRAILER, [])]
+    records = sorted(path for path in repaired if never_rests(path))
+    if records:
+        return f"{REPAIR_TRAILER} names {', '.join(records)}: a Change or Assumption record never rests on an Assumption"
+    held = frozenset(git.run(root, "ls-files", "-z", "--full-name", "--", *repaired).split("\0")) - {""}
+    missing = sorted(set(repaired) - held)
+    if missing:
+        return f"{REPAIR_TRAILER} names {', '.join(missing)}, which is not in this commit's tree"
     return None
 
 

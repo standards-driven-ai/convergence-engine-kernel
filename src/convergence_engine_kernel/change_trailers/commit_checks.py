@@ -22,6 +22,8 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
   range adds, where the standard's header names one (`part_backing`).
 - ASSUMPTION_TRAILER_RESOLVES: each `Relies-On-Assumption-UUID` trailer names an Assumption record at `head`.
 - ASSUMPTION_TRAILER_RELIED_ON: the Change of a commit carrying one lists that Assumption in `relies_on_assumptions`.
+- ASSUMPTION_TRAILER_REPAIR: each repair or release trailer names an Assumption record at `head`, and a release names a
+  file an earlier commit holds under that Assumption (by its trailer or a repair).
 """
 
 from collections.abc import Mapping
@@ -33,7 +35,9 @@ from yaml import YAMLError
 
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.assignment import needs_no_change
-from convergence_engine_kernel.change_trailers.assumption_trailers import assumption_uuids_at, never_rests
+from convergence_engine_kernel.change_trailers.assumption_trailers import (
+    assumption_uuids_at,
+)
 from convergence_engine_kernel.change_trailers.branch_changes import (
     ASSUMPTION_PATHS_FIELD,
     BRANCH_COMMITS_FIELD,
@@ -41,6 +45,7 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
     ChangeRecord,
     change_records,
 )
+from convergence_engine_kernel.change_trailers.changed_paths import assumption_paths_of
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.part_backing import changed_part_findings
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
@@ -168,12 +173,7 @@ def _assumption_paths_of(record: ChangeRecord) -> dict[str, frozenset[str]] | No
 def _assumption_paths_findings(record: ChangeRecord, commits: list[git.CommitFacts]) -> list[Finding]:
     """Where squash merging is allowed, a Change stores for each Assumption its commits name the paths those commits
     change, Change and Assumption records left out, checked while its commits are present."""
-    expected: dict[str, set[str]] = {}
-    for commit in commits:
-        if not commit.is_merge:
-            for assumption_uuid in commit.assumption_uuids:
-                expected.setdefault(assumption_uuid, set()).update(path for path in commit.paths if not never_rests(path))
-    wanted = {assumption_uuid: frozenset(paths) for assumption_uuid, paths in expected.items() if paths}
+    wanted = assumption_paths_of(commits)
     stored = _assumption_paths_of(record)
     if stored is None:
         if not wanted:
@@ -330,13 +330,37 @@ def _relied_on(record: ChangeRecord | None) -> frozenset[str]:
     ) if isinstance(entries, list) else frozenset()  # fmt: skip
 
 
+def _held_before(root: Path, parents: tuple[str, ...], assumption_uuid: str, path: str) -> bool:
+    """Whether a commit `parents` reach holds `path` under the Assumption: names it and changes the path, or repairs it."""
+    earlier_commits = git.commits_of(root, *parents, "--fixed-strings", f"--grep={assumption_uuid}") if parents else []
+    return any(
+        (assumption_uuid in earlier.assumption_uuids and path in earlier.paths) or (assumption_uuid, path) in earlier.repairs
+        for earlier in earlier_commits
+    )
+
+
+def _correction_findings(root: Path, commits: list[git.CommitFacts], held: frozenset[str]) -> list[Finding]:
+    findings = []
+    for commit in commits:
+        for kind, pairs in (("repair", commit.repairs), ("release", commit.releases)):
+            for assumption_uuid, path in pairs:
+                if assumption_uuid not in held:
+                    message = f"its {kind} names Assumption {assumption_uuid}, whose record is not in the range's tip"
+                    findings.append(Finding("ASSUMPTION_TRAILER_REPAIR", commit.commit, message))
+                elif kind == "release" and not _held_before(root, commit.parents, assumption_uuid, path):
+                    message = f"releases {path} from Assumption {assumption_uuid}, which no earlier commit holds under it"
+                    findings.append(Finding("ASSUMPTION_TRAILER_REPAIR", commit.commit, message))
+    return findings
+
+
 def _assumption_trailer_findings(root: Path, commits: list[git.CommitFacts], state: _RangeState, head: str) -> list[Finding]:
     """Each Assumption trailer names an Assumption record at the tip, which the commit's Change relies on."""
     named = [commit for commit in commits if commit.assumption_uuids]
-    if not named:
+    correcting = [commit for commit in commits if commit.repairs or commit.releases]
+    if not named and not correcting:
         return []
     held = assumption_uuids_at(root, [head])
-    findings = []
+    findings = _correction_findings(root, correcting, held)
     for commit in named:
         relied = frozenset().union(*(_relied_on(state.head_changes.get(owner)) for owner in commit.change_uuids))
         for assumption_uuid in commit.assumption_uuids:

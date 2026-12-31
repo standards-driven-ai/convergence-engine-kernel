@@ -7,6 +7,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from convergence_engine_kernel.versions.history import RELEASE_TRAILER, REPAIR_TRAILER, path_trailer_format, path_trailers
+
 
 def _git(root: Path, *arguments: str) -> str | None:
     completed = subprocess.run(["git", "-C", str(root), *arguments], capture_output=True, text=True, check=False)
@@ -125,6 +127,8 @@ class LoggedCommit:
     trailer_change_uuids: tuple[str, ...]
     paths: tuple[tuple[str, str], ...]  # (status letters, path)
     trailer_assumption_uuids: tuple[str, ...] = ()  # the Assumptions its `Relies-On-Assumption-UUID` trailers name
+    repairs: tuple[tuple[str, str], ...] = ()  # (Assumption, path) its `Repairs-Assumption-Path` trailers name
+    releases: tuple[tuple[str, str], ...] = ()  # (Assumption, path) its `Releases-Assumption-Path` trailers name
 
 
 def _values(joined: str) -> tuple[str, ...]:
@@ -134,10 +138,21 @@ def _values(joined: str) -> tuple[str, ...]:
 def _logged(output: str) -> list[LoggedCommit]:
     found = []
     for block in output.split(COMMIT_MARK)[1:]:
-        commit, committed_at, trailers, assumption_trailers, summary, rest = block.split(FIELD, 5)
+        commit, committed_at, trailers, assumption_trailers, repairs, releases, summary, rest = block.split(FIELD, 7)
         entries = [entry for entry in rest.split("\0") if entry.strip("\n")]
         pairs = tuple((entries[i].strip("\n"), entries[i + 1]) for i in range(0, len(entries) - 1, 2))
-        found.append(LoggedCommit(commit.strip(), int(committed_at), summary, _values(trailers), pairs, _values(assumption_trailers)))
+        found.append(
+            LoggedCommit(
+                commit.strip(),
+                int(committed_at),
+                summary,
+                _values(trailers),
+                pairs,
+                _values(assumption_trailers),
+                path_trailers(repairs),
+                path_trailers(releases),
+            )
+        )
     return found
 
 
@@ -146,6 +161,7 @@ def commit_history(root: Path, head: str, since: str | None, trailer_key: str, a
     before its parents, whatever their times), with the values of its Change trailer and its Assumption trailers, in one
     `git log`."""
     trailers = "".join(f"%(trailers:key={key},valueonly,separator=%x2C){FIELD}" for key in (trailer_key, assumption_key))
+    trailers += "".join(f"{path_trailer_format(key)}{FIELD}" for key in (REPAIR_TRAILER, RELEASE_TRAILER))
     log_format = f"--format={COMMIT_MARK}%H{FIELD}%ct{FIELD}{trailers}%s{FIELD}"
     revisions = [head] if since is None else [head, f"^{since}"]
     output = _git(
