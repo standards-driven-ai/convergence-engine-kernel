@@ -37,7 +37,7 @@ conforms_to:
 - `guideline:shapes-and-migrations` § Migrating, 3, now says a pin move's Change covers each record the chain rewrote as `migrated`, not `corrected`. Its altering Change is `change:records-leave-out-fields-that-hold-nothing`.
 - In `artifact-types/registry.md`, `related_records` and `related_paths` give way to the `cites_` fields in the field lists of the Decision, the principle, the tension, the backlog item, the guideline, the pattern, the checklist and the fact. Its altering Change is `change:a-change-names-its-request-and-recording-engine`.
 
-**Indexes from the declarations.** `guideline:record-kind-standard` no longer lists a kind's index under `index_registries` in a new kind's declaration step, and its point on indexed kinds says lint keeps an index held at the root in step and that the indexes come from the declarations alone (`decision:2026-12-29-every-record-of-an-indexed-kind-is-listed`).
+**Indexes from the declarations.** `guideline:record-kind-standard` no longer lists a kind's index under `index_registries` in a new kind's declaration step, and its point on indexed kinds says lint keeps an index held at the root in step and that the indexes come from the declarations alone; `decision:2026-12-29-every-record-of-an-indexed-kind-is-listed` is named for § Adding a Kind in `backs_section` too.
 
 ## Rationale
 

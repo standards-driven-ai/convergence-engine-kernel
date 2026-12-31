@@ -11,6 +11,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 21ae2058-2913-4cf6-af43-bb775503f00b, record_title: "A record leaves out fields that hold nothing", backs_section: "What Every Kind Meets"}
   - {record_kind: decision, record_uuid: 3e878ef1-712c-4782-b683-981eaaf6279c, record_title: "Every record of an indexed kind is listed: its index is created where missing, and a standard module's records sit in a section of their own", backs_section: "What Every Kind Meets"}
   - {record_kind: decision, record_uuid: 3e878ef1-712c-4782-b683-981eaaf6279c, record_title: "Every record of an indexed kind is listed: its index is created where missing, and a standard module's records sit in a section of their own", backs_section: "Reading Declarations"}
+  - {record_kind: decision, record_uuid: 3e878ef1-712c-4782-b683-981eaaf6279c, record_title: "Every record of an indexed kind is listed: its index is created where missing, and a standard module's records sit in a section of their own", backs_section: "Adding a Kind"}
 ---
 
 # The Standard for a Record Kind
