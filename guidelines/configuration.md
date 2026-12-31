@@ -14,7 +14,7 @@ governed_by:
 
 # Configuration
 
-How a setting is added to, changed in or explained from a configuration file the kernel reads, how a file in a subdirectory overrides it, and how the group's and each member's settings are kept and read. Read it before adding or renaming a key, before setting a key for part of a repository, before reading or setting a member's preference, before adding a default that adds a step to someone's work, before acting in a workspace, and when someone asks what a setting does. Why every key is described: `decision:2026-12-06-every-configuration-key-carries-a-description`.
+How a setting is added to, changed in or explained from a configuration file the kernel reads, how a file in a subdirectory overrides it, and how the group's and each member's settings are kept and read. Read it before adding or renaming a key, before setting a key for part of a repository, before reading or setting a member's preference, before acting in a workspace, and when someone asks what a setting does. Why every key is described: `decision:2026-12-06-every-configuration-key-carries-a-description`.
 
 ## Every Key Is Described
 

@@ -17,7 +17,7 @@ conforms_to:
 
 ## Change
 
-`guideline:configuration` gains § Defaults That Add Friction: a friction-adding key's row states its friction and the risk of turning it off; the friction-disclosure notice, in one stated form, is given when the friction is first met; a tool gives it in the message that imposes the step, every time, and an agent passes it to the member the first time in its session. The draft Decision `decision:2026-12-31-a-default-that-adds-friction-says-how-to-change-it-and-the-risk` backs the section, named with `backs_section` in the guideline's `governed_by`, and the guideline's opening names when to read it.
+`guideline:configuration` gains § Defaults That Add Friction: a friction-adding key's row states its friction and the risk of turning it off; the friction-disclosure notice, in one stated form, is given when the friction is first met; a tool gives it in the message that imposes the step, every time, and an agent passes it to the member the first time in its session. The draft Decision `decision:2026-12-31-a-default-that-adds-friction-says-how-to-change-it-and-the-risk` backs the section, named with `backs_section` in the guideline's `governed_by`.
 
 `convergence_engine_kernel.friction_notices` holds the one function that writes the notice, and the predicate that finds a row naming its friction without its risk. Tests: the notice's form, each part reaching it, and the predicate both ways.
 
