@@ -20,7 +20,7 @@ from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems,
 from convergence_engine_kernel.grants.coverage import record_coverage
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABILITY, UNNARROWED_COVERAGE, Coverage, Mark
 from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, grant_from_fields, read_members_and_grants
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords
+from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
 from convergence_engine_kernel.lint.checks import Vocabularies, mark_problems
 from convergence_engine_kernel.lint.config import LintConfig
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
@@ -163,12 +163,6 @@ def _locate_record(root: Path, record_path: PurePosixPath, kinds: RecordKinds, p
     return kinds.locate(record_path)
 
 
-def _members_and_grants_govern(root: Path, config: LintConfig) -> bool:
-    """Whether members and grants govern the repository: it is a workspace, or names the workspace that holds them. The
-    kernel, the standards repository, the engines and the steward are neither."""
-    return config.is_workspace or config.members_and_grants_workspace_uuid is not None or (root / WORKSPACE_IDENTITY_FILE).is_file()
-
-
 def ratify_record(
     root: Path,
     record_path: str,
@@ -216,7 +210,7 @@ def ratify_record(
     else:
         if is_root:
             raise InvalidArgument("a root grant's mark names no grant")
-        if not _members_and_grants_govern(root, config):
+        if not config.members_and_grants_govern(root):
             raise InvalidArgument(
                 "an official repository's marks name no grant and no workspace: members and grants do not govern here, so"
                 " ratify without --grant-uuid (guideline:members-and-grants § Where Members and Grants Are Read, 1)"

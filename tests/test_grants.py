@@ -641,7 +641,7 @@ class TestLintInAWorkspace:
             "decisions/2026/12/2026-12-08-a-ruling.md",
             decision_record("2026-12-08-a-ruling", delegate_mark(concerns="[privacy]"), "[privacy]"),
         )
-        assert ids(run_lint(workspace)) == ["GRANT_CHAIN"]
+        assert set(ids(run_lint(workspace))) == {"GRANT_CHAIN"}  # resolved and checked, not refused for naming a grant
 
     def test_covered_as_must_match_a_changed_record(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
@@ -695,7 +695,7 @@ class TestLintInAWorkspace:
             .replace(f"ratified: {{member_uuid: {ROOT_HOLDER}", f"ratified: {{member_uuid: {DELEGATE}")
         )
         write(workspace, f"grants/{DELEGATED_SLUG}.md", text)
-        assert ids(run_lint(workspace)) == ["GRANT_CHAIN"]
+        assert set(ids(run_lint(workspace))) == {"GRANT_CHAIN"}  # resolved and checked, not refused for naming a grant
 
     def test_a_member_is_defined_once_so_a_workspace_naming_another_holds_no_copy(self, workspace: Path, tmp_path: Path) -> None:
         committed(workspace)
@@ -778,6 +778,48 @@ class TestAnOfficialRepository:
         assert lint_main([str(root)]) == 0
         out = capsys.readouterr().out
         assert "GRANT" not in out and "FAIL" not in out
+
+    @pytest.mark.parametrize(
+        "workspace_part", ["", f", workspace_uuid: {WORKSPACE}"], ids=["naming a grant", "naming a grant and its workspace"]
+    )
+    def test_a_mark_naming_a_grant_fails_and_reaches_for_no_workspace(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], workspace_part: str
+    ) -> None:
+        root = tmp_path / "official"
+        write_lint(root, "governed_dirs: [decisions]\nexcluded_dirs: ['.git']\n")
+        write(
+            root,
+            "decisions/2026/12/2026-12-08-a-ruling.md",
+            decision_record("2026-12-08-a-ruling", delegate_mark(workspace=workspace_part)),
+        )
+        committed(root)
+
+        def refuse(*_arguments: object) -> None:
+            pytest.fail("lint in an official repository reached for a workspace")
+
+        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_directory", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_records", refuse)
+        assert lint_main([str(root)]) == 1
+        out = capsys.readouterr().out
+        assert "FAIL GRANT_IN_OFFICIAL_REPOSITORY decisions/2026/12/2026-12-08-a-ruling.md" in out
+        assert "GRANT_UNRESOLVED" not in out and "GRANT_CHAIN" not in out
+
+    def test_the_same_mark_in_a_workspace_resolves_its_grant(self, workspace: Path) -> None:
+        write(workspace, "decisions/2026/12/2026-12-08-a-ruling.md", decision_record("2026-12-08-a-ruling", delegate_mark()))
+        assert run_lint(workspace) == []
+        write(
+            workspace,
+            "decisions/2026/12/2026-12-08-a-ruling.md",
+            decision_record("2026-12-08-a-ruling", delegate_mark(concerns="[privacy]")),
+        )
+        assert set(ids(run_lint(workspace))) == {"GRANT_CHAIN"}  # resolved and checked, not refused for naming a grant
+
+    def test_an_unknown_capability_is_still_found_there(self, tmp_path: Path) -> None:
+        root = tmp_path / "official"
+        write_lint(root, "governed_dirs: [decisions]\nexcluded_dirs: ['.git']\n")
+        unknown = f"{{member_uuid: {ROOT_HOLDER}, capability: no-such-capability, ratified_on: 2026-12-08, source: {SOURCE}}}"
+        write(root, "decisions/2026/12/2026-12-08-a-ruling.md", decision_record("2026-12-08-a-ruling", unknown))
+        assert "RATIFICATION_MARK" in ids(run_lint(root))
 
 
 class TestAnotherWorkspace:

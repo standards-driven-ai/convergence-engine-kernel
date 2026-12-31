@@ -1224,6 +1224,7 @@ def lint_scope(
             changed,
             read_workspace or machine_workspace_reader(root),
             modules.module_slug_by_signed_kind,
+            config.members_and_grants_govern(root),
         )
     )
     findings.extend(

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import ForbiddenTerm
 from convergence_engine_kernel.lint.findings import CHECK_IDS, DEFAULT_SEVERITIES, FAIL_CLOSED_CHECK_IDS, NOTICE_CHECK_IDS, SEVERITIES
@@ -68,6 +69,12 @@ class LintConfig:
     def is_workspace(self) -> bool:
         """A workspace names its identity file; the kernel, the standards repository, an engine and the steward do not."""
         return self.workspace_identity_file is not None
+
+    def members_and_grants_govern(self, root: Path) -> bool:
+        """Whether members and grants govern the repository at `root`: it is a workspace, by its settings or its identity
+        file, or names the workspace that holds them. In an official repository they do not, so its marks name no grant
+        (guideline:members-and-grants § Where Members and Grants Are Read, 1)."""
+        return self.is_workspace or self.members_and_grants_workspace_uuid is not None or (root / WORKSPACE_IDENTITY_FILE).is_file()
 
 
 def _string_list(raw: dict[str, Any], key: str) -> tuple[str, ...]:

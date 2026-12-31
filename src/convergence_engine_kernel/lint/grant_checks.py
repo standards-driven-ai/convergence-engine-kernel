@@ -106,11 +106,7 @@ def _mark_findings(
     mark = read_mark(summary.mark, kind.signed_by)
     if mark is None:
         return []
-    findings: list[Finding] = []
-    if mark.capability not in locations.vocabularies.capabilities:
-        findings.append(
-            Finding("RATIFICATION_MARK", summary.path, f"ratified: capability `{mark.capability}` is not in registry:capabilities")
-        )
+    findings = _capability_findings(summary, mark.capability, locations.vocabularies)
     if mark.grant_uuid is None:
         is_root = summary.kind_name == GRANT_KIND and (fields_of(texts(summary.path)) or {}).get("basis") == BOOTSTRAP_BASIS
         cutoff = config.grants_required_from_on
@@ -136,6 +132,31 @@ def _mark_findings(
     return findings
 
 
+def _capability_findings(summary: RecordSummary, capability: str, vocabularies: GrantVocabularies) -> list[Finding]:
+    if capability in vocabularies.capabilities:
+        return []
+    return [Finding("RATIFICATION_MARK", summary.path, f"ratified: capability `{capability}` is not in registry:capabilities")]
+
+
+def _official_mark_findings(summary: RecordSummary, kinds: RecordKinds, vocabularies: GrantVocabularies) -> list[Finding]:
+    """An official repository's mark names no grant and no workspace (guideline:members-and-grants § Where Members and
+    Grants Are Read, 1); its capability is checked as anywhere else."""
+    mark = read_mark(summary.mark, kinds[summary.kind_name].signed_by)
+    if mark is None:
+        return []
+    findings = _capability_findings(summary, mark.capability, vocabularies)
+    if mark.grant_uuid is not None or mark.grant_workspace_uuid is not None:
+        findings.append(
+            Finding(
+                "GRANT_IN_OFFICIAL_REPOSITORY",
+                summary.path,
+                "ratified: an official repository's mark names no grant and no workspace, since members and grants do not"
+                " govern here; ratify it again without --grant-uuid",
+            )
+        )
+    return findings
+
+
 def check_members_and_grants(
     local: list[RecordSummary],
     texts: Callable[[str], str],
@@ -146,11 +167,20 @@ def check_members_and_grants(
     changed: frozenset[str] | None,
     read_workspace: WorkspaceReader,
     module_slug_by_signed_kind: Mapping[str, str],
+    members_and_grants_govern: bool,
 ) -> list[Finding]:
     """Every member and grant record's shape, every grant's chain, one root per domain, and every mark's grant.
     `module_slug_by_signed_kind` maps each signed kind a selected standard module declares to that module's slug, a fact a
-    changed record's mark must record in its coverage."""
+    changed record's mark must record in its coverage. Where members and grants do not govern, no grant is resolved: a
+    mark naming one is reported, and nothing else about grants is."""
     grant_vocabularies = GrantVocabularies.of(vocabularies)
+    if not members_and_grants_govern:
+        return [
+            finding
+            for summary in local
+            if summary.mark is not None
+            for finding in _official_mark_findings(summary, kinds, grant_vocabularies)
+        ]
     held = [summary for summary in local if summary.kind_name in (GRANT_KIND, MEMBER_KIND)]
     grants, members = read_members_and_grants(((summary.path, texts(summary.path)) for summary in held), kinds, grant_vocabularies)
     locations = _Locations(grant_records(grants, members), kinds, grant_vocabularies, read_workspace)

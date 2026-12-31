@@ -7,7 +7,6 @@ scope: repository
 decided_on: 2026-12-19
 concerns: [repository-structure, change-control, efficiency]
 decision_form: weighed
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, grant: {record_kind: grant, record_uuid: 91c379f6-dd43-4dd2-bc5c-908f7cf5896f, record_title: "The root of the group's standards authority", workspace_uuid: 0e5b9f0c-ec31-4e1e-9c78-2ea5022d1475}, covered_as: {concerns: [repository-structure, change-control, efficiency]}, ratified_on: 2026-12-31, stated_at: "2026-12-31T08:53:03Z"}
 revises:
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order", section: Decision}
   - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding", section: Decision}
