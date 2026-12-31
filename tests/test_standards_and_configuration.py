@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.friction_notices import states_friction_without_risk
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint import config as lint_config
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_record
@@ -277,6 +278,16 @@ class TestTheKernelRegistry:
 
     def test_every_row_is_described(self) -> None:
         assert check_registry_descriptions(self.described, CONFIGURATION_KEYS_REGISTRY) == []
+
+    def test_every_row_naming_its_friction_names_its_risk(self) -> None:
+        """The friction-disclosure notice is written from the row (guideline:configuration § Defaults That Add Friction)."""
+        unstated = [
+            f"{file_name}: {key}"
+            for file_name, rows in self.described.items()
+            for key, description in rows.items()
+            if states_friction_without_risk(description)
+        ]
+        assert unstated == []
 
     def test_the_kernels_own_configuration_is_described(self) -> None:
         from convergence_engine_kernel.yaml_loading import load_yaml
