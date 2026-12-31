@@ -397,6 +397,21 @@ class TestNewStopsWhenTheKindsCannotBeRead:
         assert "record-kinds.yaml is left out" in capsys.readouterr().err
         assert not (engine_repository / "guidelines" / "bold.md").exists()
 
+    def test_an_own_declaration_that_does_not_parse_stops_it(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        (engine_repository / "record-kinds.yaml").write_text("kinds: [\n", encoding="utf-8")
+        assert self.new(engine_repository, "guideline") == 2
+        assert "record-kinds.yaml is left out" in capsys.readouterr().err
+        assert not (engine_repository / "guidelines" / "bold.md").exists()
+
+    def test_an_own_declaration_that_collides_with_a_kernel_kind_stops_it(
+        self, engine_repository: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        declare(engine_repository, posture_kind(name="decision", cited_as="decision"))
+        assert self.new(engine_repository, "guideline") == 2
+        error = capsys.readouterr().err
+        assert "record-kinds.yaml is left out" in error and "decision" in error
+        assert not (engine_repository / "guidelines" / "bold.md").exists()
+
     def test_a_selected_module_that_cannot_be_loaded_stops_it(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
         (engine_repository / "selected-modules.yaml").write_text("sources: []\nmodules: []\n", encoding="utf-8")
         assert record_main(["new", "--root", str(engine_repository), "guideline", "--slug", "bold", "--title", "Bold"]) == 2

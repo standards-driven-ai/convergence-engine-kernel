@@ -6,6 +6,7 @@ record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
+  - {record_kind: decision, record_uuid: 8d75e3b4-9921-42a1-8d5c-b081fba6f804, record_title: "A kind held in workspaces comes from what the workspace selects, and a declaration that cannot be read stops engine-record"}
 ---
 
 # Extending the Kernel in an Engine
@@ -14,7 +15,7 @@ How an engine, or a repository that selects standard modules, adds record kinds 
 
 ## Declaring the Engine's Own Kinds
 
-An engine declares its kinds in `record-kinds.yaml` at its root, and a standard module in the file its manifest names; every such kind meets `guideline:record-kind-standard`, which says how a kind is declared, read and admitted.
+An engine declares its kinds in `record-kinds.yaml` at its root, and a standard module in the file its manifest names. A kind held in workspaces (`repository: workspace` or `group`) is the exception: the engine declares it in a standard module it holds, for workspaces to select, since a workspace never reads an engine's root declaration (`artifact-types/registry.md` § Content Uses the Record Kinds). Every such kind meets `guideline:record-kind-standard`, which says how a kind is declared, read and admitted.
 
 ## Overriding a Term
 
