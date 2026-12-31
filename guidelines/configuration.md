@@ -24,7 +24,7 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
 3. **A key inside another key's mapping is written `parent.child`** and described like any other. A parent whose children are names the repository chooses (a surface, a guardrail, a check ID) is described once, and its description names what its children are.
 4. **A key is added or renamed in the same change as its row.** A reader that accepts a key nobody described is incomplete.
 
-`engine-lint` flags any key in a repository's settings files that the kernel does not describe, and in the kernel a row with no description (`CONFIGURATION_DESCRIBED`); the kernel's tests check that every key in `settings-keys.yaml` has a row and every row a key.
+`engine-lint` flags any key in a repository's settings files that the kernel does not describe, and in the kernel a key with no description (`CONFIGURATION_DESCRIBED`); every tool refuses to run while a setting's facts do not parse or fit their shape.
 
 ## Presented or Advanced
 
@@ -38,7 +38,7 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
    - **`engine-managed/`** is how the engine's tools work here. Every repository has it, an engine, the kernel, the standards repository and a workspace alike. It changes with the engine or the kernel, rarely, and the root signs it (§ Permissions), so most people never change it; it names only what differs from the kernel's defaults.
    - **`group-managed/`** is the owners' choices: in the group workspace's root the group's; at any other repository's root its owners' (in a workspace the group, in an official repository its maintainers); in a folder, that folder's values for the keys that cascade.
    - **`members/{member_uuid}/`** is a member's own values, in the group workspace only (§ A Member's Own Value); **`presets/{preset_slug}/`** a named set of choices; **`local/`** this checkout's own values, never committed: private forbidden strings and terms, models a plan cannot run, paths on this machine.
-2. **The kernel's defaults and its facts about each key are the kernel's own**, `settings-defaults/` and `settings-keys.yaml`; a repository changes a value, never a fact. A renamed key's old name is refused naming the new one.
+2. **The kernel's defaults and its facts about each key are the kernel's own**: the defaults in `settings-defaults/`, and each key's facts under its heading in `registry:configuration-keys`, beside its description (`pattern:settings-directory` § A key's facts); a repository changes a value, never a fact. A renamed key's old name is refused naming the new one.
 3. **An engine's own settings** sit in a section named for the engine (`group-managed/{engine_slug}.yaml`), described in the engine's own registry; the kernel's lint does not check them.
 
 ## Layers
@@ -60,7 +60,7 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
 ## A Group's Own Choices
 
 1. **The group may set any key for its own workspaces**, in the group workspace's root `group-managed/` or a group preset, a key the engines set included, and it applies in every workspace whose group workspace it is. A key that describes one checkout or one machine (`local.*`, `machine.*`, `harness.unavailable_models`) stays with that checkout or machine. A workspace of the group's still keeps to the facts in its own files.
-2. **The group may take an entry out of a guard list** for the work done in its own workspaces, with `removes` (`pattern:settings-directory` § A value's forms), so it can forgo a check it does not want there. The resolver applies it only where members and grants govern: never in an official repository, nor in a contribution the group makes back to one, where that repository's guards apply (`guideline:repository-routing` § Selecting, Combining and Overriding Standards).
+2. **The group may loosen the guards an engine runs on its output** in the group's own workspaces, taking an entry out of a guard list with `removes` (`pattern:settings-directory` § A value's forms), so it can forgo a check it does not want on its own work. The resolver applies it only where members and grants govern. The guards on work on an engine or the kernel itself are never loosened: not in an official repository, and not in a contribution back to one, where that repository's guards apply (`guideline:repository-routing` § Selecting, Combining and Overriding Standards).
 3. **Every such choice is warned of, never refused**, since it changes how the engines' tools work and could break an engine: the resolver carries the warning with the value (`engine-config get` prints it), lint reports it in the group workspace (`GROUP_ENGINE_OVERRIDE`, a warning), and `engine-config set` says so as it writes. The group's `lint.yaml` and `stop-guard.yaml` are root-signed, like the rest of its files that set rules (§ Permissions, 2).
 4. **None of it reaches an official repository** (§ Configuration in an Official Repository).
 

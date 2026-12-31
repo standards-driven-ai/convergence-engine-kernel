@@ -6,7 +6,7 @@ record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [settings-keys.yaml, src/convergence_engine_kernel/settings/keys.py, src/convergence_engine_kernel/settings/resolution.py]
+related_paths: [registries/configuration-keys.md, src/convergence_engine_kernel/settings/descriptions.py, src/convergence_engine_kernel/settings/keys.py, src/convergence_engine_kernel/settings/resolution.py]
 governed_by:
   - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
 ---
@@ -36,7 +36,7 @@ The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a fi
 
 ### A key's facts
 
-`settings-keys.yaml` in the kernel: `sections`, each a mapping of key to facts, and `renamed`, each old name with its new `{section}.{key}`. The layers a fact names are `registry:configuration-layers`.
+Under each setting's heading in `registry:configuration-keys` (`### \`{key}\``, beneath its section's `## {section}`), after its description: one fenced `yaml` block, a mapping of these facts and nothing else. A key headed `parent.child` is a child of `parent` and carries no block, and a section naming a file (`selected-modules.yaml`) holds keys with none.
 
 | Fact | Holds | Present |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a fi
 | `capability` | The capability a mark must hold to turn it on | For a key a grant turns on |
 | `member_values` | A value of `registry:configuration-member-classes` | Left out: `never` |
 | `tier` | A value of `registry:configuration-option-tiers` | Left out: `advanced` |
-| `children` | The keys inside a mapping whose children are fixed, each with its own facts | For such a mapping |
+| `renamed_from` | The names the key had before; each is refused, naming this one | For a key that was renamed |
 | `follows_member` | `true`: the group workspace's value is read in an official repository too | Left out: `false` |
 | `local_counts_only_in_official_repositories` | `true`: a checkout's local value counts only where no members and grants govern | Left out: `false`; only with `local` in `set_in` |
 

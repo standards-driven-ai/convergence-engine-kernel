@@ -130,7 +130,9 @@ def _group_scope(
     for old_name, value in _flattened({name: child for name, child in scope.items() if name != "engines"}).items():
         new_name = keys.renamed.get(old_name)
         if new_name is None:
-            raise MalformedRecord(f"{OLD_GROUP}: `{old_name}` has no name in the settings directory (settings-keys.yaml renamed)")
+            raise MalformedRecord(
+                f"{OLD_GROUP}: `{old_name}` has no name in the settings directory (renamed_from in registry:configuration-keys)"
+            )
         if member is not None and MEMBER not in keys.named(new_name).set_in:
             if drop_refused:
                 continue  # read through the move: the group's value applies, as the new layout says

@@ -47,7 +47,12 @@ from convergence_engine_kernel.settings.resolution import (
     settings_file,
     value_problems,
 )
-from convergence_engine_kernel.settings.sources import group_workspace_checkout, read_settings, workspace_directory_file
+from convergence_engine_kernel.settings.sources import (
+    group_workspace_checkout,
+    kernel_defaults_by_section,
+    read_settings,
+    workspace_directory_file,
+)
 from convergence_engine_kernel.yaml_loading import load_yaml
 
 SET_AT_INITIALIZATION = "set-at-initialization"
@@ -127,14 +132,21 @@ def _description(setting: SettingKey, descriptions: Any) -> str:
     return row.description if row is not None else ""
 
 
+_NOT_SET = object()
+
+
 def _facts(setting: SettingKey) -> dict[str, Any]:
     descriptions = kernel_descriptions()
     row = descriptions.get(setting.section, {}).get(setting.key)
     facts: dict[str, Any] = {
         "name": setting.name,
         "description": row.description if row else "",
-        "values": row.values if row else "",
-        "default": row.default if row else "",
+    }
+    if setting.values:
+        facts["values"] = list(setting.values)
+    kernel_value = kernel_defaults_by_section()(setting.section).get(setting.key, _NOT_SET)
+    facts["default"] = "not set" if kernel_value is _NOT_SET else kernel_value
+    facts |= {
         "set_in": list(setting.set_in),
         "tier": setting.tier,
     }

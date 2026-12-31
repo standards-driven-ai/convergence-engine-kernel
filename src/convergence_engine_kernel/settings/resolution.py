@@ -6,9 +6,9 @@ The layers, lowest first, are `registry:configuration-layers`: the repository's 
 skipped in the group workspace, where it is the group's, and each folder's `group-managed/` counts for a key that cascades.
 Each key is set only in the layers its facts list; a value anywhere else is refused, never ignored. The group may also
 set, for its own workspaces, a key its facts leave to the engines, and may take an entry out of a guard list; each such
-value carries a warning, since it can break an engine. Taking a guard out counts only where members and grants govern, so
-never in an official repository nor in a contribution to one. An official repository reads the group workspace only for
-a key that follows the member.
+value carries a warning, since it can break an engine. Taking a guard out loosens it only on an engine's output in the
+group's own workspaces, where members and grants govern, never on work on an engine or the kernel itself. An official
+repository reads the group workspace only for a key that follows the member.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -386,8 +386,8 @@ class Settings:
                 layered.warnings.append(override_warning(setting, where))
             if found.removes and not self.sources.members_and_grants_govern:
                 layered.notes.append(
-                    f"{where}: its `{REMOVES}` passed over; the group takes a guard out only for its own workspaces' work, never"
-                    " in an official repository or a contribution to one"
+                    f"{where}: its `{REMOVES}` passed over; the group loosens a guard only on an engine's output in its own"
+                    " workspaces, never on work on an engine or the kernel itself"
                 )
             elif found.removes:
                 layered.value = [entry for entry in layered.value or [] if not any(_matches(entry, out) for out in found.removes)]

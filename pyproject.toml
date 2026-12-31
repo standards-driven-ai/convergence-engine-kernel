@@ -49,10 +49,9 @@ packages = ["src/convergence_engine_kernel"]
 "templates" = "convergence_engine_kernel/kernel_data/templates"
 # The kinds as data, and the kernel's own records, which an engine's relationships and references may cite by UUID.
 "record-kinds.yaml" = "convergence_engine_kernel/kernel_data/record-kinds.yaml"
-# The kernel's settings defaults (the model pins among them), what the resolver knows of each key, and the agent
-# definitions every repository runs.
+# The kernel's settings defaults (the model pins among them) and the agent definitions every repository runs; what the
+# resolver knows of each key is in registries/configuration-keys.md.
 "settings-defaults" = "convergence_engine_kernel/kernel_data/settings-defaults"
-"settings-keys.yaml" = "convergence_engine_kernel/kernel_data/settings-keys.yaml"
 ".kernel-agent-definitions" = "convergence_engine_kernel/kernel_data/.kernel-agent-definitions"
 "decisions" = "convergence_engine_kernel/kernel_data/decisions"
 "backlog" = "convergence_engine_kernel/kernel_data/backlog"

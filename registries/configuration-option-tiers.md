@@ -10,7 +10,7 @@ governed_by:
 
 # Configuration Option Tiers
 
-The tier of every setting, which decides how setup presents it: a setting's tier is its `tier` in `settings-keys.yaml`, `advanced` where none is given (`guideline:configuration` § Presented or Advanced; `decision:2026-11-24-most-configuration-options-are-advanced`).
+The tier of every setting, which decides how setup presents it: a setting's tier is its `tier` among its facts in `registry:configuration-keys`, `advanced` where none is given (`guideline:configuration` § Presented or Advanced; `decision:2026-11-24-most-configuration-options-are-advanced`).
 
 | Value | Meaning |
 | --- | --- |

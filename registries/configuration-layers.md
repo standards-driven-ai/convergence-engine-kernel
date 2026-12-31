@@ -10,7 +10,7 @@ governed_by:
 
 # Configuration Layers
 
-The layers the settings resolver reads, lowest first: a higher layer's value replaces or adds to a lower one's, as the key's `combines` says (`registry:configuration-combining-rules`). A key's `set_in` in `settings-keys.yaml` names some of them, the kernel's excepted, in this order (`guideline:configuration` § Layers; why: `decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`).
+The layers the settings resolver reads, lowest first: a higher layer's value replaces or adds to a lower one's, as the key's `combines` says (`registry:configuration-combining-rules`). A key's `set_in` among its facts in `registry:configuration-keys` names some of them, the kernel's excepted, in this order (`guideline:configuration` § Layers; why: `decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`).
 
 | Value | Meaning |
 | --- | --- |

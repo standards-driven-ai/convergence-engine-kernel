@@ -11,7 +11,7 @@ governed_by:
 
 # Configuration Member Classes
 
-Whether a member's own value for a setting counts: a key's `member_values` in `settings-keys.yaml`, `never` where none is given (`guideline:configuration` § A Member's Own Value; why: `decision:2026-12-19-a-members-own-value-counts-by-the-keys-class`).
+Whether a member's own value for a setting counts: a key's `member_values` among its facts in `registry:configuration-keys`, `never` where none is given (`guideline:configuration` § A Member's Own Value; why: `decision:2026-12-19-a-members-own-value-counts-by-the-keys-class`).
 
 | Value | Meaning |
 | --- | --- |

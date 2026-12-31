@@ -1,13 +1,9 @@
 """STANDARD_BACKED, DRAFT_AFTER_RATIFICATION and CONFIGURATION_DESCRIBED: a standard names its Decision, stops being a draft once
 those Decisions are ratified, and every configuration key is described."""
 
-import re
-from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
 
 import pytest
-import yaml
 
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint import config as lint_config
@@ -23,9 +19,7 @@ from convergence_engine_kernel.machine_settings import MACHINE_SETTINGS_KEYS
 from convergence_engine_kernel.modules import selection
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.review import config as review_config
-from convergence_engine_kernel.settings.descriptions import KeyDescription, kernel_descriptions
-from convergence_engine_kernel.settings.keys import SettingsKeys, kernel_settings_keys
-from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
+from convergence_engine_kernel.settings.keys import kernel_settings_keys
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 from tests.conftest import check_ids, fixed_uuid
 
@@ -211,13 +205,39 @@ registry_slug: configuration-keys
 
 ## review
 
-| Key | Values | Default | Description |
-| --- | --- | --- | --- |
-| `base` | A branch | Required | Where pull requests merge |
-| `headless` | Mapping | Not set | How a request is answered |
-| `headless.command` | List | Required | The command |
-| `surfaces` | Mapping | Required | Named path groups |
-| `undescribed` | x | y | |
+### `base`
+
+Where pull requests merge.
+
+```yaml
+set_in: [engine]
+```
+
+### `headless`
+
+How a request is answered.
+
+```yaml
+set_in: [engine]
+```
+
+### `headless.command`
+
+The command.
+
+### `surfaces`
+
+Named path groups.
+
+```yaml
+set_in: [engine]
+```
+
+### `undescribed`
+
+```yaml
+set_in: [engine]
+```
 """
 
 
@@ -226,7 +246,7 @@ class TestConfigurationDescribed:
 
     def test_the_registry_is_read_per_heading(self) -> None:
         assert set(self.described) == {"review"}
-        assert self.described["review"]["headless.command"] == "The command"
+        assert self.described["review"]["headless.command"] == "The command."
 
     def test_a_row_without_a_description_is_flagged(self) -> None:
         findings = check_registry_descriptions(self.described, "registries/configuration-keys.md")
@@ -264,7 +284,7 @@ class TestConfigurationDescribed:
 
 def described_under_its_name_now(reader_keys: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
     """The keys a reader accepts, each `(heading, key)` as the reader names it, that the kernel's registry does not
-    describe under the name the key has now (`settings-keys.yaml` `renamed`, for a key the reader still takes under its
+    describe under the name the key has now (its `renamed_from` fact, for a key the reader still takes under its
     old name and the settings carry to it)."""
     renamed = kernel_settings_keys().renamed
     missing = []
@@ -281,7 +301,7 @@ def named(heading: str, keys: tuple[str, ...] | frozenset[str], parent: str = ""
 
 
 class TestTheKernelRegistry:
-    """`tests/test_settings.py` checks every key in `settings-keys.yaml` against the registry both ways. These check what
+    """`tests/test_settings.py` checks every key in the registry's facts against its descriptions both ways. These check what
     that does not: the keys each reader accepts, the children of a mapping, and the files that are not settings."""
 
     described = parse_key_descriptions((kernel_data_root() / CONFIGURATION_KEYS_REGISTRY).read_text(encoding="utf-8"))
@@ -328,21 +348,6 @@ class TestTheKernelRegistry:
         assert cascading
         assert said_to_cascade == cascading
 
-    def test_the_registry_gives_each_keys_values_and_default_as_the_kernel_sets_them(self) -> None:
-        assert registry_disagreements(kernel_descriptions(), kernel_settings_keys(), kernel_defaults_by_section()) == []
-
-    def test_a_row_that_drifts_from_the_facts_or_the_defaults_is_found(self) -> None:
-        keys = kernel_settings_keys()
-        rows = {section: dict(described) for section, described in kernel_descriptions().items()}
-        rows["review"]["default_mode"] = KeyDescription("`agentic` or `hybrid`", "`agentic`", "x")
-        rows["records"]["decision_citation"] = KeyDescription(rows["records"]["decision_citation"].values, "`name-and-member-uuid`", "x")
-        rows["repository"]["signing_trial"] = KeyDescription("A mapping", "`false`", "x")
-        assert registry_disagreements(rows, keys, kernel_defaults_by_section()) == [
-            "records.decision_citation: the default is `member-uuid-only`, not `name-and-member-uuid`",
-            "repository.signing_trial: the kernel sets no default, so the row says `Not set`",
-            "review.default_mode: the values are agentic, hybrid, shadow, not agentic, hybrid",
-        ]
-
     def test_every_row_is_described(self) -> None:
         assert check_registry_descriptions(self.described, CONFIGURATION_KEYS_REGISTRY) == []
 
@@ -355,36 +360,3 @@ class TestTheKernelRegistry:
         for path in files:
             configuration = load_yaml(path.read_text(encoding="utf-8"))
             assert check_configuration_described(path.stem, configuration, self.described, str(path.relative_to(root))) == []
-
-
-_TICKED = re.compile(r"`([^`]*)`")
-
-
-def _ticked_values(cell: str) -> list[object]:
-    """The backticked values a registry cell names, leaving out a citation such as `registry:battery-modes`."""
-    return [yaml.safe_load(text) for text in _TICKED.findall(cell) if ":" not in text]
-
-
-def registry_disagreements(
-    described: Mapping[str, Mapping[str, KeyDescription]], keys: SettingsKeys, defaults: Callable[[str], Mapping[str, Any] | None]
-) -> list[str]:
-    """Each row whose values differ from the key's facts, or whose default differs from the kernel's: a scalar default is
-    named first in its cell, and a key with no default is `Not set`. A mapping or list default is described in words."""
-    found = []
-    for name, setting in sorted(keys.keys.items()):
-        row = described.get(setting.section, {}).get(setting.key)
-        if row is None:
-            continue  # every key has a row: test_every_key_is_described_in_the_registry_under_its_section
-        if setting.values and {str(value) for value in _ticked_values(row.values)} != {str(value) for value in setting.values}:
-            listed = ", ".join(str(value) for value in _ticked_values(row.values))
-            found.append(f"{name}: the values are {', '.join(str(value) for value in setting.values)}, not {listed}")
-        default = (defaults(setting.section) or {}).get(setting.key, _ABSENT)
-        if default is _ABSENT and not row.default.startswith("Not set"):
-            found.append(f"{name}: the kernel sets no default, so the row says `Not set`")
-        elif isinstance(default, (bool, int, float, str)) and _ticked_values(row.default)[:1] != [default]:
-            shown = str(default).lower() if isinstance(default, bool) else default
-            found.append(f"{name}: the default is `{shown}`, not {row.default}")
-    return found
-
-
-_ABSENT = object()

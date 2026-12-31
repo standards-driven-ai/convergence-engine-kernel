@@ -13,6 +13,7 @@ import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.kernel_data import read_vocabulary, read_vocabulary_in_order
+from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS
 from convergence_engine_kernel.lint.workspace_pointer_checks import check_workspace_pointers
 from convergence_engine_kernel.migrations.cli import main as migrate_main
@@ -22,7 +23,7 @@ from convergence_engine_kernel.settings import cli as config_cli
 from convergence_engine_kernel.settings import keys as settings_keys
 from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.settings.cli import main as config_main
-from convergence_engine_kernel.settings.descriptions import kernel_descriptions
+from convergence_engine_kernel.settings.descriptions import facts_problems_and_sections, kernel_descriptions, parse_descriptions
 from convergence_engine_kernel.settings.keys import (
     ADDS,
     COMBINING_RULES,
@@ -106,6 +107,75 @@ def member_file(member_uuid: str, section: str) -> str:
     return f".engine-settings/members/{member_uuid}/{section}.yaml"
 
 
+def registry_text(sections: str) -> str:
+    return f"---\nregistry_slug: configuration-keys\n---\n\n# Configuration Keys\n\n{sections}"
+
+
+FACTS_REGISTRY = registry_text(
+    "## review\n\n### `base`\n\nWhere pull requests merge.\n\n```yaml\nset_in: [engine]\nrenamed_from: [old.base]\n```\n\n"
+    "### `closed_questions`\n\nThe service.\n\n```yaml\nset_in: [engine]\n```\n\n"
+    "### `closed_questions.model`\n\nIts model.\n\n"
+    "## selected-modules.yaml\n\n### `modules`\n\nThe modules.\n"
+)
+
+
+class TestTheFactsInTheRegistry:
+    def test_each_settings_facts_sit_under_its_heading(self) -> None:
+        described = parse_descriptions(FACTS_REGISTRY)
+        assert described["review"]["base"].description == "Where pull requests merge."
+        problems, raw = facts_problems_and_sections(described)
+        assert problems == []
+        assert raw == {
+            "sections": {"review": {"base": {"set_in": ["engine"]}, "closed_questions": {"set_in": ["engine"], "children": ["model"]}}},
+            "renamed": {"old.base": "review.base"},
+        }
+        keys = parse_settings_keys(raw, VOCABULARIES)
+        assert keys.named("review.closed_questions").children == ("model",)
+        with pytest.raises(InvalidArgument, match=r"now `review\.base`"):
+            keys.named("old.base")
+
+    @pytest.mark.parametrize(
+        ("sections", "message"),
+        [
+            ("## review\n\n### `base`\n\nNo facts.\n", "carries its facts in one ```yaml block"),
+            ("## review\n\n### `base`\n\n```yaml\nset_in: [engine\n```\n", "its facts do not parse"),
+            ("## review\n\n### `base`\n\n```yaml\n- engine\n```\n", "its facts are a mapping"),
+            ("## review\n\n### `base`\n\n```yaml\nset_in: [engine]\nchildren: [a]\n```\n", "headed `base.…`"),
+            ("## review\n\n### `base`\n\n```yaml\nset_in: [engine]\nrenamed_from: old\n```\n", "renamed_from lists"),
+            ("## review\n\n### `a`\n\n```yaml\nset_in: [engine]\n```\n\n### `a.b`\n\n```yaml\nset_in: [engine]\n```\n", "a child key"),
+            ("## selected-modules.yaml\n\n### `modules`\n\n```yaml\nset_in: [engine]\n```\n", "a file takes"),
+        ],
+    )
+    def test_facts_that_do_not_fit_are_refused(self, sections: str, message: str) -> None:
+        problems, _ = facts_problems_and_sections(parse_descriptions(registry_text(sections)))
+        assert any(message in problem for problem in problems), problems
+
+    @pytest.mark.parametrize(
+        ("sections", "message"),
+        [
+            ("## review\n\n### `base`\n\n```yaml\nset_in: [engine]\n```\n\n```yaml\ntier: other\n```\n", "one block of facts"),
+            ("## review\n\n### `base`\n\n```yaml\nset_in: [engine]\n", "never closed"),
+            ("## review\n\n### `base`\n\n```text\nset_in: [engine]\n```\n", "another fence"),
+            ("## review\n\n### base\n\nText.\n", "names no key"),
+        ],
+    )
+    def test_a_registry_whose_keys_cannot_be_read_is_refused(self, sections: str, message: str) -> None:
+        with pytest.raises(MalformedRecord, match=message):
+            parse_descriptions(registry_text(sections))
+
+    def test_tools_refuse_to_run_on_facts_that_do_not_fit(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        malformed = parse_descriptions(registry_text("## review\n\n### `base`\n\n```yaml\nset_in: [nowhere]\n```\n"))
+        monkeypatch.setattr(settings_keys, "kernel_descriptions", lambda: malformed)
+        monkeypatch.setattr(settings_keys, "_KERNEL_KEYS", None)
+        with pytest.raises(MalformedRecord, match=r"registries/configuration-keys\.md: review\.base: set_in lists layers among"):
+            settings_keys.kernel_settings_keys()
+        monkeypatch.setattr(settings_keys, "_KERNEL_KEYS", None)
+        assert lint_main([str(tmp_path)]) == 2
+        assert "review.base: set_in lists layers among" in capsys.readouterr().err
+
+
 class TestTheFacts:
     def test_every_section_has_its_kernel_defaults_and_each_default_is_a_known_key(self) -> None:
         keys = kernel_settings_keys()
@@ -124,6 +194,7 @@ class TestTheFacts:
         extra = [
             f"{section}.{key}"
             for section, rows in kernel_descriptions().items()
+            if not section.endswith(".yaml")  # a file that is not settings, such as `selected-modules.yaml`
             for key in rows
             if f"{section}.{key}" not in keys.keys and key.split(".", 1)[0] not in keys.in_section(section)
         ]

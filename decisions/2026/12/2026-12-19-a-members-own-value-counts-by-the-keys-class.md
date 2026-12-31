@@ -23,7 +23,7 @@ The group's configuration let a member's own value replace the group's for every
 
 ## Decision
 
-1. **Each setting has one of four member classes** (`registry:configuration-member-classes`), among its facts in `settings-keys.yaml` (`member_values`), shown by `engine-config describe`:
+1. **Each setting has one of four member classes** (`registry:configuration-member-classes`), among its facts in `registry:configuration-keys` (`member_values`), shown by `engine-config describe`:
    - `never`: the group's value, or a repository's, applies; a member's own value is refused, not ignored. Every setting is `never` unless its facts say otherwise.
    - `always`: a personal setting, about how agents engage with one member; the group's value is that member's default and the member's own wins. Today: `initialization.ratification`.
    - `when-group-allows`: the group's value applies unless the group's own setting carries `member_settings_take_precedence: true` (default `false`); then a member's own value wins. Today: `records.decision_citation`.

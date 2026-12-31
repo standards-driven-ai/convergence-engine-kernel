@@ -15,7 +15,6 @@ surfaces:
     - Taskfile.yml
     - .engine-settings/**
     - settings-defaults/**
-    - settings-keys.yaml
     - .gitignore
     - .python-version
   guidance: [README.md, CLAUDE.md, guidelines/**, patterns/**, .claude/**, .agent-definitions/**]
