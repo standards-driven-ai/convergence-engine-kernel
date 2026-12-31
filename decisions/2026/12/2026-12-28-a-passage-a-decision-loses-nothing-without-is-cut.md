@@ -6,7 +6,6 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, efficiency, guardrails]
-decision_form: directive
 revises:
   - {document_kind: decision, document_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, document_title: "A Decision carries its reasons in its options and Rationale, and documents hold only what serves them", section: Decision}
 cites_guardrails:
@@ -33,13 +32,70 @@ The rule already existed in words that left the judgement to instinct; a test a 
 
 Because a Decision is read in full, a passage another section already holds is read twice and tells the reader nothing new; and content spread across every section hides which one holds the detail. Placing detail by type, with context first, lets the reader take the document in one pass. Restatement is defined narrowly, with what it is not, because each excluded passage does work of its own: the Rationale's comparisons are the weighing rule 3 asks for, an option's reasons are what rule 2 protects, and a Consequences bullet says what follows from the choice rather than what the choice was; without the exclusions the rule invites cutting exactly the content a later reader needs. The exclusion for an option's reasons reaches every clause inside them, since a reason is weighed whole and a clause cut from it changes what is weighed. A fact a Consequences bullet states and the reason it gives an option do different work: the bullet says what follows, the clause says why it counted, so cutting the clause leaves the option's weighing without its reason. A Rationale clause that only names the context or the ruling anchors the reasons after it; one that repeats their detail is read twice. An instruction whose act is done is named by example because, standing in the Decision section, it reads most like a ruling.
 
-Putting the check in the guardrail that already reviews documents for bloat keeps one question per concern and adds no reviewer to run. Its severity is `violation` for Decisions because a Decision is read in full whenever it is opened to judge a ruling, so noise there costs every later reader.
+Putting the check in the guardrail that already reviews documents for bloat keeps one question per concern and adds no reviewer to run. Naming the spent instruction and the sentence referred back to outweighs the cost of two clauses, since each closes a case the bare test left to the reviewer's eye. Restatement is a `violation` rather than advisory padding because a Decision is read in full whenever it is opened to judge a ruling, so a repeat left in place costs every later reader; the risk of over-cutting is met by defining restatement narrowly rather than by lowering its severity.
 
 **When to revisit:** if the check is found cutting reasons a later reader needed, which would call for a narrower list of what counts as loss; or if Decisions still carry noise after review, which would call for a lint aid such as a length signal.
 
 ## Options Considered
 
-No alternative was weighed: this Decision records a directive.
+### Name spent instructions and sentences referred back to in rule 7 (chosen)
+
+Rule 7 keeps its test of what a passage does, and adds two clauses: an instruction for a one-time act already done is history, even in the Decision section, and a sentence a later name or heading refers back to is kept or rewritten.
+
+**Advantages**
+
+- A reviewer is told outright that a done instruction is history wherever it sits; standing in the Decision section, such an instruction reads like a ruling, and a test of what a passage does leaves the reviewer to see past that unaided.
+- The example of a spent pre-release rename shows what stays: the standing rule the act left behind, not the clause directing it.
+- A cut never leaves a later name or heading pointing at nothing, so the clarity the test protects is not lost to the test itself.
+
+**Disadvantages**
+
+- Two more clauses for every writer and reviewer to read, in a rule already long.
+- Each named case can be read as the whole list, so a reviewer may miss a kind of history the clauses do not name.
+
+### Leave rule 7 as it was
+
+Rule 7 judges a passage by what it does, with no clause for one-time acts or sentences referred back to.
+
+**Advantages**
+
+- The shortest rule: one test, applied to every passage alike, with nothing to read as a closed list.
+- A done instruction already bears on nothing still to come, so the test reaches it in principle.
+
+**Disadvantages**
+
+- A done instruction in the Decision section looks like a ruling, so a reviewer applying the bare test keeps it.
+- Nothing tells a reviewer to look for a later reference before cutting, so a cut can strand a name the rest of the Decision uses.
+
+### Restatement is noise, found at `violation` severity (chosen)
+
+A passage that gives again detail or explanation another section owns is noise under the removal test, and token-efficiency reports it as a `violation`, as it reports other noise in a changed Decision.
+
+**Advantages**
+
+- A repeat is removed before the Decision merges, so no later reader pays for it.
+- A Decision is read in full every time it is opened to judge a ruling, so a repeat costs every reading, not one.
+- One severity for all noise in a Decision keeps the guardrail's findings simple to act on.
+
+**Disadvantages**
+
+- A misjudged repeat is cut rather than flagged, so an over-broad reading removes content a reader needed; the narrow definition and its exclusions exist to contain that.
+- A `violation` stops the review until it is resolved, which adds friction where a repeat is minor.
+
+### A repeat gets only an `advisory` finding, under the padding item
+
+Restatement is treated as padding: token-efficiency's "no preamble, recap or padding" item names it, at the guardrail's default `advisory` severity.
+
+**Advantages**
+
+- Lighter friction: a repeat is pointed out without stopping the review.
+- A misjudged repeat costs nothing, since an advisory finding need not be acted on.
+
+**Disadvantages**
+
+- Advisory findings may be left unresolved, so repeats stay and accumulate across Decisions.
+- Every later reading of the Decision pays for each repeat left in it.
+- Noise in a Decision would be graded two ways, a repeat advisory and history a violation, though both cost the reader the same.
 
 ## Consequences
 
