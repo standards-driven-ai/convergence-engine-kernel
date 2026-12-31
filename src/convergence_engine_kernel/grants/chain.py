@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from convergence_engine_kernel.grants.evaluation import Outcome, decide, holds_within
-from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABILITY, LEFT_STATUS, Grant, Mark, Member
+from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABILITY, LEFT_STATUS, Grant, Mark, Member, capability_names
 
 
 @dataclass(frozen=True)
@@ -103,7 +103,8 @@ def _issuance_problems(grant: Grant, relied_on: datetime.date, records: GrantRec
 
 
 def chain_problems(mark: Mark, records: GrantRecords) -> list[str]:
-    """Everything wrong with the grant a mark names and the chain behind it (GRANT_CHAIN)."""
+    """Everything wrong with the grant a mark names and the chain behind it (GRANT_CHAIN). A mark whose coverage records the
+    standard module that declares the record's kind may be entitled by a grant naming the capability qualified by its slug."""
     if mark.grant_uuid is None:
         return []
     grant = records.grants.get(mark.grant_uuid)
@@ -118,7 +119,7 @@ def chain_problems(mark: Mark, records: GrantRecords) -> list[str]:
     if mark.covered_as is None:
         problems.append("a mark naming a grant records what it was covered as (covered_as)")
     else:
-        outcome = decide(grant, mark.capability, mark.covered_as)
+        outcome = decide(grant, capability_names(mark.capability, mark.covered_as.module_slug), mark.covered_as)
         if outcome is Outcome.DENIED:
             problems.append(f"grant:{grant.slug} denies {mark.capability} for this record")
         elif outcome is Outcome.NOT_ALLOWED:

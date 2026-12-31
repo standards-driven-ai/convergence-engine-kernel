@@ -2,7 +2,7 @@
 pattern_uuid: 9119497a-5670-40d1-b746-6dc1ccc2f0bd
 pattern_slug: engine-list
 title: "A List of Engines"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape

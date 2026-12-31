@@ -23,6 +23,7 @@ CHECK_IDS = (
     "UNRECOGNIZED_RECORD",
     "KIND_REPOSITORY",
     "CONTENT_OUTSIDE_KINDS",
+    "OWNED_FILE_IN_FOLDER",
     "IDENTITY_FIRST",
     "UUID_FORM",
     "SLUG_MATCHES_FILE",
@@ -42,6 +43,8 @@ CHECK_IDS = (
     "TITLE_MATCHES_H1",
     "SECTIONS",
     "DECISION_FORM",
+    "STANDARD_GOVERNED_BY_KIND",
+    "STANDARD_DECISION_FIELD",
     # Records together
     "UUID_UNIQUE",
     "SLUG_UNIQUE",
@@ -50,6 +53,7 @@ CHECK_IDS = (
     "SECTION_RESOLVES",
     "REGISTRY_SYNC",
     "STANDARD_BACKED",
+    "DRAFT_AFTER_RATIFICATION",
     "RELATION_TARGET",
     "RELATION_ORDER",
     "RELATION_ACYCLIC",
@@ -126,6 +130,9 @@ DEFAULT_SEVERITIES = {
     # About four in ten sentences it flags state no relation a field should carry, so it advises
     # (decision:2026-12-06-the-context-tool-answers-record-questions-whole).
     "RELATION_IN_PROSE": "warning",
+    # A standard left draft after the Decisions behind it are ratified; a warning a waiver may override, never a block
+    # (decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records).
+    "DRAFT_AFTER_RATIFICATION": "warning",
 }
 
 # A notice is reported and never fails, even under --strict: something to see, not something wrong.

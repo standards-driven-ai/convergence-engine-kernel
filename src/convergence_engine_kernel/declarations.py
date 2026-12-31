@@ -364,9 +364,10 @@ _TEMPLATE_SCHEMA_VERSION = re.compile(rf"^{RECORD_SCHEMA_VERSION_FIELD}: *(\S*) 
 
 
 def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
-    """How a Markdown kind's template departs from its declaration: its front matter keys every required field and
-    names only declared fields (an optional one as a `# field:` guidance line), and its `##` headings are the kind's
-    sections in order, with only its optional sections besides. A kind with no sections leaves its headings free."""
+    """How a Markdown kind's template departs from its declaration: its front matter keys every required field, states
+    every reference field the kind declares (an optional one as a `# field:` guidance line), so a writer sees each
+    relationship the kind's records can state, and names only declared fields; its `##` headings are the kind's sections
+    in order, with only its optional sections besides. A kind with no sections leaves its headings free."""
     named = template_text.replace("$uuid_field", f"{kind['name']}_uuid").replace("$slug_field", f"{kind['name']}_slug")
     lines = [_without_line_placeholders(line) for line in named.splitlines()]
     if not lines or lines[0].strip() != "---" or "---" not in (line.strip() for line in lines[1:]):
@@ -379,6 +380,9 @@ def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
     missing = [name for name, spec in fields.items() if spec.get("required") and name not in keyed]
     if missing:
         problems.append(f"the template's front matter lacks the required fields {', '.join(missing)}")
+    unstated = [name for name, spec in fields.items() if spec.get("type") in ("reference", "references") and name not in [*keyed, *guided]]
+    if unstated:
+        problems.append(f"the template's front matter does not state the reference fields {', '.join(unstated)}")
     stated = _TEMPLATE_SCHEMA_VERSION.search("\n".join(lines[1:end]))
     if stated is None or stated.group(1) != str(kind["record_schema_version"]):
         version = kind["record_schema_version"]

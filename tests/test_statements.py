@@ -12,8 +12,12 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, register_workspace
+from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
+from convergence_engine_kernel.machine_settings import set_group_workspace
 from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_for_signing
+from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_and_grants_govern, members_for_signing
+from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.selection import ChangedFile
 from convergence_engine_kernel.statements.coverage import public_keys, signing_key_problems
@@ -41,6 +45,11 @@ ROOT_GRANT_TEXT = (
     "basis: bootstrap\nstarts_on: 2026-12-07\nstatements: []\n---\n\n# The root\n"
 )
 CHANGE = "changes/2026/12/08/a-change.md"
+OWN_WORKSPACE, GROUP_WORKSPACE = fixed_uuid(930, 4), fixed_uuid(931, 4)
+
+
+def workspace_identity(workspace_uuid: str) -> str:
+    return f"workspace_uuid: {workspace_uuid}\nworkspace_slug: group\nworkspace_name: Group\n"
 
 
 def run_git(root: Path, *arguments: str) -> str:
@@ -72,16 +81,20 @@ def decision(signed_by: str | None, body: str = "The ruling.") -> str:
 
 
 class Repository:
-    def __init__(self, root: Path, keys: Path) -> None:
+    """A workspace holding its own members and grants, or, with `holds_members` false, an official repository holding none."""
+
+    def __init__(self, root: Path, keys: Path, holds_members: bool = True) -> None:
         self.root, self.keys = root, keys
         self.founder_key, founder_public = make_key(keys, "founder")
         self.editor_key, editor_public = make_key(keys, "editor")
         self.stranger_key, self.stranger_public = make_key(keys, "stranger")
         self.write(".engine-lint.yaml", LINT)
-        self.write("members/founder.md", member(FOUNDER, "founder", [founder_public]))
-        self.write("members/editor.md", member(EDITOR, "editor", [editor_public]))
+        if holds_members:
+            self.write("workspace.yaml", workspace_identity(OWN_WORKSPACE))
+            self.write("members/founder.md", member(FOUNDER, "founder", [founder_public]))
+            self.write("members/editor.md", member(EDITOR, "editor", [editor_public]))
+            self.write(f"grants/{ROOT_SLUG}.md", ROOT_GRANT_TEXT)
         self.write(DECISION, decision(None))
-        self.write(f"grants/{ROOT_SLUG}.md", ROOT_GRANT_TEXT)
         self.founder_public, self.editor_public = founder_public, editor_public
         run_git(root, "init", "-q", "-b", "main")
         run_git(root, "config", "user.email", "test@example.invalid")
@@ -125,6 +138,31 @@ def repository(tmp_path: Path) -> Iterator[Repository]:
     (tmp_path / "repository").mkdir()
     (tmp_path / "keys").mkdir()
     yield Repository(tmp_path / "repository", tmp_path / "keys")
+
+
+@pytest.fixture
+def official(tmp_path: Path) -> Iterator[Repository]:
+    (tmp_path / "official").mkdir()
+    (tmp_path / "keys").mkdir()
+    yield Repository(tmp_path / "official", tmp_path / "keys", holds_members=False)
+
+
+def group_workspace(root: Path, founder_keys: list[str]) -> Path:
+    """The group workspace this machine acts for, on main: the founder, listing `founder_keys`, holds its root grant."""
+    files = {
+        "workspace.yaml": workspace_identity(GROUP_WORKSPACE),
+        "members/founder.md": member(FOUNDER, "founder", founder_keys),
+        f"grants/{ROOT_SLUG}.md": ROOT_GRANT_TEXT,
+    }
+    for relative, text in files.items():
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_text(text, encoding="utf-8")
+    run_git(root, "init", "-q", "-b", "main")
+    run_git(root, "add", "-A")
+    run_git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "the group")
+    register_workspace(GROUP_WORKSPACE, root)
+    set_group_workspace(GROUP_WORKSPACE)
+    return root
 
 
 class TestTheStatement:
@@ -385,6 +423,129 @@ class TestGoverningFiles:
         run_git(repository.root, "checkout", "-q", "-b", "after-root")
         repository.write(".gitattributes", "* export-ignore\n")
         assert any("no root grant is known" in problem for problem in repository.gate())
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [(None, None), ("", None), (LINT, None), (f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n", GROUP_WORKSPACE)],
+)
+def test_the_members_and_grants_workspace_a_lint_configuration_names(text: str | None, expected: str | None) -> None:
+    assert members_and_grants_workspace_uuid_in(text, "at the merge base") == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [("- a list\n", "must be a mapping"), ("members_and_grants_workspace_uuid: group\n", "version 4 UUID")],
+)
+def test_a_members_and_grants_workspace_setting_that_is_not_one_is_refused(text: str, message: str) -> None:
+    with pytest.raises(MalformedRecord, match=message):
+        members_and_grants_workspace_uuid_in(text, "at the merge base")
+
+
+def never_reach_for_a_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fails the test if anything reads this machine's settings, its workspace directory or a workspace's records."""
+
+    def refuse(*_arguments: object) -> None:
+        pytest.fail("an official repository's gate reached for a workspace")
+
+    for target in (
+        "convergence_engine_kernel.machine_settings.read_machine_settings",
+        "convergence_engine_kernel.lint.grant_checks.read_workspace_directory",
+        "convergence_engine_kernel.lint.grant_checks.read_workspace_records",
+        "convergence_engine_kernel.statements.gate.records_at",
+    ):
+        monkeypatch.setattr(target, refuse)
+
+
+class TestAnOfficialRepository:
+    """An official repository is no workspace and names none: the members-and-grants gate does not apply there, and GitHub
+    permissions and signed commits govern it for now."""
+
+    def test_the_gate_does_not_apply_and_reaches_for_no_workspace(self, official: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+        official.write(DECISION, decision(FOUNDER))
+        official.write(".gitattributes", "* export-ignore\n")
+        official.commit("the request")
+        never_reach_for_a_workspace(monkeypatch)
+        assert gate_merge(official.root, "main", "HEAD") == []
+        assert not members_and_grants_govern(official.root, "main", "HEAD")
+
+    def test_the_gate_ignores_a_group_workspace_this_machine_acts_for(self, official: Repository, tmp_path: Path) -> None:
+        group_workspace(tmp_path / "group", [official.stranger_public])
+        official.write(DECISION, decision(FOUNDER))
+        assert official.gate() == []
+
+    def test_the_command_says_the_gate_does_not_apply(
+        self, official: Repository, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        official.write(DECISION, decision(FOUNDER))
+        official.commit("the request")
+        never_reach_for_a_workspace(monkeypatch)
+        assert review_main(["--root", str(official.root), "gate", "--base", "main", "--head", "HEAD"]) == 0
+        out = capsys.readouterr().out
+        assert "The gate does not apply" in out and "GitHub permissions and signed commits govern it" in out
+
+    def test_a_statement_is_not_signed_there(self, official: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+        official.write(DECISION, decision(FOUNDER))
+        never_reach_for_a_workspace(monkeypatch)
+        with pytest.raises(InvalidArgument, match="does not apply in an official repository"):
+            official.sign(FOUNDER, official.founder_key)
+
+    def test_a_request_adding_a_workspace_identity_does_not_make_the_gate_apply(self, official: Repository) -> None:
+        official.write("workspace.yaml", workspace_identity(OWN_WORKSPACE))
+        official.write(DECISION, decision(FOUNDER))
+        assert official.gate() == []
+
+    def test_a_request_removing_a_workspaces_identity_is_still_gated(self, repository: Repository) -> None:
+        (repository.root / "workspace.yaml").unlink()
+        repository.write(DECISION, decision(FOUNDER))
+        problems = repository.gate()
+        assert members_and_grants_govern(repository.root, "main", "HEAD")
+        assert any(problem.startswith(f"{DECISION}:") for problem in problems)
+
+
+class TestWhereTheMembersAreRead:
+    """Where members and grants govern, they are read as they stood before the request, decided at the merge base."""
+
+    def test_a_request_naming_a_members_and_grants_workspace_does_not_move_where_its_signatures_are_checked(
+        self, repository: Repository, tmp_path: Path
+    ) -> None:
+        group_workspace(tmp_path / "group", [repository.stranger_public])
+        repository.write(".engine-lint.yaml", LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
+        repository.write(DECISION, decision(FOUNDER))
+        repository.sign(FOUNDER, repository.stranger_key)
+        problems = repository.gate()  # its reader of a named workspace fails the test if it is called
+        assert any("not signed by a key member" in problem for problem in problems)
+
+    def test_a_request_removing_the_named_members_and_grants_workspace_is_still_checked_against_it(self, official: Repository) -> None:
+        official.write(".engine-lint.yaml", LINT + f"members_and_grants_workspace_uuid: {GROUP_WORKSPACE}\n")
+        official.commit("name the members-and-grants workspace")
+        official.merge()
+        official.write(".engine-lint.yaml", LINT)
+        official.commit("the request")
+        asked: list[str] = []
+
+        def read_workspace(workspace_uuid: str) -> WorkspaceRecords:
+            asked.append(workspace_uuid)
+            return WorkspaceRecords(unresolved="the named workspace is not on this machine")
+
+        with pytest.raises(InvalidArgument, match="the named workspace is not on this machine"):
+            gate_merge(official.root, "main", "HEAD", read_workspace)
+        assert asked == [GROUP_WORKSPACE]
+
+    def test_a_merge_base_lint_configuration_that_does_not_parse_refuses(self, official: Repository) -> None:
+        official.write(".engine-lint.yaml", "governed_dirs: [unclosed\n")
+        official.commit("a broken configuration")
+        official.merge()
+        official.write(".engine-lint.yaml", LINT)
+        official.commit("the request")
+        with pytest.raises(MalformedRecord, match="at the merge base does not parse"):
+            gate_merge(official.root, "main", "HEAD", lambda _uuid: pytest.fail("no workspace is named"))
+
+    def test_a_workspace_holding_its_own_members_reads_itself(self, repository: Repository, tmp_path: Path) -> None:
+        group_workspace(tmp_path / "group", [repository.stranger_public])
+        repository.write(DECISION, decision(FOUNDER))
+        repository.sign(FOUNDER, repository.founder_key)
+        assert repository.gate() == []
 
 
 class TestLinksAndChain:

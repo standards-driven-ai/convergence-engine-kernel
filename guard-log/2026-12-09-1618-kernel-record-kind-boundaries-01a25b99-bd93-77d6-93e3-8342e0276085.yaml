@@ -1,0 +1,30 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b99-bd93-77d6-93e3-8342e0276085
+ran_at: 2026-12-09T16:18:00Z
+branch: kernel/record-kind-boundaries
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "catalog backlog item still treated the waiver as pending; trigger narrowed and Context to Resume cites the ratified Decision's Consequences"}
+  - {by: reference-semantics, class: violation, note: "standard-kinds backlog said record-kinds.yaml declares each kind's index; now says the index path follows from the registry kind's home"}
+  - {by: intake-completeness, class: violation, note: "answered ratifier questions named no owners checked; owners named"}
+  - {by: reference-integrity, class: advisory, note: "catalog backlog item restated the Decision's Consequences; now cites it"}

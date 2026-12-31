@@ -113,6 +113,8 @@ class TestLint:
                 },
                 "whole numbers",
             ),
+            ({"reviewed_head": "abc123"}, "reviewed_head must be a full, lowercase commit hash"),
+            ({"reviewed_since": "A" * 40}, "reviewed_since must be a full, lowercase commit hash"),
             ({"colour": "blue"}, "allow-list"),
         ],
     )
@@ -172,6 +174,42 @@ class TestNewRunLog:
         assert written["guardrails"] == {"ran": ["standards-conformance"], "not_applicable": ["token-efficiency"]}
         assert (written["mode"], written["lint"], written["cost"]) == ("agentic", {"findings": {"FORBIDDEN_TERM": 2}}, {"agent_runs": 1})
         assert lint(logged_engine) == []
+
+    def test_it_records_the_head_reviewed_for_the_next_re_run(self, logged_engine: Path) -> None:
+        git(logged_engine, "commit", "-q", "-am", "the change")
+        head = git(logged_engine, "rev-parse", "HEAD").strip()
+        written = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT).read_text())
+        assert written["reviewed_head"] == head and "reviewed_since" not in written
+        assert lint(logged_engine) == []
+
+    def test_a_re_runs_log_records_where_it_started_and_what_the_fix_selected(self, logged_engine: Path) -> None:
+        git(logged_engine, "commit", "-q", "-am", "the change")
+        reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
+        (logged_engine / "decisions" / "fixed.md").write_text("# Fixed\n")
+        git(logged_engine, "add", "-A")
+        git(logged_engine, "commit", "-q", "-m", "the fix")
+        fixed_head = git(logged_engine, "rev-parse", "HEAD").strip()
+        written = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT, since_reviewed_head=reviewed_head).read_text())
+        assert (written["reviewed_head"], written["reviewed_since"]) == (fixed_head, reviewed_head)
+        assert written["guardrails"] == {"ran": ["standards-conformance", "token-efficiency"], "not_applicable": []}
+        readme_only = yaml.safe_load(write_run_log(logged_engine, None, None, {}, None, RAN_AT, head="HEAD~1").read_text())
+        assert readme_only["reviewed_head"] == reviewed_head
+        assert readme_only["guardrails"] == {"ran": ["standards-conformance"], "not_applicable": ["token-efficiency"]}
+
+    def test_the_command_takes_since_and_refuses_a_commit_not_under_the_head(
+        self, logged_engine: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        git(logged_engine, "commit", "-q", "-am", "the change")
+        reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
+        assert review_main(["--root", str(logged_engine), "new-run-log", "--since-reviewed-head", reviewed_head]) == 0
+        written = yaml.safe_load((logged_engine / capsys.readouterr().out.strip()).read_text())
+        assert written["reviewed_since"] == reviewed_head
+        git(logged_engine, "checkout", "-q", "-b", "elsewhere", "main")
+        git(logged_engine, "commit", "-q", "--allow-empty", "-m", "beside")
+        elsewhere = git(logged_engine, "rev-parse", "HEAD").strip()
+        git(logged_engine, "checkout", "-q", "change")
+        assert review_main(["--root", str(logged_engine), "new-run-log", "--since-reviewed-head", elsewhere]) == 2
+        assert f"({elsewhere[:12]}) is not an ancestor of HEAD" in capsys.readouterr().err
 
     def test_an_unknown_mode_or_a_minted_uuid_already_named_is_refused(self, logged_engine: Path) -> None:
         with pytest.raises(InvalidArgument, match="battery-modes"):

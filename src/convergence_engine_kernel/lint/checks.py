@@ -526,6 +526,36 @@ def _check_sections(context: _RecordContext, body: str) -> None:
 
 
 DECISION_KIND = "decision"
+# The kinds whose every record is a standard; a registry is one unless it is an index.
+STANDARD_KINDS = frozenset({"guideline", "pattern"})
+GOVERNED_BY_FIELD = "governed_by"
+RELATED_RECORDS_FIELD = "related_records"
+
+
+def _check_standard_governance(context: _RecordContext, fields: dict[str, Any]) -> None:
+    """A guideline's or a pattern's `governed_by` names only Decisions, and once the record is at its kind's current schema
+    it names every Decision it holds in its header there, not in `related_records`
+    (decision:2026-12-09-each-relationship-is-a-typed-header-field). A record still to be migrated is left to
+    RECORD_SCHEMA_BEHIND, since the migration moves its Decisions."""
+    if context.kind.name not in STANDARD_KINDS:
+        return
+    migrated = fields.get(RECORD_SCHEMA_VERSION_FIELD) == context.kind.record_schema_version
+    for reference in context.references:
+        if reference.field == GOVERNED_BY_FIELD and reference.record_kind != DECISION_KIND:
+            context.report(
+                "STANDARD_GOVERNED_BY_KIND",
+                f"governed_by names {reference.record_kind} `{reference.record_title}`: a {context.kind.name}'s governed_by "
+                "names only Decisions (artifact-types/registry.md § Guideline, § Pattern)",
+            )
+        elif reference.field == RELATED_RECORDS_FIELD and reference.record_kind == DECISION_KIND and migrated:
+            context.report(
+                "STANDARD_DECISION_FIELD",
+                f"related_records names Decision `{reference.record_title}`: a {context.kind.name} names the Decisions that "
+                "govern it in governed_by, and only cites in its text one its kind's governed_by already names "
+                "(artifact-types/registry.md § Guideline, § Pattern)",
+            )
+
+
 DECISION_FORM_FIELD = "decision_form"
 OPTIONS_SECTION = "Options Considered"
 DIRECTIVE_FORM = "directive"
@@ -641,6 +671,7 @@ def check_record(
         if declared.name in fields and declared.field_type not in ("uuid", "slug"):
             _check_field(context, declared, fields[declared.name])
     _check_bare_values(context, fields)
+    _check_standard_governance(context, fields)
     for where in times_not_in_utc(fields):
         context.report("TIME_IN_UTC", not_in_utc_message(where))
     _check_no_template_guidance(context, split.front_matter_text)
@@ -690,6 +721,10 @@ def check_engine_identity(path: str, identity: Any) -> list[Finding]:
 
 def _slug_list(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) and SLUG_PATTERN.match(item) for item in value)
+
+
+def _run_log_commit_problem(name: str, value: Any) -> str | None:
+    return None if is_full_commit(value) else f"{name} must be a full, lowercase commit hash"
 
 
 def _run_log_lint_problem(lint: Any) -> str | None:
@@ -775,6 +810,7 @@ def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Fi
         _run_log_name_problem(path.rsplit("/", 1)[-1], record["ran_at"], record["run_log_uuid"]),
         None if is_text(record["branch"]) else "branch is one line",
         None if record["mode"] in battery_modes else f"mode `{record['mode']}` is not in registry:battery-modes",
+        *(_run_log_commit_problem(name, record[name]) for name in ("reviewed_head", "reviewed_since") if name in record),
         _run_log_lint_problem(record["lint"]),
         _run_log_guardrails_problem(record["guardrails"]),
         None if "cost" not in record else _run_log_cost_problem(record["cost"]),

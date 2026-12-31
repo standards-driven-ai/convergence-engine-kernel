@@ -1,7 +1,8 @@
-"""Finding another workspace on this machine, and reading its members and grants from its default branch.
+"""Finding another workspace on this machine, listing one in this machine's workspace directory, and reading a
+workspace's members and grants from its default branch.
 
-Effects: reads this machine's workspace directory and runs git in the named workspace. A workspace that is absent, or
-that is not the workspace its UUID names, is reported as unresolved, never guessed at.
+Effects: reads and writes this machine's workspace directory and runs git in the named workspace. A workspace that is
+absent, or that is not the workspace its UUID names, is reported as unresolved, never guessed at.
 """
 
 import os
@@ -10,7 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+import yaml
+
+from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import is_text
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
@@ -132,3 +136,43 @@ def records_at(root: Path, revision: str, label: str) -> WorkspaceRecords:
         (name, text) for name in listed.stdout.splitlines() if name.endswith(".md") and (text := file_at(root, revision, name)) is not None
     )
     return WorkspaceRecords(texts=texts)
+
+
+def workspace_uuid_at(checkout: Path) -> str:
+    """The `workspace_uuid` a checkout's identity file holds on its default branch."""
+    branch = default_branch(checkout)
+    if branch is None:
+        raise InvalidArgument(f"{checkout} is not a git checkout with a default branch")
+    text = file_at(checkout, branch, WORKSPACE_IDENTITY_FILE)
+    try:
+        identity = load_yaml(text) if text is not None else None
+    except YAMLError as error:
+        raise MalformedRecord(f"{checkout}: {WORKSPACE_IDENTITY_FILE} on {branch} does not parse: {str(error).splitlines()[0]}") from error
+    if identity is None or workspace_identity_problems(identity):
+        raise InvalidArgument(f"{checkout} holds no valid {WORKSPACE_IDENTITY_FILE} on its default branch ({branch})")
+    return str(identity["workspace_uuid"])
+
+
+def _leading_comments(text: str) -> str:
+    lines = text.splitlines(keepends=True)
+    first_content = next((index for index, line in enumerate(lines) if not line.startswith("#")), len(lines))
+    return "".join(lines[:first_content])
+
+
+def register_workspace(workspace_uuid: str, checkout: Path) -> bool:
+    """List a workspace in this machine's workspace directory; False when it is listed there already at that path. A
+    workspace listed at another path is refused. The file keeps its leading comments, one entry per line beneath them."""
+    directory_file = workspace_directory_file()
+    with exclusive_lock(directory_file.parent):
+        listed = read_workspace_directory(directory_file)
+        if listed.get(workspace_uuid) == checkout:
+            return False
+        if workspace_uuid in listed:
+            raise InvalidArgument(f"workspace {workspace_uuid} is listed in {directory_file} at {listed[workspace_uuid]}, not {checkout}")
+        header = _leading_comments(directory_file.read_text(encoding="utf-8")) if directory_file.is_file() else ""
+        entries = [{"workspace_uuid": uuid, "path": str(path)} for uuid, path in [*listed.items(), (workspace_uuid, checkout)]]
+        lines = "".join(f"  - {yaml.safe_dump(entry, default_flow_style=True, sort_keys=False, width=1_000)}" for entry in entries)
+        text = f"{header}workspaces:\n{lines}"
+        parse_workspace_directory(load_yaml(text), str(directory_file))
+        replace_atomically(directory_file, text)
+    return True

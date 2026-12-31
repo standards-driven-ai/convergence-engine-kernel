@@ -8,12 +8,14 @@ Running the chain twice changes nothing: a step leaves a file that is not in its
 Each step has a before and an after fixture in `tests/fixtures/migrations/{step_slug}/`.
 """
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from convergence_engine_kernel.tool_commands import runnable
+from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 MIGRATE_COMMAND = runnable("engine-migrate")
 OLDER_SHAPE_HINT = f" a file in an older shape is brought up to date by `{MIGRATE_COMMAND}`"
@@ -239,6 +241,139 @@ RECORDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
     file_suffixes=(".md",),
 )
 
+# A guideline or a pattern names the Decisions that govern it in `governed_by`, as a registry does (once in
+# `related_records`, among what it cites): each `related_records` entry of kind decision moves there, except a Decision
+# its kind's own `governed_by` names, which is dropped, since that relation is stated in the kind's `governed_by` and never
+# in the record's as well (guideline:finding-context § Rules, 5; a citation of it in the text stays and resolves);
+# `related_records` goes when nothing is left in it, and the record is raised to its kind's schema version 2. Entries are one-line flow
+# mappings in a block list, as `engine-record` writes them; a flow list (`related_records: [{...}]`) is first written as
+# a block list, and a header whose list cannot be read is left as it was, so the step stays pending and lint reports it.
+_STANDARD_HEADER = re.compile(r"\A---\n(?P<header>(?P<kind>guideline|pattern)_(?:uuid|slug):[^\n]*\n(?:(?!---\n)[^\n]*\n)*?)---\n")
+# The guideline and pattern schema version this step raises a standard to.
+STANDARDS_GOVERNED_BY_SCHEMA_VERSION = 2
+_SCHEMA_VERSION_1 = re.compile(rf"^record_schema_version: {STANDARDS_GOVERNED_BY_SCHEMA_VERSION - 1}[ \t]*$", re.MULTILINE)
+_DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
+_ENTRY_UUID = re.compile(r"\brecord_uuid:[ \t]*(?P<uuid>[0-9a-f-]+)")
+# The Decisions each kind's `governed_by` in record-kinds.yaml named when this step was written, copied because a step is a
+# pure function of a file's text (guideline:shapes-and-migrations § Migrating, 1) and frozen with it, as a released step's
+# output never changes; a later change to a kind's `governed_by` that records must follow is a new step's work.
+_KIND_GOVERNING_DECISIONS = {
+    "guideline": frozenset(
+        {
+            "4d7229b9-2472-443f-993e-95e54033cedc",  # decision:2026-11-25-record-header-and-identity-fields
+            "f380b5b6-3310-4dea-a305-a71944883c33",  # decision:2026-11-26-the-kernel-record-kinds-and-their-fields
+            "c20daaaf-f59e-4e03-af0f-afad49ad8acf",  # decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them
+            "9cd67ee4-b9e5-4616-8160-1bb713aa11de",  # decision:2026-12-09-each-relationship-is-a-typed-header-field
+        }
+    ),
+    "pattern": frozenset(
+        {
+            "e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f",  # decision:2026-12-08-a-pattern-states-a-shape-and-a-guideline-guides-a-choice
+            "9cd67ee4-b9e5-4616-8160-1bb713aa11de",  # decision:2026-12-09-each-relationship-is-a-typed-header-field
+        }
+    ),
+}
+
+
+def _standard_at_version_1(text: str) -> bool:
+    header = _STANDARD_HEADER.match(text)
+    return header is not None and bool(_SCHEMA_VERSION_1.search(header["header"]))
+
+
+def _top_level_block_span(lines: list[str], key: str) -> tuple[int, int] | None:
+    """Where a top-level block key and its indented lines sit in a header: (the key's line, the line after its last)."""
+    for start, line in enumerate(lines):
+        if line == f"{key}:":
+            end = start + 1
+            while end < len(lines) and lines[end][:1] in (" ", "\t"):
+                end += 1
+            return start, end
+    return None
+
+
+_FLOW_LIST_LINE = re.compile(r"^(?P<key>related_records|governed_by):[ \t]*(?P<value>\[.*\])[ \t]*$")
+_PLAIN_SCALAR = re.compile(r"[0-9A-Za-z][0-9A-Za-z_.-]*")
+
+
+def _as_scalar(value: str | int | float) -> str:
+    """The value as YAML reads it back: a number bare, a string bare only when YAML would read it as that same string."""
+    if not isinstance(value, str):
+        return str(value)
+    return value if _PLAIN_SCALAR.fullmatch(value) and load_yaml(value) == value else json.dumps(value, ensure_ascii=False)
+
+
+def _as_block_entry(entry: object) -> str | None:
+    """One reference entry as a block-list line, its keys kept in their order: which keys it may hold is lint's question."""
+    if not isinstance(entry, dict) or "record_kind" not in entry:
+        return None
+    if not all(isinstance(value, str | int | float) and not isinstance(value, bool) for value in entry.values()):
+        return None
+    return "  - {" + ", ".join(f"{key}: {_as_scalar(value)}" for key, value in entry.items()) + "}"
+
+
+def _with_block_lists(lines: list[str]) -> list[str] | None:
+    """The header lines with each one-line reference list written as a block list; None when a list cannot be read."""
+    written: list[str] = []
+    for line in lines:
+        flow = _FLOW_LIST_LINE.match(line)
+        if flow is None:
+            written.append(line)
+            continue
+        try:
+            entries = load_yaml(flow["value"])
+        except YAMLError:
+            return None
+        block = [_as_block_entry(entry) for entry in entries] if isinstance(entries, list) else [None]
+        if any(entry is None for entry in block):
+            return None
+        written.extend([f"{flow['key']}:", *(entry for entry in block if entry is not None)] if block else [])
+    return written
+
+
+def _names_a_decision_of(kinds_own: frozenset[str], entry: str) -> bool:
+    uuid = _ENTRY_UUID.search(entry)
+    return uuid is not None and uuid["uuid"] in kinds_own
+
+
+def _with_governing_moved(header: str, kind: str) -> str | None:
+    lines = _with_block_lists(header.split("\n"))
+    if lines is None:
+        return None
+    related = _top_level_block_span(lines, "related_records")
+    if related is not None:
+        start, end = related
+        entries = lines[start + 1 : end]
+        kinds_own = _KIND_GOVERNING_DECISIONS[kind]
+        decisions = [entry for entry in entries if _DECISION_ENTRY.match(entry)]
+        governing = [entry for entry in decisions if not _names_a_decision_of(kinds_own, entry)]
+        kept = [entry for entry in entries if not _DECISION_ENTRY.match(entry)]
+        existing = _top_level_block_span(lines, "governed_by") if governing else None
+        if existing is not None:
+            lines[existing[1] : existing[1]] = governing
+            related = _top_level_block_span(lines, "related_records")
+            assert related is not None
+            start, end = related
+        if decisions:
+            remaining = ["related_records:", *kept] if kept else []
+            lines[start:end] = ["governed_by:", *governing, *remaining] if governing and existing is None else remaining
+    return _SCHEMA_VERSION_1.sub(f"record_schema_version: {STANDARDS_GOVERNED_BY_SCHEMA_VERSION}", "\n".join(lines), count=1)
+
+
+def _standard_with_governed_by(text: str) -> str:
+    header = _STANDARD_HEADER.match(text)
+    assert header is not None  # in_old_shape held
+    moved = _with_governing_moved(header["header"], header["kind"])
+    return text if moved is None else text[: header.start("header")] + moved + text[header.end("header") :]
+
+
+STANDARDS_WITH_GOVERNED_BY = MigrationStep(
+    step_slug="standards-with-governed-by",
+    file_names=(),
+    in_old_shape=_standard_at_version_1,
+    migrate=_standard_with_governed_by,
+    file_suffixes=(".md",),
+)
+
 # A run log's cost phases named the review phase `checks`; it is `guardrails`, the one name for a review unit. Only a
 # `checks` key nested under `phases:` is renamed, so a `checks` key anywhere else is left as it was.
 _PHASES_LINE = re.compile(r"^(?P<indent>[ \t]*)phases:[ \t]*$")
@@ -320,6 +455,7 @@ STEPS = (
     RECORDS_WITH_RECORD_SCHEMA_VERSION,
     CLASSIFICATION_BY_ECOSYSTEM,
     LOCK_WITH_FACET_INSTANCES,
+    STANDARDS_WITH_GOVERNED_BY,
 )
 
 

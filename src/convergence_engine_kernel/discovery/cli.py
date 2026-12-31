@@ -1,6 +1,7 @@
 """engine-catalog: find the tools and standards other engines and standard modules provide, through one catalog per list.
 
-`generate` builds a catalog from a list of engines and standards repositories (for a list's publisher). `fetch` and
+`generate` builds a catalog from a list of engines and standards repositories (for a list's publisher), and refuses a
+list in which two engines produce the same result kind. `fetch` and
 `refresh` bring catalogs into this machine's cache; `find` searches it; `read-engine` reads one engine or standards
 repository directly when its entry looks stale.
 """
@@ -15,6 +16,7 @@ from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.discovery import cache, operations, sources
 from convergence_engine_kernel.discovery.catalog import ListedEngine, parse_engine_list, render_catalog
 from convergence_engine_kernel.discovery.manifest import EngineManifest
+from convergence_engine_kernel.discovery.overlap import result_kind_overlaps
 from convergence_engine_kernel.errors import KernelError
 
 EXIT_NOT_FOUND = 1
@@ -65,6 +67,12 @@ def _parser() -> argparse.ArgumentParser:
 def _generate(arguments: argparse.Namespace) -> int:
     engine_list = parse_engine_list(arguments.list.read_text(encoding="utf-8"), str(arguments.list))
     catalog = operations.generate_catalog(engine_list, _now())
+    overlaps = result_kind_overlaps(engine.scope for engine in catalog.engines)
+    if overlaps:
+        for overlap in overlaps:
+            print(f"overlap: {overlap.describe()}", file=sys.stderr)
+        print(f"engine-catalog: {arguments.out} not written: the engines of one list overlap", file=sys.stderr)
+        return EXIT_ERROR
     replace_atomically(arguments.out, render_catalog(catalog))
     modules = sum(len(repository.standard_modules) for repository in catalog.standards_repositories)
     print(f"{arguments.out}: {len(catalog.engines)} engine(s), {modules} standard module(s) at {catalog.generated_at.isoformat()}")

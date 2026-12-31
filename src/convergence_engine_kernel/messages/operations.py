@@ -80,7 +80,6 @@ class SignalSession:
 @dataclass(frozen=True)
 class Sent:
     message_uuid: str
-    sequence: int
     framing_check: str
     kept_in_outbox: bool
 
@@ -135,13 +134,9 @@ def _stream(session: SignalSession, direction: str) -> StreamAddress:
 
 def _deliver(session: SignalSession, draft: MessageDraft, answers: tuple[FramingAnswer, ...]) -> Sent:
     message_uuid = session.mint()
-
-    def render(sequence: int) -> str:
-        header = EngineMessageHeader(message_uuid, session.request, session.engine, sequence, session.now(), answers)
-        return engine_message_text(draft, header)
-
-    stored = session.transport.append_message(_stream(session, TO_STEWARD), message_uuid, render)
-    return Sent(message_uuid, stored.sequence, framing_check_of(answers), not session.has_steward)
+    text = engine_message_text(draft, EngineMessageHeader(message_uuid, session.request, session.engine, session.now(), answers))
+    session.transport.append_message(_stream(session, TO_STEWARD), message_uuid, text)
+    return Sent(message_uuid, framing_check_of(answers), not session.has_steward)
 
 
 def _settle(session: SignalSession, stored: StoredDraft, answer: FramingAnswer) -> Sent | ReviseFirst:
@@ -197,9 +192,8 @@ def record_review_agent_answer(session: SignalSession, draft_uuid: str, is_yes: 
 
 @dataclass(frozen=True)
 class Inbox:
-    unread: list[StoredMessage]  # in sequence order, each to act on or defer
+    unread: list[StoredMessage]  # in the stream's order, each to act on or defer
     rejected: list[tuple[str, str]]  # (message_uuid, why), each now acknowledged as rejected
-    gap_at: int | None  # a missing sequence; nothing after it is listed until it arrives
 
 
 def _require_steward(session: SignalSession) -> None:
@@ -218,7 +212,6 @@ def _why_unreadable(stored: StoredMessage, session: SignalSession, kinds: Mappin
         "request": session.request,
         "engine": session.engine,
         "direction": TO_ENGINE,
-        "sequence": stored.sequence,
     }
     wrong = [name for name, value in expected.items() if header.get(name) != value]
     if wrong:
@@ -234,9 +227,9 @@ def _why_unreadable(stored: StoredMessage, session: SignalSession, kinds: Mappin
     return epoch
 
 
-def _acknowledgement_text(session: SignalSession, message_uuid: str, outcome: str, note: str) -> str:
+def _acknowledgement_text(session: SignalSession, acknowledgement_uuid: str, message_uuid: str, outcome: str, note: str) -> str:
     fields: dict[str, Any] = {
-        "acknowledgement_uuid": session.mint(),
+        "acknowledgement_uuid": acknowledgement_uuid,
         "message_uuid": message_uuid,
         "outcome": outcome,
         "note": note,
@@ -246,12 +239,13 @@ def _acknowledgement_text(session: SignalSession, message_uuid: str, outcome: st
 
 
 def _add_acknowledgement(session: SignalSession, message_uuid: str, outcome: str, note: str) -> None:
-    text = _acknowledgement_text(session, message_uuid, outcome, note)
-    session.transport.add_acknowledgement(_stream(session, TO_ENGINE), message_uuid, text)
+    acknowledgement_uuid = session.mint()
+    text = _acknowledgement_text(session, acknowledgement_uuid, message_uuid, outcome, note)
+    session.transport.add_acknowledgement(_stream(session, TO_ENGINE), message_uuid, acknowledgement_uuid, text)
 
 
 def read_inbox(session: SignalSession, kinds: Mapping[str, MessageKind]) -> Inbox:
-    """Unread mail in the stream's order up to any gap. Unreadable mail, and mail from a replaced holder (an older epoch
+    """Unread mail in the stream's order, the order of the messages' UUIDs. Unreadable mail, and mail from a replaced holder (an older epoch
     than the newest seen), is acknowledged as rejected so the steward sees it and it never becomes the session's to close."""
     _require_steward(session)
     stream = _stream(session, TO_ENGINE)
@@ -259,12 +253,10 @@ def read_inbox(session: SignalSession, kinds: Mapping[str, MessageKind]) -> Inbo
     acknowledged = session.transport.acknowledged(stream)
     read = {stored.message_uuid: _why_unreadable(stored, session, kinds) for stored in messages}
     newest = max((epoch for epoch in read.values() if isinstance(epoch, int)), default=0)
-    present = {stored.sequence for stored in messages}
-    gap_at = next((sequence for sequence in range(1, max(present, default=0) + 1) if sequence not in present), None)
     unread: list[StoredMessage] = []
     rejected: list[tuple[str, str]] = []
     for stored in messages:
-        if stored.message_uuid in acknowledged or (gap_at is not None and stored.sequence > gap_at):
+        if stored.message_uuid in acknowledged:
             continue
         outcome = read[stored.message_uuid]
         why = outcome if isinstance(outcome, str) else STALE_EPOCH.format(epoch=outcome, newest=newest) if outcome < newest else None
@@ -273,7 +265,7 @@ def read_inbox(session: SignalSession, kinds: Mapping[str, MessageKind]) -> Inbo
             continue
         _add_acknowledgement(session, stored.message_uuid, REJECTED, why)
         rejected.append((stored.message_uuid, why))
-    return Inbox(unread, rejected, gap_at)
+    return Inbox(unread, rejected)
 
 
 def acknowledge(session: SignalSession, message_uuid: str, outcome: str, note: str) -> None:

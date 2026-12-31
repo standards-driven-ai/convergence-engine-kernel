@@ -11,10 +11,12 @@ from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint.config import CONFIG_FILE, config_from_mapping, read_config
 from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
-from convergence_engine_kernel.lint.runner import kernel_vocabularies, vocabularies_for
+from convergence_engine_kernel.lint.runner import known_capabilities, vocabularies_for
 from convergence_engine_kernel.markdown import table_values
-from convergence_engine_kernel.modules.loading import LoadedModules, load_selected_modules, no_modules
-from convergence_engine_kernel.record_kinds import RecordKind, kernel_kinds
+from convergence_engine_kernel.modules.held import held_check_ids
+from convergence_engine_kernel.modules.loading import LoadedModules, kinds_in_force, load_selected_modules, module_standings, no_modules
+from convergence_engine_kernel.modules.projects import project_directories, project_of
+from convergence_engine_kernel.record_kinds import RecordKind
 from convergence_engine_kernel.records.create import (
     create_assumption,
     create_backlog_item,
@@ -68,20 +70,22 @@ def _root_in(argv: list[str]) -> Path:
     return Path(".").resolve()
 
 
-def _declared_kinds_at(root: Path) -> tuple[LoadedModules, list[RecordKind]]:
-    """The standard modules in force at `root` and the kinds `new` creates from their declared templates: every kind with a
-    template and no subcommand of its own. Standard modules that cannot be loaded leave the kernel's kinds alone, with a warning
-    naming why."""
+def _modules_at(root: Path) -> LoadedModules:
+    """The standard modules in force at `root`, with the repository's own kinds, for the kinds `new` offers. Standard modules
+    that cannot be loaded leave the kernel's kinds alone, with a warning naming why, so nothing is created under theirs."""
     try:
-        modules = load_selected_modules(root)
+        return load_selected_modules(root)
     except KernelError as error:
         print(
-            f"engine-record: warning: the kinds in force at {root} cannot be read, so only the kernel's are offered: {error}",
+            f"engine-record: warning: the kinds in force at {root} cannot be read, so only the kernel's are used: {error}",
             file=sys.stderr,
         )
-        modules = no_modules()
-    declared = [kind for kind in modules.kinds.kinds if kind.template is not None and kind.shape != "event"]
-    return modules, declared
+        return no_modules()
+
+
+def _declared_kinds(modules: LoadedModules) -> list[RecordKind]:
+    """The kinds `new` creates from their declared templates: every kind with a template and no subcommand of its own."""
+    return [kind for kind in modules.kinds.kinds if kind.template is not None and kind.shape != "event"]
 
 
 def _field_assignment(text: str) -> tuple[str, str]:
@@ -187,7 +191,15 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
     grant.add_argument("--member-uuid", required=True, help="the member_uuid of the member who holds it")
     grant.add_argument("--basis", default="granted", help="a value from registry:grant-bases (default: granted)")
     grant.add_argument("--role", default=None, help="a value from registry:roles whose capabilities the grant lists in full")
-    grant.add_argument("--capability", action="append", default=[], help="a value from registry:capabilities (repeat)")
+    grant.add_argument(
+        "--capability",
+        action="append",
+        default=[],
+        help=(
+            "a capability to give, each once: from registry:capabilities, one a selected standard module's kind is signed by,"
+            " or {module_slug}/{capability} (repeat)"
+        ),
+    )
     grant.add_argument("--date", type=_date, default=None, help="the day it starts (default: today)")
 
     statement = commands.add_parser(
@@ -286,8 +298,9 @@ def _parser(declared: list[RecordKind] | None = None) -> argparse.ArgumentParser
 
 def main(argv: list[str] | None = None) -> int:
     given = sys.argv[1:] if argv is None else argv
-    modules, declared = _declared_kinds_at(_root_in(given)) if "new" in given else (no_modules(), [])
-    arguments = _parser(declared).parse_args(given)
+    # `new` offers the kinds in force at --root; `ratify` and `sign-statement` read the kinds in force at each path themselves.
+    modules = _modules_at(_root_in(given)) if given[:1] == ["new"] else no_modules()
+    arguments = _parser(_declared_kinds(modules)).parse_args(given)
     if arguments.command == "mint-uuid":
         print(MINTER_OF_CLASS[IdentityClass(arguments.identity_class)]())
         return 0
@@ -307,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
                 arguments.base,
                 arguments.member_uuid,
                 Path(arguments.key).expanduser(),
-                kernel_kinds(),
+                kinds_in_force(root),
                 members_for_signing(root, arguments.base),
                 datetime.datetime.now(datetime.UTC),
             )
@@ -331,6 +344,7 @@ def main(argv: list[str] | None = None) -> int:
                 arguments.basis,
                 arguments.role,
                 arguments.capability,
+                known_capabilities(modules),
             )
         elif arguments.kind == "decision":
             path = create_decision(root, arguments.date or today, arguments.slug, arguments.title, arguments.concern)
@@ -430,9 +444,21 @@ def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> 
         )
         return 2
     try:
-        kinds = kernel_kinds()
+        # The kinds in force where the record sits, read as lint reads them: a project's own inside a project, configured by
+        # its own .engine-lint.yaml when it has one. Standard modules that cannot be loaded stop it, as they stop lint.
+        project = project_of(arguments.record, project_directories(root))
+        modules = load_selected_modules(root, project)
+        kinds = modules.kinds
+        project_root = root / project if project is not None else root
+        own_roots = [project_root, root] if project is not None else [root]
+        configured_at = project_root if (project_root / CONFIG_FILE).is_file() else root
+        provider_check_ids = modules.check_ids | held_check_ids(project_root, module_standings())
         # A workspace not yet linted by the kernel has no .engine-lint.yaml; its defaults apply.
-        config = read_config(root, kinds) if (root / CONFIG_FILE).is_file() else config_from_mapping({}, kinds)
+        config = (
+            read_config(configured_at, kinds, provider_check_ids)
+            if (configured_at / CONFIG_FILE).is_file()
+            else config_from_mapping({}, kinds, provider_check_ids)
+        )
         workspace_uuid = arguments.grant_workspace_uuid
         if workspace_uuid is None and arguments.grant_uuid is not None:
             workspace_uuid = config.members_and_grants_workspace_uuid
@@ -444,7 +470,17 @@ def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> 
             grant_workspace_uuid=workspace_uuid,
             stated_at=arguments.stated_at,
         )
-        result = ratify_record(root, arguments.record, ratification, config, kinds, kernel_vocabularies(kinds), machine_workspace_reader())
+        result = ratify_record(
+            root,
+            arguments.record,
+            ratification,
+            config,
+            kinds,
+            vocabularies_for(modules, own_roots),
+            machine_workspace_reader(),
+            modules.module_slug_by_signed_kind,
+            project,
+        )
     except KernelError as error:
         print(f"engine-record: {error}", file=sys.stderr)
         return 2

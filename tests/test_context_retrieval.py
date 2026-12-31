@@ -20,6 +20,7 @@ from convergence_engine_kernel.declarations import check_declaration
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.record_kinds import DECLARATION_FILE
 from convergence_engine_kernel.yaml_loading import load_yaml
+from tests.conftest import fixed_uuid
 
 A_UUID = "11111111-1111-4111-8111-111111111111"
 B_UUID = "22222222-2222-4222-8222-222222222222"
@@ -27,6 +28,7 @@ C_UUID = "33333333-3333-4333-8333-333333333333"
 D_UUID = "44444444-4444-4444-8444-444444444444"
 G_UUID = "55555555-5555-4555-8555-555555555555"
 R_UUID = "66666666-6666-4666-8666-666666666666"
+P_UUID = "88888888-8888-4888-8888-888888888888"
 
 RULE_KIND = """kinds:
   - name: rule
@@ -166,6 +168,26 @@ def test_governs_states_typed_and_declared_governance_and_follows_later_records(
     conn.close()
 
 
+def test_a_checklist_that_cites_a_record_governs_it_and_a_backlog_item_does_not(repository: Path) -> None:
+    write(
+        repository,
+        "checklists/rule-intake.md",
+        f"---\nchecklist_uuid: {fixed_uuid(903, 4)}\nchecklist_slug: rule-intake\ntitle: Rule Intake\nrecord_schema_version: 1\n"
+        "scope: repository\nstanding: active\n---\n\n# Rule Intake\n\n## Items\n\n1. Does it follow `rule:keep-it-short`?\n",
+    )
+    write(
+        repository,
+        "backlog/shorter-rules.md",
+        f"---\nbacklog_item_uuid: {fixed_uuid(904, 4)}\nbacklog_item_slug: shorter-rules\ntitle: Shorter rules\nrecord_schema_version: 1\n"
+        "---\n\n# Shorter rules\n\n## What\n\nRevisit `rule:keep-it-short`.\n",
+    )
+    reader, conn = reader_for(repository)
+    found = tiers(relations.governs(reader, subject(reader, "rule:keep-it-short")))
+    assert "checklists/rule-intake.md" in found[relations.NAMES_IT]
+    assert "backlog/shorter-rules.md" not in found[relations.NAMES_IT]
+    conn.close()
+
+
 def test_a_section_hint_resolves_to_the_longest_heading_it_starts_with(repository: Path) -> None:
     reader, conn = reader_for(repository)
     alpha = subject(reader, "decision:2026-01-01-alpha")
@@ -291,6 +313,57 @@ def test_trace_stops_at_the_depth_and_stays_within(repository: Path) -> None:
     within = relations.trace(reader, rule, None, ("decisions/*",))
     assert all(path.startswith("decisions/") for path in within.paths)
     assert any("outside --within" in line for line in within.coverage)
+    conn.close()
+
+
+def test_trace_follows_only_the_named_fields_to_their_end(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    rule = subject(reader, "rule:keep-it-short")
+    governed = relations.trace(reader, rule, None, (), follow=("governed_by",))
+    assert governed.paths == ["decisions/2026/02/2026-02-01-beta.md"]  # not its enforced_by, its paths or its prose
+    assert any("following only governed_by" in line for line in governed.coverage)
+    chained = relations.trace(reader, rule, None, (), follow=("governed_by", "revises"))
+    assert set(chained.paths) == {"decisions/2026/02/2026-02-01-beta.md", "decisions/2026/01/2026-01-01-alpha.md"}
+    enforced = relations.trace(reader, rule, None, (), follow=("enforced_by",))
+    assert enforced.paths == ["guardrails/checks-alpha.md"]
+    shallow = relations.trace(reader, rule, 1, (), follow=("governed_by", "revises"))
+    assert shallow.paths == ["decisions/2026/02/2026-02-01-beta.md"]  # the depth still stops it
+    conn.close()
+
+
+def test_trace_follows_a_paths_field(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("related_paths",))
+    assert answer.paths == ["src/tool.py"]
+    conn.close()
+
+
+def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    links = reader.catalog.followable_fields
+    assert {"governed_by", "enforced_by", "related_paths", "extends_procedure_slug", "procedure_slug"} <= links
+    # a record's own slug, a slug field that names no kind (a tension's posture) and plain fields are not links
+    assert not {"title", "rule_slug", "decision_slug", "posture_slug", "standing"} & links
+    conn.close()
+
+
+def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
+    reader, conn = reader_for(kernel_data_root())
+    assert "governed_by" in reader.catalog.followable_fields
+    guideline = subject(reader, "guideline:finding-context")
+    answer = relations.trace(reader, guideline, 1, (), follow=("governed_by",))
+    # The kind's own governed_by Decisions are never repeated in the record's field.
+    assert set(answer.paths) == {"decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md"}
+    conn.close()
+
+
+def test_trace_refuses_a_field_no_kind_declares_as_a_link(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    rule = subject(reader, "rule:keep-it-short")
+    with pytest.raises(relations.UnknownLinkField, match="serves_screens"):
+        relations.trace(reader, rule, None, (), follow=("governed_by", "serves_screens"))
+    with pytest.raises(relations.UnknownLinkField, match="title"):
+        relations.trace(reader, rule, None, (), follow=("title",))  # declared, but not a link
     conn.close()
 
 
@@ -533,6 +606,8 @@ def test_change_impact_lists_without_contents(repository: Path, capsys: pytest.C
         (["reach", R_UUID], 0),
         (["trace", "rule:keep-it-short", "--depth", "1"], 0),
         (["trace", "rule:keep-it-short"], cli.EXIT_ERROR),
+        (["trace", "rule:keep-it-short", "--follow", "governed_by"], 0),
+        (["trace", "rule:keep-it-short", "--follow", "serves_screens"], cli.EXIT_ERROR),
         (["show", "rule:keep-it-short"], 0),
         (["read", "docs/contract.md", "--section", "Rules"], 0),
         (["read", "docs/contract.md", "--section", "Missing"], cli.EXIT_NOT_FOUND),
@@ -581,6 +656,76 @@ def test_reviewers_get_governance_new_citations_and_citing_files(repository: Pat
     assert "decision:2026-09-09-nowhere names no record here" in text
     assert "decision:2026-01-01-alpha is" not in text  # an ID in code is not a citation
     assert "rule:keep-it-short is cited by:" in text
+
+
+def rule_governed_by(slug: str, rule_uuid: str, governor: str) -> str:
+    return (
+        f"---\nrule_uuid: {rule_uuid}\nrule_slug: {slug}\ntitle: {slug}\nrecord_schema_version: 1\nstanding: active\ngoverned_by:\n"
+        + governor
+        + f"---\n\n# {slug}\n\n## Rule\n\nShort.\n"
+    )
+
+
+def test_a_record_governing_one_changed_file_whole_and_another_at_a_section_is_listed_both_ways(repository: Path) -> None:
+    """Comparing a section with none, for one governing path, used to stop the review context."""
+    at_a_section_rule = rule_governed_by("at-a-section", fixed_uuid(901, 4), reference("decision", D_UUID, "Delta", "Decision"))
+    write(repository, "rules/at-a-section.md", at_a_section_rule)
+    write(repository, "rules/whole.md", rule_governed_by("whole", fixed_uuid(902, 4), reference("decision", D_UUID, "Delta")))
+    changed = [ChangedPath(path, None, False, ("Short.",), ()) for path in ("rules/at-a-section.md", "rules/whole.md")]
+    text = "\n".join(reviewer_context_lines(repository, changed))
+    whole = "- `decisions/2026/04/2026-04-01-delta.md` governs `rules/whole.md`"
+    at_section = "- `decisions/2026/04/2026-04-01-delta.md` § Decision governs `rules/at-a-section.md`"
+    assert whole in text and at_section in text
+    assert text.index(whole) < text.index(at_section)
+
+
+def test_a_file_governed_whole_for_one_change_and_by_section_for_another_is_listed_both_ways(repository: Path) -> None:
+    # Root cause of a TypeError in write-context: governance is keyed by (path, section), and a section of None for one
+    # changed file beside a named section for another could not be sorted.
+    memo_kind = (
+        RULE_KIND.removeprefix("kinds:\n")
+        .replace("rule", "memo")
+        .replace("rules/", "memos/")
+        .replace('"docs/contract.md § Rules"', '"docs/contract.md"')
+        .replace('sections: ["Rule"]', 'sections: ["Memo"]')
+    )
+    write(repository, "record-kinds.yaml", RULE_KIND + memo_kind)
+    memo = (
+        f"---\nmemo_uuid: {C_UUID.replace('3333-4333', '3333-4334')}\nmemo_slug: note\ntitle: Note\nrecord_schema_version: 1\n"
+        "standing: active\n---\n\n# Note\n\n## Memo\n\nA note.\n"
+    )
+    write(repository, "memos/note.md", memo)
+    commit(repository)
+    changed = [ChangedPath(path, None, False, (), ()) for path in ("rules/keep-it-short.md", "memos/note.md")]
+    lines = reviewer_context_lines(repository, changed)
+    contract = [line for line in lines if line.startswith("- `docs/contract.md`")]
+    assert contract == [
+        "- `docs/contract.md` governs `memos/note.md` (stated: declared for every record of its kind (record-kinds.yaml))",
+        "- `docs/contract.md` § Rules governs `rules/keep-it-short.md` (stated: declared for every record of its kind (record-kinds.yaml))",
+    ]
+
+
+def test_one_file_governing_a_section_of_one_change_and_all_of_another_is_listed_both_ways(repository: Path) -> None:
+    whole_contract_kind = (
+        RULE_KIND.replace("name: rule", "name: memo")
+        .replace("cited_as: rule", "cited_as: memo")
+        .replace("rules/{slug}.md", "memos/{slug}.md")
+        .replace("rule_", "memo_")
+        .replace('"docs/contract.md § Rules"', '"docs/contract.md"')
+    )
+    write(repository, "record-kinds.yaml", RULE_KIND + whole_contract_kind.removeprefix("kinds:\n"))
+    write(
+        repository,
+        "memos/be-plain.md",
+        f"---\nmemo_uuid: {P_UUID}\nmemo_slug: be-plain\ntitle: Be plain\nrecord_schema_version: 1\nstanding: active\n---\n\n"
+        "# Be plain\n\n## Rule\n\nPlain.\n",
+    )
+    commit(repository, "a memo kind governed by the whole contract")
+    changed = [ChangedPath(path, None, False, (), ()) for path in ("rules/keep-it-short.md", "memos/be-plain.md")]
+    text = "\n".join(reviewer_context_lines(repository, changed))
+    assert "- `docs/contract.md` governs `memos/be-plain.md`" in text
+    assert "- `docs/contract.md` § Rules governs `rules/keep-it-short.md`" in text
+    assert text.index("- `docs/contract.md` governs") < text.index("- `docs/contract.md` § Rules governs")
 
 
 # ---------- pure parts ----------

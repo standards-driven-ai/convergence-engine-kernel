@@ -29,15 +29,24 @@ def merge_base(root: Path, base: str, head: str) -> str:
     return git(root, "merge-base", base, "HEAD" if head == WORKING_TREE else head).strip()
 
 
+def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+    """Whether `descendant` (HEAD for the working tree) contains `ancestor`; a commit is its own ancestor."""
+    later = "HEAD" if descendant == WORKING_TREE else descendant
+    completed = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", ancestor, later], capture_output=True, check=False)
+    return completed.returncode == 0
+
+
 def holds(root: Path, branch: str, head: str) -> bool:
     """Whether `branch` already contains `head` (HEAD for the working tree), so a diff from their merge base hides its commits."""
-    ancestor = "HEAD" if head == WORKING_TREE else head
-    return (
-        subprocess.run(
-            ["git", "-C", str(root), "merge-base", "--is-ancestor", ancestor, branch], capture_output=True, check=False
-        ).returncode
-        == 0
+    return is_ancestor(root, "HEAD" if head == WORKING_TREE else head, branch)
+
+
+def commit_of(root: Path, revision: str) -> str | None:
+    """The full commit hash `revision` names, or None when it names no commit here."""
+    completed = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}"], capture_output=True, text=True, check=False
     )
+    return completed.stdout.strip() if completed.returncode == 0 else None
 
 
 LOCAL_DEFAULT_BRANCHES = ("main", "master")  # tried, in order, when `init.defaultBranch` names no branch here

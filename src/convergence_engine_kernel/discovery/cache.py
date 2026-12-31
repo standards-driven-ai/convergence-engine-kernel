@@ -13,12 +13,17 @@ from pathlib import Path
 
 from convergence_engine_kernel.discovery.catalog import Catalog
 from convergence_engine_kernel.discovery.manifest import EngineManifest, StandardsRepository
+from convergence_engine_kernel.discovery.overlap import EngineScope
 
 SCHEMA_VERSION = "2"
 CACHE_DIRECTORY_NAME = "convergence-engine"
 CACHE_FILE = "catalogs.sqlite"
 DIRECT_SOURCE_PREFIX = "direct:"  # the source of a repository read directly, not through a catalog
 BUSY_TIMEOUT_SECONDS = 30
+# What an engine provides, as `provided.provided_kind` and a hit's kind name it.
+PROVIDED_RESULT_KIND = "result-kind"
+PROVIDED_STANDARD = "standard"
+PROVIDED_TOOL = "tool"
 
 _SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -131,9 +136,9 @@ def _iso(moment: datetime.datetime) -> str:
 
 
 def _provided_rows(engine: EngineManifest) -> Iterable[tuple[str, str, str]]:
-    yield from (("result-kind", kind, "") for kind in engine.produced_result_kinds)
-    yield from (("standard", standard.cited_as, standard.title) for standard in engine.standards)
-    yield from (("tool", tool, "") for tool in engine.tools)
+    yield from ((PROVIDED_RESULT_KIND, kind, "") for kind in engine.produced_result_kinds)
+    yield from ((PROVIDED_STANDARD, standard.cited_as, standard.title) for standard in engine.standards)
+    yield from ((PROVIDED_TOOL, tool, "") for tool in engine.tools)
 
 
 def _insert_engine(conn: sqlite3.Connection, source: str, engine: EngineManifest) -> None:
@@ -253,6 +258,20 @@ def latest_standard_modules(conn: sqlite3.Connection) -> list[CachedStandardModu
 def latest_engines(conn: sqlite3.Connection) -> list[CachedEngine]:
     """Each engine once, from the newest source that lists it."""
     return sorted((_engine(row) for row in conn.execute(_LATEST_ENGINES)), key=lambda engine: engine.engine_slug)
+
+
+def engine_scope(conn: sqlite3.Connection, engine: CachedEngine) -> EngineScope:
+    """The result kinds a cached engine produces, from the source it was cached from."""
+    key = (engine.source, engine.engine_uuid)
+    kinds = conn.execute(
+        "SELECT name FROM provided WHERE source = ? AND engine_uuid = ? AND provided_kind = ? ORDER BY name", (*key, PROVIDED_RESULT_KIND)
+    )
+    return EngineScope(engine.engine_uuid, engine.engine_slug, tuple(kind for (kind,) in kinds))
+
+
+def latest_engine_scopes(conn: sqlite3.Connection) -> list[EngineScope]:
+    """Each cached engine's scope, from its newest source, by engine slug: what the steward routes by."""
+    return [engine_scope(conn, engine) for engine in latest_engines(conn)]
 
 
 def find(conn: sqlite3.Connection, words: list[str]) -> list[Hit]:

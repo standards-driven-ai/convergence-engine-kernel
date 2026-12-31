@@ -13,6 +13,7 @@ concerns: $concerns_yaml
 related_records:
 $related_records_yaml
 # Template guidance, never copied into a record: engine-record drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the record uses it.
+# discovered_by_record: {record_kind: <kind>, record_uuid: <…>, record_title: "<…>"}   the record whose work found it, in place of discovered_by
 # related_paths: [docs/some-file.md]   repository paths the item concerns
 ---
 

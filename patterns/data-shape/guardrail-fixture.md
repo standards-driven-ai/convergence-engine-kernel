@@ -2,7 +2,7 @@
 pattern_uuid: 501f467c-f041-4eaf-ab51-613eb7bf13c2
 pattern_slug: guardrail-fixture
 title: "A Guardrail Fixture"
-record_schema_version: 1
+record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape
