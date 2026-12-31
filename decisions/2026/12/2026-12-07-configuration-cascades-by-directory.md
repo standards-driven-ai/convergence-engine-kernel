@@ -27,7 +27,7 @@ A repository's configuration speaks for every path in it. Groups organise a work
 - **A setting that governs a change is read as committed at the change's merge base**, never from the change itself.
 - **One generic resolver** serves every cascading key; a setting's own rule for combining values across paths sits with that setting.
 
-The rules in full are in `guideline:configuration` § Configuration Cascades by Directory; the keys in `registry:configuration-keys`.
+The rules in full are in `guideline:configuration` § Layers, 4; the keys in `registry:configuration-keys`.
 
 ## Rationale
 
