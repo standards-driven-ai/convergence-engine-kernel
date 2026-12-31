@@ -49,6 +49,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, document_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is", backs_section: "Change"}
   - {document_kind: decision, document_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, document_title: "A document's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Change"}
   - {document_kind: decision, document_uuid: cdefeb89-e7d1-4e76-a66a-81fec0ab0a77, document_title: "A workspace selects a bundle the standards repository publishes by slug, with the module tool", backs_section: "Standard Module Selection and Lock"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time"}
 ---
 
 # Document Kinds and the Document Header

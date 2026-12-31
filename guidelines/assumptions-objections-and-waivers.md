@@ -16,6 +16,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, document_title: "A document names what made it: an agent definition at a version and the model, or a member", backs_section: "Assumptions"}
   - {document_kind: decision, document_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, document_title: "A document names what made it: an agent definition at a version and the model, or a member", backs_section: "Objections"}
   - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Objections"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time"}
 ---
 
 # Assumptions, Objections and Waivers

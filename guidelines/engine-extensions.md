@@ -6,6 +6,7 @@ document_schema_version: 4
 standing: active
 governed_by:
   - {document_kind: decision, document_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, document_title: "Engines and standard modules extend the document kinds by declaration, and one engine-lint loads their checks"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Declaring the Engine's Own Kinds"}
 ---
 
 # Extending the Kernel in an Engine

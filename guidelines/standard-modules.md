@@ -11,6 +11,10 @@ governed_by:
   - {document_kind: decision, document_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, document_title: "A grant names a standard module's capability qualified by its slug"}
   - {document_kind: decision, document_uuid: 6410e4fe-75a8-4dd3-8e4a-ffab63839199, document_title: "Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force"}
   - {document_kind: decision, document_uuid: 7033e3df-7d60-47e5-a2f2-0cd969dfc5fe, document_title: "Principles and tensions stand alone in principles standard modules, and a tension's module requires the principles it names", backs_section: "Principles"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Facets"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Requirements"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Signing a Standard Module's Kinds"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "What a Selecting Repository May Change"}
 ---
 
 # Standard modules

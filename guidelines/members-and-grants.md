@@ -12,6 +12,7 @@ governed_by:
   - {document_kind: decision, document_uuid: d71a421a-2164-481c-a0cf-3ff965078097, document_title: "A living standard takes its standing from the Decisions that back it", backs_section: "Ratifying a Record"}
   - {document_kind: decision, document_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, document_title: "A document's scope names the part of the repository it governs or is about", backs_section: "Ratifying a Record"}
   - {document_kind: decision, document_uuid: 9ebdf23f-a631-44a4-bcfc-675d342788bf, document_title: "A member named as the one who acted counts only under that member's signed statement", backs_section: "Signed Statements"}
+  - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Members"}
 ---
 
 # Members, Grants and Ratification
