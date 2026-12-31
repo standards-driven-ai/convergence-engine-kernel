@@ -39,8 +39,19 @@ The `review-battery` skill runs it. Each run:
 3. **Scopes once.** `engine-review scope` selects the guardrails; `engine-review write-context` writes the review context: the diff command, the changed files with their surfaces and changed sections, the generated files and the version-bump-only files left out (a file whose every changed line is a `version` line in YAML or TOML; it still selects the guardrails over its surfaces, so versioning checks it), the guardrails selected, forbidden-string matches, the lint output, and what the change touches: what governs each changed file, what each newly cited document is, and what cites each changed document, answered whole by `engine-context-retrieval`. Every reviewer reads it first, reads only the hunks its checklist needs, and asks `engine-context-retrieval` before searching for anything else.
 4. **Runs the reviewers** of each selected guardrail, in parallel, each seeing only the inputs its review pass permits (`registry:review-passes`).
 5. **Gates**: findings are fixed or waived (§ Findings) before the pull request is marked ready or merged.
-6. **Reports** once, in `.claude/guard-reports/` (git-ignored), summarized in the description.
+6. **Reports** once, in `.claude/guard-reports/` (git-ignored), summarized in the description, which names each check that ran by its kind (§ Naming the Checks).
 7. **Logs** the run (§ Run Log).
+
+## Naming the Checks
+
+A check is work that tests a result, done by something other than the agent that drafted it (`registry:terms`). The report and the pull request description's guard report name each check that ran by its kind, with its outcome:
+
+1. **Rule-based**: each program by the task that runs it and its version, such as `task lint`, `task test` and `task check`, with the version of the tool each runs.
+2. **Closed-question**: each closed-question guardrail by its slug.
+3. **Model-run**: each other guardrail by its slug.
+4. **Attested**: each member's statement by what it covers, such as a signed Change or a ratification.
+
+A kind with no check that ran is listed with "none", so a reader sees what evidence the change has and what it lacks (`decision:2026-12-31-a-check-is-any-test-of-a-result-by-another-and-a-merge-proposal-names-checks-by-kind`).
 
 ## Battery Modes
 
