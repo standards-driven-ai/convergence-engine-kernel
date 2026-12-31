@@ -1,0 +1,28 @@
+---
+change_uuid: 01a2cb5f-a134-76ca-a0e7-21d369012373
+change_slug: backlog-records-raising-records-of-a-projects-own-kinds
+title: "The backlog records raising the records of kinds a project declares"
+record_schema_version: 2
+scope: {scope_kind: repository-wide}
+concerns: [change-control]
+recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_records: [{record_uuid: d5231f99-c9a5-4e07-9670-86b5a7fb2049, effect: added}]
+requested_in: member-request
+request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+conforms_to:
+  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "Backlog Item", version: v1+0291ef}
+---
+
+# The backlog records raising the records of kinds a project declares
+
+## Change
+
+The backlog gains `backlog:own-kinds-step-reads-project-kinds`: the step that raises a repository's own records to their kind's version reads only the root's kinds, and should also read the kinds a project declares and raise that project's records of them.
+
+## Rationale
+
+The maintainer ruled that this be recorded as a backlog item, reopened once any repository declares a kind in a project. Today such a kind's records are raised by hand (`guideline:shapes-and-migrations` § Migrating, rule 6), and no repository declares one. It follows `artifact-types/registry.md` § Backlog Item.
+
+## Consequences
+
+Nothing changes in the tools. The item is reopened by its trigger.
