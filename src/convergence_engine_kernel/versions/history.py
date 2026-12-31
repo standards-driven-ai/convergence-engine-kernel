@@ -163,6 +163,15 @@ def first_parent_line(root: Path, tip: str, since: str | None) -> list[LineCommi
     return commits
 
 
+def commit_parents(root: Path, tip: str, since: str | None) -> dict[str, tuple[str, ...]]:
+    """Every commit `tip` reaches and `since` does not, to its parents, first parent first."""
+    revisions = [tip] if since is None else [tip, f"^{since}"]
+    output = _git(root, "rev-list", "--parents", *revisions, "--")
+    if output is None:
+        raise HistoryUnavailable(f"git could not list the parents of the commits of {tip}")
+    return {commit: tuple(parents) for commit, *parents in (line.split() for line in output.splitlines() if line)}
+
+
 def count_line_commits_outside(root: Path, tip: str, head: str) -> int:
     """How many commits on `tip`'s first-parent line are not ancestors of `head`."""
     output = _git(root, "rev-list", "--first-parent", "--count", tip, f"^{head}", "--")

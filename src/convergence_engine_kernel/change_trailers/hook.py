@@ -37,7 +37,7 @@ from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER, RELEASE_TRAILER, REPAIR_TRAILER, path_trailer
 
-SQUASH_REFUSED = "squash merging is off in this repository (squash_merge_allowed in .engine-lint.yaml): merge or rebase instead"
+SQUASH_REFUSED = "squash merging is off in this repository (squash_merge_allowed in .engine-lint.yaml): merge by merge commit instead"
 
 
 @dataclass(frozen=True)

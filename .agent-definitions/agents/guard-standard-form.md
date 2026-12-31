@@ -8,7 +8,7 @@ model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
-applies_guardrail: {record_kind: guardrail, record_uuid: 01500aeb-5573-4196-a7eb-d35ddec1289a, record_title: "Standard Form", version: v1+509997}
+applies_guardrail: {record_kind: guardrail, record_uuid: 01500aeb-5573-4196-a7eb-d35ddec1289a, record_title: "Standard Form", version: v2+509997}
 ---
 
 # Reviewer for Standard Form

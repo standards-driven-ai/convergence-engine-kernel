@@ -11,11 +11,15 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
   the range, never one already merged.
 - CHANGE_HAS_COMMITS: each Change opened in the range has a commit that changes more than Change records.
 - CHANGE_RECORDS_IN_COMMITS: what each Change declares in `covers_records` agrees with what its commits touched.
-- CHANGE_PATHS_POLICY: where squash merging is allowed, each Change opened in the range stores `changed_paths`.
+- CHANGE_PATHS_POLICY: where squash merging is allowed, each Change opened in the range stores `changed_paths`, and
+  `changed_sections` where its commits alter Markdown sections.
 - CHANGE_PATHS_MATCH_SQUASH: where squash merging is allowed, a Change's `changed_paths` are the paths its commits
   changed, and a squash commit's changed paths are the union of its Changes' `changed_paths`.
 - CHANGE_SQUASH_ALLOWED (with `--default-branch`): a commit that landed carrying several Changes is a squash, refused
   where squash merging is off.
+- CHANGE_LANDED_BY_MERGE (with `--default-branch`): every commit that landed on the first-parent line is a merge commit
+  or the root; where squash merging is on, a squash commit too: one that adds the record of a Change opened in the range.
+  A rebase merge, a fast-forward and a direct push are refused.
 - CHANGE_REVIEWED: each Change opened in the range carries a member's mark, or, where none of its paths requires one, a
   guardrail's pass shown by a run log added in the range; the requirement is read from the tree that merges it.
 - CHANGED_PART_BACKED: each part of a standard the range adds or changes is named, in `backs_section`, by a Decision the
@@ -48,10 +52,11 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
     ASSUMPTION_PATHS_FIELD,
     BRANCH_COMMITS_FIELD,
     CHANGED_PATHS_FIELD,
+    CHANGED_SECTIONS_FIELD,
     ChangeRecord,
     change_records,
 )
-from convergence_engine_kernel.change_trailers.changed_paths import assumption_paths_of
+from convergence_engine_kernel.change_trailers.changed_paths import assumption_paths_of, sections_by_change
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.part_backing import changed_part_findings
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
@@ -67,7 +72,7 @@ from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSIO
 from convergence_engine_kernel.versions.index import pull_request_index, range_index
 from convergence_engine_kernel.yaml_loading import load_yaml
 
-RECORD_PROBLEM_KINDS = frozenset({"untouched-declaration", "undeclared-touch", "misplaced-record", "altered-twice", "edited-record"})
+RECORD_PROBLEM_KINDS = frozenset({"untouched-declaration", "undeclared-touch", "misplaced-record", "edited-record"})
 
 
 @dataclass(frozen=True)
@@ -108,6 +113,19 @@ def _squash_owners(commit: git.CommitFacts, state: _RangeState) -> tuple[str, ..
         for path in commit.paths
         if path in state.change_paths_at_head and state.change_paths_at_head[path] in state.opened
     )
+
+
+def _landing_findings(commit: git.CommitFacts, state: _RangeState, policy: MergePolicy) -> list[Finding]:
+    """A commit that landed on the default branch's first-parent line came by merge commit, or is the root; where squash
+    merging is on, a squash, which adds the record of a Change opened in the range, is accepted too."""
+    if commit.is_merge or not commit.parents:
+        return []
+    adds_a_change = any(state.change_paths_at_head.get(path) in state.opened for path in commit.paths)
+    if policy.squash_merge_allowed and adds_a_change:
+        return []
+    how = "merge commit or, as squash merging is on here, squash" if policy.squash_merge_allowed else "merge commit"
+    message = f"landed as a commit of its own (a rebase merge, a fast-forward or a direct push): a pull request lands by {how}"
+    return [Finding("CHANGE_LANDED_BY_MERGE", commit.commit, message)]
 
 
 def _trailer_findings(commit: git.CommitFacts, state: _RangeState) -> list[Finding]:
@@ -152,7 +170,7 @@ def _commit_findings(
                 Finding(
                     "CHANGE_SQUASH_ALLOWED",
                     commit.commit,
-                    f"landed carrying {len(owners)} Changes, a squash, and squash merging is off here: merge or rebase",
+                    f"landed carrying {len(owners)} Changes, a squash, and squash merging is off here: merge by merge commit",
                 )
             )
         return findings, owners
@@ -192,6 +210,28 @@ def _assumption_paths_findings(record: ChangeRecord, commits: list[git.CommitFac
     differing = sorted(set(stored) ^ set(wanted) | {key for key in set(stored) & set(wanted) if stored[key] != wanted[key]})
     message = f"{ASSUMPTION_PATHS_FIELD} differ from what its commits naming each Assumption changed: {', '.join(differing)}"
     return [Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, message)]
+
+
+def _changed_sections_findings(record: ChangeRecord, wanted: Mapping[str, tuple[str, ...]]) -> list[Finding]:
+    """Where squash merging is allowed, a Change stores the sections its commits altered in each Markdown file, so which
+    Change made which part of a version survives the squash; checked while its commits are present."""
+    value = record.fields.get(CHANGED_SECTIONS_FIELD)
+    stored = {str(path): tuple(str(label) for label in labels) for path, labels in value.items()} if isinstance(value, dict) else None
+    if stored is None:
+        if not wanted:
+            return []
+        message = f"its commits alter sections of {', '.join(sorted(wanted))}, so it stores {CHANGED_SECTIONS_FIELD} (write-changed-paths)"
+        return [Finding("CHANGE_PATHS_POLICY", record.path, message)]
+    if {path: set(labels) for path, labels in stored.items()} == {path: set(labels) for path, labels in wanted.items()}:
+        return []
+    differing = sorted(path for path in set(stored) | set(wanted) if set(stored.get(path, ())) != set(wanted.get(path, ())))
+    return [
+        Finding(
+            "CHANGE_PATHS_MATCH_SQUASH",
+            record.path,
+            f"{CHANGED_SECTIONS_FIELD} differ from what its commits altered: {', '.join(differing)}",
+        )
+    ]
 
 
 def _commits_listed(record: ChangeRecord) -> tuple[str, ...] | None:
@@ -248,13 +288,17 @@ def _squash_paths_findings(root: Path, commit: git.CommitFacts, owners: tuple[st
 
 
 def _paths_policy_findings(
-    state: _RangeState, commit_paths: Mapping[str, set[str]], own_commits: Mapping[str, list[git.CommitFacts]]
+    state: _RangeState,
+    commit_paths: Mapping[str, set[str]],
+    own_commits: Mapping[str, list[git.CommitFacts]],
+    sections: Mapping[str, Mapping[str, tuple[str, ...]]],
 ) -> list[Finding]:
     findings = []
     for change_uuid in state.opened:
         record = state.head_changes[change_uuid]
         findings += _branch_commits_findings(record, own_commits.get(change_uuid, []))
         findings += _assumption_paths_findings(record, own_commits.get(change_uuid, []))
+        findings += _changed_sections_findings(record, sections.get(change_uuid, {}))
         stored = _paths_of(record)
         if stored is None:
             findings.append(
@@ -307,7 +351,7 @@ def _review_findings(
 def _record_findings(root: Path, commit_range: CommitRange, index_registries: frozenset[str], state: _RangeState) -> list[Finding]:
     reading = range_index if commit_range.on_default_branch else pull_request_index
     pull_request = reading(root, commit_range.base, commit_range.head)
-    problems = queries.agreement_problems(pull_request, index_registries, one_pull_request=not commit_range.on_default_branch)
+    problems = queries.agreement_problems(pull_request, index_registries)
     paths = {record.change_uuid: record.path for record in state.head_changes.values()}
     return [
         Finding("CHANGE_RECORDS_IN_COMMITS", paths.get(problem.change_uuid or "", state.label), problem.message)
@@ -458,6 +502,8 @@ def _check_resolved(
     for commit in commits:
         commit_findings, owners = _commit_findings(root, commit, state, policy, commit.commit in landed)
         findings += commit_findings
+        if commit.commit in landed:
+            findings += _landing_findings(commit, state, policy)
         if len(owners) > 1 and policy.squash_merge_allowed:
             findings += _squash_paths_findings(root, commit, owners, state)
         for owner in owners:
@@ -486,7 +532,9 @@ def _check_resolved(
                 )
             )
     if policy.squash_merge_allowed and not commit_range.on_default_branch:
-        findings += _paths_policy_findings(state, commit_paths, own_commits)
+        owner_of = {commit.commit: change_uuid for change_uuid, listed in own_commits.items() for commit in listed}
+        sections = sections_by_change(root, commit_range.base, commit_range.head, owner_of)
+        findings += _paths_policy_findings(state, commit_paths, own_commits, sections)
     findings += _record_findings(root, commit_range, index_registries, state)
     findings += _assumption_trailer_findings(root, commits, state, commit_range.head, policy.squash_merge_allowed)
     findings += _lock_findings(root, commit_range, state)

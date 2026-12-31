@@ -1,9 +1,9 @@
 """Questions the version index answers. Each reads the rows it has and never rebuilds because of the question.
 
-A record's number is for display only: 1 plus the versions it gained up to a commit on the default branch's first-parent
-line, one for each Change that altered it and one for each migration that changed it on its own. A citation is out of
-date when an altering Change reached that line after its read point; a correction or a migration never makes it out of
-date.
+A record's number is for display only: how many states of the record reached the default branch's first-parent line up
+to a commit, each a first-parent commit that changed its text, so a pull request merged by merge commit raises it at most
+once. Each version lists the Changes whose commits made it. A citation is out of date only when a later version holds a
+Change that altered the record; a version made only by corrections or migrations never makes it out of date.
 """
 
 import datetime
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.backlog_only import is_backlog_item_path
 from convergence_engine_kernel.versions import history, store
-from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, MIGRATING_EFFECT, misplaced_change_record
+from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, misplaced_change_record
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex, backlog_items_among
@@ -78,7 +78,7 @@ ReadPoint = CitedCommit | NoVersionCited | VersionPending | VersionNotResolvable
 class AgreementProblem:
     change_uuid: str | None
     message: str
-    # untouched-declaration | undeclared-touch | misplaced-record | unrecorded-change | unnamed-change | edited-record | altered-twice
+    # untouched-declaration | undeclared-touch | misplaced-record | unrecorded-change | unnamed-change | edited-record
     problem_kind: str = ""
 
 
@@ -102,39 +102,46 @@ def _altering(row: store.ChangeSinceRow) -> bool:
     return row.counted and row.effect == ALTERING_EFFECT
 
 
-def _version_starts(rows: Iterable[store.ChangeSinceRow]) -> list[int]:
-    """Where on the line each version after the first began, oldest first: one per altering Change, and one per position
-    where a migration changed the record and no altering Change reached the line with it, so a migration merged with an
-    altering Change makes no second version of the same state."""
-    starts: list[int] = []
-    migrated_at: set[int] = set()
-    altered_at: set[int] = set()
-    for row in rows:
-        if _altering(row):
-            starts.append(row.seq)
-            altered_at.add(row.seq)
-        elif row.counted and row.effect == MIGRATING_EFFECT:
-            migrated_at.add(row.seq)
-    return sorted(starts + [seq for seq in migrated_at if seq not in altered_at])
+@dataclass(frozen=True)
+class VersionState:
+    """One version of a record: its number, where it began on the line, and the Changes whose commits made its text,
+    each with the effect it declares; none for a state before Changes."""
+
+    number: int
+    seq: int
+    commit_id: str
+    committed_on: datetime.date
+    changes: tuple[tuple[str, str], ...]
+
+    @property
+    def altered(self) -> bool:
+        """Whether a Change that altered the record made it: the one kind of version that puts earlier citations out of date."""
+        return any(effect == ALTERING_EFFECT for _, effect in self.changes)
+
+    @property
+    def meaning(self) -> str:
+        """How the version stands to the one before: `first`, `altered`, or `same-meaning` (corrections and migrations)."""
+        return "first" if self.number == 1 else "altered" if self.altered else "same-meaning"
 
 
 @dataclass(frozen=True)
 class RecordHistory:
-    """Every Change covering one record that reached the line, oldest first: what each version question about the record
-    is answered from, read for many records at once (`record_histories`)."""
+    """One record's versions and the Changes listed against it on the line, oldest first: what each version question about
+    the record is answered from, read for many records at once (`record_histories`)."""
 
     record_uuid: str
     rows: tuple[store.ChangeSinceRow, ...]
     tip_seq: int
+    landings: tuple[int, ...] = ()  # where on the line each version began, oldest first
 
     def number_at(self, at_seq: int | None = None) -> int:
-        """1 plus the versions it gained up to a position on the line (default: the tip), by alteration or migration."""
+        """How many versions it had by a position on the line (default: the tip); 1 before its first."""
         up_to = self.tip_seq if at_seq is None else at_seq
-        return 1 + sum(1 for seq in _version_starts(self.rows) if seq <= up_to)
+        return max(1, sum(1 for seq in self.landings if seq <= up_to))
 
     def versions(self) -> list[Version]:
-        """Every Change that reached the line for the record, each with the record's number once it had; a backlog item
-        has none."""
+        """Every Change listed against it, each with the record's number once that Change reached the line; a backlog
+        item has none."""
         versions = []
         for row in self.rows:
             if not _listed(row):
@@ -143,37 +150,52 @@ class RecordHistory:
             versions.append(Version(self.number_at(row.seq), row.change_uuid, row.effect, row.commit_id, committed_on))
         return versions
 
+    def states(self, commits: Mapping[int, tuple[str, int]]) -> list[VersionState]:
+        """Every version, oldest first, each with the Changes that made it; `commits` gives each position's commit."""
+        found = []
+        for number, seq in enumerate(self.landings, start=1):
+            commit, committed_at = commits[seq]
+            changes = tuple((row.change_uuid, row.effect) for row in self.rows if row.seq == seq and _listed(row))
+            found.append(VersionState(number, seq, commit, datetime.datetime.fromtimestamp(committed_at, tz=datetime.UTC).date(), changes))
+        return found
+
     def version_seq(self, number: int) -> int | None:
-        """Where on the line the n-th version is read (`version_seq`); None for a number the record never had."""
-        rows = [row for row in self.rows if _listed(row)]
-        starts = _version_starts(rows)
-        if not 1 <= number <= len(starts) + 1:
-            return None
-        if number > 1:
-            return starts[number - 2]
-        before_first = [row.seq for row in rows if not starts or row.seq < starts[0]]
-        if before_first:
-            return before_first[0]
-        return starts[0] - 1 if starts else self.tip_seq
+        """Where on the line the n-th version began; None for a number the record never had. A record with no version on
+        the line yet has `v1` at the tip."""
+        if not self.landings:
+            return self.tip_seq if number == 1 else None
+        return self.landings[number - 1] if 1 <= number <= len(self.landings) else None
 
     def changes_named(self, tag: str) -> list[store.ChangeSinceRow]:
-        """The Changes that reached the line covering it whose UUID ends with the tag."""
+        """The Changes listed against it whose UUID ends with the tag, each at the last version it made."""
         rows = {row.change_uuid: row for row in self.rows}
         return [rows[change_uuid] for change_uuid in changes_named(tag, rows)]
 
     def changes_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
-        """The Changes covering it that reached the line after a position, oldest first."""
+        """The Changes listed against it after a position, oldest first."""
         return [row for row in self.rows if row.seq > after_seq and _listed(row)]
 
     def altering_after(self, after_seq: int) -> list[store.ChangeSinceRow]:
-        """The altering Changes after a position: what makes a citation out of date, which a migration never does."""
+        """The altering Changes after a position: what makes a citation out of date, which a migration or a correction
+        never does."""
         return [row for row in self.rows if row.seq > after_seq and _altering(row)]
 
 
 def record_histories(index: VersionIndex, record_uuids: Iterable[str]) -> dict[str, RecordHistory]:
     """The history of each record, in one query however many records are asked about."""
-    found = store.record_changes_many(index.conn, record_uuids)
-    return {record_uuid: RecordHistory(record_uuid, tuple(rows), index.tip_seq) for record_uuid, rows in found.items()}
+    wanted = set(record_uuids)
+    found = store.record_changes_many(index.conn, wanted)
+    landings = store.landings_many(index.conn, wanted)
+    return {
+        record_uuid: RecordHistory(record_uuid, tuple(rows), index.tip_seq, tuple(landings[record_uuid]))
+        for record_uuid, rows in found.items()
+    }
+
+
+def record_states(index: VersionIndex, record_uuid: str) -> list[VersionState]:
+    """Every version of the record, oldest first, each with the Changes that made it and whether one altered it."""
+    history = record_history(index, record_uuid)
+    return history.states(store.line_commits_at(index.conn, history.landings))
 
 
 def record_history(index: VersionIndex, record_uuid: str) -> RecordHistory:
@@ -227,11 +249,9 @@ def commit_at(index: VersionIndex, moment: datetime.datetime) -> str | None:
 
 
 def version_seq(index: VersionIndex, record_uuid: str, number: int) -> int | None:
-    """Where on the line the n-th version of the record is read: each `v{n}` names exactly one state, where that version
-    began. `v2` onward begin where the Change that made them reached the line. `v1` is the record's first version: where
-    the Change that added it reached the line, or, for a record made before Change records, its state when versioning
-    began for it, the first Change that covered it, or just before the first altering Change (the tip while nothing has
-    covered it). So `v1` needs no Change to be cited. None for a number the record never had."""
+    """Where on the line the n-th version of the record is read: each `v{n}` names exactly one state, the n-th first-parent
+    commit that changed its text. `v1` is its first landing, whatever Changes took part, so a record made before Change
+    records needs no special case. None for a number the record never had."""
     return record_history(index, record_uuid).version_seq(number)
 
 
@@ -359,30 +379,12 @@ def _touched_by_change(touches: Iterable[store.TouchRow], excluded_paths: frozen
     return touched
 
 
-def _altered_twice(index: VersionIndex) -> list[AgreementProblem]:
-    altering: dict[str, list[str]] = {}
-    for change_uuid, _, _ in store.all_changes(index.conn):
-        for row in store.covered_by_change(index.conn, change_uuid):
-            if row.effect == ALTERING_EFFECT:
-                altering.setdefault(row.record_uuid, []).append(change_uuid)
-    return [
-        AgreementProblem(
-            changes[1],
-            f"alters record {record_uuid}, which {changes[0]} in the same pull request alters too; fold them into one Change",
-            "altered-twice",
-        )
-        for record_uuid, changes in sorted(altering.items())
-        if len(changes) > 1
-    ]
-
-
-def agreement_problems(
-    index: VersionIndex, excluded_paths: frozenset[str] = frozenset(), one_pull_request: bool = False
-) -> list[AgreementProblem]:
+def agreement_problems(index: VersionIndex, excluded_paths: frozenset[str] = frozenset()) -> list[AgreementProblem]:
     """Where Changes and commits disagree: a declared record no commit of the Change touched, a touched record its
     Change does not declare, a commit touching a record other than a backlog item with no Change, a Change record edited
-    after it first reached the line, and a Change record outside its day's folder; for one pull request's range, also two
-    Changes altering one record. `excluded_paths` are index registries, whose rows follow the records they list."""
+    after it first reached the line, and a Change record outside its day's folder. Several Changes may alter one record in
+    one pull request: each version lists the Changes that made it. `excluded_paths` are index registries, whose rows
+    follow the records they list."""
     touches = store.all_touches(index.conn)
     touched = _touched_by_change(touches, excluded_paths)
     problems = []
@@ -421,4 +423,4 @@ def agreement_problems(
         )
         for change_uuid, _, path in store.all_change_edits(index.conn)
     ]
-    return problems + (_altered_twice(index) if one_pull_request else [])
+    return problems

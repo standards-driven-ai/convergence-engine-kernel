@@ -1,8 +1,11 @@
 """Bringing the version index up to date with the default branch's first-parent line.
 
-Counts are per Change, never per commit: a Change is placed at the first-parent commit where its record first
-appears, and what it declares there is what counts. So a request merged by merge commit, by rebase or by squash
-counts once, and editing a Change record after it merged changes no count (the edit is reported instead).
+A record's versions are its states on that line: each first-parent commit that changed the record's text makes one,
+read against its first parent, so a pull request merged by merge commit makes at most one version of each record however
+many commits it holds. A move alone changes no text and makes none. Each version lists the Changes whose commits made
+it: the commits the first-parent commit brought onto the line that touched the record, by their trailers. A Change is
+placed at the first-parent commit where its record first appears, and what it declares there is its effect, so editing
+a Change record after it merged changes nothing counted (the edit is reported instead).
 """
 
 import contextlib
@@ -52,8 +55,13 @@ def _is_record_candidate(path: str) -> bool:
 
 
 def needed_blobs(first_parent: list[CommitChanges], own: list[CommitChanges]) -> frozenset[str]:
-    """Every blob the catch-up reads: each Change record as it appears, and each Markdown file a commit touches."""
+    """Every blob the catch-up reads: each Change record as it appears, each Markdown file a first-parent commit changes,
+    on both sides, and each Markdown file a commit touches."""
     blobs = {change.new_blob for entry in first_parent for change in entry.paths if is_change_record_path(change.path)}
+    for entry in first_parent:
+        for change in entry.paths:
+            if _is_record_candidate(change.path) and not is_backlog_item_path(change.path):
+                blobs.update((change.old_blob, change.new_blob))
     for entry in own:
         blobs.update(_blob_of(change) for change in entry.paths if change.path.endswith(".md"))
     return frozenset(blobs - {NULL_BLOB})
@@ -77,16 +85,75 @@ def touch_rows(own: list[CommitChanges], texts: dict[str, str]) -> list[store.To
     """
     rows: list[store.TouchRow] = []
     for entry in own:
-        owners: tuple[str | None, ...] = entry.change_uuids or tuple(
-            declaration.change_uuid for _, declaration in _declarations_added(entry, texts)
-        )
+        added = [declaration for _, declaration in _declarations_added(entry, texts)] if not entry.change_uuids else []
         for change in entry.paths:
             if not _is_record_candidate(change.path):
                 continue
             record_uuid = record_uuid_of(texts.get(_blob_of(change), ""))
             if record_uuid is None:
                 continue
-            rows.extend(store.TouchRow(entry.commit, owner, record_uuid, change.path) for owner in owners or (None,))
+            rows.extend(store.TouchRow(entry.commit, owner, record_uuid, change.path) for owner in _owners(entry, added, record_uuid))
+    return rows
+
+
+def _owners(entry: CommitChanges, added: list[ChangeDeclaration], record_uuid: str) -> tuple[str | None, ...]:
+    """The Changes a commit's touch of a record belongs to: its trailers; for a squash, which keeps none, those of the
+    Changes it adds that cover the record, else all it adds; else none."""
+    if entry.change_uuids:
+        return entry.change_uuids
+    covering = tuple(d.change_uuid for d in added if any(item.record_uuid == record_uuid for item in d.covered))
+    return covering or tuple(d.change_uuid for d in added) or (None,)
+
+
+def landed_by(line: list[LineCommit], parents: dict[str, tuple[str, ...]]) -> dict[str, str]:
+    """Each commit in the range, to the first-parent commit that brought it onto the line: itself for a commit on the
+    line, else the merge whose second side first reaches it. Read oldest first, so a commit an earlier merge brought is
+    never claimed by a later one."""
+    landing: dict[str, str] = {}
+    for entry in line:
+        landing[entry.commit] = entry.commit
+        waiting = list(parents.get(entry.commit, ())[1:])
+        while waiting:
+            commit = waiting.pop()
+            if commit in landing or commit not in parents:
+                continue
+            landing[commit] = entry.commit
+            waiting.extend(parents[commit])
+    return landing
+
+
+def _record_sides(entry: CommitChanges, texts: dict[str, str]) -> dict[str, tuple[set[str], set[str], str]]:
+    """For each record a first-parent commit changed: its blobs before, its blobs after, and its path after."""
+    sides: dict[str, tuple[set[str], set[str], str]] = {}
+    for change in entry.paths:
+        if not _is_record_candidate(change.path) or is_backlog_item_path(change.path):
+            continue
+        for blob, after in ((change.old_blob, False), (change.new_blob, True)):
+            record_uuid = record_uuid_of(texts.get(blob, "")) if blob != NULL_BLOB else None
+            if record_uuid is None:
+                continue
+            before_blobs, after_blobs, _ = sides.setdefault(record_uuid, (set(), set(), change.path))
+            (after_blobs if after else before_blobs).add(blob)
+            if after:
+                sides[record_uuid] = (before_blobs, after_blobs, change.path)
+    return sides
+
+
+def landing_rows(
+    first_parent: list[CommitChanges], seq_of: dict[str, int], landing: dict[str, str], touches: list[store.TouchRow], texts: dict[str, str]
+) -> list[store.LandingRow]:
+    """Each version each first-parent commit made: a record whose text it changed, with the Changes whose commits, among
+    those it brought onto the line, touched the record."""
+    makers: dict[tuple[str, str], set[str]] = {}
+    for touch in touches:
+        if touch.change_uuid is not None and touch.commit_id in landing:
+            makers.setdefault((landing[touch.commit_id], touch.record_uuid), set()).add(touch.change_uuid)
+    rows = []
+    for entry in first_parent:
+        for record_uuid, (before, after, path) in sorted(_record_sides(entry, texts).items()):
+            if after and after != before:
+                changes = tuple(sorted(makers.get((entry.commit, record_uuid), set())))
+                rows.append(store.LandingRow(seq_of[entry.commit], record_uuid, path, changes))
     return rows
 
 
@@ -134,7 +201,10 @@ def ingest(conn: sqlite3.Connection, root: Path, tip: str, since: str | None, li
         seq += 1
         store.insert_line_commit(conn, seq, commit.commit, commit.committed_at)
         seq_of[commit.commit] = seq
-    store.insert_touches(conn, touch_rows(own, texts))
+    touches = touch_rows(own, texts)
+    store.insert_touches(conn, touches)
+    landing = landed_by(line, history.commit_parents(root, tip, since))
+    store.insert_landings(conn, landing_rows(first_parent, seq_of, landing, touches, texts))
     _record_appearances(conn, first_parent, seq_of, texts)
     return seq
 

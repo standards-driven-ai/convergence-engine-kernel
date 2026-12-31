@@ -8,7 +8,7 @@ model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
-applies_guardrail: {record_kind: guardrail, record_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, record_title: "External Claims", version: v1+3184f5}
+applies_guardrail: {record_kind: guardrail, record_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, record_title: "External Claims", version: v2+3184f5}
 ---
 
 # Reviewer for External Claims

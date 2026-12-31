@@ -8,6 +8,9 @@ twice changes nothing.
 A citation's retired read-at commit (`read_at_commit`, its own or the result's) becomes the version it named, `v{n}`,
 read from the version index; one it cannot tell (a record held elsewhere, a commit off the line) is left and reported.
 
+`--renumber-citations` moves each citation's version to the count of states (guideline:versioning § A Record's Number,
+rule 7): run once, in the pull request that moves the pin to a kernel counting states.
+
 `--number-pending-citations` also writes `v{n}` for each pending version `v{base}+{tag}` whose Change has reached the
 default branch (`engine-versions number-citations`; guideline:versioning § Citations). It is off by default. It stands
 for a setting until the unified settings land, and moves there then.
@@ -45,6 +48,8 @@ from convergence_engine_kernel.versions.numbering import (
     merged_number,
     number_at_commit,
     number_citations,
+    numbers_now,
+    renumbered_text,
     versioned_text,
 )
 
@@ -202,6 +207,22 @@ def _number_pending_citations(root: Path, check: bool) -> int:
     return len(found)
 
 
+def _renumber_citations(root: Path, check: bool) -> int:
+    """Each citation's version moved to the count of states (or, with `check`, the files that would change)."""
+    number_now = numbers_now(refresh(root, None))
+    changed = 0
+    for relative in (path for path in _all_files(root) if path.endswith(".md")):
+        text = _text(root / relative)
+        found = renumbered_text(text, number_now) if text is not None else None
+        if found is None or not found.rewritten:
+            continue
+        changed += 1
+        if not check:
+            replace_atomically(root / relative, found.text)
+        print(f"engine-migrate: {relative} {'needs' if check else 'applied'} {found.rewritten} citation version(s) renumbered")
+    return changed
+
+
 def _guardrail_reference(guardrail_slug: str, in_force: GuardrailsBySlug) -> str:
     """The reference object of the one guardrail in force a waiver's `guardrail:{slug}` names; refused when none or two do."""
     problem = guardrail_slug_problem(guardrail_slug, in_force)
@@ -219,11 +240,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="also write v{n} for each pending citation version whose Change has merged (default: off)",
     )
+    parser.add_argument(
+        "--renumber-citations",
+        action="store_true",
+        help="move each citation's version to the count of states, once, at the pin move that brings it (default: off)",
+    )
     arguments = parser.parse_args(argv)
     root = Path(arguments.root).resolve()
     outstanding = _move_records(root, _all_files(root), arguments.check)
     try:
         outstanding += _version_read_points(root, arguments.check)
+        if arguments.renumber_citations:
+            outstanding += _renumber_citations(root, arguments.check)
         if arguments.number_pending_citations:
             outstanding += _number_pending_citations(root, arguments.check)
     except KernelError as error:

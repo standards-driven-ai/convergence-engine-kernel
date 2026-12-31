@@ -136,6 +136,7 @@ kinds:
       changed_paths: {type: paths}
       branch_commits: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
       assumption_paths: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
+      changed_sections: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_PATHS_POLICY}
       requested_in: {type: structure, defined_in: "artifact-types/registry.md § Change", checked_by: CHANGE_REQUEST_LINK}
       request_uuid: {type: uuid}
       recorded_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Record", checked_by: RECORDED_BY, attested_by_named_member: true}

@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.versions import history, index, queries, store
+from convergence_engine_kernel.section_alterations import Hunk
+from convergence_engine_kernel.versions import history, index, parts, queries, store
 from convergence_engine_kernel.versions.change_records import (
     change_declaration,
     change_record_folder,
@@ -21,6 +22,7 @@ from convergence_engine_kernel.versions.citations import Citation, citations_of,
 from convergence_engine_kernel.versions.cli import main as versions_main
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh
+from convergence_engine_kernel.versions.version_form import PendingVersion
 from tests.versions_repository import MERGE_METHODS, Covered, Repository, change_uuid, record_text, standing_uuid
 
 RECORD = standing_uuid(1)
@@ -90,10 +92,54 @@ class TestNumbers:
         assert queries.record_number(found, RECORD, store.line_seq(found.conn, before)) == 1
         assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 2, 3]
 
-    def test_a_correction_raises_nothing(self, tmp_path: Path) -> None:
+    def test_a_correction_makes_a_version_and_never_makes_a_citation_out_of_date(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         alter(repository, 2, "merge", effect="corrected")
+        found = refresh(tmp_path)
+        assert queries.record_number(found, RECORD) == 2
+        states = queries.record_states(found, RECORD)
+        assert [(state.number, state.altered, state.changes) for state in states] == [
+            (1, False, ((change_uuid(1), "added"),)),
+            (2, False, ((change_uuid(2), "corrected"),)),
+        ]
+        state = queries.citation_state(found, tmp_path, citation("v1"))
+        assert (state.status, state.cited_number, state.current_number) == ("current", 1, 2)
+
+    def test_two_changes_merged_together_make_one_version_listing_both(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("both")
+        for number, effect in ((2, "altered"), (3, "corrected")):
+            repository.write(RECORD_PATH, record_text(RECORD, "record", f"Edit {number}."))
+            repository.write_change(change_uuid(number), [Covered(RECORD, effect)])
+            repository.commit(f"Edit {number}", change_uuid(number))
+        repository.merge("both", "merge")
+        found = refresh(tmp_path)
+        assert queries.record_number(found, RECORD) == 2
+        last = queries.record_states(found, RECORD)[-1]
+        assert last.changes == ((change_uuid(2), "altered"), (change_uuid(3), "corrected")) and last.altered
+        assert queries.pending_number(found, RECORD, PendingVersion(1, change_uuid(3)[-6:])) == 2
+
+    def test_a_move_alone_makes_no_version_and_an_edit_with_it_makes_one(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.git("mv", RECORD_PATH, "decisions/moved.md")
+        repository.write_change(change_uuid(2), [Covered(RECORD, "corrected")])
+        repository.commit("Move", change_uuid(2))
         assert queries.record_number(refresh(tmp_path), RECORD) == 1
+        repository.git("mv", "decisions/moved.md", RECORD_PATH)
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Moved back and edited."))
+        repository.write_change(change_uuid(3), [Covered(RECORD, "altered")])
+        repository.commit("Move back", change_uuid(3))
+        assert queries.record_number(refresh(tmp_path), RECORD) == 2
+
+    def test_states_before_changes_are_versions_with_no_change(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "First."))
+        repository.commit("Before Changes")
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "Second."))
+        repository.commit("Still before Changes")
+        found = refresh(tmp_path)
+        assert [(state.number, state.changes) for state in queries.record_states(found, RECORD)] == [(1, ()), (2, ())]
+        assert queries.version_seq(found, RECORD, 1) == 1 and queries.version_seq(found, RECORD, 3) is None
 
     def test_a_migration_makes_a_version_and_never_makes_a_citation_out_of_date(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -111,8 +157,8 @@ class TestNumbers:
         alter(repository, 3, "merge", effect="corrected")
         alter(repository, 4, "merge")
         found = refresh(tmp_path)
-        assert queries.record_number(found, RECORD) == 3
-        assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 2, 2, 3]
+        assert queries.record_number(found, RECORD) == 4
+        assert [version.number for version in queries.record_versions(found, RECORD)] == [1, 2, 3, 4]
         assert [row.effect for row in queries.changes_since(found, RECORD, seq)] == ["migrated", "corrected", "altered"]
         assert queries.citation_state(found, tmp_path, citation("v2")).status == "out-of-date"
 
@@ -217,7 +263,7 @@ class TestNumbers:
         found = refresh(tmp_path)
         assert (queries.record_number(found, RECORD), queries.record_number(found, OTHER)) == (2, 1)
 
-    def test_a_request_of_two_commits_merged_by_rebase_counts_once(self, tmp_path: Path) -> None:
+    def test_a_request_of_two_commits_merged_by_rebase_makes_a_version_per_commit(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         repository.start_branch("two-commits")
         repository.write(RECORD_PATH, record_text(RECORD, "record", "One."))
@@ -227,6 +273,16 @@ class TestNumbers:
         repository.write_change(change_uuid(2), [Covered(RECORD, "altered")], note="Amended.")
         repository.commit("Second half", change_uuid(2))
         repository.merge("two-commits", "rebase")
+        assert queries.record_number(refresh(tmp_path), RECORD) == 3  # each commit on the line is a state: why a rebase is refused
+
+    def test_a_request_of_two_commits_merged_by_merge_commit_makes_one_version(self, tmp_path: Path) -> None:
+        repository = seeded(tmp_path)
+        repository.start_branch("two-commits")
+        for body in ("One.", "Two."):
+            repository.write(RECORD_PATH, record_text(RECORD, "record", body))
+            repository.write_change(change_uuid(2), [Covered(RECORD, "altered")], note=body)
+            repository.commit(body, change_uuid(2))
+        repository.merge("two-commits", "merge")
         assert queries.record_number(refresh(tmp_path), RECORD) == 2
 
     def test_a_change_record_edited_after_it_merged_changes_no_count_and_is_reported(self, tmp_path: Path) -> None:
@@ -288,7 +344,7 @@ class TestCatchUpAndRebuild:
         repository = seeded(tmp_path / "main")
         repository.git("worktree", "add", "-q", str(tmp_path / "other"), "-b", "other")
         refresh(tmp_path / "main")
-        assert (tmp_path / "main" / ".git" / "convergence-engine" / "versions.sqlite").is_file()
+        assert (tmp_path / "main" / ".git" / "convergence-engine" / store.INDEX_FILE).is_file()
         assert refresh(tmp_path / "other").tip == repository.git("rev-parse", "main")
         assert not (tmp_path / "other" / ".git").is_dir()
 
@@ -409,7 +465,7 @@ class TestCitationsUnderEachMergeMethod:
         assert queries.citation_state(refresh(tmp_path), tmp_path, citation("v1")).status == "current"
         alter(repository, 3, method)
         state = queries.citation_state(refresh(tmp_path), tmp_path, citation("v1"))
-        assert (state.status, state.cited_number, state.current_number) == ("out-of-date", 1, 2)
+        assert (state.status, state.cited_number, state.current_number) == ("out-of-date", 1, 3)
 
     @pytest.mark.parametrize("method", MERGE_METHODS)
     def test_a_citation_by_the_requests_own_change_resolves_after_any_merge(self, tmp_path: Path, method: str) -> None:
@@ -550,11 +606,10 @@ class TestPullRequestCheck:
             repository.write_change(change_uuid(number), [Covered(RECORD, "altered")])
             repository.commit(f"Edit {number}", change_uuid(number))
 
-    def test_two_changes_altering_one_record_in_a_pull_request_are_reported(self, tmp_path: Path) -> None:
+    def test_two_changes_altering_one_record_in_a_pull_request_are_no_disagreement(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         self._two_changes_altering_one_record(repository)
-        problems = queries.agreement_problems(index.range_index(tmp_path, "main", "request"), one_pull_request=True)
-        assert any("fold them into one Change" in problem.message for problem in problems)
+        assert queries.agreement_problems(index.range_index(tmp_path, "main", "request")) == []
 
     def test_one_change_per_record_passes(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -562,7 +617,7 @@ class TestPullRequestCheck:
         repository.write(RECORD_PATH, record_text(RECORD, "record", "Edit."))
         repository.write_change(change_uuid(2), [Covered(RECORD, "altered")])
         repository.commit("Edit", change_uuid(2))
-        assert queries.agreement_problems(index.range_index(tmp_path, "main", "request"), one_pull_request=True) == []
+        assert queries.agreement_problems(index.range_index(tmp_path, "main", "request")) == []
 
     def _change_corrected_after_it_first_reached_the_line(self, repository: Repository) -> None:
         repository.start_branch("request")
@@ -575,7 +630,7 @@ class TestPullRequestCheck:
     def test_a_change_declares_what_its_record_says_at_the_pull_requests_head(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         self._change_corrected_after_it_first_reached_the_line(repository)
-        assert queries.agreement_problems(index.pull_request_index(tmp_path, "main", "request"), one_pull_request=True) == []
+        assert queries.agreement_problems(index.pull_request_index(tmp_path, "main", "request")) == []
 
     def test_a_change_still_drafted_at_the_head_is_judged_by_that_draft(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -585,13 +640,13 @@ class TestPullRequestCheck:
         repository.commit("Edit", change_uuid(2))
         repository.write_change(change_uuid(2), [Covered(OTHER, "altered")])
         repository.commit("Declare the wrong record", change_uuid(2))
-        problems = queries.agreement_problems(index.pull_request_index(tmp_path, "main", "request"), one_pull_request=True)
+        problems = queries.agreement_problems(index.pull_request_index(tmp_path, "main", "request"))
         assert sorted(problem.problem_kind for problem in problems) == ["undeclared-touch", "untouched-declaration"]
 
     def test_the_range_alone_keeps_what_a_change_first_declared(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         self._change_corrected_after_it_first_reached_the_line(repository)
-        problems = queries.agreement_problems(index.range_index(tmp_path, "main", "request"), one_pull_request=True)
+        problems = queries.agreement_problems(index.range_index(tmp_path, "main", "request"))
         assert sorted(problem.problem_kind for problem in problems) == ["edited-record", "undeclared-touch", "untouched-declaration"]
 
     def test_an_unknown_base_fails_closed(self, tmp_path: Path) -> None:
@@ -622,15 +677,20 @@ class TestCommandLine:
         assert versions_main(["--root", str(tmp_path), "list", RECORD]) == 0
         lines = capsys.readouterr().out.splitlines()
         assert lines[0] == "2"
-        assert lines[1].startswith("1 added") and lines[2].startswith("2 altered")
+        assert lines[1].startswith("v1 first") and lines[1].endswith(f"{change_uuid(1)}:added")
+        assert lines[2].startswith("v2 altered") and lines[2].endswith(f"{change_uuid(2)}:altered")
 
     def test_list_gives_a_migrations_version(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repository = seeded(tmp_path)
         alter(repository, 2, "merge", effect="migrated")
         alter(repository, 3, "merge")
         assert versions_main(["--root", str(tmp_path), "list", RECORD]) == 0
-        listed = [line.split()[:3] for line in capsys.readouterr().out.splitlines()]
-        assert listed == [["1", "added", change_uuid(1)], ["2", "migrated", change_uuid(2)], ["3", "altered", change_uuid(3)]]
+        listed = [[*line.split()[:2], line.split()[-1]] for line in capsys.readouterr().out.splitlines()]
+        assert listed == [
+            ["v1", "first", f"{change_uuid(1)}:added"],
+            ["v2", "same-meaning", f"{change_uuid(2)}:migrated"],
+            ["v3", "altered", f"{change_uuid(3)}:altered"],
+        ]
 
     @pytest.mark.parametrize("method", MERGE_METHODS)
     def test_diff_shows_what_a_migration_did_to_the_record(self, tmp_path: Path, capsys: pytest.CaptureFixture[str], method: str) -> None:
@@ -733,3 +793,57 @@ def _rows(conn: sqlite3.Connection) -> dict[str, list[tuple[object, ...]]]:
 
 def _fail(*_: object, **__: object) -> None:
     raise AssertionError("must not be called")
+
+
+class TestParts:
+    """Which Change made which part of a version: from its commits under a merge commit, from what it stored under a squash."""
+
+    def _two_changes_on_two_sections(self, repository: Repository, stored: bool) -> None:
+        repository.write(RECORD_PATH, record_text(RECORD, "record", "## One\n\na\n\n## Two\n\nb"))
+        repository.commit("Before Changes")
+        repository.start_branch("both")
+        for number, (one, two, part) in ((2, ("A", "b", "§ One")), (3, ("A", "B", "§ Two"))):
+            repository.write(RECORD_PATH, record_text(RECORD, "record", f"## One\n\n{one}\n\n## Two\n\n{two}"))
+            path = repository.write_change(change_uuid(number), [Covered(RECORD, "altered")])
+            if stored:
+                text = (
+                    (repository.path / path)
+                    .read_text()
+                    .replace("covers_records:", f'changed_sections: {{{RECORD_PATH}: ["{part}"]}}\ncovers_records:')
+                )
+                repository.write(path, text)
+            repository.commit(f"Edit {part}", change_uuid(number))
+
+    @pytest.mark.parametrize(("method", "read_from"), [("merge", "commits"), ("squash", "stored")])
+    def test_each_change_is_given_the_part_it_made(self, tmp_path: Path, method: str, read_from: str) -> None:
+        repository = Repository(tmp_path)
+        self._two_changes_on_two_sections(repository, stored=method == "squash")
+        repository.merge("both", method)
+        found = parts.version_parts(refresh(tmp_path), tmp_path, RECORD)
+        assert [version.number for version in found] == [1, 2]
+        assert [(part.change_uuid, part.sections, part.read_from) for part in found[1].parts] == [
+            (change_uuid(2), ("§ One",), read_from),
+            (change_uuid(3), ("§ Two",), read_from),
+        ]
+        assert found[0].parts == ()
+
+    def test_the_parts_command_names_each_version_and_its_changes(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = Repository(tmp_path)
+        self._two_changes_on_two_sections(repository, stored=False)
+        repository.merge("both", "merge")
+        assert versions_main(["--root", str(tmp_path), "parts", RECORD]) == 0
+        out = capsys.readouterr().out.splitlines()
+        assert out[0].startswith("v1 first") and out[1].startswith("v2 altered")
+        assert out[2] == f"  {change_uuid(2)} altered: § One (commits)"
+
+    def test_hunks_name_the_lines_each_side_holds(self) -> None:
+        assert parts.hunks_between("a\nb\nc", "a\nB\nc\nd") == [Hunk((2,), (2,)), Hunk((), (4,))]
+        assert parts.hunks_between("same", "same") == []
+
+
+class TestLanding:
+    def test_each_commit_is_landed_by_the_first_parent_commit_that_brought_it(self) -> None:
+        line = [history.LineCommit("m1", 1), history.LineCommit("m2", 2)]
+        parents = {"m1": ("root", "b1"), "b1": ("root",), "m2": ("m1", "b3"), "b3": ("b2",), "b2": ("b1",)}
+        landing = index.landed_by(line, parents)
+        assert landing == {"m1": "m1", "b1": "m1", "m2": "m2", "b3": "m2", "b2": "m2"}  # root is before the range's line

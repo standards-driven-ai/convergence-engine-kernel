@@ -26,6 +26,7 @@ INDEX = ":"  # the tree git is about to commit
 CHANGED_PATHS_FIELD = "changed_paths"
 BRANCH_COMMITS_FIELD = "branch_commits"
 ASSUMPTION_PATHS_FIELD = "assumption_paths"
+CHANGED_SECTIONS_FIELD = "changed_sections"
 
 
 @dataclass(frozen=True)

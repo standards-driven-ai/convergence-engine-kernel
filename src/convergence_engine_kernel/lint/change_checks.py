@@ -145,7 +145,7 @@ def check_change_sign_offs(
     return findings
 
 
-STORED_FIELDS = ("changed_paths", "branch_commits", "assumption_paths")
+STORED_FIELDS = ("changed_paths", "branch_commits", "assumption_paths", "changed_sections")
 
 
 def _is_assumption_paths(value: Any) -> bool:
@@ -158,11 +158,18 @@ def _is_assumption_paths(value: Any) -> bool:
     )
 
 
+def _is_changed_sections(value: Any) -> bool:
+    return isinstance(value, dict) and all(
+        isinstance(path, str) and isinstance(labels, list) and all(isinstance(label, str) for label in labels)
+        for path, labels in value.items()
+    )
+
+
 def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callable[[str], str], squash_merge_allowed: bool) -> list[Finding]:
-    """Where squash merging is off, no Change stores `changed_paths`, `branch_commits` or `assumption_paths`: git gives them
-    (CHANGE_PATHS_POLICY). Where it is on, they are required before the Change merges, which `engine-lint commits` checks;
-    `branch_commits` is a list of full commit hashes, and `assumption_paths` maps each Assumption's UUID to a list of
-    paths, wherever they are."""
+    """Where squash merging is off, no Change stores `changed_paths`, `branch_commits`, `assumption_paths` or
+    `changed_sections`: git gives them (CHANGE_PATHS_POLICY). Where it is on, they are required before the Change merges,
+    which `engine-lint commits` checks; `branch_commits` is a list of full commit hashes, `assumption_paths` maps each
+    Assumption's UUID to a list of paths, and `changed_sections` each path to a list of section labels, wherever they are."""
     findings: list[Finding] = []
     for summary in summaries:
         if summary.kind_name != CHANGE_KIND:
@@ -179,6 +186,9 @@ def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callabl
             findings.append(Finding("CHANGE_PATHS_POLICY", summary.path, "branch_commits is a list of full, lowercase commit hashes"))
         if "assumption_paths" in fields and not _is_assumption_paths(fields["assumption_paths"]):
             message = "assumption_paths maps each Assumption's UUID to a list of the paths committed under it"
+            findings.append(Finding("CHANGE_PATHS_POLICY", summary.path, message))
+        if "changed_sections" in fields and not _is_changed_sections(fields["changed_sections"]):
+            message = "changed_sections maps each Markdown path to a list of the sections its commits altered"
             findings.append(Finding("CHANGE_PATHS_POLICY", summary.path, message))
     return findings
 

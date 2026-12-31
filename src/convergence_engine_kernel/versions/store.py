@@ -1,8 +1,8 @@
 """SQLite effects for the version index: open it, write rows, read rows. No decisions about what to count.
 
 The index is a local cache in the clone's shared git directory, so every worktree uses one copy. It is never committed,
-may be deleted at any time, and is rebuilt from history alone. Its own format mark (`INDEX_FORMAT`) is compared on open,
-and a mismatch or a damaged file means delete and rebuild.
+may be deleted at any time, and is rebuilt from history alone. Its own format mark (`INDEX_FORMAT`) names its file and is
+compared on open; a mismatch or a damaged file means delete and rebuild.
 """
 
 import json
@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 INDEX_DIRECTORY = "convergence-engine"
-INDEX_FILE = "versions.sqlite"
-INDEX_FORMAT = "3"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
+INDEX_FORMAT = "4"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
+# Named by its format, so worktrees of one clone running kernels of different formats each keep their own index and
+# never delete one another's while it is open.
+INDEX_FILE = f"versions-{INDEX_FORMAT}.sqlite"
 BUSY_TIMEOUT_SECONDS = 30
 
 TABLES = (
@@ -30,8 +32,12 @@ TABLES = (
         commit_id TEXT NOT NULL, change_uuid TEXT, record_uuid TEXT NOT NULL, path TEXT NOT NULL)""",
     "CREATE INDEX touches_by_change ON touches (change_uuid)",
     "CREATE INDEX touches_by_record ON touches (record_uuid)",
+    # A version: a commit on the line that changed a record's text, and the Changes whose commits made that text.
+    "CREATE TABLE landings (seq INTEGER NOT NULL, record_uuid TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (record_uuid, seq))",
+    "CREATE TABLE landing_changes (seq INTEGER NOT NULL, record_uuid TEXT NOT NULL, change_uuid TEXT NOT NULL)",
+    "CREATE INDEX landing_changes_by_record ON landing_changes (record_uuid, seq)",
 )
-DATA_TABLES = ("line_commits", "changes", "covered", "change_edits", "touches")
+DATA_TABLES = ("line_commits", "changes", "covered", "change_edits", "touches", "landings", "landing_changes")
 
 
 @dataclass(frozen=True)
@@ -48,15 +54,6 @@ class TouchRow:
     change_uuid: str | None
     record_uuid: str
     path: str
-
-
-@dataclass(frozen=True)
-class VersionRow:
-    seq: int
-    commit_id: str
-    committed_at: int
-    change_uuid: str
-    effect: str
 
 
 def index_path(common_git_directory: Path) -> Path:
@@ -161,6 +158,38 @@ def insert_touches(conn: sqlite3.Connection, rows: Iterable[TouchRow]) -> None:
     )
 
 
+@dataclass(frozen=True)
+class LandingRow:
+    seq: int
+    record_uuid: str
+    path: str
+    change_uuids: tuple[str, ...]  # the Changes whose commits made this text; none for history before Changes
+
+
+def insert_landings(conn: sqlite3.Connection, rows: Iterable[LandingRow]) -> None:
+    rows = list(rows)
+    conn.executemany("INSERT INTO landings (seq, record_uuid, path) VALUES (?, ?, ?)", [(r.seq, r.record_uuid, r.path) for r in rows])
+    conn.executemany(
+        "INSERT INTO landing_changes (seq, record_uuid, change_uuid) VALUES (?, ?, ?)",
+        [(row.seq, row.record_uuid, change_uuid) for row in rows for change_uuid in row.change_uuids],
+    )
+
+
+def landings_many(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> dict[str, list[int]]:
+    """For each record, where on the line each of its versions began, oldest first: one query."""
+    wanted = set(record_uuids)
+    found: dict[str, list[int]] = {record_uuid: [] for record_uuid in wanted}
+    query = f"SELECT record_uuid, seq FROM landings WHERE record_uuid {IN_SET} ORDER BY seq"
+    for record_uuid, seq in conn.execute(query, (_json_set(wanted),)):
+        found[str(record_uuid)].append(int(seq))
+    return found
+
+
+def landing_paths(conn: sqlite3.Connection, record_uuid: str) -> dict[int, str]:
+    """Where on the line each version of the record began, to the record's path there."""
+    return {int(seq): str(path) for seq, path in conn.execute("SELECT seq, path FROM landings WHERE record_uuid = ?", (record_uuid,))}
+
+
 def line_seq(conn: sqlite3.Connection, commit_id: str) -> int | None:
     row = conn.execute("SELECT seq FROM line_commits WHERE commit_id = ?", (commit_id,)).fetchone()
     return int(row[0]) if row else None
@@ -176,12 +205,6 @@ def newest_seq_at_or_before(conn: sqlite3.Connection, timestamp: int) -> int | N
     return int(row[0]) if row and row[0] is not None else None
 
 
-def record_versions(conn: sqlite3.Connection, record_uuid: str) -> list[VersionRow]:
-    query = """SELECT covered.seq, commit_id, committed_at, change_uuid, effect FROM covered
-        JOIN line_commits ON line_commits.seq = covered.seq WHERE record_uuid = ? ORDER BY covered.seq, change_uuid"""
-    return [VersionRow(int(s), str(c), int(t), str(u), str(e)) for s, c, t, u, e in conn.execute(query, (record_uuid,))]
-
-
 @dataclass(frozen=True)
 class ChangeSinceRow:
     seq: int
@@ -193,6 +216,7 @@ class ChangeSinceRow:
     counted: bool = True  # False where the Change makes no version of the record (a backlog item)
 
 
+UNDECLARED_EFFECT = "undeclared"  # a Change whose commits changed a record its covers_records does not name
 IN_SET = "IN (SELECT value FROM json_each(?))"  # a whole set passed as one JSON array, so one query reads it
 
 
@@ -201,23 +225,36 @@ def _json_set(values: Iterable[object]) -> str:
 
 
 def record_changes_many(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> dict[str, list[ChangeSinceRow]]:
-    """For each record, every Change covering it that reached the line, oldest first, with its record's path: one query
+    """For each record, every Change listed against it on the line, oldest first: each Change whose commits made one of its
+    versions, at that version, with the effect it declares (`undeclared` where it declares none); and each Change that
+    declares the record without its commits touching it (a supersession), where its record reached the line. One query
     however many records."""
-    query = f"""SELECT covered.record_uuid, covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path,
-        counted FROM covered JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
-        WHERE covered.record_uuid {IN_SET} ORDER BY covered.seq, covered.change_uuid"""
+    query = f"""SELECT lc.record_uuid, lc.seq, commit_id, committed_at, lc.change_uuid, coalesce(covered.effect, ?),
+            coalesce(changes.path, ''), coalesce(covered.counted, 1)
+        FROM landing_changes AS lc JOIN line_commits ON line_commits.seq = lc.seq
+        LEFT JOIN covered ON covered.change_uuid = lc.change_uuid AND covered.record_uuid = lc.record_uuid
+        LEFT JOIN changes ON changes.change_uuid = lc.change_uuid
+        WHERE lc.record_uuid {IN_SET}
+        UNION ALL
+        SELECT covered.record_uuid, covered.seq, commit_id, committed_at, covered.change_uuid, effect, changes.path, counted
+        FROM covered JOIN line_commits ON line_commits.seq = covered.seq JOIN changes ON changes.change_uuid = covered.change_uuid
+        WHERE covered.record_uuid {IN_SET} AND NOT EXISTS (SELECT 1 FROM landing_changes AS l
+            WHERE l.record_uuid = covered.record_uuid AND l.change_uuid = covered.change_uuid)
+        ORDER BY 2, 5"""
     wanted = set(record_uuids)
     found: dict[str, list[ChangeSinceRow]] = {record_uuid: [] for record_uuid in wanted}
-    for r, s, c, t, u, e, p, n in conn.execute(query, (_json_set(wanted),)):
+    as_json = _json_set(wanted)
+    for r, s, c, t, u, e, p, n in conn.execute(query, (UNDECLARED_EFFECT, as_json, as_json)):
         found[str(r)].append(ChangeSinceRow(int(s), str(c), int(t), str(u), str(e), str(p), bool(n)))
     return found
 
 
 def known_records(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> set[str]:
     """The records among those given that the line holds any history of: one query."""
-    query = f"SELECT record_uuid FROM covered WHERE record_uuid {IN_SET} UNION SELECT record_uuid FROM touches WHERE record_uuid {IN_SET}"
+    query = f"""SELECT record_uuid FROM covered WHERE record_uuid {IN_SET} UNION SELECT record_uuid FROM touches WHERE record_uuid {IN_SET}
+        UNION SELECT record_uuid FROM landings WHERE record_uuid {IN_SET}"""
     wanted = _json_set(record_uuids)
-    return {str(row[0]) for row in conn.execute(query, (wanted, wanted))}
+    return {str(row[0]) for row in conn.execute(query, (wanted, wanted, wanted))}
 
 
 def line_commits_at(conn: sqlite3.Connection, seqs: Iterable[int]) -> dict[int, tuple[str, int]]:
@@ -233,7 +270,7 @@ def merged_changes(conn: sqlite3.Connection, change_uuids: Iterable[str]) -> set
 
 
 def record_is_known(conn: sqlite3.Connection, record_uuid: str) -> bool:
-    for table in ("covered", "touches"):
+    for table in ("covered", "touches", "landings"):
         if conn.execute(f"SELECT 1 FROM {table} WHERE record_uuid = ? LIMIT 1", (record_uuid,)).fetchone():
             return True
     return False

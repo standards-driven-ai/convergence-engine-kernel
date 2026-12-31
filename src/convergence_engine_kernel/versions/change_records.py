@@ -2,7 +2,8 @@
 
 A Change record lives in `changes/{YYYY}/{MM}/{DD}/`, the UTC day its time-ordered UUID was minted, so no folder
 grows past one day of Changes and the folder is worked out from the UUID alone. It declares each record it covers in
-`covers_records`, each with an `effect`; `altered` and `migrated` raise the record's number, every other effect does not.
+`covers_records`, each with an `effect`; each version of a record lists its Changes with their effects, and only `altered`
+puts a citation out of date.
 """
 
 import datetime

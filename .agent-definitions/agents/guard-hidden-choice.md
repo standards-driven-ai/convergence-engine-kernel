@@ -8,7 +8,7 @@ model: claude-opus-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *", "uv run --frozen engine-context-retrieval *", "engine-context-retrieval *"]
-applies_guardrail: {record_kind: guardrail, record_uuid: 858a7878-9979-4474-927f-dd6ae620d901, record_title: "Hidden Choice", version: v1+509997}
+applies_guardrail: {record_kind: guardrail, record_uuid: 858a7878-9979-4474-927f-dd6ae620d901, record_title: "Hidden Choice", version: v2+509997}
 ---
 
 # Reviewer for Hidden Choice

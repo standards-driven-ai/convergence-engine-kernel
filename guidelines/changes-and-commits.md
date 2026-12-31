@@ -13,6 +13,11 @@ governed_by:
   - {record_kind: decision, record_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, record_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is", backs_section: "Assumption Trailers"}
   - {record_kind: decision, record_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, record_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is", backs_section: "Squash Merging"}
   - {record_kind: decision, record_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, record_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is", backs_section: "The Checks"}
+  - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Merge Policy"}
+  - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Merges, Squashes and Rebases"}
+  - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Squash Merging"}
+  - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "The Checks"}
+  - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Commits That Fail Lint on Their Own Tree"}
 ---
 
 # Changes and Commits
@@ -34,7 +39,8 @@ It also names what made it, in `recorded_by`: the agent definition at its versio
 
 - **Every repository requires Changes**, workspaces included: `changes_required` is on unless a repository's `.engine-lint.yaml` turns it off. A repository meets the requirement when it moves its kernel pin to one with this support, so the pull request that moves the pin installs the hooks (`task install`) and records its first Change, which that pull request's commits name (`backlog:changes-required-in-every-repository`).
 - Two keys in `.engine-lint.yaml` set the merge policy (`registry:configuration-keys`): `changes_required` (every commit names a Change; on by default) and `squash_merge_allowed` (off by default). Who must sign a Change is `change_signer` in `.engine-review.yaml` (`registry:configuration-keys`).
-- Pull requests merge by merge commit or rebase. Squash only where `squash_merge_allowed: true`, which is set to match the host's merge settings when the steward is initialized, and by hand until that step is built (`backlog:changes-required-in-every-repository`).
+- **Pull requests land by merge commit.** Squash only where `squash_merge_allowed: true`, which is set to match the host's merge settings when the steward is initialized, and by hand until that step is built (`backlog:changes-required-in-every-repository`).
+- **A rebase merge, a fast-forward and a direct push to the default branch are unsupported and refused** (`CHANGE_LANDED_BY_MERGE`). Each puts every commit of a pull request on the first-parent line, where each would be a version of every record it changes (`guideline:versioning` § A Record's Number) and a commit that fails lint on its own tree would sit (§ Commits That Fail Lint on Their Own Tree). There is no setting for linear history yet (`backlog:a-setting-for-linear-history-on-the-default-branch`).
 - No setting here is read from an environment variable.
 
 ## Which Change a Commit Belongs To
@@ -60,7 +66,7 @@ A backlog item records work found, not a change to what the repository does, so 
 
 - **A clean merge carries no trailer.** It is clean when its tree is the one git's own merge of its parents gives without conflict.
 - **A merge that resolves conflicts**, or leaves its tree differing from git's merge, carries the trailer of each Change whose commits, on either side since the merge base, touched a path it resolved. When no such commit names one, the rule above decides, over the resolved paths.
-- **A rebase** replays each commit as `git cherry-pick` would (git-rebase Documentation, Git project, https://git-scm.com/docs/git-rebase, § Description, read 2026-12-16), message and trailer with it.
+- **A rebase** of a branch replays each commit as `git cherry-pick` would (git-rebase Documentation, Git project, https://git-scm.com/docs/git-rebase, § Description, read 2026-12-16), message and trailer with it. A branch may be rebased before it merges; it still lands by merge commit.
 - **A squash** (`git merge --squash`, which stages the merged result for one ordinary commit: git-merge Documentation, Git project, https://git-scm.com/docs/git-merge, `--squash`, read 2026-12-16; and a host's squash merge) carries one trailer for each Change whose record it adds; with none, it belongs to those Changes. Several are refused where squash merging is off, by the hook and on the default branch (`CHANGE_SQUASH_ALLOWED`).
 
 ## Squash Merging
@@ -72,9 +78,10 @@ A squash merge of several commits keeps neither the commits' trailers nor which 
 - In the pull request, each Change's `changed_paths` equals what its commits change, and its `branch_commits` are its commits (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
 - On the default branch, a squash commit's changed paths are the union of its Changes' `changed_paths`; a path listed that exists on neither side (added and removed again) is allowed (`CHANGE_PATHS_MATCH_SQUASH`).
 
+- Beside them, each Change stores `changed_sections`, written by the same command: for each Markdown file its commits change, other than a Change record, the sections they altered, named as the context tool names them. It keeps which Change made which part of a version once the squash has dropped the commits: `task versions -- parts UUID` reads it (`guideline:versioning` § A Record's Number). In the pull request it equals what the commits altered (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
 - Beside them, each Change stores `assumption_paths`, written by the same command: for each Assumption its commits name in a `Relies-On-Assumption-UUID` trailer, the paths those commits change, Change and Assumption records left out, since the squash keeps none of those trailers either (§ Assumption Trailers). In the pull request they equal what those commits change (`CHANGE_PATHS_POLICY` when missing, `CHANGE_PATHS_MATCH_SQUASH` when different).
 
-Where it is off, no Change stores `changed_paths`, `branch_commits` or `assumption_paths` (`CHANGE_PATHS_POLICY`): git gives them from the commits that name it.
+Where it is off, no Change stores `changed_paths`, `branch_commits`, `changed_sections` or `assumption_paths` (`CHANGE_PATHS_POLICY`): git gives them from the commits that name it.
 
 ## Repairing Commits Made Without the Hook
 
@@ -102,9 +109,9 @@ A commit names each Assumption its files rest on in a `Relies-On-Assumption-UUID
 | `CHANGE_COMMIT_TRAILED` | A commit names no Change where Changes are required and it is not backlog-only (§ Backlog-Only Changes), or several outside a squash; a clean merge names one; a resolving merge names none where required |
 | `CHANGE_TRAILER_RESOLVES` | A trailer is not a version 7 UUID, names no Change record at `head`, or, outside a merge, names a Change already merged |
 | `CHANGE_HAS_COMMITS` | A Change opened in the range has no commit that changes anything but Change records |
-| `CHANGE_RECORDS_IN_COMMITS` | A Change declares a record its commits did not touch, its commits touch a record it does not declare, two Changes alter one record, its record is outside its day's folder, or, on the default branch, a merged Change record was edited (`guideline:versioning` § The Index) |
-| `CHANGE_PATHS_POLICY` | Where squash is allowed, a Change opened in the range stores no `changed_paths`, or no `assumption_paths` where its commits name an Assumption; where it is not, any Change stores them (record lint) |
-| `CHANGE_PATHS_MATCH_SQUASH` | Where squash is allowed, stored paths differ from the commits', `assumption_paths` from what the commits naming each Assumption change, or a squash commit's paths from its Changes' |
+| `CHANGE_RECORDS_IN_COMMITS` | A Change declares a record its commits did not touch, its commits touch a record it does not declare, its record is outside its day's folder, or, on the default branch, a merged Change record was edited (`guideline:versioning` § The Index) |
+| `CHANGE_PATHS_POLICY` | Where squash is allowed, a Change opened in the range stores no `changed_paths`, no `changed_sections` where its commits alter Markdown sections, or no `assumption_paths` where its commits name an Assumption; where it is not, any Change stores them (record lint) |
+| `CHANGE_PATHS_MATCH_SQUASH` | Where squash is allowed, stored paths differ from the commits', `changed_sections` from the sections they altered, `assumption_paths` from what the commits naming each Assumption change, or a squash commit's paths from its Changes' |
 | `ASSUMPTION_TRAILER_RESOLVES` | A `Relies-On-Assumption-UUID` trailer names no Assumption record at `head` |
 | `ASSUMPTION_TRAILER_RELIED_ON` | A commit names an Assumption its Change does not list in `relies_on_assumptions` |
 | `ASSUMPTION_TRAILER_REPAIR` | A repair or release trailer names no Assumption record at the range's tip, or a release names a file no earlier commit holds under that Assumption |
@@ -113,7 +120,18 @@ A commit names each Assumption its files rest on in a `Relies-On-Assumption-UUID
 | `ASSUMPTION_FILL` | An Assumption the range adds is recorded without asking under `advanced.assumptions.gap_filling: ask`, or names a loss |
 | `ASSUMPTION_STANDARDS_GAP` | An Assumption the range adds fills a gap in the standards for an owner who has `advanced.assumptions.gaps_proposed_as_standard_changes` on |
 | `CHANGE_SQUASH_ALLOWED` | With `--default-branch`, a commit landed carrying several Changes where squash merging is off |
+| `CHANGE_LANDED_BY_MERGE` | With `--default-branch`, a commit landed on the first-parent line that is neither a merge commit, nor the root, nor, where squash merging is on, a squash: one adding the record of a Change opened in the range. A rebase merge, a fast-forward and a direct push are refused (§ Merge Policy) |
 | `CHANGE_REVIEWED` | A Change opened in the range carries neither a member's mark nor, where none of its paths requires one, a guardrail's pass shown by a run log the range adds. `change_signer` is read from the tree that merges the Change |
 | `CHANGED_PART_BACKED` | Where a standard's header names a Decision the range adds, a part of it the range adds, changes, moves or retitles is named in `backs_section` on no such Decision's entry, by its heading or one above it; a removed part is answered for by the part above it, and a removed top-level part or a changed opening by a new Decision backing the standard whole. A standard the range adds is backed whole or part by part; the header is no part. A top-level part only correcting commits changed, each under Changes recording the standard `corrected`, needs no Decision. Read from where the base meets the head (`decision:2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them`) |
 
 Record lint (`engine-lint .`) keeps checking each Change on its own: `CHANGE_COVERS`, `CHANGE_REQUEST_LINK`, `CHANGE_SIGN_OFF` and `CHANGE_UNSIGNED`, with a Change's paths read from its commits where it stores none.
+
+## Commits That Fail Lint on Their Own Tree
+
+Only a pull request's final commit must pass lint. The `pre-commit` hook lints the working directory, which holds more than the commit being made, so a commit can pass the hook while its own tree fails. In the kernel's pull request #17, 72 of 296 commits failed lint on their own tree, from three causes:
+
+1. **A shape change committed one record a commit.** Each other open Change record stays in the old shape until its own commit names its Change (56 of the 72).
+2. **A citation of a record a later commit, under another Change, adds** (9).
+3. **A kind changed apart from its template or vocabulary** (7).
+
+The root is that a commit names one Change while the working directory holds the work of several. Where two Changes each cite what the other adds, no order of their commits passes at every step. A fault is searched along the default branch's first-parent line, where every tree is a merged head that passed. A narrow exception for migrating commits is recorded with its trigger, a second pull request with a like share (`backlog:a-migrating-commit-may-reshape-another-open-changes-record`).

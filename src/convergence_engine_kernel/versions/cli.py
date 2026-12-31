@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.lint.config import CONFIG_FILE
-from convergence_engine_kernel.versions import history, numbering, queries, text_diffs
+from convergence_engine_kernel.versions import history, numbering, parts, queries, text_diffs
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 from convergence_engine_kernel.versions.citations import citations_of
 from convergence_engine_kernel.versions.index import VersionIndex, pull_request_index, refresh
@@ -68,7 +68,7 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         return 0
     if command == "check-changes":
         pull_request = pull_request_index(root, arguments.base, arguments.head)
-        return _print_agreement(queries.agreement_problems(pull_request, _index_registries(root), one_pull_request=True))
+        return _print_agreement(queries.agreement_problems(pull_request, _index_registries(root)))
     if command == "diff" and arguments.base:
         return _diff(root, pull_request_index(root, arguments.base, "HEAD"), arguments.record_uuid, arguments.change)
     index = refresh(root, arguments.branch, rebuild=command == "refresh" and arguments.rebuild)
@@ -76,6 +76,7 @@ def _run(arguments: argparse.Namespace, root: Path) -> int:
         "refresh": lambda: _say(f"engine-versions: {index.branch_ref} indexed to {index.tip} ({index.tip_seq} commits)"),
         "number": lambda: _number(root, index, arguments.record_uuid, arguments.at),
         "list": lambda: _list(index, arguments.record_uuid),
+        "parts": lambda: _parts(root, index, arguments.record_uuid),
         "diff": lambda: _diff(root, index, arguments.record_uuid, arguments.change),
         "stale": lambda: _stale(root, index, arguments.paths),
         "at-date": lambda: _at_date(index, arguments.moment),
@@ -119,8 +120,19 @@ def _number(root: Path, index: VersionIndex, record_uuid: str, at: str | None) -
 
 
 def _list(index: VersionIndex, record_uuid: str) -> int:
-    for version in queries.record_versions(index, record_uuid):
-        print(f"{version.number} {version.effect} {version.change_uuid} {version.commit_id} {version.committed_on.isoformat()}")
+    """Each version: its number, whether it altered the record's meaning, its commit and day, and the Changes that made it."""
+    for state in queries.record_states(index, record_uuid):
+        changes = " ".join(f"{change_uuid}:{effect}" for change_uuid, effect in state.changes) or "before-changes"
+        print(f"v{state.number} {state.meaning} {state.commit_id} {state.committed_on.isoformat()} {changes}")
+    return 0
+
+
+def _parts(root: Path, index: VersionIndex, record_uuid: str) -> int:
+    """Each version, and the part of the record each of its Changes made: from its commits, or what it stored before a squash."""
+    for version in parts.version_parts(index, root, record_uuid):
+        print(f"v{version.number} {version.meaning} {version.commit_id}")
+        for part in version.parts:
+            print(f"  {part.change_uuid} {part.effect}: {'; '.join(part.sections) or 'no part of its own'} ({part.read_from})")
     return 0
 
 
@@ -162,7 +174,11 @@ def build_parser() -> argparse.ArgumentParser:
     number = commands.add_parser("number", help="a record's number, for display")
     number.add_argument("record_uuid")
     number.add_argument("--at", help="a commit on the default branch's first-parent line (default: its tip)")
-    commands.add_parser("list", help="every Change that reached the default branch for a record").add_argument("record_uuid")
+    listing = commands.add_parser("list", help="every version of a record, whether it altered its meaning, and the Changes that made it")
+    listing.add_argument("record_uuid")
+    commands.add_parser("parts", help="which Change made which part of each version of a record, a squash's included").add_argument(
+        "record_uuid"
+    )
     diff = commands.add_parser("diff", help="what a Change's commits did to a record, a migration's included")
     diff.add_argument("record_uuid")
     diff.add_argument("change", help="the Change's UUID, or its end (six characters at least)")

@@ -618,7 +618,9 @@ class TestTheRangeChecks:
         repository.commit("landed under none")
         repository.write(".engine-review.yaml", yaml.safe_dump({"change_signer": "person"}))
         repository.commit("signing from now on", "--no-verify")
-        assert self.check(repository, MergePolicy(changes_required=False), base=start, landed=True) == []
+        findings = self.check(repository, MergePolicy(changes_required=False), base=start, landed=True)
+        # Both commits land directly on main, which the landing check reports; the mode is what is asserted here.
+        assert [finding for finding in findings if finding.check_id != "CHANGE_LANDED_BY_MERGE"] == []
 
     def test_a_clean_merge_with_a_trailer_is_reported(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
@@ -661,6 +663,73 @@ class TestTheRangeChecks:
         repository.commit("squash", "--no-verify", "--trailer", f"Change-UUID: {C1}", "--trailer", f"Change-UUID: {C2}")
         assert "CHANGE_SQUASH_ALLOWED" in ids(self.check(repository, base=start, landed=True))
         assert "CHANGE_SQUASH_ALLOWED" not in ids(self.check(repository, SQUASH, base=start, landed=True))
+
+    def _landed(self, repository: TrailerRepository, method: str) -> str:
+        """The work branch, of two commits under one Change, landed on main by `method`; main's tip before it."""
+        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "one"))
+        repository.commit("one")
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "two"))
+        repository.commit("two")
+        repository.git("checkout", "-q", "main")
+        start = repository.head()
+        if method == "merge":
+            repository.git("merge", "-q", "--no-ff", "-m", "Merge work", "work")
+        elif method == "squash":
+            repository.git("merge", "-q", "--squash", "work")
+            repository.commit("Squash work", "--no-verify")
+        else:
+            repository.git("merge", "-q", "--ff-only", "work")
+        return start
+
+    def test_a_pull_request_landed_by_merge_commit_passes_the_landing_check(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        start = self._landed(repository, "merge")
+        assert "CHANGE_LANDED_BY_MERGE" not in ids(self.check(repository, base=start, landed=True))
+
+    @pytest.mark.parametrize("policy", [REQUIRED, SQUASH])
+    def test_a_fast_forward_or_rebase_landing_is_refused_for_each_commit_that_is_no_squash(
+        self, tmp_path: Path, policy: MergePolicy
+    ) -> None:
+        repository = self._pull_request(tmp_path)
+        start = self._landed(repository, "fast-forward")
+        landed = [
+            finding for finding in self.check(repository, policy, base=start, landed=True) if finding.check_id == "CHANGE_LANDED_BY_MERGE"
+        ]
+        # Where squash merging is on, the first commit adds the Change record, so it could be a squash; the second cannot.
+        assert len(landed) == (1 if policy.squash_merge_allowed else 2)
+        assert "a rebase merge, a fast-forward or a direct push" in landed[0].message
+
+    def test_a_squash_lands_only_where_squash_merging_is_on(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        start = self._landed(repository, "squash")
+        assert "CHANGE_LANDED_BY_MERGE" in ids(self.check(repository, base=start, landed=True))
+        assert "CHANGE_LANDED_BY_MERGE" not in ids(self.check(repository, SQUASH, base=start, landed=True))
+
+    def test_the_landing_check_reads_only_what_landed_on_the_default_branch(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        self._landed(repository, "merge")
+        repository.git("checkout", "-q", "work")
+        assert "CHANGE_LANDED_BY_MERGE" not in ids(self.check(repository))
+
+    def test_where_squash_is_allowed_a_change_stores_the_sections_its_commits_altered(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path, {"squash_merge_allowed": True})
+        path = repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.commit("add")
+        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text") + "\n## Part\n\nNew.\n")
+        repository.commit("part")
+        assert any("changed_sections" in finding.message for finding in self.check(repository, SQUASH))
+        write_changed_paths(repository.root, "main", SQUASH)
+        stored = yaml.safe_load((repository.root / path).read_text().split("---\n")[1])["changed_sections"]
+        assert stored == {"guidelines/g.md": ["the whole file (added)", "§ Part (added)"]}
+        repository.commit("paths", "--trailer", f"Change-UUID: {C1}")
+        assert self.check(repository, SQUASH) == []
+        text = (repository.root / path).read_text().replace('"§ Part (added)"', '"§ Other"')
+        repository.write(path, text)
+        repository.commit("tampered", "--trailer", f"Change-UUID: {C1}")
+        findings = [finding for finding in self.check(repository, SQUASH) if "changed_sections" in finding.message]
+        assert ids(findings) == ["CHANGE_PATHS_MATCH_SQUASH"] and "guidelines/g.md" in findings[0].message
 
     def test_a_squash_commits_paths_are_the_union_of_its_changes_changed_paths(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)

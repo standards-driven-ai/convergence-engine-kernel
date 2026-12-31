@@ -12,8 +12,10 @@ from convergence_engine_kernel.versions.cli import main as versions_main
 from convergence_engine_kernel.versions.index import refresh
 from convergence_engine_kernel.versions.numbering import (
     numbered_front_matter,
+    numbers_now,
     open_change_coverage,
     open_change_migrations,
+    renumbered_front_matter,
     version_to_cite,
     versioned_read_points,
 )
@@ -95,16 +97,16 @@ class TestResolvingVersions:
         found = queries.cited_commit(index, tmp_path, citation("v3"))
         assert isinstance(found, queries.VersionNotResolvable) and "v2 is its newest" in found.detail
 
-    def test_a_record_made_before_change_records_has_its_state_when_versioning_began_as_v1(self, tmp_path: Path) -> None:
+    def test_a_record_made_before_change_records_has_its_first_landing_as_v1(self, tmp_path: Path) -> None:
         repository = Repository(tmp_path)
         repository.write(RECORD_PATH, record_text(RECORD, "record", "Before Changes."))
         before = repository.commit("Add the record, before Change records")
         repository.write("notes.md", "unrelated\n")
-        last_of_first = repository.commit("Unrelated")
+        unrelated = repository.commit("Unrelated")
         alter(repository, 2, "Second.")
         index = refresh(tmp_path)
         found = queries.cited_commit(index, tmp_path, citation("v1"))
-        assert isinstance(found, queries.CitedCommit) and found.commit == last_of_first and found.commit != before
+        assert isinstance(found, queries.CitedCommit) and found.commit == before and found.commit != unrelated
         assert queries.citation_state(index, tmp_path, citation("v1")).status == "out-of-date"
 
     def test_a_pending_version_resolves_by_its_tag_whatever_its_base(self, tmp_path: Path) -> None:
@@ -200,12 +202,11 @@ class TestVersionToCite:
         assert versions_main(["--root", str(tmp_path), "cite", OTHER]) == 2
         assert "takes no version" in capsys.readouterr().err
 
-    def test_several_open_changes_need_one_named(self, tmp_path: Path) -> None:
+    def test_of_several_open_changes_the_earliest_is_named_and_any_may_be(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
-        coverage = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
-        with pytest.raises(InvalidArgument):
-            version_to_cite(index, RECORD, coverage, None)
+        coverage = {change_uuid(8): frozenset({RECORD}), change_uuid(7): frozenset({RECORD})}
+        assert version_to_cite(index, RECORD, coverage, None) == f"v1+{tag(change_uuid(7))}"
         assert version_to_cite(index, RECORD, coverage, change_uuid(8)) == f"v1+{tag(change_uuid(8))}"
         with pytest.raises(InvalidArgument):
             version_to_cite(index, RECORD, coverage, change_uuid(9))
@@ -217,20 +218,19 @@ class TestVersionToCite:
         migrating = {change_uuid(7): frozenset({RECORD})}
         assert version_to_cite(index, RECORD, coverage, None, migrating) == f"v1+{tag(change_uuid(8))}"
 
-    def test_only_migrating_changes_still_need_one_named(self, tmp_path: Path) -> None:
+    def test_of_only_migrating_changes_the_earliest_is_named(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
         coverage = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
         migrating = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
-        with pytest.raises(InvalidArgument):
-            version_to_cite(index, RECORD, coverage, None, migrating)
+        assert version_to_cite(index, RECORD, coverage, None, migrating) == f"v1+{tag(change_uuid(7))}"
 
     def test_a_change_migrating_another_record_does_not_give_way(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
-        coverage = {change_uuid(7): frozenset({RECORD, OTHER}), change_uuid(8): frozenset({RECORD})}
-        with pytest.raises(InvalidArgument):
-            version_to_cite(index, RECORD, coverage, None, {change_uuid(7): frozenset({OTHER})})
+        coverage = {change_uuid(8): frozenset({RECORD, OTHER}), change_uuid(7): frozenset({RECORD})}
+        # Neither only migrates RECORD, so neither gives way: the earliest is named.
+        assert version_to_cite(index, RECORD, coverage, None, {change_uuid(8): frozenset({OTHER})}) == f"v1+{tag(change_uuid(7))}"
 
     def test_migrating_coverage_is_read_from_the_open_change_records(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
@@ -287,3 +287,36 @@ class TestRetiredReadPoints:
         found = versioned_read_points(front_matter, self.number_at)
         assert (found.rewritten, found.unresolved) == (0, 2)
         assert found.text == front_matter  # the result's read point stays while any citation still needs it
+
+
+class TestRenumbering:
+    """At the pin move that brings the count of states, citations written under the count of altering Changes are moved."""
+
+    def test_a_merged_v1_takes_the_number_now_and_a_pending_version_is_left(self) -> None:
+        front = f"cites_decisions:\n  - {{record_kind: decision, record_uuid: {RECORD}, version: v1}}\n"
+        front += f"  - {{record_kind: decision, record_uuid: {OTHER}, version: v1+{tag(change_uuid(3))}}}\n"
+        found = renumbered_front_matter(front, {RECORD: 4, OTHER: 7}.get)
+        assert found.rewritten == 1
+        assert "version: v4}" in found.text and f"version: v1+{tag(change_uuid(3))}}}" in found.text
+
+    def test_a_record_left_unnumbered_and_a_number_already_right_are_untouched(self) -> None:
+        front = f"cites_decisions:\n  - {{record_kind: decision, record_uuid: {RECORD}, version: v1}}\n"
+        assert renumbered_front_matter(front, lambda record_uuid: None).rewritten == 0
+        assert renumbered_front_matter(front, lambda record_uuid: 1).rewritten == 0
+
+    def test_the_count_of_states_is_read_from_history_before_changes(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        for body in ("One.", "Two.", "Three."):
+            repository.write(RECORD_PATH, record_text(RECORD, "record", body))
+            repository.commit(body)
+        repository.write(CITING_PATH, citing_text("v1", f"v1+{tag(change_uuid(9))}"))
+        repository.commit("A citing record, before Changes")
+        assert migrate_main([str(tmp_path), "--renumber-citations", "--check"]) == 1
+        assert migrate_main([str(tmp_path), "--renumber-citations"]) == 0
+        text = (tmp_path / CITING_PATH).read_text()
+        assert "version: v3}" in text and f"version: v1+{tag(change_uuid(9))}}}" in text
+
+    def test_it_is_refused_once_a_change_has_merged(self, tmp_path: Path) -> None:
+        seeded(tmp_path)
+        with pytest.raises(InvalidArgument, match="renumber those citations by hand"):
+            numbers_now(refresh(tmp_path))

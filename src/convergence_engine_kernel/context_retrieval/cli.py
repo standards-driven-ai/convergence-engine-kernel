@@ -358,9 +358,8 @@ SINCE_CITED_DESCRIPTION = """\
 For each reference object in the subject's front matter that cites a living record, it gives:
 
 - a unified diff from the text at the version the citation names, `v{n}`, to the current text, or "unchanged". The
-  cited text is the state where that version began, the commit where the Change that made it reached the default
-  branch; for a record made before Change records, `v1` is its state when versioning began for it
-  (guideline:versioning § Citations);
+  cited text is that version's state: the n-th commit on the default branch's first-parent line that changed the
+  record's text, whether or not a Change made it (guideline:versioning § Citations);
 - the current text, this checkout's file;
 - the Changes between, from the version index: each Change covering the record that reached the default branch after
   the cited version, with its UUID, title, the commit where it reached the branch, and its effect marked altering or

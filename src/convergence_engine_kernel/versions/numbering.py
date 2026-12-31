@@ -108,11 +108,11 @@ def version_to_cite(
     migrating: Mapping[str, frozenset[str]] | None = None,
 ) -> str:
     """The version to write when citing a record now: `v{n}` for what has merged, or `v{n}+{tag}` for the version an open
-        Change of this request makes. `open_changes` maps each Change in the working tree, not yet merged, to the records it
-        covers; `migrating`, to those it covers only as `migrated`. Where several cover the record and exactly one does more
-        than migrate it, that one is cited: once both merge, its version is the record's new state, a migration merged with it
-    making no second version. The tag is unique among every Change covering
-        the record. A backlog item takes no version, so is refused, whatever Changes cover it."""
+    Change of this request makes. `open_changes` maps each Change in the working tree, not yet merged, to the records it
+    covers; `migrating`, to those it covers only as `migrated`. Every open Change here lands in the same merge, so any of
+    their tags names the same version: where several cover the record, the one that does more than migrate it is named
+    where there is exactly one, else the earliest. The tag is unique among every Change covering the record. A backlog
+    item takes no version, so is refused, whatever Changes cover it."""
     if queries.is_backlog_item(index, record_uuid):
         raise InvalidArgument(f"{record_uuid}: {queries.BACKLOG_ITEM_UNVERSIONED}")
     current = queries.record_number(index, record_uuid)
@@ -127,11 +127,67 @@ def version_to_cite(
             covering = version_making
     if not covering:
         return str(MergedVersion(current))
-    if len(covering) > 1:
-        raise InvalidArgument(f"several open Changes cover {record_uuid} ({', '.join(covering)}): name one with --change")
-    merged = [row.change_uuid for row in store.record_versions(index.conn, record_uuid)]
+    merged = [row.change_uuid for row in queries.record_history(index, record_uuid).rows]
     others = [*merged, *(change for change, records in open_changes.items() if record_uuid in records)]
     return str(PendingVersion(current, change_tag(covering[0], others)))
+
+
+# ---------- renumbering at a pin move that changes what a number counts ----------
+
+_ANY_VERSION = re.compile(r"(?P<key>\bversion:[ \t]*)(?P<quote>['\"]?)(?P<version>v[0-9]+(?:\+[0-9a-f]+)?)(?P=quote)")
+NumberNow = Callable[[str], int | None]  # a record's number now; None for one to leave as it is
+CHANGES_MERGED = (
+    "a Change record has reached the default branch here, so a version cited under the old count could name any state: "
+    "renumber those citations by hand"
+)
+
+
+def renumbered_front_matter(front_matter: str, number_now: NumberNow) -> Numbered:
+    """The front matter with each citation's version moved from the count of altering Changes to the count of states.
+    With no Change merged, a merged version cited under the old count is `v1`, the record's state at the tip, so it
+    becomes the record's number now. A pending version is left: its base is a hint, and its tag alone resolves it."""
+    lines = front_matter.splitlines(keepends=True)
+    rewritten = 0
+    for position, line in enumerate(lines):
+        record_uuid = _entry_record(lines, position) if _ANY_VERSION.search(line) else None
+        number = None if record_uuid is None else number_now(record_uuid)
+        if number is None:
+            continue
+
+        def renumbered(match: re.Match[str], number: int = number) -> str:
+            nonlocal rewritten
+            version = parsed_version(match.group("version"))
+            if isinstance(version, MergedVersion) and version.number == 1 and number != 1:
+                new = str(MergedVersion(number))
+            else:
+                return match.group(0)
+            rewritten += 1
+            return f"{match.group('key')}{match.group('quote')}{new}{match.group('quote')}"
+
+        lines[position] = _ANY_VERSION.sub(renumbered, line)
+    return Numbered("".join(lines), rewritten)
+
+
+def renumbered_text(text: str, number_now: NumberNow) -> Numbered:
+    split = split_front_matter(text)
+    if split.front_matter_text is None:
+        return Numbered(text, 0)
+    found = renumbered_front_matter(split.front_matter_text, number_now)
+    return Numbered("---\n" + found.text + "---\n" + split.body, found.rewritten) if found.rewritten else Numbered(text, 0)
+
+
+def numbers_now(index: VersionIndex) -> NumberNow:
+    """A record's number now, from the version index; None for a record its history does not hold or a backlog item.
+    Refused where a Change record has reached the default branch (`CHANGES_MERGED`)."""
+    if store.all_changes(index.conn):
+        raise InvalidArgument(CHANGES_MERGED)
+
+    def number_now(record_uuid: str) -> int | None:
+        if not store.record_is_known(index.conn, record_uuid) or queries.is_backlog_item(index, record_uuid):
+            return None
+        return queries.record_number(index, record_uuid)
+
+    return number_now
 
 
 # A repository whose default branch has no commit yet has no Change that altered any record, so each is at its first version.

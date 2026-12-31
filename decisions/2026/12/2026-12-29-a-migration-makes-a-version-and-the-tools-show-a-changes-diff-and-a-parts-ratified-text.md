@@ -18,7 +18,7 @@ A standard comes into force part by part, once one of the Decisions backing a pa
 
 ## Decision
 
-1. **A migration that changes a record makes a version of it.** A Change covering a record as `migrated` raises its number and is listed among its versions, as an altering Change is (`guideline:versioning` § A Record's Number). A migration merged in the same state as an altering Change of the record makes no second version of that state.
+1. **A migration that changes a record makes a version of it.** A Change covering a record as `migrated` is listed among its versions, as an altering Change is, and the state it makes is a version (`guideline:versioning` § A Record's Number). A migration merged in the same state as an altering Change of the record makes no second version of that state: one state is one version (`decision:2026-12-31-a-records-version-is-each-state-that-reaches-the-default-branch-and-only-merge-commits-land`).
 2. **A migration never makes a citation out of date.** It changes no meaning, so a citation stays current across it, as across a correction; the since-cited view lists it among the Changes between, marked `migrated`.
 3. **The version tool shows what a Change did to a record.** `engine-versions diff RECORD CHANGE` gives the diff each commit of the Change made to the record's file, a migration's included; `--base` reads a pull request not yet merged.
 4. **The context tool shows a part's last ratified text beside its latest.** `engine-context-retrieval read --ratified` gives, for a section or the whole file, the text in the newest state of the default branch where every Decision backing that part was ratified, as a diff to the latest text (`guideline:finding-context` § Reading a Part as Last Ratified).

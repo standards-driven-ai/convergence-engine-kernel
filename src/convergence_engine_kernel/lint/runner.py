@@ -189,7 +189,6 @@ from convergence_engine_kernel.records.guardrails_in_force import guardrails_in_
 from convergence_engine_kernel.records.recorded_by import ATTESTATION_KIND, BRIEFS_DIRECTORY, RecordedByContext, definition_records
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
 from convergence_engine_kernel.versions import queries as version_queries
-from convergence_engine_kernel.versions import store as version_store
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh as refresh_version_index
@@ -1339,10 +1338,8 @@ def _check_citation_versions(files: RepositoryFiles, local: list[RecordSummary])
                 open_covering.setdefault(item.record_uuid, set()).add(declaration.change_uuid)
 
     def merged_changes(record_uuid: str) -> dict[str, int]:
-        return {
-            row.change_uuid: version_queries.record_number(index, record_uuid, row.seq)
-            for row in version_store.record_versions(index.conn, record_uuid)
-        }
+        history = version_queries.record_history(index, record_uuid)
+        return {row.change_uuid: history.number_at(row.seq) for row in history.rows}
 
     lookup = VersionLookup(
         current_number=lambda record_uuid: version_queries.record_number(index, record_uuid),

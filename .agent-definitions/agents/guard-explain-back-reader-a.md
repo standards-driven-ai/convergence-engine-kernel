@@ -8,7 +8,7 @@ model: claude-haiku-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *"]
-applies_guardrail: {record_kind: guardrail, record_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184, record_title: "Explain-Back", version: v1+509997}
+applies_guardrail: {record_kind: guardrail, record_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184, record_title: "Explain-Back", version: v2+509997}
 ---
 
 # Blind Reader A for Explain-Back
