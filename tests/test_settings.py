@@ -21,7 +21,7 @@ from convergence_engine_kernel.settings import cli as config_cli
 from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.settings.cli import main as config_main
 from convergence_engine_kernel.settings.descriptions import kernel_descriptions
-from convergence_engine_kernel.settings.keys import ADDS, SettingKey, kernel_settings_keys, parse_settings_keys
+from convergence_engine_kernel.settings.keys import ADDS, TIERS_VOCABULARY, SettingKey, kernel_settings_keys, parse_settings_keys
 from convergence_engine_kernel.settings.merging import NOTHING, combined, least_overlay, merged
 from convergence_engine_kernel.settings.notices import laxer_in_the_group_workspace, starting_notices
 from convergence_engine_kernel.settings.offers import REMIND_LATER_DAYS, offer_is_due
@@ -327,6 +327,18 @@ class TestResolution:
         assert settings({}, group, through_machine=True).get("review.default_mode").value == "agentic"
         with pytest.raises(MalformedRecord):
             settings({}, group).get("review.default_mode")
+
+    def test_a_keys_tier_is_one_the_tiers_registry_lists(self) -> None:
+        with_tiers = {**VOCABULARIES, TIERS_VOCABULARY: read_vocabulary(TIERS_VOCABULARY)}
+        named = {"sections": {"review": {"base": {"set_in": ["engine"], "tier": "other"}}}}
+        assert parse_settings_keys(named, with_tiers).named("review.base").tier == "other"
+        assert (
+            parse_settings_keys({"sections": {"review": {"base": {"set_in": ["engine"]}}}}, with_tiers).named("review.base").tier
+            == "advanced"
+        )
+        unknown = {"sections": {"review": {"base": {"set_in": ["engine"], "tier": "expert"}}}}
+        with pytest.raises(MalformedRecord, match="tier is one of"):
+            parse_settings_keys(unknown, with_tiers)
 
     def test_a_key_that_follows_the_member_is_neither_governing_nor_out_of_the_groups_reach(self) -> None:
         facts = {"sections": {"review": {"base": {"set_in": ["engine"], "follows_member": True}}}}

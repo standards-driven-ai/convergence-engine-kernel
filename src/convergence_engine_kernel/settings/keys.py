@@ -36,7 +36,8 @@ ALWAYS = "always"
 WHEN_GROUP_ALLOWS = "when-group-allows"
 TURN_ON_ONLY = "turn-on-only"  # a member's own value turns the key on for them, and never turns off the group's
 MEMBER_VALUE_CLASSES = (NEVER, ALWAYS, WHEN_GROUP_ALLOWS, TURN_ON_ONLY)
-ADVANCED_TIER = "advanced"
+TIERS_VOCABULARY = "configuration-option-tiers"
+ADVANCED_TIER = "advanced"  # the tier of a key that names none; a value of registry:configuration-option-tiers
 
 _FACT_NAMES = frozenset(
     {
@@ -132,6 +133,9 @@ def _key_problems(name: str, facts: Any, vocabularies: Mapping[str, frozenset[st
         problems.append(f"{name}: member_values is one of {', '.join(MEMBER_VALUE_CLASSES)}")
     if (facts.get("member_values", NEVER) != NEVER) != (isinstance(set_in, list) and MEMBER in set_in):
         problems.append(f"{name}: a key takes a member's value exactly when set_in lists `{MEMBER}`")
+    tiers = vocabularies.get(TIERS_VOCABULARY)
+    if tiers is not None and facts.get("tier", ADVANCED_TIER) not in tiers:
+        problems.append(f"{name}: tier is one of {', '.join(sorted(tiers))} (registry:{TIERS_VOCABULARY})")
     if "values_from" in facts and facts["values_from"] not in vocabularies:
         problems.append(f"{name}: values_from names a kernel vocabulary")
     if facts.get("governing") and isinstance(set_in, list) and MEMBER in set_in:
@@ -201,6 +205,6 @@ def kernel_settings_keys() -> SettingsKeys:
     global _KERNEL_KEYS
     if _KERNEL_KEYS is None:
         raw = load_yaml(read_kernel_file(KEYS_FILE))
-        vocabularies = {"battery-modes": read_vocabulary("battery-modes")}
+        vocabularies = {"battery-modes": read_vocabulary("battery-modes"), TIERS_VOCABULARY: read_vocabulary(TIERS_VOCABULARY)}
         _KERNEL_KEYS = parse_settings_keys(raw, vocabularies)
     return _KERNEL_KEYS
