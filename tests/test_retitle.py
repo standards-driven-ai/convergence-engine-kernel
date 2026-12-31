@@ -8,7 +8,6 @@ import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.harness.known_models import KnownModels
-from convergence_engine_kernel.kernel_data import is_pre_release
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
 from convergence_engine_kernel.lint.former_titles import former_titles, titles_in_patch
 from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by
@@ -26,6 +25,7 @@ from convergence_engine_kernel.records.retitle import (
     retitled_references,
     run_retitle,
 )
+from convergence_engine_kernel.releases import before_first_release
 from tests.conftest import lint
 
 GUIDELINE = "4b0c5c8e-6f3a-4d2b-9c1e-0a1b2c3d4e5f"
@@ -75,12 +75,20 @@ class TestReferences:
         assert rewritten == "See `backlog:the-gap`, backlog:the-gap. Not backlog:a-gap-more nor xbacklog:a-gap nor guideline:a-gap.\n"
 
 
-class TestPreRelease:
-    @pytest.mark.parametrize(
-        ("version", "pre_release"), [("0.1.0", True), ("0.12.3", True), ("1.0.0", False), ("10.0.0", False), ("2.3.4", False)]
-    )
-    def test_only_a_zero_major_is_a_pre_release(self, version: str, pre_release: bool) -> None:
-        assert is_pre_release(version) is pre_release
+class TestBeforeTheFirstRelease:
+    def test_a_repository_with_no_tag_is_before_its_first_release(self, tmp_path: Path) -> None:
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        assert before_first_release(tmp_path)
+
+    def test_any_tag_is_a_release_and_ends_it(self, tmp_path: Path) -> None:
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "-C", str(tmp_path), *identity, "commit", "-q", "--allow-empty", "-m", "first"], check=True)
+        subprocess.run(["git", "-C", str(tmp_path), "tag", "some-module-0.1.0"], check=True)
+        assert not before_first_release(tmp_path)
+
+    def test_a_directory_git_cannot_read_fails_closed(self, tmp_path: Path) -> None:
+        assert not before_first_release(tmp_path / "missing")
 
 
 class TestSafeToReslug:
@@ -264,7 +272,7 @@ def repository_with_sealed_decisions(root: Path) -> Path:
 class TestFoundationWork:
     @pytest.fixture(autouse=True)
     def before_the_first_release(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(retitle_module, "before_first_release", lambda: True)
+        monkeypatch.setattr(retitle_module, "before_first_release", lambda _root: True)
 
     def test_a_merged_sealed_decision_is_refused_without_it_naming_the_allowance(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
@@ -324,14 +332,14 @@ class TestFoundationWork:
 
     def test_after_the_first_release_it_is_refused(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
-        monkeypatch.setattr(retitle_module, "before_first_release", lambda: False)
+        monkeypatch.setattr(retitle_module, "before_first_release", lambda _root: False)
         for title, slug, copies_only in (("New rules hold", None, False), (None, "2026-12-01-new-rules-hold", False), (None, None, True)):
-            with pytest.raises(InvalidArgument, match="ended at the kernel's first release"):
+            with pytest.raises(InvalidArgument, match="ended at this repository's first release tag"):
                 plan_retitle(root, DECISION, title, slug, copies_only, foundation_work=True)
 
     def test_after_the_first_release_a_retitle_without_it_still_runs(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
-        monkeypatch.setattr(retitle_module, "before_first_release", lambda: False)
+        monkeypatch.setattr(retitle_module, "before_first_release", lambda _root: False)
         assert "guidelines/rules.md" in plan_retitle(root, GUIDELINE, "New rules", None, False).texts
 
     def test_copies_only_rewrites_sealed_decisions_copies_too(self, tmp_path: Path) -> None:
