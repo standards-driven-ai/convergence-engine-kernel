@@ -3,7 +3,8 @@
 A document's versions are its states on that line: each first-parent commit that changed the document's text makes one,
 read against its first parent, so a pull request merged by merge commit makes at most one version of each document however
 many commits it holds. A move alone changes no text and makes none. Each version lists the Changes whose commits made
-it: the commits the first-parent commit brought onto the line that touched the document, by their trailers. A Change is
+it: the commits the first-parent commit brought onto the line that touched the document, by their trailers, and a merge
+among them that resolved conflicts, by the trailers it names for each document it resolved. A Change is
 placed at the first-parent commit where its record first appears, and what it declares there is its effect, so editing
 a Change record after it merged changes nothing counted (the edit is reported instead).
 """
@@ -23,7 +24,8 @@ from convergence_engine_kernel.versions.change_records import (
     document_uuid_of,
     is_change_record_path,
 )
-from convergence_engine_kernel.versions.history import NULL_BLOB, CommitChanges, HistoryUnavailable, LineCommit, PathChange
+from convergence_engine_kernel.versions.history import NULL_BLOB, CommitChanges, HistoryUnavailable, LineCommit, PathChange, TrailedMerge
+from convergence_engine_kernel.versions.merge_resolutions import merge_resolution
 
 FALLBACK_DEFAULT_BRANCH = "refs/heads/main"
 SHALLOW_REFUSAL = (
@@ -105,6 +107,23 @@ def _owners(entry: CommitChanges, added: list[ChangeDeclaration], document_uuid:
     return covering or tuple(d.change_uuid for d in added) or (None,)
 
 
+def resolution_rows(root: Path, merges: list[TrailedMerge]) -> list[store.TouchRow]:
+    """Each document each merge that resolved conflicts resolved, with each Change it names by trailer whose commits
+    touched that document: what such a merge adds to the version it makes. A clean merge names no Change, so adds none."""
+    resolved = {merge.commit: merge_resolution(root, merge.parents, merge.tree) for merge in merges}
+    specs = {f"{merge.commit}:{path}" for merge in merges for path in resolved[merge.commit].changes_by_path}
+    specs |= {f"{merge.parents[0]}:{path}" for merge in merges for path in resolved[merge.commit].changes_by_path}
+    texts = history.read_blobs(root, (spec for spec in specs if _is_document_candidate(spec.partition(":")[2])))
+    rows: list[store.TouchRow] = []
+    for merge in merges:
+        for path, changes in resolved[merge.commit].changes_by_path.items():
+            text = texts.get(f"{merge.commit}:{path}") or texts.get(f"{merge.parents[0]}:{path}", "")
+            document_uuid = document_uuid_of(text) if _is_document_candidate(path) else None
+            if document_uuid is not None:
+                rows.extend(store.TouchRow(merge.commit, owner, document_uuid, path) for owner in merge.change_uuids if owner in changes)
+    return rows
+
+
 def landed_by(line: list[LineCommit], parents: dict[str, tuple[str, ...]]) -> dict[str, str]:
     """Each commit in the range, to the first-parent commit that brought it onto the line: itself for a commit on the
     line, else the merge whose second side first reaches it. Read oldest first, so a commit an earlier merge brought is
@@ -143,7 +162,7 @@ def landing_rows(
     first_parent: list[CommitChanges], seq_of: dict[str, int], landing: dict[str, str], touches: list[store.TouchRow], texts: dict[str, str]
 ) -> list[store.LandingRow]:
     """Each version each first-parent commit made: a document whose text it changed, with the Changes whose commits, among
-    those it brought onto the line, touched the document."""
+    those it brought onto the line, touched the document. `touches` holds a resolving merge's rows beside the commits'."""
     makers: dict[tuple[str, str], set[str]] = {}
     for touch in touches:
         if touch.change_uuid is not None and touch.commit_id in landing:
@@ -206,7 +225,9 @@ def ingest(conn: sqlite3.Connection, root: Path, tip: str, since: str | None, li
     touches = touch_rows(own, texts)
     store.insert_touches(conn, touches)
     landing = landed_by(line, history.commit_parents(root, tip, since))
-    store.insert_landings(conn, landing_rows(first_parent, seq_of, landing, touches, texts))
+    resolutions = resolution_rows(root, history.trailed_merges(root, tip, since))
+    store.insert_resolutions(conn, [(seq_of[landing[row.commit_id]], row) for row in resolutions if row.commit_id in landing])
+    store.insert_landings(conn, landing_rows(first_parent, seq_of, landing, [*touches, *resolutions], texts))
     _document_appearances(conn, first_parent, seq_of, texts)
     return seq
 
@@ -290,7 +311,20 @@ def range_index(root: Path, base: str, head: str) -> VersionIndex:
     store.create_tables(conn)
     line = history.first_parent_line(root, head_commit, base_commit)
     tip_seq = ingest(conn, root, head_commit, base_commit, line)
+    _declare_resolved_changes_from_before(conn, root, base_commit)
     return VersionIndex(conn=conn, branch_ref=f"{base}..{head}", tip=head_commit, tip_seq=tip_seq)
+
+
+def _declare_resolved_changes_from_before(conn: sqlite3.Connection, root: Path, base_commit: str) -> None:
+    """What each Change merged before the range, that a resolving merge in it names, declares at the base: so the version
+    the merge makes lists it with its effect. It stays no Change of the range."""
+    outside = store.resolved_changes_outside(conn)
+    if not outside:
+        return
+    for declaration in _declarations_at(root, base_commit):
+        if declaration.change_uuid in outside:
+            covered = [(item.document_uuid, item.effect) for item in declaration.covered]
+            store.insert_covered_outside(conn, declaration.change_uuid, covered, uncounted_documents(conn, declaration))
 
 
 def _declarations_at(root: Path, commit: str) -> list[ChangeDeclaration]:

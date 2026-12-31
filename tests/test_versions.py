@@ -22,6 +22,7 @@ from convergence_engine_kernel.versions.citations import Citation, citations_of,
 from convergence_engine_kernel.versions.cli import main as versions_main
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh
+from convergence_engine_kernel.versions.merge_resolutions import CLEAN, merge_resolution
 from convergence_engine_kernel.versions.version_form import PendingVersion
 from tests.versions_repository import MERGE_METHODS, Covered, Repository, change_uuid, document_text, standing_uuid
 
@@ -856,3 +857,135 @@ class TestLanding:
         parents = {"m1": ("root", "b1"), "b1": ("root",), "m2": ("m1", "b3"), "b3": ("b2",), "b2": ("b1",)}
         landing = index.landed_by(line, parents)
         assert landing == {"m1": "m1", "b1": "m1", "m2": "m2", "b3": "m2", "b2": "m2"}  # root is before the range's line
+
+
+SECTIONED = "## One\n\n{one}\n\n## Two\n\n{two}"
+
+
+class TestResolvingMerges:
+    """A merge that resolved conflicts lists the Changes it names by trailer in the version it makes; a clean merge none."""
+
+    def _sectioned(self, one: str, two: str = "b") -> str:
+        return document_text(DOCUMENT, "record", SECTIONED.format(one=one, two=two))
+
+    def _main_and_request(self, repository: Repository, main_one: str = "main", request_one: str = "request") -> None:
+        """Change 1 adds the document; Change 2 lands on main; Change 3, branched before it, edits § One on a request."""
+        repository.write(DOCUMENT_PATH, self._sectioned("a"))
+        repository.write_change(change_uuid(1), [Covered(DOCUMENT, "added")])
+        repository.commit("Add", change_uuid(1))
+        repository.start_branch("request")
+        repository.write(DOCUMENT_PATH, self._sectioned(request_one))
+        repository.write_change(change_uuid(3), [Covered(DOCUMENT, "corrected")])
+        repository.commit("Request", change_uuid(3))
+        repository.git("checkout", "-q", "main")
+        repository.request("main-edit", "merge", change_uuid(2), [Covered(DOCUMENT, "altered")], {DOCUMENT_PATH: self._sectioned(main_one)})
+
+    def _merge_resolving(self, repository: Repository, into: str, other: str, resolved: str, trailers: Iterable[str]) -> str:
+        repository.git("checkout", "-q", into)
+        with pytest.raises(subprocess.CalledProcessError):
+            repository.git("merge", "-q", "--no-ff", other)
+        repository.write(DOCUMENT_PATH, resolved)
+        repository.git("add", "-A")
+        named = "".join(f"\nChange-UUID: {change}" for change in trailers)
+        repository.git("commit", "-q", "-m", f"Merge {other} into {into}\n{named}")
+        return repository.head()
+
+    def test_a_merge_of_main_into_a_request_lists_the_changes_it_resolved_in_the_requests_version(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        self._merge_resolving(repository, "request", "main", self._sectioned("both"), (change_uuid(2), change_uuid(3)))
+        repository.merge("request", "merge")
+        states = queries.document_states(refresh(tmp_path), DOCUMENT)
+        assert [state.changes for state in states] == [
+            ((change_uuid(1), "added"),),
+            ((change_uuid(2), "altered"),),
+            ((change_uuid(2), "altered"), (change_uuid(3), "corrected")),
+        ]
+        assert states[-1].altered  # the resolved Change's effect counts in the version the merge made
+
+    def test_a_resolving_merge_onto_the_line_lists_the_changes_it_resolved(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        self._merge_resolving(repository, "main", "request", self._sectioned("both"), (change_uuid(2), change_uuid(3)))
+        last = queries.document_states(refresh(tmp_path), DOCUMENT)[-1]
+        assert last.changes == ((change_uuid(2), "altered"), (change_uuid(3), "corrected"))
+
+    def test_a_clean_merge_names_no_change_so_the_version_lists_only_the_requests(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository, main_one="a")
+        repository.git("checkout", "-q", "main")
+        repository.write(OTHER_PATH, document_text(OTHER, "other", "Other."))
+        repository.write_change(change_uuid(4), [Covered(OTHER, "added")])
+        repository.commit("Other", change_uuid(4))
+        repository.git("checkout", "-q", "request")
+        repository.git("merge", "-q", "--no-ff", "-m", "Merge main into request", "main")
+        repository.merge("request", "merge")
+        last = queries.document_states(refresh(tmp_path), DOCUMENT)[-1]
+        assert last.changes == ((change_uuid(3), "corrected"),)
+
+    def test_a_named_change_is_listed_only_for_the_documents_its_commits_touched(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        repository.git("checkout", "-q", "main")
+        repository.write(OTHER_PATH, document_text(OTHER, "other", "Other."))
+        repository.write_change(change_uuid(4), [Covered(OTHER, "added")])
+        repository.commit("Other", change_uuid(4))
+        trailers = (change_uuid(2), change_uuid(3), change_uuid(4))
+        self._merge_resolving(repository, "request", "main", self._sectioned("both"), trailers)
+        repository.merge("request", "merge")
+        found = refresh(tmp_path)
+        assert [change for change, _ in queries.document_states(found, DOCUMENT)[-1].changes] == [change_uuid(2), change_uuid(3)]
+        assert [state.changes for state in queries.document_states(found, OTHER)] == [((change_uuid(4), "added"),)]
+
+    def test_a_change_named_by_trailer_whose_commits_touched_nothing_resolved_is_not_listed(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        self._merge_resolving(repository, "request", "main", self._sectioned("both"), (change_uuid(3),))
+        repository.merge("request", "merge")
+        assert queries.document_states(refresh(tmp_path), DOCUMENT)[-1].changes == ((change_uuid(3), "corrected"),)
+
+    def test_the_range_index_of_a_pull_request_lists_the_changes_its_resolving_merge_names(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        base = repository.head()
+        self._merge_resolving(repository, "request", "main", self._sectioned("both"), (change_uuid(2), change_uuid(3)))
+        repository.merge("request", "merge")
+        found = index.range_index(tmp_path, base, "main")
+        assert queries.document_states(found, DOCUMENT)[-1].changes == ((change_uuid(2), "altered"), (change_uuid(3), "corrected"))
+
+    def test_parts_give_a_resolved_change_the_sections_the_merge_left_differing_from_both_sides(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        self._merge_resolving(repository, "request", "main", self._sectioned("both"), (change_uuid(2), change_uuid(3)))
+        repository.git("checkout", "-q", "request")
+        repository.write(DOCUMENT_PATH, self._sectioned("both", "B"))
+        repository.commit("Request edits § Two", change_uuid(3))
+        repository.merge("request", "merge")
+        found = parts.version_parts(refresh(tmp_path), tmp_path, DOCUMENT)
+        assert [(part.change_uuid, part.sections) for part in found[1].parts] == [(change_uuid(2), ("§ One",))]
+        assert [(part.change_uuid, part.sections) for part in found[2].parts] == [
+            (change_uuid(2), ("§ One",)),
+            (change_uuid(3), ("§ One", "§ Two")),
+        ]
+
+    def test_the_list_command_shows_the_resolved_changes(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        self._merge_resolving(repository, "request", "main", self._sectioned("both"), (change_uuid(2), change_uuid(3)))
+        repository.merge("request", "merge")
+        assert versions_main(["--root", str(tmp_path), "list", DOCUMENT]) == 0
+        last = capsys.readouterr().out.splitlines()[-1]
+        assert last.startswith("v3 altered") and last.endswith(f"{change_uuid(2)}:altered {change_uuid(3)}:corrected")
+
+    def test_a_merge_resolution_maps_each_resolved_path_to_the_changes_that_touched_it(self, tmp_path: Path) -> None:
+        repository = Repository(tmp_path)
+        self._main_and_request(repository)
+        merge = self._merge_resolving(repository, "request", "main", self._sectioned("both"), (change_uuid(2), change_uuid(3)))
+        parents = tuple(repository.git("rev-parse", f"{merge}^1", f"{merge}^2").split())
+        tree = repository.git("rev-parse", f"{merge}^{{tree}}")
+        resolution = merge_resolution(tmp_path, parents, tree)
+        assert not resolution.clean
+        assert resolution.changes_by_path == {DOCUMENT_PATH: (change_uuid(3), change_uuid(2))}
+        clean_tree = repository.git("rev-parse", f"{parents[0]}^{{tree}}")
+        assert merge_resolution(tmp_path, (parents[0], parents[0]), clean_tree).clean
+        assert merge_resolution(tmp_path, (parents[0],), tree) == CLEAN

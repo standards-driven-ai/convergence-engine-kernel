@@ -24,7 +24,7 @@ Three more facts bear on the same rules. Under a rebase merge, a version held pa
 ## Decision
 
 1. **The fold is removed.** Several Changes may alter one document in one pull request; each keeps its own scope (`guideline:versioning` § A Document's Number).
-2. **A version is a state of the document that reached the default branch**: each first-parent commit that changed the document's text. Under a merge commit that is the merge's result, so a merged pull request raises a document's number at most once. Each version names one text and lists the Changes whose commits made it, each with its effect; a correction makes a version too.
+2. **A version is a state of the document that reached the default branch**: each first-parent commit that changed the document's text. Under a merge commit that is the merge's result, so a merged pull request raises a document's number at most once. Each version names one text and lists the Changes whose commits made it, each with its effect; a correction makes a version too. A merge that resolved conflicts made part of that text, so the version also lists, for each document it resolved, the Changes its trailers name whose commits touched that document, with their effects, beside the Changes the merged commits bring. A clean merge names none.
 3. **A citation is out of date only when a later version holds a Change that altered the document.** A migration's version, or a correction's, never makes one out of date.
 4. **Where squash merging is on, each Change stores the sections its commits altered** (`changed_sections`), so which Change made which part of a version survives the squash (`guideline:changes-and-commits` § Squash Merging).
 5. **Pull requests land only by merge commit**, or by squash where squash merging is on. A rebase merge, a fast-forward and a direct push are unsupported and refused, checked on the default branch (`CHANGE_LANDED_BY_MERGE`; `guideline:changes-and-commits` § Merge Policy). A setting for linear history is a backlog item.
@@ -38,7 +38,7 @@ This revises `decision:2026-12-03-git-holds-version-history-and-semver-is-for-in
 
 A number that names one text in every case is worth more than a number that also hints at meaning. Counting states gives that under every merge method, with no rule about which Changes count and no special case for a document made before Change records. What a number no longer shows at a glance, whether meaning moved, the tools show beside it: `list` marks each version that altered the document, and `stale` judges a citation by alteration alone. So a typo fix raises a number and costs a reader nothing: the citation stays current, and the version is marked as keeping its meaning.
 
-Removing the fold returns each Change to the scope of its own work, which is what a Change record exists to state. The version a set of Changes makes lists them all, and the part each made is read from its commits, or from what it stored where a squash dropped them.
+Removing the fold returns each Change to the scope of its own work, which is what a Change record exists to state. The version a set of Changes makes lists them all, and the part each made is read from its commits, or from what it stored where a squash dropped them. A merge that resolves a conflict rewrites text that the Changes it names wrote, so leaving them out would hide who made part of the version; listing them, with their declared effects, keeps the list true to the commits that made the text. A Change merged earlier is then listed in two versions, and where it altered the document the later version counts as altered too.
 
 Landing only by merge commit keeps one version per merged pull request and keeps every tree on the first-parent line a merged head that passed. A rebase merge or a fast-forward would put each commit on the line: more versions, some holding part of a Change, and failing trees where a fault is searched. Since the count stays true either way, linear history can be supported later behind a setting, with its costs stated.
 
@@ -64,6 +64,18 @@ Each first-parent commit that changed a document's text is a version, listing th
 - A number shows order and nothing about meaning: a typo fix raises it, which reverses "a correction raises nothing".
 - More versions are listed, and each rewrite of a pending citation makes a version of the citing document.
 - The count would differ under a rebase merge, which is why it is refused.
+
+### Leave a resolving merge's Changes out of the version
+
+A version lists only the Changes named by the non-merge commits it brought; the Changes a conflict-resolving merge names by trailer are not listed.
+
+**Advantages**
+
+- Each Change appears in one version only, and no lookup of what the merge resolved is needed.
+
+**Disadvantages**
+
+- The text the merge rewrote is credited to no Change, so the list no longer says which Changes made the version, and a resolution that altered meaning can leave a citation marked current.
 
 ### Keep the fold
 
@@ -117,7 +129,7 @@ The `pre-commit` hook lints the tree each commit holds, not the working director
 ## Consequences
 
 - `guideline:versioning` § A Document's Number, § Citations, § The Index and § Old Release Lines, and `guideline:changes-and-commits` § Merge Policy, § Merges, Squashes and Rebases, § Squash Merging and § The Checks state the new rules, and § Commits That Fail Lint on Their Own Tree is added. `registry:change-effects`, `registry:configuration-keys` and `artifact-types/registry.md` § Change follow.
-- The version index stores each document's states and the Changes that made each; its format rises to 4, and its file is named by its format. `engine-versions list` shows each version and whether it altered the document, and `parts` which Change made which part. `check-changes` and `CHANGE_DOCUMENTS_IN_COMMITS` no longer report two Changes altering one document.
+- The version index stores each document's states and the Changes that made each; its format rises, and its file is named by its format. `engine-versions list` shows each version and whether it altered the document, and `parts` which Change made which part. The index reads each merge that names Changes by trailer and stores what it resolved (`resolutions`). `check-changes` and `CHANGE_DOCUMENTS_IN_COMMITS` no longer report two Changes altering one document.
 - `engine-lint commits --default-branch` gains `CHANGE_LANDED_BY_MERGE`. Where squash merging is on, `engine-document write-changed-paths` writes `changed_sections` and the range checks compare it.
 - The kernel's own citations are renumbered by `engine-migrate --renumber-citations`. No official engine needs it: none has a merged Change or a versioned citation on its default branch.
 - Two backlog items record what is triggered later: a setting for linear history, and the exception for migrating commits.

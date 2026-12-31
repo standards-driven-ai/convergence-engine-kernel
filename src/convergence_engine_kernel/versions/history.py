@@ -172,6 +172,56 @@ def commit_parents(root: Path, tip: str, since: str | None) -> dict[str, tuple[s
     return {commit: tuple(parents) for commit, *parents in (line.split() for line in output.splitlines() if line)}
 
 
+@dataclass(frozen=True)
+class TrailedMerge:
+    """A merge commit that names Changes by trailer: one that resolved conflicts (a clean merge names none)."""
+
+    commit: str
+    parents: tuple[str, ...]
+    tree: str
+    change_uuids: tuple[str, ...]
+
+
+def trailed_merges(root: Path, tip: str, since: str | None) -> list[TrailedMerge]:
+    """Every merge commit `tip` reaches and `since` does not that carries a `Change-UUID` trailer, oldest first."""
+    revisions = [tip] if since is None else [tip, f"^{since}"]
+    trailers = f"%(trailers:key={CHANGE_TRAILER},valueonly,separator=%x2C)"
+    output = _git(root, "log", "--merges", "--reverse", f"--format={COMMIT_MARK}%H{FIELD}%P{FIELD}%T{FIELD}{trailers}", *revisions, "--")
+    if output is None:
+        raise HistoryUnavailable(f"git could not list the merge commits of {tip}")
+    found = []
+    for block in output.split(COMMIT_MARK)[1:]:
+        commit, parents, tree, values = block.split(FIELD, 3)
+        change_uuids = tuple(value.strip() for value in values.split(",") if value.strip())
+        if change_uuids:
+            found.append(TrailedMerge(commit.strip(), tuple(parents.split()), tree.strip(), change_uuids))
+    return found
+
+
+def merge_tree(root: Path, first: str, second: str) -> tuple[bool, str, frozenset[str]]:
+    """What git's own merge of two commits gives: whether it is clean, its tree, and the paths that conflict."""
+    arguments = ["git", "-C", str(root), "merge-tree", "--write-tree", "--name-only", "-z", first, second]
+    completed = subprocess.run(arguments, capture_output=True, text=True, check=False)
+    if completed.returncode not in (0, 1):
+        raise HistoryUnavailable(f"git could not merge {first} and {second} to compare")
+    tree, _, rest = completed.stdout.partition("\0")
+    conflicted, _, _ = rest.partition("\0\0")
+    return completed.returncode == 0, tree, frozenset(path for path in conflicted.split("\0") if path)
+
+
+def merge_base(root: Path, first: str, second: str) -> str | None:
+    output = _git(root, "merge-base", first, second)
+    return output.strip() or None if output else None
+
+
+def tree_differences(root: Path, first: str, second: str) -> frozenset[str]:
+    """The paths that differ between two trees or commits."""
+    output = _git(root, "diff", "--no-renames", "--name-only", "-z", first, second, "--")
+    if output is None:
+        raise HistoryUnavailable(f"git could not compare {first} with {second}")
+    return frozenset(output.split("\0")) - {""}
+
+
 def count_line_commits_outside(root: Path, tip: str, head: str) -> int:
     """How many commits on `tip`'s first-parent line are not ancestors of `head`."""
     output = _git(root, "rev-list", "--first-parent", "--count", tip, f"^{head}", "--")

@@ -215,16 +215,6 @@ def unpushed_commits(root: Path, head: str) -> frozenset[str]:
     return frozenset(run(root, "rev-list", head, "--not", "--remotes", "--").split())
 
 
-def merge_tree(root: Path, first: str, second: str) -> tuple[bool, str, frozenset[str]]:
-    """What git's own merge of two commits gives: whether it is clean, its tree, and the paths that conflict."""
-    code, output = run_status(root, "merge-tree", "--write-tree", "--name-only", "-z", first, second)
-    if code not in (0, 1):
-        raise HistoryUnavailable(f"git could not merge {first} and {second} to compare")
-    tree, _, rest = output.partition("\0")
-    conflicted, _, _ = rest.partition("\0\0")
-    return code == 0, tree, frozenset(path for path in conflicted.split("\0") if path)
-
-
 def merge_base(root: Path, first: str, second: str) -> str | None:
     code, output = run_status(root, "merge-base", first, second)
     return output.strip() if code == 0 else None
