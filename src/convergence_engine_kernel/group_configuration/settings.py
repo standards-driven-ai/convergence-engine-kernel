@@ -64,8 +64,9 @@ def _value_problems(child: Any, option: Option, key: str, source: str) -> list[P
             problems = mark_problems(child[ENABLED_BY_FIELD], capability)
             if problems:
                 return [Problem("GROUP_CONFIGURATION", f"{source}: `{key}.{ENABLED_BY_FIELD}` {'; '.join(problems)}")]
-    if value not in option.values or isinstance(value, bool) != isinstance(option.default, bool):
+    if not option.accepts(value):
         choices = ", ".join(f"`{describe_value(choice)}`" for choice in option.values)
+        choices += f" or {option.open_kind}" if option.open_kind else ""
         return [Problem("GROUP_CONFIGURATION", f"{source}: `{key}` is one of {choices}, not `{value}`")]
     if capability is not None and value is True and not (isinstance(child, Mapping) and ENABLED_BY_FIELD in child):
         message = (

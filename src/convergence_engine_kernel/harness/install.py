@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
+from convergence_engine_kernel.commit_timezone import commit_timezone_for
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
@@ -170,8 +171,9 @@ def _write_if_different(path: Path, text: str) -> str:
     return CREATED if existing is None else UPDATED
 
 
-def install_claude_code(path: Path) -> str:
-    """Merge the kernel's hooks into Claude Code's settings at `path`; a file that is not a JSON object is left as it is."""
+def install_claude_code(path: Path, commit_timezone: str) -> str:
+    """Merge the kernel's hooks, and `env.TZ` naming the zone commits are dated in, into Claude Code's settings at `path`;
+    a file that is not a JSON object is left as it is."""
     with exclusive_lock(path.parent):
         current = {}
         if path.is_file():
@@ -179,7 +181,7 @@ def install_claude_code(path: Path) -> str:
                 current = json.loads(path.read_text(encoding="utf-8"))
             except json.JSONDecodeError as error:
                 raise MalformedRecord(f"{path} is not JSON ({error}); fix it, then install again") from error
-        return _write_if_different(path, settings_text(merged_claude_code_settings(current)))
+        return _write_if_different(path, settings_text(merged_claude_code_settings(current, commit_timezone)))
 
 
 def install_opencode(path: Path) -> str:
@@ -240,7 +242,7 @@ def install(root: Path, harnesses: list[str]) -> Installation:
     for harness in harnesses:
         if harness == CLAUDE_CODE:
             path = claude_code_settings_path(root)
-            installed.append(Installed(harness, path, install_claude_code(path)))
+            installed.append(Installed(harness, path, install_claude_code(path, commit_timezone_for(root))))
         else:
             path = opencode_plugin_path(root)
             installed.append(Installed(harness, path, install_opencode(path)))

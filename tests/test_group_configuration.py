@@ -74,6 +74,9 @@ standing: active
 """
 
 
+ZONE_ROW = "| `other.zone` | `UTC` or an IANA time zone name | `UTC` | r | The zone |"
+
+
 def files_reader(files: Mapping[str, Any]) -> Any:
     return lambda relative: files.get(relative)
 
@@ -163,6 +166,23 @@ class TestOptions:
         assert (option.values, option.default) == ((10, 20), 20)
         assert parse_options(text, TIERS)["other.colour"].values == ("red", "blue")
 
+    def test_an_open_kind_takes_any_value_of_its_kind_beside_those_listed(self) -> None:
+        text = REGISTRY.replace("| `members` |", f"{ZONE_ROW}\n| `members` |")
+        option = parse_options(text, TIERS)["other.zone"]
+        assert (option.open_kind, option.default) == ("an IANA time zone name", "UTC")
+        assert option.accepts("UTC") and option.accepts("Europe/Paris") and option.accepts("America/New_York")
+        assert not option.accepts("Mars/Olympus") and not option.accepts(True) and not option.accepts(3)
+
+    def test_a_closed_option_takes_only_its_listed_values(self) -> None:
+        option = parse_options(REGISTRY, TIERS)["other.colour"]
+        assert option.open_kind is None
+        assert option.accepts("red") and not option.accepts("Europe/Paris")
+
+    def test_an_option_listing_one_value_and_no_open_kind_is_refused(self) -> None:
+        text = REGISTRY.replace("| `members` |", "| `other.zone` | `UTC`, a zone | `UTC` | r | Zone |\n| `members` |")
+        with pytest.raises(MalformedRecord, match="names an open kind of value"):
+            parse_options(text, TIERS)
+
     def test_a_cascading_row_must_be_an_option(self) -> None:
         text = REGISTRY.replace("| `other.colour` | `red` or `blue` | The value above it |", "| `other.size` | `s` or `m` | x |")
         with pytest.raises(MalformedRecord, match=r"other\.size is not an option"):
@@ -206,6 +226,17 @@ class TestChecking:
     def test_a_whole_number_option_takes_only_its_listed_numbers(self, value: Any, problems: int) -> None:
         found = group_configuration_problems({"advanced": {"context_text_budget_tokens": value}}, kernel_options(), "f", True)
         assert len(found) == problems
+
+    def test_an_open_kinds_value_is_checked_by_its_kind(self) -> None:
+        options = parse_options(REGISTRY.replace("| `members` |", f"{ZONE_ROW}\n| `members` |"), TIERS)
+        assert group_configuration_problems({"other": {"zone": "Europe/Paris"}}, options, GROUP_CONFIGURATION_FILE, at_root=True) == []
+        problems = group_configuration_problems({"other": {"zone": "Nowhere/Here"}}, options, GROUP_CONFIGURATION_FILE, at_root=True)
+        assert [problem.message for problem in problems] == [
+            f"{GROUP_CONFIGURATION_FILE}: `other.zone` is one of `UTC` or an IANA time zone name, not `Nowhere/Here`"
+        ]
+        assert parse_answer(options["other.zone"], "Asia/Tokyo") == "Asia/Tokyo"
+        with pytest.raises(InvalidArgument):
+            parse_answer(options["other.zone"], "Nowhere/Here")
 
     def test_a_section_that_is_not_a_mapping_is_refused(self) -> None:
         assert [check_id for check_id, _ in self.problems({"other": "blue"})] == ["GROUP_CONFIGURATION"]

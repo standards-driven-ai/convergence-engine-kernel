@@ -135,3 +135,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-31-a-reason-no-reader-can-check-is-cited-tested-or-labelled-as-a-claim` | A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it |
 | `decision:2026-12-31-a-records-version-is-each-state-that-reaches-the-default-branch-and-only-merge-commits-land` | A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint |
 | `decision:2026-12-31-a-default-that-adds-friction-says-how-to-change-it-and-the-risk` | A default that adds friction says, when it is first met, that settings can change it and what turning it off risks |
+| `decision:2026-12-31-commits-are-dated-in-utc-unless-a-group-names-its-zone` | Commits are dated in UTC unless a group names its zone, and the commit hook refuses a date in another |

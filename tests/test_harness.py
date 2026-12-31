@@ -82,7 +82,14 @@ class TestMerge:
         assert commands(settings, "Stop") == ["mine.sh", hook_command(CLAUDE_CODE_HOOKS[1])]
         assert "Notification" not in settings["hooks"]  # a kernel handler in an event the kernel no longer uses is removed
 
-    @pytest.mark.parametrize("current", [[], {"hooks": []}, {"hooks": {"Stop": {}}}])
+    def test_agents_commit_in_utc_by_default(self) -> None:
+        assert merged_claude_code_settings({})["env"] == {"TZ": "UTC"}
+
+    def test_the_zone_commits_are_dated_in_is_set_and_other_variables_kept(self) -> None:
+        settings = merged_claude_code_settings({"env": {"TZ": "UTC", "OTHER": "1"}}, "Europe/Paris")
+        assert settings["env"] == {"TZ": "Europe/Paris", "OTHER": "1"}
+
+    @pytest.mark.parametrize("current", [[], {"hooks": []}, {"hooks": {"Stop": {}}}, {"env": ["TZ=UTC"]}])
     def test_settings_of_another_shape_are_refused(self, current: Any) -> None:
         with pytest.raises(MalformedRecord):
             merged_claude_code_settings(current)
@@ -137,7 +144,7 @@ class TestInstall:
         settings.parent.mkdir()
         settings.write_text('{"env": {"A": "1"}}', encoding="utf-8")
         assert install(repository, [CLAUDE_CODE]).installed[0].outcome == UPDATED
-        assert json.loads(settings.read_text())["env"] == {"A": "1"}
+        assert json.loads(settings.read_text())["env"] == {"A": "1", "TZ": "UTC"}
 
     def test_a_settings_file_that_is_not_json_is_left_as_it_is(self, repository: Path, home: Path) -> None:
         settings = repository / ".claude" / "settings.json"

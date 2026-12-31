@@ -2,7 +2,7 @@
 
 - Claude Code reads hooks from a project's `.claude/settings.json` (code.claude.com/docs/en/hooks § Configuration, read
   2026-12-05). The installer owns only its own hook handlers, those whose command runs `engine-stop-guard hook` or
-  `engine-harness install`; every other key and handler is kept as it was.
+  `engine-harness install`, and `env.TZ`; every other key and handler is kept as it was.
 - OpenCode loads every plugin in a project's `.opencode/plugins/` (opencode.ai/docs/plugins § Discover, read
   2026-12-02). The installer owns only the files it copies there.
 - Installs go only to those two project paths, committed so that a clone carries them: never to a person's own
@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.commit_timezone import DEFAULT_COMMIT_TIMEZONE
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 
 CLAUDE_CODE = "claude-code"
@@ -35,6 +36,7 @@ CLAUDE_CODE_SETTINGS = PurePosixPath(".claude/settings.json")
 OPENCODE_PLUGIN_TEMPLATE = PurePosixPath("templates/engine-repository/dot-opencode/plugins/engine-stop-guard.js.tmpl")
 OPENCODE_PLUGIN = PurePosixPath("plugins/engine-stop-guard.js")  # under `.opencode/`
 _OWNED_COMMANDS = ("engine-stop-guard hook", "engine-harness install")
+TIME_ZONE_VARIABLE = "TZ"  # the one `env` entry the installer owns
 # Each harness marks the shell commands it runs (code.claude.com/docs/en/env-vars § CLAUDECODE, read 2026-12-05;
 # OpenCode v2.4.4 source packages/core/src/tool/plugin/shell.ts sets OPENCODE=1, read 2026-12-05).
 _HARNESS_MARKERS = {CLAUDE_CODE: "CLAUDECODE", OPENCODE: "OPENCODE"}
@@ -107,10 +109,13 @@ def _group(handler: HookHandler) -> dict[str, Any]:
     return {"hooks": [{"type": "command", "command": hook_command(handler), "timeout": handler.timeout_seconds}]}
 
 
-def merged_claude_code_settings(current: Any) -> dict[str, Any]:
+def merged_claude_code_settings(current: Any, commit_timezone: str = DEFAULT_COMMIT_TIMEZONE) -> dict[str, Any]:
     """`current` settings with the kernel's hooks installed: its own earlier handlers removed wherever they are, every
-    other key and handler kept as it was, and the current handlers last in their events. A second install changes
-    nothing."""
+    other key and handler kept as it was, and the current handlers last in their events; and `env.TZ` set to the zone
+    commits here are dated in, so an agent's commits carry its offset (`guideline:changes-and-commits` § Commit Dates).
+    Claude Code applies a settings file's `env` to every session (code.claude.com, "Settings files and precedence" §
+    Settings files and who they affect, https://code.claude.com/docs/en/settings, read 2026-12-31). A second install
+    changes nothing."""
     if not isinstance(current, dict):
         raise MalformedRecord(f"{CLAUDE_CODE_SETTINGS} is a JSON object")
     hooks = current.get("hooks", {})
@@ -130,7 +135,10 @@ def merged_claude_code_settings(current: Any) -> dict[str, Any]:
             merged[event] = kept
     for handler in CLAUDE_CODE_HOOKS:
         merged.setdefault(handler.event, []).append(_group(handler))
-    return {**current, "hooks": merged}
+    environment = current.get("env", {})
+    if not isinstance(environment, dict):
+        raise MalformedRecord(f"{CLAUDE_CODE_SETTINGS}: env maps each variable's name to its value")
+    return {**current, "hooks": merged, "env": {**environment, TIME_ZONE_VARIABLE: commit_timezone}}
 
 
 def settings_text(settings: Mapping[str, Any]) -> str:

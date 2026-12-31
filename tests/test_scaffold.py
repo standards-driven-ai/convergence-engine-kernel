@@ -330,7 +330,11 @@ class TestGeneratedRepository:
     def test_every_harness_hook_is_written_and_committed_so_a_clone_needs_no_install(self, tmp_path: Path) -> None:
         create(tmp_path)
         settings = json.loads((tmp_path / ".claude" / "settings.json").read_text())
-        assert list(settings) == ["hooks"] and list(settings["hooks"]) == ["SessionStart", "Stop", "SubagentStart", "SubagentStop"]
+        assert (
+            list(settings) == ["hooks", "env"]
+            and settings["env"] == {"TZ": "UTC"}
+            and list(settings["hooks"]) == ["SessionStart", "Stop", "SubagentStart", "SubagentStop"]
+        )
         assert settings == merged_claude_code_settings({})  # exactly what engine-harness install writes
         plugin = KERNEL_ROOT / "templates" / "engine-repository" / "dot-opencode" / "plugins" / "engine-stop-guard.js.tmpl"
         assert (tmp_path / ".opencode" / "plugins" / "engine-stop-guard.js").read_text() == plugin.read_text()

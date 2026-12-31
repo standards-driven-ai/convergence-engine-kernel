@@ -6,6 +6,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
 from convergence_engine_kernel.change_trailers.pre_push import pushed_ranges
+from convergence_engine_kernel.commit_timezone import commit_timezone_for, offset_mismatches, pending_commit_identities, refusal
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.lint.config import merge_policy_in, read_config
 from convergence_engine_kernel.lint.findings import Finding
@@ -14,6 +15,7 @@ from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.versions.index import default_branch_ref
 
 COMMITS = "commits"
+COMMIT_TIMEZONE = "commit-timezone"
 
 
 def _report(findings: list[tuple[Finding, str]], strict: bool) -> int:
@@ -69,15 +71,37 @@ def _commits(argv: list[str]) -> int:
     return _report([(finding, config.severities[finding.check_id]) for finding in findings], arguments.strict)
 
 
+def _commit_timezone(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="engine-lint commit-timezone",
+        description="Refuse, from a commit hook, a commit whose author or committer date is not in the zone commits here are dated in.",
+    )
+    parser.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    root = Path(parser.parse_args(argv).root).resolve()
+    try:
+        zone = commit_timezone_for(root)
+        mismatches = offset_mismatches(pending_commit_identities(root), zone)
+    except KernelError as error:
+        print(f"engine-lint: {error}", file=sys.stderr)
+        return 2
+    if mismatches:
+        print(f"engine-lint: {refusal(mismatches, zone)}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     given = sys.argv[1:] if argv is None else argv
     if given[:1] == [COMMITS]:
         return _commits(given[1:])
+    if given[:1] == [COMMIT_TIMEZONE]:
+        return _commit_timezone(given[1:])
     parser = argparse.ArgumentParser(
         prog="engine-lint",
         description=(
             "Lint a repository's records, registries, engine identity and forbidden terms;"
-            " `engine-lint commits --base REF` checks a range of commits."
+            " `engine-lint commits --base REF` checks a range of commits; `engine-lint commit-timezone`, from a commit hook,"
+            " the zone of the commit being made."
         ),
     )
     parser.add_argument("root", nargs="?", default=".", help="the repository root (default: the current directory)")

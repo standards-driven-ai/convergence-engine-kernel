@@ -36,6 +36,8 @@ def parse_answer(option: Option, answer: str) -> OptionValue:
     for value in option.values:
         if describe_value(value) == text:
             return value
+    if option.open_kind is not None and option.accepts(text):
+        return text
     raise InvalidArgument(f"`{option.key}` is one of {', '.join(describe_value(value) for value in option.values)}, not `{text}`")
 
 
