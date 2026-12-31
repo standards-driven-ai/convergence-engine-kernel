@@ -1,4 +1,4 @@
-# What the settings resolver needs to know about each key (guideline:configuration § The Settings Directory). A key is
+# What the settings resolver needs to know about each key (pattern:settings-directory § A key's facts). A key is
 # named `{section}.{key}`; its section is the file that holds it, in whichever `.engine-settings/` directory a layer reads.
 # What each key means, its values and its default in words: registry:configuration-keys, under its section's heading.
 # Every key's default is in the kernel's own defaults, `settings-defaults/`.

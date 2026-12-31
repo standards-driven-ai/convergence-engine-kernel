@@ -21,7 +21,7 @@ How the review battery runs (`guideline:review-battery`). After changing one, ru
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
-| `base` | A branch name | Required | The branch this repository's pull requests merge into. The review battery compares a change against it, read as committed on the default branch, never as the change states it |
+| `base` | A branch name | `main` | The branch this repository's pull requests merge into. The review battery compares a change against it, read as committed on the default branch, never as the change states it |
 | `generated_files` | List of globs | Not set | Files a tool writes, such as a lock file or the reviewer files. They are left out of every reviewer's diff |
 | `surfaces` | Mapping of a surface name to a list of globs | Required; `all` is built in | Named groups of the repository's paths. A guardrail runs only when a changed path is on one of its surfaces |
 | `guardrails` | Mapping of a guardrail slug to a list of surface names | Required | The guardrails this repository selects, each with the surfaces it applies to |
@@ -82,11 +82,11 @@ Which model each capability grade runs on in each harness (`guideline:model-pinn
 | `model_grades` | Mapping of a discipline (or `default`) to a harness to a capability grade to a list of models | The kernel's defaults | Which models hold each capability grade (`registry:capability-grades`) for a kind of work in a harness, most preferred first. A list given here replaces the kernel's default for that discipline, harness and grade |
 | `standard_grade` | Mapping of a discipline (or `default`) to a capability grade | The kernel's defaults | Which capability grade counts as standard for that kind of work here. A role that asks for `standard` gets the models of this grade |
 | `models` | Mapping of a harness to a mapping of the kernel's model ID to the harness's name for it | Not set | The name a harness uses for a model, for example a local model in OpenCode. A model a harness has no name for stops the install with an error |
-| `unavailable_models` | Mapping of a harness to a list of model names | Not set | Models one person's plan or provider cannot run, set only in the git-ignored `local/harness.yaml`. A grade whose models are all unavailable falls to another grade, in the order `models.grade_fallback_order` sets |
+| `unavailable_models` | Mapping of a harness to a list of model names | Not set | Models one person's plan or provider cannot run. A grade whose models are all unavailable falls to another grade, in the order `models.grade_fallback_order` sets |
 
 ## repository
 
-The owners' choices for one repository, in its root `group-managed/repository.yaml`: in a workspace the group's, in an official repository its maintainers'. None is set by a group or a member for every repository.
+The owners' choices for one repository, in its root `group-managed/repository.yaml`: in a workspace the group's, in an official repository its maintainers'.
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
@@ -102,7 +102,7 @@ The owners' choices for one repository, in its root `group-managed/repository.ya
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
-| `decision_citation` | `member-uuid-only` or `name-and-member-uuid` | `member-uuid-only` | How a member is cited in a Decision's Authors and Contributors: by `member_uuid` alone, or by name beside it. A repository that holds no personal data (`repository.personal_data_permitted` off) always cites by `member_uuid` alone. A member's own value counts where the group's value lets members' own values take precedence for this key, and the choice follows the member into an official repository, the one setting there read from the group workspace. It cascades: a folder sets it for its own subtree, over each member's choice; a section that will be published sets `member-uuid-only` (ruled by `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`) |
+| `decision_citation` | `member-uuid-only` or `name-and-member-uuid` | `member-uuid-only` | How a member is cited in a Decision's Authors and Contributors: by `member_uuid` alone, or by name beside it. A repository that holds no personal data (`repository.personal_data_permitted` off) always cites by `member_uuid` alone. It cascades: a folder sets it for its own subtree, over each member's choice; a section that will be published sets `member-uuid-only` (ruled by `decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`) |
 
 ## models
 
@@ -112,22 +112,22 @@ The owners' choices for one repository, in its root `group-managed/repository.ya
 
 ## measurement
 
-One switch for each measure that costs tokens or time, each off until it is turned on (guideline:configuration § Measurement Settings). In a workspace the group sets them, in the group workspace's `group-managed/measurement.yaml`, which the root signs; a member may turn one on for themselves in their own `members/{member_uuid}/measurement.yaml`, and never turns off one the group turns on; a checkout's local value is passed over. An official repository measures by its own settings: its root `group-managed/measurement.yaml` turns every measure on, and a member trying it out may turn one off in its git-ignored `.engine-settings/local/measurement.yaml`.
+One switch for each measure that costs tokens or time, each off until it is turned on (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in` and `decision:2026-12-19-a-members-own-value-counts-by-the-keys-class`). Who turns one on, for whom: `guideline:configuration` § Permissions, 3 and § Configuration in an Official Repository, 2.
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
-| `battery_costs` | `true` or `false` | `false` | Whether a review battery's run reports what it cost, read from the harness's transcripts by `engine-review report-costs`. Off, the run log carries no `cost` block (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
-| `intake_attestations` | `true` or `false` | `false` | Whether the measure `intake-attestations` (`registry:measures`) is taken: on, it records each session's intake attestation and whether a guardrail had to prompt it. Off, `engine-measure` neither records nor reports it (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
-| `requests_and_outcomes` | `true` or `false` | `false` | Whether the measure `requests-and-outcomes` (`registry:measures`) is taken: on, it records each request a session receives and what became of it. Off, `engine-measure` neither records nor reports it (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
-| `questions_standards_answered` | `true` or `false` | `false` | Whether the measure `questions-standards-answered` (`registry:measures`) is taken: on, it records each question asked of a person that a standard already answered, naming the standard. Off, `engine-measure` neither records nor reports it (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
-| `decisions_sent_for_ratification` | `true` or `false` | `false` | Whether the measure `decisions-sent-for-ratification` (`registry:measures`) is taken: on, it reports new Decisions over time from the records themselves; records nothing. Off, `engine-measure` neither records nor reports it (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
-| `review_send_backs` | `true` or `false` | `false` | Whether the measure `review-send-backs` (`registry:measures`) is taken: on, it reports what review sent back from the run logs; records nothing. Off, `engine-measure` neither records nor reports it (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
-| `blind_reader_agreement` | `true` or `false` | `false` | Whether the measure `blind-reader-agreement` (`registry:measures`) is taken: on, it records whether the two blind readers agreed each time they are compared. Off, `engine-measure` neither records nor reports it (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
-| `unused_standards` | `true` or `false` | `false` | Whether the measure `unused-standards` (`registry:measures`) is taken: on, it reports standards nobody loaded or cited, from the call logs; records nothing. Off, `engine-measure` neither records nor reports it (ruled by `decision:2026-11-26-measurement-is-an-advanced-opt-in`) |
+| `battery_costs` | `true` or `false` | `false` | Whether a review battery's run reports what it cost, read from the harness's transcripts by `engine-review report-costs`. Off, the run log carries no `cost` block |
+| `intake_attestations` | `true` or `false` | `false` | Whether the measure `intake-attestations` (`registry:measures`) is taken: on, it records each session's intake attestation and whether a guardrail had to prompt it. Off, `engine-measure` neither records nor reports it |
+| `requests_and_outcomes` | `true` or `false` | `false` | Whether the measure `requests-and-outcomes` (`registry:measures`) is taken: on, it records each request a session receives and what became of it. Off, `engine-measure` neither records nor reports it |
+| `questions_standards_answered` | `true` or `false` | `false` | Whether the measure `questions-standards-answered` (`registry:measures`) is taken: on, it records each question asked of a person that a standard already answered, naming the standard. Off, `engine-measure` neither records nor reports it |
+| `decisions_sent_for_ratification` | `true` or `false` | `false` | Whether the measure `decisions-sent-for-ratification` (`registry:measures`) is taken: on, it reports new Decisions over time from the records themselves; records nothing. Off, `engine-measure` neither records nor reports it |
+| `review_send_backs` | `true` or `false` | `false` | Whether the measure `review-send-backs` (`registry:measures`) is taken: on, it reports what review sent back from the run logs; records nothing. Off, `engine-measure` neither records nor reports it |
+| `blind_reader_agreement` | `true` or `false` | `false` | Whether the measure `blind-reader-agreement` (`registry:measures`) is taken: on, it records whether the two blind readers agreed each time they are compared. Off, `engine-measure` neither records nor reports it |
+| `unused_standards` | `true` or `false` | `false` | Whether the measure `unused-standards` (`registry:measures`) is taken: on, it reports standards nobody loaded or cited, from the call logs; records nothing. Off, `engine-measure` neither records nor reports it |
 
 ## initialization
 
-The choices `engine-config setup` asks when the group starts; every other setting keeps its default until someone sets it. A member's own `ratification` counts; `posture` is the group's alone.
+The choices `engine-config setup` asks when the group starts; every other setting keeps its default until someone sets it.
 
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
@@ -164,7 +164,6 @@ The standard modules a repository selects, at its root or in a project (`artifac
 | `facet_instances` | List of `{facet_instance_slug}` | Not set | The facet instances in force here beside those the standard modules in force assert (`artifact-types/registry.md` § Facets and Conditional Parts). A project adds to the root's |
 | `without` | List of `{module_uuid, module_slug}` | Not set | Standard modules left out: a bundle's member, or, in a project, a standard module the root selects |
 | `engines` | List of `{engine_slug, engine_uuid, required_slots}` | Not set | The engines that work here and the slots each requires, written by `engine-module defaults`; the slot rules check them |
-
 
 ## workspaces.yaml
 

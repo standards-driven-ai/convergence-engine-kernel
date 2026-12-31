@@ -27,7 +27,7 @@ Today a session spends its first turns finding these facts, or relies on what it
 ## Context to Resume
 
 - Raised when the workspace directory became the local setting `local.workspace_directory` in place of an environment variable.
-- A setting is still pulled when the work first needs it (`guideline:configuration` § Configuration in a Workspace, 1): the hook gives only what every session needs, and nothing a session must re-read when it changes.
+- A setting is still pulled when the work first needs it (`guideline:configuration` § Reading a Setting, 2): the hook gives only what every session needs, and nothing a session must re-read when it changes.
 - Which harnesses offer a hook before the first turn, and how its output reaches the agent: `guideline:harness-support`.
 
 ## Intended Shape

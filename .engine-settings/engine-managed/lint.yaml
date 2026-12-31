@@ -20,7 +20,7 @@ index_registries:
   patterns/registry.md: pattern
 
 scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py", ".tmpl"]
-# The kernel's lint defaults and the scaffold's copy for engines name the forbidden terms themselves.
+# The kernel's lint defaults name the forbidden terms themselves.
 forbidden_term_exempt_files: [settings-defaults/lint.yaml]
 
 # Standard module fixtures are copies of another repository; their citations and links are not checked.

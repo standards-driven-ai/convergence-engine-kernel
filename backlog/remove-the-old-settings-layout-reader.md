@@ -26,7 +26,7 @@ Until it is removed, two layouts are read, and a group workspace can stay on the
 
 ## Context to Resume
 
-- Every repository's own files move in the pull request that moves its kernel pin (`engine-migrate`), so needs no straddle. A group workspace is read by other repositories' kernels, which may move first, so the new reader also reads a group workspace still in the old layout (`decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`, 6).
+- Every repository's own files move in the pull request that moves its kernel pin (`engine-migrate`), so needs no straddle. A group workspace is read by other repositories' kernels, which may move first, so the new reader also reads a group workspace still in the old layout (`decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`, 8).
 - A git-ignored local file never travels in a pull request, so each checkout's is read through the move until that checkout runs `engine-migrate`.
 - The group workspace moves its pin last; after it has, the straddle is removed.
 
