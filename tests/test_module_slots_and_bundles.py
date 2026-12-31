@@ -12,11 +12,12 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import MalformedRecord, ModuleResolutionFailed
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, ModuleResolutionFailed
 from convergence_engine_kernel.lint.checks import check_engine_identity
 from convergence_engine_kernel.lint.module_checks import check_bundles
+from convergence_engine_kernel.modules.cli import main as module_main
 from convergence_engine_kernel.modules.loading import load_selected_modules, module_standings, read_lock
-from convergence_engine_kernel.modules.operations import add_module, apply_engine_defaults, lock_modules
+from convergence_engine_kernel.modules.operations import add_bundle, add_module, apply_engine_defaults, lock_modules
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE
 from tests.conftest import fixed_uuid
 from tests.test_modules import GIT, WORKSPACE_LINT, SourceRepository, manifest
@@ -329,6 +330,65 @@ class TestBundles:
         write_selection(workspace, a_selection(source.url, bundles=[stack_bundle("v2")]))
         with pytest.raises(ModuleResolutionFailed, match="the bundle python-stack is locked with a different slug, source or rev"):
             load_selected_modules(workspace)
+
+
+class TestAddingABundle:
+    def test_a_bundle_is_selected_by_slug_with_its_uuid_filled_in_and_locked(self, workspace: Path, source: SourceRepository) -> None:
+        locked = add_bundle(workspace, "python-stack", "v1", "standards", source.url)
+        assert (locked.bundle_uuid, locked.rev, locked.commit) == (STACK_BUNDLE_UUID, "v1", source.git("rev-parse", "v1"))
+        selection = yaml.safe_load((workspace / SELECTION_FILE).read_text(encoding="utf-8"))
+        assert selection["bundles"] == [stack_bundle()]
+        assert selection["sources"] == [{"source_slug": "standards", "url": source.url}]
+        assert in_force(workspace) == ["plain-voice", "python-mechanics", "standards-vocabulary", "unit-coverage"]
+
+    def test_the_rev_chooses_the_bundle_text(self, workspace: Path, source: SourceRepository, tmp_path: Path) -> None:
+        """At v1 strict-python holds its own mechanics; at v2 it adds the general Python mechanics, which fill the same slot."""
+        add_bundle(workspace, "strict-python", "v1", "standards", source.url)
+        assert in_force(workspace) == ["python-mechanics-strict", "standards-vocabulary"]
+        other = tmp_path / "other"
+        other.mkdir()
+        (other / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+        with pytest.raises(ModuleResolutionFailed, match="python-mechanics and python-mechanics-strict fill it for python"):
+            add_bundle(other, "strict-python", "v2", "standards", source.url)
+        assert not (other / SELECTION_FILE).exists()
+
+    def test_a_project_selects_one_with_the_roots_source(self, workspace: Path, source: SourceRepository) -> None:
+        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-0.1.0", source.url)
+        add_bundle(workspace, "python-stack", "v1", "standards", project="platform-a")
+        assert in_force(workspace, "platform-a") == ["plain-voice", "python-mechanics", "standards-vocabulary", "unit-coverage"]
+        assert in_force(workspace) == ["standards-vocabulary"]
+
+    def test_the_command_selects_it_and_says_so(
+        self, workspace: Path, source: SourceRepository, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        argv = ["--root", str(workspace), "add-bundle", "python-stack", "--rev", "v1", "--source", "standards", "--url", source.url]
+        assert module_main(argv) == 0
+        assert f"selected the bundle python-stack at v1 ({STACK_BUNDLE_UUID})" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        ("bundle_slug", "rev", "url", "refusal"),
+        [
+            ("python-stack", "v1", None, "the source standards is new; give its --url"),
+            ("python-stack", "v1", "http://example.invalid/standards", "must be an https://"),
+            ("python-stack", "a..b", "SOURCE", "is not a tag or a full commit"),
+        ],
+    )
+    def test_a_bad_source_or_rev_is_refused_before_anything_is_written(
+        self, workspace: Path, source: SourceRepository, bundle_slug: str, rev: str, url: str | None, refusal: str
+    ) -> None:
+        with pytest.raises(InvalidArgument, match=refusal):
+            add_bundle(workspace, bundle_slug, rev, "standards", source.url if url == "SOURCE" else url)
+        assert not (workspace / SELECTION_FILE).exists()
+
+    def test_a_bundle_already_selected_is_refused(self, workspace: Path, source: SourceRepository) -> None:
+        add_bundle(workspace, "python-stack", "v1", "standards", source.url)
+        with pytest.raises(InvalidArgument, match="already selected; change its rev"):
+            add_bundle(workspace, "python-stack", "v2", "standards")
+
+    def test_a_bundle_the_source_does_not_publish_is_refused(self, workspace: Path, source: SourceRepository) -> None:
+        with pytest.raises(ModuleResolutionFailed, match="the bundle no-such-bundle is nowhere"):
+            add_bundle(workspace, "no-such-bundle", "v1", "standards", source.url)
+        assert not (workspace / SELECTION_FILE).exists()
 
 
 class TestEngineDefaultBundle:

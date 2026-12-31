@@ -67,6 +67,7 @@ from convergence_engine_kernel.modules.resolution import (
     ResolvedModule,
     checked_manifest,
     directories_named,
+    find_bundle,
     find_module,
     resolve_bundle,
     resolve_module,
@@ -84,6 +85,7 @@ from convergence_engine_kernel.modules.selection import (
     WorkingEngine,
     is_allowed_url,
     is_module_rev,
+    is_rev,
     lock_staleness,
     render_lock,
     render_selection,
@@ -550,20 +552,13 @@ def add_modules(
     None takes the standard module's newest release. Then close and lock everything once, so what they require comes too."""
     scope = _project_scope(root, project)
     selection = read_selection(root, scope) or EMPTY_SELECTION
-    known = _root_sources(root, scope) | {source.source_slug: source.url for source in selection.sources}
-    if source_slug not in known and url is None:
-        raise InvalidArgument(f"the source {source_slug} is new; give its --url")
-    if url is not None and source_slug in known and known[source_slug] != url:
-        raise InvalidArgument(f"the source {source_slug} is already {known[source_slug]}; a source has one URL")
-    if url is not None and not is_allowed_url(url):
-        raise InvalidArgument(f"{url} must be an https://, ssh://, user@host:path or file:/// git URL")
+    source_url, with_source = _with_source(root, scope, selection, source_slug, url)
     slugs = [module_slug for module_slug, _ in wanted]
     if not slugs or len(set(slugs)) != len(slugs):
         raise InvalidArgument("name each standard module to add once")
     already = sorted(set(slugs) & {module.module_slug for module in selection.modules})
     if already:
         raise InvalidArgument(f"{', '.join(already)} is already selected; change its rev in {_label(scope)} and run `engine-module lock`")
-    source_url = known.get(source_slug) or str(url)
     sources: dict[str, ModuleSourceReader] = {}
     source = sources.setdefault(source_url, open_source(cache_root(root), source_url))
     pinned: list[tuple[str, str, str]] = []  # (module_slug, pin, commit)
@@ -582,14 +577,55 @@ def add_modules(
     for module_slug, pin, commit in pinned:
         _, manifest = find_module(source, commit, module_slug, f"{source_url} at {pin}", module_standings())
         added.append(SelectedModule(module_slug, manifest.module_uuid, source_slug, pin))
-    extended = replace(
-        selection,
-        sources=selection.sources if source_slug in known else (*selection.sources, ModuleSource(source_slug, source_url)),
-        modules=(*selection.modules, *added),
-    )
+    extended = replace(with_source, modules=(*selection.modules, *added))
     locks = _commit(root, _plan(root, {scope: extended}, frozenset(), open_source, sources), written=(scope,))
     by_uuid = {entry.module_uuid: entry for entry in locks[scope].modules}
     return [by_uuid[module.module_uuid] for module in added]
+
+
+def add_bundle(
+    root: Path,
+    bundle_slug: str,
+    rev: str,
+    source_slug: str,
+    url: str | None = None,
+    open_source: SourceOpener = open_git_source,
+    project: str | None = None,
+) -> LockedBundle:
+    """Select a bundle a source publishes, at a tag or a full commit, at the root or in `project`, filling in its UUID from
+    its `bundle.yaml`; then close and lock everything, so its standard modules come into force with it."""
+    scope = _project_scope(root, project)
+    selection = read_selection(root, scope) or EMPTY_SELECTION
+    source_url, with_source = _with_source(root, scope, selection, source_slug, url)
+    if not is_rev(rev):
+        raise InvalidArgument(f"{rev} is not a tag or a full commit")
+    if any(selected.bundle_slug == bundle_slug for selected in selection.bundles):
+        raise InvalidArgument(
+            f"the bundle {bundle_slug} is already selected; change its rev in {_label(scope)} and run `engine-module lock`"
+        )
+    sources: dict[str, ModuleSourceReader] = {}
+    source = sources.setdefault(source_url, open_source(cache_root(root), source_url))
+    commit = source.resolve_rev(rev)
+    source.fetch([commit])
+    _, _, manifest = find_bundle(source, commit, bundle_slug, f"{source_url} at {rev}", module_standings())
+    wanted = SelectedBundle(bundle_slug, manifest.bundle_uuid, source_slug, rev)
+    extended = replace(with_source, bundles=(*selection.bundles, wanted))
+    locks = _commit(root, _plan(root, {scope: extended}, frozenset(), open_source, sources), written=(scope,))
+    return next(entry for entry in locks[scope].bundles if entry.bundle_uuid == manifest.bundle_uuid)
+
+
+def _with_source(root: Path, scope: Scope, selection: Selection, source_slug: str, url: str | None) -> tuple[str, Selection]:
+    """The URL of the source named, and the selection with it: one already known keeps its URL, a new one needs `url`."""
+    known = _root_sources(root, scope) | {source.source_slug: source.url for source in selection.sources}
+    if source_slug not in known and url is None:
+        raise InvalidArgument(f"the source {source_slug} is new; give its --url")
+    if url is not None and source_slug in known and known[source_slug] != url:
+        raise InvalidArgument(f"the source {source_slug} is already {known[source_slug]}; a source has one URL")
+    if url is not None and not is_allowed_url(url):
+        raise InvalidArgument(f"{url} must be an https://, ssh://, user@host:path or file:/// git URL")
+    if source_slug in known:
+        return known[source_slug], selection
+    return str(url), replace(selection, sources=(*selection.sources, ModuleSource(source_slug, str(url))))
 
 
 @dataclass(frozen=True)
