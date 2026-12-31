@@ -6,8 +6,8 @@ run_log_backfill_uuid: 01a2811f-2613-7708-9f63-4e0bd1701f43
 record_schema_version: 1
 backfills_run_log_uuid: 01a25ae7-906b-74e6-b063-fe423e6abbb2
 backfilled: true
-backfilled_on: 2026-12-29
-backfilled_at_kernel_commit: d2e5bfead37b63633e923076edf9f79fd2b1d4cc
+backfilled_on: 2026-12-31
+backfilled_at_kernel_commit: 40adf81867c2f9a0504a73c271908d98239d2f55
 cost:
   measured: true
   totals:
