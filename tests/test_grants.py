@@ -893,6 +893,19 @@ class TestRatify:
         assert f"grant: {{record_kind: grant, record_uuid: {DELEGATED_GRANT}" in text and "covered_as: {concerns: [vocabulary]}" in text
         assert run_lint(workspace, frozenset({path})) == []
 
+    def test_an_official_repositorys_mark_names_no_grant_so_one_given_is_refused(self, workspace: Path) -> None:
+        settings_path(workspace, "lint").unlink()
+        (workspace / "workspace.yaml").unlink()  # neither a workspace nor naming one: an official repository
+        path = "decisions/2026/12/2026-12-08-a-ruling.md"
+        write(workspace, path, decision_record("2026-12-08-a-ruling"))
+        before = (workspace / path).read_text()
+        with pytest.raises(InvalidArgument, match="official repository's marks name no grant"):
+            self.ratify(workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), SOURCE, DELEGATED_GRANT))
+        assert (workspace / path).read_text() == before
+        assert self.ratify(workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), SOURCE)) == []
+        text = (workspace / path).read_text()
+        assert "capability: ratify-decision, ratified_on: 2026-12-08" in text and "grant:" not in text
+
     def test_a_mark_the_grant_does_not_entitle_is_refused_and_nothing_is_written(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling", concerns="[privacy]"))
