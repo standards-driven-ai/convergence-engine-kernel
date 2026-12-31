@@ -67,6 +67,16 @@ def default_branch(root: Path) -> str | None:
     return next((name for name in candidates if object_exists(root, f"refs/heads/{name}")), None)
 
 
+def remote_branch_ahead_of(root: Path, branch: str) -> str | None:
+    """`origin/{branch}` when this clone last saw it holding commits the local `branch` lacks, so a diff from the local one
+    would review commits already merged; None when either is missing or the local branch holds the remote's. Reads only
+    what the last fetch brought: it fetches nothing."""
+    remote = f"origin/{branch}"
+    if not object_exists(root, f"refs/heads/{branch}") or not object_exists(root, f"refs/remotes/{remote}"):
+        return None
+    return None if is_ancestor(root, f"refs/remotes/{remote}", f"refs/heads/{branch}") else remote
+
+
 def object_exists(root: Path, specification: str) -> bool:
     """Whether `git cat-file -e` finds the object: a commit (`<sha>^{commit}`) or a file at a revision (`<sha>:<path>`)."""
     return subprocess.run(["git", "-C", str(root), "cat-file", "-e", specification], capture_output=True, check=False).returncode == 0

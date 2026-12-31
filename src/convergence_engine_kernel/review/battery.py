@@ -60,6 +60,7 @@ from convergence_engine_kernel.review.git import (
     main_checkout,
     merge_base,
     object_exists,
+    remote_branch_ahead_of,
 )
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.review.hybrid.closed_questions import ClosedQuestionClient, DisclosureRefused
@@ -106,13 +107,23 @@ def read_review_config(root: Path) -> ReviewConfig:
 
 def target_branch(root: Path, base: str | None) -> str:
     """The branch a change is reviewed against: `base` when the caller names it, else `review.base` as the settings committed
-    on the repository's default branch resolve it, never the working tree's, which the change under review controls."""
-    if base is not None:
-        return base
-    default = default_branch(root)
-    if default is None:
-        raise InvalidArgument("the repository's default branch cannot be resolved (no origin/HEAD, no local default branch); pass --base")
-    return committed_base({"base": read_settings(root, default).get("review.base").value})
+    on the repository's default branch resolve it, never the working tree's, which the change under review controls. Refused
+    when the local branch is behind the remote's as last fetched, rather than read in its place, so the run names the branch
+    it reviewed against."""
+    if base is None:
+        default = default_branch(root)
+        if default is None:
+            raise InvalidArgument(
+                "the repository's default branch cannot be resolved (no origin/HEAD, no local default branch); pass --base"
+            )
+        base = committed_base({"base": read_settings(root, default).get("review.base").value})
+    ahead = remote_branch_ahead_of(root, base)
+    if ahead is not None:
+        raise InvalidArgument(
+            f"the local {base} is behind {ahead}, so the change would be reviewed with commits already merged; bring {base} up to"
+            f" {ahead}, or pass --base {ahead}"
+        )
+    return base
 
 
 @dataclass(frozen=True)

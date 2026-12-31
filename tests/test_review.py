@@ -602,6 +602,30 @@ class TestTrustedBase:
         git(reviewed_engine, "checkout", "-q", "change")
         assert scope_change(reviewed_engine, None).change_set.base == "release"
 
+    def test_a_base_behind_its_remote_is_refused_naming_the_remote(self, reviewed_engine: Path) -> None:
+        git(reviewed_engine, "commit", "-q", "-am", "the change")
+        git(reviewed_engine, "checkout", "-q", "-b", "merged-elsewhere", "main")
+        (reviewed_engine / "MERGED.md").write_text("merged on the remote\n")
+        git(reviewed_engine, "add", "MERGED.md")
+        git(reviewed_engine, "commit", "-q", "-m", "merged on the remote")
+        git(reviewed_engine, "update-ref", "refs/remotes/origin/main", "HEAD")
+        git(reviewed_engine, "checkout", "-q", "change")
+        for base in (None, "main"):
+            with pytest.raises(InvalidArgument, match=r"the local main is behind origin/main.*pass --base origin/main"):
+                scope_change(reviewed_engine, base)
+        assert scope_change(reviewed_engine, "origin/main").change_set.base == "origin/main"
+
+    def test_a_base_level_with_or_ahead_of_its_remote_is_used(self, reviewed_engine: Path) -> None:
+        git(reviewed_engine, "commit", "-q", "-am", "the change")
+        git(reviewed_engine, "update-ref", "refs/remotes/origin/main", "main")
+        assert scope_change(reviewed_engine, None).change_set.base == "main"
+        git(reviewed_engine, "checkout", "-q", "main")
+        (reviewed_engine / "LOCAL.md").write_text("not yet pushed\n")
+        git(reviewed_engine, "add", "LOCAL.md")
+        git(reviewed_engine, "commit", "-q", "-m", "not yet pushed")
+        git(reviewed_engine, "checkout", "-q", "change")
+        assert scope_change(reviewed_engine, None).change_set.base == "main"
+
     def test_an_explicit_base_holding_the_change_is_refused(self, reviewed_engine: Path) -> None:
         git(reviewed_engine, "commit", "-q", "-am", "the change")
         with pytest.raises(InvalidArgument, match="already holds the change's head"):
