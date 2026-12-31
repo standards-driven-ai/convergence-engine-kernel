@@ -1,0 +1,42 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2ce5d-26ff-74bf-bb21-bf47377c0748
+ran_at: 2026-12-31T23:08:00Z
+branch: kernel/unified-settings
+mode: agentic
+reviewed_head: c5d3cafc948e08e0de3b5e5c1420ff59dc331703
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: decision-retrospective, class: advisory, note: "guideline:configuration § Every Key Is Described still described a registry row with a default; now the heading, facts and settings-defaults/ (81bd707b)"}
+  - {by: intake-completeness, class: violation, note: "the description named the deleted settings-keys.yaml; SETB-Q5 marked replaced by R3 and the bullet restated"}
+  - {by: intake-completeness, class: violation, note: "the deferral of refusing unmeasured contributions did not name its agreement; now cites the resolver Decision point 7 and the reason"}
+  - {by: intake-completeness, class: violation, note: "SETB-Q1 to Q12 named only the maintainer as owner checked; the owning records are named"}
+  - {by: privacy-and-forbidden-names, class: advisory, note: "the old local files' ignore lines were dropped while a checkout may still hold one; kept until every checkout moves (81bd707b)"}
+  - {by: ratification-backing, class: violation, note: "sealed Decisions' related_paths were edited in 8244cfe5 without the foundation-allowance note; stated, and their prose brought in line (b4216469)"}
+  - {by: versioning-semantics, class: violation, note: "the same foundation-allowance note (b4216469)"}
+  - {by: reference-integrity, class: violation, note: "guideline:configuration § Layers 3 and the pattern's value row restated the combining rules; both cite registry:configuration-combining-rules (81bd707b)"}
+  - {by: reference-integrity, class: violation, note: "§ Every Key Is Described 1 restated the entry's shape; cites pattern:settings-directory § A key's facts (81bd707b)"}
+  - {by: reference-semantics, class: violation, note: "backlog:session-start-hook-gives-starting-data cited harness-support for an OpenCode answer it does not hold; now an open part of the backlog item (81bd707b)"}
+  - {by: standards-conformance, class: violation, note: "lint's CONFIG_FILE held a section name; now LINT_SECTION (81bd707b)"}
+  - {by: standards-conformance, class: violation, note: "the pattern said a defaults file exists for every section; machine has none, now stated (81bd707b)"}
+  - {by: standards-conformance, class: violation, note: "an unbackticked citation in registry:configuration-keys, and dropped full stops (81bd707b)"}
+  - {by: external-claims, class: advisory, note: "partial models.dev citations in settings-defaults comments now cite guideline:model-pinning § Guardrail Reviewers (81bd707b)"}
