@@ -267,3 +267,36 @@ class TestAReplacementPending:
         repository.commit("start", "--trailer", f"Change-UUID: {C1}")
         assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
         assert "replacement pending" not in capsys.readouterr().out
+
+
+class TestAReleaseOfAPathAnEarlierSquashStored:
+    """A later pull request may release a file an earlier squash-merged Change stored in `assumption_paths`: the squash
+    commit carries no trailer, so the stored paths are what hold the file under the Assumption."""
+
+    STORED = f"assumption_paths:\n  {ASSUMPTION}: [src/a.py]\n"
+
+    def _squashed_then_released(self, tmp_path: Path, squash: bool) -> TrailerRepository:
+        repository = TrailerRepository(tmp_path, {"changes_required": True, "squash_merge_allowed": squash})
+        with_assumption(repository)
+        repository.write_change(1, "first", extra=RATIFIED + relies_on(ASSUMPTION) + self.STORED)
+        repository.write("src/a.py", "A = 1\n")
+        repository.commit("an earlier squash, with no trailer", "--no-verify")
+        repository.git("checkout", "-q", "-b", "work")
+        repository.commit("release", "--allow-empty", "--no-verify", "--trailer", f"{RELEASE}: {ASSUMPTION} src/a.py")
+        return repository
+
+    def findings(self, repository: TrailerRepository, policy: MergePolicy) -> list[str]:
+        found = check_commits(repository.root, CommitRange("main", "HEAD", False), policy, frozenset())
+        return [finding.message for finding in found if finding.check_id == "ASSUMPTION_TRAILER_REPAIR"]
+
+    def test_where_squash_is_on_the_release_is_of_a_held_file(self, tmp_path: Path) -> None:
+        assert self.findings(self._squashed_then_released(tmp_path, squash=True), SQUASH) == []
+
+    def test_where_squash_is_off_stored_paths_hold_nothing_and_the_release_is_reported(self, tmp_path: Path) -> None:
+        policy = MergePolicy(changes_required=True)
+        assert [message for message in self.findings(self._squashed_then_released(tmp_path, squash=False), policy) if "src/a.py" in message]
+
+    def test_the_context_tool_leaves_the_released_file_out(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        repository = self._squashed_then_released(tmp_path, squash=True)
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert "src/a.py" not in capsys.readouterr().out.split("## Edges", 1)[1].split("## Items", 1)[0]

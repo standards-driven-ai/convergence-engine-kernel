@@ -337,16 +337,24 @@ def _relied_on(record: ChangeRecord | None) -> frozenset[str]:
     ) if isinstance(entries, list) else frozenset()  # fmt: skip
 
 
-def _held_before(root: Path, parents: tuple[str, ...], assumption_uuid: str, path: str) -> bool:
-    """Whether a commit `parents` reach holds `path` under the Assumption: names it and changes the path, or repairs it."""
+def _held_before(root: Path, parents: tuple[str, ...], assumption_uuid: str, path: str, squash_merge_allowed: bool) -> bool:
+    """Whether a commit `parents` reach holds `path` under the Assumption: names it and changes the path, or repairs it;
+    or, where squash merging is allowed, a Change record in a parent's tree stores the path for it in `assumption_paths`,
+    as an earlier squash-merged Change does, its squash commit carrying no trailer."""
     earlier_commits = git.commits_of(root, *parents, "--fixed-strings", f"--grep={assumption_uuid}") if parents else []
-    return any(
+    if any(
         (assumption_uuid in earlier.assumption_uuids and path in earlier.paths) or (assumption_uuid, path) in earlier.repairs
         for earlier in earlier_commits
+    ):
+        return True
+    return squash_merge_allowed and any(
+        path in (_assumption_paths_of(record) or {}).get(assumption_uuid, frozenset())
+        for parent in parents
+        for record in change_records(root, parent)
     )
 
 
-def _correction_findings(root: Path, commits: list[git.CommitFacts], held: frozenset[str]) -> list[Finding]:
+def _correction_findings(root: Path, commits: list[git.CommitFacts], held: frozenset[str], squash_merge_allowed: bool) -> list[Finding]:
     findings = []
     for commit in commits:
         for kind, pairs in (("repair", commit.repairs), ("release", commit.releases)):
@@ -354,20 +362,22 @@ def _correction_findings(root: Path, commits: list[git.CommitFacts], held: froze
                 if assumption_uuid not in held:
                     message = f"its {kind} names Assumption {assumption_uuid}, whose record is not in the range's tip"
                     findings.append(Finding("ASSUMPTION_TRAILER_REPAIR", commit.commit, message))
-                elif kind == "release" and not _held_before(root, commit.parents, assumption_uuid, path):
+                elif kind == "release" and not _held_before(root, commit.parents, assumption_uuid, path, squash_merge_allowed):
                     message = f"releases {path} from Assumption {assumption_uuid}, which no earlier commit holds under it"
                     findings.append(Finding("ASSUMPTION_TRAILER_REPAIR", commit.commit, message))
     return findings
 
 
-def _assumption_trailer_findings(root: Path, commits: list[git.CommitFacts], state: _RangeState, head: str) -> list[Finding]:
+def _assumption_trailer_findings(
+    root: Path, commits: list[git.CommitFacts], state: _RangeState, head: str, squash_merge_allowed: bool
+) -> list[Finding]:
     """Each Assumption trailer names an Assumption record at the tip, which the commit's Change relies on."""
     named = [commit for commit in commits if commit.assumption_uuids]
     correcting = [commit for commit in commits if commit.repairs or commit.releases]
     if not named and not correcting:
         return []
     held = assumption_uuids_at(root, [head])
-    findings = _correction_findings(root, correcting, held)
+    findings = _correction_findings(root, correcting, held, squash_merge_allowed)
     for commit in named:
         relied = frozenset().union(*(_relied_on(state.head_changes.get(owner)) for owner in commit.change_uuids))
         for assumption_uuid in commit.assumption_uuids:
@@ -478,7 +488,7 @@ def _check_resolved(
     if policy.squash_merge_allowed and not commit_range.on_default_branch:
         findings += _paths_policy_findings(state, commit_paths, own_commits)
     findings += _record_findings(root, commit_range, index_registries, state)
-    findings += _assumption_trailer_findings(root, commits, state, commit_range.head)
+    findings += _assumption_trailer_findings(root, commits, state, commit_range.head, policy.squash_merge_allowed)
     findings += _lock_findings(root, commit_range, state)
     findings += changed_part_findings(root, commit_range.base, commit_range.head, index_registries, _change_effects(state))
     added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
