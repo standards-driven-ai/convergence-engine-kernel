@@ -3,9 +3,9 @@ Defaults That Add Friction). Pure."""
 
 
 def friction_disclosure_notice(step: str, key: str, file: str, risk: str) -> str:
-    """The notice: the step the default adds, the setting that changes it, and the risk of turning it off. `step` and
+    """The notice: the step the default adds, the setting that changes it, and the risk of changing it. `step` and
     `risk` are sentences without their closing full stop."""
-    return f"{step}. This is a default: `{key}` in `{file}` changes it. The risk of turning it off: {risk}."
+    return f"{step}. This is a default: `{key}` in `{file}` changes it. The risk of changing it: {risk}."
 
 
 def states_friction_without_risk(description: str) -> bool:

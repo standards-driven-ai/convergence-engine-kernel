@@ -38,9 +38,9 @@ A default that adds a step to someone's work, so that something else is kept saf
 1. **Its row states the friction and the risk.** The description of a friction-adding key ends with `Friction: {the step it adds}.` and `The risk of turning it off: {what is lost}.` (or `The risk of {value}:` where a key has more than two values), each a plain sentence a member can weigh without context. The kernel's tests refuse a row of `registry:configuration-keys` that names its friction without its risk.
 2. **The friction-disclosure notice is given when the friction is first met**, in this form:
 
-   > {The step}. This is a default: `{key}` in `{file}` changes it. The risk of turning it off: {the risk}.
+   > {The step}. This is a default: `{key}` in `{file}` changes it. The risk of changing it: {the risk}.
 
-   Code builds it with `convergence_engine_kernel.friction_notices.friction_disclosure_notice`, so the form is written once.
+   For a setting that is on or off, changing it is turning it off; for one with other values, such as a zone, it is choosing another. Code builds it with `convergence_engine_kernel.friction_notices.friction_disclosure_notice`, so the form is written once.
 3. **A tool gives the notice in the message that imposes the step**, a refusal or a stop, every time, since it cannot know whether this is the first. An agent passes the notice to the member the first time the friction arises in its session, with the step it explains, and not again in that session.
 
 ## Configuration Cascades by Directory

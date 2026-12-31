@@ -11,7 +11,7 @@ class TestTheNotice:
         )
         assert notice == (
             "A commit dated in another zone is refused. This is a default: `other.commit_timezone` in `group-configuration.yaml` "
-            "changes it. The risk of turning it off: dates disclose a zone."
+            "changes it. The risk of changing it: dates disclose a zone."
         )
 
     def test_each_part_reaches_the_notice(self) -> None:
