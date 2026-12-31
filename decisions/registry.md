@@ -134,3 +134,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap` | An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is |
 | `decision:2026-12-31-a-reason-no-reader-can-check-is-cited-tested-or-labelled-as-a-claim` | A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it |
 | `decision:2026-12-31-a-records-version-is-each-state-that-reaches-the-default-branch-and-only-merge-commits-land` | A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint |
+| `decision:2026-12-31-a-default-that-adds-friction-says-how-to-change-it-and-the-risk` | A default that adds friction says, when it is first met, that settings can change it and what turning it off risks |

@@ -9,11 +9,12 @@ governed_by:
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
   - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
+  - {record_kind: decision, record_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, record_title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks", backs_section: "Defaults That Add Friction"}
 ---
 
 # Configuration
 
-How a setting is added to, changed in or explained from a configuration file the kernel reads, how a file in a subdirectory overrides it, and how the group's and each member's settings are kept and read. Read it before adding or renaming a key, before setting a key for part of a repository, before reading or setting a member's preference, before acting in a workspace, and when someone asks what a setting does. Why every key is described: `decision:2026-12-06-every-configuration-key-carries-a-description`.
+How a setting is added to, changed in or explained from a configuration file the kernel reads, how a file in a subdirectory overrides it, and how the group's and each member's settings are kept and read. Read it before adding or renaming a key, before setting a key for part of a repository, before reading or setting a member's preference, before adding a default that adds a step to someone's work, before acting in a workspace, and when someone asks what a setting does. Why every key is described: `decision:2026-12-06-every-configuration-key-carries-a-description`.
 
 ## Every Key Is Described
 
@@ -29,6 +30,18 @@ How a setting is added to, changed in or explained from a configuration file the
 1. **A setting is advanced unless a member needs it up front.** An advanced setting exists, is described in its registry and can be found, but setup does not present it. Each option of the group's configuration is in one of three tiers (`registry:configuration-option-tiers`): asked at setup, given a default setup points to, or advanced.
 2. **Setup presents only what must be chosen at the start**, points to where the rest can be reviewed, and walks through them only on request.
 3. **A fixed safety value ships as a safe default** (a stall-detection threshold, for example) and is configurable as an advanced setting. Why: `decision:2026-11-24-most-configuration-options-are-advanced`.
+
+## Defaults That Add Friction
+
+A default that adds a step to someone's work, so that something else is kept safe, says so where the step is met. Why: `decision:2026-12-31-a-default-that-adds-friction-says-how-to-change-it-and-the-risk`.
+
+1. **Its row states the friction and the risk.** The description of a friction-adding key ends with `Friction: {the step it adds}.` and `The risk of turning it off: {what is lost}.` (or `The risk of {value}:` where a key has more than two values), each a plain sentence a member can weigh without context. The kernel's tests refuse a row of `registry:configuration-keys` that names its friction without its risk.
+2. **The friction-disclosure notice is given when the friction is first met**, in this form:
+
+   > {The step}. This is a default: `{key}` in `{file}` changes it. The risk of turning it off: {the risk}.
+
+   Code builds it with `convergence_engine_kernel.friction_notices.friction_disclosure_notice`, so the form is written once.
+3. **A tool gives the notice in the message that imposes the step**, a refusal or a stop, every time, since it cannot know whether this is the first. An agent passes the notice to the member the first time the friction arises in its session, with the step it explains, and not again in that session.
 
 ## Configuration Cascades by Directory
 
