@@ -386,7 +386,16 @@ class TestNewRunLog:
         findings = {"FORBIDDEN_TERM": 2}
         uuid = lambda: fixed_uuid(5, 7)  # noqa: E731
         path = write_run_log(
-            logged_engine, None, None, findings, MEASURED, RAN_AT, uuid, time=TIME, kernel_commit=lambda: KERNEL, guardrail_findings=FOUND
+            logged_engine,
+            None,
+            None,
+            findings,
+            MEASURED,
+            RAN_AT,
+            uuid,
+            time=TIME,
+            read_kernel_commit=lambda: KERNEL,
+            guardrail_findings=FOUND,
         )
         assert written(path)["kernel_commit"] == KERNEL
         assert path.relative_to(logged_engine).as_posix() == f"guard-log/2026-11-27-1740-change-{fixed_uuid(5, 7)}.yaml"
@@ -491,7 +500,7 @@ class TestNewRunLog:
 
     def test_a_kernel_that_records_no_commit_is_refused(self, logged_engine: Path) -> None:
         with pytest.raises(InvalidArgument, match="records no commit"):
-            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, kernel_commit=lambda: None, guardrail_findings=FOUND)
+            write_run_log(logged_engine, None, None, {}, NOT_MEASURED, RAN_AT, read_kernel_commit=lambda: None, guardrail_findings=FOUND)
         assert not (logged_engine / "guard-log").exists()
 
     def test_a_measured_cost_without_cache_reads_or_time_is_refused(self, logged_engine: Path) -> None:

@@ -31,13 +31,13 @@ from typing import Any
 
 from convergence_engine_kernel.record_kinds import RUN_LOG_TOKEN_COUNTS
 from convergence_engine_kernel.review.reading_scope import ReadingTally, reading_split
+from convergence_engine_kernel.review.tool_call_paths import HELP_FLAG
 from convergence_engine_kernel.review.turn_classes import Turn, classify_turns, turns_by_class
 
 CONFIG_DIRECTORY_VARIABLE = "CLAUDE_CONFIG_DIR"  # the harness's own variable, naming where it keeps its transcripts
 GUARD_PREFIX = "guard-"
 _GUARD_TAG = re.compile(r"(?<!\S)guard:(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)(?!\S)")
 _READER_SUFFIX = re.compile(r"-reader-[a-z]$")
-_HELP_FLAG = re.compile(r"(?<!\S)--help(?!\S)")
 
 
 @dataclass(frozen=True)
@@ -197,7 +197,7 @@ def _tool_uses(message: dict[str, Any]) -> Iterable[dict[str, Any]]:
 def is_help_call(tool_use: dict[str, Any]) -> bool:
     """A shell command asking a tool for its `--help`."""
     command = tool_use.get("input", {}).get("command") if isinstance(tool_use.get("input"), dict) else None
-    return tool_use.get("name") == "Bash" and isinstance(command, str) and bool(_HELP_FLAG.search(command))
+    return tool_use.get("name") == "Bash" and isinstance(command, str) and bool(HELP_FLAG.search(command))
 
 
 def parse_transcript(meta: dict[str, Any], lines: list[str]) -> AgentRun | None:

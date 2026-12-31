@@ -37,7 +37,7 @@ class TestRunTurns:
 
     def test_a_backfill_gives_the_turns_a_version_one_log_lacks(self) -> None:
         old = {"catches": [{"by": "a", "class": "advisory", "note": "n"}]}
-        backfill = {"backfilled_by_kernel_commit": "d" * 40, "cost": {"measured": True, "reviewers": [reviewer("a", search=1)]}}
+        backfill = {"backfilled_at_kernel_commit": "d" * 40, "cost": {"measured": True, "reviewers": [reviewer("a", search=1)]}}
         run = run_turns(NAME, old, backfill, "kernel")
         assert run is not None and (run.classed_at_kernel_commit, run.fixes_by_guardrail) == ("d" * 40, {"a": 1})
 
@@ -94,7 +94,7 @@ class TestRender:
 def test_logs_and_backfills_are_read_from_each_repository(tmp_path: Path) -> None:
     (tmp_path / "guard-log" / "backfills").mkdir(parents=True)
     (tmp_path / "guard-log" / NAME).write_text(yaml.safe_dump({"catches": []}))
-    backfill = {"backfilled_by_kernel_commit": KERNEL, "cost": {"reviewers": [reviewer("a", report=1)]}}
+    backfill = {"backfilled_at_kernel_commit": KERNEL, "cost": {"reviewers": [reviewer("a", report=1)]}}
     (tmp_path / "guard-log" / "backfills" / NAME).write_text(yaml.safe_dump(backfill))
     (tmp_path / "guard-log" / NAME.replace("1304", "1305")).write_text("{unclosed")
     (runs,) = read_run_turns([tmp_path])

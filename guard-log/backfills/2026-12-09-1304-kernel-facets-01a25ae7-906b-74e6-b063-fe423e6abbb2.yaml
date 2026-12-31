@@ -1,13 +1,13 @@
 # The cost and time of a run logged before run logs recorded them (guideline:review-battery § Run Log), recovered from
 # the harness's transcripts and written by `engine-review backfill-run-log`. Turns by class, where given, follow
-# registry:turn-classes at backfilled_by_kernel_commit. Findings, where given, are counted from each
+# registry:turn-classes at backfilled_at_kernel_commit. Findings, where given, are counted from each
 # reviewer's report. What the run reviewed is not recovered.
 run_log_backfill_uuid: 01a2811f-2613-7708-9f63-4e0bd1701f43
 record_schema_version: 1
 backfills_run_log_uuid: 01a25ae7-906b-74e6-b063-fe423e6abbb2
 backfilled: true
 backfilled_on: 2026-12-29
-backfilled_by_kernel_commit: d2e5bfead37b63633e923076edf9f79fd2b1d4cc
+backfilled_at_kernel_commit: d2e5bfead37b63633e923076edf9f79fd2b1d4cc
 cost:
   measured: true
   totals:

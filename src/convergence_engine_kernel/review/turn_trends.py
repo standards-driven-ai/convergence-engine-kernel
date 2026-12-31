@@ -59,7 +59,7 @@ def _reviewer(entry: Any) -> ReviewerCounts | None:
 
 def run_turns(name: str, log: Any, backfill: Any, default_domain: str) -> RunTurns | None:
     """A run's turns from its log, or from its backfill where the log has none; None when neither recorded them."""
-    for record, commit_field in ((log, "kernel_commit"), (backfill, "backfilled_by_kernel_commit")):
+    for record, commit_field in ((log, "kernel_commit"), (backfill, "backfilled_at_kernel_commit")):
         cost = record.get("cost") if isinstance(record, dict) else None
         if not isinstance(record, dict) or not isinstance(cost, dict) or not isinstance(cost.get("reviewers"), list):
             continue

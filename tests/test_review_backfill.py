@@ -110,7 +110,7 @@ class TestLint:
             ({"backfills_run_log_uuid": fixed_uuid(5, 7)}, "named as the run log it adds to"),
             ({"backfilled": False}, "backfilled is true"),
             ({"backfilled_on": "today"}, "backfilled_on is a date"),
-            ({"backfilled_by_kernel_commit": "c9d5310"}, "backfilled_by_kernel_commit must be a full, lowercase commit hash"),
+            ({"backfilled_at_kernel_commit": "c9d5310"}, "backfilled_at_kernel_commit must be a full, lowercase commit hash"),
             ({"cost": {"measured": False}}, "cost is a measured cost"),
             ({"cost": {**MEASURED, "reviewers": []}}, "lists each reviewer"),
             ({"time": {}}, "time holds exactly"),
@@ -159,9 +159,9 @@ class TestLint:
     def test_a_backfill_that_names_no_kernel_commit_is_refused(self, tmp_path: Path) -> None:
         logged = backfill.read_run_log(write_log(tmp_path, NAME))
         record = yaml.safe_load(backfill.render_backfill(fixed_uuid(9, 7), logged, MEASURED, TIME, datetime.date(2026, 12, 16), KERNEL))
-        del record["backfilled_by_kernel_commit"]
+        del record["backfilled_at_kernel_commit"]
         findings = check_run_log_backfill(f"guard-log/backfills/{NAME}", record, {NAME: LOG_UUID}, TURN_CLASSES)
-        assert "backfilled_by_kernel_commit" in findings[0].message
+        assert "backfilled_at_kernel_commit" in findings[0].message
 
 
 class TestCommand:
@@ -207,7 +207,7 @@ class TestCommand:
         assert "/w/kernel" not in (engine_repository / "guard-log" / "backfills" / log_name).read_text()
         assert lint(engine_repository) == []
         assert review_main([*arguments]) == 2  # nothing of this repository's own root in the transcripts
-        assert written["backfilled_by_kernel_commit"] == running_kernel_commit()
+        assert written["backfilled_at_kernel_commit"] == running_kernel_commit()
         assert "turns_by_class" not in written["cost"]["reviewers"][0]  # the run's change was not given
         assert review_main([*arguments, "--reviewed-root", removed_worktree, "--reviewed-head", "HEAD"]) == 2
         assert "given together" in capsys.readouterr().err

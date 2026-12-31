@@ -944,7 +944,7 @@ def check_run_log_backfill(
         None
         if isinstance(record["backfilled_on"], datetime.date) and not isinstance(record["backfilled_on"], datetime.datetime)
         else "backfilled_on is a date",
-        _run_log_commit_problem("backfilled_by_kernel_commit", record["backfilled_by_kernel_commit"]),
+        _run_log_commit_problem("backfilled_at_kernel_commit", record["backfilled_at_kernel_commit"]),
         (
             _run_log_measured_cost_problem(cost, change_known=False, turn_classes=turn_classes)
             if isinstance(cost, dict) and cost.get("measured") is True

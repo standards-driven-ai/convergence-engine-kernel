@@ -267,7 +267,7 @@ def _backfill_run_log(root: Path, arguments: argparse.Namespace) -> int:
     session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
     if session_dir is None:
         raise InvalidArgument("the session's transcripts were not found")
-    started_after = arguments.started_after or backfill.window_start(root / RUN_LOG_DIRECTORY, logged, EARLIEST_REVIEWER)
+    started_after = arguments.since or backfill.window_start(root / RUN_LOG_DIRECTORY, logged, EARLIEST_REVIEWER)
     if (arguments.reviewed_since is None) != (arguments.reviewed_head is None):
         raise InvalidArgument("--reviewed-since and --reviewed-head are given together, or not at all")
     changed_paths = (
@@ -560,7 +560,11 @@ def _parser() -> argparse.ArgumentParser:
     _range_arguments(classifying)
     _since_reviewed_head_argument(classifying)
     backfilling = commands.add_parser(
-        "backfill-run-log", help="write the cost and time of a run logged before run logs recorded them, beside its log"
+        "backfill-run-log",
+        help="write the cost and time of a run logged before run logs recorded them, beside its log",
+        description="Counts every reviewer started since the branch's previous run log, at most six hours before this one, "
+        "whose transcript names the reviewed root. A reviewer launched before the guard: tag is known by its description "
+        "naming a guardrail the log says ran.",
     )
     backfilling.add_argument("run_log", help="the run log, in guard-log/")
     backfilling.add_argument("--session", required=True, help="the session whose reviewers ran the battery")
@@ -569,14 +573,15 @@ def _parser() -> argparse.ArgumentParser:
         "--reviewed-root", help="the repository's root as the transcripts name it, such as a worktree since removed (default: --root)"
     )
     backfilling.add_argument(
-        "--started-after",
+        "--since",
         type=offset_time,
-        help="count reviewers started after this ISO time (default: the branch's previous run log, at most six hours before)",
+        help="an ISO time with a UTC offset; count only agents started at or after it (default: the branch's previous run "
+        "log, at most six hours before)",
     )
     backfilling.add_argument(
         "--reviewed-since",
         help="the commit the run's reviewed diff started from; with --reviewed-head, also record what each reviewer read and "
-        "its turns by class",
+        "its turns by class (a past run's own range, so not --base or --since-reviewed-head, which read the branch as it is now)",
     )
     backfilling.add_argument("--reviewed-head", help="the commit the run reviewed; given with --reviewed-since")
     _findings_argument(backfilling, "counted from each reviewer's report; give all or none")

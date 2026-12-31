@@ -9,6 +9,8 @@ import re
 import shlex
 from typing import Any
 
+HELP_FLAG = re.compile(r"(?<!\S)--help(?!\S)")  # a command asking a tool how to use it
+SAVED_OUTPUT = re.compile(r"Full output saved to: (\S+)")  # where the harness says it saved an answer too long to return
 BATTERY_PATHS = (".claude/guard-reports/", ".agent-definitions/", ".claude/agents/", ".opencode/")
 _PATH_INPUTS = ("file_path", "path", "notebook_path")
 _RELATIVE_PATH = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*(?:/[A-Za-z0-9_.-]+|\.[A-Za-z0-9]+)")

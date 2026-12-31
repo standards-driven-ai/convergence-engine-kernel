@@ -22,12 +22,12 @@ Explore ways for a review to take fewer turns (requests to the model), keeping t
 
 ## Why It Matters
 
-Turns, not what is read, drive what a review costs. Each turn re-reads the reviewer's growing context, so in the kernel's December runs what reviewers read was about 3% of the context tokens they were billed for. A turn saved early saves its context on every later turn. Some turns are valuable and stay. The context tool is the model to follow: one call answers what several reads and searches would, so it means fewer turns and a more reliable review.
+Turns, not what is read, drive what a review costs. Each turn sends the reviewer's growing context again, billed as cache reads on every later request (Anthropic, "Pricing" § Feature-specific pricing > Prompt caching, https://platform.claude.com/docs/en/about-claude/pricing, read 2026-12-31; a turn as `registry:turn-classes` defines it), so in the kernel's December runs what reviewers read was about 3% of the context tokens they were billed for (`decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost` § Decision 6). A turn saved early saves its context on every later turn. Some turns are valuable and stay. The context tool is the model to follow: one call answers what several reads and searches would, so it means fewer turns and a more reliable review.
 
 ## Context to Resume
 
 - **Where the figures come from:** each reviewer's `turns_by_class` in the run logs and backfills, classed by `registry:turn-classes`, which defines every class; `engine-review classify-turns` over a session, and `engine-review cost-trends` across runs (`guideline:review-battery` § Costs).
-- **The stored baseline:** the backfills of the kernel's 20 December runs (2026-12-02 to 2026-12-09) carry turns by class for 329 reviewers and 3,911 turns, classed at the `backfilled_by_kernel_commit` they name. Turns per reviewer, the figure to compare:
+- **The stored baseline:** the backfills of the kernel's 20 December runs (2026-12-02 to 2026-12-09) carry turns by class for 329 reviewers and 3,911 turns, classed at the `backfilled_at_kernel_commit` they name. Turns per reviewer, the figure to compare:
   - all classes: 11.9 turns per reviewer, 21% of them the same class as the turn before;
   - reading the change: 3.3, of which listing what changed: 0.7;
   - reading reference material: 2.7;
@@ -47,5 +47,4 @@ Turns, not what is read, drive what a review costs. Each turn re-reads the revie
   1. **The whole diff at once:** give each reviewer the reviewed diff in its first request, rather than having it fetch the diff in parts; watch reading the change, listing what changed and reading back saved outputs.
   2. **The battery's own files and the changed-file list in the brief:** put the reviewer's definition, the review context and the list of changed files in its first request; watch reading the battery's own files and listing what changed.
 - Later ideas, not yet weighed: let one context-tool call return several records; have a reviewer search once with every term it needs; write the report once at the end.
-- Each run's turns per reviewer, by class and by guardrail, are compared with the baseline's, classed by the same rules; counts classed by different rules are classed again before they are compared, which needs the transcripts.
-- Whenever a class's turns per reviewer moves, or `other` grows, look inside it (`classify-turns --inside CLASS`) and revise the turn classes before more counts are stored.
+- Each run's turns per reviewer, by class and by guardrail, are compared with the baseline's, and a class that moves is looked inside, as `registry:turn-classes` § What the Counts Mean requires.

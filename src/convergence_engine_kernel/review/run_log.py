@@ -10,11 +10,16 @@ from typing import Any
 
 import yaml
 
-from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, RUN_LOG_RERUN_PASS, RUN_LOG_SCHEMA_VERSION, VERDICT_CLASSES
+from convergence_engine_kernel.record_kinds import (
+    RUN_LOG_DIRECTORY,
+    RUN_LOG_FIRST_PASS,
+    RUN_LOG_RERUN_PASS,
+    RUN_LOG_SCHEMA_VERSION,
+    VERDICT_CLASSES,
+)
 from convergence_engine_kernel.utc_times import UTCTimeDumper
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-FIRST_PASS = "first"  # registry:run-passes
 HEADER = (
     "# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch\n"
     "# (a finding that led to a change) before committing, then never edit it.\n"
@@ -39,7 +44,7 @@ class ReviewedRange:
     @property
     def run_pass(self) -> str:
         """Its value in `registry:run-passes`."""
-        return FIRST_PASS if self.rerun_of_run_log_uuid is None else RUN_LOG_RERUN_PASS
+        return RUN_LOG_FIRST_PASS if self.rerun_of_run_log_uuid is None else RUN_LOG_RERUN_PASS
 
 
 @dataclass(frozen=True)
@@ -114,7 +119,7 @@ def minute_in_utc(moment: datetime.datetime) -> datetime.datetime:
     return moment.astimezone(datetime.UTC).replace(second=0, microsecond=0)
 
 
-def run_log_reviewing(directory: Path, reviewed_head: str) -> str | None:
+def run_log_uuid_reviewing(directory: Path, reviewed_head: str) -> str | None:
     """The UUID of the latest run log in the directory whose `reviewed_head` is the given commit, or None."""
     for path in sorted(directory.glob("*.yaml"), reverse=True):  # names sort by time, then by time-ordered UUID
         try:

@@ -7,8 +7,9 @@ a command does decides before the paths it names, as it does for turns:
 
 - `change`: reading or listing the change (`read-change`, `list-change`);
 - `battery`: the battery's own files (`read-battery-files`);
-- `reference`: the material the change is judged against, read or searched (`read-reference`, `search`);
-- `other`: anything else: history, the checkout's state, checks, tool help, the report, another repository, the web.
+- `reference`: the material the change is judged against, read or searched (`read-reference`, and `search`, a web
+  search included);
+- `other`: anything else: history, the checkout's state, checks, tool help, the report, a file outside the repository.
 
 An output too large to return whole, which the harness saves to a file the reviewer then reads, counts as the kind of
 the call that produced it, or as `other` when that call is not in the transcript. Tokens are approximate: the result's
@@ -17,12 +18,11 @@ reading their registry.
 """
 
 import json
-import re
 from dataclasses import dataclass
 from typing import Any
 
 from convergence_engine_kernel.record_kinds import RUN_LOG_READING_KINDS as READING_KINDS
-from convergence_engine_kernel.review.tool_call_paths import named_paths
+from convergence_engine_kernel.review.tool_call_paths import SAVED_OUTPUT, named_paths
 from convergence_engine_kernel.review.turn_classes import (
     LIST_CHANGE,
     READ_BATTERY_FILES,
@@ -33,7 +33,6 @@ from convergence_engine_kernel.review.turn_classes import (
 )
 
 CHARACTERS_PER_TOKEN = 4
-_SAVED_OUTPUT = re.compile(r"Full output saved to: (\S+)")
 _KIND_OF_CLASS = {
     READ_CHANGE: "change",
     LIST_CHANGE: "change",
@@ -90,7 +89,7 @@ def reading_split(lines: list[str], root: str, changed_paths: frozenset[str]) ->
                 named = " ".join(str(tool_input.get(key, "")) for key in ("file_path", "command")) if isinstance(tool_input, dict) else ""
                 kind = next((saved_kind for saved, saved_kind in saved_output_kinds.items() if saved in named), kind)
                 text = _result_text(block.get("content"))
-                saved_output_kinds.update(dict.fromkeys(_SAVED_OUTPUT.findall(text), kind))
+                saved_output_kinds.update(dict.fromkeys(SAVED_OUTPUT.findall(text), kind))
                 characters[kind] += len(text)
                 files[kind].update(path for path in paths if path != ".")
     return {kind: ReadingTally(len(files[kind]), characters[kind] // CHARACTERS_PER_TOKEN) for kind in READING_KINDS}

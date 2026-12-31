@@ -396,6 +396,7 @@ RUN_LOG_BACKFILL_DIRECTORY = str(PurePosixPath(_RUN_LOG_BACKFILL.homes[0]).paren
 RUN_LOG_BACKFILL_FIELDS = _RUN_LOG_BACKFILL.allowed_fields
 RUN_LOG_BACKFILL_SCHEMA_VERSION = _RUN_LOG_BACKFILL.record_schema_version
 # The shape of a run log's blocks from schema version 2 (guideline:review-battery § Run Log), which the tool writes and RUN_LOG checks.
+RUN_LOG_FIRST_PASS = "first"  # the registry:run-passes value of a first pass
 RUN_LOG_RERUN_PASS = "rerun-after-fixes"  # the registry:run-passes value that names the run it follows
 RUN_LOG_CHANGE_SIZE_FIELDS = ("files_changed", "lines_added", "lines_removed")
 RUN_LOG_TOKEN_COUNTS = ("requests", "input_tokens", "cache_write_5m_tokens", "cache_write_1h_tokens", "cache_read_tokens", "output_tokens")

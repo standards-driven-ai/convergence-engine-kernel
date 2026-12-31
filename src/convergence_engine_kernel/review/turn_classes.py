@@ -18,15 +18,13 @@ from itertools import pairwise
 from typing import Any
 
 from convergence_engine_kernel.kernel_data import read_turn_classes
-from convergence_engine_kernel.review.tool_call_paths import BATTERY_PATHS, named_paths
+from convergence_engine_kernel.review.tool_call_paths import BATTERY_PATHS, HELP_FLAG, SAVED_OUTPUT, named_paths
 
 READ_CHANGE, LIST_CHANGE, READ_REFERENCE, READ_BATTERY_FILES = "read-change", "list-change", "read-reference", "read-battery-files"
 READ_SAVED_OUTPUT, RE_READ, SEARCH, HISTORY = "read-saved-output", "re-read", "search", "history"
 REPOSITORY_STATE, RUN_CHECK, TOOL_HELP, REPORT, OTHER = "repository-state", "run-check", "tool-help", "report", "other"
 READING_CLASSES = frozenset({READ_CHANGE, READ_REFERENCE, READ_BATTERY_FILES, READ_SAVED_OUTPUT})  # those a second read makes a re-read
 
-_HELP = re.compile(r"(?<!\S)--help(?!\S)")
-_SAVED_OUTPUT = re.compile(r"Full output saved to: (\S+)")
 _SAVED_OUTPUT_FILE = re.compile(r"/tool-results/[^/\s'\"`|;&)]+")  # where the harness saves an answer too long to return
 _ABSOLUTE_PATH = re.compile(r"(?<![\w.])/[^\s'\"`|;&)]+")
 _CHANGE_INTO_ROOT = r"^\s*(?:cd\s+\S+\s*(?:&&|;)\s*)+"
@@ -177,7 +175,7 @@ def _git_class(words: list[str], paths: Sequence[str], changed_paths: frozenset[
 
 def _command_class(command: str, paths: Sequence[str], changed_paths: frozenset[str]) -> str:
     """A shell command's class, by what its deciding part does before the paths it names."""
-    if _HELP.search(command):
+    if HELP_FLAG.search(command):
         return TOOL_HELP
     words = _deciding_part(command)
     first, second = [*words, "", ""][:2]
@@ -240,7 +238,7 @@ def _saved_outputs(entry: dict[str, Any]) -> dict[str, list[str]]:
         if isinstance(block, dict) and block.get("type") == "tool_result":
             text = block.get("content")
             text = text if isinstance(text, str) else json.dumps(text)
-            saved.setdefault(str(block.get("tool_use_id")), []).extend(_SAVED_OUTPUT.findall(text))
+            saved.setdefault(str(block.get("tool_use_id")), []).extend(SAVED_OUTPUT.findall(text))
     return saved
 
 

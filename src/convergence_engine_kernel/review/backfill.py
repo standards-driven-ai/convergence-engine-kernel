@@ -4,7 +4,7 @@ log itself is never edited, and what it reviewed is not recovered.
 
 Reviewers launched before the `guard:{guardrail}` tag existed are known by their description naming one of the
 guardrails the log says ran: a blind reader by `reader` or `blind`, any other by the guardrail's slug (alone or after
-`guard-`), or by its first word beside `guard`. Pure apart from `read_run_log` and `write_backfill`.
+`guard-`), or by its first word beside `guard`. Pure apart from `read_run_log`, `window_start` and `write_backfill`.
 """
 
 import datetime
@@ -33,7 +33,7 @@ BLIND_READING_GUARDRAIL = "explain-back"
 HEADER = (
     "# The cost and time of a run logged before run logs recorded them (guideline:review-battery § Run Log), recovered from\n"
     "# the harness's transcripts and written by `engine-review backfill-run-log`. Turns by class, where given, follow\n"
-    "# registry:turn-classes at backfilled_by_kernel_commit. Findings, where given, are counted from each\n"
+    "# registry:turn-classes at backfilled_at_kernel_commit. Findings, where given, are counted from each\n"
     "# reviewer's report. What the run reviewed is not recovered.\n"
 )
 _WORD = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -112,7 +112,7 @@ def render_backfill(
         "backfills_run_log_uuid": logged.run_log_uuid,
         "backfilled": True,
         "backfilled_on": today,
-        "backfilled_by_kernel_commit": kernel_commit,
+        "backfilled_at_kernel_commit": kernel_commit,
         "cost": cost,
         "time": time,
     }

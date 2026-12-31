@@ -90,7 +90,7 @@ from convergence_engine_kernel.review.run_log import (
     minute_in_utc,
     render_run_log,
     run_log_path,
-    run_log_reviewing,
+    run_log_uuid_reviewing,
 )
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection, select_guardrails, selected_guardrails
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
@@ -678,7 +678,7 @@ def write_run_log(
     head: str = WORKING_TREE,
     since_reviewed_head: str | None = None,
     time: dict[str, int] | None = None,
-    kernel_commit: Callable[[], str | None] = running_kernel_commit,
+    read_kernel_commit: Callable[[], str | None] = running_kernel_commit,
     guardrail_findings: dict[str, dict[str, int]] | None = None,
 ) -> Path:
     """A new run log for the battery just run; its guardrails, their reasons and the change's size come from the scope, not
@@ -691,12 +691,12 @@ def write_run_log(
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
     change_set = scope.change_set
     ran = tuple(scope.selection.selected)
-    running_kernel = kernel_commit()
+    running_kernel = read_kernel_commit()
     if running_kernel is None:
         raise InvalidArgument("the kernel these tools run from records no commit, so the run log cannot name the versions that ran")
     rerun_of = None
     if change_set.since_reviewed_head:
-        rerun_of = run_log_reviewing(root / RUN_LOG_DIRECTORY, change_set.since_reviewed_head)
+        rerun_of = run_log_uuid_reviewing(root / RUN_LOG_DIRECTORY, change_set.since_reviewed_head)
         if rerun_of is None:
             raise InvalidArgument(
                 f"no run log in {RUN_LOG_DIRECTORY}/ records reviewed_head {change_set.since_reviewed_head[:12]}, "
