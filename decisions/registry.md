@@ -141,3 +141,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-31-every-governed-file-is-a-document-and-a-record-is-an-account-written-at-the-time` | Every governed file is a document, and a record is an account written at the time |
 | `decision:2026-12-31-a-migrating-commit-may-reshape-other-open-changes-records-as-the-migration-writes-them` | A migrating commit may reshape other open Changes' records as the migration writes them |
 | `decision:2026-12-31-a-check-is-any-test-of-a-result-by-another-and-a-merge-proposal-names-checks-by-kind` | A check is any test of a result by another, of four kinds, and a merge proposal names its checks by kind |
+| `decision:2026-12-31-an-agent-never-recommends-deferring-decided-work-and-reports-each-item-built-or-blocked` | An agent never recommends deferring decided work, and reports each item of its brief as built or blocked |

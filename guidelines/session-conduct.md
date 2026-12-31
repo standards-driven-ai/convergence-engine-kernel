@@ -10,6 +10,8 @@ governed_by:
   - {document_kind: decision, document_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, document_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
   - {document_kind: decision, document_uuid: f786046c-8cd6-4575-b570-348b4993ef6c, document_title: "An agent asks when it cannot tell whether a gap is the standard's or the tool's", backs_section: "Standards and Tools"}
   - {document_kind: decision, document_uuid: 95e60498-bf97-4e93-ad1e-639354733694, document_title: "Questions belong to the session that raised them; the steward, or an engine worked with directly, brings them to the right member, and interfaces bridge sessions to a common view", backs_section: "Questions"}
+  - {document_kind: decision, document_uuid: 5f9e08fb-8516-49c0-98b5-67442a77a9a4, document_title: "An agent never recommends deferring decided work, and reports each item of its brief as built or blocked", backs_section: "Finishing the Work"}
+  - {document_kind: decision, document_uuid: 5f9e08fb-8516-49c0-98b5-67442a77a9a4, document_title: "An agent never recommends deferring decided work, and reports each item of its brief as built or blocked", backs_section: "Memory and Reporting"}
 ---
 
 # Session Conduct
@@ -22,6 +24,7 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 2. **Apply answers where they belong.** An answer to a question is applied to the standards it concerns, not only recorded.
 3. **Start once nothing impedes.** Work deferred only until a ruling starts as soon as no ruling impedes it; check the backlog for other items the same rulings made ready.
 4. **Rules nobody made do not hold work back.** No work waits on a step that no rule requires, such as a signature where the configuration requires none.
+5. **Decided work is never deferred.** Never recommend deferring work a member has decided. Where something blocks an item, name the blocker and the smallest step that clears it, take that step if it is in your area, and build everything else (`decision:2026-12-31-an-agent-never-recommends-deferring-decided-work-and-reports-each-item-built-or-blocked`).
 
 ## Running Work
 
@@ -52,7 +55,8 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 
 1. **No hidden memory.** Keep no harness memory. Offer what would have gone there for its home in a standard, a document or a workspace (`guideline:writing-documents` § What Gets Recorded).
 2. **List deferrals on catch-up.** When the maintainer says they are caught up, list every item sent to the backlog without being asked for and not yet commented on.
-3. **State an update's consequences.** When an approved Decision is adjusted, state the consequences of the update, so it can be revised without rereading every Decision.
+3. **Report each item as built or blocked.** A report marks every item of its brief as built, or as blocked, naming the blocker and the smallest step that clears it.
+4. **State an update's consequences.** When an approved Decision is adjusted, state the consequences of the update, so it can be revised without rereading every Decision.
 
 ## Kernel Tooling
 
