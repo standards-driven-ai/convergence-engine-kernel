@@ -22,6 +22,7 @@ governed_by:
   - {document_kind: decision, document_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, document_title: "A document's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "The Index"}
   - {document_kind: decision, document_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, document_title: "A document's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Old Release Lines"}
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Variants"}
+  - {document_kind: decision, document_uuid: 6777f180-6749-4e44-9290-3dd3dd83cfa1, document_title: "A release tag is the slug of what is released and its version, annotated and never moved", backs_section: "Release Tags"}
 ---
 
 # Versioning
@@ -80,6 +81,16 @@ Several live versions of one thing at once (an A/B test) are variants, not versi
 2. **A workspace has no version.** Its state is its commit, shown with its date. How someone versions a site or system they build is set by the standards they select.
 3. **Every 0.x.x is a pre-release**, with no separate alpha or beta label. A 0.x line may receive patch releases (0.3.1). The major becomes 1 only at the official release. Semver itself calls 0.y.z "initial development" and keeps "pre-release" for a hyphenated suffix, so package tools do not apply their pre-release rules to 0.x.x.
 4. **Tags are for releases only.**
+
+## Release Tags
+
+Why: `decision:2026-12-31-a-release-tag-is-the-released-slug-and-its-version`.
+
+1. **A release tag is `{released_slug}-{MAJOR.MINOR.PATCH}`**: the slug of what is released, lowercase words joined by hyphens, a hyphen, and its version as a normal version of Semantic Versioning 2.0.0 (§ 2: three non-negative integers, no leading zeros). What is released is the repository's own engine or package (`convergence-engine-kernel-0.1.0`) or a standard module it publishes, whose tag `{module_slug}-{MAJOR.MINOR.PATCH}` is this form (`guideline:standard-modules`).
+2. **No `v` prefix, pre-release suffix or build metadata.** Semver's FAQ says `v1.2.3` is not a semantic version; every 0.x.x is already a pre-release (§ Semver and Releases, 3); the tagged commit carries what build metadata would.
+3. **Annotate it** (`git tag -a`): git means annotated tags for releases and lightweight ones for private or temporary labels, and `git describe` skips lightweight tags by default (git-tag, https://git-scm.com/docs/git-tag, read 2026-12-31).
+4. **A release tag never moves.** A release found wrong is released again under the next version, since git does not change a tag others have already fetched (git-tag § On Re-tagging).
+5. **A repository is before its first release while it holds no tag in this form**, whatever it released: in the standards repository, a standard module's first release tag ends it. `releases.before_first_release` reads it, and fails closed, as released, when git cannot list the tags.
 
 ## Old Release Lines
 

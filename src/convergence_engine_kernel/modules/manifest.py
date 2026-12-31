@@ -13,6 +13,7 @@ from typing import Any
 from convergence_engine_kernel.document_kinds import SLUG_PATTERN
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
+from convergence_engine_kernel.releases import RELEASE_TAG_PATTERN
 
 MANIFEST_FILE = "module.yaml"
 SUPPORTED_PROVIDER_API_VERSIONS = frozenset({1})
@@ -47,7 +48,6 @@ _PROVIDED_TYPE_KEYS = frozenset({"type_slug", "acting_engine_slugs"})
 _FULFILMENT_KEYS = frozenset({"type_slug", "engine_slug"})
 _OPTIONAL_FULFILMENT_KEYS = frozenset({"variant_slug"})
 # A standard module is released at the tag `{module_slug}-{MAJOR.MINOR.PATCH}`; the version is read from the tag, never a file.
-RELEASE_TAG_PATTERN = re.compile(r"^(?P<module_slug>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<version>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$")
 _REFERENCE_KEYS = frozenset({"module_uuid", "module_slug"})
 _CONDITIONAL_PART_KEYS = frozenset({"facet_instance_slug"})
 _OPTIONAL_CONDITIONAL_PART_KEYS = frozenset({"cites_modules"})
@@ -561,4 +561,4 @@ def parse_manifest(raw: dict[str, Any]) -> ModuleManifest:
 def release_version(module_slug: str, rev: str) -> str | None:
     """The version a standard module's release tag carries; None for a commit, or a tag that is not this standard module's release."""
     match = RELEASE_TAG_PATTERN.match(rev)
-    return match.group("version") if match and match.group("module_slug") == module_slug else None
+    return match.group("version") if match and match.group("released_slug") == module_slug else None

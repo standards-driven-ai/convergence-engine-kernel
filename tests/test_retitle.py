@@ -25,7 +25,6 @@ from convergence_engine_kernel.lint.checks import DocumentReference, DocumentSum
 from convergence_engine_kernel.lint.former_titles import former_titles, titles_in_patch
 from convergence_engine_kernel.lint.repository_checks import check_references
 from convergence_engine_kernel.lint.written_by_checks import check_written_by
-from convergence_engine_kernel.releases import before_first_release
 from tests.conftest import lint
 
 GUIDELINE = "4b0c5c8e-6f3a-4d2b-9c1e-0a1b2c3d4e5f"
@@ -73,22 +72,6 @@ class TestReferences:
         rewritten, changed = reslugged_citations(text, "backlog", "a-gap", "the-gap")
         assert changed == 2
         assert rewritten == "See `backlog:the-gap`, backlog:the-gap. Not backlog:a-gap-more nor xbacklog:a-gap nor guideline:a-gap.\n"
-
-
-class TestBeforeTheFirstRelease:
-    def test_a_repository_with_no_tag_is_before_its_first_release(self, tmp_path: Path) -> None:
-        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-        assert before_first_release(tmp_path)
-
-    def test_any_tag_is_a_release_and_ends_it(self, tmp_path: Path) -> None:
-        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        subprocess.run(["git", "-C", str(tmp_path), *identity, "commit", "-q", "--allow-empty", "-m", "first"], check=True)
-        subprocess.run(["git", "-C", str(tmp_path), "tag", "some-module-0.1.0"], check=True)
-        assert not before_first_release(tmp_path)
-
-    def test_a_directory_git_cannot_read_fails_closed(self, tmp_path: Path) -> None:
-        assert not before_first_release(tmp_path / "missing")
 
 
 class TestSafeToReslug:
