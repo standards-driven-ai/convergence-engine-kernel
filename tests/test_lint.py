@@ -1,7 +1,6 @@
 """engine-lint: each record check passes a valid record and fails each kind of breach; the repository-wide checks too."""
 
 import datetime
-import re
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -732,25 +731,65 @@ class TestRepository:
         assert unset == [finding.path for finding in lint(engine_repository) if finding.check_id == "OWN_FILE_BY_PATH"]
         assert unset == ["guidelines/own-file.md:1"]
 
-    def test_a_code_host_without_known_file_views_is_refused(self, engine_repository: Path) -> None:
+    def test_an_untested_code_host_stops_lint_explaining_what_is_untested(self, engine_repository: Path) -> None:
         configuration = engine_repository / ".engine-lint.yaml"
-        configuration.write_text(configuration.read_text() + "code_host: code.example.invalid\n")
-        with pytest.raises(MalformedRecord, match=r"code_host is one of github\.com"):
+        configuration.write_text(configuration.read_text() + "code_host: git.example.invalid\n")
+        with pytest.raises(MalformedRecord) as refused:
+            lint(engine_repository)
+        message = str(refused.value)
+        assert "untested" in message and "https://git.example.invalid/standards-driven-ai/{repository}/blob|tree|raw/" in message
+        assert "set `code_host_untested_acknowledged: git.example.invalid` in .engine-lint.yaml" in message
+        assert "This is a default: `code_host_untested_acknowledged` in `.engine-lint.yaml` changes it." in message
+
+    def test_an_acknowledged_code_host_is_linted_with_its_views(self, engine_repository: Path) -> None:
+        configuration = engine_repository / ".engine-lint.yaml"
+        configuration.write_text(
+            configuration.read_text() + "code_host: git.example.invalid\ncode_host_untested_acknowledged: git.example.invalid\n"
+        )
+        cited = engine_repository / "guidelines" / "own-file.md"
+        cited.write_text("See https://git.example.invalid/standards-driven-ai/convergence-engine-kernel/blob/main/registries/terms.md.\n")
+        assert [finding.path for finding in lint(engine_repository) if finding.check_id == "OWN_FILE_BY_PATH"] == [
+            "guidelines/own-file.md:1"
+        ]
+
+    @pytest.mark.parametrize(
+        ("settings", "expected"),
+        [
+            ("code_host: Git.Example\n", "code_host is a lowercase host name"),
+            ("code_host: localhost\n", "code_host is a lowercase host name"),
+            ("code_host: git.example.invalid\ncode_host_untested_acknowledged: other.example.invalid\n", "untested"),
+            ("code_host_untested_acknowledged: git.example.invalid\n", "which code_host does not"),
+        ],
+    )
+    def test_a_malformed_or_unmatched_code_host_is_refused(self, engine_repository: Path, settings: str, expected: str) -> None:
+        configuration = engine_repository / ".engine-lint.yaml"
+        configuration.write_text(configuration.read_text() + settings)
+        with pytest.raises(MalformedRecord, match=expected):
             lint(engine_repository)
 
-    def test_the_check_follows_the_host_it_is_given(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    @pytest.mark.parametrize(
+        ("link", "refused"),
+        [
+            ("https://git.example.invalid/standards-driven-ai/convergence-engine-kernel/blob/main/x.md", True),
+            ("https://git.example.invalid/standards-driven-ai/software-design-convergence-engine/tree/main/guidelines", True),
+            ("https://git.example.invalid/raw/standards-driven-ai/convergence-engine-kernel/main/x.md", True),
+            ("https://raw.git.example.invalid/standards-driven-ai/convergence-engine-kernel/main/x.md", True),
+            ("https://git.example.invalid/standards-driven-ai/convergence-engine-kernel", False),
+            ("https://git.example.invalid/someone-else/convergence-engine-kernel/blob/main/x.md", False),
+            ("https://github.com/standards-driven-ai/" + "convergence-engine-kernel/blob/main/x.md", False),
+        ],
+    )
+    def test_another_host_is_read_with_github_enterprise_servers_forms(self, link: str, refused: bool) -> None:
+        found = text_checks.check_own_files_cited_by_path("a.md", f"{link}\n", "git.example.invalid")
+        assert bool(found) is refused
+
+    def test_the_check_follows_the_host_it_is_given(self) -> None:
         """Another host's views are refused once it is the code host, and GitHub's are then not this check's concern."""
-        monkeypatch.setitem(
-            text_checks.OWN_FILE_WEB_VIEWS,
-            "code.example.invalid",
-            re.compile(r"https://code\.example\.invalid/standards-driven-ai/\S+/src/\S*"),
-        )
-        host = "https://github.com/standards-driven-ai/"
-        github = f"{host}convergence-engine-kernel/blob/main/x.md"
-        other = "https://code.example.invalid/standards-driven-ai/convergence-engine-kernel/src/main/x.md"
+        github = "https://github.com/standards-driven-ai/" + "convergence-engine-kernel/blob/main/x.md"
+        other = "https://git.example.invalid/standards-driven-ai/convergence-engine-kernel/blob/main/x.md"
         text = f"{github}\n{other}\n"
         assert [finding.path for finding in text_checks.check_own_files_cited_by_path("a.md", text)] == ["a.md:1"]
-        assert [finding.path for finding in text_checks.check_own_files_cited_by_path("a.md", text, "code.example.invalid")] == ["a.md:2"]
+        assert [finding.path for finding in text_checks.check_own_files_cited_by_path("a.md", text, "git.example.invalid")] == ["a.md:2"]
 
     def test_a_marks_source_must_resolve(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
         path = create_decision(engine_repository, datetime.date(2026, 11, 25), "r", "R", ["vocabulary"], record_minter)

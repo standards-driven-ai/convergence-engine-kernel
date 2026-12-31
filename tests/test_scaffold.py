@@ -185,7 +185,7 @@ class TestGeneratedRepository:
         assert "`convergence-engine-kernel` `artifact-types/registry.md`" in (tmp_path / "README.md").read_text()
 
     def test_every_kernel_file_the_guides_name_ships_in_the_installed_kernel(self, tmp_path: Path) -> None:
-        """A cited kernel file is read locally, never from the web, so each one the guides name is in the installed package."""
+        """A cited kernel file is read through the tooling, so each one the guides name is in the installed package."""
         create(tmp_path)
         guides = "".join((tmp_path / name).read_text() for name in ("README.md", "CLAUDE.md"))
         cited = set(re.findall(r"`convergence-engine-kernel` `([^`]+)`", guides))
@@ -201,7 +201,7 @@ class TestGeneratedRepository:
         create(tmp_path)
         guide, readme = ((tmp_path / name).read_text() for name in ("CLAUDE.md", "README.md"))
         installed = "`.venv/lib/python3.14/site-packages/convergence_engine_kernel/kernel_data/`"
-        assert "never from the web" in guide and "`task context -- read KIND:SLUG [--section …]`" in guide and installed in guide
+        assert "through the tooling" in guide and "`task context -- read KIND:SLUG [--section …]`" in guide and installed in guide
         assert "`task context -- read KIND:SLUG`" in readme and installed in readme
         tasks = yaml.safe_load((tmp_path / "Taskfile.yml").read_text())["tasks"]
         assert tasks["context"]["cmds"] == ["uv run --frozen engine-context-retrieval {{.CLI_ARGS}}"]

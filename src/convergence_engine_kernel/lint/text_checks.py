@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from posixpath import dirname, join, normpath
 
 from convergence_engine_kernel.lint.checks import ForbiddenTerm, RecordSummary
+from convergence_engine_kernel.lint.code_hosts import DEFAULT_CODE_HOST, own_file_web_views
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import numbered_lines_outside_fences
 
@@ -141,22 +142,10 @@ def check_links(path: str, text: str, exists: Callable[[str], bool]) -> list[Fin
     return findings
 
 
-_OWN_REPOSITORY = r"standards-driven-ai/(?:convergence-engine-[a-z0-9-]+|[a-z0-9-]+-convergence-engine)/"
-# A web URL to a file in one of the Standards-Driven AI repositories (the kernel, an engine, the standards repository), by
-# the code host that serves them (`code_host` in .engine-lint.yaml): a file, tree or raw view. The repository's own URL stays
-# lawful, since a dependency is fetched from it. A host is added here with its views, and its value in its registry row.
-OWN_FILE_WEB_VIEWS = {
-    "github.com": re.compile(
-        rf"https?://(?:github\.com/{_OWN_REPOSITORY}(?:blob|tree|raw)/|raw\.githubusercontent\.com/{_OWN_REPOSITORY})\S*"
-    ),
-}
-DEFAULT_CODE_HOST = "github.com"
-
-
 def check_own_files_cited_by_path(path: str, text: str, code_host: str = DEFAULT_CODE_HOST) -> list[Finding]:
     """OWN_FILE_BY_PATH. A file of the kernel, an engine or the standards repository is cited by repository and path, never
     by web URL on the code host that serves them (decision:2026-12-28-our-own-files-are-cited-by-repository-and-path)."""
-    web_views = OWN_FILE_WEB_VIEWS[code_host]
+    web_views = own_file_web_views(code_host)
     return [
         Finding(
             "OWN_FILE_BY_PATH",

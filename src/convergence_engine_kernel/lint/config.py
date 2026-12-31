@@ -8,8 +8,14 @@ from typing import Any
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import ForbiddenTerm
+from convergence_engine_kernel.lint.code_hosts import (
+    CODE_HOST_ACKNOWLEDGEMENT_KEY,
+    DEFAULT_CODE_HOST,
+    is_code_host,
+    untested_code_host_explanation,
+)
 from convergence_engine_kernel.lint.findings import CHECK_IDS, DEFAULT_SEVERITIES, FAIL_CLOSED_CHECK_IDS, NOTICE_CHECK_IDS, SEVERITIES
-from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN, DEFAULT_CODE_HOST, OWN_FILE_WEB_VIEWS
+from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN
 from convergence_engine_kernel.record_kinds import RecordKinds
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -38,6 +44,7 @@ _KEYS = (
     "changes_required",
     "squash_merge_allowed",
     "code_host",
+    "code_host_untested_acknowledged",
 )
 
 
@@ -90,6 +97,19 @@ def _pending_citations(raw: dict[str, Any]) -> frozenset[tuple[str, str]]:
             raise MalformedRecord(f"{CONFIG_FILE}: pending_citations entries are `kind:slug`, not {value}")
         cited.append((match.group(1), match.group(2)))
     return frozenset(cited)
+
+
+def _code_host(raw: dict[str, Any]) -> str:
+    """`code_host`, any host name; one other than GitHub's only once a member has acknowledged what is untested there."""
+    code_host = raw.get("code_host", DEFAULT_CODE_HOST)
+    if not is_code_host(code_host):
+        raise MalformedRecord(f"{CONFIG_FILE}: code_host is a lowercase host name, such as {DEFAULT_CODE_HOST}")
+    acknowledged = raw.get(CODE_HOST_ACKNOWLEDGEMENT_KEY)
+    if code_host != DEFAULT_CODE_HOST and acknowledged != code_host:
+        raise MalformedRecord(f"{CONFIG_FILE}: {untested_code_host_explanation(code_host)}")
+    if acknowledged is not None and acknowledged != code_host:
+        raise MalformedRecord(f"{CONFIG_FILE}: {CODE_HOST_ACKNOWLEDGEMENT_KEY} names {acknowledged}, which code_host does not")
+    return str(code_host)
 
 
 def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozenset[str] = frozenset()) -> LintConfig:
@@ -145,9 +165,7 @@ def config_from_mapping(raw: Any, kinds: RecordKinds, provider_check_ids: frozen
     for key, value in merge_policy.items():
         if not isinstance(value, bool):
             raise MalformedRecord(f"{CONFIG_FILE}: {key} is true or false")
-    code_host = raw.get("code_host", DEFAULT_CODE_HOST)
-    if code_host not in OWN_FILE_WEB_VIEWS:
-        raise MalformedRecord(f"{CONFIG_FILE}: code_host is one of {', '.join(sorted(OWN_FILE_WEB_VIEWS))}")
+    code_host = _code_host(raw)
     if require_principles:
         defaults["DECISION_PRINCIPLES"] = "blocking"  # required here, so a Decision without them fails
     severities = defaults | dict(checks_raw)
