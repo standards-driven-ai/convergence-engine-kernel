@@ -57,7 +57,7 @@ If the owning repository does not exist yet, raise the change as a backlog item 
 
 ### Who Routes It
 
-When an engine's work finds a change that another repository owns, the engine passes a change request to the steward, which routes it to the kernel, the standards repository, an engine, or wherever it belongs. When that repository is not available locally, the steward drafts a GitHub issue for it. Until steward routing exists, the session routes the change itself by this document. Engines never communicate with each other directly; a steward coordinates work across engines. An engine used without a steward still works, with fewer capabilities than through one.
+When an engine's work finds a change that another repository owns, the engine passes a change request to the steward, which routes it to the kernel, the standards repository, an engine, or wherever it belongs. When that repository is not available locally, the steward drafts an issue for it on its code host. Until steward routing exists, the session routes the change itself by this document. Engines never communicate with each other directly; a steward coordinates work across engines. An engine used without a steward still works, with fewer capabilities than through one.
 
 ### Raising an Issue, Contributing a Change
 
