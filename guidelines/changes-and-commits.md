@@ -18,6 +18,7 @@ governed_by:
   - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Squash Merging"}
   - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "The Checks"}
   - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: "Commits That Fail Lint on Their Own Tree"}
+  - {record_kind: decision, record_uuid: 424482e2-51fd-42a4-b7fe-30ed87952d77, record_title: "Commits are dated in UTC unless a group names its zone, and the commit hook refuses a date in another", backs_section: "Commit Dates"}
 ---
 
 # Changes and Commits
@@ -98,6 +99,15 @@ A commit names each Assumption its files rest on in a `Relies-On-Assumption-UUID
 - **Before a push**, `engine-record add-assumption-trailers COMMIT=ASSUMPTION_UUID… [--dry-run]` adds trailers to unpushed commits, making each again over the same tree as `add-missing-change-trailers` does and signing a signed one again; a pushed commit is never rewritten.
 - **After a push, correct a trailer on a later commit**, which may change nothing else (`git commit --allow-empty`): `Repairs-Assumption-Path: {assumption_uuid} {path}` for a file that rests on the Assumption and no commit named, which is committed under it from that commit; `Releases-Assumption-Path: {assumption_uuid} {path}` for a file named that does not rest on it, which leaves the answer until a later commit names it again. One trailer per file; several commits may carry trailers for one Change or one Assumption. The hook refuses a correction on a merge or a squash, naming no Assumption record in the tree, or repairing a file not in the tree or a Change or Assumption record. Where squash merging is on, `write-changed-paths` folds the corrections a Change's own commits make into its `assumption_paths`.
 - **What it gives.** The files committed under an Assumption, not every file that rests on it: every path a commit naming it changed, and, where squash merging is on, the paths a relying Change stores for it, each from its first such commit and shown present, moved or gone (`guideline:finding-context`).
+
+## Commit Dates
+
+Why: `decision:2026-12-31-commits-are-dated-in-utc-unless-a-group-names-its-zone`.
+
+1. **Commits are dated in UTC**, or in the zone a group names in `other.commit_timezone` (`registry:configuration-keys` § group-configuration.yaml) for its own workspaces; an official repository's are always in UTC. Both the author date and the committer date carry the zone's offset at their moment.
+2. **Agents commit in it without being told**: `engine-harness install` sets `TZ` in Claude Code's project settings. Where a harness has no such setting, and in a person's own terminal, set it on the command: `TZ=UTC git commit …`.
+3. **The pre-commit hook refuses any other offset** (`engine-lint commit-timezone`), naming the fix and giving the friction-disclosure notice (`guideline:configuration` § Defaults That Add Friction). An amended commit keeps its author date, so it takes `--reset-author`.
+4. **A rebase, a merge or a cherry-pick runs no pre-commit hook**, so it is made with `TZ` set, and a rebase of commits dated in another zone adds `--reset-author-date`.
 
 ## The Checks
 
