@@ -109,6 +109,7 @@ class TestOptions:
             BATTERY_COSTS,
             GRADE_FALLBACK_ORDER_KEY,
             TEXT_BUDGET,
+            "advanced.context_manifest_budget_tokens",
             DELEGATE_BRIEF_KEY,
             "advanced.assumptions.gap_in_optional",
             "advanced.assumptions.gaps_proposed_as_standard_changes",
