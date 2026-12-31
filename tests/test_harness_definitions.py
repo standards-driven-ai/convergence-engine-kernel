@@ -11,6 +11,7 @@ from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.harness import cli as harness_cli
 from convergence_engine_kernel.harness.definitions import (
+    EXPERIMENT_SUBJECT_AGENT,
     AgentDefinition,
     SkillDefinition,
     parse_agent_definition,
@@ -93,6 +94,11 @@ class TestParsing:
     def test_only_name_description_and_instructions_are_required(self) -> None:
         parsed = parse_agent_definition("helper", "---\nname: helper\ndescription: Helps.\n---\nHelp.\n")
         assert (parsed.model, parsed.tools, parsed.shell_commands) == (None, None, None)
+        assert parsed.omits_instruction_files is False
+
+    def test_an_agent_may_start_without_the_project_instructions(self) -> None:
+        text = "---\nname: helper\ndescription: Helps.\nomits_instruction_files: true\n---\nHelp.\n"
+        assert parse_agent_definition("helper", text).omits_instruction_files is True
 
     def test_a_skill_definition_holds_a_name_and_a_description(self) -> None:
         assert parse_skill_definition("battery", SKILL) == SkillDefinition(
@@ -113,6 +119,7 @@ class TestParsing:
             ("---\nname: reader\ndescription: R.\ntools: []\n---\nExplain.\n", "non-empty list"),
             ("---\nname: reader\ndescription: R.\ntools: [read]\nshell_commands: [git log]\n---\nExplain.\n", "tools must list shell"),
             ("---\nname: reader\ndescription: R.\nshell_commands: [git log]\n---\nExplain.\n", "tools must list shell"),
+            ("---\nname: reader\ndescription: R.\nomits_instruction_files: 'yes'\n---\nExplain.\n", "true or false"),
         ],
     )
     def test_a_malformed_agent_definition_is_refused(self, text: str, message: str) -> None:
@@ -148,7 +155,11 @@ class TestParsing:
             "consideration-runner-light",
         }
         assert all(each.model_grade and each.model is None for each in consideration)
-        assert len(reviewers) + len(consideration) == len(definitions.agents)
+        (subject,) = [each for each in definitions.agents if each.name == EXPERIMENT_SUBJECT_AGENT]
+        # The experiment names the subject's model; nothing from outside the experiment reaches it but its prompt.
+        assert (subject.model, subject.model_grade, subject.harness_models, subject.tools) == (None, None, (), None)
+        assert subject.omits_instruction_files
+        assert len(reviewers) + len(consideration) + 1 == len(definitions.agents)
         grade_models = read_grade_models(KERNEL_ROOT)
         for harness in (CLAUDE_CODE, OPENCODE):
             for each in definitions.agents:
@@ -189,6 +200,11 @@ class TestClaudeCode:
         rendered = render_agent(CLAUDE_CODE, agent(tools=None, model=None), {})
         assert set(front_matter(rendered.text)) == {"name", "description"}
 
+    def test_an_agent_without_the_project_instructions_omits_claude_md(self) -> None:
+        rendered = render_agent(CLAUDE_CODE, agent(omits_instruction_files=True), {})
+        assert front_matter(rendered.text)["omitClaudeMd"] is True and rendered.gaps == ()
+        assert "omitClaudeMd" not in front_matter(render_agent(CLAUDE_CODE, agent(), {}).text)
+
     def test_shell_commands_are_a_gap_named_in_the_result_and_the_file(self) -> None:
         rendered = render_agent(CLAUDE_CODE, agent(shell_commands=("git log *",)), {})
         (gap,) = rendered.gaps
@@ -223,6 +239,13 @@ class TestOpenCode:
             {"action": "webfetch", "resource": "*", "effect": "allow"},
         ]
         assert set(front_matter(render_agent(OPENCODE, agent(tools=None, model=None), {}).text)) == {"description", "mode"}
+
+    def test_the_project_instructions_cannot_be_omitted_and_that_is_a_gap(self) -> None:
+        rendered = render_agent(OPENCODE, agent(omits_instruction_files=True), {})
+        (gap,) = rendered.gaps
+        assert (gap.harness, gap.field) == (OPENCODE, "omits_instruction_files")
+        assert "# Not carried by opencode: omits_instruction_files." in rendered.text
+        assert render_agent(OPENCODE, agent(), {}).gaps == ()
 
     def test_a_mapped_model_is_used(self) -> None:
         rendered = render_agent(OPENCODE, agent(), {OPENCODE: {"claude-haiku-5-5": "ollama/qwen2.5:3b"}})
