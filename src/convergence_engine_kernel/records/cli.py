@@ -80,7 +80,7 @@ def _root_in(argv: list[str]) -> Path:
 def _modules_at(root: Path) -> LoadedModules:
     """The standard modules in force at `root`, with the repository's own kinds, for the kinds `new` offers. A selected
     standard module that cannot be loaded, or the repository's own declaration left out, raises: `new` never creates a
-    record against a partial set of kinds (decision:2026-12-14-kinds-for-workspaces-come-from-what-the-workspace-selects)."""
+    record against a partial set of kinds (decision:2026-12-14-engine-record-new-stops-when-the-kinds-in-force-cannot-be-read)."""
     modules = load_selected_modules(root)
     problems = own_declaration_problems(modules, root)
     if problems:

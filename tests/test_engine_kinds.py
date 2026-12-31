@@ -379,7 +379,7 @@ class TestNewRecordOfADeclaredKind:
 class TestNewStopsWhenTheKindsCannotBeRead:
     """`engine-record new` never creates a record against a partial set of kinds: a selected standard module that cannot
     be loaded, or the repository's own declaration that lint refuses, stops it with a non-zero exit naming the problem
-    (decision:2026-12-14-kinds-for-workspaces-come-from-what-the-workspace-selects)."""
+    (decision:2026-12-14-engine-record-new-stops-when-the-kinds-in-force-cannot-be-read)."""
 
     def new(self, root: Path, cited_as: str) -> int:
         return record_main(["new", "--root", str(root), cited_as, "--slug", "bold", "--title", "Bold"])

@@ -6,7 +6,7 @@ record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
-  - {record_kind: decision, record_uuid: 8d75e3b4-9921-42a1-8d5c-b081fba6f804, record_title: "A kind held in workspaces comes from what the workspace selects, and a declaration that cannot be read stops engine-record"}
+  - {record_kind: decision, record_uuid: 8d75e3b4-9921-42a1-8d5c-b081fba6f804, record_title: "A kind held in workspaces comes from what the workspace selects"}
 ---
 
 # Extending the Kernel in an Engine
