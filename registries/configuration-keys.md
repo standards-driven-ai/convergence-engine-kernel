@@ -8,6 +8,18 @@ governed_by:
   - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}
   - {record_kind: guideline, record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, record_title: "Configuration"}
   - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint", backs_section: ".engine-lint.yaml"}
+  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: ".engine-lint.yaml"}
+  - {record_kind: decision, record_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, record_title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks", backs_section: ".engine-lint.yaml"}
+  - {record_kind: decision, record_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, record_title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks", backs_section: ".engine-review.yaml"}
+  - {record_kind: decision, record_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, record_title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks", backs_section: "group-configuration.yaml"}
+  - {record_kind: decision, record_uuid: 424482e2-51fd-42a4-b7fe-30ed87952d77, record_title: "Commits are dated in UTC unless a group names its zone, and the commit hook refuses a date in another", backs_section: "group-configuration.yaml"}
+  - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call", backs_section: "group-configuration.yaml"}
+  - {record_kind: decision, record_uuid: d32bf388-83f1-419a-b777-612071c43cf5, record_title: "A live Assumption is locked, and overturning it is asked", backs_section: "group-configuration.yaml"}
+  - {record_kind: decision, record_uuid: d32bf388-83f1-419a-b777-612071c43cf5, record_title: "A live Assumption is locked, and overturning it is asked", backs_section: "group-configuration.yaml in a subdirectory"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "group-configuration.yaml"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: ".engine-harness.yaml"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: ".engine-harness.local.yaml"}
+  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "known-models.yaml"}
 ---
 
 # Configuration Keys
