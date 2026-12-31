@@ -26,3 +26,4 @@ The capabilities a member may be granted, each a verb on an object, named in a m
 | `waive-check` | Waive one finding, from lint or from a guardrail, with a reason |
 | `relocate-members-and-grants` | Name a different workspace to hold the group's members and grants |
 | `permit-workspace-content` | Permit a workspace's content to be sent to the closed-question service |
+| `allow-unasked-overturns` | Turn on a setting that lets agents overturn live Assumptions without asking their owners (`advanced.assumptions.unasked_overturns`, `advanced.assumptions.unasked_overturns_of_accepted`) |
