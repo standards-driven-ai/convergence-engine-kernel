@@ -2,14 +2,13 @@
 through the callables a `SettingsSources` holds, so the same rules apply to the working tree, a commit, the group
 workspace's default branch and a test's dictionary.
 
-The layers, lowest first: the kernel's defaults; `engine-managed/` (the repository's, then a project's); the selected
-standard modules; the group workspace's presets, its `group-managed/` and the member's own; the repository's presets
-and its `group-managed/` (skipped in the group workspace, where it is the group's); each folder's `group-managed/` down
-to the path, for a key that cascades; the git-ignored `local/` files; and the machine's settings. Each key is set only
-in the layers its facts list; a value anywhere else is refused, never ignored. The group may also set, for its own
-workspaces, a key its facts leave to the engines, and may take an entry out of a guard list; each such value carries a
-warning, since it can break an engine. An official repository reads the group workspace only for a key that follows the
-member.
+The layers, lowest first, are `registry:configuration-layers`: the repository's presets and its `group-managed/` are
+skipped in the group workspace, where it is the group's, and each folder's `group-managed/` counts for a key that cascades.
+Each key is set only in the layers its facts list; a value anywhere else is refused, never ignored. The group may also
+set, for its own workspaces, a key its facts leave to the engines, and may take an entry out of a guard list; each such
+value carries a warning, since it can break an engine. Taking a guard out counts only where members and grants govern, so
+never in an official repository nor in a contribution to one. An official repository reads the group workspace only for
+a key that follows the member.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -385,7 +384,12 @@ class Settings:
                 continue
             if overrides_an_engine(setting, layer):
                 layered.warnings.append(override_warning(setting, where))
-            if found.removes:
+            if found.removes and not self.sources.members_and_grants_govern:
+                layered.notes.append(
+                    f"{where}: its `{REMOVES}` passed over; the group takes a guard out only for its own workspaces' work, never"
+                    " in an official repository or a contribution to one"
+                )
+            elif found.removes:
                 layered.value = [entry for entry in layered.value or [] if not any(_matches(entry, out) for out in found.removes)]
                 layered.warnings.append(
                     f"{where}: the group takes {', '.join(f'`{entry}`' for entry in found.removes)} out of `{setting.name}`, "

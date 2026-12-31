@@ -39,13 +39,18 @@ def kernel_data_root() -> Path:
 
 
 def read_vocabulary(registry_slug: str) -> frozenset[str]:
+    return frozenset(read_vocabulary_in_order(registry_slug))
+
+
+def read_vocabulary_in_order(registry_slug: str) -> tuple[str, ...]:
+    """A kernel vocabulary's values in the order its registry lists them, for a vocabulary whose order means something."""
     path = kernel_data_root() / "registries" / f"{registry_slug}.md"
     if not path.is_file():
         raise KernelDataMissing(f"the kernel vocabulary registry:{registry_slug} is missing ({path})")
     values = table_values(split_front_matter(path.read_text(encoding="utf-8")).body)
     if not values:
         raise MalformedRecord(f"registry:{registry_slug} lists no values")
-    return frozenset(values)
+    return tuple(values)
 
 
 def read_role_capabilities() -> dict[str, tuple[str, ...]]:

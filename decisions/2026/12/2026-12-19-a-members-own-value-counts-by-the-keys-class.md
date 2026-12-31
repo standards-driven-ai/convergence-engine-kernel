@@ -1,7 +1,7 @@
 ---
 decision_uuid: 8a5608f6-980c-4278-941b-43c0af264442
 decision_slug: 2026-12-19-a-members-own-value-counts-by-the-keys-class
-title: "A member's own value counts by the setting's class: never, always, or when the group allows"
+title: "A member's own value counts by the setting's class: never, always, when the group allows, or only to turn it on"
 record_schema_version: 1
 scope: repository
 decided_on: 2026-12-19
@@ -15,7 +15,7 @@ related_records:
   - {record_kind: guideline, record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, record_title: "Configuration"}
 ---
 
-# A member's own value counts by the setting's class: never, always, or when the group allows
+# A member's own value counts by the setting's class: never, always, when the group allows, or only to turn it on
 
 ## Challenge Statement
 
@@ -23,7 +23,7 @@ The group's configuration let a member's own value replace the group's for every
 
 ## Decision
 
-1. **Each setting has one of four member classes**, among its facts in `settings-keys.yaml` (`member_values`), shown by `engine-config describe`:
+1. **Each setting has one of four member classes** (`registry:configuration-member-classes`), among its facts in `settings-keys.yaml` (`member_values`), shown by `engine-config describe`:
    - `never`: the group's value, or a repository's, applies; a member's own value is refused, not ignored. Every setting is `never` unless its facts say otherwise.
    - `always`: a personal setting, about how agents engage with one member; the group's value is that member's default and the member's own wins. Today: `initialization.ratification`.
    - `when-group-allows`: the group's value applies unless the group's own setting carries `member_settings_take_precedence: true` (default `false`); then a member's own value wins. Today: `records.decision_citation`.
@@ -66,7 +66,7 @@ A setting that changes what others read, or what the group measures, belongs to 
 ## Consequences
 
 - The backlog item for group and personal settings is done, and is retired with this change.
-- The measurement switches move from each member's own section to the group's file; a member who had turned one on for themselves asks the group to.
+- A member's measurement switch moves from their section of the old `group-configuration.yaml` to their own `members/{member_uuid}/measurement.yaml`, where it still turns the measure on for them alone and never off for the group.
 
 ## Authors and Contributors
 

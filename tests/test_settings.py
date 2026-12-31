@@ -4,6 +4,7 @@ layout, the `engine-config` commands, lint's checks of a settings file, and the 
 import datetime
 import subprocess
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -11,17 +12,27 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.kernel_data import read_vocabulary
+from convergence_engine_kernel.kernel_data import read_vocabulary, read_vocabulary_in_order
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS
 from convergence_engine_kernel.lint.workspace_pointer_checks import check_workspace_pointers
 from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.review.cli import _battery_costs_measured
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.settings import cli as config_cli
+from convergence_engine_kernel.settings import keys as settings_keys
 from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.settings.cli import main as config_main
 from convergence_engine_kernel.settings.descriptions import kernel_descriptions
-from convergence_engine_kernel.settings.keys import ADDS, TIERS_VOCABULARY, SettingKey, kernel_settings_keys, parse_settings_keys
+from convergence_engine_kernel.settings.keys import (
+    ADDS,
+    COMBINING_RULES,
+    LAYERS,
+    MEMBER_VALUE_CLASSES,
+    TIERS_VOCABULARY,
+    SettingKey,
+    kernel_settings_keys,
+    parse_settings_keys,
+)
 from convergence_engine_kernel.settings.merging import NOTHING, combined, least_overlay, merged
 from convergence_engine_kernel.settings.notices import laxer_in_the_group_workspace, starting_notices
 from convergence_engine_kernel.settings.offers import REMIND_LATER_DAYS, offer_is_due
@@ -131,7 +142,8 @@ class TestTheFacts:
         [
             ({"set_in": ["nowhere"]}, "set_in lists layers among"),
             ({"set_in": ["repository", "group"]}, "lowest first"),
-            ({"set_in": ["group"], "member_values": "sometimes"}, "member_values is one of"),
+            ({"set_in": ["group"], "member_values": "sometimes"}, "member_values is one of .*registry:configuration-member-classes"),
+            ({"set_in": ["group"], "combines": "multiplies"}, "combines is one of .*registry:configuration-combining-rules"),
             ({"set_in": ["group"], "strictest_last": ["a", "b"]}, "strictest_last"),
             ({"set_in": ["group", "member"], "member_values": "always", "governing": True}, "whose value applies"),
             ({"set_in": ["group"], "colour": "red"}, "holds only"),
@@ -140,6 +152,24 @@ class TestTheFacts:
     def test_malformed_facts_are_refused(self, facts: dict[str, Any], message: str) -> None:
         with pytest.raises(MalformedRecord, match=message):
             parse_settings_keys({"sections": {"review": {"base": facts}}}, VOCABULARIES)
+
+    def test_the_vocabularies_are_the_registries(self) -> None:
+        assert read_vocabulary_in_order("configuration-layers") == LAYERS
+        assert read_vocabulary_in_order("configuration-member-classes") == MEMBER_VALUE_CLASSES
+        assert read_vocabulary_in_order("configuration-combining-rules") == COMBINING_RULES
+
+    def test_a_name_the_resolver_needs_missing_from_its_registry_stops_the_load(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(settings_keys, "read_vocabulary_in_order", lambda _slug: ("kernel", "engine"))
+        with pytest.raises(MalformedRecord, match="registry:configuration-layers lists no module"):
+            settings_keys._vocabulary_holding("configuration-layers", ("kernel", "module"))
+
+    def test_the_resolver_reads_its_layers_in_the_registrys_order(self) -> None:
+        every_layer = settings({}, {}, member_uuid=MEMBER, presets=("one",), group_presets=("two",), local={})
+        with_a_module = Settings(replace(every_layer.sources, modules=(("a module", reader({})),)), kernel_settings_keys(), MEMBER)
+        read = [layer for layer, *_ in with_a_module._layer_files("review", "a/b/file.md")]
+        in_order = [layer for index, layer in enumerate(read) if layer not in read[:index]]
+        assert in_order == [layer for layer in LAYERS if layer in read]
+        assert set(LAYERS) - set(read) == {"machine"}  # the machine's settings are read apart, last
 
     def test_a_rename_to_no_setting_is_refused(self) -> None:
         raw = {"sections": {"review": {"base": {"set_in": ["engine"]}}}, "renamed": {"old.base": "review.head"}}
@@ -452,8 +482,22 @@ class TestTheGroupsOwnChoices:
     def test_the_group_may_take_an_entry_out_of_a_guard_list_with_a_warning(self) -> None:
         repository = {engine_managed("review"): {"forbidden_strings": ["alpha", "beta"]}}
         group = {group_managed("review"): {"forbidden_strings": {"removes": ["alpha"], "value": ["gamma"]}}}
-        found = settings(repository, group).get("review.forbidden_strings")
+        found = settings(repository, group, governed=True).get("review.forbidden_strings")
         assert found.value == ["beta", "gamma"] and any("takes `alpha` out" in warning for warning in found.warnings)
+
+    def test_where_members_and_grants_do_not_govern_the_group_takes_no_guard_out(self) -> None:
+        repository = {engine_managed("review"): {"forbidden_strings": ["alpha", "beta"]}}
+        group = {group_managed("review"): {"forbidden_strings": {"removes": ["alpha"], "value": ["gamma"]}}}
+        found = settings(repository, group).get("review.forbidden_strings")
+        assert found.value == ["alpha", "beta", "gamma"] and not any("out of" in warning for warning in found.warnings)
+        assert any("`removes` passed over" in note for note in found.notes)
+        terms = settings({}, {group_managed("lint"): {"forbidden_terms": {"removes": [{"term": KERNEL_TERM}]}}})
+        assert [entry["term"] for entry in terms.get("lint.forbidden_terms").value] == [KERNEL_TERM]
+
+    def test_an_official_repository_keeps_the_kernels_guards_whatever_the_group_removes(self) -> None:
+        group = {group_managed("lint"): {"forbidden_terms": {"removes": [{"term": KERNEL_TERM}]}}}
+        found = settings({}, group, through_machine=True).get("lint.forbidden_terms")
+        assert [entry["term"] for entry in found.value] == [KERNEL_TERM] and not found.warnings
 
     def test_only_the_group_takes_an_entry_out_of_a_guard_list(self) -> None:
         with pytest.raises(MalformedRecord, match="holds only"):
@@ -465,7 +509,7 @@ class TestTheGroupsOwnChoices:
 
     def test_the_group_workspace_reads_its_own_choices_too(self) -> None:
         files = {group_managed("lint"): {"forbidden_terms": {"removes": [{"term": KERNEL_TERM}]}}}
-        found = settings(files, is_group_workspace=True).get("lint.forbidden_terms")
+        found = settings(files, is_group_workspace=True, governed=True).get("lint.forbidden_terms")
         assert found.value == [] and found.warnings
         assert [entry["term"] for entry in settings({}, is_group_workspace=True).get("lint.forbidden_terms").value] == [KERNEL_TERM]
 

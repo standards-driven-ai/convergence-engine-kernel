@@ -4,19 +4,17 @@
 # Every key's default is in the kernel's own defaults, `settings-defaults/`.
 #
 # Per key:
-#   set_in        the layers that may set it, lowest first (layers: below); a value set in any other layer is refused,
-#                 but the group may set any key but a checkout's or a machine's for its own workspaces, with a warning
+#   set_in        the layers that may set it, lowest first (registry:configuration-layers); a value set in any other
+#                 layer is refused, but the group may set any key but a checkout's or a machine's for its own workspaces,
+#                 with a warning
 #   values        the values it takes, for a key with a fixed set; `values_from` names a kernel vocabulary instead
-#   combines      `replaces` (the default): a higher layer's value replaces a lower one's; a mapping is merged child by
-#                 child, and a child set to null is removed. `adds`: a list, each layer adding its entries to those below;
-#                 only the group takes one out, with `removes`
+#   combines      `replaces` (the default) or `adds` (registry:configuration-combining-rules)
 #   cascades      a folder's own file may set it for that folder and everything beneath it
 #   governing     it governs the change under review, so the stricter of its value before a change and within it applies;
 #                 `strictest_last` lists its values from loosest to strictest
 #   capability    turning it on needs a member's mark naming a grant that holds this capability; checked each time it is read
-#   member_values `never` (the default), `always` (a personal setting), `when-group-allows` (the group's own value carries
-#                 `member_settings_take_precedence: true`), or `turn-on-only` (a member turns it on for themselves; their
-#                 `false` never turns off the group's `true`). A member's value for a key that takes none is refused
+#   member_values whether a member's own value counts (registry:configuration-member-classes), `never` by default; a
+#                 member's value for a key that takes none is refused
 #   tier          how setup presents it (registry:configuration-option-tiers); `advanced` when not given
 #   children      the keys inside a mapping whose children are fixed, each described like a key
 #   follows_member the group workspace's value (the group's, or the member's own) is read in an official repository
@@ -25,19 +23,6 @@
 #   local_counts_only_in_official_repositories
 #                 a checkout's local value counts only in a repository no members and grants govern; in a workspace the
 #                 group's root decides it
-
-layers:
-  kernel: "The kernel's defaults, `settings-defaults/` in the kernel"
-  engine: "`.engine-settings/engine-managed/` at the repository's root, then at a project's root: how the engines' tools work here"
-  module: "`settings/group-managed/` in a selected standard module"
-  group-preset: "`.engine-settings/presets/{preset_slug}/` in the group workspace"
-  group: "`.engine-settings/group-managed/` in the group workspace"
-  member: "`.engine-settings/members/{member_uuid}/` in the group workspace"
-  preset: "`.engine-settings/presets/{preset_slug}/` at the repository's root"
-  repository: "`.engine-settings/group-managed/` at the repository's root; in the group workspace this is the group's own"
-  folder: "`.engine-settings/group-managed/` in a folder of the repository, for the keys that cascade"
-  local: "`.engine-settings/local/`, git-ignored: the main checkout's, then a linked worktree's"
-  machine: "`machine.yaml` in this machine's configuration directory, outside every repository"
 
 # Names a key had before the settings directory; the resolver refuses them and names the new one.
 renamed:

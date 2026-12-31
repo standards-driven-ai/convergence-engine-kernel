@@ -10,11 +10,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.kernel_data import read_kernel_file, read_vocabulary
+from convergence_engine_kernel.kernel_data import read_kernel_file, read_vocabulary, read_vocabulary_in_order
 from convergence_engine_kernel.yaml_loading import load_yaml
 
 KEYS_FILE = "settings-keys.yaml"
 
+# The names the resolver's behaviour turns on. Each vocabulary is its registry's; the registries are read once, here, and
+# a name missing from its registry stops the kernel loading rather than leaving a rule that can never apply.
 KERNEL = "kernel"
 ENGINE = "engine"
 MODULE = "module"
@@ -26,7 +28,6 @@ REPOSITORY = "repository"
 FOLDER = "folder"
 LOCAL = "local"
 MACHINE = "machine"
-LAYERS = (KERNEL, ENGINE, MODULE, GROUP_PRESET, GROUP, MEMBER, PRESET, REPOSITORY, FOLDER, LOCAL, MACHINE)
 GROUP_WORKSPACE_LAYERS = frozenset({GROUP_PRESET, GROUP, MEMBER})
 
 REPLACES = "replaces"
@@ -35,7 +36,25 @@ NEVER = "never"
 ALWAYS = "always"
 WHEN_GROUP_ALLOWS = "when-group-allows"
 TURN_ON_ONLY = "turn-on-only"  # a member's own value turns the key on for them, and never turns off the group's
-MEMBER_VALUE_CLASSES = (NEVER, ALWAYS, WHEN_GROUP_ALLOWS, TURN_ON_ONLY)
+
+LAYERS_VOCABULARY = "configuration-layers"
+COMBINING_RULES_VOCABULARY = "configuration-combining-rules"
+MEMBER_CLASSES_VOCABULARY = "configuration-member-classes"
+
+
+def _vocabulary_holding(registry_slug: str, named: tuple[str, ...]) -> tuple[str, ...]:
+    values = read_vocabulary_in_order(registry_slug)
+    missing = [name for name in named if name not in values]
+    if missing:
+        raise MalformedRecord(f"registry:{registry_slug} lists no {', '.join(missing)}, which the settings resolver names")
+    return values
+
+
+LAYERS = _vocabulary_holding(
+    LAYERS_VOCABULARY, (KERNEL, ENGINE, MODULE, GROUP_PRESET, GROUP, MEMBER, PRESET, REPOSITORY, FOLDER, LOCAL, MACHINE)
+)
+COMBINING_RULES = _vocabulary_holding(COMBINING_RULES_VOCABULARY, (REPLACES, ADDS))
+MEMBER_VALUE_CLASSES = _vocabulary_holding(MEMBER_CLASSES_VOCABULARY, (NEVER, ALWAYS, WHEN_GROUP_ALLOWS, TURN_ON_ONLY))
 TIERS_VOCABULARY = "configuration-option-tiers"
 ADVANCED_TIER = "advanced"  # the tier of a key that names none; a value of registry:configuration-option-tiers
 
@@ -124,13 +143,13 @@ def _key_problems(name: str, facts: Any, vocabularies: Mapping[str, frozenset[st
     problems = []
     set_in = facts.get("set_in")
     if not isinstance(set_in, list) or not set_in or any(layer not in LAYERS or layer == KERNEL for layer in set_in):
-        problems.append(f"{name}: set_in lists layers among {', '.join(LAYERS[1:])}")
+        problems.append(f"{name}: set_in lists layers among {', '.join(layer for layer in LAYERS if layer != KERNEL)}")
     elif [layer for layer in LAYERS if layer in set_in] != set_in:
         problems.append(f"{name}: set_in lists its layers lowest first")
-    if facts.get("combines", REPLACES) not in (REPLACES, ADDS):
-        problems.append(f"{name}: combines is `{REPLACES}` or `{ADDS}`")
+    if facts.get("combines", REPLACES) not in COMBINING_RULES:
+        problems.append(f"{name}: combines is one of {', '.join(COMBINING_RULES)} (registry:{COMBINING_RULES_VOCABULARY})")
     if facts.get("member_values", NEVER) not in MEMBER_VALUE_CLASSES:
-        problems.append(f"{name}: member_values is one of {', '.join(MEMBER_VALUE_CLASSES)}")
+        problems.append(f"{name}: member_values is one of {', '.join(MEMBER_VALUE_CLASSES)} (registry:{MEMBER_CLASSES_VOCABULARY})")
     if (facts.get("member_values", NEVER) != NEVER) != (isinstance(set_in, list) and MEMBER in set_in):
         problems.append(f"{name}: a key takes a member's value exactly when set_in lists `{MEMBER}`")
     tiers = vocabularies.get(TIERS_VOCABULARY)

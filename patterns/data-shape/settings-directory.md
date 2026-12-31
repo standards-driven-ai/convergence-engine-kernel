@@ -36,17 +36,17 @@ The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a fi
 
 ### A key's facts
 
-`settings-keys.yaml` in the kernel: `sections`, each a mapping of key to facts; `layers`, each layer named with where it is read; `renamed`, each old name with its new `{section}.{key}`.
+`settings-keys.yaml` in the kernel: `sections`, each a mapping of key to facts, and `renamed`, each old name with its new `{section}.{key}`. The layers a fact names are `registry:configuration-layers`.
 
 | Fact | Holds | Present |
 | --- | --- | --- |
-| `set_in` | The layers that may set it, lowest first | Always |
+| `set_in` | The layers that may set it, lowest first (`registry:configuration-layers`) | Always |
 | `values` or `values_from` | The values it takes, or the kernel vocabulary they come from | For a key with a fixed set |
-| `combines` | `replaces` or `adds` | Left out: `replaces` |
+| `combines` | A value of `registry:configuration-combining-rules` | Left out: `replaces` |
 | `cascades` | `true`: a folder's own file may set it for that folder and below | Left out: `false` |
 | `governing` and `strictest_last` | `true`, and its values from loosest to strictest | For a key that governs the change under review |
 | `capability` | The capability a mark must hold to turn it on | For a key a grant turns on |
-| `member_values` | `never`, `always`, `when-group-allows` or `turn-on-only` | Left out: `never` |
+| `member_values` | A value of `registry:configuration-member-classes` | Left out: `never` |
 | `tier` | A value of `registry:configuration-option-tiers` | Left out: `advanced` |
 | `children` | The keys inside a mapping whose children are fixed, each with its own facts | For such a mapping |
 | `follows_member` | `true`: the group workspace's value is read in an official repository too | Left out: `false` |

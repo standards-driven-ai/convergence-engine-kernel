@@ -10,7 +10,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
   - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
-  - {record_kind: decision, record_uuid: 8a5608f6-980c-4278-941b-43c0af264442, record_title: "A member's own value counts by the setting's class: never, always, or when the group allows"}
+  - {record_kind: decision, record_uuid: 8a5608f6-980c-4278-941b-43c0af264442, record_title: "A member's own value counts by the setting's class: never, always, when the group allows, or only to turn it on"}
 ---
 
 # Configuration
@@ -43,7 +43,7 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
 
 ## Layers
 
-1. **A setting resolves through its layers, lowest first**, each layer that sets it changing the value beneath:
+1. **A setting resolves through its layers, lowest first** (`registry:configuration-layers`), each layer that sets it changing the value beneath:
    1. the kernel's default;
    2. `engine-managed/`, the repository's, then a project's;
    3. the selected standard modules' `settings/group-managed/`;
@@ -60,7 +60,7 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
 ## A Group's Own Choices
 
 1. **The group may set any key for its own workspaces**, in the group workspace's root `group-managed/` or a group preset, a key the engines set included, and it applies in every workspace whose group workspace it is. A key that describes one checkout or one machine (`local.*`, `machine.*`, `harness.unavailable_models`) stays with that checkout or machine. A workspace of the group's still keeps to the facts in its own files.
-2. **The group may take an entry out of a guard list** for its workspaces, with `removes` (`pattern:settings-directory` § A value's forms).
+2. **The group may take an entry out of a guard list** for the work done in its own workspaces, with `removes` (`pattern:settings-directory` § A value's forms), so it can forgo a check it does not want there. The resolver applies it only where members and grants govern: never in an official repository, nor in a contribution the group makes back to one, where that repository's guards apply (`guideline:repository-routing` § Selecting, Combining and Overriding Standards).
 3. **Every such choice is warned of, never refused**, since it changes how the engines' tools work and could break an engine: the resolver carries the warning with the value (`engine-config get` prints it), lint reports it in the group workspace (`GROUP_ENGINE_OVERRIDE`, a warning), and `engine-config set` says so as it writes. The group's `lint.yaml` and `stop-guard.yaml` are root-signed, like the rest of its files that set rules (§ Permissions, 2).
 4. **None of it reaches an official repository** (§ Configuration in an Official Repository).
 
@@ -73,7 +73,7 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
 
 ## A Member's Own Value
 
-1. **Each key has a member class** (`member_values`): `never`, a member's value is refused; `always`, a personal setting, the member's own value wins over the group's; `when-group-allows`, the member's own value wins only when the group's value carries `member_settings_take_precedence: true`; `turn-on-only`, a member's `true` turns the key on for them, and their `false` never turns off a `true` beneath it (`decision:2026-12-19-a-members-own-value-counts-by-the-keys-class`).
+1. **Each key has a member class** (`member_values`, a value of `registry:configuration-member-classes`): `never`, a member's value is refused; `always`, a personal setting, the member's own value wins over the group's; `when-group-allows`, the member's own value wins only when the group's value carries `member_settings_take_precedence: true`; `turn-on-only`, a member's `true` turns the key on for them, and their `false` never turns off a `true` beneath it (`decision:2026-12-19-a-members-own-value-counts-by-the-keys-class`).
 2. **A layer above the member still binds it**: the repository's or a folder's value applies over a member's own.
 3. **A governing key takes a member's value only through a grant.** When one is added, a member's own value for it counts only for a member whose grant holds the key's capability, and the value that applies to a change is that of the member who signs it, so every machine reaches the same verdict. Until then the facts refuse a governing key that a member may set.
 4. **Each setting is delegated on its own.** `member_settings_take_precedence` sits in the group's value of one key, so the group lets members' own values win for that key alone; there is no switch for every key at once.
