@@ -7,6 +7,10 @@ options that cascade. A key no option describes is refused, naming the migrate c
 A setting resolves, lowest first: the registry's default; the group's setting at the root; the member's own; the
 deepest subdirectory file that sets it for the path, when the option cascades (`guideline:configuration`
 § Group Configuration). A subdirectory's file speaks for the work that lives there, so it binds every member there.
+
+An option turned on only under a member's mark is written `{value: true, enabled_by: MARK}`, the mark holding the
+option's capability; a bare `true` is refused. The mark's form is checked here; whether its grant entitles it is read
+where the setting is enforced.
 """
 
 from collections.abc import Mapping
@@ -24,11 +28,14 @@ from convergence_engine_kernel.group_configuration.options import (
     describe_value,
 )
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.lint.checks import mark_problems
 from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
 
 REGISTRY_DEFAULT = "the registry's default"
 DECISION_CITATION = "other.decision_citation"
 MEMBER_UUID_ONLY = "member-uuid-only"
+VALUE_FIELD = "value"
+ENABLED_BY_FIELD = "enabled_by"
 
 
 @dataclass(frozen=True)
@@ -41,6 +48,32 @@ class Problem:
 class ResolvedOption:
     value: OptionValue
     defined_in: str  # REGISTRY_DEFAULT, the file that set it, or `{file} members.{member_uuid}`
+    enabled_by: Mapping[str, Any] | None = None  # the member's mark that turned it on, for an option that needs one
+
+
+def _value_problems(child: Any, option: Option, key: str, source: str) -> list[Problem]:
+    """What is wrong with one option's value: outside its values, or, for one turned on only under a mark, `true` without
+    a well-formed mark holding its capability."""
+    value = child
+    capability = option.enabled_by_capability
+    if capability is not None and isinstance(child, Mapping):
+        if VALUE_FIELD not in child or set(child) - {VALUE_FIELD, ENABLED_BY_FIELD}:
+            return [Problem("GROUP_CONFIGURATION", f"{source}: `{key}` is a value, or {{{VALUE_FIELD}, {ENABLED_BY_FIELD}}}")]
+        value = child[VALUE_FIELD]
+        if ENABLED_BY_FIELD in child:
+            problems = mark_problems(child[ENABLED_BY_FIELD], capability)
+            if problems:
+                return [Problem("GROUP_CONFIGURATION", f"{source}: `{key}.{ENABLED_BY_FIELD}` {'; '.join(problems)}")]
+    if value not in option.values or isinstance(value, bool) != isinstance(option.default, bool):
+        choices = ", ".join(f"`{describe_value(choice)}`" for choice in option.values)
+        return [Problem("GROUP_CONFIGURATION", f"{source}: `{key}` is one of {choices}, not `{value}`")]
+    if capability is not None and value is True and not (isinstance(child, Mapping) and ENABLED_BY_FIELD in child):
+        message = (
+            f"{source}: `{key}` is turned on only under a member's mark holding {capability}: "
+            f"write {{{VALUE_FIELD}: true, {ENABLED_BY_FIELD}: MARK}}"
+        )
+        return [Problem("GROUP_CONFIGURATION", message)]
+    return []
 
 
 def _engine_slugs(options: Mapping[str, Option]) -> frozenset[str]:
@@ -54,10 +87,7 @@ def _setting_problems(value: Any, options: Mapping[str, Option], allowed: frozen
     for name, child in value.items():
         key = f"{prefix}{name}"
         if key in allowed:
-            option = options[key]
-            if child not in option.values or isinstance(child, bool) != isinstance(option.default, bool):
-                choices = ", ".join(f"`{describe_value(choice)}`" for choice in option.values)
-                problems.append(Problem("GROUP_CONFIGURATION", f"{source}: `{key}` is one of {choices}, not `{child}`"))
+            problems.extend(_value_problems(child, options[key], key, source))
         elif any(option_key.startswith(f"{key}.") for option_key in allowed):
             problems.extend(_setting_problems(child, options, allowed, f"{key}.", source))
         else:
@@ -112,8 +142,8 @@ def group_configuration_problems(raw: Any, options: Mapping[str, Option], source
     return problems
 
 
-def _flattened(value: Any, options: Mapping[str, Option], prefix: str) -> dict[str, OptionValue]:
-    settings: dict[str, OptionValue] = {}
+def _flattened(value: Any, options: Mapping[str, Option], prefix: str) -> dict[str, Any]:
+    settings: dict[str, Any] = {}
     for name, child in value.items() if isinstance(value, Mapping) else ():
         key = f"{prefix}{name}"
         if key in options:
@@ -123,9 +153,16 @@ def _flattened(value: Any, options: Mapping[str, Option], prefix: str) -> dict[s
     return settings
 
 
-def settings_in(scope: Any, options: Mapping[str, Option]) -> dict[str, OptionValue]:
-    """The options a checked scope sets (the root's, a member's or a subdirectory's), by dotted key."""
+def settings_in(scope: Any, options: Mapping[str, Option]) -> dict[str, Any]:
+    """The options a checked scope sets (the root's, a member's or a subdirectory's), by dotted key: a value, or for an
+    option turned on under a mark, the value or `{value, enabled_by}` as written."""
     return _flattened(scope, options, "")
+
+
+def _resolved(written: Any, defined_in: str) -> ResolvedOption:
+    if isinstance(written, Mapping):
+        return ResolvedOption(written[VALUE_FIELD], defined_in, written.get(ENABLED_BY_FIELD))
+    return ResolvedOption(written, defined_in)
 
 
 class GroupConfiguration:
@@ -158,16 +195,16 @@ class GroupConfiguration:
         resolved = ResolvedOption(option.default, REGISTRY_DEFAULT)
         group = settings_in(self._root, self.options)
         if key in group:
-            resolved = ResolvedOption(group[key], GROUP_CONFIGURATION_FILE)
+            resolved = _resolved(group[key], GROUP_CONFIGURATION_FILE)
         members = self._root.get(MEMBERS_KEY) or {}
         if member_uuid is not None and member_uuid in members:
             own = settings_in(members[member_uuid], self.options)
             if key in own:
-                resolved = ResolvedOption(own[key], f"{GROUP_CONFIGURATION_FILE} {MEMBERS_KEY}.{member_uuid}")
+                resolved = _resolved(own[key], f"{GROUP_CONFIGURATION_FILE} {MEMBERS_KEY}.{member_uuid}")
         if path is not None and option.cascades:
             cascaded = self._cascade.resolve(path).get(key)
             if cascaded is not None and cascaded.defined_in != GROUP_CONFIGURATION_FILE:
-                resolved = ResolvedOption(cascaded.value, cascaded.defined_in)
+                resolved = _resolved(cascaded.value, cascaded.defined_in)
         return resolved
 
 

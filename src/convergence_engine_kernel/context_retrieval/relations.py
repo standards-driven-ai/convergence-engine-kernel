@@ -185,7 +185,9 @@ class Reader:
         if document.sealed and document.record_uuid in self.standings:
             report = self.standings[document.record_uuid]
             ended = f" by {', '.join(self.label_uuid(u) for u in report.ended_by)}" if report.ended_by else ""
-            return f"{report.standing}{ended}"
+            pending = report.replacements_pending if document.kind == ASSUMPTION_KIND else ()
+            waiting = f", replacement pending: {', '.join(self.label_uuid(u) for u in pending)}" if pending else ""
+            return f"{report.standing}{ended}{waiting}"
         backing = self._backing.get(document.file_id)
         if document.status and backing is None:
             backing = self.backing_decisions_ratified(document)

@@ -9,6 +9,9 @@ computed here, by one pure function every tool shares. The first rule that match
 4. expired: `today` is past its `expires_on` (only when `today` is given; lint never gives it);
 5. active: none of the above.
 
+A record a draft lists in `supersedes` is noted as having a replacement pending, which changes no standing: an
+Assumption's replacement is not in force until its owner accepts it.
+
 A record has ever been in force when it is marked and on the default branch; marks on sealed records are never
 removed, so ending a successor never revives the record it replaced.
 
@@ -89,6 +92,17 @@ class StandingReport:
     chain_head: str | None = None
     target_superseded: bool = False
     carried_forward_by: str | None = None
+    replacements_pending: tuple[str, ...] = ()  # records listing it in `supersedes` that have not been in force
+
+
+def _pending_listers(records: Iterable[SealedRecord], field: str) -> dict[str, list[str]]:
+    """For each target UUID, the records that list it under `field` and have not been in force, in UUID order."""
+    found: dict[str, list[str]] = defaultdict(list)
+    for record in records:
+        if not record.has_been_in_force:
+            for target in getattr(record.relationships, field):
+                found[target].append(record.record_uuid)
+    return {target: sorted(listers) for target, listers in found.items()}
 
 
 def _listers(records: Iterable[SealedRecord], field: str) -> dict[str, list[str]]:
@@ -134,6 +148,7 @@ def compute_standings(records: Iterable[SealedRecord], today: datetime.date | No
     revised_by = _listers(records, "revises")
     extended_by = _listers(records, "extends")
     carried_by = _listers(records, "carries_forward")
+    pending = _pending_listers(records, "supersedes")
 
     standings = {
         record.record_uuid: _standing_of(record, retired_by.get(record.record_uuid, []), superseded_by.get(record.record_uuid, []), today)
@@ -152,5 +167,6 @@ def compute_standings(records: Iterable[SealedRecord], today: datetime.date | No
             chain_head=_chain_head(own, superseded_by) if own in superseded_by else None,
             target_superseded=not carried and any(standings.get(target) is Standing.SUPERSEDED for target in targets),
             carried_forward_by=carried[0] if carried else None,
+            replacements_pending=tuple(pending.get(own, [])),
         )
     return reports

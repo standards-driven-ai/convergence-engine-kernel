@@ -40,6 +40,14 @@ class TestRules:
         draft = SealedRecord(B, ratified=False, relationships=Relationships(supersedes=(A,)))
         assert standing_of([marked(A), draft], A) is Standing.ACTIVE
 
+    def test_a_draft_successor_is_noted_as_a_replacement_pending(self) -> None:
+        draft = SealedRecord(B, ratified=False, relationships=Relationships(supersedes=(A,)))
+        assert compute_standings([marked(A), draft])[A].replacements_pending == (B,)
+
+    def test_a_successor_in_force_is_no_replacement_pending(self) -> None:
+        reports = compute_standings([marked(A), marked(B, supersedes=(A,))])
+        assert reports[A].replacements_pending == () and reports[A].ended_by == (B,)
+
     def test_a_draft_stays_a_draft_even_when_superseded(self) -> None:
         assert standing_of([SealedRecord(A, ratified=False), marked(B, supersedes=(A,))], A) is Standing.DRAFT
 

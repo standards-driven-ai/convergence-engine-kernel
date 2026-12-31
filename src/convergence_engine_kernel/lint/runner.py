@@ -74,6 +74,7 @@ from convergence_engine_kernel.lint.exception_checks import (
     check_asks_and_losses,
     check_assumption_gaps,
     check_assumption_gates,
+    check_assumption_lock,
     check_assumption_overturns,
     read_waivers,
 )
@@ -1004,6 +1005,29 @@ def gap_in_optional_reader(root: Path) -> Callable[[str | None], bool]:
     return optional_for
 
 
+def accepted_overturns_unasked_reader(root: Path, summaries: list[RecordSummary], texts: Callable[[str], str]) -> Callable[[str], bool]:
+    """Whether `advanced.assumptions.unasked_overturns_of_accepted` is on for an Assumption's files, the settings and the
+    files read only when an accepted Assumption's unaccepted replacement is met; where they cannot be read, off."""
+    from convergence_engine_kernel.context_retrieval.assumption_files import danger_setting_paths
+    from convergence_engine_kernel.grants.records import fields_of
+    from convergence_engine_kernel.group_configuration.assumption_settings import group_assumption_settings
+
+    def on_for(assumption_uuid: str) -> bool:
+        relying = [
+            summary.record_uuid
+            for summary in summaries
+            if summary.kind_name == "change"
+            and assumption_uuid in str((fields_of(texts(summary.path)) or {}).get("relies_on_assumptions", ""))
+        ]
+        try:
+            paths = danger_setting_paths(root, {assumption_uuid: relying})[assumption_uuid]
+        except KernelError:
+            return False
+        return group_assumption_settings(root).overturns_unasked(True, paths)
+
+    return on_for
+
+
 def _check_procedures(files: RepositoryFiles, modules: LoadedModules) -> list[Finding]:
     """Every procedure in `procedures/`, every procedure a standard module held here ships, and every run in `procedure-runs/`,
     alone and read together, with the procedures the standard modules in force ship."""
@@ -1517,6 +1541,7 @@ def lint_scope(
     findings.extend(check_assumption_gaps(local, record_text, gap_in_optional_reader(root)))
     findings.extend(check_assumption_overturns(local, record_text, lambda entry: reference_object_problem(entry, reference_versions, ())))
     findings.extend(check_asks_and_losses(local, record_text, read_vocabulary("ask-answers")))
+    findings.extend(check_assumption_lock(local, record_text, accepted_overturns_unasked_reader(root, local, record_text)))
     waivers, waiver_findings = read_waivers(local, record_text, by_uuid, files.exists, guardrails_in_force(root, modules))
     findings = apply_waivers([*findings, *waiver_findings], waivers)
     kept = [finding for finding in findings if config.severities[finding.check_id] != "off"]

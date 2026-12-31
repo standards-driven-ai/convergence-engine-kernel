@@ -24,6 +24,8 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
 - ASSUMPTION_TRAILER_RELIED_ON: the Change of a commit carrying one lists that Assumption in `relies_on_assumptions`.
 - ASSUMPTION_TRAILER_REPAIR: each repair or release trailer names an Assumption record at `head`, and a release names a
   file an earlier commit holds under that Assumption (by its trailer or a repair).
+- ASSUMPTION_LIVE_KEPT, ASSUMPTION_OVERTURN_ASKED, ASSUMPTION_FILL and ASSUMPTION_STANDARDS_GAP: the Assumptions lock,
+  an Assumption at `base` being live (`records.assumption_lock`).
 """
 
 from collections.abc import Mapping
@@ -36,7 +38,11 @@ from yaml import YAMLError
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.assignment import needs_no_change
 from convergence_engine_kernel.change_trailers.assumption_trailers import (
+    ASKS_DIRECTORY,
+    ASSUMPTION_UUID_FIELD,
+    ASSUMPTIONS_DIRECTORY,
     assumption_uuids_at,
+    record_fields_at,
 )
 from convergence_engine_kernel.change_trailers.branch_changes import (
     ASSUMPTION_PATHS_FIELD,
@@ -53,6 +59,7 @@ from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.change_checks import REVIEW_CONFIG_FILE, ReadConfiguration
 from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.records.assumption_lock import AssumptionState, RangeAssumptions, range_findings
 from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
 from convergence_engine_kernel.statements.gate import RUN_LOG_DIRECTORY, shown_by_run_log
 from convergence_engine_kernel.versions import history, queries
@@ -373,6 +380,45 @@ def _assumption_trailer_findings(root: Path, commits: list[git.CommitFacts], sta
     return findings
 
 
+def _assumption_states(root: Path, revision: str) -> dict[str, AssumptionState]:
+    found = {}
+    for path, fields in record_fields_at(root, revision, ASSUMPTIONS_DIRECTORY).items():
+        uuid = fields.get(ASSUMPTION_UUID_FIELD)
+        if isinstance(uuid, str):
+            found[uuid] = AssumptionState(uuid, path, fields)
+    return found
+
+
+def _lock_findings(root: Path, commit_range: CommitRange, state: _RangeState) -> list[Finding]:
+    """The Assumptions lock over the range, with the group's settings read only where an Assumption is added or changed."""
+    from convergence_engine_kernel.context_retrieval.assumption_files import danger_setting_paths
+    from convergence_engine_kernel.group_configuration.assumption_settings import group_assumption_settings
+
+    base, head = _assumption_states(root, commit_range.base), _assumption_states(root, commit_range.head)
+    if base == head:
+        return []
+    altered: dict[str, list[str]] = {}
+    for change_uuid in state.opened:
+        for record_uuid, effect in _change_effects(state)[change_uuid].items():
+            if effect == "altered":
+                altered.setdefault(record_uuid, []).append(change_uuid)
+    relying: dict[str, list[str]] = {}
+    for change_uuid, record in state.head_changes.items():
+        for assumption_uuid in _relied_on(record):
+            relying.setdefault(assumption_uuid, []).append(change_uuid)
+    assumptions = RangeAssumptions(
+        base,
+        head,
+        tuple(record_fields_at(root, commit_range.head, ASKS_DIRECTORY).values()),
+        {uuid: tuple(changes) for uuid, changes in altered.items()},
+    )
+    return range_findings(
+        assumptions,
+        group_assumption_settings(root),
+        lambda uuids: danger_setting_paths(root, {uuid: relying.get(uuid, []) for uuid in uuids}),
+    )
+
+
 def _change_effects(state: _RangeState) -> dict[str, dict[str, str]]:
     """Each Change at the head, to the effect it records on each record it covers."""
     effects: dict[str, dict[str, str]] = {}
@@ -433,6 +479,7 @@ def _check_resolved(
         findings += _paths_policy_findings(state, commit_paths, own_commits)
     findings += _record_findings(root, commit_range, index_registries, state)
     findings += _assumption_trailer_findings(root, commits, state, commit_range.head)
+    findings += _lock_findings(root, commit_range, state)
     findings += changed_part_findings(root, commit_range.base, commit_range.head, index_registries, _change_effects(state))
     added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
     for change_uuid in state.opened:

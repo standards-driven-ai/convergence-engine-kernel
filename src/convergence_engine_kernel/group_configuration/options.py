@@ -3,9 +3,10 @@
 The registry is the options' one home (`registry:configuration-keys` § group-configuration.yaml): each row gives a key,
 its values, its default, the record that rules it and a description. A key's first part is its tier's section, so the
 tier is read from the key. A row whose key prefixes another row's is a parent mapping; every other row is an option, and
-its values are the backticked words of its Values cell (`true` and `false` read as booleans, a whole number as an integer, as YAML reads
-them), its default the first
-backticked word of its Default cell. The rows under `group-configuration.yaml in a subdirectory` are the options that
+its values are the backticked words of its Values cell (`true` and `false` read as booleans, a whole number as an
+integer, as YAML reads them), its default the first backticked word of its Default cell. An option whose Values cell
+says it is on "only under a member's mark holding" a capability is turned on only with that mark
+(`{value: true, enabled_by: MARK}`). The rows under `group-configuration.yaml in a subdirectory` are the options that
 cascade. An engine describes its own options the same way, in its own registry, and they sit under
 `engines.{engine_slug}` in the file.
 """
@@ -26,6 +27,7 @@ FIRST_TIER = "set-at-initialization"
 type OptionValue = str | bool | int
 
 _BACKTICKED = re.compile(r"`([^`]+)`")
+_MARK_CAPABILITY = re.compile(r"only under a member's mark holding ([a-z]+(?:-[a-z]+)*)")
 _COLUMNS = ("key", "values", "default", "ruled_by", "description")
 
 
@@ -38,6 +40,7 @@ class Option:
     ruled_by: str
     description: str
     cascades: bool
+    enabled_by_capability: str | None = None  # turned on only under a member's mark holding this capability
 
 
 def tier_section(tier: str) -> str:
@@ -82,6 +85,7 @@ def parse_options(registry_text: str, tiers: frozenset[str], engine_slug: str | 
         if tier is None or "." not in key:
             raise MalformedRecord(f"{where} starts with a tier's section ({', '.join(sorted(sections))})")
         values = tuple(_value(word) for word in _BACKTICKED.findall(row["values"]))
+        capability = _MARK_CAPABILITY.search(row["values"])
         defaults = _BACKTICKED.findall(row["default"])
         if len(values) < 2 or len(set(values)) != len(values):
             raise MalformedRecord(f"{where} lists at least two different values, each in backticks")
@@ -97,6 +101,7 @@ def parse_options(registry_text: str, tiers: frozenset[str], engine_slug: str | 
             ruled_by=row["ruled_by"],
             description=row["description"],
             cascades=key in cascading,
+            enabled_by_capability=capability.group(1) if capability else None,
         )
     unknown = sorted(cascading - set(keys))
     if unknown:

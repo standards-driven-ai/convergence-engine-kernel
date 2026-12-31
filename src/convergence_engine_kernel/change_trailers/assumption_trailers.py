@@ -9,6 +9,7 @@ read by the context tool's index
 
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from typing import Any
 
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.repair import IN_PROGRESS, remade_commit
@@ -18,6 +19,7 @@ from convergence_engine_kernel.versions.change_records import front_matter_field
 from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER
 
 ASSUMPTIONS_DIRECTORY = "assumptions"  # the Assumption kind's home (record-kinds.yaml)
+ASKS_DIRECTORY = "asks"  # the ask kind's home
 ASSUMPTION_UUID_FIELD = "assumption_uuid"
 
 
@@ -40,6 +42,13 @@ def assumption_uuids_at(root: Path, revisions: Iterable[str]) -> frozenset[str]:
         if isinstance(value, str):
             found.add(value)
     return frozenset(found)
+
+
+def record_fields_at(root: Path, revision: str, directory: str) -> dict[str, dict[str, Any]]:
+    """Each Markdown record's header fields under a directory of a revision's tree, by path."""
+    paths = [path for path in git.tree_paths(root, revision, directory) if path.endswith(".md")]
+    texts = git.read_objects(root, [f"{revision}:{path}" for path in paths])
+    return {path: fields for path in paths if (fields := front_matter_fields(texts.get(f"{revision}:{path}", "")) or {})}
 
 
 def unknown_assumptions(root: Path, assumption_uuids: Iterable[str], revisions: Iterable[str]) -> list[str]:

@@ -31,6 +31,7 @@ from convergence_engine_kernel.lint.checks import (
 )
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS, Finding
 from convergence_engine_kernel.records.asks import AGENT_VIEW_FIELD, ANSWERED_FIELD, ASK_KIND, agent_view_problems, answered_problems
+from convergence_engine_kernel.records.assumption_lock import AssumptionState, owner_findings, superseded_accepted_findings
 from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, ambiguity
 from convergence_engine_kernel.records.losses import LOSSES_FIELD, losses_problem
 from convergence_engine_kernel.records.overturn import CHANGE_KIND, OVERTURNED_FIELD, overturn_problems
@@ -138,6 +139,20 @@ def check_assumption_overturns(
             problems = overturn_problems(fields[OVERTURNED_FIELD], reference_problem, change_titles.get)
             findings.extend(Finding("ASSUMPTION_OVERTURN", summary.path, problem) for problem in problems)
     return findings
+
+
+def check_assumption_lock(
+    summaries: Iterable[RecordSummary], texts: Callable[[str], str], unasked_of_accepted: Callable[[str], bool]
+) -> list[Finding]:
+    """The lock's checks over the records as they stand: an accepting mark is the owner's (ASSUMPTION_OWNER_MATCH), and an
+    accepted Assumption is replaced only by an accepted one unless the danger setting for accepted Assumptions is on for its
+    files (ASSUMPTION_SUPERSEDED_ACCEPTED)."""
+    states = {
+        summary.record_uuid: AssumptionState(summary.record_uuid, summary.path, fields_of(texts(summary.path)) or {})
+        for summary in summaries
+        if summary.kind_name == ASSUMPTION_KIND
+    }
+    return owner_findings(states.values()) + superseded_accepted_findings(states, unasked_of_accepted)
 
 
 def check_asks_and_losses(summaries: Iterable[RecordSummary], texts: Callable[[str], str], answers: frozenset[str]) -> list[Finding]:
