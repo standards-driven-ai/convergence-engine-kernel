@@ -3,10 +3,10 @@
 Provider API version 1. The entry point the manifest names, `package.module:function` imported from the provider's
 `python_path`, is
 
-    def check_records(root: str, module_root: str, record_paths: list[str]) -> list[tuple[str, str, str]]
+    def check_documents(root: str, module_root: str, document_paths: list[str]) -> list[tuple[str, str, str]]
 
-under any name. `root` is the repository being linted, `module_root` the standard module's own files, and `record_paths` the
-repository's records of the kinds the standard module declares, relative to `root`. It returns `(check_id, path, message)` for
+under any name. `root` is the repository being linted, `module_root` the standard module's own files, and `document_paths` the
+repository's documents of the kinds the standard module declares, relative to `root`. It returns `(check_id, path, message)` for
 each finding, each check ID one its manifest declares. It runs in the kernel's environment, so it imports only the
 standard library, the kernel's own dependencies and what sits under its `python_path`.
 
@@ -78,7 +78,7 @@ def call_entry_point(module_directory: Path, python_path: str, entry_point: str,
             raise CheckProviderFailed(f"the check provider {provider_slug} raised {error!r}") from error
 
 
-def run_provider(module_directory: Path, provider: CheckProviderDeclaration, root: Path, record_paths: tuple[str, ...]) -> list[Finding]:
+def run_provider(module_directory: Path, provider: CheckProviderDeclaration, root: Path, document_paths: tuple[str, ...]) -> list[Finding]:
     """Run one provider from the standard module whose files are in `module_directory`."""
     reported = call_entry_point(
         module_directory,
@@ -87,6 +87,6 @@ def run_provider(module_directory: Path, provider: CheckProviderDeclaration, roo
         provider.provider_slug,
         root=str(root),
         module_root=str(module_directory),
-        record_paths=list(record_paths),
+        document_paths=list(document_paths),
     )
     return findings_reported(provider.provider_slug, provider.check_ids, reported)

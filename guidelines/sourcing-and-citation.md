@@ -2,21 +2,21 @@
 guideline_uuid: c9794125-122c-41fc-9a2f-32635155bcc2
 guideline_slug: sourcing-and-citation
 title: "Sourcing and Citation"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
-  - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
-  - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
-  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Citation Form"}
-  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Where No Documentation Says, Test"}
-  - {record_kind: decision, record_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, record_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "A Reason No Reader Can Check"}
-  - {record_kind: decision, record_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, record_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "What Needs a Citation"}
+  - {document_kind: decision, document_uuid: 10937579-5e30-42bf-afdb-15a37b226512, document_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
+  - {document_kind: decision, document_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, document_title: "A citation carries a date only when its source is outside the repository and may change"}
+  - {document_kind: decision, document_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, document_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
+  - {document_kind: decision, document_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, document_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Citation Form"}
+  - {document_kind: decision, document_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, document_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Where No Documentation Says, Test"}
+  - {document_kind: decision, document_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, document_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "A Reason No Reader Can Check"}
+  - {document_kind: decision, document_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, document_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "What Needs a Citation"}
 ---
 
 # Sourcing and Citation
 
-Which statements need a citation, whose source counts, and what a statement says when its source is missing. Read it before writing anything that states a fact about the world outside the repository: a record, a guideline, a README, a configuration comment, or an answer to a member. How a citation is dated: `artifact-types/registry.md` § Citing Sources. `guardrail:external-claims` checks this guideline on every change.
+Which statements need a citation, whose source counts, and what a statement says when its source is missing. Read it before writing anything that states a fact about the world outside the repository: a document such as a guideline, a README, a configuration comment, or an answer to a member. How a citation is dated: `artifact-types/registry.md` § Citing Sources. `guardrail:external-claims` checks this guideline on every change.
 
 ## What Needs a Citation
 
@@ -46,21 +46,21 @@ Where no documentation of a tool or vendor says how it behaves at the surface in
 
 1. **Note the gap.** The statement still says what documentation was searched, where and when, and that it says nothing on the point (§ Absence Claims Need a Cited Search). A test never stands in for documentation that exists.
 2. **The citation carries** the date the test ran, the tool and its version, the steps, enough to repeat them, and the outcome observed, in the form `pattern:citation-form` § A test of the tool gives.
-3. **Record the test in the record whose statement rests on it**, as `guideline:harness-support` § Notes records what was verified live. The kernel keeps no store of test results: a run log and a procedure run record other work, and a consideration's working papers are removed once captured. Another record relying on the same result cites that record. Once a source kind exists (`backlog:source-records`), a test result is saved as a source and cited as one.
+3. **Record the test in the document whose statement rests on it**, as `guideline:harness-support` § Notes records what was verified live. The kernel keeps no store of test results: a run log and a procedure run record other work, and a consideration's working papers are removed once captured. Another document relying on the same result cites that document. Once a source kind exists (`backlog:source-documents`), a test result is saved as a source and cited as one.
 4. **A test speaks for the version it ran.** State the behaviour of that version, not a promise of the tool's, and test again before relying on it at another version.
 
 ## A Reason No Reader Can Check
 
-A reason that rests on nothing a reader can check (no source, test, record or reasoning in the text) is one of two things (why: `decision:2026-12-31-a-reason-no-reader-can-check-is-cited-tested-or-labelled-as-a-claim`). The common case is recalled testing that no record holds: a member remembers trying something and how it turned out. Which of the two applies turns on whether the reason carried weight in the decision. One the decision set aside or gave no weight is neither: it is noise and is cut (`guideline:writing-records` § Decisions, 7).
+A reason that rests on nothing a reader can check (no source, test, record or reasoning in the text) is one of two things (why: `decision:2026-12-31-a-reason-no-reader-can-check-is-cited-tested-or-labelled-as-a-claim`). The common case is recalled testing that no record holds: a member remembers trying something and how it turned out. Which of the two applies turns on whether the reason carried weight in the decision. One the decision set aside or gave no weight is neither: it is noise and is cut (`guideline:writing-documents` § Decisions, 7).
 
 1. **Cited or tested.** Its owning source is found and cited, or the behaviour is tested and the test cited (§ Where No Documentation Says, Test).
-2. **A claim or a supposition, labelled and attributed**, where it carried weight and is not cited or tested. A claim states something as fact, such as a trial recalled; a supposition states a belief about what is or will be. The reason opens with its label, **Claim held by** or **Supposition held by**, and the member who holds it, named as `guideline:writing-records` § Decisions, 5, names an author.
+2. **A claim or a supposition, labelled and attributed**, where it carried weight and is not cited or tested. A claim states something as fact, such as a trial recalled; a supposition states a belief about what is or will be. The reason opens with its label, **Claim held by** or **Supposition held by**, and the member who holds it, named as `guideline:writing-documents` § Decisions, 5, names an author.
 
 Such reasons come from members. An agent never writes an unsupported reason: it cites, tests or leaves the reason out.
 
 ## Citation Form
 
-A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a record, a file of the kernel, an engine or the standards repository, a member's statement, or a test of the tool. A file of these repositories is cited by the repository's name and the file's path, never by its web URL, consistently everywhere (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`). A claim about how another of these repositories behaves, such as the kernel described from a workspace, is not a fact about the outside world under § What Needs a Citation and is not held to § The Owning Source, but it is cited all the same: by the repository, the commit read, and the file or function.
+A citation takes the form `pattern:citation-form` gives for its source: a web source, a surface no link reaches, a document, a file of the kernel, an engine or the standards repository, a member's statement, or a test of the tool. A file of these repositories is cited by the repository's name and the file's path, never by its web URL, consistently everywhere (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`). A claim about how another of these repositories behaves, such as the kernel described from a workspace, is not a fact about the outside world under § What Needs a Citation and is not held to § The Owning Source, but it is cited all the same: by the repository, the commit read, and the file or function.
 
 ## Unknowns Are Marked, Never Filled
 
@@ -69,7 +69,7 @@ Never supply a plausible value where the real one is unknown: a date, a number, 
 - `TODO(verify)`: a value is written down but has not been confirmed at its owning source.
 - `TODO(owner: {role})`: only someone else holds it (a member, a vendor's support).
 
-A marker is an open item; an unmarked guess is invented data. When a source, the standards or the records do not say something, the answer is unknown: get it from its owner, never default or assume it.
+A marker is an open item; an unmarked guess is invented data. When a source, the standards or the documents do not say something, the answer is unknown: get it from its owner, never default or assume it.
 
 ## Absence Claims Need a Cited Search
 

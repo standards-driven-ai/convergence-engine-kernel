@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, ModuleResolutionFailed
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument, ModuleResolutionFailed
 from convergence_engine_kernel.lint.checks import check_engine_identity
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
@@ -80,7 +80,7 @@ SLOT_REGISTRY_TEXT = f"""---
 registry_uuid: {fixed_uuid(790, 4)}
 registry_slug: slots
 title: "Slots"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -234,7 +234,7 @@ class TestPerProjectSelection:
         with pytest.raises(InvalidArgument, match="sits inside the project platform-b"):
             add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", project="platform-b/web")
         write_selection(workspace / "platform-b" / "web", {"sources": [], "modules": []})
-        with pytest.raises(MalformedRecord, match="a project never sits inside another"):
+        with pytest.raises(MalformedDocument, match="a project never sits inside another"):
             project_directories(workspace)
 
     def test_the_lock_that_governs_a_path(self, workspace: Path, toolchains: SourceRepository) -> None:
@@ -246,7 +246,7 @@ class TestPerProjectSelection:
 
 
 class TestLintPerProject:
-    def test_a_project_record_is_linted_with_the_project_modules(
+    def test_a_project_document_is_linted_with_the_project_modules(
         self, workspace: Path, toolchains: SourceRepository, capsys: pytest.CaptureFixture[str]
     ) -> None:
         add_module(workspace, "use-case", "standards", "use-case-0.1.0", toolchains.url, project="platform-a")
@@ -257,7 +257,7 @@ class TestLintPerProject:
         (workspace / "use-cases" / "renew-a-library-loan.md").write_text(example("conforming"), encoding="utf-8")
         assert lint_main([str(workspace), "--all-titles"]) == 1
         out = capsys.readouterr().out
-        assert "UNRECOGNIZED_RECORD use-cases/renew-a-library-loan.md" in out
+        assert "UNRECOGNIZED_DOCUMENT use-cases/renew-a-library-loan.md" in out
         assert "platform-a/" not in out
 
     def test_a_project_finding_names_the_project_path(
@@ -265,9 +265,9 @@ class TestLintPerProject:
     ) -> None:
         add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", toolchains.url, project="platform-b")
         (workspace / "platform-b" / "use-cases").mkdir()
-        (workspace / "platform-b" / "use-cases" / "a.md").write_text("# Not a record\n", encoding="utf-8")
+        (workspace / "platform-b" / "use-cases" / "a.md").write_text("# Not a document\n", encoding="utf-8")
         assert lint_main([str(workspace), "--all-titles"]) == 1
-        assert "UNRECOGNIZED_RECORD platform-b/use-cases/a.md" in capsys.readouterr().out
+        assert "UNRECOGNIZED_DOCUMENT platform-b/use-cases/a.md" in capsys.readouterr().out
 
 
 ENGINE_IDENTITY = {
@@ -407,7 +407,7 @@ def a_manifest(slug: str, slots: tuple[str, ...] = (), *ecosystems: str) -> Modu
         fills_slots=slots,
         classifications=(("domain", ("technology",)), ("ecosystem", ecosystems)) if ecosystems else (),
         requires=(),
-        record_kinds=None,
+        document_kinds=None,
         templates=(),
         check_providers=(),
         guardrails=(),

@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord, TargetCollision
+from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedDocument, TargetCollision
 from convergence_engine_kernel.harness.install import UNCHANGED, install
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE, merged_claude_code_settings
 from convergence_engine_kernel.identity import uuid_version
@@ -74,24 +74,24 @@ EXPECTED_FILES = sorted(
         "guidelines/registry.md",
         "pyproject.toml",
         "registries/registry.md",
-        "templates/records/agent-definition.template.md",
-        "templates/records/ask.template.md",
-        "templates/records/assumption.template.md",
-        "templates/records/attestation.template.md",
-        "templates/records/backlog.template.md",
-        "templates/records/change.template.md",
-        "templates/records/checklist.template.md",
-        "templates/records/decision.template.md",
-        "templates/records/fact.template.md",
-        "templates/records/guardrail.template.md",
-        "templates/records/guideline.template.md",
-        "templates/records/index-registry.template.md",
-        "templates/records/objection.template.md",
-        "templates/records/pattern.template.md",
-        "templates/records/principle.template.md",
-        "templates/records/registry.template.md",
-        "templates/records/tension.template.md",
-        "templates/records/waiver.template.md",
+        "templates/documents/agent-definition.template.md",
+        "templates/documents/ask.template.md",
+        "templates/documents/assumption.template.md",
+        "templates/documents/attestation.template.md",
+        "templates/documents/backlog.template.md",
+        "templates/documents/change.template.md",
+        "templates/documents/checklist.template.md",
+        "templates/documents/decision.template.md",
+        "templates/documents/fact.template.md",
+        "templates/documents/guardrail.template.md",
+        "templates/documents/guideline.template.md",
+        "templates/documents/index-registry.template.md",
+        "templates/documents/objection.template.md",
+        "templates/documents/pattern.template.md",
+        "templates/documents/principle.template.md",
+        "templates/documents/registry.template.md",
+        "templates/documents/tension.template.md",
+        "templates/documents/waiver.template.md",
     ]
 )
 
@@ -193,7 +193,7 @@ class TestGeneratedRepository:
             re.findall(r"`convergence-engine-kernel` at the pinned commit: ((?:`[^`]+`(?:, )?)+)", guides)[0].replace("`", "").split(", ")
         )
         shipped = tomllib.loads((KERNEL_ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
-        assert {"artifact-types/registry.md", "record-kinds.yaml", "registries/terms.md", "guidelines/repository-routing.md"} <= cited
+        assert {"artifact-types/registry.md", "document-kinds.yaml", "registries/terms.md", "guidelines/repository-routing.md"} <= cited
         assert sorted(path for path in cited if path.split("/")[0] not in shipped and path not in shipped) == []
         assert "benchmarks" not in shipped  # the comparison above can fail: not every kernel directory ships
 
@@ -209,7 +209,7 @@ class TestGeneratedRepository:
 
     def test_a_template_naming_the_retired_web_url_placeholder_is_refused(self) -> None:
         templates = {PurePosixPath("README.md.tmpl"): "See ${kernel_web_url}/blob/${kernel_rev}/registries/terms.md\n"}
-        with pytest.raises(MalformedRecord, match="unknown placeholder"):
+        with pytest.raises(MalformedDocument, match="unknown placeholder"):
             plan_engine_files(EngineIdentity("0" * 32, "x", "X", "X."), KERNEL_REV, "2026-11-11T00:00:00Z", templates, {}, lambda: "0" * 32)
 
     def test_the_python_version_and_the_uv_cache_are_pinned_inside_the_repository(self, tmp_path: Path) -> None:
@@ -242,13 +242,13 @@ class TestGeneratedRepository:
                 assert re.search(r"\$\{(?!\{)", path.read_text()) is None, path
                 assert not path.name.endswith(".tmpl") and not path.name.startswith("dot-")
 
-    def test_patterns_are_records_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
+    def test_patterns_are_documents_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
         create(tmp_path)
         raw = yaml.safe_load((tmp_path / ".engine-review.yaml").read_text(encoding="utf-8"))
-        assert "patterns/**" in raw["surfaces"]["records"] and "guidelines/**" in raw["surfaces"]["guidance"]
-        assert raw["guardrails"]["standard-form"] == ["records", "guidance"]
+        assert "patterns/**" in raw["surfaces"]["documents"] and "guidelines/**" in raw["surfaces"]["guidance"]
+        assert raw["guardrails"]["standard-form"] == ["documents", "guidance"]
 
-    def test_guardrails_are_governed_and_indexed_like_every_record_home(self, tmp_path: Path) -> None:
+    def test_guardrails_are_governed_and_indexed_like_every_document_home(self, tmp_path: Path) -> None:
         create(tmp_path)
         config = yaml.safe_load((tmp_path / ".engine-lint.yaml").read_text(encoding="utf-8"))
         assert "guardrails" in config["governed_dirs"]
@@ -294,7 +294,7 @@ class TestGeneratedRepository:
     def test_the_commit_msg_hook_runs_the_trailer_command_on_the_message(self, tmp_path: Path) -> None:
         create(tmp_path)
         hook = (tmp_path / ".githooks" / "commit-msg").read_text()
-        assert 'exec uv run --frozen engine-record add-change-trailer "$message"' in hook and 'message="$PWD/$1"' in hook
+        assert 'exec uv run --frozen engine-document add-change-trailer "$message"' in hook and 'message="$PWD/$1"' in hook
 
     def test_the_pre_push_hook_checks_what_a_push_sends_and_equals_the_kernels(self, tmp_path: Path) -> None:
         create(tmp_path)
@@ -319,9 +319,9 @@ class TestGeneratedRepository:
 
     def test_templates_are_the_kernels_own(self, tmp_path: Path) -> None:
         create(tmp_path)
-        kernel_templates = Path(__file__).resolve().parents[1] / "templates" / "records"
+        kernel_templates = Path(__file__).resolve().parents[1] / "templates" / "documents"
         for template in kernel_templates.iterdir():
-            copied = tmp_path / "templates" / "records" / template.name
+            copied = tmp_path / "templates" / "documents" / template.name
             if template.name in workspace_only_templates():
                 assert not copied.exists()
             else:
@@ -427,7 +427,7 @@ class TestPlanning:
         assert output_path(PurePosixPath(template)) == PurePosixPath(output)
 
     def test_a_template_without_the_suffix_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             output_path(PurePosixPath("README.md"))
 
     def test_a_failed_lock_is_raised(self, tmp_path: Path) -> None:

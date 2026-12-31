@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.grants.workspaces import read_workspace_directory, register_workspace, workspace_uuid_at
 from convergence_engine_kernel.group_configuration.cli import main as config_main
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
@@ -94,12 +94,12 @@ class TestTheFile:
         ],
     )
     def test_a_malformed_setting_is_refused(self, raw: object, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             parse_machine_settings(raw, "machine.yaml")
 
     def test_a_file_that_does_not_parse_is_refused(self) -> None:
         machine_settings_file().write_text("group_workspace_uuid: [unclosed\n")
-        with pytest.raises(MalformedRecord, match="does not parse"):
+        with pytest.raises(MalformedDocument, match="does not parse"):
             read_machine_settings()
 
 
@@ -175,7 +175,7 @@ class TestTheConfigurationReader:
 
     def test_a_malformed_machine_setting_is_refused(self, tmp_path: Path) -> None:
         machine_settings_file().write_text("group_workspace_uuid: 1\n")
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             read_group_settings(engine(tmp_path))
 
     def test_a_workspace_reads_itself_whatever_the_machine_names(self, tmp_path: Path) -> None:

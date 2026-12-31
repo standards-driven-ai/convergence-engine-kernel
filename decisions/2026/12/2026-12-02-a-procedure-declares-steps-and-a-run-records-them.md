@@ -2,7 +2,7 @@
 decision_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc
 decision_slug: 2026-12-02-a-procedure-declares-steps-and-a-run-records-them
 title: "A procedure declares its steps, and a run records each one"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-02
 concerns: [session-conduct, change-control]
@@ -17,7 +17,7 @@ A stop guard is needed soon (`decision:2026-12-02-a-stop-guard-blocks-a-session-
 
 ## Decision
 
-Procedures are kernel data: a procedure declares its steps, the states it names mapped to `done` or `skipped`, and its skip reasons; a step may hold branches, a repeat or a per-item list of steps, and items may be appended to a per-item list while the run proceeds, each with the session that appended it and when, the items already listed staying as they are; a procedure extends one other by slug without redeclaring what it inherits; and every step can always be closed. A run is an event, named by its start and its UUID, recording only what was decided or carried out; a session owes the open steps of the runs it started and of the items it appended, and an unreadable run is owed by every session. `engine-procedure` writes runs and lists what is owed. A run, as an event, carries no `title` (`decision:2026-11-25-record-header-and-identity-fields`). A release maps onto a procedure: `live` and `failed` are `done`, `not-attempted` is `skipped`.
+Procedures are kernel data: a procedure declares its steps, the states it names mapped to `done` or `skipped`, and its skip reasons; a step may hold branches, a repeat or a per-item list of steps, and items may be appended to a per-item list while the run proceeds, each with the session that appended it and when, the items already listed staying as they are; a procedure extends one other by slug without redeclaring what it inherits; and every step can always be closed. A run is an event, named by its start and its UUID, recording only what was decided or carried out; a session owes the open steps of the runs it started and of the items it appended, and an unreadable run is owed by every session. `engine-procedure` writes runs and lists what is owed. A run, as an event, carries no `title` (`decision:2026-11-25-document-header-and-identity-fields`). A release maps onto a procedure: `live` and `failed` are `done`, `not-attempted` is `skipped`.
 
 The full standard: `artifact-types/registry.md` § Procedure and Procedure Run.
 
@@ -51,7 +51,7 @@ Procedures and their runs are YAML files the kernel defines and lints; each proc
 
 **Disadvantages**
 
-- Two new files to learn, and a third tool beside lint and record.
+- Two new files to learn, and a third tool beside lint and the document tool.
 
 ### A fixed set of step states in the kernel
 

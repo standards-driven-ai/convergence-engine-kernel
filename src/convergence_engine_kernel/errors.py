@@ -13,15 +13,15 @@ class TargetCollision(KernelError):
     """Writing would replace files that already exist and were not named for replacement."""
 
 
-class RecordExists(KernelError):
-    """A record with the requested slug already exists."""
+class DocumentExists(KernelError):
+    """A document with the requested slug already exists."""
 
 
 class KernelDataMissing(KernelError):
-    """The kernel's vocabularies, record templates or engine repository templates cannot be found."""
+    """The kernel's vocabularies, document templates or engine repository templates cannot be found."""
 
 
-class MalformedRecord(KernelError):
+class MalformedDocument(KernelError):
     """A file the kernel must read (a registry, a configuration) is not in its expected shape."""
 
 

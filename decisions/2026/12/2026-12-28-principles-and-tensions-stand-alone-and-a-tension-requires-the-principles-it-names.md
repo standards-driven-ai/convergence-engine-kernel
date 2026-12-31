@@ -2,12 +2,12 @@
 decision_uuid: 7033e3df-7d60-47e5-a2f2-0cd969dfc5fe
 decision_slug: 2026-12-28-principles-and-tensions-stand-alone-and-a-tension-requires-the-principles-it-names
 title: "Principles and tensions stand alone in principles standard modules, and a tension's module requires the principles it names"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [standard-modules, decision-records]
 cites_decisions:
-  - {record_kind: decision, record_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, record_title: "Principles are records defined once, Decisions name the principles that ground them, and tensions are declared between two"}
+  - {document_kind: decision, document_uuid: eadd0fa1-42f0-4e8f-8585-0651f370a2d0, document_title: "Principles are documents defined once, Decisions name the principles that ground them, and tensions are declared between two"}
 ---
 
 # Principles and tensions stand alone in principles standard modules, and a tension's module requires the principles it names
@@ -16,11 +16,11 @@ cites_decisions:
 
 `decision:2026-12-08-principles-are-defined-once-and-decisions-name-what-grounds-them` put a principle in a principles standard module, or in an engine's own repository, and `guideline:standard-modules` § Principles adds that a principle is never written in a standard's own standard module. It kept a tension "in the narrowest principles standard module that holds or requires both" of its principles (point 5), but said nothing of a tension written in a standard's own module, and no check enforced either rule: a principle or a tension could sit in any module, among the standards of that module.
 
-A principle or tension held in a standard's module is tied to that module. Others may rest on it, through `principles`, `principles_set_aside` or a tension naming it, and each of them then requires a module they need for nothing else. When that module's publisher drops the record, or the module is retired, what rested on it loses its ground at the next release, though its own text never changed and its own authors were never asked. A tension written beside one standard has the same weakness, and a tension whose module does not require the modules defining its principles can be locked without them, so it names principles the lock does not hold.
+A principle or tension held in a standard's module is tied to that module. Others may rest on it, through `principles`, `principles_set_aside` or a tension naming it, and each of them then requires a module they need for nothing else. When that module's publisher drops the document, or the module is retired, what rested on it loses its ground at the next release, though its own text never changed and its own authors were never asked. A tension written beside one standard has the same weakness, and a tension whose module does not require the modules defining its principles can be locked without them, so it names principles the lock does not hold.
 
 ## Decision
 
-1. **A principle or a tension stands alone.** It is written in a principles standard module, a standard module that holds only principles, tensions and the Decisions that admit them, or in an engine's or workspace's own repository when only its own conduct rests on it; never in a module that holds any other record. Lint refuses a principle or a tension in a module the repository holds that also holds a record of another kind (`PRINCIPLES_STAND_ALONE`).
+1. **A principle or a tension stands alone.** It is written in a principles standard module, a standard module that holds only principles, tensions and the Decisions that admit them, or in an engine's or workspace's own repository when only its own conduct rests on it; never in a module that holds any other document. Lint refuses a principle or a tension in a module the repository holds that also holds a document of another kind (`PRINCIPLES_STAND_ALONE`).
 2. **A tension's module requires the principles the tension names.** Each principle a tension in a standard module names is defined in that module or in a standard module it requires directly. Lint refuses a tension naming a principle that is defined elsewhere, at the repository's home included (`TENSION_REQUIRES`), where the module is written, as `STATEMENT_CITATION` is checked.
 3. **One principle or one tension to a principles standard module**, beside the Decisions that admit it. Lint refuses a module the repository holds that holds two (`PRINCIPLES_STAND_ALONE`).
 4. **Many modules from one source cost no more to fetch than one.** `engine-module add`, `lock` and `sync` list a source's tags once per run, fetch every commit a step needs from it together, and its standard modules' files in one more fetch; walking `requires` adds one fetch for each level.
@@ -33,9 +33,9 @@ A principle is a value several standards rest on, and a tension settles two of t
 
 One principle or tension to a module makes each one what a repository selects, requires and releases: a standard requires exactly the principles it rests on, a tension's module requires exactly the two it names, and a principle is retired or superseded without releasing its neighbours. That multiplies the modules one source serves, so the tools are built to ask each source the same number of times however many of its modules are wanted; otherwise the finer division would be paid for in network round trips on every lock.
 
-The rules are checked by lint where the modules are written, because that is where the record and the manifest can be compared before a release, at no model cost, and where a publisher can still fix the module. A selecting repository needs no second check: a lock already refuses a module whose requirements it cannot bring in.
+The rules are checked by lint where the modules are written, because that is where the document and the manifest can be compared before a release, at no model cost, and where a publisher can still fix the module. A selecting repository needs no second check: a lock already refuses a module whose requirements it cannot bring in.
 
-**When to revisit:** if a principles module needs another kind of record beside principles, tensions and Decisions; if selecting principles one module at a time proves too laborious for those who select them, which a bundle of principles modules would answer without changing this rule.
+**When to revisit:** if a principles module needs another kind of document beside principles, tensions and Decisions; if selecting principles one module at a time proves too laborious for those who select them, which a bundle of principles modules would answer without changing this rule.
 
 ## Options Considered
 

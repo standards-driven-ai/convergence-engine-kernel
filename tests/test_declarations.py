@@ -1,4 +1,4 @@
-"""Record kinds as data: the kernel's declaration loads, and every header-rule breach in a declaration is found."""
+"""Document kinds as data: the kernel's declaration loads, and every header-rule breach in a declaration is found."""
 
 import copy
 from pathlib import Path
@@ -8,14 +8,14 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.declarations import check_declaration
-from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
-from convergence_engine_kernel.record_kinds import (
+from convergence_engine_kernel.document_kinds import (
     DECLARATION_FILE,
     kernel_declared_kind,
     kinds_from_declaration,
     parse_kind,
     read_declaration,
 )
+from convergence_engine_kernel.errors import KernelDataMissing, MalformedDocument
 from tests.conftest import check_ids, lint
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
@@ -29,9 +29,11 @@ def a_kind(**changes: Any) -> dict[str, Any]:
     kind: dict[str, Any] = {
         "name": "ruling",
         "cited_as": "ruling",
-        "record_schema_version": 1,
+        "document_schema_version": 1,
         "identity_class": "standing",
         "shape": "sealed",
+        "is_record": True,
+        "record_reason": "A ruling is the account of one ruling, written when it was given.",
         "storage": "markdown",
         "repository": "workspace",
         "homes": ["rulings/{slug}.md"],
@@ -57,7 +59,7 @@ RULING_TEMPLATE = """---
 ruling_uuid: $ruling_uuid
 ruling_slug: $ruling_slug
 title: $title_yaml
-record_schema_version: 1
+document_schema_version: 1
 ruled_on: $ruled_on
 # concerns: [<…>]
 ---
@@ -84,9 +86,11 @@ def an_event(**changes: Any) -> dict[str, Any]:
     event: dict[str, Any] = {
         "name": "sync_run",
         "cited_as": "sync-run",
-        "record_schema_version": 1,
+        "document_schema_version": 1,
         "identity_class": "time-ordered",
         "shape": "event",
+        "is_record": True,
+        "record_reason": "A sync run is the account of one run, written as it ran.",
         "storage": "yaml",
         "repository": "engine",
         "homes": ["sync-runs/{YYYY-MM-DD}-{HHMM}-{sync-run-uuid}.yaml"],
@@ -104,6 +108,22 @@ def an_event(**changes: Any) -> dict[str, Any]:
 class TestKernelDeclaration:
     def test_the_kernel_declaration_passes_its_own_checks(self) -> None:
         assert check_declaration(kernel_raw()) == []
+
+    def test_every_kernel_kind_states_its_side_and_the_records_are_the_ten_account_kinds(self) -> None:
+        kinds = kernel_raw()["kinds"]
+        assert all(isinstance(kind["is_record"], bool) and kind["record_reason"] for kind in kinds)
+        assert {kind["name"] for kind in kinds if kind["is_record"]} == {
+            "decision",
+            "change",
+            "assumption",
+            "objection",
+            "waiver",
+            "ask",
+            "attestation",
+            "grant",
+            "procedure_run",
+            "run_log",
+        }
 
     def test_it_declares_the_kernel_kinds_in_order(self) -> None:
         kinds = kinds_from_declaration(kernel_raw(), DECLARATION_FILE)
@@ -135,7 +155,7 @@ class TestKernelDeclaration:
         with pytest.raises(KeyError):
             kinds["ruling"]
 
-    def test_the_yaml_kinds_are_declared_but_not_read_as_records(self) -> None:
+    def test_the_yaml_kinds_are_declared_but_not_read_as_documents(self) -> None:
         names = [kind["name"] for kind in kernel_raw()["kinds"]]
         assert names[-3:] == ["procedure", "procedure_run", "run_log"]
         assert "procedure_run" not in kinds_from_declaration(kernel_raw(), DECLARATION_FILE).names
@@ -188,11 +208,11 @@ class TestKernelDeclaration:
         assert kinds_from_declaration({"kinds": [a_kind(), manifest]}, "x").names == ("ruling",)
 
     def test_a_broken_declaration_is_refused_naming_each_problem(self) -> None:
-        with pytest.raises(MalformedRecord, match=r"EXTENSION_DECLARATION.*DATE_FIELD_SUFFIX"):
+        with pytest.raises(MalformedDocument, match=r"EXTENSION_DECLARATION.*DATE_FIELD_SUFFIX"):
             kinds_from_declaration({"kinds": [a_kind(shape="frozen"), with_field("ruled_at", {"type": "date"})]}, "x")
 
     def test_unparseable_yaml_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="does not parse"):
+        with pytest.raises(MalformedDocument, match="does not parse"):
             read_declaration("kinds: [unclosed", DECLARATION_FILE)
 
 
@@ -311,10 +331,43 @@ class TestCheckDeclaration:
         assert problems(a_kind(name="decision", cited_as="decision"), existing=kernel_raw()["kinds"]) != []
 
 
+class TestRecordSide:
+    """decision:2026-12-31-every-governed-file-is-a-document-and-a-record-is-an-account-written-at-the-time: every kind
+    states its side, a choice its declaration makes; a sealed or event kind is always a record."""
+
+    REASON = "A ruling is the account of one ruling, written when it was given."
+
+    def test_a_side_and_its_reason_are_read(self) -> None:
+        kind = parse_kind(a_kind())
+        assert (kind.is_record, kind.record_reason) == (True, self.REASON)
+
+    def test_a_living_kind_may_be_on_either_side(self) -> None:
+        living = a_kind(shape="living")
+        for is_record in (False, True):
+            assert problems({**living, "is_record": is_record}) == problems({**living, "is_record": False})
+
+    @pytest.mark.parametrize("missing", ["is_record", "record_reason"])
+    def test_a_kind_without_either_is_refused(self, missing: str) -> None:
+        kind = a_kind()
+        del kind[missing]
+        assert problems(kind) == ["EXTENSION_DECLARATION"]
+
+    @pytest.mark.parametrize(
+        "changes", [{"is_record": "yes"}, {"record_reason": "  "}, {"record_reason": 3}, {"record_reason": "One.\nTwo."}]
+    )
+    def test_a_wrong_type_or_more_than_one_sentence_is_refused(self, changes: dict[str, Any]) -> None:
+        assert problems(a_kind(**changes)) == ["EXTENSION_DECLARATION"]
+
+    @pytest.mark.parametrize("kind", [a_kind(), an_event()])
+    def test_a_sealed_or_event_kind_that_is_not_a_record_is_refused(self, kind: dict[str, Any]) -> None:
+        assert problems({**kind, "is_record": False}) == [*problems(kind), "EXTENSION_DECLARATION"]
+
+
 class TestDeclarationInARepository:
     def test_an_engine_declaration_is_checked_against_the_kernel_kinds(self, engine_repository: Path) -> None:
-        (engine_repository / DECLARATION_FILE).write_text("kinds:\n  - name: decision\n    record_schema_version: 1\n")
-        assert check_ids(lint(engine_repository)) == ["EXTENSION_DECLARATION"]
+        (engine_repository / DECLARATION_FILE).write_text("kinds:\n  - name: decision\n    document_schema_version: 1\n")
+        # It states no side either, which only its author can answer, so engine-migrate is owed too.
+        assert check_ids(lint(engine_repository)) == ["EXTENSION_DECLARATION", "SHAPE_CURRENT"]
 
     def test_an_unparseable_declaration_is_reported(self, engine_repository: Path) -> None:
         (engine_repository / DECLARATION_FILE).write_text("kinds: [unclosed\n")
@@ -368,8 +421,8 @@ class TestAFieldNamingAMemberAsActor:
     def test_a_field_that_does_not_declare_it_is_not_attested(self) -> None:
         assert parse_kind(with_field("supplied_by_member_uuid", {"type": "uuid"})).attested_fields == ()
 
-    def test_the_kernel_declares_it_on_every_recorded_by(self) -> None:
+    def test_the_kernel_declares_it_on_every_written_by(self) -> None:
         kinds = kinds_from_declaration(kernel_raw(), DECLARATION_FILE)
         attested = {(kind.name, field.name) for kind in kinds.kinds for field in kind.attested_fields}
-        assert {(name, "recorded_by") for name in ("change", "assumption", "objection", "backlog_item")} <= attested
+        assert {(name, "written_by") for name in ("change", "assumption", "objection", "backlog_item")} <= attested
         assert ("assumption", "answer_owned_by_member_uuid") not in attested

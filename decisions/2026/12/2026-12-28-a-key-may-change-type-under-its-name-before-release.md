@@ -2,22 +2,22 @@
 decision_uuid: 53e27b18-c0e1-46d7-938e-f050b7b20cbe
 decision_slug: 2026-12-28-a-key-may-change-type-under-its-name-before-release
 title: "Before release, a key may change type under its name in one kernel-wide migration"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [change-control, vocabulary]
 decision_form: directive
 revises:
-  - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates", part: "the rename rule, for a change of type before release"}
+  - {document_kind: decision, document_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, document_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates", part: "the rename rule, for a change of type before release"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, record_title: "A record's scope names the part of the repository it governs or is about"}
+  - {document_kind: decision, document_uuid: cb8962c2-6175-4cd8-9f48-ca88abfb07db, document_title: "A document's scope names the part of the repository it governs or is about"}
 ---
 
 # Before release, a key may change type under its name in one kernel-wide migration
 
 ## Challenge Statement
 
-`decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations` ruled that a new type or meaning is a new key name, in every machine-read file and record field, so that a file's shape is told from its keys alone. `decision:2026-12-23-a-records-scope-names-the-part-of-the-repository-it-governs-or-is-about` changed `scope` from a word to a mapping and kept its name: `scope` is the right term for what the field holds, and a new name would trade that clarity for a word chosen only to differ. The rule left no room for it, though nothing has been released, so no file outside the kernel's own migration can be in the old shape when a reader meets it.
+`decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations` ruled that a new type or meaning is a new key name, in every machine-read file and document field, so that a file's shape is told from its keys alone. `decision:2026-12-23-a-documents-scope-names-the-part-of-the-repository-it-governs-or-is-about` changed `scope` from a word to a mapping and kept its name: `scope` is the right term for what the field holds, and a new name would trade that clarity for a word chosen only to differ. The rule left no room for it, though nothing has been released, so no file outside the kernel's own migration can be in the old shape when a reader meets it.
 
 ## Decision
 

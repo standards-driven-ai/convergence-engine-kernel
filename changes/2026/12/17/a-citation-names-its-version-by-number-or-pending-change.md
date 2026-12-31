@@ -2,15 +2,15 @@
 change_uuid: 01a28289-107b-7606-a6b8-207b7a3565d5
 change_slug: a-citation-names-its-version-by-number-or-pending-change
 title: "A citation names its version by number, or by its Change while unmerged"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control, vocabulary]
-covers_records: [{record_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, effect: added}]
+covers_documents: [{document_uuid: 9867779f-ed75-4379-9b3a-ad0267db1940, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 conforms_to:
-  - {record_kind: guideline, record_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, record_title: "Versioning", version: v1+0291ef}
+  - {document_kind: guideline, document_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, document_title: "Versioning", version: v1+0291ef}
 ---
 
 # A citation names its version by number, or by its Change while unmerged

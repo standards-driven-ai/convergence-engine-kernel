@@ -2,7 +2,7 @@
 pattern_uuid: e0ac8f35-7ad8-4b03-8067-49ae1f62913c
 pattern_slug: review-findings
 title: "Review Findings"
-record_schema_version: 4
+document_schema_version: 5
 scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: data-shape
@@ -35,7 +35,7 @@ Each reviewer closes with a coverage note: the files it read completely, the fil
 
 ```markdown
 1. `guidelines/configuration.md:25`, `violation`: the paragraph names `change_sign_off`, which was renamed `change_signer`; use the new key.
-2. `decisions/2026-12-08-example.md` § Options Considered, `escalation`: whether a module may declare a pattern type the kernel already lists; `guideline:record-kind-standard` and `registry:pattern-types` are silent; the ratifier decides.
+2. `decisions/2026-12-08-example.md` § Options Considered, `escalation`: whether a module may declare a pattern type the kernel already lists; `guideline:document-kind-standard` and `registry:pattern-types` are silent; the ratifier decides.
 
 Coverage: read completely `guidelines/configuration.md`, `decisions/2026-12-08-example.md`; skimmed the review context's lint output; left unread nothing.
 ```

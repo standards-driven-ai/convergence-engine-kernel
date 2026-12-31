@@ -1,6 +1,6 @@
 """engine-review: the review battery's tooling. Scope a change, write the review context and the reviewer files, write the
 tasks the session's blind readers and fixture reviewers are launched with, run the hybrid guardrails and compare or evaluate
-them, run a standard module's closed-question guardrails on records, report what a run cost. Nothing here runs a model headless: every
+them, run a standard module's closed-question guardrails on documents, report what a run cost. Nothing here runs a model headless: every
 agent is a subagent of the session."""
 
 import argparse
@@ -44,7 +44,7 @@ from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkou
 from convergence_engine_kernel.review.hybrid import compare, evaluation
 from convergence_engine_kernel.review.hybrid.report import run_json, run_markdown
 from convergence_engine_kernel.review.module_checks import (
-    check_changed_records,
+    check_changed_documents,
     check_module_closed_questions,
     module_check_lines,
     owed_brief,
@@ -106,10 +106,10 @@ def _gate(root: Path, base: str | None, head: str) -> int:
 
 
 def _write_context(root: Path, base: str | None, head: str, session_id: str | None, since_reviewed_head: str | None) -> int:
-    """The review context, after asking the standard module closed-question guardrails of the change's records (every mode)."""
+    """The review context, after asking the standard module closed-question guardrails of the change's documents (every mode)."""
     scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     today = utc_today()
-    reports = check_changed_records(root, scope.change_set, session_id)
+    reports = check_changed_documents(root, scope.change_set, session_id)
     briefs = {}
     for report in reports:
         if report.run.owed:
@@ -250,14 +250,14 @@ PASSED, FINDINGS, OWED = 0, 1, 3  # a check owed to a review agent is never a pa
 
 
 def _closed_questions(root: Path, arguments: argparse.Namespace) -> int:
-    record_paths = []
+    document_paths = []
     for name in arguments.files:
         path = Path(name).resolve()
         if not path.is_relative_to(root):
             print(f"engine-review: {name} is not in the repository at {root}", file=sys.stderr)
             return 2
-        record_paths.append(path.relative_to(root).as_posix())
-    report = check_module_closed_questions(root, arguments.provider, tuple(record_paths), arguments.session_id)
+        document_paths.append(path.relative_to(root).as_posix())
+    report = check_module_closed_questions(root, arguments.provider, tuple(document_paths), arguments.session_id)
     run = report.run
     for finding in report.findings:
         print(f"{finding.path}: {finding.check_id} {finding.message}")
@@ -367,7 +367,7 @@ def _parser() -> argparse.ArgumentParser:
     _since_reviewed_head_argument(scope)
     context = commands.add_parser(
         "write-context",
-        help="ask the standard module closed-question guardrails of the changed records, then write the review context "
+        help="ask the standard module closed-question guardrails of the changed documents, then write the review context "
         "every reviewer reads first",
     )
     context.add_argument("--session-id", help="record what is owed to a review agent as a run this session owes")
@@ -389,11 +389,11 @@ def _parser() -> argparse.ArgumentParser:
     _since_reviewed_head_argument(hybrid)
     questions = commands.add_parser(
         "closed-questions",
-        help="run a standard module's closed-question guardrails on records: the service where permitted, review agents otherwise",
+        help="run a standard module's closed-question guardrails on documents: the service where permitted, review agents otherwise",
     )
     questions.add_argument("--provider", required=True, help="the standard module's closed-question provider, by its slug")
     questions.add_argument("--session-id", help="record what is owed to a review agent as a run this session owes")
-    questions.add_argument("files", nargs="+", help="the records to check")
+    questions.add_argument("files", nargs="+", help="the documents to check")
     comparison = commands.add_parser("compare", help="set a hybrid report beside the agentic findings, or beside a fix commit")
     comparison.add_argument("hybrid_report", help="a run-hybrid report (JSON)")
     against = comparison.add_mutually_exclusive_group(required=True)

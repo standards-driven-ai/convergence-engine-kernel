@@ -2,15 +2,15 @@
 change_uuid: 01a2cb79-f4cb-7230-8872-3a8951102f27
 change_slug: a-workspace-selects-a-published-bundle-with-the-module-tool
 title: "A workspace selects a published bundle by slug with engine-module add-bundle"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [standard-modules]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
-covers_records: [{record_uuid: cdefeb89-e7d1-4e76-a66a-81fec0ab0a77, effect: added}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: cdefeb89-e7d1-4e76-a66a-81fec0ab0a77, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Decisions", version: v1+237837}
+  - {document_kind: guideline, document_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, document_title: "Writing Documents", section: "Decisions", version: v1+237837}
 ---
 
 # A workspace selects a published bundle by slug with engine-module add-bundle

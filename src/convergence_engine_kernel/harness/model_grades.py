@@ -15,9 +15,9 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, HARNESSES, OPENCODE
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.config import FULL_MODEL_ID
 
 KERNEL_PINS_FILE = "model-grades.yaml"
@@ -47,19 +47,19 @@ def is_pinned_name(harness: str, model: str) -> bool:
 
 def _model_list(value: Any, harness: str, where: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not value or not all(isinstance(model, str) for model in value):
-        raise MalformedRecord(f"{where} is a non-empty list of {harness}'s model names, most preferred first")
+        raise MalformedDocument(f"{where} is a non-empty list of {harness}'s model names, most preferred first")
     unpinned = [model for model in value if not is_pinned_name(harness, model)]
     if unpinned:
         shape = "a full model ID ending in its version, never an alias" if harness == CLAUDE_CODE else "provider/model"
-        raise MalformedRecord(f"{where}: {', '.join(unpinned)} is not {shape}")
+        raise MalformedDocument(f"{where}: {', '.join(unpinned)} is not {shape}")
     if len(set(value)) != len(value):
-        raise MalformedRecord(f"{where} names a model twice")
+        raise MalformedDocument(f"{where} names a model twice")
     return tuple(value)
 
 
 def _discipline(name: Any, where: str) -> str:
     if not isinstance(name, str) or not SLUG_PATTERN.match(name):
-        raise MalformedRecord(f"{where}: `{name}` is not a discipline's slug (or `{DEFAULT_DISCIPLINE}`)")
+        raise MalformedDocument(f"{where}: `{name}` is not a discipline's slug (or `{DEFAULT_DISCIPLINE}`)")
     return name
 
 
@@ -68,19 +68,19 @@ def grade_pins_from(raw: Any, where: str, grades: tuple[str, ...]) -> GradePins:
     if raw is None:
         return {}
     if not isinstance(raw, dict) or not raw:
-        raise MalformedRecord(f"{where} maps a discipline (or `{DEFAULT_DISCIPLINE}`) to each harness's models at each grade")
+        raise MalformedDocument(f"{where} maps a discipline (or `{DEFAULT_DISCIPLINE}`) to each harness's models at each grade")
     pins: GradePins = {}
     for discipline, by_harness in raw.items():
         name = _discipline(discipline, where)
         if not isinstance(by_harness, dict) or not by_harness or set(by_harness) - set(HARNESSES):
-            raise MalformedRecord(f"{where}.{name} maps a harness ({', '.join(HARNESSES)}) to its models at each grade")
+            raise MalformedDocument(f"{where}.{name} maps a harness ({', '.join(HARNESSES)}) to its models at each grade")
         pins[name] = {}
         for harness, by_grade in by_harness.items():
             if not isinstance(by_grade, dict) or not by_grade:
-                raise MalformedRecord(f"{where}.{name}.{harness} maps capability grades to lists of models")
+                raise MalformedDocument(f"{where}.{name}.{harness} maps capability grades to lists of models")
             unknown = sorted(str(grade) for grade in set(by_grade) - set(grades))
             if unknown:
-                raise MalformedRecord(f"{where}.{name}.{harness}: {', '.join(unknown)} is not in registry:capability-grades")
+                raise MalformedDocument(f"{where}.{name}.{harness}: {', '.join(unknown)} is not in registry:capability-grades")
             pins[name][harness] = {
                 grade: _model_list(models, harness, f"{where}.{name}.{harness}.{grade}") for grade, models in by_grade.items()
             }
@@ -92,12 +92,12 @@ def standard_grades_from(raw: Any, where: str, grades: tuple[str, ...]) -> dict[
     if raw is None:
         return {}
     if not isinstance(raw, dict) or not raw:
-        raise MalformedRecord(f"{where} maps a discipline (or `{DEFAULT_DISCIPLINE}`) to the grade that is standard for it")
+        raise MalformedDocument(f"{where} maps a discipline (or `{DEFAULT_DISCIPLINE}`) to the grade that is standard for it")
     standards = {}
     for discipline, grade in raw.items():
         name = _discipline(discipline, where)
         if grade not in grades:
-            raise MalformedRecord(f"{where}.{name}: `{grade}` is not in registry:capability-grades")
+            raise MalformedDocument(f"{where}.{name}: `{grade}` is not in registry:capability-grades")
         standards[name] = str(grade)
     return standards
 
@@ -107,11 +107,11 @@ def unavailable_models_from(raw: Any, where: str) -> dict[str, frozenset[str]]:
     if raw is None:
         return {}
     if not isinstance(raw, dict) or set(raw) - set(HARNESSES):
-        raise MalformedRecord(f"{where} maps a harness ({', '.join(HARNESSES)}) to the models it cannot run")
+        raise MalformedDocument(f"{where} maps a harness ({', '.join(HARNESSES)}) to the models it cannot run")
     unavailable: dict[str, frozenset[str]] = {}
     for harness, models in raw.items():
         if not isinstance(models, list) or not all(isinstance(model, str) and model for model in models):
-            raise MalformedRecord(f"{where}.{harness} is a list of {harness}'s model names")
+            raise MalformedDocument(f"{where}.{harness} is a list of {harness}'s model names")
         unavailable[harness] = frozenset(models)
     return unavailable
 
@@ -131,7 +131,7 @@ def fallback_grades(grades: tuple[str, ...], grade: str, fallback_order: str) ->
     """`grade`, then the grades tried when it offers nothing: with `more-capable-first`, each more capable grade nearest
     first and then each less capable one; with `less-capable-first`, the reverse. `grades` is most capable first."""
     if fallback_order not in GRADE_FALLBACK_ORDERS:
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"`{fallback_order}` is not a grade fallback order; {GRADE_FALLBACK_ORDER_KEY} takes {' or '.join(GRADE_FALLBACK_ORDERS)}"
         )
     position = grades.index(grade)
@@ -186,7 +186,7 @@ class GradeModels:
     def standard_grade(self, discipline: str) -> str:
         grade = self.standard_grades.get(discipline, self.standard_grades.get(DEFAULT_DISCIPLINE))
         if grade is None:
-            raise MalformedRecord(
+            raise MalformedDocument(
                 f"no grade is standard for {discipline}; set {STANDARD_GRADE_KEY}.{DEFAULT_DISCIPLINE} in .engine-harness.yaml"
             )
         return grade
@@ -202,7 +202,7 @@ class GradeModels:
         """The models a grade (or `standard`) offers in a harness for a discipline. A grade with nothing available falls
         in the group's fallback order: each more capable grade in turn, then each less capable one, or the reverse."""
         if requested != STANDARD and requested not in self.grades:
-            raise MalformedRecord(f"`{requested}` is not a capability grade; registry:capability-grades holds {', '.join(self.grades)}")
+            raise MalformedDocument(f"`{requested}` is not a capability grade; registry:capability-grades holds {', '.join(self.grades)}")
         grade = self.standard_grade(discipline) if requested == STANDARD else requested
         order = fallback_grades(self.grades, grade, self.fallback_order)
         lacking = self.unavailable.get(harness, frozenset())
@@ -213,7 +213,7 @@ class GradeModels:
             passed_over += [model for model in pinned if model in lacking]
             if available:
                 return ResolvedGrade(harness, discipline, requested, candidate, available, tuple(passed_over), tuple(order[:tried]))
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"no model is available at any grade in {harness} for {discipline}; pin one under {MODEL_GRADES_KEY} in .engine-harness.yaml"
             + (f", or remove one of {', '.join(passed_over)} from .engine-harness.local.yaml" if passed_over else "")
         )

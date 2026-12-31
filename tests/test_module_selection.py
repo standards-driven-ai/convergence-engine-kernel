@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.modules.selection import (
     Lock,
     LockedModule,
@@ -140,7 +140,7 @@ class TestSelection:
         assert "uv run --frozen engine-migrate" in problem
 
     def test_parse_raises_naming_the_problems(self) -> None:
-        with pytest.raises(MalformedRecord, match="rev is a full commit"):
+        with pytest.raises(MalformedDocument, match="rev is a full commit"):
             parse_selection(a_selection(rev="a..b"))
 
 
@@ -170,17 +170,17 @@ class TestLock:
     def test_malformed_entry(self, key: str, value: str) -> None:
         raw = load_yaml(render_lock(a_lock(a_lock_entry())))
         raw["modules"][0][key] = value
-        with pytest.raises(MalformedRecord, match=f"{key} is malformed"):
+        with pytest.raises(MalformedDocument, match=f"{key} is malformed"):
             parse_lock(raw)
 
     def test_malformed_shape(self) -> None:
-        with pytest.raises(MalformedRecord, match="engine-migrate"):
+        with pytest.raises(MalformedDocument, match="engine-migrate"):
             parse_lock({"lock_version": 3, "selection_sha256": DIGEST, "bundles": [], "modules": []})
-        with pytest.raises(MalformedRecord, match="holds selection_sha256, bundles, facet instances and standard modules"):
+        with pytest.raises(MalformedDocument, match="holds selection_sha256, bundles, facet instances and standard modules"):
             parse_lock({"selection_sha256": DIGEST, "modules": []})
-        with pytest.raises(MalformedRecord, match="selection_sha256 is malformed"):
+        with pytest.raises(MalformedDocument, match="selection_sha256 is malformed"):
             parse_lock({"selection_sha256": "abc", "bundles": [], "facet_instances": [], "modules": []})
-        with pytest.raises(MalformedRecord, match="bundles, facet instances and standard modules are lists"):
+        with pytest.raises(MalformedDocument, match="bundles, facet instances and standard modules are lists"):
             parse_lock({"selection_sha256": DIGEST, "bundles": [], "facet_instances": [], "modules": {}})
 
     def test_an_entry_says_which_module_required_it(self) -> None:
@@ -200,7 +200,7 @@ class TestLock:
     def test_malformed_requirement_entry(self, changes: dict[str, Any], key: str) -> None:
         raw = load_yaml(render_lock(a_lock(a_lock_entry())))
         raw["modules"][0].update(changes)
-        with pytest.raises(MalformedRecord, match=f"{key} is malformed"):
+        with pytest.raises(MalformedDocument, match=f"{key} is malformed"):
             parse_lock(raw)
 
     def test_a_required_module_is_not_stale_for_being_unselected(self) -> None:

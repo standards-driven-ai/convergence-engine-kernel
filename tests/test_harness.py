@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.harness import cli as harness_cli
 from convergence_engine_kernel.harness.install import CREATED, UNCHANGED, UPDATED, install, read_harness_config
 from convergence_engine_kernel.harness.installations import (
@@ -91,7 +91,7 @@ class TestMerge:
 
     @pytest.mark.parametrize("current", [[], {"hooks": []}, {"hooks": {"Stop": {}}}, {"env": ["TZ=UTC"]}])
     def test_settings_of_another_shape_are_refused(self, current: Any) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             merged_claude_code_settings(current)
 
 
@@ -110,10 +110,10 @@ class TestConfiguration:
         assert harness_config_from(None).model_map == {} and read_harness_config(repository).model_map == {}
         # Installs go only to the repository's own files; the earlier global scope is refused, not silently ignored.
         for raw in ({"install_scope": "global"}, {"install_scope": "project"}, {"other": 1}, ["global"]):
-            with pytest.raises(MalformedRecord):
+            with pytest.raises(MalformedDocument):
                 harness_config_from(raw)
         (repository / ".engine-harness.yaml").write_text("models: [\n", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="does not parse"):
+        with pytest.raises(MalformedDocument, match="does not parse"):
             read_harness_config(repository)
 
     def test_a_model_map_names_each_harnesss_model(self) -> None:
@@ -126,7 +126,7 @@ class TestConfiguration:
             {"models": []},
         )
         for raw in malformed:
-            with pytest.raises(MalformedRecord, match="models"):
+            with pytest.raises(MalformedDocument, match="models"):
                 harness_config_from(raw)
 
 
@@ -150,7 +150,7 @@ class TestInstall:
         settings = repository / ".claude" / "settings.json"
         settings.parent.mkdir()
         settings.write_text("{broken", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="not JSON"):
+        with pytest.raises(MalformedDocument, match="not JSON"):
             install(repository, [CLAUDE_CODE])
         assert settings.read_text() == "{broken"
 

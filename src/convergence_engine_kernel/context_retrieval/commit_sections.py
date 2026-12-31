@@ -86,7 +86,7 @@ CHANGE_KIND = "change"
 
 def sections_by_change(conn: sqlite3.Connection, documents: Iterable[store.Document]) -> dict[int, dict[str, list[str]]]:
     """For each Change shown, the sections its commits altered, by path: two queries for every Change at once."""
-    changes = {str(d.record_uuid): d.file_id for d in documents if d.kind == CHANGE_KIND and d.record_uuid}
+    changes = {str(d.document_uuid): d.file_id for d in documents if d.kind == CHANGE_KIND and d.document_uuid}
     if not changes:
         return {}
     commits = store.commits_of_changes(conn, changes)
@@ -101,8 +101,8 @@ def sections_by_change(conn: sqlite3.Connection, documents: Iterable[store.Docum
 
 
 def changes_by_section(conn: sqlite3.Connection, documents: Iterable[store.Document]) -> dict[int, dict[str, list[str]]]:
-    """For each living record shown (a standard among them), each section it still has with the Changes whose commits
-    altered it, newest first, under any path the file had: three queries for every record at once."""
+    """For each living document shown (a standard among them), each section it still has with the Changes whose commits
+    altered it, newest first, under any path the file had: three queries for every document at once."""
     living = {d.path: d for d in documents if d.status and d.kind != CHANGE_KIND}
     if not living:
         return {}
@@ -112,14 +112,14 @@ def changes_by_section(conn: sqlite3.Connection, documents: Iterable[store.Docum
         if row.trail:
             rows.setdefault((row.commit_id, row.path), []).append(row)
     current = {d.file_id: {span.heading for span in spans} for d in living.values() for spans in [store.sections_of(conn, d.file_id)]}
-    by_record: dict[int, dict[str, list[str]]] = {}
+    by_document: dict[int, dict[str, list[str]]] = {}
     for commit in found:
         document = living[commit.subject]
         if commit.change_uuid is None:
             continue
         for row in rows.get((commit.commit_id, commit.path), []):
             if row.trail and row.trail[-1] in current[document.file_id]:
-                listed = by_record.setdefault(document.file_id, {}).setdefault(" ".join(f"§ {h}" for h in row.trail), [])
+                listed = by_document.setdefault(document.file_id, {}).setdefault(" ".join(f"§ {h}" for h in row.trail), [])
                 if commit.change_uuid not in listed:
                     listed.append(commit.change_uuid)
-    return by_record
+    return by_document

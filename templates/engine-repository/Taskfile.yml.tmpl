@@ -13,7 +13,7 @@ tasks:
       - uv run --frozen engine-harness install
 
   lint:
-    desc: Lint this engine's records (blocking findings fail; warnings are reported)
+    desc: Lint this engine's documents (blocking findings fail; warnings are reported)
     cmds:
       - task: module-sync
       - uv run --frozen engine-lint .
@@ -53,7 +53,7 @@ tasks:
       - .githooks/pre-commit
 
   context:
-    desc: "What a piece of work needs, this engine's records and the pinned kernel's (task context -- read|governs|cited-by|gather …; task context -- --help)"
+    desc: "What a piece of work needs, this engine's documents and the pinned kernel's (task context -- read|governs|cited-by|gather …; task context -- --help)"
     cmds:
       - uv run --frozen engine-context-retrieval {{.CLI_ARGS}}
 
@@ -73,7 +73,7 @@ tasks:
       - uv run --frozen engine-migrate {{.CLI_ARGS}}
 
   versions:
-    desc: "A record's versions, worked out from history (task versions -- prepare|refresh|number|list|stale|read-at|at-date|agreement|check-changes …)"
+    desc: "A document's versions, worked out from history (task versions -- prepare|refresh|number|list|stale|read-at|at-date|agreement|check-changes …)"
     cmds:
       - uv run --frozen engine-versions {{.CLI_ARGS}}
 
@@ -93,9 +93,9 @@ tasks:
       - uv run --frozen engine-stop-guard {{.CLI_ARGS}}
 
   record:
-    desc: "Create a record with a minted UUID (task record -- new decision --slug … --title …; task record -- --help)"
+    desc: "Create a document with a minted UUID (task document -- new decision --slug … --title …; task document -- --help)"
     cmds:
-      - uv run --frozen engine-record {{.CLI_ARGS}}
+      - uv run --frozen engine-document {{.CLI_ARGS}}
 
   measure:
     desc: "Record an observed measure, or report all seven (task measure -- record intake|request|question|blind-readers …; task measure -- report)"

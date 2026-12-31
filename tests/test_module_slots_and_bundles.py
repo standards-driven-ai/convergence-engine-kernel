@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, ModuleResolutionFailed
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument, ModuleResolutionFailed
 from convergence_engine_kernel.lint.checks import check_engine_identity
 from convergence_engine_kernel.lint.module_checks import check_bundles
 from convergence_engine_kernel.modules.cli import main as module_main
@@ -38,7 +38,7 @@ SLOTS = f"""---
 registry_uuid: {fixed_uuid(812, 4)}
 registry_slug: slots
 title: "Slots"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -199,7 +199,7 @@ class TestSlotRegistry:
         modules = [selected("standards-vocabulary", VOCABULARY_UUID), selected("unit-coverage", UNIT_UUID)]
         write_selection(workspace, a_selection(source.url, modules))
         with pytest.raises(
-            MalformedRecord, match=r"test-coverage takes one in .* this repository and many in .* standards-vocabulary; a slot has one"
+            MalformedDocument, match=r"test-coverage takes one in .* this repository and many in .* standards-vocabulary; a slot has one"
         ):
             lock_modules(workspace)
 
@@ -207,7 +207,7 @@ class TestSlotRegistry:
         (workspace / "registries").mkdir()
         (workspace / "registries" / "slots.md").write_text(SLOTS.replace("`many`", "`several`"), encoding="utf-8")
         write_selection(workspace, a_selection(source.url, [selected("standards-vocabulary", VOCABULARY_UUID)]))
-        with pytest.raises(MalformedRecord, match="test-coverage takes `several`, which is not in registry:slot-cardinalities"):
+        with pytest.raises(MalformedDocument, match="test-coverage takes `several`, which is not in registry:slot-cardinalities"):
             lock_modules(workspace)
 
 

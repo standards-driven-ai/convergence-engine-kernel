@@ -1,24 +1,24 @@
 ---
 decision_uuid: 92064267-dff4-4e70-ae32-72ef53664238
 decision_slug: 2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records
-title: "A draft at merge is a warning; the record migration runs once, before release, with no exception to edit sealed records"
-record_schema_version: 3
+title: "A draft at merge is a warning; the document migration runs once, before release, with no exception to edit sealed records"
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [decision-records, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 ---
 
-# A draft at merge is a warning; the record migration runs once, before release, with no exception to edit sealed records
+# A draft at merge is a warning; the document migration runs once, before release, with no exception to edit sealed records
 
 ## Challenge Statement
 
-A draft is useful for documents and for tracking work within a pull request, but it should rarely survive a merge: that takes a rush, some sloppiness or a mistake, or else circumstances unusual enough that someone with authority means to merge it anyway. Nothing caught a draft at merge, and a hard block would stop the intended cases too. Separately, moving existing records onto the kernel's shape is a migration that edits many sealed records. A standing exception letting a scripted migration edit sealed records once would carry that history into the released repositories, which start from a fresh commit with that history cleared.
+A draft is useful for documents and for tracking work within a pull request, but it should rarely survive a merge: that takes a rush, some sloppiness or a mistake, or else circumstances unusual enough that someone with authority means to merge it anyway. Nothing caught a draft at merge, and a hard block would stop the intended cases too. Separately, moving existing documents onto the kernel's shape is a migration that edits many sealed records. A standing exception letting a scripted migration edit sealed records once would carry that history into the released repositories, which start from a fresh commit with that history cleared.
 
 ## Decision
 
-- Lint warns when a record still marked as a draft is about to merge. A member with the permission may override the warning; it is not a hard block.
-- The kernel extraction migrates records once, before the first merge.
+- Lint warns when a document still marked as a draft is about to merge. A member with the permission may override the warning; it is not a hard block.
+- The kernel extraction migrates documents once, before the first merge.
 - No standing exception lets a migration edit sealed records. A record is sealed once merged to the default branch with its mark (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`); before that it is still being decided and may be edited and marked again, which this ruling does not restrict. Released repositories start from a fresh history.
 
 ## Rationale
@@ -33,7 +33,7 @@ The migration onto the kernel's shape is needed once, and it happens before the 
 
 ### A warning, one migration before the first merge, no exception (chosen)
 
-Lint warns on a draft at merge, overridable by a member with the permission; the extraction migrates records once; no rule permits editing sealed records.
+Lint warns on a draft at merge, overridable by a member with the permission; the extraction migrates documents once; no rule permits editing sealed records.
 
 **Advantages**
 

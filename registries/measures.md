@@ -2,12 +2,12 @@
 registry_uuid: ae34c0f7-3af0-4c9c-a1be-b271cc45b826
 registry_slug: measures
 title: "Measures"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
-  - {record_kind: guideline, record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, record_title: "Configuration"}
-  - {record_kind: decision, record_uuid: d32bf388-83f1-419a-b777-612071c43cf5, record_title: "A live Assumption is locked, and overturning it is asked"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: guideline, document_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, document_title: "Configuration"}
+  - {document_kind: decision, document_uuid: d32bf388-83f1-419a-b777-612071c43cf5, document_title: "A live Assumption is locked, and overturning it is asked"}
 ---
 
 # Measures

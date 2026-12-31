@@ -7,10 +7,10 @@ from use_case_checks.domain.errors import UseCaseUnreadableError
 from use_case_checks.services.check_use_case import check_use_case_file
 
 
-def check_records(root: str, module_root: str, record_paths: list[str]) -> list[tuple[str, str, str]]:
+def check_documents(root: str, module_root: str, document_paths: list[str]) -> list[tuple[str, str, str]]:
     """Every rule-based finding on each use case; a file that cannot be read as one fails USE_CASE_PARTS."""
     findings: list[tuple[str, str, str]] = []
-    for relative in record_paths:
+    for relative in document_paths:
         try:
             found = check_use_case_file(Path(root) / relative)
         except UseCaseUnreadableError as error:

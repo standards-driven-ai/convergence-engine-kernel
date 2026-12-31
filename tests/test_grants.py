@@ -8,7 +8,11 @@ from typing import Any
 
 import pytest
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.documents.cli import main as document_main
+from convergence_engine_kernel.documents.create import create_grant, create_member, grant_capabilities
+from convergence_engine_kernel.documents.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.grants.chain import (
     GrantRecords,
     chain_problems,
@@ -17,7 +21,7 @@ from convergence_engine_kernel.grants.chain import (
     root_problems,
     validity_problem,
 )
-from convergence_engine_kernel.grants.coverage import record_coverage
+from convergence_engine_kernel.grants.coverage import document_coverage
 from convergence_engine_kernel.grants.evaluation import Outcome, contains, covers, decide, holds_within, overlaps
 from convergence_engine_kernel.grants.model import (
     Coverage,
@@ -34,10 +38,10 @@ from convergence_engine_kernel.grants.model import (
 )
 from convergence_engine_kernel.grants.workspaces import (
     WORKSPACE_DIRECTORY_VARIABLE,
-    WorkspaceRecords,
+    WorkspaceDocuments,
     parse_workspace_directory,
     read_workspace_directory,
-    read_workspace_records,
+    read_workspace_documents,
     workspace_directory_file,
     workspace_identity_problems,
 )
@@ -47,12 +51,8 @@ from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
-from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.create import create_grant, create_member, grant_capabilities
-from convergence_engine_kernel.records.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
 from tests.conftest import fixed_uuid
-from tests.recorded_by_values import MADE_BY_MEMBER, MEMBER
+from tests.written_by_values import MADE_BY_MEMBER, MEMBER
 
 DAY = datetime.date(2026, 12, 7)
 ROOT_HOLDER, DELEGATE, OUTSIDER = fixed_uuid(501, 4), fixed_uuid(502, 4), fixed_uuid(503, 4)
@@ -104,7 +104,7 @@ def member(member_uuid: str, status: str = "active", left_on: datetime.date | No
 EVERYTHING = allow("ratify-decision", "ratify-result", "grant-capability", "raise-objection")
 ROOT = grant(ROOT_GRANT, ROOT_HOLDER, (EVERYTHING,), mark(ROOT_HOLDER, "grant-capability", None), basis="bootstrap")
 MEMBERS = [member(ROOT_HOLDER), member(DELEGATE), member(OUTSIDER)]
-KERNEL_RECORD = Coverage(engine_uuid=None, standard_module_uuid=None, concerns=("vocabulary",))
+KERNEL_DOCUMENT = Coverage(engine_uuid=None, standard_module_uuid=None, concerns=("vocabulary",))
 
 
 def delegated(*statements: Statement, signer: str = ROOT_HOLDER, under: str | None = ROOT_GRANT, **changes: Any) -> Grant:
@@ -116,64 +116,64 @@ class TestCovers:
     @pytest.mark.parametrize(
         "within, coverage, expected",
         [
-            (Within(), KERNEL_RECORD, True),
+            (Within(), KERNEL_DOCUMENT, True),
             (Within(engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, ()), True),
             (Within(engine_uuids=(ENGINE_A,)), Coverage(ENGINE_B, None, ()), False),
             (Within(engine_uuids=("*",)), Coverage(ENGINE_B, None, ()), True),
-            (Within(engine_uuids=("*",)), KERNEL_RECORD, False),
+            (Within(engine_uuids=("*",)), KERNEL_DOCUMENT, False),
             (Within(standard_module_uuids=(PACKAGE_A,)), Coverage(None, PACKAGE_A, ()), True),
-            (Within(standard_module_uuids=(PACKAGE_A,)), KERNEL_RECORD, False),
-            (Within(scope_kinds=("repository-wide",)), KERNEL_RECORD, True),
+            (Within(standard_module_uuids=(PACKAGE_A,)), KERNEL_DOCUMENT, False),
+            (Within(scope_kinds=("repository-wide",)), KERNEL_DOCUMENT, True),
             (Within(scope_kinds=("repository-wide",)), Coverage(None, PACKAGE_A, ()), False),
             (Within(scope_kinds=("standard-module",)), Coverage(None, PACKAGE_A, ()), True),
-            (Within(concerns=("vocabulary", "privacy")), KERNEL_RECORD, True),
+            (Within(concerns=("vocabulary", "privacy")), KERNEL_DOCUMENT, True),
             (Within(concerns=("vocabulary",)), Coverage(None, None, ("vocabulary", "privacy")), False),
             (Within(concerns=("vocabulary",)), Coverage(None, None, ()), False),
             (Within(concerns=("*",)), Coverage(None, None, ()), False),
-            (Within(concerns=("*",)), KERNEL_RECORD, True),
+            (Within(concerns=("*",)), KERNEL_DOCUMENT, True),
             (Within(result_kinds=("use-case",)), Coverage(None, None, (), "use-case"), True),
             (Within(result_kinds=("use-case",)), Coverage(None, None, (), "design"), False),
-            (Within(result_kinds=("*",)), KERNEL_RECORD, False),
-            (Within(engine_uuids=()), KERNEL_RECORD, False),  # refused where written; covers nothing if read
-            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_A), True),
-            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, (), recorded_by_engine_uuid=ENGINE_B), False),
-            (Within(recorded_by_engine_uuids=("*",)), Coverage(None, None, (), recorded_by_engine_uuid=ENGINE_B), True),
-            (Within(recorded_by_engine_uuids=("*",)), KERNEL_RECORD, False),
-            (Within(recorded_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, ()), False),
+            (Within(result_kinds=("*",)), KERNEL_DOCUMENT, False),
+            (Within(engine_uuids=()), KERNEL_DOCUMENT, False),  # refused where written; covers nothing if read
+            (Within(written_by_engine_uuids=(ENGINE_A,)), Coverage(None, None, (), written_by_engine_uuid=ENGINE_A), True),
+            (Within(written_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, (), written_by_engine_uuid=ENGINE_B), False),
+            (Within(written_by_engine_uuids=("*",)), Coverage(None, None, (), written_by_engine_uuid=ENGINE_B), True),
+            (Within(written_by_engine_uuids=("*",)), KERNEL_DOCUMENT, False),
+            (Within(written_by_engine_uuids=(ENGINE_A,)), Coverage(ENGINE_A, None, ()), False),
         ],
     )
-    def test_a_record_is_covered_only_when_it_matches_every_key(self, within: Within, coverage: Coverage, expected: bool) -> None:
+    def test_a_document_is_covered_only_when_it_matches_every_key(self, within: Within, coverage: Coverage, expected: bool) -> None:
         assert covers(within, coverage) is expected
 
 
 class TestDecide:
-    def test_an_allow_statement_covering_the_record_allows(self) -> None:
+    def test_an_allow_statement_covering_the_document_allows(self) -> None:
         assert (
-            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("ratify-decision"),), None), ("ratify-decision",), KERNEL_RECORD)
+            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("ratify-decision"),), None), ("ratify-decision",), KERNEL_DOCUMENT)
             is Outcome.ALLOWED
         )
 
     def test_a_capability_not_named_is_not_allowed(self) -> None:
         assert (
-            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("raise-objection"),), None), ("ratify-decision",), KERNEL_RECORD)
+            decide(grant(ROOT_GRANT, ROOT_HOLDER, (allow("raise-objection"),), None), ("ratify-decision",), KERNEL_DOCUMENT)
             is Outcome.NOT_ALLOWED
         )
 
     def test_a_deny_is_checked_before_every_allow(self) -> None:
         statements = (allow("ratify-decision"), deny("ratify-decision", concerns=("vocabulary",)))
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.DENIED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_DOCUMENT) is Outcome.DENIED
 
-    def test_a_deny_that_does_not_cover_the_record_leaves_the_allow(self) -> None:
+    def test_a_deny_that_does_not_cover_the_document_leaves_the_allow(self) -> None:
         statements = (allow("ratify-decision"), deny("ratify-decision", concerns=("privacy",)))
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.ALLOWED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_DOCUMENT) is Outcome.ALLOWED
 
     def test_an_allow_with_conditions_covers_nothing_until_they_are_evaluated(self) -> None:
         statements = (allow("ratify-decision", conditions=True),)
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.NOT_ALLOWED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_DOCUMENT) is Outcome.NOT_ALLOWED
 
     def test_a_deny_with_conditions_denies_as_if_it_had_none(self) -> None:
         statements = (allow("ratify-decision"), deny("ratify-decision", conditions=True))
-        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_RECORD) is Outcome.DENIED
+        assert decide(grant(ROOT_GRANT, ROOT_HOLDER, statements, None), ("ratify-decision",), KERNEL_DOCUMENT) is Outcome.DENIED
 
 
 class TestReach:
@@ -330,7 +330,7 @@ class TestModuleCapabilities:
         known = CAPABILITIES | {"confirm-use-case"}
         assert statement_problems([{"effect": "allow", "capabilities": ["confirm-use-case"]}], known, EFFECTS, SCOPES) == []
 
-    def records(self, *statements: Statement) -> GrantRecords:
+    def documents(self, *statements: Statement) -> GrantRecords:
         root = grant(ROOT_GRANT, ROOT_HOLDER, statements, mark(ROOT_HOLDER, "grant-capability", None), basis="bootstrap")
         return grant_records([root], MEMBERS)
 
@@ -339,20 +339,20 @@ class TestModuleCapabilities:
         return mark(ROOT_HOLDER, "confirm-use-case", ROOT_GRANT, covered=replace(self.USE_CASE, module_slug=module_slug))
 
     def test_a_qualified_grant_entitles_a_mark_on_its_modules_kind(self) -> None:
-        assert chain_problems(self.confirmation(), self.records(allow(self.QUALIFIED))) == []
+        assert chain_problems(self.confirmation(), self.documents(allow(self.QUALIFIED))) == []
 
     def test_a_qualified_grant_entitles_nothing_on_another_modules_kind_or_a_kind_no_module_declares(self) -> None:
-        records = self.records(allow(self.QUALIFIED))
-        assert any("does not allow" in problem for problem in chain_problems(self.confirmation("other-module"), records))
-        assert any("does not allow" in problem for problem in chain_problems(self.confirmation(None), records))
+        documents = self.documents(allow(self.QUALIFIED))
+        assert any("does not allow" in problem for problem in chain_problems(self.confirmation("other-module"), documents))
+        assert any("does not allow" in problem for problem in chain_problems(self.confirmation(None), documents))
 
     def test_a_bare_grant_entitles_a_mark_on_a_selected_modules_kind(self) -> None:
-        assert chain_problems(self.confirmation(), self.records(allow("confirm-use-case"))) == []
+        assert chain_problems(self.confirmation(), self.documents(allow("confirm-use-case"))) == []
 
     def test_a_deny_under_either_name_refuses(self) -> None:
         for denied in (self.QUALIFIED, "confirm-use-case"):
-            records = self.records(allow("confirm-use-case", self.QUALIFIED), deny(denied))
-            assert any("denies" in problem for problem in chain_problems(self.confirmation(), records))
+            documents = self.documents(allow("confirm-use-case", self.QUALIFIED), deny(denied))
+            assert any("denies" in problem for problem in chain_problems(self.confirmation(), documents))
 
     @pytest.mark.parametrize(
         "first, second, expected",
@@ -374,58 +374,58 @@ class TestModuleCapabilities:
         [("confirm-use-case", "use-case/confirm-use-case"), ("use-case/confirm-use-case", "confirm-use-case")],
     )
     def test_a_signers_deny_under_either_name_stops_giving_the_other(self, denied: str, given: str) -> None:
-        signer = self.records(allow("confirm-use-case", self.QUALIFIED, "grant-capability"), deny(denied))
+        signer = self.documents(allow("confirm-use-case", self.QUALIFIED, "grant-capability"), deny(denied))
         granted = delegated(allow(given))
         problems = grant_problems(granted, grant_records([*signer.grants.values(), granted], MEMBERS))
         assert any("beyond what" in problem for problem in problems)
 
     def test_a_deny_of_another_modules_capability_leaves_this_modules(self) -> None:
-        signer = self.records(allow(self.QUALIFIED, "grant-capability"), deny("other-module/confirm-use-case"))
+        signer = self.documents(allow(self.QUALIFIED, "grant-capability"), deny("other-module/confirm-use-case"))
         granted = delegated(allow(self.QUALIFIED))
         assert grant_problems(granted, grant_records([*signer.grants.values(), granted], MEMBERS)) == []
 
     def test_a_qualified_capability_is_given_only_by_a_member_who_holds_it(self) -> None:
-        holding = self.records(allow(self.QUALIFIED, "grant-capability"))
+        holding = self.documents(allow(self.QUALIFIED, "grant-capability"))
         given = delegated(allow(self.QUALIFIED))
         assert grant_problems(given, grant_records([*holding.grants.values(), given], MEMBERS)) == []
-        lacking = self.records(allow("confirm-use-case", "grant-capability"))
+        lacking = self.documents(allow("confirm-use-case", "grant-capability"))
         problems = grant_problems(given, grant_records([*lacking.grants.values(), given], MEMBERS))
         assert any("beyond what" in problem for problem in problems)
 
 
 class TestChain:
-    def records(self, *grants: Grant, members: list[Member] | None = None) -> GrantRecords:
+    def documents(self, *grants: Grant, members: list[Member] | None = None) -> GrantRecords:
         return grant_records([ROOT, *grants], MEMBERS if members is None else members)
 
     def test_a_root_entitles_its_holder(self) -> None:
-        assert chain_problems(mark(ROOT_HOLDER, "ratify-decision", ROOT_GRANT, covered=KERNEL_RECORD), self.records()) == []
+        assert chain_problems(mark(ROOT_HOLDER, "ratify-decision", ROOT_GRANT, covered=KERNEL_DOCUMENT), self.documents()) == []
 
     def test_a_delegated_grant_entitles_its_holder(self) -> None:
-        signed = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_RECORD)
-        assert chain_problems(signed, self.records(delegated())) == []
+        signed = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_DOCUMENT)
+        assert chain_problems(signed, self.documents(delegated())) == []
 
     def test_a_mark_naming_no_grant_has_no_chain(self) -> None:
-        assert chain_problems(mark(DELEGATE, "ratify-decision", None), self.records()) == []
+        assert chain_problems(mark(DELEGATE, "ratify-decision", None), self.documents()) == []
 
     @pytest.mark.parametrize(
         "signed, expected",
         [
-            (mark(DELEGATE, "ratify-decision", THIRD_GRANT, covered=KERNEL_RECORD), "is not a grant"),
-            (mark(OUTSIDER, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_RECORD), "held by another member"),
-            (mark(DELEGATE, "raise-objection", DELEGATED_GRANT, covered=KERNEL_RECORD), "does not allow raise-objection"),
+            (mark(DELEGATE, "ratify-decision", THIRD_GRANT, covered=KERNEL_DOCUMENT), "is not a grant"),
+            (mark(OUTSIDER, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_DOCUMENT), "held by another member"),
+            (mark(DELEGATE, "raise-objection", DELEGATED_GRANT, covered=KERNEL_DOCUMENT), "does not allow raise-objection"),
             (mark(DELEGATE, "ratify-decision", DELEGATED_GRANT), "covered_as"),
-            (mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY - datetime.timedelta(days=1), KERNEL_RECORD), "not yet in force"),
+            (mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY - datetime.timedelta(days=1), KERNEL_DOCUMENT), "not yet in force"),
         ],
     )
     def test_each_mark_breach_is_found(self, signed: Mark, expected: str) -> None:
-        problems = chain_problems(signed, self.records(delegated()))
+        problems = chain_problems(signed, self.documents(delegated()))
         assert any(expected in problem for problem in problems), problems
 
     def test_a_deny_is_reported(self) -> None:
-        records = self.records(delegated(allow("ratify-decision"), deny("ratify-decision", concerns=("vocabulary",))))
+        documents = self.documents(delegated(allow("ratify-decision"), deny("ratify-decision", concerns=("vocabulary",))))
         assert any(
             "denies" in problem
-            for problem in chain_problems(mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_RECORD), records)
+            for problem in chain_problems(mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_DOCUMENT), documents)
         )
 
     @pytest.mark.parametrize(
@@ -438,14 +438,14 @@ class TestChain:
     )
     def test_the_grant_must_hold_on_the_day(self, changes: dict[str, Any], expected: str | None) -> None:
         problems = chain_problems(
-            mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_RECORD), self.records(delegated(**changes))
+            mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, covered=KERNEL_DOCUMENT), self.documents(delegated(**changes))
         )
         assert (problems == []) if expected is None else any(expected in problem for problem in problems)
 
     def test_an_expired_grant_entitles_nothing(self) -> None:
-        records = self.records(delegated(expires_on=DAY))
-        later = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY + datetime.timedelta(days=1), KERNEL_RECORD)
-        assert any("expired" in problem for problem in chain_problems(later, records))
+        documents = self.documents(delegated(expires_on=DAY))
+        later = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY + datetime.timedelta(days=1), KERNEL_DOCUMENT)
+        assert any("expired" in problem for problem in chain_problems(later, documents))
 
     def test_a_superseded_grant_ends_on_its_successors_day(self) -> None:
         successor = grant(
@@ -455,26 +455,27 @@ class TestChain:
             mark(ROOT_HOLDER, "grant-capability", ROOT_GRANT, DAY + datetime.timedelta(days=2)),
             ends=(DELEGATED_GRANT,),
         )
-        records = self.records(delegated(), successor)
-        before = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY + datetime.timedelta(days=1), KERNEL_RECORD)
-        after = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY + datetime.timedelta(days=2), KERNEL_RECORD)
-        assert chain_problems(before, records) == []
-        assert any("was ended" in problem for problem in chain_problems(after, records))
+        documents = self.documents(delegated(), successor)
+        before = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY + datetime.timedelta(days=1), KERNEL_DOCUMENT)
+        after = mark(DELEGATE, "ratify-decision", DELEGATED_GRANT, DAY + datetime.timedelta(days=2), KERNEL_DOCUMENT)
+        assert chain_problems(before, documents) == []
+        assert any("was ended" in problem for problem in chain_problems(after, documents))
 
     def test_a_member_who_left_ends_every_grant_beneath_theirs(self) -> None:
         third = grant(THIRD_GRANT, OUTSIDER, (allow("ratify-decision"),), mark(DELEGATE, "grant-capability", DELEGATED_GRANT))
         left = DAY + datetime.timedelta(days=3)
         members = [member(ROOT_HOLDER), member(DELEGATE, "left", left), member(OUTSIDER)]
-        records = self.records(delegated(allow("ratify-decision", "grant-capability")), third, members=members)
+        documents = self.documents(delegated(allow("ratify-decision", "grant-capability")), third, members=members)
         assert (
-            chain_problems(mark(OUTSIDER, "ratify-decision", THIRD_GRANT, DAY + datetime.timedelta(days=1), KERNEL_RECORD), records) == []
+            chain_problems(mark(OUTSIDER, "ratify-decision", THIRD_GRANT, DAY + datetime.timedelta(days=1), KERNEL_DOCUMENT), documents)
+            == []
         )
-        late = chain_problems(mark(OUTSIDER, "ratify-decision", THIRD_GRANT, left, KERNEL_RECORD), records)
+        late = chain_problems(mark(OUTSIDER, "ratify-decision", THIRD_GRANT, left, KERNEL_DOCUMENT), documents)
         assert any("left on" in problem for problem in late)
 
     def test_a_grant_to_a_non_member_is_refused(self) -> None:
         assert any(
-            "not a member" in problem for problem in grant_problems(delegated(), self.records(delegated(), members=[member(ROOT_HOLDER)]))
+            "not a member" in problem for problem in grant_problems(delegated(), self.documents(delegated(), members=[member(ROOT_HOLDER)]))
         )
 
     @pytest.mark.parametrize(
@@ -488,7 +489,7 @@ class TestChain:
     )
     def test_each_issuing_breach_is_found(self, statements: tuple[Statement, ...], signer: str, under: str | None, expected: str) -> None:
         given = delegated(*statements, signer=signer, under=under)
-        assert any(expected in problem for problem in grant_problems(given, self.records(given)))
+        assert any(expected in problem for problem in grant_problems(given, self.documents(given)))
 
     def test_a_member_gives_only_what_they_hold(self) -> None:
         narrow_root = grant(
@@ -534,31 +535,31 @@ class TestChain:
         assert root_problems(grant_records([ROOT, replacing], MEMBERS)) == []
 
     def test_validity_needs_a_mark(self) -> None:
-        assert validity_problem(grant(ROOT_GRANT, ROOT_HOLDER, (EVERYTHING,), None), DAY, self.records()) is not None
+        assert validity_problem(grant(ROOT_GRANT, ROOT_HOLDER, (EVERYTHING,), None), DAY, self.documents()) is not None
 
 
 class TestCoverage:
-    def test_a_repository_record_is_covered_as_its_own_facts(self) -> None:
+    def test_a_repository_document_is_covered_as_its_own_facts(self) -> None:
         fields = {"scope": {"scope_kind": "repository-wide"}, "concerns": ["vocabulary"]}
-        assert record_coverage("decision", fields, ENGINE_A, "ratify-decision", None) == Coverage(ENGINE_A, None, ("vocabulary",))
+        assert document_coverage("decision", fields, ENGINE_A, "ratify-decision", None) == Coverage(ENGINE_A, None, ("vocabulary",))
 
-    def test_a_record_scoped_to_a_standard_module_is_covered_as_that_modules_uuid(self) -> None:
-        coverage = record_coverage("decision", {"scope": module_scope(PACKAGE_A), "concerns": []}, ENGINE_A, "ratify-decision", None)
+    def test_a_document_scoped_to_a_standard_module_is_covered_as_that_modules_uuid(self) -> None:
+        coverage = document_coverage("decision", {"scope": module_scope(PACKAGE_A), "concerns": []}, ENGINE_A, "ratify-decision", None)
         assert coverage == Coverage(ENGINE_A, PACKAGE_A, ())
         assert isinstance(coverage, Coverage) and coverage.as_mapping()["standard_module_uuid"] == PACKAGE_A
-        other = record_coverage("decision", {"scope": module_scope(ENGINE_B), "concerns": []}, ENGINE_A, "ratify-decision", None)
+        other = document_coverage("decision", {"scope": module_scope(ENGINE_B), "concerns": []}, ENGINE_A, "ratify-decision", None)
         assert isinstance(other, Coverage) and other.standard_module_uuid == ENGINE_B
 
     def test_a_grant_narrowed_to_a_standard_module_covers_a_change_scoped_to_it_and_no_other(self) -> None:
         """Every Change once said `repository`, so a statement narrowed to a module could never cover one."""
         narrowed = grant(ROOT_GRANT, ROOT_HOLDER, (allow("ratify-change", standard_module_uuids=(PACKAGE_A,)),), None)
-        about_the_module = record_coverage(
+        about_the_module = document_coverage(
             "change", {"scope": module_scope(PACKAGE_A), "concerns": ["vocabulary"]}, ENGINE_A, "ratify-change", None
         )
-        repository_wide = record_coverage(
+        repository_wide = document_coverage(
             "change", {"scope": {"scope_kind": "repository-wide"}, "concerns": ["vocabulary"]}, ENGINE_A, "ratify-change", None
         )
-        about_another = record_coverage(
+        about_another = document_coverage(
             "change", {"scope": module_scope(ENGINE_B), "concerns": ["vocabulary"]}, ENGINE_A, "ratify-change", None
         )
         assert isinstance(about_the_module, Coverage) and isinstance(repository_wide, Coverage) and isinstance(about_another, Coverage)
@@ -570,33 +571,33 @@ class TestCoverage:
         assert decide(by_kind, ("ratify-change",), repository_wide) is Outcome.NOT_ALLOWED
 
     def test_a_result_is_covered_as_its_kind(self) -> None:
-        assert record_coverage("use_case", {}, None, "ratify-result", None) == Coverage(None, None, (), "use_case")
+        assert document_coverage("use_case", {}, None, "ratify-result", None) == Coverage(None, None, (), "use_case")
 
     def test_a_standard_modules_kind_is_covered_as_that_modules(self) -> None:
-        """The declaring module is a fact the mark keeps, so a qualified grant is checked against it, not the record's place."""
-        coverage = record_coverage("use-case", {}, None, "confirm-use-case", "use-case")
+        """The declaring module is a fact the mark keeps, so a qualified grant is checked against it, not the document's place."""
+        coverage = document_coverage("use-case", {}, None, "confirm-use-case", "use-case")
         assert coverage == Coverage(None, None, (), None, "use-case")
         assert isinstance(coverage, Coverage) and coverage.as_mapping() == {"concerns": [], "module_slug": "use-case"}
 
-    def test_a_change_is_covered_as_recorded_by_its_engine(self) -> None:
-        fields = {"concerns": ["vocabulary"], "recorded_by": {"engine_uuid": ENGINE_B, "member_uuid": MEMBER}}
-        coverage = record_coverage("change", fields, ENGINE_A, "ratify-change", None)
-        assert coverage == Coverage(ENGINE_A, None, ("vocabulary",), recorded_by_engine_uuid=ENGINE_B)
-        assert isinstance(coverage, Coverage) and coverage.as_mapping()["recorded_by_engine_uuid"] == ENGINE_B
+    def test_a_change_is_covered_as_written_by_its_engine(self) -> None:
+        fields = {"concerns": ["vocabulary"], "written_by": {"engine_uuid": ENGINE_B, "member_uuid": MEMBER}}
+        coverage = document_coverage("change", fields, ENGINE_A, "ratify-change", None)
+        assert coverage == Coverage(ENGINE_A, None, ("vocabulary",), written_by_engine_uuid=ENGINE_B)
+        assert isinstance(coverage, Coverage) and coverage.as_mapping()["written_by_engine_uuid"] == ENGINE_B
         assert covered_as_problems(coverage.as_mapping()) == []
-        assert covered_as_problems({"concerns": [], "recorded_by_engine_uuid": "not-a-uuid"}) != []
+        assert covered_as_problems({"concerns": [], "written_by_engine_uuid": "not-a-uuid"}) != []
 
-    @pytest.mark.parametrize("recorded_by", [{"member_uuid": MEMBER}, "an engine", None])
-    def test_a_change_no_engine_recorded_is_covered_as_recorded_by_none(self, recorded_by: object) -> None:
-        coverage = record_coverage("change", {"concerns": [], "recorded_by": recorded_by}, ENGINE_A, "ratify-change", None)
-        assert isinstance(coverage, Coverage) and coverage.recorded_by_engine_uuid is None
+    @pytest.mark.parametrize("written_by", [{"member_uuid": MEMBER}, "an engine", None])
+    def test_a_change_no_engine_wrote_is_covered_as_written_by_none(self, written_by: object) -> None:
+        coverage = document_coverage("change", {"concerns": [], "written_by": written_by}, ENGINE_A, "ratify-change", None)
+        assert isinstance(coverage, Coverage) and coverage.written_by_engine_uuid is None
 
     @pytest.mark.parametrize(
         "fields",
         [{"scope": "writing"}, {"scope": "repository"}, {"scope": {"scope_kind": "standard-module"}}, {"concerns": "vocabulary"}],
     )
     def test_what_cannot_be_covered_is_named(self, fields: dict[str, object]) -> None:
-        assert isinstance(record_coverage("decision", fields, None, "ratify-decision", None), str)
+        assert isinstance(document_coverage("decision", fields, None, "ratify-decision", None), str)
 
 
 # A workspace holding members and grants, written as files.
@@ -612,14 +613,16 @@ WORKSPACE_IDENTITY = f'workspace_uuid: {WORKSPACE}\nworkspace_slug: the-group\nw
 
 
 def member_text(member_uuid: str, slug: str, extra: str = "") -> str:
-    header = f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\nrecord_schema_version: 2\nmember_status: active\n{extra}'
+    header = (
+        f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\ndocument_schema_version: 3\nmember_status: active\n{extra}'
+    )
     return f"---\n{header}---\n\n# A member\n\n## Member\n\nA role.\n"
 
 
 def grant_text(grant_uuid: str, slug: str, holder: str, basis: str, statements: str, ratified: str | None, extra: str = "") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\nrecord_schema_version: 3\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
+        f'---\ngrant_uuid: {grant_uuid}\ngrant_slug: {slug}\ntitle: "A grant"\ndocument_schema_version: 4\nmember_uuid: {holder}\nbasis: {basis}\n'  # noqa: E501
         f"starts_on: {slug[:10]}\nstatements:\n{statements}{extra}{signed}---\n\n# A grant\n\n## Grant\n\nWhat.\n\n## Basis\n\nWhy.\n"
     )
 
@@ -627,15 +630,15 @@ def grant_text(grant_uuid: str, slug: str, holder: str, basis: str, statements: 
 ROOT_MARK = f"{{member_uuid: {ROOT_HOLDER}, capability: grant-capability, ratified_on: 2026-12-07, source: {SOURCE}}}"
 GIVEN_MARK = (
     f"{{member_uuid: {ROOT_HOLDER}, capability: grant-capability, "
-    f'grant: {{record_kind: grant, record_uuid: {ROOT_GRANT}, record_title: "A grant"}}, '
+    f'grant: {{document_kind: grant, document_uuid: {ROOT_GRANT}, document_title: "A grant"}}, '
     f"covered_as: {{concerns: []}}, ratified_on: 2026-12-07, source: {SOURCE}}}"
 )
 ALL_STATEMENT = "  - {effect: allow, capabilities: [ratify-decision, grant-capability, raise-objection]}\n"
 VOCABULARY_STATEMENT = "  - {effect: allow, capabilities: [ratify-decision], within: {concerns: [vocabulary]}}\n"
 
 
-# The indexed kinds these fixtures write by hand, by directory, with a UUID for each index; `write` lists each record as
-# engine-record would, so the fixtures stay clean of RECORD_INDEXED.
+# The indexed kinds these fixtures write by hand, by directory, with a UUID for each index; `write` lists each document as
+# engine-document would, so the fixtures stay clean of DOCUMENT_INDEXED.
 INDEXED_DIRECTORIES = {
     "members": ("member", fixed_uuid(951, 4)),
     "grants": ("grant", fixed_uuid(952, 4)),
@@ -659,7 +662,7 @@ def list_in_index(root: Path, directory: str, text: str) -> None:
         return
     index = root / directory / "registry.md"
     if not index.is_file():
-        header = f'---\nregistry_uuid: {index_uuid}\nregistry_slug: {directory}\ntitle: "{directory.title()}"\nrecord_schema_version: 1\n'
+        header = f'---\nregistry_uuid: {index_uuid}\nregistry_slug: {directory}\ntitle: "{directory.title()}"\ndocument_schema_version: 2\n'
         index.write_text(f"{header}standing: active\n---\n\n# {directory.title()}\n\nThe index.\n\n| Record | Title |\n| --- | --- |\n")
     row = f"| `{kind}:{slug}` | {slug} |\n"
     if row not in index.read_text(encoding="utf-8"):
@@ -686,7 +689,7 @@ def run_lint(
     root: Path, changed: frozenset[str] | None = None, reader: WorkspaceReader | None = None, with_notices: bool = False
 ) -> list[Finding]:
     kinds = kernel_kinds()
-    read: WorkspaceReader = reader if reader is not None else (lambda _uuid: WorkspaceRecords(unresolved="no directory in this test"))
+    read: WorkspaceReader = reader if reader is not None else (lambda _uuid: WorkspaceDocuments(unresolved="no directory in this test"))
     config = read_config(root, kinds)
     findings = lint_repository(root, config, kernel_vocabularies(kinds), changed, kinds, read_workspace=read)
     return [finding for finding in findings if with_notices or config.severities[finding.check_id] != "notice"]
@@ -699,7 +702,7 @@ def ids(findings: list[Finding]) -> list[str]:
 def decision_record(slug: str, ratified: str | None = None, concerns: str = "[vocabulary]") -> str:
     signed = f"ratified: {ratified}\n" if ratified else ""
     return (
-        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\nrecord_schema_version: 3\n'
+        f'---\ndecision_uuid: {fixed_uuid(901, 4)}\ndecision_slug: {slug}\ntitle: "A ruling"\ndocument_schema_version: 4\n'
         "scope: {scope_kind: repository-wide}\n"
         f"decided_on: {slug[:10]}\nconcerns: {concerns}\n{signed}---\n\n# A ruling\n\n## Challenge Statement\n\n## Decision\n\n"
         "## Rationale\n\n**When to revisit:** never.\n\n## Options Considered\n\n### One\n\n### Two\n\n"
@@ -711,7 +714,7 @@ def decision_record(slug: str, ratified: str | None = None, concerns: str = "[vo
 def delegate_mark(grant_uuid: str = DELEGATED_GRANT, concerns: str = "[vocabulary]", workspace: str = "") -> str:
     return (
         f"{{member_uuid: {DELEGATE}, capability: ratify-decision, "
-        f'grant: {{record_kind: grant, record_uuid: {grant_uuid}, record_title: "A grant"{workspace}}}, '
+        f'grant: {{document_kind: grant, document_uuid: {grant_uuid}, document_title: "A grant"{workspace}}}, '
         f"covered_as: {{concerns: {concerns}}}, ratified_on: 2026-12-08, source: {SOURCE}}}"
     )
 
@@ -729,7 +732,7 @@ class TestLintInAWorkspace:
         )
         assert ids(run_lint(workspace)) == ["GRANT_CHAIN"]
 
-    def test_covered_as_must_match_a_changed_record(self, workspace: Path) -> None:
+    def test_covered_as_must_match_a_changed_document(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling", delegate_mark(), "[vocabulary, privacy]"))
         assert ids(run_lint(workspace, frozenset({path}))) == ["GRANT_CHAIN"]
@@ -816,7 +819,7 @@ class TestLintInAWorkspace:
     )
     def test_a_malformed_grant_setting_is_refused(self, workspace: Path, setting: str) -> None:
         write(workspace, ".engine-lint.yaml", WORKSPACE_LINT.replace("workspace_identity_file: workspace.yaml\n", "") + setting)
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             read_config(workspace, kernel_kinds())
 
 
@@ -869,18 +872,18 @@ class TestAnotherWorkspace:
     def test_a_grant_in_the_named_workspace_is_read_from_its_default_branch(self, workspace: Path, tmp_path: Path) -> None:
         committed(workspace)
         root = self.kernel_like(tmp_path, delegate_mark(workspace=f", workspace_uuid: {WORKSPACE}"))
-        assert run_lint(root, reader=lambda uuid: read_workspace_records(uuid, {WORKSPACE: workspace})) == []
+        assert run_lint(root, reader=lambda uuid: read_workspace_documents(uuid, {WORKSPACE: workspace})) == []
 
     def test_an_uncommitted_grant_is_not_relied_on(self, workspace: Path, tmp_path: Path) -> None:
         committed(workspace)
         write(workspace, f"grants/{DELEGATED_SLUG}.md", "changed on disk only")
         root = self.kernel_like(tmp_path, delegate_mark(workspace=f", workspace_uuid: {WORKSPACE}"))
-        assert run_lint(root, reader=lambda uuid: read_workspace_records(uuid, {WORKSPACE: workspace})) == []
+        assert run_lint(root, reader=lambda uuid: read_workspace_documents(uuid, {WORKSPACE: workspace})) == []
 
     def test_an_absent_workspace_is_unresolved(self, tmp_path: Path) -> None:
         root = self.kernel_like(tmp_path, delegate_mark(workspace=f", workspace_uuid: {WORKSPACE}"))
-        assert run_lint(root, reader=lambda uuid: read_workspace_records(uuid, {})) == []
-        findings = run_lint(root, reader=lambda uuid: read_workspace_records(uuid, {}), with_notices=True)
+        assert run_lint(root, reader=lambda uuid: read_workspace_documents(uuid, {})) == []
+        findings = run_lint(root, reader=lambda uuid: read_workspace_documents(uuid, {}), with_notices=True)
         assert "GRANT_UNRESOLVED" in ids(findings)
 
     def test_a_clone_without_the_workspace_passes_lint_with_a_notice(
@@ -896,12 +899,12 @@ class TestAnotherWorkspace:
     def test_a_directory_entry_pointing_at_another_workspace_is_unresolved(self, workspace: Path, tmp_path: Path) -> None:
         write(workspace, "workspace.yaml", WORKSPACE_IDENTITY.replace(WORKSPACE, fixed_uuid(802, 4)))
         committed(workspace)
-        found = read_workspace_records(WORKSPACE, {WORKSPACE: workspace})
+        found = read_workspace_documents(WORKSPACE, {WORKSPACE: workspace})
         assert found.unresolved is not None and "workspace.yaml" in found.unresolved
 
     def test_a_workspace_without_a_default_branch_is_unresolved(self, workspace: Path) -> None:
         git(workspace, "init", "-q", "-b", "trunk")
-        assert read_workspace_records(WORKSPACE, {WORKSPACE: workspace}).unresolved is not None
+        assert read_workspace_documents(WORKSPACE, {WORKSPACE: workspace}).unresolved is not None
 
     def test_the_directory_file(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         directory = tmp_path / "workspaces.yaml"
@@ -925,13 +928,13 @@ class TestAnotherWorkspace:
         ],
     )
     def test_a_malformed_directory_is_refused(self, raw: object) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             parse_workspace_directory(raw, "workspaces.yaml")
 
     def test_an_unparseable_directory_is_refused(self, tmp_path: Path) -> None:
         directory = tmp_path / "workspaces.yaml"
         directory.write_text("workspaces: [unclosed\n")
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             read_workspace_directory(directory)
 
     @pytest.mark.parametrize(
@@ -947,16 +950,16 @@ class TestAnotherWorkspace:
 
 
 class TestRatify:
-    def ratify(self, root: Path, record: str, ratification: Ratification) -> list[str]:
+    def ratify(self, root: Path, document: str, ratification: Ratification) -> list[str]:
         kinds = kernel_kinds()
         result = ratify_record(
             root,
-            record,
+            document,
             ratification,
             read_config(root, kinds),
             kinds,
             kernel_vocabularies(kinds),
-            lambda _uuid: WorkspaceRecords(unresolved="none"),
+            lambda _uuid: WorkspaceDocuments(unresolved="none"),
             {},
             None,
         )
@@ -967,7 +970,7 @@ class TestRatify:
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
         assert self.ratify(workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), SOURCE, DELEGATED_GRANT)) == []
         text = (workspace / path).read_text()
-        assert f"grant: {{record_kind: grant, record_uuid: {DELEGATED_GRANT}" in text and "covered_as: {concerns: [vocabulary]}" in text
+        assert f"grant: {{document_kind: grant, document_uuid: {DELEGATED_GRANT}" in text and "covered_as: {concerns: [vocabulary]}" in text
         assert run_lint(workspace, frozenset({path})) == []
 
     def test_a_mark_the_grant_does_not_entitle_is_refused_and_nothing_is_written(self, workspace: Path) -> None:
@@ -990,7 +993,7 @@ class TestRatify:
                 "bootstrap",
                 ALL_STATEMENT,
                 None,
-                f'supersedes: [{{record_kind: grant, record_uuid: {ROOT_GRANT}, record_title: "A grant"}}]\n',
+                f'supersedes: [{{document_kind: grant, document_uuid: {ROOT_GRANT}, document_title: "A grant"}}]\n',
             ),
         )
         with pytest.raises(InvalidArgument, match="own holder"):
@@ -1026,15 +1029,15 @@ class TestRatify:
         assert 'stated_at: "2026-12-08T18:00:00Z"' in (workspace / path).read_text()
 
     @pytest.mark.parametrize(
-        "record, expected",
+        "document, expected",
         [
             ("members/founder.md", "not signed"),
-            ("decisions/absent.md", "not a record"),
+            ("decisions/absent.md", "not a governed document"),
         ],
     )
-    def test_what_cannot_be_ratified_is_refused(self, workspace: Path, record: str, expected: str) -> None:
+    def test_what_cannot_be_ratified_is_refused(self, workspace: Path, document: str, expected: str) -> None:
         with pytest.raises(InvalidArgument, match=expected):
-            self.ratify(workspace, record, Ratification(ROOT_HOLDER, DAY, SOURCE))
+            self.ratify(workspace, document, Ratification(ROOT_HOLDER, DAY, SOURCE))
 
     def test_a_decision_inside_a_standard_module_is_ratified(self, workspace: Path) -> None:
         path = "standard-modules/a-module/decisions/2026/12/2026-12-08-a-ruling.md"
@@ -1046,10 +1049,10 @@ class TestRatify:
     def test_a_decision_under_standard_modules_without_a_module_is_refused(self, workspace: Path) -> None:
         path = "standard-modules/a-module/decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        with pytest.raises(InvalidArgument, match="not a record"):
+        with pytest.raises(InvalidArgument, match="not a governed document"):
             self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T10:00:00Z"))
 
-    def test_a_later_mark_replaces_the_earlier_while_the_record_is_unmerged(self, workspace: Path) -> None:
+    def test_a_later_mark_replaces_the_earlier_while_the_document_is_unmerged(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
         self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T10:00:00Z"))
@@ -1118,18 +1121,18 @@ class TestRatify:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
         common = ["ratify", path, "--root", str(workspace), "--member-uuid", DELEGATE, "--source", SOURCE, "--date", "2026-12-08"]
-        assert record_main([*common, "--stated-at", "2026-12-08T06:00:00-12:00"]) == 2
+        assert document_main([*common, "--stated-at", "2026-12-08T06:00:00-12:00"]) == 2
         stated = ["--stated-at", "2026-12-08T10:00:00Z"]
         with pytest.raises(SystemExit):
-            record_main([*common, *stated, "--quote", "Approved."])  # a mark keeps no words of the approval
-        assert record_main([*common, *stated, "--grant-uuid", DELEGATED_GRANT]) == 2  # a stated approval records no source
+            document_main([*common, *stated, "--quote", "Approved."])  # a mark keeps no words of the approval
+        assert document_main([*common, *stated, "--grant-uuid", DELEGATED_GRANT]) == 2  # a stated approval records no source
         without_source = [entry for entry in common if entry not in ("--source", SOURCE)]
-        assert record_main([*without_source, "--grant-uuid", DELEGATED_GRANT]) == 2  # a signature names where it was made
+        assert document_main([*without_source, "--grant-uuid", DELEGATED_GRANT]) == 2  # a signature names where it was made
         session = [*without_source, "--source", "https://host.invalid/code/session_01ABCDEF", "--grant-uuid", DELEGATED_GRANT]
-        assert record_main(session) == 2
+        assert document_main(session) == 2
         assert "ratified:" not in (workspace / path).read_text()
-        assert record_main([*common, "--grant-uuid", THIRD_GRANT]) == 2
-        assert record_main([*common, "--grant-uuid", DELEGATED_GRANT]) == 0
+        assert document_main([*common, "--grant-uuid", THIRD_GRANT]) == 2
+        assert document_main([*common, "--grant-uuid", DELEGATED_GRANT]) == 0
         assert capsys.readouterr().out.strip() == path
 
 
@@ -1179,16 +1182,16 @@ class TestCreate:
             create_grant(tmp_path, DAY, "reading", "Raise objections", member_uuid, basis, None, ["raise-objection"], KERNEL_CAPABILITIES)
 
     def test_the_cli_creates_a_member_and_a_grant(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        assert record_main(["new", "--root", str(tmp_path), "member", "--slug", "reader", "--title", "A reader"]) == 0
+        assert document_main(["new", "--root", str(tmp_path), "member", "--slug", "reader", "--title", "A reader"]) == 0
         arguments = ["new", "--root", str(tmp_path), "grant", "--slug", "reading", "--title", "Reading", "--member-uuid", OUTSIDER]
-        assert record_main([*arguments, "--role", "standards-maintainer", "--date", "2026-12-07"]) == 0
+        assert document_main([*arguments, "--role", "standards-maintainer", "--date", "2026-12-07"]) == 0
         assert capsys.readouterr().out.splitlines() == ["members/reader.md", "grants/2026-12-07-reading.md"]
         assert "role_slug: standards-maintainer" in (tmp_path / "grants/2026-12-07-reading.md").read_text()
 
 
 class TestRetiredReferences:
-    def test_a_reference_to_a_record_retired_by_deletion_still_resolves(self, engine_repository: Path) -> None:
-        from convergence_engine_kernel.records.create import create_backlog_item
+    def test_a_reference_to_a_document_retired_by_deletion_still_resolves(self, engine_repository: Path) -> None:
+        from convergence_engine_kernel.documents.create import create_backlog_item
         from tests.conftest import lint
 
         registry_uuid = (engine_repository / "decisions" / "registry.md").read_text().splitlines()[1].split(": ")[1]
@@ -1213,5 +1216,5 @@ class TestRatifyWithoutLintConfiguration:
         path = "grants/2026-12-09-a-new-root.md"
         write(workspace, path, grant_text(THIRD_GRANT, "2026-12-09-a-new-root", ROOT_HOLDER, "bootstrap", ALL_STATEMENT, None))
         arguments = ["ratify", path, "--root", str(workspace), "--member-uuid", ROOT_HOLDER, "--source", SOURCE, "--date", "2026-12-09"]
-        assert record_main(arguments) == 0
+        assert document_main(arguments) == 0
         assert "capability: grant-capability, ratified_on: 2026-12-09" in (workspace / path).read_text()

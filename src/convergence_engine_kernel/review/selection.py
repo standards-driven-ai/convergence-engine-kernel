@@ -4,7 +4,7 @@ import datetime
 from dataclasses import dataclass
 from enum import Enum
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.review.config import ReviewConfig
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.guardrails import Guardrail
@@ -86,7 +86,7 @@ def selected_guardrails(config: ReviewConfig, available: dict[str, Guardrail]) -
     """The guardrails the configuration selects, in slug order; a selection naming no guardrail is refused."""
     missing = sorted(slug for slug in config.selected_guardrails if slug not in available)
     if missing:
-        raise MalformedRecord(f"the configuration selects guardrails that do not exist: {', '.join(missing)}")
+        raise MalformedDocument(f"the configuration selects guardrails that do not exist: {', '.join(missing)}")
     return [available[slug] for slug in sorted(config.selected_guardrails)]
 
 

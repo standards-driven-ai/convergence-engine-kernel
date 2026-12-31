@@ -11,9 +11,9 @@ from convergence_engine_kernel.change_trailers.selection import select_change
 from convergence_engine_kernel.versions.change_records import change_record_folder
 
 LINT_CONFIG = {"governed_dirs": ["changes", "decisions", "guidelines"]}
-HOOK = f'#!/bin/sh\nexec "{sys.executable}" -m convergence_engine_kernel.records.cli add-change-trailer "$1"\n'
-RECORD_UUID = "4b0c5c8e-6f3a-4d2b-9c1e-0a1b2c3d4e5f"
-OTHER_RECORD_UUID = "5c1d6d9f-7a4b-4e3c-8d2f-1b2c3d4e5f60"
+HOOK = f'#!/bin/sh\nexec "{sys.executable}" -m convergence_engine_kernel.documents.cli add-change-trailer "$1"\n'
+DOCUMENT_UUID = "4b0c5c8e-6f3a-4d2b-9c1e-0a1b2c3d4e5f"
+OTHER_DOCUMENT_UUID = "5c1d6d9f-7a4b-4e3c-8d2f-1b2c3d4e5f60"
 
 
 def change_uuid(number: int) -> str:
@@ -22,8 +22,8 @@ def change_uuid(number: int) -> str:
     return str(uuid.UUID(int=(milliseconds << 80) | (0x7 << 76) | (0x2 << 62) | number))
 
 
-def record_text(record_uuid: str, slug: str, body: str) -> str:
-    return f'---\nguideline_uuid: {record_uuid}\nguideline_slug: {slug}\ntitle: "{slug}"\n---\n\n# {slug}\n\n{body}\n'
+def document_text(document_uuid: str, slug: str, body: str) -> str:
+    return f'---\nguideline_uuid: {document_uuid}\nguideline_slug: {slug}\ntitle: "{slug}"\n---\n\n# {slug}\n\n{body}\n'
 
 
 class TrailerRepository:
@@ -65,8 +65,8 @@ class TrailerRepository:
             "concerns: [change-control]",
         ]
         if covers:
-            entries = ", ".join(f"{{record_uuid: {record}, effect: {effect}}}" for record, effect in covers)
-            lines.append(f"covers_records: [{entries}]")
+            entries = ", ".join(f"{{document_uuid: {document}, effect: {effect}}}" for document, effect in covers)
+            lines.append(f"covers_documents: [{entries}]")
         path = self.change_path(number, slug)
         self.write(path, "---\n" + "\n".join(lines) + "\n" + extra + "---\n\n# " + slug + "\n")
         return path

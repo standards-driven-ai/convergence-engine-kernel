@@ -2,21 +2,21 @@
 decision_uuid: 1a37cb35-0951-4b92-ad35-0e31bcabe26e
 decision_slug: 2026-12-08-a-waiver-lets-one-finding-pass
 title: "A waiver lets one lint or guardrail finding pass, signed, with an optional expiry"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [guardrails, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:03:36Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
-  - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
+  - {document_kind: decision, document_uuid: f380b5b6-3310-4dea-a305-a71944883c33, document_title: "The kernel's document kinds and their fields"}
+  - {document_kind: decision, document_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, document_title: "Ratification is one mark, backed by a member's grant of a capability"}
 ---
 
 # A waiver lets one lint or guardrail finding pass, signed, with an optional expiry
 
 ## Challenge Statement
 
-Some findings are right to override, and an override nobody can trace silently removes a guarantee. `decision:2026-11-26-the-kernel-record-kinds-and-their-fields` settles that a waiver is a kind of its own, covers a guardrail's finding as well as a lint finding, is signed by a member holding `waive-check` with a reason, and may carry an optional expiry; it leaves its fields, home and checks to this Decision. Until waivers exist, a finding that must be overridden can only be argued in a pull request, where no tool reads it.
+Some findings are right to override, and an override nobody can trace silently removes a guarantee. `decision:2026-11-26-the-kernel-document-kinds-and-their-fields` settles that a waiver is a kind of its own, covers a guardrail's finding as well as a lint finding, is signed by a member holding `waive-check` with a reason, and may carry an optional expiry; it leaves its fields, home and checks to this Decision. Until waivers exist, a finding that must be overridden can only be argued in a pull request, where no tool reads it.
 
 ## Decision
 
@@ -69,7 +69,7 @@ A waiver should cover exactly what its signer saw and nothing more. The content 
 
 ## Consequences
 
-- The kind is declared in `record-kinds.yaml`; `waive-check` is in use; `engine-record new waiver` writes one, computing its hash and fingerprint.
+- The kind is declared in `document-kinds.yaml`; `waive-check` is in use; `engine-document new waiver` writes one, computing its hash and fingerprint.
 - The review battery reporting a guardrail's waived finding automatically, and a report of expired waivers, are deferred with their triggers in `backlog:four-record-kinds`.
 
 ## Authors and Contributors

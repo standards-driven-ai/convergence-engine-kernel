@@ -1,5 +1,5 @@
-"""The titles a record has held, read from its file's history: a sealed record's copy of a title is the title when it was
-written, so it stays valid after the record is retitled (`artifact-types/registry.md` § The Record Header, rule 6)."""
+"""The titles a document has held, read from its file's history: a sealed record's copy of a title is the title when it was
+written, so it stays valid after the document is retitled (`artifact-types/registry.md` § The Document Header, rule 6)."""
 
 import re
 import subprocess

@@ -2,6 +2,8 @@
 kinds:
   - name: brief
     cited_as: brief
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     record_schema_version: 1
     identity_class: standing
     fields:
@@ -12,6 +14,8 @@ kinds:
 
   - name: note
     cited_as: note
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     record_schema_version: 3
     identity_class: standing
     fields:
@@ -20,6 +24,8 @@ kinds:
 
   - name: outline
     cited_as: outline
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     record_schema_version: 2
     identity_class: standing
     fields:

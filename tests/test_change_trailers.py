@@ -22,12 +22,12 @@ from convergence_engine_kernel.change_trailers.commit_checks import CommitRange,
 from convergence_engine_kernel.change_trailers.git import carries_signature
 from convergence_engine_kernel.change_trailers.repair import add_missing_change_trailers
 from convergence_engine_kernel.change_trailers.selection import selected_change
+from convergence_engine_kernel.documents.cli import main as document_main
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.config import MergePolicy, merge_policy_in
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.migrations.steps import migrated
-from convergence_engine_kernel.records.cli import main as record_main
-from tests.change_trailers_repository import OTHER_RECORD_UUID, RECORD_UUID, TrailerRepository, change_uuid, record_text
+from tests.change_trailers_repository import DOCUMENT_UUID, OTHER_DOCUMENT_UUID, TrailerRepository, change_uuid, document_text
 
 REQUIRED = MergePolicy(changes_required=True)
 SQUASH = MergePolicy(changes_required=True, squash_merge_allowed=True)
@@ -57,12 +57,12 @@ def reshaping_branch(
     other = repository.change_path(2, "second")
     cited_before, cited_after = citation
     repository.write(other, old_shape_change(2, "second", RATIFIED, cited_before))
-    repository.write("guidelines/old-name.md", record_text(OTHER_RECORD_UUID, "old-name", "## Old heading\n\ntext"))
+    repository.write("guidelines/old-name.md", document_text(OTHER_DOCUMENT_UUID, "old-name", "## Old heading\n\ntext"))
     repository.commit("second", "--trailer", f"Change-UUID: {C2}")
-    repository.write_change(1, "first", covers=((RECORD_UUID, effect),), extra=RATIFIED)
-    repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+    repository.write_change(1, "first", covers=((DOCUMENT_UUID, effect),), extra=RATIFIED)
+    repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "text"))
     (repository.root / "guidelines/old-name.md").unlink()
-    repository.write("guidelines/new-name.md", record_text(OTHER_RECORD_UUID, "new-name", "## New heading\n\ntext"))
+    repository.write("guidelines/new-name.md", document_text(OTHER_DOCUMENT_UUID, "new-name", "## New heading\n\ntext"))
     reshaped = migrated(other, old_shape_change(2, "second", RATIFIED, cited_before))
     repository.write(other, (reshaped.replace(cited_before, cited_after) if cited_before else reshaped) + beyond)
     return other
@@ -77,12 +77,12 @@ class TestTheRule:
 
     def claimed(self) -> dict[str, frozenset[str]]:
         changes = [
-            OpenChange(C1, "changes/a.md", frozenset({RECORD_UUID}), frozenset()),
+            OpenChange(C1, "changes/a.md", frozenset({DOCUMENT_UUID}), frozenset()),
             OpenChange(C2, "changes/b.md", frozenset(), frozenset({"src/b.py"})),
         ]
-        return claims(changes, {"guidelines/g.md": RECORD_UUID, "guidelines/h.md": OTHER_RECORD_UUID})
+        return claims(changes, {"guidelines/g.md": DOCUMENT_UUID, "guidelines/h.md": OTHER_DOCUMENT_UUID})
 
-    def test_a_change_claims_its_record_its_covered_records_and_its_stored_paths(self) -> None:
+    def test_a_change_claims_its_document_its_covered_documents_and_its_stored_paths(self) -> None:
         assert self.claimed() == {"changes/a.md": {C1}, "changes/b.md": {C2}, "guidelines/g.md": {C1}, "src/b.py": {C2}}
 
     def test_an_explicit_choice_wins(self) -> None:
@@ -288,16 +288,16 @@ class TestTheHook:
         refused = repository.commit("both", check=False)
         assert refused.returncode != 0 and "split this commit" in refused.stderr
 
-    def test_a_covered_record_is_refused_while_another_change_is_selected(self, tmp_path: Path) -> None:
+    def test_a_covered_document_is_refused_while_another_change_is_selected(self, tmp_path: Path) -> None:
         # Root cause of the silent credit: the covering Change won over the selected one, so the commit went to a Change
         # the session had not chosen and nothing said so.
         repository = TrailerRepository(tmp_path, {"changes_required": True})
-        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),))
+        repository.write_change(1, "first", covers=((DOCUMENT_UUID, "added"),))
         repository.commit("one")
         repository.write_change(2, "second")
         repository.commit("two")
         repository.select(2)
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "text"))
         refused = repository.commit("the record", check=False)
         assert refused.returncode != 0 and C1 in refused.stderr + refused.stdout and "select-change" in refused.stderr + refused.stdout
         repository.select(1)
@@ -560,8 +560,8 @@ class TestTheRangeChecks:
 
     def test_a_signed_change_with_its_commits_passes(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
-        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.write_change(1, "first", covers=((DOCUMENT_UUID, "added"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "text"))
         repository.commit("work")
         assert self.check(repository) == []
 
@@ -595,7 +595,7 @@ class TestTheRangeChecks:
         findings = self.check(repository)
         assert "CHANGE_COMMIT_TRAILED" in ids(findings) and any("split this commit" in finding.message for finding in findings)
 
-    def test_a_trailer_naming_no_record_or_a_merged_change_does_not_resolve(self, tmp_path: Path) -> None:
+    def test_a_trailer_naming_no_document_or_a_merged_change_does_not_resolve(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
         repository.git("checkout", "-q", "main")
         repository.write_change(1, "merged", extra=RATIFIED)
@@ -617,13 +617,13 @@ class TestTheRangeChecks:
         repository.commit("record only")
         assert ids(self.check(repository)) == ["CHANGE_HAS_COMMITS"]
 
-    def test_before_it_merges_a_change_declares_what_its_record_says_at_the_head(self, tmp_path: Path) -> None:
+    def test_before_it_merges_a_change_declares_what_its_document_says_at_the_head(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
-        repository.write_change(1, "first", covers=((OTHER_RECORD_UUID, "altered"),), extra=RATIFIED)
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.write_change(1, "first", covers=((OTHER_DOCUMENT_UUID, "altered"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "text"))
         repository.commit("work")
-        assert ids(self.check(repository)) == ["CHANGE_RECORDS_IN_COMMITS", "CHANGE_RECORDS_IN_COMMITS"]
-        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
+        assert ids(self.check(repository)) == ["CHANGE_DOCUMENTS_IN_COMMITS", "CHANGE_DOCUMENTS_IN_COMMITS"]
+        repository.write_change(1, "first", covers=((DOCUMENT_UUID, "added"),), extra=RATIFIED)
         repository.commit("declare what the work touched")
         assert self.check(repository) == []
 
@@ -633,12 +633,12 @@ class TestTheRangeChecks:
         repository.commit("record only")
         assert "CHANGE_HAS_COMMITS" in ids(self.check(repository, MergePolicy(squash_merge_allowed=True)))
 
-    def test_a_touched_record_the_change_does_not_declare_disagrees(self, tmp_path: Path) -> None:
+    def test_a_touched_document_the_change_does_not_declare_disagrees(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
         repository.write_change(1, "first", extra=RATIFIED)
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "text"))
         repository.commit("work")
-        assert ids(self.check(repository)) == ["CHANGE_RECORDS_IN_COMMITS"]
+        assert ids(self.check(repository)) == ["CHANGE_DOCUMENTS_IN_COMMITS"]
 
     def test_a_migrating_commit_reshaping_another_changes_record_passes(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)
@@ -663,7 +663,7 @@ class TestTheRangeChecks:
         ("beyond", "effect", "why"),
         [
             ("\nAn edit of its own.\n", "migrated", "beyond what the migration chain and the commit's renames write"),
-            ("", "added", "declares no record"),
+            ("", "added", "declares no document"),
         ],
     )
     def test_a_reshape_beyond_the_migration_or_under_a_change_migrating_nothing_is_told_to_split(
@@ -796,10 +796,10 @@ class TestTheRangeChecks:
 
     def _landed(self, repository: TrailerRepository, method: str) -> str:
         """The work branch, of two commits under one Change, landed on main by `method`; main's tip before it."""
-        repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "one"))
+        repository.write_change(1, "first", covers=((DOCUMENT_UUID, "added"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "one"))
         repository.commit("one")
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "two"))
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "two"))
         repository.commit("two")
         repository.git("checkout", "-q", "main")
         start = repository.head()
@@ -844,10 +844,10 @@ class TestTheRangeChecks:
 
     def test_where_squash_is_allowed_a_change_stores_the_sections_its_commits_altered(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path, {"squash_merge_allowed": True})
-        path = repository.write_change(1, "first", covers=((RECORD_UUID, "added"),), extra=RATIFIED)
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text"))
+        path = repository.write_change(1, "first", covers=((DOCUMENT_UUID, "added"),), extra=RATIFIED)
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "text"))
         repository.commit("add")
-        repository.write("guidelines/g.md", record_text(RECORD_UUID, "g", "text") + "\n## Part\n\nNew.\n")
+        repository.write("guidelines/g.md", document_text(DOCUMENT_UUID, "g", "text") + "\n## Part\n\nNew.\n")
         repository.commit("part")
         assert any("changed_sections" in finding.message for finding in self.check(repository, SQUASH))
         write_changed_paths(repository.root, "main", SQUASH)
@@ -955,18 +955,18 @@ class TestSelectingAChange:
         repository.write_change(1, "first")
         repository.write_change(2, "second")
         root = str(repository.root)
-        assert record_main(["select-change", "first", "--root", root]) == 0
+        assert document_main(["select-change", "first", "--root", root]) == 0
         assert selected_change(repository.root) == C1
-        assert record_main(["select-change", C2, "--root", root]) == 0
+        assert document_main(["select-change", C2, "--root", root]) == 0
         assert selected_change(repository.root) == C2
-        assert record_main(["select-change", "--clear", "--root", root]) == 0
+        assert document_main(["select-change", "--clear", "--root", root]) == 0
         assert selected_change(repository.root) is None
 
     @pytest.mark.parametrize("name", ["no-such-change", "01a2776d-95ff-7000-8000-0000000000ff"])
     def test_a_name_that_is_no_open_change_is_refused(self, tmp_path: Path, name: str) -> None:
         repository = TrailerRepository(tmp_path)
         repository.write_change(1, "first")
-        assert record_main(["select-change", name, "--root", str(repository.root)]) != 0
+        assert document_main(["select-change", name, "--root", str(repository.root)]) != 0
         assert selected_change(repository.root) is None
 
     def test_a_change_already_on_the_default_branch_is_refused(self, tmp_path: Path) -> None:
@@ -974,4 +974,4 @@ class TestSelectingAChange:
         repository.write_change(1, "first")
         repository.commit("merged change")
         repository.git("checkout", "-q", "-b", "work")
-        assert record_main(["select-change", "first", "--root", str(repository.root)]) != 0
+        assert document_main(["select-change", "first", "--root", str(repository.root)]) != 0

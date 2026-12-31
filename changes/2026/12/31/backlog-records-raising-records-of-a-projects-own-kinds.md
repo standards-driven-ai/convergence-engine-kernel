@@ -2,15 +2,15 @@
 change_uuid: 01a2cb5f-a134-76ca-a0e7-21d369012373
 change_slug: backlog-records-raising-records-of-a-projects-own-kinds
 title: "The backlog records raising the records of kinds a project declares"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
-covers_records: [{record_uuid: d5231f99-c9a5-4e07-9670-86b5a7fb2049, effect: added}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: d5231f99-c9a5-4e07-9670-86b5a7fb2049, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "Backlog Item", version: v1+0291ef}
+  - {document_kind: registry, document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, document_title: "Document Kinds and the Document Header", section: "Backlog Item", version: v1+0291ef}
 ---
 
 # The backlog records raising the records of kinds a project declares

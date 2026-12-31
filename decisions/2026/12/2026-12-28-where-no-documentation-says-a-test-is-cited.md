@@ -2,15 +2,15 @@
 decision_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c
 decision_slug: 2026-12-28-where-no-documentation-says-a-test-is-cited
 title: "Where no documentation says how a tool behaves, it is tested and the test is cited"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [sourcing]
 decision_form: directive
 extends:
-  - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
+  - {document_kind: decision, document_uuid: 10937579-5e30-42bf-afdb-15a37b226512, document_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
 cites_backlog_items:
-  - {record_kind: backlog_item, record_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, record_title: "Source records: a form, a source field, a template per form, and research management"}
+  - {document_kind: backlog_item, document_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, document_title: "Source documents: a form, a source field, a template per form, and research management"}
 ---
 
 # Where no documentation says how a tool behaves, it is tested and the test is cited
@@ -24,7 +24,7 @@ cites_backlog_items:
 1. **Where no documentation says how a tool or vendor behaves, the behaviour is tested, and the statement may cite the test.** The rule sits beside the owning-source rule, in `guideline:sourcing-and-citation` § Where No Documentation Says, Test.
 2. **The citation carries the date, the tool and its version, the steps and the outcome**, in the form `pattern:citation-form` § A test of the tool gives.
 3. **The documentation gap is still noted**, as an absence claim resting on a cited search.
-4. **The test is recorded in the record whose statement rests on it.** The kernel has no home for test results: a run log holds one review battery run, a procedure run one procedure's steps, and a consideration's working papers sit in a workspace and are removed once captured. The existing practice, writing the test beside the statement as `guideline:harness-support` § Notes does, is kept, and another record relying on the result cites that record. Once a source kind exists (`backlog:source-records`), a test result is a source and is cited as one.
+4. **The test is recorded in the document whose statement rests on it.** The kernel has no home for test results: a run log holds one review battery run, a procedure run one procedure's steps, and a consideration's working papers sit in a workspace and are removed once captured. The existing practice, writing the test beside the statement as `guideline:harness-support` § Notes does, is kept, and another document relying on the result cites that document. Once a source kind exists (`backlog:source-documents`), a test result is a source and is cited as one.
 
 ## Rationale
 
@@ -40,8 +40,8 @@ No alternative was weighed: this Decision records a directive.
 
 - `guideline:sourcing-and-citation` gains § Where No Documentation Says, Test, and `pattern:citation-form` a sixth form with its example and conformance question.
 - A statement once left as `TODO(verify)` for want of documentation can be settled by a test.
-- A test result held in one record is not found by kind; until the source kind exists, a session finds it by the record that relies on it.
-- `backlog:source-records` gains a test-result form, so the source kind, once built, keeps such a result as a source.
+- A test result held in one document is not found by kind; until the source kind exists, a session finds it by the document that relies on it.
+- `backlog:source-documents` gains a test-result form, so the source kind, once built, keeps such a result as a source.
 
 ## Authors and Contributors
 

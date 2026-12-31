@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval import git_state
-from convergence_engine_kernel.record_kinds import BACKS_SECTION_FIELD
+from convergence_engine_kernel.document_kinds import BACKS_SECTION_FIELD
 from convergence_engine_kernel.section_alterations import line_sections
 from convergence_engine_kernel.versions import history
 from convergence_engine_kernel.versions.change_records import front_matter_fields
@@ -55,9 +55,9 @@ def backing_entries(fields: Mapping[str, object]) -> list[BackingEntry]:
     found = []
     for value in fields.values():
         for entry in value if isinstance(value, list) else [value]:
-            if isinstance(entry, dict) and entry.get("record_kind") == DECISION_KIND and isinstance(entry.get("record_uuid"), str):
+            if isinstance(entry, dict) and entry.get("document_kind") == DECISION_KIND and isinstance(entry.get("document_uuid"), str):
                 part = entry.get(BACKS_SECTION_FIELD)
-                found.append(BackingEntry(entry["record_uuid"], part if isinstance(part, str) else None))
+                found.append(BackingEntry(entry["document_uuid"], part if isinstance(part, str) else None))
     return found
 
 

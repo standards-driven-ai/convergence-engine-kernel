@@ -13,8 +13,8 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
+from convergence_engine_kernel.grants.workspaces import WorkspaceDocuments
 from convergence_engine_kernel.lint.checks import RatificationMark
 from convergence_engine_kernel.review import battery, cli
 from convergence_engine_kernel.review.config import ClosedQuestionSettings, committed_disclosure_settings
@@ -177,9 +177,9 @@ class TestRealizations:
 
     def test_a_missing_key_or_an_unserved_model_is_refused(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(typesafe.API_KEY_VARIABLE, raising=False)
-        with pytest.raises(MalformedRecord, match="set JEV_API_KEY"):
+        with pytest.raises(MalformedDocument, match="set JEV_API_KEY"):
             realizations.closed_question_client(tmp_path, "jev-1")
-        with pytest.raises(MalformedRecord, match="no realization"):
+        with pytest.raises(MalformedDocument, match="no realization"):
             realizations.closed_question_client(tmp_path, "judge-1")
 
 
@@ -218,7 +218,7 @@ class TestDisclosure:
         ],
     )
     def test_committed_settings_that_do_not_parse_are_refused(self, raw: Any, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             committed_disclosure_settings(raw)
 
     def test_a_personal_detail_is_found_whatever_its_case(self) -> None:
@@ -595,7 +595,7 @@ def set_permission(engine: Path, permission: dict[str, Any] | None = None) -> No
 
 
 def workspace_at_base(
-    engine: Path, permitted: bool = False, permission: dict[str, Any] | None = None, records: dict[str, str] | None = None
+    engine: Path, permitted: bool = False, permission: dict[str, Any] | None = None, documents: dict[str, str] | None = None
 ) -> None:
     """Commit on `main` what makes the repository a workspace (no lint configuration), with or without its owner's permission
     and the members and grants behind it."""
@@ -606,7 +606,7 @@ def workspace_at_base(
     git(engine, "rm", "-q", ".engine-lint.yaml")
     if permitted:
         set_permission(engine, permission)
-    for relative, text in (records or {}).items():
+    for relative, text in (documents or {}).items():
         (engine / relative).parent.mkdir(parents=True, exist_ok=True)
         (engine / relative).write_text(text)
         git(engine, "add", relative)
@@ -619,11 +619,11 @@ def workspace_at_base(
 OWNER, OWNER_ROOT = fixed_uuid(70, 4), fixed_uuid(71, 4)
 GRANTED_PERMISSION: dict[str, Any] = {
     **PERMISSION,
-    "grant": {"record_kind": "grant", "record_uuid": OWNER_ROOT, "record_title": "A grant"},
+    "grant": {"document_kind": "grant", "document_uuid": OWNER_ROOT, "document_title": "A grant"},
     "covered_as": {"concerns": []},
 }
 OWNER_ROOT_MARK = f"{{member_uuid: {OWNER}, capability: grant-capability, ratified_on: 2026-11-27, source: https://example.invalid/r}}"
-OWNER_RECORDS = {
+OWNER_DOCUMENTS = {
     "members/owner.md": member_text(OWNER, "owner"),
     "grants/2026-11-27-own-content.md": grant_text(
         OWNER_ROOT,
@@ -706,7 +706,7 @@ class TestHybridReview:
         raw = yaml.safe_load(config.read_text())
         del raw["closed_questions"]
         config.write_text(yaml.safe_dump(raw))
-        with pytest.raises(MalformedRecord, match="no `closed_questions` settings"):
+        with pytest.raises(MalformedDocument, match="no `closed_questions` settings"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(FakeClient()))
 
     def test_a_workspace_without_its_owners_permission_sends_nothing(self, hybrid_engine: Path) -> None:
@@ -730,7 +730,7 @@ class TestHybridReview:
         assert client.requests == []
 
     def test_a_permission_under_the_owners_root_grant_is_sent(self, hybrid_engine: Path) -> None:
-        workspace_at_base(hybrid_engine, permitted=True, permission=GRANTED_PERMISSION, records=OWNER_RECORDS)
+        workspace_at_base(hybrid_engine, permitted=True, permission=GRANTED_PERMISSION, documents=OWNER_DOCUMENTS)
         client = FakeClient()
         battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert len(client.requests) == 1
@@ -743,7 +743,7 @@ class TestHybridReview:
                 hybrid_engine,
                 git_output(hybrid_engine, "rev-parse", "main"),
                 battery.read_review_config(hybrid_engine),
-                read_workspace=lambda _uuid: WorkspaceRecords(unresolved="absent"),
+                read_workspace=lambda _uuid: WorkspaceDocuments(unresolved="absent"),
             )
 
     def test_a_change_adding_the_permission_does_not_open_the_gate(self, hybrid_engine: Path) -> None:
@@ -841,9 +841,9 @@ class TestHybridReview:
         readme.write_text(edited)
         client = FakeClient()
         # The sign-off its paths require is read from the same base, so the run stops there first.
-        with pytest.raises((DisclosureRefused, MalformedRecord), match="base commit"):
+        with pytest.raises((DisclosureRefused, MalformedDocument), match="base commit"):
             battery.run_hybrid_review(hybrid_engine, "main", "WORKTREE", None, None, CHECKS, fake_factory(client))
-        with pytest.raises(MalformedRecord, match="on the default branch main does not parse"):
+        with pytest.raises(MalformedDocument, match="on the default branch main does not parse"):
             battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
 

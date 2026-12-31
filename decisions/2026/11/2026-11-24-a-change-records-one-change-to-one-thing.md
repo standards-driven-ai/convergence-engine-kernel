@@ -2,7 +2,7 @@
 decision_uuid: f45700cb-86da-4e86-9b20-7ada6937c433
 decision_slug: 2026-11-24-a-change-records-one-change-to-one-thing
 title: "A Change records one change to one thing, split by what it concerns"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-24
 concerns: [decision-records, change-control]
@@ -13,7 +13,7 @@ ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify
 
 ## Challenge Statement
 
-The Change kind (`decision:2026-11-26-the-kernel-record-kinds-and-their-fields`) needs a rule for how much one Change covers. Changes are consulted later to trace, question or revert one piece of work, so their size decides whether that is possible. One Change per pull request would bundle unrelated work; one per file would split one coherent change into fragments. Fixes of plain errors are a hard case: an audit of a workspace holding thirty products could bring a hundred kinds of typo across unrelated products at once. A request may also ask for several unrelated things together, or for things related only by a theme. Sign-off on wording and materials needs a home, and a proposal to derive a Change's `governed_by` from other Changes needed a ruling.
+The Change kind (`decision:2026-11-26-the-kernel-document-kinds-and-their-fields`) needs a rule for how much one Change covers. Changes are consulted later to trace, question or revert one piece of work, so their size decides whether that is possible. One Change per pull request would bundle unrelated work; one per file would split one coherent change into fragments. Fixes of plain errors are a hard case: an audit of a workspace holding thirty products could bring a hundred kinds of typo across unrelated products at once. A request may also ask for several unrelated things together, or for things related only by a theme. Sign-off on wording and materials needs a home, and a proposal to derive a Change's `governed_by` from other Changes needed a ruling.
 
 ## Decision
 

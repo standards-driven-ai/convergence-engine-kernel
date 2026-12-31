@@ -2,13 +2,13 @@
 decision_uuid: fe7ab568-c5de-48b0-8388-75f00818b7bb
 decision_slug: 2026-11-25-a-workspace-override-narrows-the-kernel-and-adjusts-a-standard-module
 title: "A workspace override may only narrow the kernel and a safeguard, and may adjust a standard module either way"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [standard-modules, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standard modules are selected and composed by each group"}
+  - {document_kind: decision, document_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, document_title: "Standard modules are selected and composed by each group"}
 ---
 
 # A workspace override may only narrow the kernel and a safeguard, and may adjust a standard module either way

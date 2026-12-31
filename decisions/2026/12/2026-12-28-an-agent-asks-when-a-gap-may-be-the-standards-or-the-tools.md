@@ -2,7 +2,7 @@
 decision_uuid: f786046c-8cd6-4575-b570-348b4993ef6c
 decision_slug: 2026-12-28-an-agent-asks-when-a-gap-may-be-the-standards-or-the-tools
 title: "An agent asks when it cannot tell whether a gap is the standard's or the tool's"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [session-conduct]

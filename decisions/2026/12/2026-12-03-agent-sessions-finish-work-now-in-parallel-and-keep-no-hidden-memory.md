@@ -2,13 +2,13 @@
 decision_uuid: 0baed048-0768-4321-9a62-e7d455b096ac
 decision_slug: 2026-12-03-agent-sessions-finish-work-now-in-parallel-and-keep-no-hidden-memory
 title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-03
 concerns: [session-conduct, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 
 # Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory
@@ -23,7 +23,7 @@ During the foundation work, agent sessions repeated the same habits and had to b
 - **Build once nothing impedes.** Work deferred only until a ruling is made starts as soon as no ruling impedes it, and a quick backlog check finds other items made ready by the same rulings.
 - **Parallel by default.** Runs go in parallel; they are sequenced only to limit losses when unusually many are in flight or a usage window is nearly spent.
 - **Estimates** are made for fleets of agents working through growing convergence engines under a person's direction, not for one person.
-- **No hidden memory.** Agents keep no harness memory. What would have gone to memory is offered to the maintainer for its home in a standard, a record or a workspace.
+- **No hidden memory.** Agents keep no harness memory. What would have gone to memory is offered to the maintainer for its home in a standard, a document or a workspace.
 - **Rules nobody made do not hold work back.** Signing starts at launch; until then no work waits on it.
 - **Trust prompts.** An agent may answer a harness's folder-trust prompt once per folder; one parent folder is enough. This does not extend to permission prompts.
 - **Deferrals are listed on catch-up.** When the maintainer says they are caught up, the agent lists every item that went to the backlog without the maintainer asking for it and that the maintainer has not commented on yet.
@@ -36,7 +36,7 @@ How each rule is applied: `guideline:session-conduct`.
 
 Every rule here serves one aim: no round trip, wait or surprise that the work does not need. The person directing the work is the scarcest resource in it, and agents are not; time spent waiting for another round on something an agent could have finished, or on a correction already given, is the largest avoidable cost. Most of the rules remove such waits. Work an agent can finish within budget is finished, not proposed for later, and avoiding work is never a reason to choose one option over another, including a name. An answer on a standard is written into that standard, since recording it without applying it only creates another round. Work waiting on rulings starts once they are made, and the same rulings are checked against the backlog so that other ready work is not left waiting. Runs go in parallel to move as quickly as possible; sequencing was a precaution for one unusually large batch, to limit wasted effort, not a standing practice. Estimates follow the same reality: the work is done by fleets of agents directed by a person, so estimates made for one person misjudge it, and planning around them would cut back foundation work that is worth doing carefully.
 
-The remaining rules keep the record the only source of direction, so that results do not vary for reasons nobody can see. Harness memory is persistent context the person directing the work is not aware of: an instruction meant for one moment can keep applying after the session closes, entries can come to conflict over time, and results can differ between one machine, a new machine and another person running the same engine. That is needless variance, the very thing standards exist to remove, so whatever would have gone to memory is offered for its home in a standard, a record or a workspace, where it is visible and reviewed. A rule nobody made, such as waiting on signing, is the same problem in a scaffold line, and is dropped. Listing unrequested deferrals at catch-up, and stating the consequences of an updated Decision, keep what agents decided alone in view, so a change can be revised without rereading everything. The trust-prompt rule lets runs proceed without asking about each folder, while permission prompts, which guard what an agent may do, stay with a person. The battery waits until the pull requests are ready to merge, because a run on work still changing would have to be repeated.
+The remaining rules keep the documents the only source of direction, so that results do not vary for reasons nobody can see. Harness memory is persistent context the person directing the work is not aware of: an instruction meant for one moment can keep applying after the session closes, entries can come to conflict over time, and results can differ between one machine, a new machine and another person running the same engine. That is needless variance, the very thing standards exist to remove, so whatever would have gone to memory is offered for its home in a standard, a document or a workspace, where it is visible and reviewed. A rule nobody made, such as waiting on signing, is the same problem in a scaffold line, and is dropped. Listing unrequested deferrals at catch-up, and stating the consequences of an updated Decision, keep what agents decided alone in view, so a change can be revised without rereading everything. The trust-prompt rule lets runs proceed without asking about each folder, while permission prompts, which guard what an agent may do, stay with a person. The battery waits until the pull requests are ready to merge, because a run on work still changing would have to be repeated.
 
 **When to revisit:** when a usage limit makes parallel runs lose more than they gain; when the battery's runner is replaced by dedicated reviewers.
 

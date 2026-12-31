@@ -1,6 +1,8 @@
 kinds:
   - name: rule
     cited_as: rule
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     identity_class: standing
     shape: living
     fields:
@@ -8,8 +10,12 @@ kinds:
 
   - name: posture
     cited_as: posture
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     record_schema_version: 3
     identity_class: standing
 
   - name: note
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     identity_class: standing

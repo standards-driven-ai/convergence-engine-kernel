@@ -2,7 +2,7 @@
 decision_uuid: 95e60498-bf97-4e93-ad1e-639354733694
 decision_slug: 2026-12-28-questions-belong-to-the-session-and-interfaces-bridge-sessions
 title: "Questions belong to the session that raised them; the steward, or an engine worked with directly, brings them to the right member, and interfaces bridge sessions to a common view"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [session-conduct]

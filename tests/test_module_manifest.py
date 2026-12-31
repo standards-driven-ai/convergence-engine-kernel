@@ -44,7 +44,7 @@ def a_provider(**changes: Any) -> dict[str, Any]:
         "provider_slug": "sample",
         "provider_api_version": 1,
         "python_path": "checks",
-        "entry_point": "sample_checks:check_records",
+        "entry_point": "sample_checks:check_documents",
         "check_ids": ["SAMPLE_CHECK"],
     }
     provider.update(changes)
@@ -59,14 +59,14 @@ class TestTheUseCaseManifest:
         manifest = parse_manifest(use_case_raw())
         assert (manifest.module_slug, manifest.standing) == ("use-case", "active")
         assert manifest.defines_result_kind == "use-case"
-        assert manifest.record_kinds == "record-kinds.yaml"
+        assert manifest.document_kinds == "document-kinds.yaml"
         assert manifest.templates == ("templates/use-case.template.md",)
         (provider,) = manifest.check_providers
         assert provider.import_name == "use_case_checks.handlers.engine_lint"
-        assert provider.function_name == "check_records"
+        assert provider.function_name == "check_documents"
         assert provider.program == "checks/src/use_case_checks/handlers/engine_lint.py"
         assert "USE_CASE_VERSIONS" in provider.check_ids
-        assert manifest.provided_paths() == ("record-kinds.yaml", "templates/use-case.template.md", provider.program)
+        assert manifest.provided_paths() == ("document-kinds.yaml", "templates/use-case.template.md", provider.program)
 
 
 class TestIdentity:
@@ -188,8 +188,8 @@ class TestProvides:
         assert not is_module_relative_path(path)
         assert any("provides.templates" in problem for problem in problems_with(provides={"templates": [path]}))
 
-    def test_record_kinds_is_a_path(self) -> None:
-        assert any("provides.record_kinds" in problem for problem in problems_with(provides={"record_kinds": "../kinds.yaml"}))
+    def test_document_kinds_is_a_path(self) -> None:
+        assert any("provides.document_kinds" in problem for problem in problems_with(provides={"document_kinds": "../kinds.yaml"}))
 
     def test_paths_listed_once(self) -> None:
         assert any("each path once" in problem for problem in problems_with(provides={"guardrails": ["g.md", "g.md"]}))
@@ -203,7 +203,7 @@ class TestProvides:
             ({"provider_slug": "Sample"}, "provider_slug"),
             ({"provider_api_version": 2}, "provider_api_version"),
             ({"python_path": "../checks"}, "python_path"),
-            ({"entry_point": "sample_checks.check_records"}, "entry_point"),
+            ({"entry_point": "sample_checks.check_documents"}, "entry_point"),
             ({"entry_point": "sample-checks:check"}, "entry_point"),
             ({"check_ids": []}, "check_ids"),
             ({"check_ids": ["sample_check"]}, "check_ids"),

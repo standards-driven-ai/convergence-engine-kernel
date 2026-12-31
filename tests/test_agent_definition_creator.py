@@ -1,16 +1,16 @@
-"""engine-record new agent-definition: a definition written from its template at its home, with its conduct checked."""
+"""engine-document new agent-definition: a definition written from its template at its home, with its conduct checked."""
 
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.errors import InvalidArgument, RecordExists
+from convergence_engine_kernel.documents.cli import main as document_main
+from convergence_engine_kernel.documents.create import AgentConduct, agent_definition_home, create_agent_definition
+from convergence_engine_kernel.errors import DocumentExists, InvalidArgument
 from convergence_engine_kernel.harness.known_models import known_models
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.kernel_data import kernel_data_root
-from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.create import AgentConduct, agent_definition_home, create_agent_definition
 from tests.conftest import check_ids, lint
 
 KNOWN = frozenset({"claude-opus-5-5"})
@@ -31,8 +31,8 @@ class TestHome:
 
 
 class TestCreate:
-    def test_it_writes_a_clean_definition_from_the_template(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
-        path = make(engine_repository, AgentConduct(model="claude-opus-5-5"), mint=record_minter)
+    def test_it_writes_a_clean_definition_from_the_template(self, engine_repository: Path, document_minter: Callable[[], str]) -> None:
+        path = make(engine_repository, AgentConduct(model="claude-opus-5-5"), mint=document_minter)
         text = path.read_text()
         assert 'agent_definition_slug: schema-reader\ntitle: "Schema Reader"\n' in text
         assert 'description: "Reads schemas."\nmodel: claude-opus-5-5\n---\n\n# Schema Reader\n' in text
@@ -78,13 +78,13 @@ class TestCreate:
     def test_an_existing_definition_is_never_overwritten(self, engine_repository: Path) -> None:
         path = make(engine_repository)
         before = path.read_text()
-        with pytest.raises(RecordExists):
+        with pytest.raises(DocumentExists):
             make(engine_repository)
         assert path.read_text() == before
 
     @pytest.mark.parametrize("slug", ["engine-lead", "engine-delegate"])
     def test_a_kernel_definitions_name_is_refused(self, engine_repository: Path, slug: str) -> None:
-        with pytest.raises(RecordExists, match="the kernel's own"):
+        with pytest.raises(DocumentExists, match="the kernel's own"):
             make(engine_repository, slug=slug)
 
     @pytest.mark.parametrize("slug", ["Schema-Reader", "schema_reader", ""])
@@ -97,9 +97,9 @@ class TestCli:
     def test_new_agent_definition(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
         model = sorted(known_models(engine_repository).all)[0]
         arguments = ["new", "--root", str(engine_repository), "agent-definition", "--slug", "reader", "--title", "Reader"]
-        assert record_main([*arguments, "--description", "Reads.", "--model", model]) == 0
+        assert document_main([*arguments, "--description", "Reads.", "--model", model]) == 0
         assert capsys.readouterr().out.strip() == ".agent-definitions/agents/reader.md"
 
     def test_a_description_is_required(self, engine_repository: Path) -> None:
         with pytest.raises(SystemExit):
-            record_main(["new", "--root", str(engine_repository), "agent-definition", "--slug", "reader", "--title", "Reader"])
+            document_main(["new", "--root", str(engine_repository), "agent-definition", "--slug", "reader", "--title", "Reader"])

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from convergence_engine_kernel.errors import InvalidArgument, RecordExists
+from convergence_engine_kernel.errors import DocumentExists, InvalidArgument
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
 from convergence_engine_kernel.lint.checks import is_text
 from convergence_engine_kernel.procedures.definitions import Procedure, resolve_procedure
@@ -102,7 +102,7 @@ def start_run(
     try:
         return create_run(root, ProcedureRun(path, procedure_run_uuid, procedure_slug, started_at, session_id, {}))
     except FileExistsError:
-        raise RecordExists(f"{path} already exists: the minted UUID names a run already; start the run again") from None
+        raise DocumentExists(f"{path} already exists: the minted UUID names a run already; start the run again") from None
 
 
 def record_step(root: Path, run_path: str, step_path: str, state: str, reason: str | None) -> Path:

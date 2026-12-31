@@ -1,9 +1,9 @@
 """Questions the version index answers. Each reads the rows it has and never rebuilds because of the question.
 
-A record's number is for display only: how many states of the record reached the default branch's first-parent line up
+A document's number is for display only: how many states of the document reached the default branch's first-parent line up
 to a commit, each a first-parent commit that changed its text, so a pull request merged by merge commit raises it at most
 once. Each version lists the Changes whose commits made it. A citation is out of date only when a later version holds a
-Change that altered the record; a version made only by corrections or migrations never makes it out of date.
+Change that altered the document; a version made only by corrections or migrations never makes it out of date.
 """
 
 import datetime
@@ -19,7 +19,7 @@ from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex, backlog_items_among
 from convergence_engine_kernel.versions.version_form import SHORTEST_TAG, VERSION_FORM, PendingVersion, changes_named, parsed_version
 
-UNDECLARED_EFFECTS = frozenset({"superseded"})  # a Change may declare these without its commits touching the record
+UNDECLARED_EFFECTS = frozenset({"superseded"})  # a Change may declare these without its commits touching the document
 
 
 class NotOnLine(HistoryUnavailable):
@@ -94,7 +94,7 @@ def line_position(index: VersionIndex, root: Path, revision: str) -> int:
 
 
 def _listed(row: store.ChangeSinceRow) -> bool:
-    """Whether a Change is listed among the record's Changes: any Change's of a backlog item is not."""
+    """Whether a Change is listed among the document's Changes: any Change's of a backlog item is not."""
     return row.counted
 
 
@@ -104,7 +104,7 @@ def _altering(row: store.ChangeSinceRow) -> bool:
 
 @dataclass(frozen=True)
 class VersionState:
-    """One version of a record: its number, where it began on the line, and the Changes whose commits made its text,
+    """One version of a document: its number, where it began on the line, and the Changes whose commits made its text,
     each with the effect it declares; none for a state before Changes."""
 
     number: int
@@ -115,7 +115,7 @@ class VersionState:
 
     @property
     def altered(self) -> bool:
-        """Whether a Change that altered the record made it: the one kind of version that puts earlier citations out of date."""
+        """Whether a Change that altered the document made it: the one kind of version that puts earlier citations out of date."""
         return any(effect == ALTERING_EFFECT for _, effect in self.changes)
 
     @property
@@ -125,11 +125,11 @@ class VersionState:
 
 
 @dataclass(frozen=True)
-class RecordHistory:
-    """One record's versions and the Changes listed against it on the line, oldest first: what each version question about
-    the record is answered from, read for many records at once (`record_histories`)."""
+class DocumentHistory:
+    """One document's versions and the Changes listed against it on the line, oldest first: what each version question about
+    the document is answered from, read for many documents at once (`record_histories`)."""
 
-    record_uuid: str
+    document_uuid: str
     rows: tuple[store.ChangeSinceRow, ...]
     tip_seq: int
     landings: tuple[int, ...] = ()  # where on the line each version began, oldest first
@@ -140,7 +140,7 @@ class RecordHistory:
         return max(1, sum(1 for seq in self.landings if seq <= up_to))
 
     def versions(self) -> list[Version]:
-        """Every Change listed against it, each with the record's number once that Change reached the line; a backlog
+        """Every Change listed against it, each with the document's number once that Change reached the line; a backlog
         item has none."""
         versions = []
         for row in self.rows:
@@ -160,7 +160,7 @@ class RecordHistory:
         return found
 
     def version_seq(self, number: int) -> int | None:
-        """Where on the line the n-th version began; None for a number the record never had. A record with no version on
+        """Where on the line the n-th version began; None for a number the document never had. A document with no version on
         the line yet has `v1` at the tip."""
         if not self.landings:
             return self.tip_seq if number == 1 else None
@@ -181,40 +181,40 @@ class RecordHistory:
         return [row for row in self.rows if row.seq > after_seq and _altering(row)]
 
 
-def record_histories(index: VersionIndex, record_uuids: Iterable[str]) -> dict[str, RecordHistory]:
-    """The history of each record, in one query however many records are asked about."""
-    wanted = set(record_uuids)
-    found = store.record_changes_many(index.conn, wanted)
+def document_histories(index: VersionIndex, document_uuids: Iterable[str]) -> dict[str, DocumentHistory]:
+    """The history of each document, in one query however many documents are asked about."""
+    wanted = set(document_uuids)
+    found = store.document_changes_many(index.conn, wanted)
     landings = store.landings_many(index.conn, wanted)
     return {
-        record_uuid: RecordHistory(record_uuid, tuple(rows), index.tip_seq, tuple(landings[record_uuid]))
-        for record_uuid, rows in found.items()
+        document_uuid: DocumentHistory(document_uuid, tuple(rows), index.tip_seq, tuple(landings[document_uuid]))
+        for document_uuid, rows in found.items()
     }
 
 
-def record_states(index: VersionIndex, record_uuid: str) -> list[VersionState]:
-    """Every version of the record, oldest first, each with the Changes that made it and whether one altered it."""
-    history = record_history(index, record_uuid)
+def document_states(index: VersionIndex, document_uuid: str) -> list[VersionState]:
+    """Every version of the document, oldest first, each with the Changes that made it and whether one altered it."""
+    history = document_history(index, document_uuid)
     return history.states(store.line_commits_at(index.conn, history.landings))
 
 
-def record_history(index: VersionIndex, record_uuid: str) -> RecordHistory:
-    return record_histories(index, [record_uuid])[record_uuid]
+def document_history(index: VersionIndex, document_uuid: str) -> DocumentHistory:
+    return document_histories(index, [document_uuid])[document_uuid]
 
 
-def record_number(index: VersionIndex, record_uuid: str, at_seq: int | None = None) -> int:
-    return record_history(index, record_uuid).number_at(at_seq)
+def document_number(index: VersionIndex, document_uuid: str, at_seq: int | None = None) -> int:
+    return document_history(index, document_uuid).number_at(at_seq)
 
 
-def record_versions(index: VersionIndex, record_uuid: str) -> list[Version]:
-    """Every Change that reached the line for the record, each with the record's number once it had."""
-    return record_history(index, record_uuid).versions()
+def document_versions(index: VersionIndex, document_uuid: str) -> list[Version]:
+    """Every Change that reached the line for the document, each with the document's number once it had."""
+    return document_history(index, document_uuid).versions()
 
 
 @dataclass(frozen=True)
 class ChangeTouches:
-    """What one Change's commits did to a record: the effect it declares on it (None where it declares none), and each
-    commit of it that touched the record, with the path, oldest first."""
+    """What one Change's commits did to a document: the effect it declares on it (None where it declares none), and each
+    commit of it that touched the document, with the path, oldest first."""
 
     change_uuid: str
     effect: str | None
@@ -223,21 +223,21 @@ class ChangeTouches:
 
 @dataclass(frozen=True)
 class NoChangeTouches:
-    """The Change named touched the record in no commit the index holds, or the name fits several that did."""
+    """The Change named touched the document in no commit the index holds, or the name fits several that did."""
 
     detail: str
 
 
-def change_touches(index: VersionIndex, record_uuid: str, change: str) -> ChangeTouches | NoChangeTouches:
-    """The commits of the Change named, by its UUID or the end of it (six characters at least), that touched the record:
+def change_touches(index: VersionIndex, document_uuid: str, change: str) -> ChangeTouches | NoChangeTouches:
+    """The commits of the Change named, by its UUID or the end of it (six characters at least), that touched the document:
     a migration's included."""
     tag = change.replace("-", "").lower()
-    touches = store.record_touches(index.conn, record_uuid)
+    touches = store.document_touches(index.conn, document_uuid)
     named = changes_named(tag, {row.change_uuid for row in touches if row.change_uuid}) if len(tag) >= SHORTEST_TAG else []
     if len(named) != 1:
         why = "fits several Changes" if named else "names no Change"
-        return NoChangeTouches(f"{change} {why} whose commits touched record {record_uuid} on {index.branch_ref}")
-    effects = [row.effect for row in store.covered_by_change(index.conn, named[0]) if row.record_uuid == record_uuid]
+        return NoChangeTouches(f"{change} {why} whose commits touched document {document_uuid} on {index.branch_ref}")
+    effects = [row.effect for row in store.covered_by_change(index.conn, named[0]) if row.document_uuid == document_uuid]
     return ChangeTouches(named[0], effects[0] if effects else None, tuple(row for row in touches if row.change_uuid == named[0]))
 
 
@@ -248,19 +248,19 @@ def commit_at(index: VersionIndex, moment: datetime.datetime) -> str | None:
     return None if found is None else found[0]
 
 
-def version_seq(index: VersionIndex, record_uuid: str, number: int) -> int | None:
-    """Where on the line the n-th version of the record is read: each `v{n}` names exactly one state, the n-th first-parent
-    commit that changed its text. `v1` is its first landing, whatever Changes took part, so a record made before Change
-    records needs no special case. None for a number the record never had."""
-    return record_history(index, record_uuid).version_seq(number)
+def version_seq(index: VersionIndex, document_uuid: str, number: int) -> int | None:
+    """Where on the line the n-th version of the document is read: each `v{n}` names exactly one state, the n-th first-parent
+    commit that changed its text. `v1` is its first landing, whatever Changes took part, so a document made before Change
+    records needs no special case. None for a number the document never had."""
+    return document_history(index, document_uuid).version_seq(number)
 
 
-def merged_changes_named(index: VersionIndex, record_uuid: str, tag: str) -> list[store.ChangeSinceRow]:
-    """The Changes that reached the line covering the record whose UUID ends with the tag."""
-    return record_history(index, record_uuid).changes_named(tag)
+def merged_changes_named(index: VersionIndex, document_uuid: str, tag: str) -> list[store.ChangeSinceRow]:
+    """The Changes that reached the line covering the document whose UUID ends with the tag."""
+    return document_history(index, document_uuid).changes_named(tag)
 
 
-def _pending_number(history: RecordHistory, version: PendingVersion, branch_ref: str) -> int | CitationProblem:
+def _pending_number(history: DocumentHistory, version: PendingVersion, branch_ref: str) -> int | CitationProblem:
     named = history.changes_named(version.tag)
     if len(named) > 1:
         return CitationProblem(f"tag {version.tag} names several Changes covering it; lengthen it", pending=False)
@@ -269,9 +269,9 @@ def _pending_number(history: RecordHistory, version: PendingVersion, branch_ref:
     return history.number_at(named[0].seq)
 
 
-def pending_number(index: VersionIndex, record_uuid: str, version: PendingVersion) -> int | CitationProblem:
+def pending_number(index: VersionIndex, document_uuid: str, version: PendingVersion) -> int | CitationProblem:
     """The number a pending version took once its Change merged, or why it has none yet."""
-    return _pending_number(record_history(index, record_uuid), version, index.branch_ref)
+    return _pending_number(document_history(index, document_uuid), version, index.branch_ref)
 
 
 @dataclass(frozen=True)
@@ -280,10 +280,10 @@ class CitationProblem:
     pending: bool  # the Change may yet merge; otherwise the version names nothing
 
 
-def _cited_seq(history: RecordHistory, citation: Citation, branch_ref: str) -> int | ReadPoint:
+def _cited_seq(history: DocumentHistory, citation: Citation, branch_ref: str) -> int | ReadPoint:
     """Where on the line a citation's version is read, or why it names no merged state: the one place a citation's
     version form is read. `v{n}` is read where that version began (`version_seq`), and `v{base}+{tag}` as the number its
-    Change gave the record once merged, by the tag alone."""
+    Change gave the document once merged, by the tag alone."""
     if citation.version is None:
         return NoVersionCited()
     version = parsed_version(citation.version)
@@ -302,13 +302,13 @@ def _cited_seq(history: RecordHistory, citation: Citation, branch_ref: str) -> i
 
 
 def cited_commits(
-    index: VersionIndex, citations: Sequence[Citation], histories: Mapping[str, RecordHistory] | None = None
+    index: VersionIndex, citations: Sequence[Citation], histories: Mapping[str, DocumentHistory] | None = None
 ) -> list[ReadPoint]:
     """The merged commit each citation's version names, in the order given: two queries however many citations (none
     for the histories when the caller already read them)."""
     if histories is None:
-        histories = record_histories(index, {citation.record_uuid for citation in citations})
-    seqs = [_cited_seq(histories[citation.record_uuid], citation, index.branch_ref) for citation in citations]
+        histories = document_histories(index, {citation.document_uuid for citation in citations})
+    seqs = [_cited_seq(histories[citation.document_uuid], citation, index.branch_ref) for citation in citations]
     commits = store.line_commits_at(index.conn, {seq for seq in seqs if isinstance(seq, int)})
     points: list[ReadPoint] = []
     for seq in seqs:
@@ -326,8 +326,8 @@ def cited_commit(index: VersionIndex, root: Path, citation: Citation) -> ReadPoi
     return cited_commits(index, [citation])[0]
 
 
-def _read_seq(index: VersionIndex, history: RecordHistory, citation: Citation) -> int | CitationState:
-    match cited_commits(index, [citation], {citation.record_uuid: history})[0]:
+def _read_seq(index: VersionIndex, history: DocumentHistory, citation: Citation) -> int | CitationState:
+    match cited_commits(index, [citation], {citation.document_uuid: history})[0]:
         case CitedCommit(seq=seq):
             return seq
         case VersionPending(detail=detail):
@@ -338,28 +338,28 @@ def _read_seq(index: VersionIndex, history: RecordHistory, citation: Citation) -
             return CitationState(citation, "invalid", detail)
 
 
-def changes_since(index: VersionIndex, record_uuid: str, after_seq: int) -> list[store.ChangeSinceRow]:
-    """The Changes covering a record that reached the line after a cited version, oldest first, a migration's included:
-    it made a version, though it changed nothing a reader of the record would act on."""
-    return record_history(index, record_uuid).changes_after(after_seq)
+def changes_since(index: VersionIndex, document_uuid: str, after_seq: int) -> list[store.ChangeSinceRow]:
+    """The Changes covering a document that reached the line after a cited version, oldest first, a migration's included:
+    it made a version, though it changed nothing a reader of the document would act on."""
+    return document_history(index, document_uuid).changes_after(after_seq)
 
 
 BACKLOG_ITEM_UNVERSIONED = "a backlog item takes no version: cite it without one"
 
 
-def is_backlog_item(index: VersionIndex, record_uuid: str) -> bool:
-    """Whether the line holds the record as a backlog item, which takes no version (guideline:versioning § A Record's Number)."""
-    return record_uuid in backlog_items_among(index.conn, [record_uuid])
+def is_backlog_item(index: VersionIndex, document_uuid: str) -> bool:
+    """Whether the line holds the document as a backlog item, which takes no version (guideline:versioning § A Document's Number)."""
+    return document_uuid in backlog_items_among(index.conn, [document_uuid])
 
 
 def citation_state(index: VersionIndex, root: Path, citation: Citation) -> CitationState:
-    if citation.workspace_uuid or not store.record_is_known(index.conn, citation.record_uuid):
-        return CitationState(citation, "unchecked", "the record is held by another repository, which answers for it")
-    if is_backlog_item(index, citation.record_uuid):
+    if citation.workspace_uuid or not store.document_is_known(index.conn, citation.document_uuid):
+        return CitationState(citation, "unchecked", "the document is held by another repository, which answers for it")
+    if is_backlog_item(index, citation.document_uuid):
         if citation.version is not None:
             return CitationState(citation, "invalid", BACKLOG_ITEM_UNVERSIONED)
         return CitationState(citation, "current", "a backlog item takes no version, so its citation is never out of date")
-    history = record_history(index, citation.record_uuid)
+    history = document_history(index, citation.document_uuid)
     seq = _read_seq(index, history, citation)
     if isinstance(seq, CitationState):
         return seq
@@ -375,16 +375,16 @@ def _touched_by_change(touches: Iterable[store.TouchRow], excluded_paths: frozen
     touched: dict[str | None, set[str]] = {}
     for row in touches:
         if row.path not in excluded_paths:
-            touched.setdefault(row.change_uuid, set()).add(row.record_uuid)
+            touched.setdefault(row.change_uuid, set()).add(row.document_uuid)
     return touched
 
 
 def agreement_problems(index: VersionIndex, excluded_paths: frozenset[str] = frozenset()) -> list[AgreementProblem]:
-    """Where Changes and commits disagree: a declared record no commit of the Change touched, a touched record its
-    Change does not declare, a commit touching a record other than a backlog item with no Change, a Change record edited
-    after it first reached the line, and a Change record outside its day's folder. Several Changes may alter one record in
+    """Where Changes and commits disagree: a declared document no commit of the Change touched, a touched document its
+    Change does not declare, a commit touching a document other than a backlog item with no Change, a Change record edited
+    after it first reached the line, and a Change record outside its day's folder. Several Changes may alter one document in
     one pull request: each version lists the Changes that made it. `excluded_paths` are index registries, whose rows
-    follow the records they list."""
+    follow the documents they list."""
     touches = store.all_touches(index.conn)
     touched = _touched_by_change(touches, excluded_paths)
     problems = []
@@ -392,15 +392,15 @@ def agreement_problems(index: VersionIndex, excluded_paths: frozenset[str] = fro
         declared = store.covered_by_change(index.conn, change_uuid)
         problems += [
             AgreementProblem(
-                change_uuid, f"declares record {row.record_uuid} ({row.effect}), which no commit of it touched", "untouched-declaration"
+                change_uuid, f"declares document {row.document_uuid} ({row.effect}), which no commit of it touched", "untouched-declaration"
             )
             for row in declared
-            if row.effect not in UNDECLARED_EFFECTS and row.record_uuid not in touched.get(change_uuid, set())
+            if row.effect not in UNDECLARED_EFFECTS and row.document_uuid not in touched.get(change_uuid, set())
         ]
-        declared_uuids = {row.record_uuid for row in declared}
+        declared_uuids = {row.document_uuid for row in declared}
         problems += [
-            AgreementProblem(change_uuid, f"its commits touch record {record_uuid}, which it does not declare", "undeclared-touch")
-            for record_uuid in sorted(touched.get(change_uuid, set()) - declared_uuids)
+            AgreementProblem(change_uuid, f"its commits touch document {document_uuid}, which it does not declare", "undeclared-touch")
+            for document_uuid in sorted(touched.get(change_uuid, set()) - declared_uuids)
         ]
         misplaced = misplaced_change_record(path, change_uuid)
         if misplaced:
@@ -412,7 +412,7 @@ def agreement_problems(index: VersionIndex, excluded_paths: frozenset[str] = fro
     ]
     problems += [
         AgreementProblem(
-            None, f"commit {row.commit_id} touches record {row.record_uuid} ({row.path}) and names no Change", "unnamed-change"
+            None, f"commit {row.commit_id} touches document {row.document_uuid} ({row.path}) and names no Change", "unnamed-change"
         )
         for row in touches
         if row.change_uuid is None and row.path not in excluded_paths and not is_backlog_item_path(row.path)

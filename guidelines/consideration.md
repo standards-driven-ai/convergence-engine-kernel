@@ -2,10 +2,10 @@
 guideline_uuid: 6762184e-f919-4d75-93be-675d8ab99b40
 guideline_slug: consideration
 title: "Consideration"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
+  - {document_kind: decision, document_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, document_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
 ---
 
 # Consideration

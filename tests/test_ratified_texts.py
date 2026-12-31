@@ -15,14 +15,16 @@ D1, D2, D3 = standing_uuid(41), standing_uuid(42), standing_uuid(43)
 MARK = "ratified: {member_uuid: 00000000-0000-4000-8000-000000000001, capability: ratify, ratified_on: 2026-12-29}\n"
 
 
-def decision_text(record_uuid: str, slug: str, ratified: bool) -> str:
+def decision_text(document_uuid: str, slug: str, ratified: bool) -> str:
     mark = MARK if ratified else ""
-    return f'---\ndecision_uuid: {record_uuid}\ndecision_slug: {slug}\ntitle: "{slug}"\n{mark}---\n\n# {slug}\n\nDecided.\n'
+    return f'---\ndecision_uuid: {document_uuid}\ndecision_slug: {slug}\ntitle: "{slug}"\n{mark}---\n\n# {slug}\n\nDecided.\n'
 
 
 def standard_text(backing: list[tuple[str, str | None]], part_a: str, part_b: str = "B text.") -> str:
     entries = "".join(
-        f'  - {{record_kind: decision, record_uuid: {uuid}, record_title: "d"' + (f', backs_section: "{part}"' if part else "") + "}\n"
+        f'  - {{document_kind: decision, document_uuid: {uuid}, document_title: "d"'
+        + (f', backs_section: "{part}"' if part else "")
+        + "}\n"
         for uuid, part in backing
     )
     return (
@@ -74,8 +76,8 @@ def test_a_parts_text_runs_to_the_next_heading_at_its_level() -> None:
 
 def test_backing_entries_read_every_decision_reference_and_its_part() -> None:
     fields = {
-        "governed_by": [{"record_kind": "decision", "record_uuid": D1, "backs_section": "Part A"}],
-        "other": {"record_kind": "guideline"},
+        "governed_by": [{"document_kind": "decision", "document_uuid": D1, "backs_section": "Part A"}],
+        "other": {"document_kind": "guideline"},
     }
     assert ratified_texts.backing_entries(fields) == [BackingEntry(D1, "Part A")]
 

@@ -1,5 +1,5 @@
 """This machine's kernel settings: which group workspace the machine acts for, and the host UUID that names the machine
-in the records its engines write.
+in the documents its engines write.
 
 They live in `machine.yaml`, beside this machine's workspace directory (`workspaces.yaml`), and in no repository: an
 engine repository never names a workspace (`guideline:members-and-grants` § Where Members and Grants Are Read). The group
@@ -17,7 +17,7 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.grants.workspaces import (
     LocatedWorkspace,
     locate_workspace,
@@ -59,11 +59,11 @@ def parse_machine_settings(raw: Any, source: str) -> MachineSettings:
     if raw is None:
         return MachineSettings(None, None)
     if not isinstance(raw, dict):
-        raise MalformedRecord(f"{source} holds a mapping of {', '.join(MACHINE_SETTINGS_KEYS)}")
+        raise MalformedDocument(f"{source} holds a mapping of {', '.join(MACHINE_SETTINGS_KEYS)}")
     problems = [f"`{key}` is not a machine setting" for key in raw if key not in MACHINE_SETTINGS_KEYS]
     problems += [f"{key} is a lowercase version 4 UUID" for key in MACHINE_SETTINGS_KEYS if key in raw and uuid_version(raw[key]) != 4]
     if problems:
-        raise MalformedRecord(f"{source}: {'; '.join(problems)} (registry:configuration-keys § {MACHINE_SETTINGS_FILE})")
+        raise MalformedDocument(f"{source}: {'; '.join(problems)} (registry:configuration-keys § {MACHINE_SETTINGS_FILE})")
     return MachineSettings(raw.get(GROUP_WORKSPACE_KEY), raw.get(HOST_KEY))
 
 
@@ -75,7 +75,7 @@ def read_machine_settings() -> MachineSettings:
     try:
         raw = load_yaml(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        raise MalformedRecord(f"{path} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{path} does not parse: {str(error).splitlines()[0]}") from error
     return parse_machine_settings(raw, str(path))
 
 
@@ -134,7 +134,7 @@ def mint_host_uuid() -> str:
 
 
 def host_uuid() -> str:
-    """This machine's host UUID, for a record that names the host that wrote it; refused, naming what to run, when none
+    """This machine's host UUID, for a document that names the host that wrote it; refused, naming what to run, when none
     has been minted."""
     found = read_machine_settings().host_uuid
     if found is None:

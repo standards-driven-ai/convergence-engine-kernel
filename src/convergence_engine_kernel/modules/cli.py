@@ -126,7 +126,7 @@ def _list(arguments: argparse.Namespace) -> int:
         manifest = listing.manifest
         provided = [
             ("fills slots", manifest.fills_slots),
-            ("record kinds", (manifest.record_kinds,) if manifest.record_kinds else ()),
+            ("document kinds", (manifest.document_kinds,) if manifest.document_kinds else ()),
             ("templates", manifest.templates),
             ("check providers", tuple(provider.provider_slug for provider in manifest.check_providers)),
             ("guardrails", manifest.guardrails),

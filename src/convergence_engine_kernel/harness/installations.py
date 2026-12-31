@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.commit_timezone import DEFAULT_COMMIT_TIMEZONE
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 
 CLAUDE_CODE = "claude-code"
 OPENCODE = "opencode"
@@ -74,15 +74,15 @@ def harness_config_from(raw: Any) -> HarnessConfig:
     if raw is None:
         return HarnessConfig({})
     if not isinstance(raw, dict) or set(raw) - {"models", "model_grades", "standard_grade", "known_models"}:
-        raise MalformedRecord(f"{CONFIG_FILE} is a mapping holding models, model_grades, standard_grade and known_models")
+        raise MalformedDocument(f"{CONFIG_FILE} is a mapping holding models, model_grades, standard_grade and known_models")
     models = raw.get("models", {})
     if not isinstance(models, dict) or set(models) - set(HARNESSES):
-        raise MalformedRecord(f"{CONFIG_FILE}: models maps a harness ({', '.join(HARNESSES)}) to its model names")
+        raise MalformedDocument(f"{CONFIG_FILE}: models maps a harness ({', '.join(HARNESSES)}) to its model names")
     for harness, names in models.items():
         if not isinstance(names, dict) or not all(
             isinstance(key, str) and isinstance(value, str) and value for key, value in names.items()
         ):
-            raise MalformedRecord(f"{CONFIG_FILE}: models.{harness} maps each of the kernel's model IDs to {harness}'s name for it")
+            raise MalformedDocument(f"{CONFIG_FILE}: models.{harness} maps each of the kernel's model IDs to {harness}'s name for it")
     return HarnessConfig({harness: dict(names) for harness, names in models.items()})
 
 
@@ -117,10 +117,10 @@ def merged_claude_code_settings(current: Any, commit_timezone: str = DEFAULT_COM
     Settings files and who they affect, https://code.claude.com/docs/en/settings, read 2026-12-31). A second install
     changes nothing."""
     if not isinstance(current, dict):
-        raise MalformedRecord(f"{CLAUDE_CODE_SETTINGS} is a JSON object")
+        raise MalformedDocument(f"{CLAUDE_CODE_SETTINGS} is a JSON object")
     hooks = current.get("hooks", {})
     if not isinstance(hooks, dict) or not all(isinstance(groups, list) for groups in hooks.values()):
-        raise MalformedRecord(f"{CLAUDE_CODE_SETTINGS}: hooks maps each event to a list of matcher groups")
+        raise MalformedDocument(f"{CLAUDE_CODE_SETTINGS}: hooks maps each event to a list of matcher groups")
     merged: dict[str, list[Any]] = {}
     for event, groups in hooks.items():
         kept = []
@@ -137,7 +137,7 @@ def merged_claude_code_settings(current: Any, commit_timezone: str = DEFAULT_COM
         merged.setdefault(handler.event, []).append(_group(handler))
     environment = current.get("env", {})
     if not isinstance(environment, dict):
-        raise MalformedRecord(f"{CLAUDE_CODE_SETTINGS}: env maps each variable's name to its value")
+        raise MalformedDocument(f"{CLAUDE_CODE_SETTINGS}: env maps each variable's name to its value")
     return {**current, "hooks": merged, "env": {**environment, TIME_ZONE_VARIABLE: commit_timezone}}
 
 

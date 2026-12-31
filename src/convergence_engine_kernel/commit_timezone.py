@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.friction_notices import friction_disclosure_notice
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
 
@@ -26,7 +26,7 @@ def ident_date(ident: str) -> tuple[int, str]:
     """The moment, in seconds since the epoch, and the `+HHMM` offset an identity line ends with, as `git var` prints it."""
     match = _IDENT_DATE.search(ident.strip())
     if match is None:
-        raise MalformedRecord(f"`{ident.strip()}` does not end with a git date and offset")
+        raise MalformedDocument(f"`{ident.strip()}` does not end with a git date and offset")
     return int(match["seconds"]), match["offset"]
 
 

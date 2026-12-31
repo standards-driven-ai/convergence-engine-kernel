@@ -9,9 +9,9 @@ from convergence_engine_kernel.change_trailers.part_backing import (
     NewBacking,
     changed_part_findings,
     corrected_parts,
+    document_kind_of,
     new_backing,
     only_corrects,
-    record_kind_of,
     resolved_by_merge,
     unbacked_parts,
 )
@@ -25,7 +25,7 @@ BODY = "# Guide\n\nOpening.\n\n## Alpha\n\nA.\n\n### Inner\n\nI.\n\n## Beta\n\nB
 
 def _entry(decision: str, part: str | None) -> str:
     named = f', backs_section: "{part}"' if part else ""
-    return f'  - {{record_kind: decision, record_uuid: {decision}, record_title: "D"{named}}}\n'
+    return f'  - {{document_kind: decision, document_uuid: {decision}, document_title: "D"{named}}}\n'
 
 
 def guideline(body: str = BODY, *entries: tuple[str, str | None], kind: str = "guideline") -> str:
@@ -162,7 +162,7 @@ class TestOverARange:
         changed = guideline(BODY.replace("B.", "B, changed."), (OLD_DECISION, None), (NEW_DECISION, "Alpha"), kind="registry")
         assert len(findings_after(repository, {**NEW, "registries/values.md": changed})) == 1
 
-    def test_a_record_of_another_kind_is_outside_the_check(self, repository: Repository) -> None:
+    def test_a_document_of_another_kind_is_outside_the_check(self, repository: Repository) -> None:
         changed = guideline(BODY.replace("B.", "B, changed."), (NEW_DECISION, "Alpha"), kind="backlog")
         repository.commit({"backlog/b.md": guideline(BODY, kind="backlog")})
         assert findings_after(repository, {**NEW, "backlog/b.md": changed}) == []
@@ -172,18 +172,18 @@ class TestOverARange:
 
 
 class TestPureParts:
-    def test_record_kind_is_read_from_the_first_field(self) -> None:
-        assert record_kind_of({"guideline_uuid": GUIDELINE, "title": "t"}) == "guideline"
-        assert record_kind_of({"guideline_uuid": "$guideline_uuid"}) is None
-        assert record_kind_of({"title": "t"}) is None
-        assert record_kind_of(None) is None
+    def test_document_kind_is_read_from_the_first_field(self) -> None:
+        assert document_kind_of({"guideline_uuid": GUIDELINE, "title": "t"}) == "guideline"
+        assert document_kind_of({"guideline_uuid": "$guideline_uuid"}) is None
+        assert document_kind_of({"title": "t"}) is None
+        assert document_kind_of(None) is None
 
     def test_new_backing_reads_only_new_decisions(self) -> None:
         fields = {
             "governed_by": [
-                {"record_kind": "decision", "record_uuid": NEW_DECISION, "backs_section": "A"},
-                {"record_kind": "decision", "record_uuid": OLD_DECISION, "backs_section": "B"},
-                {"record_kind": "guideline", "record_uuid": NEW_DECISION},
+                {"document_kind": "decision", "document_uuid": NEW_DECISION, "backs_section": "A"},
+                {"document_kind": "decision", "document_uuid": OLD_DECISION, "backs_section": "B"},
+                {"document_kind": "guideline", "document_uuid": NEW_DECISION},
             ]
         }
         assert new_backing(fields, frozenset({NEW_DECISION})) == NewBacking(frozenset({"A"}), False)

@@ -7,12 +7,12 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
 - CHANGE_COMMIT_TRAILED: every commit names exactly one Change, but one changing only backlog items and run logs may name
   none; a clean merge names none; a merge that resolved conflicts
   names the Changes it resolves. A commit changing another open Change's own record changes it only by a reshape, under a
-  Change that declares a record `migrated`: as the migration chain writes it, with citations of what the commit renames
+  Change that declares a document `migrated`: as the migration chain writes it, with citations of what the commit renames
   rewritten to their new names (`record_reshaping`).
 - CHANGE_TRAILER_RESOLVES: each trailer names a Change record at `head`; a commit other than a merge names one opened in
   the range, never one already merged.
 - CHANGE_HAS_COMMITS: each Change opened in the range has a commit that changes more than Change records.
-- CHANGE_RECORDS_IN_COMMITS: what each Change declares in `covers_records` agrees with what its commits touched.
+- CHANGE_DOCUMENTS_IN_COMMITS: what each Change declares in `covers_documents` agrees with what its commits touched.
 - CHANGE_PATHS_POLICY: where squash merging is allowed, each Change opened in the range stores `changed_paths`, and
   `changed_sections` where its commits alter Markdown sections.
 - CHANGE_PATHS_MATCH_SQUASH: where squash merging is allowed, a Change's `changed_paths` are the paths its commits
@@ -48,7 +48,7 @@ from convergence_engine_kernel.change_trailers.assumption_trailers import (
     ASSUMPTION_UUID_FIELD,
     ASSUMPTIONS_DIRECTORY,
     assumption_uuids_at,
-    record_fields_at,
+    document_fields_at,
 )
 from convergence_engine_kernel.change_trailers.branch_changes import (
     ASSUMPTION_PATHS_FIELD,
@@ -63,12 +63,12 @@ from convergence_engine_kernel.change_trailers.commit_renames import read_commit
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.part_backing import changed_part_findings
 from convergence_engine_kernel.change_trailers.record_reshaping import is_migration_reshape
-from convergence_engine_kernel.errors import KernelError, MalformedRecord
+from convergence_engine_kernel.documents.assumption_lock import AssumptionState, RangeAssumptions, range_findings
+from convergence_engine_kernel.errors import KernelError, MalformedDocument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.change_checks import REVIEW_CONFIG_FILE, ReadConfiguration
 from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.records.assumption_lock import AssumptionState, RangeAssumptions, range_findings
 from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
 from convergence_engine_kernel.statements.gate import RUN_LOG_DIRECTORY, shown_by_run_log
 from convergence_engine_kernel.versions import history, queries
@@ -76,7 +76,7 @@ from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSIO
 from convergence_engine_kernel.versions.index import pull_request_index, range_index
 from convergence_engine_kernel.yaml_loading import load_yaml
 
-RECORD_PROBLEM_KINDS = frozenset({"untouched-declaration", "undeclared-touch", "misplaced-record", "edited-record"})
+DOCUMENT_PROBLEM_KINDS = frozenset({"untouched-declaration", "undeclared-touch", "misplaced-record", "edited-record"})
 
 
 @dataclass(frozen=True)
@@ -103,9 +103,9 @@ def _unresolved(label: str, why: str) -> list[Finding]:
 
 
 def _range_state(root: Path, base: str, head: str, label: str) -> _RangeState:
-    at_head = {record.change_uuid: record for record in change_records(root, head)}
-    at_base = frozenset(record.change_uuid for record in change_records(root, base))
-    return _RangeState(label, at_head, at_base, {record.path: record.change_uuid for record in at_head.values()})
+    at_head = {document.change_uuid: document for document in change_records(root, head)}
+    at_base = frozenset(document.change_uuid for document in change_records(root, base))
+    return _RangeState(label, at_head, at_base, {document.path: document.change_uuid for document in at_head.values()})
 
 
 def _squash_owners(commit: git.CommitFacts, state: _RangeState) -> tuple[str, ...]:
@@ -187,8 +187,8 @@ def _commit_findings(
     return findings, owners
 
 
-def _migrates(record: ChangeRecord | None) -> bool:
-    covered = record.fields.get(COVERS_FIELD) if record is not None else None
+def _migrates(document: ChangeRecord | None) -> bool:
+    covered = document.fields.get(COVERS_FIELD) if document is not None else None
     return isinstance(covered, list) and any(isinstance(entry, dict) and entry.get("effect") == MIGRATING_EFFECT for entry in covered)
 
 
@@ -214,89 +214,89 @@ def _other_record_findings(root: Path, commit: git.CommitFacts, owner: str, stat
             why = (
                 "beyond what the migration chain and the commit's renames write"
                 if migrates
-                else "though its Change declares no record `migrated`"
+                else "though its Change declares no document `migrated`"
             )
             message = f"changes {path}, Change {state.change_paths_at_head[path]}'s own record, {why}: split this commit"
             findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, message))
     return findings
 
 
-def _paths_of(record: ChangeRecord) -> frozenset[str] | None:
-    value = record.fields.get(CHANGED_PATHS_FIELD)
+def _paths_of(document: ChangeRecord) -> frozenset[str] | None:
+    value = document.fields.get(CHANGED_PATHS_FIELD)
     if not isinstance(value, list):
         return None
     return frozenset(path for path in value if isinstance(path, str))
 
 
-def _assumption_paths_of(record: ChangeRecord) -> dict[str, frozenset[str]] | None:
-    value = record.fields.get(ASSUMPTION_PATHS_FIELD)
+def _assumption_paths_of(document: ChangeRecord) -> dict[str, frozenset[str]] | None:
+    value = document.fields.get(ASSUMPTION_PATHS_FIELD)
     if not isinstance(value, dict):
         return None
     return {str(key): frozenset(str(path) for path in paths) for key, paths in value.items() if isinstance(paths, list)}
 
 
-def _assumption_paths_findings(record: ChangeRecord, commits: list[git.CommitFacts]) -> list[Finding]:
+def _assumption_paths_findings(document: ChangeRecord, commits: list[git.CommitFacts]) -> list[Finding]:
     """Where squash merging is allowed, a Change stores for each Assumption its commits name the paths those commits
     change, Change and Assumption records left out, checked while its commits are present."""
     wanted = assumption_paths_of(commits)
-    stored = _assumption_paths_of(record)
+    stored = _assumption_paths_of(document)
     if stored is None:
         if not wanted:
             return []
         message = f"its commits name {', '.join(sorted(wanted))}, so it stores {ASSUMPTION_PATHS_FIELD} (write-changed-paths)"
-        return [Finding("CHANGE_PATHS_POLICY", record.path, message)]
+        return [Finding("CHANGE_PATHS_POLICY", document.path, message)]
     if stored == wanted:
         return []
     differing = sorted(set(stored) ^ set(wanted) | {key for key in set(stored) & set(wanted) if stored[key] != wanted[key]})
     message = f"{ASSUMPTION_PATHS_FIELD} differ from what its commits naming each Assumption changed: {', '.join(differing)}"
-    return [Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, message)]
+    return [Finding("CHANGE_PATHS_MATCH_SQUASH", document.path, message)]
 
 
-def _changed_sections_findings(record: ChangeRecord, wanted: Mapping[str, tuple[str, ...]]) -> list[Finding]:
+def _changed_sections_findings(document: ChangeRecord, wanted: Mapping[str, tuple[str, ...]]) -> list[Finding]:
     """Where squash merging is allowed, a Change stores the sections its commits altered in each Markdown file, so which
     Change made which part of a version survives the squash; checked while its commits are present."""
-    value = record.fields.get(CHANGED_SECTIONS_FIELD)
+    value = document.fields.get(CHANGED_SECTIONS_FIELD)
     stored = {str(path): tuple(str(label) for label in labels) for path, labels in value.items()} if isinstance(value, dict) else None
     if stored is None:
         if not wanted:
             return []
         message = f"its commits alter sections of {', '.join(sorted(wanted))}, so it stores {CHANGED_SECTIONS_FIELD} (write-changed-paths)"
-        return [Finding("CHANGE_PATHS_POLICY", record.path, message)]
+        return [Finding("CHANGE_PATHS_POLICY", document.path, message)]
     if {path: set(labels) for path, labels in stored.items()} == {path: set(labels) for path, labels in wanted.items()}:
         return []
     differing = sorted(path for path in set(stored) | set(wanted) if set(stored.get(path, ())) != set(wanted.get(path, ())))
     return [
         Finding(
             "CHANGE_PATHS_MATCH_SQUASH",
-            record.path,
+            document.path,
             f"{CHANGED_SECTIONS_FIELD} differ from what its commits altered: {', '.join(differing)}",
         )
     ]
 
 
-def _commits_listed(record: ChangeRecord) -> tuple[str, ...] | None:
-    value = record.fields.get(BRANCH_COMMITS_FIELD)
+def _commits_listed(document: ChangeRecord) -> tuple[str, ...] | None:
+    value = document.fields.get(BRANCH_COMMITS_FIELD)
     if not isinstance(value, list):
         return None
     return tuple(str(commit) for commit in value)
 
 
-def _branch_commits_findings(record: ChangeRecord, own_commits: list[git.CommitFacts]) -> list[Finding]:
+def _branch_commits_findings(document: ChangeRecord, own_commits: list[git.CommitFacts]) -> list[Finding]:
     """`branch_commits` lists the commits naming the Change; one that changes only its record, as the commit writing the
     list does, may be left out, since a commit cannot name itself."""
-    listed = _commits_listed(record)
+    listed = _commits_listed(document)
     if listed is None:
         message = "squash merging is allowed here, so it stores branch_commits (write-changed-paths)"
-        return [Finding("CHANGE_PATHS_POLICY", record.path, message)]
+        return [Finding("CHANGE_PATHS_POLICY", document.path, message)]
     actual = {commit.commit for commit in own_commits}
     extra = [commit for commit in listed if commit not in actual]
-    left_out = [commit.commit for commit in own_commits if commit.commit not in listed and set(commit.paths) != {record.path}]
+    left_out = [commit.commit for commit in own_commits if commit.commit not in listed and set(commit.paths) != {document.path}]
     findings = []
     if extra:
         message = f"branch_commits lists {', '.join(extra)}, which no commit of it is"
-        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, message))
+        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", document.path, message))
     if left_out:
-        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, f"branch_commits leaves out {', '.join(left_out)}"))
+        findings.append(Finding("CHANGE_PATHS_MATCH_SQUASH", document.path, f"branch_commits leaves out {', '.join(left_out)}"))
     return findings
 
 
@@ -310,8 +310,8 @@ def _squash_paths_findings(root: Path, commit: git.CommitFacts, owners: tuple[st
     allowed only when it exists on neither side, as a file a Change added and removed again."""
     listed: set[str] = set()
     for change_uuid in owners:
-        record = state.head_changes.get(change_uuid)
-        listed |= (_paths_of(record) or frozenset()) if record else frozenset()
+        document = state.head_changes.get(change_uuid)
+        listed |= (_paths_of(document) or frozenset()) if document else frozenset()
     changed = frozenset(commit.paths)
     findings = []
     missing = sorted(changed - listed)
@@ -335,15 +335,15 @@ def _paths_policy_findings(
 ) -> list[Finding]:
     findings = []
     for change_uuid in state.opened:
-        record = state.head_changes[change_uuid]
-        findings += _branch_commits_findings(record, own_commits.get(change_uuid, []))
-        findings += _assumption_paths_findings(record, own_commits.get(change_uuid, []))
-        findings += _changed_sections_findings(record, sections.get(change_uuid, {}))
-        stored = _paths_of(record)
+        document = state.head_changes[change_uuid]
+        findings += _branch_commits_findings(document, own_commits.get(change_uuid, []))
+        findings += _assumption_paths_findings(document, own_commits.get(change_uuid, []))
+        findings += _changed_sections_findings(document, sections.get(change_uuid, {}))
+        stored = _paths_of(document)
         if stored is None:
             findings.append(
                 Finding(
-                    "CHANGE_PATHS_POLICY", record.path, "squash merging is allowed here, so it stores changed_paths (write-changed-paths)"
+                    "CHANGE_PATHS_POLICY", document.path, "squash merging is allowed here, so it stores changed_paths (write-changed-paths)"
                 )
             )
         elif change_uuid in commit_paths and stored != commit_paths[change_uuid]:
@@ -352,7 +352,7 @@ def _paths_policy_findings(
                 part for part in (f"missing {', '.join(missing)}" if missing else "", f"extra {', '.join(extra)}" if extra else "") if part
             )
             findings.append(
-                Finding("CHANGE_PATHS_MATCH_SQUASH", record.path, f"changed_paths differ from what its commits changed: {detail}")
+                Finding("CHANGE_PATHS_MATCH_SQUASH", document.path, f"changed_paths differ from what its commits changed: {detail}")
             )
     return findings
 
@@ -368,14 +368,14 @@ def _reader_at(root: Path, revision: str) -> ReadConfiguration:
 def _review_findings(
     root: Path, change_uuid: str, state: _RangeState, paths: frozenset[str], tree_of: str, added_in_range: frozenset[str]
 ) -> list[Finding]:
-    record = state.head_changes[change_uuid]
-    fields = record.fields
+    document = state.head_changes[change_uuid]
+    fields = document.fields
     if "ratified" in fields:
         return []  # the mark itself, its capability and its grant, is checked as every mark is (engine-lint)
     try:
         requirement = sign_off_requirement(REVIEW_CONFIG_FILE, sorted(paths) or [REVIEW_CONFIG_FILE], _reader_at(root, tree_of))
-    except (MalformedRecord, YAMLError) as error:
-        return [Finding("CHANGE_REVIEWED", record.path, f"its sign-off cannot be resolved: {str(error).splitlines()[0]}")]
+    except (MalformedDocument, YAMLError) as error:
+        return [Finding("CHANGE_REVIEWED", document.path, f"its sign-off cannot be resolved: {str(error).splitlines()[0]}")]
     passed = fields.get("guardrail_passed")
     if isinstance(passed, Mapping) and not requirement.required:
         source = passed.get("source")
@@ -383,20 +383,20 @@ def _review_findings(
             data = git.read_objects(root, [f"{tree_of}:{source}"]).get(f"{tree_of}:{source}")
             if shown_by_run_log(None if data is None else data.encode(), set(passed.get("guardrails") or []), passed.get("passed_at")):
                 return []
-        return [Finding("CHANGE_REVIEWED", record.path, "its guardrail_passed names no run log added in this range that shows the pass")]
+        return [Finding("CHANGE_REVIEWED", document.path, "its guardrail_passed names no run log added in this range that shows the pass")]
     needs = "a member's signature" if requirement.required else "a member's signature or a guardrail's pass"
-    return [Finding("CHANGE_REVIEWED", record.path, f"is not reviewed: it needs {needs}. {sign_off_line(requirement)}")]
+    return [Finding("CHANGE_REVIEWED", document.path, f"is not reviewed: it needs {needs}. {sign_off_line(requirement)}")]
 
 
-def _record_findings(root: Path, commit_range: CommitRange, index_registries: frozenset[str], state: _RangeState) -> list[Finding]:
+def _document_findings(root: Path, commit_range: CommitRange, index_registries: frozenset[str], state: _RangeState) -> list[Finding]:
     reading = range_index if commit_range.on_default_branch else pull_request_index
     pull_request = reading(root, commit_range.base, commit_range.head)
     problems = queries.agreement_problems(pull_request, index_registries)
-    paths = {record.change_uuid: record.path for record in state.head_changes.values()}
+    paths = {document.change_uuid: document.path for document in state.head_changes.values()}
     return [
-        Finding("CHANGE_RECORDS_IN_COMMITS", paths.get(problem.change_uuid or "", state.label), problem.message)
+        Finding("CHANGE_DOCUMENTS_IN_COMMITS", paths.get(problem.change_uuid or "", state.label), problem.message)
         for problem in problems
-        if problem.problem_kind in RECORD_PROBLEM_KINDS
+        if problem.problem_kind in DOCUMENT_PROBLEM_KINDS
     ]
 
 
@@ -414,10 +414,10 @@ def check_commits(root: Path, commit_range: CommitRange, policy: MergePolicy, in
         return _unresolved(label, str(error))
 
 
-def _relied_on(record: ChangeRecord | None) -> frozenset[str]:
-    entries = record.fields.get("relies_on_assumptions") if record is not None else None
+def _relied_on(document: ChangeRecord | None) -> frozenset[str]:
+    entries = document.fields.get("relies_on_assumptions") if document is not None else None
     return frozenset(
-        str(entry["record_uuid"]) for entry in entries or [] if isinstance(entry, dict) and "record_uuid" in entry
+        str(entry["document_uuid"]) for entry in entries or [] if isinstance(entry, dict) and "document_uuid" in entry
     ) if isinstance(entries, list) else frozenset()  # fmt: skip
 
 
@@ -432,9 +432,9 @@ def _held_before(root: Path, parents: tuple[str, ...], assumption_uuid: str, pat
     ):
         return True
     return squash_merge_allowed and any(
-        path in (_assumption_paths_of(record) or {}).get(assumption_uuid, frozenset())
+        path in (_assumption_paths_of(document) or {}).get(assumption_uuid, frozenset())
         for parent in parents
-        for record in change_records(root, parent)
+        for document in change_records(root, parent)
     )
 
 
@@ -476,7 +476,7 @@ def _assumption_trailer_findings(
 
 def _assumption_states(root: Path, revision: str) -> dict[str, AssumptionState]:
     found = {}
-    for path, fields in record_fields_at(root, revision, ASSUMPTIONS_DIRECTORY).items():
+    for path, fields in document_fields_at(root, revision, ASSUMPTIONS_DIRECTORY).items():
         uuid = fields.get(ASSUMPTION_UUID_FIELD)
         if isinstance(uuid, str):
             found[uuid] = AssumptionState(uuid, path, fields)
@@ -493,17 +493,17 @@ def _lock_findings(root: Path, commit_range: CommitRange, state: _RangeState) ->
         return []
     altered: dict[str, list[str]] = {}
     for change_uuid in state.opened:
-        for record_uuid, effect in _change_effects(state)[change_uuid].items():
+        for document_uuid, effect in _change_effects(state)[change_uuid].items():
             if effect == "altered":
-                altered.setdefault(record_uuid, []).append(change_uuid)
+                altered.setdefault(document_uuid, []).append(change_uuid)
     relying: dict[str, list[str]] = {}
-    for change_uuid, record in state.head_changes.items():
-        for assumption_uuid in _relied_on(record):
+    for change_uuid, document in state.head_changes.items():
+        for assumption_uuid in _relied_on(document):
             relying.setdefault(assumption_uuid, []).append(change_uuid)
     assumptions = RangeAssumptions(
         base,
         head,
-        tuple(record_fields_at(root, commit_range.head, ASKS_DIRECTORY).values()),
+        tuple(document_fields_at(root, commit_range.head, ASKS_DIRECTORY).values()),
         {uuid: tuple(changes) for uuid, changes in altered.items()},
     )
     return range_findings(
@@ -514,15 +514,15 @@ def _lock_findings(root: Path, commit_range: CommitRange, state: _RangeState) ->
 
 
 def _change_effects(state: _RangeState) -> dict[str, dict[str, str]]:
-    """Each Change at the head, to the effect it records on each record it covers."""
+    """Each Change at the head, to the effect it records on each document it covers."""
     effects: dict[str, dict[str, str]] = {}
-    for change_uuid, record in state.head_changes.items():
-        covered = record.fields.get("covers_records")
+    for change_uuid, document in state.head_changes.items():
+        covered = document.fields.get("covers_documents")
         entries = covered if isinstance(covered, list) else []
         effects[change_uuid] = {
-            str(entry["record_uuid"]): str(entry["effect"])
+            str(entry["document_uuid"]): str(entry["effect"])
             for entry in entries
-            if isinstance(entry, dict) and "record_uuid" in entry and "effect" in entry
+            if isinstance(entry, dict) and "document_uuid" in entry and "effect" in entry
         }
     return effects
 
@@ -559,15 +559,15 @@ def _check_resolved(
                     landing_tree.setdefault(state.change_paths_at_head[path], commit.commit)
     change_record_paths = set(state.change_paths_at_head)
     for change_uuid in state.opened:
-        record = state.head_changes[change_uuid]
+        document = state.head_changes[change_uuid]
         own = commit_paths.get(change_uuid, set())
         # A landed squash leaves only the stored paths; before it lands, the commits themselves must do the work.
-        stored = (_paths_of(record) or frozenset()) if commit_range.on_default_branch else frozenset()
+        stored = (_paths_of(document) or frozenset()) if commit_range.on_default_branch else frozenset()
         if not own - change_record_paths and not stored - change_record_paths:
             findings.append(
                 Finding(
                     "CHANGE_HAS_COMMITS",
-                    record.path,
+                    document.path,
                     "no commit of it changes anything but Change records: name it in the commits that do the work",
                 )
             )
@@ -575,13 +575,13 @@ def _check_resolved(
         owner_of = {commit.commit: change_uuid for change_uuid, listed in own_commits.items() for commit in listed}
         sections = sections_by_change(root, commit_range.base, commit_range.head, owner_of)
         findings += _paths_policy_findings(state, commit_paths, own_commits, sections)
-    findings += _record_findings(root, commit_range, index_registries, state)
+    findings += _document_findings(root, commit_range, index_registries, state)
     findings += _assumption_trailer_findings(root, commits, state, commit_range.head, policy.squash_merge_allowed)
     findings += _lock_findings(root, commit_range, state)
     findings += changed_part_findings(root, commit_range.base, commit_range.head, index_registries, _change_effects(state))
     added_in_range = git.tree_differences(root, commit_range.base, commit_range.head, added_only=True)
     for change_uuid in state.opened:
-        record = state.head_changes[change_uuid]
-        paths = _paths_of(record) or frozenset(commit_paths.get(change_uuid, set()))
+        document = state.head_changes[change_uuid]
+        paths = _paths_of(document) or frozenset(commit_paths.get(change_uuid, set()))
         findings += _review_findings(root, change_uuid, state, paths, landing_tree.get(change_uuid, commit_range.head), added_in_range)
     return sorted(findings, key=lambda finding: (finding.check_id, finding.path, finding.message))

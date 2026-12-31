@@ -1,6 +1,6 @@
 """Whether a repository is before its first release: it holds no release tag. Tags are for releases only
 (`guideline:versioning` § Semver and Releases, 4), so any tag is one
-(`decision:2026-12-31-until-a-repositorys-first-release-tag-the-record-tools-carry-out-the-foundation-work-allowance`).
+(`decision:2026-12-31-until-a-repositorys-first-release-tag-the-document-tools-carry-out-the-foundation-work-allowance`).
 Effect: reads the repository's tags with git.
 """
 

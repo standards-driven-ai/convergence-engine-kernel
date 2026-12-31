@@ -1,0 +1,6 @@
+disabled_checks: [RECORD_INDEXED, CHANGE_RECORDS_IN_COMMITS]
+severities:
+  RECORD_SCHEMA_BEHIND: warning
+  UNRECOGNIZED_RECORD: error
+  RECORDED_BY: error
+  RECORDED_BY_EXTRA: warning

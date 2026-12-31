@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.configuration_cascade import ReadConfiguration
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.grants.workspaces import (
     WORKSPACE_IDENTITY_FILE,
     LocatedWorkspace,
@@ -49,7 +49,7 @@ def _lint_settings(root: Path) -> Mapping[str, Any]:
     try:
         raw = load_yaml(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
     return raw if isinstance(raw, Mapping) else {}
 
 
@@ -130,9 +130,9 @@ def committed_reader(root: Path, revision: str) -> ReadConfiguration:
         try:
             parsed = load_yaml(text)
         except YAMLError as error:
-            raise MalformedRecord(f"{relative} on {revision} does not parse: {str(error).splitlines()[0]}") from error
+            raise MalformedDocument(f"{relative} on {revision} does not parse: {str(error).splitlines()[0]}") from error
         if parsed is not None and not isinstance(parsed, Mapping):
-            raise MalformedRecord(f"{relative} on {revision} is a mapping")
+            raise MalformedDocument(f"{relative} on {revision} is a mapping")
         return parsed
 
     return read

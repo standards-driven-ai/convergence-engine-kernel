@@ -39,9 +39,9 @@ def read_header(front_matter: str) -> Header:
         use_case_slug=_text_or_none(fields.get("use_case_slug")),
         is_confirmed="ratified" in fields,
         superseded_uuids=tuple(
-            reference["record_uuid"]
+            reference["document_uuid"]
             for reference in references
-            if isinstance(reference, dict) and isinstance(reference.get("record_uuid"), str)
+            if isinstance(reference, dict) and isinstance(reference.get("document_uuid"), str)
         ),
     )
 

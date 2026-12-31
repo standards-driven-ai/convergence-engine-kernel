@@ -1,9 +1,9 @@
-"""Which Change made which part of each version of a record (guideline:versioning § A Record's Number).
+"""Which Change made which part of each version of a document (guideline:versioning § A Document's Number).
 
 A version lists the Changes whose commits made its text. The part each made is read from those commits: the sections
 each commit altered, from its first parent's text to its own. Where squash merging is on, the commits are gone from the
 default branch, so the part is read from what each Change stored before it merged (`changed_sections`, written by
-`engine-record write-changed-paths`): the structure that keeps per-Change attribution after a squash.
+`engine-document write-changed-paths`): the structure that keeps per-Change attribution after a squash.
 """
 
 import difflib
@@ -22,7 +22,7 @@ HEADER = "the header"
 
 @dataclass(frozen=True)
 class ChangePart:
-    """The parts of the record one Change made in one version, and where they were read from (`commits` or `stored`)."""
+    """The parts of the document one Change made in one version, and where they were read from (`commits` or `stored`)."""
 
     change_uuid: str
     effect: str
@@ -66,13 +66,13 @@ def _merged(labels: Sequence[tuple[str, ...]]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(label for found in labels for label in found))
 
 
-def version_parts(index: VersionIndex, root: Path, record_uuid: str) -> list[VersionParts]:
-    """Every version of the record, each with the parts each of its Changes made: two reads of history however many."""
-    record_history = queries.record_history(index, record_uuid)
-    states = record_history.states(store.line_commits_at(index.conn, record_history.landings))
-    touches = store.record_touches(index.conn, record_uuid)
-    change_paths = {row.change_uuid: row.path for row in record_history.rows if row.path}
-    landing_paths = store.landing_paths(index.conn, record_uuid)
+def version_parts(index: VersionIndex, root: Path, document_uuid: str) -> list[VersionParts]:
+    """Every version of the document, each with the parts each of its Changes made: two reads of history however many."""
+    document_history = queries.document_history(index, document_uuid)
+    states = document_history.states(store.line_commits_at(index.conn, document_history.landings))
+    touches = store.document_touches(index.conn, document_uuid)
+    change_paths = {row.change_uuid: row.path for row in document_history.rows if row.path}
+    landing_paths = store.landing_paths(index.conn, document_uuid)
     specs = {f"{touch.commit_id}^:{touch.path}" for touch in touches} | {f"{touch.commit_id}:{touch.path}" for touch in touches}
     specs |= {f"{state.commit_id}:{change_paths[change]}" for state in states for change, _ in state.changes if change in change_paths}
     texts = history.read_blobs(root, specs)

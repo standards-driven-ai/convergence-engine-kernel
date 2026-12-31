@@ -2,10 +2,10 @@
 guideline_uuid: 4ab47e58-52bc-4660-b924-a93f9607bde3
 guideline_slug: postures
 title: "Postures"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608, record_title: "Guardrails are rule-based, closed-question or model-run, never the drafter's own; posture replaces stance"}
+  - {document_kind: decision, document_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608, document_title: "Guardrails are rule-based, closed-question or model-run, never the drafter's own; posture replaces stance"}
 ---
 
 # Postures

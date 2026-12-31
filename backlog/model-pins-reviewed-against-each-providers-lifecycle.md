@@ -2,16 +2,16 @@
 backlog_item_uuid: 44ffa366-dff3-4585-acd6-35799c6e24e2
 backlog_item_slug: model-pins-reviewed-against-each-providers-lifecycle
 title: "Model pins are reviewed against each provider's model lifecycle"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-29
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "A pinned or known model is deprecated by its provider, or a provider announces a retirement date for one"
 concerns: [change-control]
 cites_guidelines:
-  - {record_kind: guideline, record_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, record_title: "Model Pinning"}
+  - {document_kind: guideline, document_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, document_title: "Model Pinning"}
 ---
 
 # Model pins are reviewed against each provider's model lifecycle

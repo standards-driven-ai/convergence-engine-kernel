@@ -2,16 +2,16 @@
 backlog_item_uuid: 1eb3aec3-b5d3-4342-8802-49da0294f8b1
 backlog_item_slug: test-suite-audit
 title: "An audit of the kernel's tests for redundant or unneeded ones"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-31
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "on request"
 concerns: [efficiency]
 cites_backlog_items:
-  - {record_kind: backlog_item, record_uuid: f600ba84-40b5-48b3-bde4-599bfb5e7078, record_title: "Mutation testing deferred to the end, run on every repository before launch"}
+  - {document_kind: backlog_item, document_uuid: f600ba84-40b5-48b3-bde4-599bfb5e7078, document_title: "Mutation testing deferred to the end, run on every repository before launch"}
 ---
 
 # An audit of the kernel's tests for redundant or unneeded ones

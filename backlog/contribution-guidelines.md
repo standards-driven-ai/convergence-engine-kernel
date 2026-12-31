@@ -2,16 +2,16 @@
 backlog_item_uuid: 25593ae8-2bac-4562-bfa8-f4b8af8deb3f
 backlog_item_slug: contribution-guidelines
 title: "Contribution guidelines, and review automated so the maintainer is not needed on every request"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The first contribution from someone other than the maintainer, or the first engine opened to outside contributions"
 concerns: [change-control, documentation]
 cites_decisions:
-  - {record_kind: decision, record_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1, record_title: "A dependent pull request may pin an unmerged kernel commit"}
+  - {document_kind: decision, document_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1, document_title: "A dependent pull request may pin an unmerged kernel commit"}
 ---
 
 # Contribution guidelines, and review automated so the maintainer is not needed on every request

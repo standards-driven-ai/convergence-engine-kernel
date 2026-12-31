@@ -38,7 +38,7 @@ def a_module(slug: str, *requires: str, **changes: Any) -> ModuleManifest:
         fills_slots=(),
         classifications=(),
         requires=tuple(ModuleReference(f"uuid-{required}", required) for required in requires),
-        record_kinds=None,
+        document_kinds=None,
         templates=(),
         check_providers=(),
         guardrails=(),
@@ -236,7 +236,7 @@ DOMAINS = """---
 registry_uuid: {uuid}
 registry_slug: domains
 title: "Domains"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -251,7 +251,7 @@ ECOSYSTEMS = """---
 registry_uuid: {uuid}
 registry_slug: ecosystems
 title: "Ecosystems"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 

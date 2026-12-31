@@ -1,4 +1,4 @@
-"""Pure checks for the terms an engine overrides (decision:2026-11-26-record-kinds-are-extended-by-declaration § Terms).
+"""Pure checks for the terms an engine overrides (decision:2026-11-26-document-kinds-are-extended-by-declaration § Terms).
 
 The kernel's `registry:terms` marks each term overridable or not. An engine overrides one with a row of its own
 `registries/terms.md` whose Overrides column names the kernel term; that row is the override's only home. A term's

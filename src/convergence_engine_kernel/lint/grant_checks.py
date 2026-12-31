@@ -8,34 +8,34 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from convergence_engine_kernel.document_kinds import GRANT_KIND, MEMBER_KIND, DocumentKinds
 from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems, grant_problems, grant_records, root_problems
-from convergence_engine_kernel.grants.coverage import record_coverage
+from convergence_engine_kernel.grants.coverage import document_coverage
+from convergence_engine_kernel.grants.documents import GrantVocabularies, fields_of, read_mark, read_members_and_grants
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, LEFT_STATUS
-from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, read_mark, read_members_and_grants
 from convergence_engine_kernel.grants.workspaces import (
-    WorkspaceRecords,
+    WorkspaceDocuments,
     read_workspace_directory,
-    read_workspace_records,
+    read_workspace_documents,
     workspace_directory_file,
 )
-from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies
+from convergence_engine_kernel.lint.checks import DocumentSummary, Vocabularies
 from convergence_engine_kernel.lint.config import LintConfig
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds
 from convergence_engine_kernel.statements.coverage import signing_key_problems
 
-WorkspaceReader = Callable[[str], WorkspaceRecords]
+WorkspaceReader = Callable[[str], WorkspaceDocuments]
 
 
 def machine_workspace_reader() -> WorkspaceReader:
     """Reads a workspace named in this machine's workspace directory; the directory is read once, on first use."""
     directory: dict[str, Path] | None = None
 
-    def read(workspace_uuid: str) -> WorkspaceRecords:
+    def read(workspace_uuid: str) -> WorkspaceDocuments:
         nonlocal directory
         if directory is None:
             directory = read_workspace_directory(workspace_directory_file())
-        return read_workspace_records(workspace_uuid, directory)
+        return read_workspace_documents(workspace_uuid, directory)
 
     return read
 
@@ -45,7 +45,7 @@ class _Locations:
     """The members and grants of each location a mark may rely on, each read once."""
 
     local: GrantRecords
-    kinds: RecordKinds
+    kinds: DocumentKinds
     vocabularies: GrantVocabularies
     read_workspace: WorkspaceReader
     read: dict[str, GrantRecords | str] = field(default_factory=dict)
@@ -64,7 +64,7 @@ class _Locations:
 
 
 def _shape_findings(
-    summaries: Iterable[RecordSummary], texts: Callable[[str], str], config: LintConfig, vocabularies: GrantVocabularies
+    summaries: Iterable[DocumentSummary], texts: Callable[[str], str], config: LintConfig, vocabularies: GrantVocabularies
 ) -> list[Finding]:
     findings: list[Finding] = []
     for summary in summaries:
@@ -87,8 +87,8 @@ def _shape_findings(
 
 
 def _mark_findings(
-    summary: RecordSummary,
-    kinds: RecordKinds,
+    summary: DocumentSummary,
+    kinds: DocumentKinds,
     config: LintConfig,
     locations: _Locations,
     engine_uuid: str | None,
@@ -113,37 +113,37 @@ def _mark_findings(
         return findings
     if summary.kind_name == GRANT_KIND:
         return findings  # a grant's own mark is checked as a link of its chain
-    records = locations.of(mark.grant_workspace_uuid)
-    if isinstance(records, str):
-        return [*findings, Finding("GRANT_UNRESOLVED", summary.path, f"grants not checkable here: {records}")]
-    problems = chain_problems(mark, records)
+    documents = locations.of(mark.grant_workspace_uuid)
+    if isinstance(documents, str):
+        return [*findings, Finding("GRANT_UNRESOLVED", summary.path, f"grants not checkable here: {documents}")]
+    problems = chain_problems(mark, documents)
     findings += [Finding("GRANT_CHAIN", summary.path, f"ratified: {problem}") for problem in problems]
     if check_coverage and mark.covered_as is not None:
         fields = fields_of(texts(summary.path)) or {}
-        coverage = record_coverage(kind.name, fields, engine_uuid, mark.capability, module_slug_by_signed_kind.get(kind.name))
+        coverage = document_coverage(kind.name, fields, engine_uuid, mark.capability, module_slug_by_signed_kind.get(kind.name))
         if isinstance(coverage, str):
             findings.append(Finding("GRANT_CHAIN", summary.path, f"ratified: {coverage}"))
         elif coverage != mark.covered_as:
             findings.append(
-                Finding("GRANT_CHAIN", summary.path, f"ratified.covered_as must be the record's own facts, {coverage.as_mapping()}")
+                Finding("GRANT_CHAIN", summary.path, f"ratified.covered_as must be the document's own facts, {coverage.as_mapping()}")
             )
     return findings
 
 
 def check_members_and_grants(
-    local: list[RecordSummary],
+    local: list[DocumentSummary],
     texts: Callable[[str], str],
     config: LintConfig,
-    kinds: RecordKinds,
+    kinds: DocumentKinds,
     vocabularies: Vocabularies,
     engine_uuid: str | None,
     changed: frozenset[str] | None,
     read_workspace: WorkspaceReader,
     module_slug_by_signed_kind: Mapping[str, str],
 ) -> list[Finding]:
-    """Every member and grant record's shape, every grant's chain, one root per domain, and every mark's grant.
+    """Every member and grant document's shape, every grant's chain, one root per domain, and every mark's grant.
     `module_slug_by_signed_kind` maps each signed kind a selected standard module declares to that module's slug, a fact a
-    changed record's mark must record in its coverage."""
+    changed document's mark must record in its coverage."""
     grant_vocabularies = GrantVocabularies.of(vocabularies)
     held = [summary for summary in local if summary.kind_name in (GRANT_KIND, MEMBER_KIND)]
     grants, members = read_members_and_grants(((summary.path, texts(summary.path)) for summary in held), kinds, grant_vocabularies)

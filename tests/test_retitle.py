@@ -1,4 +1,4 @@
-"""`engine-record retitle`: the pure rewrites, what is safe to reslug, and a retitle over a small repository."""
+"""`engine-document retitle`: the pure rewrites, what is safe to reslug, and a retitle over a small repository."""
 
 import datetime
 import subprocess
@@ -6,18 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.harness.known_models import KnownModels
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
-from convergence_engine_kernel.lint.former_titles import former_titles, titles_in_patch
-from convergence_engine_kernel.lint.recorded_by_checks import check_recorded_by
-from convergence_engine_kernel.lint.repository_checks import check_references
-from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.records import retitle as retitle_module
-from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.recorded_by import RecordedByContext
-from convergence_engine_kernel.records.retitle import (
-    Record,
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.documents import retitle as retitle_module
+from convergence_engine_kernel.documents.cli import main as document_main
+from convergence_engine_kernel.documents.retitle import (
+    Document,
     describe,
     plan_retitle,
     reslug_refusal,
@@ -25,6 +18,13 @@ from convergence_engine_kernel.records.retitle import (
     retitled_references,
     run_retitle,
 )
+from convergence_engine_kernel.documents.written_by import WrittenByContext
+from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.harness.known_models import KnownModels
+from convergence_engine_kernel.lint.checks import DocumentReference, DocumentSummary
+from convergence_engine_kernel.lint.former_titles import former_titles, titles_in_patch
+from convergence_engine_kernel.lint.repository_checks import check_references
+from convergence_engine_kernel.lint.written_by_checks import check_written_by
 from convergence_engine_kernel.releases import before_first_release
 from tests.conftest import lint
 
@@ -35,37 +35,37 @@ CHANGE = "01a27cea-dbe7-7324-a5d6-ce704d957424"
 
 
 class TestReferences:
-    def test_a_flow_reference_naming_the_record_takes_the_new_title(self) -> None:
+    def test_a_flow_reference_naming_the_document_takes_the_new_title(self) -> None:
         text = (
-            f'cites: [{{record_kind: guideline, record_uuid: {GUIDELINE}, record_title: "Old"}}, '
-            f'{{record_uuid: {OTHER}, record_title: "Old"}}]\n'
+            f'cites: [{{document_kind: guideline, document_uuid: {GUIDELINE}, document_title: "Old"}}, '
+            f'{{document_uuid: {OTHER}, document_title: "Old"}}]\n'
         )
         rewritten, changed = retitled_references(text, GUIDELINE, 'New "quoted"')
         assert changed == 1
-        assert f'record_uuid: {GUIDELINE}, record_title: "New \\"quoted\\""' in rewritten
-        assert f'record_uuid: {OTHER}, record_title: "Old"' in rewritten
+        assert f'document_uuid: {GUIDELINE}, document_title: "New \\"quoted\\""' in rewritten
+        assert f'document_uuid: {OTHER}, document_title: "Old"' in rewritten
 
     def test_a_nested_reference_is_rewritten_and_its_parent_kept(self) -> None:
         text = (
-            "recorded_by: {engine_uuid: e, agent_definition: {record_kind: agent_definition, "
-            f"record_uuid: {GUIDELINE}, record_title: Old, version: v1}}, model: m}}\n"
+            "written_by: {engine_uuid: e, agent_definition: {document_kind: agent_definition, "
+            f"document_uuid: {GUIDELINE}, document_title: Old, version: v1}}, model: m}}\n"
         )
         rewritten, changed = retitled_references(text, GUIDELINE, "New")
-        assert changed == 1 and 'record_title: "New", version: v1}, model: m}' in rewritten
+        assert changed == 1 and 'document_title: "New", version: v1}, model: m}' in rewritten
 
     def test_a_block_reference_is_rewritten_and_its_neighbour_is_not(self) -> None:
         text = (
             "cites:\n"
-            f"  - record_kind: guideline\n    record_uuid: {OTHER}\n    record_title: Old\n"
-            f"  - record_kind: guideline\n    record_uuid: {GUIDELINE}\n    record_title: 'Old'\n"
+            f"  - document_kind: guideline\n    document_uuid: {OTHER}\n    document_title: Old\n"
+            f"  - document_kind: guideline\n    document_uuid: {GUIDELINE}\n    document_title: 'Old'\n"
         )
         rewritten, changed = retitled_references(text, GUIDELINE, "New")
         assert changed == 1
-        assert rewritten.splitlines()[3] == "    record_title: Old"
-        assert rewritten.splitlines()[6] == '    record_title: "New"'
+        assert rewritten.splitlines()[3] == "    document_title: Old"
+        assert rewritten.splitlines()[6] == '    document_title: "New"'
 
-    def test_nothing_naming_the_record_is_left_alone(self) -> None:
-        text = f'cites: [{{record_uuid: {OTHER}, record_title: "Old"}}]\n'
+    def test_nothing_naming_the_document_is_left_alone(self) -> None:
+        text = f'cites: [{{document_uuid: {OTHER}, document_title: "Old"}}]\n'
         assert retitled_references(text, GUIDELINE, "New") == (text, 0)
 
     def test_a_slug_citation_is_rewritten_only_as_a_whole_word(self) -> None:
@@ -92,37 +92,37 @@ class TestBeforeTheFirstRelease:
 
 
 class TestSafeToReslug:
-    def record(self, kind: str = "backlog_item", slug: str = "a-gap", path: str = "backlog/a-gap.md") -> Record:
-        return Record(path, kernel_kinds()[kind], BACKLOG, slug, "A gap")
+    def document(self, kind: str = "backlog_item", slug: str = "a-gap", path: str = "backlog/a-gap.md") -> Document:
+        return Document(path, kernel_kinds()[kind], BACKLOG, slug, "A gap")
 
-    def test_a_record_only_on_this_branch_with_a_free_slug_is_safe(self) -> None:
-        assert reslug_refusal(self.record(), "the-gap", False, False) is None
+    def test_a_document_only_on_this_branch_with_a_free_slug_is_safe(self) -> None:
+        assert reslug_refusal(self.document(), "the-gap", False, False) is None
 
-    def test_a_merged_record_is_safe_only_under_the_foundation_work_allowance(self) -> None:
-        assert reslug_refusal(self.record(), "the-gap", True, False, foundation_work=True) is None
-        assert "reached the default branch" in (reslug_refusal(self.record(), "the-gap", True, False) or "")
+    def test_a_merged_document_is_safe_only_under_the_foundation_work_allowance(self) -> None:
+        assert reslug_refusal(self.document(), "the-gap", True, False, foundation_work=True) is None
+        assert "reached the default branch" in (reslug_refusal(self.document(), "the-gap", True, False) or "")
 
     def test_the_allowance_still_keeps_a_slug_keyed_kinds_slug(self) -> None:
-        refusal = reslug_refusal(self.record("guardrail", "a-gap", "guardrails/a-gap.md"), "the-gap", True, False, foundation_work=True)
+        refusal = reslug_refusal(self.document("guardrail", "a-gap", "guardrails/a-gap.md"), "the-gap", True, False, foundation_work=True)
         assert "key other files select" in (refusal or "")
 
     @pytest.mark.parametrize(
-        ("record_kind", "slug", "path", "new", "merged", "taken", "why"),
+        ("document_kind", "slug", "path", "new", "merged", "taken", "why"),
         [
             ("backlog_item", "a-gap", "backlog/a-gap.md", "the-gap", True, False, "reached the default branch"),
             ("guardrail", "a-gap", "guardrails/a-gap.md", "the-gap", False, False, "key other files select"),
             ("registry", "a-gap", "registries/a-gap.md", "the-gap", False, False, "key other files select"),
             ("agent_definition", "a-gap", ".agent-definitions/agents/a-gap.md", "the-gap", False, False, "key other files select"),
             ("backlog_item", "a-gap", "backlog/a-gap.md", "The Gap", False, False, "is not a words slug"),
-            ("backlog_item", "a-gap", "backlog/a-gap.md", "the-gap", False, True, "already names a record"),
+            ("backlog_item", "a-gap", "backlog/a-gap.md", "the-gap", False, True, "already names a document"),
             ("decision", "2026-12-28-a-gap", "decisions/2026/12/2026-12-28-a-gap.md", "2026-12-29-a-gap", False, False, "keeps its date"),
             ("consideration", "a-gap", "working-papers/a-gap/consideration.md", "the-gap", False, False, "names a folder"),
         ],
     )
     def test_an_unsafe_reslug_is_refused_saying_why(
-        self, record_kind: str, slug: str, path: str, new: str, merged: bool, taken: bool, why: str
+        self, document_kind: str, slug: str, path: str, new: str, merged: bool, taken: bool, why: str
     ) -> None:
-        assert why in (reslug_refusal(self.record(record_kind, slug, path), new, merged, taken) or "")
+        assert why in (reslug_refusal(self.document(document_kind, slug, path), new, merged, taken) or "")
 
 
 def git(root: Path, *arguments: str) -> str:
@@ -136,14 +136,14 @@ def guideline_text(title: str) -> str:
 def backlog_text(slug: str, cited_title: str, prose: str = "") -> str:
     return (
         f'---\nbacklog_item_uuid: {BACKLOG}\nbacklog_item_slug: {slug}\ntitle: "A gap"\ncites_guidelines:\n'
-        f'  - {{record_kind: guideline, record_uuid: {GUIDELINE}, record_title: "{cited_title}"}}\n---\n\n# A gap\n\n{prose}\n'
+        f'  - {{document_kind: guideline, document_uuid: {GUIDELINE}, document_title: "{cited_title}"}}\n---\n\n# A gap\n\n{prose}\n'
     )
 
 
 def change_text(cited_title: str) -> str:
     return (
         f'---\nchange_uuid: {CHANGE}\nchange_slug: a-change\ntitle: "A change"\nconforms_to:\n'
-        f'  - {{record_kind: guideline, record_uuid: {GUIDELINE}, record_title: "{cited_title}", version: v1}}\n---\n\n# A change\n'
+        f'  - {{document_kind: guideline, document_uuid: {GUIDELINE}, document_title: "{cited_title}", version: v1}}\n---\n\n# A change\n'
     )
 
 
@@ -180,19 +180,19 @@ class TestRetitle:
         assert sorted(plan.texts) == ["backlog/a-gap.md", "guidelines/registry.md", "guidelines/rules.md"]
         assert plan.kept_sealed == (CHANGE_PATH,)
         assert (root / "guidelines/rules.md").read_text(encoding="utf-8") == guideline_text("New rules")
-        assert 'record_title: "New rules"' in (root / "backlog/a-gap.md").read_text(encoding="utf-8")
+        assert 'document_title: "New rules"' in (root / "backlog/a-gap.md").read_text(encoding="utf-8")
         assert "| `guideline:rules` | New rules |" in (root / "guidelines/registry.md").read_text(encoding="utf-8")
-        assert 'record_title: "Old rules"' in (root / CHANGE_PATH).read_text(encoding="utf-8")
+        assert 'document_title: "Old rules"' in (root / CHANGE_PATH).read_text(encoding="utf-8")
 
     def test_a_dry_run_lists_every_file_and_writes_none(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         root = repository(tmp_path / "repository")
-        assert record_main(["retitle", "guideline:rules", "--title", "New rules", "--dry-run", "--root", str(root)]) == 0
+        assert document_main(["retitle", "guideline:rules", "--title", "New rules", "--dry-run", "--root", str(root)]) == 0
         printed = capsys.readouterr().out.splitlines()
         assert printed[:3] == ["rewrite backlog/a-gap.md", "rewrite guidelines/registry.md", "rewrite guidelines/rules.md"]
         assert printed[3].startswith(f"keep {CHANGE_PATH}")
         assert git(root, "status", "--porcelain") == ""
 
-    def test_a_reslug_of_a_record_only_on_this_branch_moves_it_and_its_citations(self, tmp_path: Path) -> None:
+    def test_a_reslug_of_a_document_only_on_this_branch_moves_it_and_its_citations(self, tmp_path: Path) -> None:
         root = repository(tmp_path / "repository")
         (root / "guidelines/rules.md").write_text(guideline_text("Old rules").replace("Text.", "See `backlog:a-gap`."), encoding="utf-8")
         plan = run_retitle(root, "backlog:a-gap", None, "the-gap", False, False, lambda _: None)
@@ -201,11 +201,11 @@ class TestRetitle:
         assert "backlog_item_slug: the-gap" in (root / "backlog/the-gap.md").read_text(encoding="utf-8")
         assert "`backlog:the-gap`" in (root / "guidelines/rules.md").read_text(encoding="utf-8")
 
-    def test_a_reslug_of_a_merged_record_is_refused_and_writes_nothing(self, tmp_path: Path) -> None:
+    def test_a_reslug_of_a_merged_document_is_refused_and_writes_nothing(self, tmp_path: Path) -> None:
         root = repository(tmp_path / "repository")
         with pytest.raises(InvalidArgument, match="reached the default branch"):
             plan_retitle(root, "guideline:rules", None, "laws", False)
-        assert record_main(["retitle", "guideline:rules", "--slug", "laws", "--root", str(root)]) == 2
+        assert document_main(["retitle", "guideline:rules", "--slug", "laws", "--root", str(root)]) == 2
         assert git(root, "status", "--porcelain") == ""
 
     def test_a_merged_sealed_record_is_refused(self, tmp_path: Path) -> None:
@@ -213,17 +213,17 @@ class TestRetitle:
         with pytest.raises(InvalidArgument, match="sealed record"):
             plan_retitle(root, CHANGE, "Another", None, False)
 
-    def test_a_record_held_nowhere_here_is_refused(self, tmp_path: Path) -> None:
+    def test_a_document_held_nowhere_here_is_refused(self, tmp_path: Path) -> None:
         root = repository(tmp_path / "repository")
-        with pytest.raises(InvalidArgument, match="names no record"):
+        with pytest.raises(InvalidArgument, match="names no document"):
             plan_retitle(root, OTHER, "Another", None, False)
 
-    def test_copies_only_sets_each_copy_to_the_records_current_title(self, tmp_path: Path) -> None:
+    def test_copies_only_sets_each_copy_to_the_documents_current_title(self, tmp_path: Path) -> None:
         root = repository(tmp_path / "repository")
         (root / "guidelines/rules.md").write_text(guideline_text("Renamed rules"), encoding="utf-8")
         plan = plan_retitle(root, GUIDELINE, None, None, True)
         assert sorted(plan.texts) == ["backlog/a-gap.md", "guidelines/registry.md"]
-        assert 'record_title: "Renamed rules"' in plan.texts["backlog/a-gap.md"]
+        assert 'document_title: "Renamed rules"' in plan.texts["backlog/a-gap.md"]
 
 
 DECISION = "7e3f8f1b-9c6d-4a5e-8f4b-3d4e5f607182"
@@ -239,7 +239,7 @@ def decision_text(title: str) -> str:
 def citing_decision_text(cited_title: str) -> str:
     return (
         f'---\ndecision_uuid: {CITING_DECISION}\ndecision_slug: 2026-12-02-rules-are-cited\ntitle: "Rules are cited"\n'
-        f'cites_decisions:\n  - {{record_kind: decision, record_uuid: {DECISION}, record_title: "{cited_title}"}}\n---\n\n'
+        f'cites_decisions:\n  - {{document_kind: decision, document_uuid: {DECISION}, document_title: "{cited_title}"}}\n---\n\n'
         "# Rules are cited\n\nSee `decision:2026-12-01-old-rules-hold`.\n"
     )
 
@@ -255,7 +255,8 @@ def repository_with_sealed_decisions(root: Path) -> Path:
         (
             CHANGE_PATH,
             change_text("Old rules").replace(
-                "version: v1}", f'version: v1}}\n  - {{record_kind: decision, record_uuid: {DECISION}, record_title: "Old rules hold"}}'
+                "version: v1}",
+                f'version: v1}}\n  - {{document_kind: decision, document_uuid: {DECISION}, document_title: "Old rules hold"}}',
             ),
         ),
     ):
@@ -289,7 +290,7 @@ class TestFoundationWork:
         root = repository_with_sealed_decisions(tmp_path / "repository")
         plan = run_retitle(root, DECISION, "New rules hold", None, False, False, lambda _: None, foundation_work=True)
         assert plan.kept_sealed == (CHANGE_PATH,)
-        assert 'record_title: "Old rules hold"' in (root / CHANGE_PATH).read_text(encoding="utf-8")
+        assert 'document_title: "Old rules hold"' in (root / CHANGE_PATH).read_text(encoding="utf-8")
 
     def test_a_merged_sealed_record_of_another_kind_is_still_refused(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
@@ -306,7 +307,7 @@ class TestFoundationWork:
         assert "`decision:2026-12-01-new-rules-hold`" in (root / CITING_DECISION_PATH).read_text(encoding="utf-8")
         assert any("other repositories" in note for note in plan.notes)
 
-    def test_it_reslugs_a_merged_living_record_and_its_index_row(self, tmp_path: Path) -> None:
+    def test_it_reslugs_a_merged_living_document_and_its_index_row(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
         run_retitle(root, "guideline:rules", None, "laws", False, False, lambda _: None, foundation_work=True)
         assert (root / "guidelines/laws.md").is_file()
@@ -344,19 +345,19 @@ class TestFoundationWork:
     def test_copies_only_rewrites_sealed_decisions_copies_too(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
         (root / "guidelines/rules.md").write_text(guideline_text("Renamed rules"), encoding="utf-8")
-        cites_guideline = f'cites_guidelines:\n  - {{record_kind: guideline, record_uuid: {GUIDELINE}, record_title: "Old rules"}}\n'
+        cites_guideline = f'cites_guidelines:\n  - {{document_kind: guideline, document_uuid: {GUIDELINE}, document_title: "Old rules"}}\n'
         citing = citing_decision_text("Old rules hold").replace("cites_decisions:\n", cites_guideline + "cites_decisions:\n")
         (root / CITING_DECISION_PATH).write_text(citing, encoding="utf-8")
         without = plan_retitle(root, GUIDELINE, None, None, True)
         with_allowance = plan_retitle(root, GUIDELINE, None, None, True, foundation_work=True)
         assert CITING_DECISION_PATH not in without.texts
-        assert 'record_title: "Renamed rules"' in with_allowance.texts[CITING_DECISION_PATH]
+        assert 'document_title: "Renamed rules"' in with_allowance.texts[CITING_DECISION_PATH]
 
     def test_the_command_line_takes_the_flag(self, tmp_path: Path) -> None:
         root = repository_with_sealed_decisions(tmp_path / "repository")
         arguments = ["retitle", DECISION, "--title", "New rules hold", "--root", str(root)]
-        assert record_main(arguments) == 2
-        assert record_main([*arguments, "--foundation-work"]) == 0
+        assert document_main(arguments) == 2
+        assert document_main([*arguments, "--foundation-work"]) == 0
         assert (root / DECISION_PATH).read_text(encoding="utf-8") == decision_text("New rules hold")
 
 
@@ -374,16 +375,16 @@ class TestFormerTitles:
 
     @pytest.mark.parametrize(("sealed", "found"), [(True, []), (False, ["REFERENCE_TITLE"])])
     def test_only_a_sealed_record_keeps_a_former_title(self, sealed: bool, found: list[str]) -> None:
-        target = RecordSummary("guidelines/rules.md", "guideline", "guideline", "rules", GUIDELINE, title="New rules")
-        reference = RecordReference("conforms_to", "guideline", GUIDELINE, "Old rules")
-        citer = RecordSummary(CHANGE_PATH, "change", "change", "a-change", CHANGE, references=(reference,), sealed=sealed)
+        target = DocumentSummary("guidelines/rules.md", "guideline", "guideline", "rules", GUIDELINE, title="New rules")
+        reference = DocumentReference("conforms_to", "guideline", GUIDELINE, "Old rules")
+        citer = DocumentSummary(CHANGE_PATH, "change", "change", "a-change", CHANGE, references=(reference,), sealed=sealed)
         findings = check_references([citer], {GUIDELINE: target}, None, lambda _: frozenset({"Old rules", "New rules"}))
         assert [finding.check_id for finding in findings] == found
 
-    def test_a_sealed_record_with_a_title_the_record_never_held_is_refused(self) -> None:
-        target = RecordSummary("guidelines/rules.md", "guideline", "guideline", "rules", GUIDELINE, title="New rules")
-        reference = RecordReference("conforms_to", "guideline", GUIDELINE, "Wrong")
-        citer = RecordSummary(CHANGE_PATH, "change", "change", "a-change", CHANGE, references=(reference,), sealed=True)
+    def test_a_sealed_record_with_a_title_the_document_never_held_is_refused(self) -> None:
+        target = DocumentSummary("guidelines/rules.md", "guideline", "guideline", "rules", GUIDELINE, title="New rules")
+        reference = DocumentReference("conforms_to", "guideline", GUIDELINE, "Wrong")
+        citer = DocumentSummary(CHANGE_PATH, "change", "change", "a-change", CHANGE, references=(reference,), sealed=True)
         findings = check_references([citer], {GUIDELINE: target}, None, lambda _: frozenset({"Old rules", "New rules"}))
         assert [finding.check_id for finding in findings] == ["REFERENCE_TITLE"]
 
@@ -393,14 +394,14 @@ class TestARetitledAgentDefinition:
 
     def findings(self, kind: str, sealed: bool, cited_title: str, definitions: dict[str, tuple[str, str]]) -> list[str]:
         text = (
-            f"---\nrecorded_by: {{engine_uuid: {OTHER}, agent_definition: {{record_kind: agent_definition, "
-            f'record_uuid: {self.DEFINITION}, record_title: "{cited_title}", version: v1}}, model: claude-opus-5-5, '
+            f"---\nwritten_by: {{engine_uuid: {OTHER}, agent_definition: {{document_kind: agent_definition, "
+            f'document_uuid: {self.DEFINITION}, document_title: "{cited_title}", version: v1}}, model: claude-opus-5-5, '
             "harness: claude-code, effort: high}\n---\n"
         )
-        summary = RecordSummary("a.md", kind, kind, "a", CHANGE, sealed=sealed)
+        summary = DocumentSummary("a.md", kind, kind, "a", CHANGE, sealed=sealed)
         known = KnownModels({"claude-opus-5-5": datetime.date(2026, 12, 9)}, frozenset())
-        context = RecordedByContext(known, True, lambda _: None, lambda _: None, lambda _: None, lambda _: False)
-        found = check_recorded_by(
+        context = WrittenByContext(known, True, lambda _: None, lambda _: None, lambda _: None, lambda _: False)
+        found = check_written_by(
             [summary], lambda _: text, kernel_kinds(), context, definitions, lambda _, __: frozenset({"Lead", "Engine Lead"})
         )
         return [finding.message for finding in found]
@@ -408,8 +409,8 @@ class TestARetitledAgentDefinition:
     def test_a_sealed_record_keeps_the_title_the_definition_had(self) -> None:
         assert self.findings("change", True, "Lead", {self.DEFINITION: ("Engine Lead", "x.md")}) == []
 
-    def test_a_living_record_takes_the_definitions_current_title(self) -> None:
-        assert "record_title is the definition's title" in "".join(
+    def test_a_living_document_takes_the_definitions_current_title(self) -> None:
+        assert "document_title is the definition's title" in "".join(
             self.findings("backlog_item", False, "Lead", {self.DEFINITION: ("Engine Lead", "x.md")})
         )
 
@@ -426,7 +427,7 @@ HELPER_PATH = ".agent-definitions/agents/helper.md"
 
 def helper_text(title: str) -> str:
     return (
-        f'---\nagent_definition_uuid: {HELPER}\nagent_definition_slug: helper\ntitle: "{title}"\nrecord_schema_version: 1\n'
+        f'---\nagent_definition_uuid: {HELPER}\nagent_definition_slug: helper\ntitle: "{title}"\ndocument_schema_version: 2\n'
         f'description: "Helps."\n---\n\n# {title}\n\nHelp.\n'
     )
 
@@ -445,40 +446,40 @@ class TestLintAfterARetitleOrDeletion:
         git(root, "commit", "-q", "-m", "start")
         return root
 
-    def recorded_by(self, root: Path) -> list[str]:
-        return [finding.message for finding in lint(root) if finding.check_id == "RECORDED_BY"]
+    def written_by(self, root: Path) -> list[str]:
+        return [finding.message for finding in lint(root) if finding.check_id == "WRITTEN_BY"]
 
     def test_a_retitled_definition_keeps_a_merged_changes_copy_valid(self, engine_repository: Path) -> None:
         root = self.committed(engine_repository)
-        assert self.recorded_by(root) == []
+        assert self.written_by(root) == []
         (root / HELPER_PATH).write_text(helper_text("Assistant"), encoding="utf-8")
         git(root, "commit", "-q", "-am", "retitle")
-        assert self.recorded_by(root) == []
+        assert self.written_by(root) == []
 
     def test_a_deleted_definition_still_resolves_from_history(self, engine_repository: Path) -> None:
         root = self.committed(engine_repository)
         git(root, "rm", "-q", HELPER_PATH)
         git(root, "commit", "-q", "-m", "delete")
-        assert self.recorded_by(root) == []
+        assert self.written_by(root) == []
 
     def test_a_title_the_definition_never_held_is_still_refused(self, engine_repository: Path) -> None:
         root = self.committed(engine_repository)
         path = root / TestLintChange.PATH
         path.write_text(path.read_text(encoding="utf-8").replace('"Helper"', '"Nobody"'), encoding="utf-8")
-        assert self.recorded_by(root)
+        assert self.written_by(root)
 
 
 class TestLintChange:
     PATH = "changes/2026/12/08/a-change.md"
 
     def write(self, root: Path) -> None:
-        cited = f'{{record_kind: agent_definition, record_uuid: {HELPER}, record_title: "Helper", version: v1}}'
+        cited = f'{{document_kind: agent_definition, document_uuid: {HELPER}, document_title: "Helper", version: v1}}'
         path = root / self.PATH
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             '---\nchange_uuid: 01a2a000-0000-7000-8000-000000000001\nchange_slug: a-change\ntitle: "A change"\n'
-            "record_schema_version: 2\nscope: {scope_kind: repository-wide}\nconcerns: [privacy]\n"
-            f"recorded_by: {{agent_definition: {cited}, model: claude-opus-5-5, harness: claude-code, effort: high}}\n---\n\n"
+            "document_schema_version: 2\nscope: {scope_kind: repository-wide}\nconcerns: [privacy]\n"
+            f"written_by: {{agent_definition: {cited}, model: claude-opus-5-5, harness: claude-code, effort: high}}\n---\n\n"
             "# A change\n\n## Change\n\nA.\n\n## Rationale\n\nB.\n\n## Consequences\n\nC.\n",
             encoding="utf-8",
         )

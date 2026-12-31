@@ -27,11 +27,11 @@ from convergence_engine_kernel.versions.version_form import (
     parsed_version,
     tag_names,
 )
-from tests.versions_repository import Covered, Repository, change_uuid, record_text, standing_uuid
+from tests.versions_repository import Covered, Repository, change_uuid, document_text, standing_uuid
 
-RECORD = standing_uuid(1)
+DOCUMENT = standing_uuid(1)
 OTHER = standing_uuid(2)
-RECORD_PATH = "decisions/record.md"
+DOCUMENT_PATH = "decisions/record.md"
 CITING_PATH = "decisions/citing.md"
 
 
@@ -40,27 +40,28 @@ def tag(change: str, length: int = 6) -> str:
 
 
 def citation(version: str) -> Citation:
-    return Citation("cites_decisions", RECORD, "record", None, version)
+    return Citation("cites_decisions", DOCUMENT, "record", None, version)
 
 
-def citing_text(*versions: str, record_uuid: str = RECORD) -> str:
+def citing_text(*versions: str, document_uuid: str = DOCUMENT) -> str:
     entries = "".join(
-        f'  - {{record_kind: decision, record_uuid: {record_uuid}, record_title: "record", version: {version}}}\n' for version in versions
+        f'  - {{document_kind: decision, document_uuid: {document_uuid}, document_title: "record", version: {version}}}\n'
+        for version in versions
     )
-    return record_text(OTHER, "citing", "Cites.", f"cites_decisions:\n{entries}")
+    return document_text(OTHER, "citing", "Cites.", f"cites_decisions:\n{entries}")
 
 
 def seeded(path: Path) -> Repository:
     repository = Repository(path)
-    repository.write(RECORD_PATH, record_text(RECORD, "record", "First."))
-    repository.write_change(change_uuid(1), [Covered(RECORD, "added")])
+    repository.write(DOCUMENT_PATH, document_text(DOCUMENT, "record", "First."))
+    repository.write_change(change_uuid(1), [Covered(DOCUMENT, "added")])
     repository.commit("Add the record", change_uuid(1))
     return repository
 
 
 def alter(repository: Repository, number: int, body: str) -> str:
-    edits = {RECORD_PATH: record_text(RECORD, "record", body)}
-    return repository.request(f"request-{number}", "squash", change_uuid(number), [Covered(RECORD, "altered")], edits)
+    edits = {DOCUMENT_PATH: document_text(DOCUMENT, "record", body)}
+    return repository.request(f"request-{number}", "squash", change_uuid(number), [Covered(DOCUMENT, "altered")], edits)
 
 
 class TestVersionForm:
@@ -97,9 +98,9 @@ class TestResolvingVersions:
         found = queries.cited_commit(index, tmp_path, citation("v3"))
         assert isinstance(found, queries.VersionNotResolvable) and "v2 is its newest" in found.detail
 
-    def test_a_record_made_before_change_records_has_its_first_landing_as_v1(self, tmp_path: Path) -> None:
+    def test_a_document_made_before_change_records_has_its_first_landing_as_v1(self, tmp_path: Path) -> None:
         repository = Repository(tmp_path)
-        repository.write(RECORD_PATH, record_text(RECORD, "record", "Before Changes."))
+        repository.write(DOCUMENT_PATH, document_text(DOCUMENT, "record", "Before Changes."))
         before = repository.commit("Add the record, before Change records")
         repository.write("notes.md", "unrelated\n")
         unrelated = repository.commit("Unrelated")
@@ -128,20 +129,20 @@ class TestNumberingPendingVersions:
         front_matter = (
             "title: x\n"
             "cites_decisions:\n"
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", version: v1+aaaaaa}}\n'
-            f"  - record_kind: decision\n    record_uuid: {OTHER}\n    record_title: r\n    version: 'v2+bbbbbb'\n"
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", version: v1+cccccc}}\n'
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", version: v1}}\n'
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r", version: v1+aaaaaa}}\n'
+            f"  - document_kind: decision\n    document_uuid: {OTHER}\n    document_title: r\n    version: 'v2+bbbbbb'\n"
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r", version: v1+cccccc}}\n'
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r", version: v1}}\n'
         )
-        numbers = {(RECORD, "aaaaaa"): 2, (OTHER, "bbbbbb"): 5}
-        numbered = numbered_front_matter(front_matter, lambda record, version: numbers.get((record, version.tag)))
+        numbers = {(DOCUMENT, "aaaaaa"): 2, (OTHER, "bbbbbb"): 5}
+        numbered = numbered_front_matter(front_matter, lambda document, version: numbers.get((document, version.tag)))
         assert numbered.rewritten == 2
         assert "version: v2}" in numbered.text and "    version: v5\n" in numbered.text
         assert "version: v1+cccccc}" in numbered.text and "version: v1}" in numbered.text
 
     def test_a_version_key_outside_a_reference_object_is_left_alone(self) -> None:
-        front_matter = "record_schema_version: 2\nversion: v1+aaaaaa\n"
-        assert numbered_front_matter(front_matter, lambda _record, _version: 9).rewritten == 0
+        front_matter = "document_schema_version: 2\nversion: v1+aaaaaa\n"
+        assert numbered_front_matter(front_matter, lambda _document, _version: 9).rewritten == 0
 
     def test_the_command_numbers_merged_tags_and_check_reports_them(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repository = seeded(tmp_path)
@@ -171,11 +172,11 @@ class TestNumberingPendingVersions:
 
 
 class TestVersionToCite:
-    def test_a_merged_record_is_cited_by_number(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    def test_a_merged_document_is_cited_by_number(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repository = seeded(tmp_path)
         alter(repository, 2, "Second.")
-        assert version_to_cite(refresh(tmp_path), RECORD, {}, None) == "v2"
-        assert versions_main(["--root", str(tmp_path), "cite", RECORD]) == 0
+        assert version_to_cite(refresh(tmp_path), DOCUMENT, {}, None) == "v2"
+        assert versions_main(["--root", str(tmp_path), "cite", DOCUMENT]) == 0
         assert capsys.readouterr().out.strip() == "v2"
 
     def test_an_open_change_covering_it_is_cited_by_tag_lengthened_past_merged_ones(self, tmp_path: Path) -> None:
@@ -183,105 +184,105 @@ class TestVersionToCite:
         alter(repository, 0x1000002, "Second.")
         open_change = change_uuid(0x2000002)  # ends as the merged Change does
         repository.start_branch("request")
-        repository.write_change(open_change, [Covered(RECORD, "altered")])
+        repository.write_change(open_change, [Covered(DOCUMENT, "altered")])
         repository.commit("Open", open_change)
         index = refresh(tmp_path, "main")
         coverage = open_change_coverage(tmp_path, [path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*.md")], index)
-        assert coverage == {open_change: frozenset({RECORD})}
-        assert version_to_cite(index, RECORD, coverage, None) == f"v2+{tag(open_change, 7)}"
+        assert coverage == {open_change: frozenset({DOCUMENT})}
+        assert version_to_cite(index, DOCUMENT, coverage, None) == f"v2+{tag(open_change, 7)}"
         assert version_to_cite(index, OTHER, coverage, None) == "v1"
 
     def test_a_backlog_item_takes_no_version_to_cite(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repository = seeded(tmp_path)
-        repository.write("backlog/a-gap.md", record_text(OTHER, "a-gap", "x"))
+        repository.write("backlog/a-gap.md", document_text(OTHER, "a-gap", "x"))
         repository.commit("Log a gap")
         index = refresh(tmp_path)
         with pytest.raises(InvalidArgument, match="takes no version"):
             version_to_cite(index, OTHER, {}, None)
-        assert version_to_cite(index, RECORD, {}, None) == "v1"
+        assert version_to_cite(index, DOCUMENT, {}, None) == "v1"
         assert versions_main(["--root", str(tmp_path), "cite", OTHER]) == 2
         assert "takes no version" in capsys.readouterr().err
 
     def test_of_several_open_changes_the_earliest_is_named_and_any_may_be(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
-        coverage = {change_uuid(8): frozenset({RECORD}), change_uuid(7): frozenset({RECORD})}
-        assert version_to_cite(index, RECORD, coverage, None) == f"v1+{tag(change_uuid(7))}"
-        assert version_to_cite(index, RECORD, coverage, change_uuid(8)) == f"v1+{tag(change_uuid(8))}"
+        coverage = {change_uuid(8): frozenset({DOCUMENT}), change_uuid(7): frozenset({DOCUMENT})}
+        assert version_to_cite(index, DOCUMENT, coverage, None) == f"v1+{tag(change_uuid(7))}"
+        assert version_to_cite(index, DOCUMENT, coverage, change_uuid(8)) == f"v1+{tag(change_uuid(8))}"
         with pytest.raises(InvalidArgument):
-            version_to_cite(index, RECORD, coverage, change_uuid(9))
+            version_to_cite(index, DOCUMENT, coverage, change_uuid(9))
 
     def test_a_change_that_only_migrates_it_gives_way_to_the_one_that_alters_it(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
-        coverage = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
-        migrating = {change_uuid(7): frozenset({RECORD})}
-        assert version_to_cite(index, RECORD, coverage, None, migrating) == f"v1+{tag(change_uuid(8))}"
+        coverage = {change_uuid(7): frozenset({DOCUMENT}), change_uuid(8): frozenset({DOCUMENT})}
+        migrating = {change_uuid(7): frozenset({DOCUMENT})}
+        assert version_to_cite(index, DOCUMENT, coverage, None, migrating) == f"v1+{tag(change_uuid(8))}"
 
     def test_of_only_migrating_changes_the_earliest_is_named(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
-        coverage = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
-        migrating = {change_uuid(7): frozenset({RECORD}), change_uuid(8): frozenset({RECORD})}
-        assert version_to_cite(index, RECORD, coverage, None, migrating) == f"v1+{tag(change_uuid(7))}"
+        coverage = {change_uuid(7): frozenset({DOCUMENT}), change_uuid(8): frozenset({DOCUMENT})}
+        migrating = {change_uuid(7): frozenset({DOCUMENT}), change_uuid(8): frozenset({DOCUMENT})}
+        assert version_to_cite(index, DOCUMENT, coverage, None, migrating) == f"v1+{tag(change_uuid(7))}"
 
-    def test_a_change_migrating_another_record_does_not_give_way(self, tmp_path: Path) -> None:
+    def test_a_change_migrating_another_document_does_not_give_way(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
-        coverage = {change_uuid(8): frozenset({RECORD, OTHER}), change_uuid(7): frozenset({RECORD})}
+        coverage = {change_uuid(8): frozenset({DOCUMENT, OTHER}), change_uuid(7): frozenset({DOCUMENT})}
         # Neither only migrates RECORD, so neither gives way: the earliest is named.
-        assert version_to_cite(index, RECORD, coverage, None, {change_uuid(8): frozenset({OTHER})}) == f"v1+{tag(change_uuid(7))}"
+        assert version_to_cite(index, DOCUMENT, coverage, None, {change_uuid(8): frozenset({OTHER})}) == f"v1+{tag(change_uuid(7))}"
 
     def test_migrating_coverage_is_read_from_the_open_change_records(self, tmp_path: Path) -> None:
         repository = seeded(tmp_path)
         repository.start_branch("request")
         migrating_change, altering_change = change_uuid(0x2000007), change_uuid(0x2000008)
-        repository.write_change(migrating_change, [Covered(RECORD, "migrated"), Covered(OTHER, "added")])
+        repository.write_change(migrating_change, [Covered(DOCUMENT, "migrated"), Covered(OTHER, "added")])
         repository.commit("Migrate", migrating_change)
-        repository.write_change(altering_change, [Covered(RECORD, "altered")])
+        repository.write_change(altering_change, [Covered(DOCUMENT, "altered")])
         repository.commit("Alter", altering_change)
         index = refresh(tmp_path, "main")
         paths = [path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*.md")]
-        assert open_change_migrations(tmp_path, paths, index) == {migrating_change: frozenset({RECORD})}
+        assert open_change_migrations(tmp_path, paths, index) == {migrating_change: frozenset({DOCUMENT})}
         coverage = open_change_coverage(tmp_path, paths, index)
         migrating = open_change_migrations(tmp_path, paths, index)
-        assert version_to_cite(index, RECORD, coverage, None, migrating).endswith(tag(altering_change))
+        assert version_to_cite(index, DOCUMENT, coverage, None, migrating).endswith(tag(altering_change))
 
 
 class TestRetiredReadPoints:
     COMMIT, ELSEWHERE_COMMIT = "a" * 40, "b" * 40
 
-    def number_at(self, record_uuid: str, commit: str) -> int | None:
-        return {(RECORD, self.COMMIT): 3, (OTHER, self.COMMIT): 1}.get((record_uuid, commit))
+    def number_at(self, document_uuid: str, commit: str) -> int | None:
+        return {(DOCUMENT, self.COMMIT): 3, (OTHER, self.COMMIT): 1}.get((document_uuid, commit))
 
     def test_a_citations_own_read_point_becomes_its_version_in_flow_and_block_style(self) -> None:
         front_matter = (
             "cites_decisions:\n"
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", read_at_commit: {self.COMMIT}}}\n'
-            f"  - record_kind: decision\n    record_uuid: {OTHER}\n    record_title: o\n    read_at_commit: '{self.COMMIT}'\n"
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r", read_at_commit: {self.COMMIT}}}\n'
+            f"  - document_kind: decision\n    document_uuid: {OTHER}\n    document_title: o\n    read_at_commit: '{self.COMMIT}'\n"
         )
         found = versioned_read_points(front_matter, self.number_at)
         assert (found.rewritten, found.unresolved) == (2, 0)
-        assert 'record_title: "r", version: v3}' in found.text and "    version: v1\n" in found.text
+        assert 'document_title: "r", version: v3}' in found.text and "    version: v1\n" in found.text
         assert "read_at_commit" not in found.text
 
     def test_the_results_read_point_is_written_into_each_citation_naming_none_then_removed(self) -> None:
         front_matter = (
             f"title: x\nread_at_commit: {self.COMMIT}\ncites_decisions:\n"
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r"}}\n'
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", version: v1}}\n'
-            f"  - record_kind: decision\n    record_uuid: {OTHER}\n    record_title: o\n"
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r"}}\n'
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r", version: v1}}\n'
+            f"  - document_kind: decision\n    document_uuid: {OTHER}\n    document_title: o\n"
         )
         found = versioned_read_points(front_matter, self.number_at)
         assert found.rewritten == 2 and "read_at_commit" not in found.text
-        assert 'record_title: "r", version: v3}' in found.text and 'record_title: "r", version: v1}' in found.text
-        assert f"    record_uuid: {OTHER}\n    record_title: o\n    version: v1\n" in found.text
+        assert 'document_title: "r", version: v3}' in found.text and 'document_title: "r", version: v1}' in found.text
+        assert f"    document_uuid: {OTHER}\n    document_title: o\n    version: v1\n" in found.text
 
     def test_a_read_point_that_cannot_be_told_is_left_and_counted(self) -> None:
         front_matter = (
             f"read_at_commit: {self.ELSEWHERE_COMMIT}\ncites_decisions:\n"
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r"}}\n'
-            f'  - {{record_kind: decision, record_uuid: {RECORD}, record_title: "r", workspace_uuid: {OTHER}, '
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r"}}\n'
+            f'  - {{document_kind: decision, document_uuid: {DOCUMENT}, document_title: "r", workspace_uuid: {OTHER}, '
             f"read_at_commit: {self.COMMIT}}}\n"
         )
         found = versioned_read_points(front_matter, self.number_at)
@@ -293,21 +294,21 @@ class TestRenumbering:
     """At the pin move that brings the count of states, citations written under the count of altering Changes are moved."""
 
     def test_a_merged_v1_takes_the_number_now_and_a_pending_version_is_left(self) -> None:
-        front = f"cites_decisions:\n  - {{record_kind: decision, record_uuid: {RECORD}, version: v1}}\n"
-        front += f"  - {{record_kind: decision, record_uuid: {OTHER}, version: v1+{tag(change_uuid(3))}}}\n"
-        found = renumbered_front_matter(front, {RECORD: 4, OTHER: 7}.get)
+        front = f"cites_decisions:\n  - {{document_kind: decision, document_uuid: {DOCUMENT}, version: v1}}\n"
+        front += f"  - {{document_kind: decision, document_uuid: {OTHER}, version: v1+{tag(change_uuid(3))}}}\n"
+        found = renumbered_front_matter(front, {DOCUMENT: 4, OTHER: 7}.get)
         assert found.rewritten == 1
         assert "version: v4}" in found.text and f"version: v1+{tag(change_uuid(3))}}}" in found.text
 
-    def test_a_record_left_unnumbered_and_a_number_already_right_are_untouched(self) -> None:
-        front = f"cites_decisions:\n  - {{record_kind: decision, record_uuid: {RECORD}, version: v1}}\n"
-        assert renumbered_front_matter(front, lambda record_uuid: None).rewritten == 0
-        assert renumbered_front_matter(front, lambda record_uuid: 1).rewritten == 0
+    def test_a_document_left_unnumbered_and_a_number_already_right_are_untouched(self) -> None:
+        front = f"cites_decisions:\n  - {{document_kind: decision, document_uuid: {DOCUMENT}, version: v1}}\n"
+        assert renumbered_front_matter(front, lambda document_uuid: None).rewritten == 0
+        assert renumbered_front_matter(front, lambda document_uuid: 1).rewritten == 0
 
     def test_the_count_of_states_is_read_from_history_before_changes(self, tmp_path: Path) -> None:
         repository = Repository(tmp_path)
         for body in ("One.", "Two.", "Three."):
-            repository.write(RECORD_PATH, record_text(RECORD, "record", body))
+            repository.write(DOCUMENT_PATH, document_text(DOCUMENT, "record", body))
             repository.commit(body)
         repository.write(CITING_PATH, citing_text("v1", f"v1+{tag(change_uuid(9))}"))
         repository.commit("A citing record, before Changes")

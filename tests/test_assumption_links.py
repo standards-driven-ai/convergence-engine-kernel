@@ -18,15 +18,15 @@ from convergence_engine_kernel.change_trailers.changed_paths import write_change
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
 from convergence_engine_kernel.context_retrieval import cli as context_cli
 from convergence_engine_kernel.context_retrieval import store
+from convergence_engine_kernel.documents.create import GapIn, create_assumption, gap_in_argument
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.lint.checks import RecordSummary
+from convergence_engine_kernel.grants.documents import fields_of
+from convergence_engine_kernel.lint.checks import DocumentSummary
 from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.lint.exception_checks import check_assumption_gaps
-from convergence_engine_kernel.records.create import GapIn, create_assumption, gap_in_argument
 from tests.change_trailers_repository import TrailerRepository, change_uuid
 from tests.conftest import fixed_uuid
-from tests.recorded_by_values import MADE_BY_MEMBER, MEMBER
+from tests.written_by_values import MADE_BY_MEMBER, MEMBER
 
 TRAILER = "Relies-On-Assumption-UUID"
 ASSUMPTION = fixed_uuid(201, 4)
@@ -44,7 +44,7 @@ RATIFIED = (
 def assumption_text(assumption_uuid: str, slug: str) -> str:
     return (
         f'---\nassumption_uuid: {assumption_uuid}\nassumption_slug: 2026-12-29-{slug}\ntitle: "{slug}"\n'
-        "record_schema_version: 2\nscope: {scope_kind: repository-wide}\n---\n\n# " + slug + "\n"
+        "document_schema_version: 2\nscope: {scope_kind: repository-wide}\n---\n\n# " + slug + "\n"
     )
 
 
@@ -58,7 +58,7 @@ def trailers(repository: TrailerRepository, revision: str = "HEAD") -> list[str]
 
 
 def relies_on(assumption_uuid: str) -> str:
-    return f'relies_on_assumptions:\n  - {{record_kind: assumption, record_uuid: {assumption_uuid}, record_title: "a-limit"}}\n'
+    return f'relies_on_assumptions:\n  - {{document_kind: assumption, document_uuid: {assumption_uuid}, document_title: "a-limit"}}\n'
 
 
 class TestTheHook:
@@ -345,7 +345,7 @@ class TestTheContextTool:
         repository.git("mv", "src/b.py", "src/renamed.py")
         repository.git("rm", "-q", "src/c.py")
         repository.commit("move and remove", "--trailer", f"Change-UUID: {C1}")
-        out = self.run(repository, capsys, "gather", "edit-record", ASSUMPTION)
+        out = self.run(repository, capsys, "gather", "edit-document", ASSUMPTION)
         edges = out.split("## Edges", 1)[1].split("## Items", 1)[0]
         rows = {path: [line for line in edges.splitlines() if f"`{path}`" in line] for path in ("src/a.py", "src/b.py", "src/c.py")}
         assert "present" in rows["src/a.py"][0]
@@ -354,8 +354,10 @@ class TestTheContextTool:
         assert "changes/" not in edges and "assumptions/" not in edges
         assert "not every file resting on it" in out
 
-    def test_a_record_that_is_no_assumption_lists_no_files(self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]) -> None:
-        out = self.run(repository, capsys, "gather", "edit-record", C1)
+    def test_a_document_that_is_no_assumption_lists_no_files(
+        self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        out = self.run(repository, capsys, "gather", "edit-document", C1)
         assert "not every file resting on it" not in out
 
     def test_a_changes_commits_show_the_assumptions_they_name(
@@ -377,7 +379,7 @@ class TestTheContextTool:
         assert any("moved to src/renamed.py" in row and "`src/b.py`" in row for row in rows)
         assert any("(gone; since" in row and "`src/c.py`" in row for row in rows)
         assert "## Items" not in out and "governs it" not in out and "change:" not in out
-        assert "Unresolved record citations" not in out
+        assert "Unresolved document citations" not in out
 
     def test_an_assumption_lookup_with_known_lists_nothing_twice(
         self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]
@@ -445,7 +447,7 @@ class TestSquashedHistory:
         return repository
 
     def gathered(self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]) -> str:
-        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-document", ASSUMPTION]) == 0
         return capsys.readouterr().out.split("## Edges", 1)[1].split("## Items", 1)[0]
 
     def test_the_stored_paths_are_committed_under_it(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -466,7 +468,7 @@ class TestGapIn:
             (f"{GUIDELINE}=part:the limit", GapIn(GUIDELINE, "part", "the limit")),
         ],
     )
-    def test_a_record_with_its_section_or_part(self, text: str, expected: GapIn) -> None:
+    def test_a_document_with_its_section_or_part(self, text: str, expected: GapIn) -> None:
         assert gap_in_argument(text) == expected
 
     @pytest.mark.parametrize("text", [f"{GUIDELINE}=heading:Rule", f"{GUIDELINE}=section:", f"{GUIDELINE}=Rule"])
@@ -482,7 +484,7 @@ class TestGapIn:
 
     def test_the_tool_writes_each_reference_at_its_version(self, tmp_path: Path) -> None:
         self._guideline(tmp_path)
-        record = create_assumption(
+        document = create_assumption(
             tmp_path,
             ASSUMED,
             "a-limit",
@@ -491,17 +493,19 @@ class TestGapIn:
             MADE_BY_MEMBER,
             losses_if_wrong=["none"],
             gap_in=[GapIn(GUIDELINE, "section", "Rule")],
-            version_of=lambda _record: "v3",
+            version_of=lambda _document: "v3",
         )
-        assert (fields_of(record.read_text()) or {})["gap_in"] == [
-            {"record_kind": "guideline", "record_uuid": GUIDELINE, "record_title": "The Rule", "section": "Rule", "version": "v3"}
+        assert (fields_of(document.read_text()) or {})["gap_in"] == [
+            {"document_kind": "guideline", "document_uuid": GUIDELINE, "document_title": "The Rule", "section": "Rule", "version": "v3"}
         ]
 
     def test_without_one_the_field_is_left_out(self, tmp_path: Path) -> None:
-        record = create_assumption(tmp_path, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=["none"])
-        assert "gap_in" not in (fields_of(record.read_text()) or {})
+        document = create_assumption(
+            tmp_path, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=["none"]
+        )
+        assert "gap_in" not in (fields_of(document.read_text()) or {})
 
-    def test_a_record_not_held_here_writes_nothing(self, tmp_path: Path) -> None:
+    def test_a_document_not_held_here_writes_nothing(self, tmp_path: Path) -> None:
         with pytest.raises(InvalidArgument, match="--gap-in"):
             create_assumption(
                 tmp_path,
@@ -512,7 +516,7 @@ class TestGapIn:
                 MADE_BY_MEMBER,
                 losses_if_wrong=["none"],
                 gap_in=[GapIn(OTHER_ASSUMPTION)],
-                version_of=lambda _record: "v1",
+                version_of=lambda _document: "v1",
             )
         assert not (tmp_path / "assumptions").exists()
 
@@ -520,8 +524,8 @@ class TestGapIn:
 class TestGapInLint:
     PATH = "assumptions/2026/12/2026-12-29-a-limit.md"
 
-    def summaries(self) -> list[RecordSummary]:
-        return [RecordSummary(self.PATH, "assumption", "assumption", "2026-12-29-a-limit", ASSUMPTION, "A limit")]
+    def summaries(self) -> list[DocumentSummary]:
+        return [DocumentSummary(self.PATH, "assumption", "assumption", "2026-12-29-a-limit", ASSUMPTION, "A limit")]
 
     def findings(self, extra: str, optional_for: set[str | None]) -> list[str]:
         text = assumption_text(ASSUMPTION, "a-limit").replace("---\n\n#", extra + "---\n\n#")
@@ -537,7 +541,7 @@ class TestGapInLint:
         assert self.findings("", set()) == ["ASSUMPTION_GAP_IN"]
 
     def test_one_naming_its_gap_passes(self) -> None:
-        extra = f'gap_in:\n  - {{record_kind: guideline, record_uuid: {GUIDELINE}, record_title: "The Rule", version: v1}}\n'
+        extra = f'gap_in:\n  - {{document_kind: guideline, document_uuid: {GUIDELINE}, document_title: "The Rule", version: v1}}\n'
         assert self.findings(extra, set()) == []
 
     def test_the_owners_setting_makes_it_optional_for_the_owner_alone(self) -> None:

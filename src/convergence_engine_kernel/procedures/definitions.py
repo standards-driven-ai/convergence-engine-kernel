@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN, kernel_declared_kind
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import is_text
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN, kernel_declared_kind
 
-_PROCEDURE = kernel_declared_kind("procedure")  # the kind's fields and home: record-kinds.yaml
+_PROCEDURE = kernel_declared_kind("procedure")  # the kind's fields and home: document-kinds.yaml
 PROCEDURE_DIRECTORY = str(PurePosixPath(_PROCEDURE.homes[0]).parent)
 PROCEDURE_UUID_VERSION = _PROCEDURE.uuid_version
 PENDING = "pending"

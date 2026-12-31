@@ -2,15 +2,15 @@
 change_uuid: 01a2cb5d-6faf-760e-bed8-5691b6e6afdf
 change_slug: commits-are-dated-in-utc-by-default
 title: "Commits are dated in UTC by default: agents' harness settings set it, a group may name its zone, and the commit hook refuses another"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
-covers_records: [{record_uuid: 424482e2-51fd-42a4-b7fe-30ed87952d77, effect: added}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: 424482e2-51fd-42a4-b7fe-30ed87952d77, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Decisions", version: v1+237837}
+  - {document_kind: guideline, document_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, document_title: "Writing Documents", section: "Decisions", version: v1+237837}
 ---
 
 # Commits are dated in UTC by default: agents' harness settings set it, a group may name its zone, and the commit hook refuses another
@@ -28,7 +28,7 @@ Tests: the zone's offset at a moment across daylight saving; each mismatching da
 
 ## Rationale
 
-The request ruled UTC commits the engines' default: rendered harness settings set `TZ=UTC` for agents, a group-managed setting names the commit zone, the commit hook refuses a commit whose offsets do not match it and says how to fix that, and the friction-disclosure notice is applied. Official repositories stay in UTC whatever a group sets, as an official repository already reads no group's setting for what it stores. Group-managed settings are kept in `group-configuration.yaml` on this branch; they move with the rest when this pull request takes the setting classes. The Decision follows `guideline:writing-records` § Decisions, recording a directive, and cites a test of git where its documentation is silent.
+The request ruled UTC commits the engines' default: rendered harness settings set `TZ=UTC` for agents, a group-managed setting names the commit zone, the commit hook refuses a commit whose offsets do not match it and says how to fix that, and the friction-disclosure notice is applied. Official repositories stay in UTC whatever a group sets, as an official repository already reads no group's setting for what it stores. Group-managed settings are kept in `group-configuration.yaml` on this branch; they move with the rest when this pull request takes the setting classes. The Decision follows `guideline:writing-documents` § Decisions, recording a directive, and cites a test of git where its documentation is silent.
 
 ## Consequences
 

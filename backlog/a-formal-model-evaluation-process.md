@@ -2,18 +2,18 @@
 backlog_item_uuid: 4da18f41-8e2a-480f-8787-9d4b4875dfe0
 backlog_item_slug: a-formal-model-evaluation-process
 title: "A formal process for evaluating a model before it counts as tested"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-29
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "A model is to be added to the pins, or a run for evaluation is planned"
 concerns: [session-conduct]
 cites_decisions:
-  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known"}
+  - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known"}
 cites_guidelines:
-  - {record_kind: guideline, record_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, record_title: "Model Pinning"}
+  - {document_kind: guideline, document_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, document_title: "Model Pinning"}
 ---
 
 # A formal process for evaluating a model before it counts as tested
@@ -28,7 +28,7 @@ Today a model becomes tested by a run for evaluation on a branch that gives it `
 
 ## Context to Resume
 
-Recorded under `decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model` rule 5, which lets an untested known model run for evaluation. The models first in line are Kimi K3.1 Pro, OpenCode's default pin, and GLM-5.4, the second blind reader there, both untested. `guideline:consideration` already runs experiments and may hold the comparison method.
+Recorded under `decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model` rule 5, which lets an untested known model run for evaluation. The models first in line are Kimi K3.1 Pro, OpenCode's default pin, and GLM-5.4, the second blind reader there, both untested. `guideline:consideration` already runs experiments and may hold the comparison method.
 
 ## Intended Shape
 

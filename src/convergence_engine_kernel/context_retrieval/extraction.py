@@ -1,7 +1,7 @@
 """Turn one file's text into the rows the index stores. Pure: no I/O.
 
 Every text file gives a document row, search rows and literal tokens. A Markdown or YAML file also gives its identity,
-title, status and links: front-matter fields read by the type the record-kinds declaration gives them, every inline
+title, status and links: front-matter fields read by the type the document-kinds declaration gives them, every inline
 citation, UUID, Markdown link and backticked path in the text. Sections are stored as line ranges, never as text: the
 text is read from the file when it is shown.
 """
@@ -50,7 +50,7 @@ class SectionRow:
 @dataclass(frozen=True)
 class SearchRow:
     heading: str
-    record_id: str
+    document_id: str
     title: str
     body: str
     front_matter: str
@@ -66,13 +66,13 @@ class LinkRow:
     cited_path: str | None = None
     target_section: str | None = None
     version: str | None = None  # the version a reference object names
-    effect: str | None = None  # what a Change did to the record a `covers_records` entry names
+    effect: str | None = None  # what a Change did to the document a `covers_documents` entry names
 
 
 @dataclass(frozen=True)
 class DocumentRow:
-    record_id: str | None
-    record_uuid: str | None
+    document_id: str | None
+    document_uuid: str | None
     kind: str | None  # the kind's cited form
     title: str
     status: str | None
@@ -153,7 +153,7 @@ def looks_like_path(token: str) -> bool:
 
 UUID_FIELD_SUFFIX = "_uuid"
 VERSION_KEY = "version"  # a reference object's version (guideline:versioning § Citations)
-EFFECT_KEY = "effect"  # a `covers_records` entry's effect (registry:change-effects)
+EFFECT_KEY = "effect"  # a `covers_documents` entry's effect (registry:change-effects)
 
 
 class _LinkReader:
@@ -164,16 +164,16 @@ class _LinkReader:
         self.citation = citation_pattern(catalog.cited_as)
 
     def reference_object(self, relation: str, entry: Mapping[str, Any]) -> LinkRow | None:
-        record_uuid = entry.get("record_uuid")
-        if not isinstance(record_uuid, str):
+        document_uuid = entry.get("document_uuid")
+        if not isinstance(document_uuid, str):
             return None
         section = entry.get("section") or entry.get("part")
         version, effect = entry.get(VERSION_KEY), entry.get(EFFECT_KEY)
         return LinkRow(
             FRONT_MATTER_SECTION,
             relation,
-            record_uuid,
-            cited_uuid=record_uuid,
+            document_uuid,
+            cited_uuid=document_uuid,
             target_section=clean_section(str(section)) if section else None,
             version=str(version) if isinstance(version, str) and version else None,
             effect=str(effect) if isinstance(effect, str) and effect else None,
@@ -224,9 +224,9 @@ class _LinkReader:
             elif (named := self.catalog.kind_named_by(name)) is not None:
                 links += self.slug_values(name, named, value)
             elif name.endswith(UUID_FIELD_SUFFIX) and isinstance(value, str) and UUID.fullmatch(value):
-                # a record named by its bare UUID, as a grant names its member: the link the reverse question follows
+                # a document named by its bare UUID, as a grant names its member: the link the reverse question follows
                 links.append(LinkRow(FRONT_MATTER_SECTION, name, value, cited_uuid=value))
-            else:  # a declared reference field, or a field the declaration does not type: read what names a record
+            else:  # a declared reference field, or a field the declaration does not type: read what names a document
                 links += self.walk(name, value)
         return [link for link in links if link.cited_id is None or link.cited_id != self.own_id]
 
@@ -269,9 +269,9 @@ def _identity(fields: Mapping[str, Any], kind: KindEntry | None) -> tuple[str | 
     if kind is None:
         return None, None
     slug = fields.get(kind.slug_field)
-    record_uuid = fields.get(kind.uuid_field)
-    record_id = f"{kind.cited_as}:{slug}" if isinstance(slug, str) and re.fullmatch(SLUG, slug) else None
-    return record_id, record_uuid if isinstance(record_uuid, str) and UUID.fullmatch(record_uuid) else None
+    document_uuid = fields.get(kind.uuid_field)
+    document_id = f"{kind.cited_as}:{slug}" if isinstance(slug, str) and re.fullmatch(SLUG, slug) else None
+    return document_id, document_uuid if isinstance(document_uuid, str) and UUID.fullmatch(document_uuid) else None
 
 
 def _status(fields: Mapping[str, Any], kind: KindEntry | None) -> str | None:
@@ -280,15 +280,15 @@ def _status(fields: Mapping[str, Any], kind: KindEntry | None) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _search_rows_markdown(lines: list[str], first_line: int, sections: list[SectionRow], record_id: str, title: str) -> list[SearchRow]:
+def _search_rows_markdown(lines: list[str], first_line: int, sections: list[SectionRow], document_id: str, title: str) -> list[SearchRow]:
     rows = []
     preamble_end = sections[0].start_line - first_line if sections else len(lines)
     preamble = "\n".join(lines[:preamble_end]).strip()
     if preamble:
-        rows.append(SearchRow("", record_id, title, preamble, ""))
+        rows.append(SearchRow("", document_id, title, preamble, ""))
     for section in sections:
         body = "\n".join(lines[section.start_line - first_line + 1 : section.end_line - first_line])
-        rows.append(SearchRow(section.heading, record_id, title, body, ""))
+        rows.append(SearchRow(section.heading, document_id, title, body, ""))
     return rows
 
 
@@ -316,27 +316,28 @@ def extract(path: str, text: str, catalog: KindCatalog) -> ExtractedFile:
     elif path.endswith((".yaml", ".yml")):
         fields = _parse_mapping(text)
     kind = catalog.kind_of(fields)
-    record_id, record_uuid = _identity(fields, kind)
+    document_id, document_uuid = _identity(fields, kind)
     lines = body.splitlines()
     sections = markdown_sections(lines, first_line) if markdown else []
     title = _title(fields, sections, path)
     document = DocumentRow(
-        record_id=record_id,
-        record_uuid=record_uuid,
+        document_id=document_id,
+        document_uuid=document_uuid,
         kind=kind.cited_as if kind else None,
         title=title,
         status=_status(fields, kind),
         sealed=bool(kind and kind.sealed),
         ratified=bool(fields.get("ratified")),
     )
-    reader = _LinkReader(path, catalog, record_id)
+    reader = _LinkReader(path, catalog, document_id)
     links = reader.front_matter(fields, kind) + reader.text(lines, first_line, sections, markdown)
     if markdown:
-        rows = _search_rows_markdown(lines, first_line, sections, record_id or "", title)
+        rows = _search_rows_markdown(lines, first_line, sections, document_id or "", title)
         if fields:
-            rows.append(SearchRow(FRONT_MATTER_SECTION, record_id or "", title, "", "\n".join(flatten(fields))))
+            rows.append(SearchRow(FRONT_MATTER_SECTION, document_id or "", title, "", "\n".join(flatten(fields))))
     else:
         rows = [
-            SearchRow("", record_id or "", title, text[start : start + TEXT_CHUNK], "") for start in range(0, max(len(text), 1), TEXT_CHUNK)
+            SearchRow("", document_id or "", title, text[start : start + TEXT_CHUNK], "")
+            for start in range(0, max(len(text), 1), TEXT_CHUNK)
         ]
     return ExtractedFile(document, sections, rows, links, literal_tokens(text))

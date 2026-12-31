@@ -2,14 +2,14 @@
 decision_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f
 decision_slug: 2026-11-27-hybrid-guardrails-ask-closed-questions-behind-two-gates
 title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [guardrails, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails", section: Rationale}
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails", section: Rationale}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
 ---
 
 # Hybrid guardrails ask closed questions, behind two gates on what may be sent
@@ -25,9 +25,9 @@ Every guardrail runs as an agent that reads the change and decides each item its
 - **Two gates, both fail-closed, before anything is sent.** A repository with a lint configuration is framework content and may be sent; any other is treated as a workspace and is sent only with its owner's recorded permission, the member's mark (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`). Whatever the repository, a request carrying any forbidden string, committed or private, is withheld, and the string is never reported.
 - **The service is a realization behind a vendor-neutral client.** One standard module per provider; the configured model ID chooses it. The API key never comes from a committed file.
 - **The kernel ships the mechanism and its own hybrid guardrails.** An engine with Python of its own passes its hybrid guardrails beside the kernel's to the same run.
-- **A standard module declares closed-question guardrails through a provider API**, code in the standard module under the one rule every check provider follows (`decision:2026-11-26-record-kinds-are-extended-by-declaration`): a planner that asks one yes-or-no question per item, and a conclusion that turns settled answers into findings.
+- **A standard module declares closed-question guardrails through a provider API**, code in the standard module under the one rule every check provider follows (`decision:2026-11-26-document-kinds-are-extended-by-declaration`): a planner that asks one yes-or-no question per item, and a conclusion that turns settled answers into findings.
 - **Every standard module check also has a review-agent form**, its question with what a review agent does to answer it, so it runs for every group, including one with no local model for closed questions and no account with credits for the service. The service answers where it is configured and the gates permit; the check's review agent answers otherwise, and answers every uncertain, failed or withheld item. The tool never starts that agent itself: each such item is reported as owed to the check's review agent, a subagent of the session, and recorded as work the session owes, which the stop guard and the battery treat as owed, never as a pass.
-- **A record is checked the same way whoever wrote or supplied it.** The gates decide only whether its content may go to the service; when it may not, its checks run as review agents.
+- **A document is checked the same way whoever wrote or supplied it.** The gates decide only whether its content may go to the service; when it may not, its checks run as review agents.
 
 How a hybrid guardrail runs, what may be sent and the configuration it reads are stated in `guideline:review-battery` § Battery Modes and § Standard Module Closed-Question Guardrails, and the provider API in `artifact-types/registry.md` § Standard Module Manifest; each key is described in `registry:configuration-keys`.
 
@@ -136,7 +136,7 @@ The kernel ships the hybrid mechanism, and each caller is trusted to send only w
 - `engine-review run-hybrid`, `compare` and `evaluate` exist; `.engine-review.yaml` gains `default_mode` and `closed_questions`.
 - A hybrid run is measured as it runs (requests, tokens, an estimated cost), which the run log's `cost` block can carry; measuring agents stays an advanced opt-in (`decision:2026-11-26-measurement-is-an-advanced-opt-in`).
 - Engines with their own guardrails keep them in their own code until they switch to the kernel's run (`backlog:review-battery-remaining-tools`).
-- `engine-review closed-questions` runs a standard module's closed-question guardrails on records; the kernel's procedure `answer-owed-closed-questions` records what is owed to a review agent; a standard module manifest may list `closed_question_providers`.
+- `engine-review closed-questions` runs a standard module's closed-question guardrails on documents; the kernel's procedure `answer-owed-closed-questions` records what is owed to a review agent; a standard module manifest may list `closed_question_providers`.
 
 ## Authors and Contributors
 

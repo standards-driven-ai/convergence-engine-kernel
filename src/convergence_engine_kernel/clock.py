@@ -1,5 +1,5 @@
 """The kernel's clock: every moment and date a tool writes or compares is in UTC, never the machine's local zone
-(guideline:writing-records § Every Record). A tool reads it through `now`, which its tests replace."""
+(guideline:writing-documents § Every Document). A tool reads it through `now`, which its tests replace."""
 
 import datetime
 

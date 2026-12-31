@@ -14,7 +14,7 @@ from convergence_engine_kernel.versions import queries, text_diffs
 from convergence_engine_kernel.versions.citations import Citation
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import VersionIndex, refresh
-from tests.versions_repository import MERGE_METHODS, Covered, Repository, change_uuid, record_text, standing_uuid
+from tests.versions_repository import MERGE_METHODS, Covered, Repository, change_uuid, document_text, standing_uuid
 
 TARGET = standing_uuid(11)
 SEALED = standing_uuid(12)
@@ -24,15 +24,15 @@ SEALED_PATH = "decisions/sealed.md"
 CITING_PATH = "guidelines/citing.md"
 
 
-def guideline_text(record_uuid: str, slug: str, body: str, extra_front_matter: str = "") -> str:
+def guideline_text(document_uuid: str, slug: str, body: str, extra_front_matter: str = "") -> str:
     return (
-        f'---\nguideline_uuid: {record_uuid}\nguideline_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 2\nstanding: active\n'
+        f'---\nguideline_uuid: {document_uuid}\nguideline_slug: {slug}\ntitle: "{slug}"\ndocument_schema_version: 2\nstanding: active\n'
         f"{extra_front_matter}---\n\n# {slug}\n\n{body}\n"
     )
 
 
-def reference(kind: str, record_uuid: str, title: str, read_point: str = "") -> str:
-    return f'  - {{record_kind: {kind}, record_uuid: {record_uuid}, record_title: "{title}"{read_point}}}\n'
+def reference(kind: str, document_uuid: str, title: str, read_point: str = "") -> str:
+    return f'  - {{document_kind: {kind}, document_uuid: {document_uuid}, document_title: "{title}"{read_point}}}\n'
 
 
 def tag(change: str) -> str:
@@ -47,7 +47,7 @@ def seeded(path: Path) -> Repository:
     """A repository whose first request adds the living TARGET and the sealed SEALED, with their Change."""
     repository = Repository(path)
     repository.write(TARGET_PATH, guideline_text(TARGET, "target", "Line one.\n\nLine two."))
-    repository.write(SEALED_PATH, record_text(SEALED, "sealed", "Fixed."))
+    repository.write(SEALED_PATH, document_text(SEALED, "sealed", "Fixed."))
     repository.write_change(change_uuid(1), [Covered(TARGET, "added", "guideline"), Covered(SEALED, "added")], title="Add them")
     repository.commit("Add the records", change_uuid(1))
     return repository
@@ -101,11 +101,11 @@ def test_a_path_is_followed_back_through_its_renames() -> None:
 
 def test_citations_are_kept_by_field_or_all_when_none_is_named() -> None:
     fields = {
-        "governed_by": [{"record_kind": "guideline", "record_uuid": TARGET}],
-        "revises": [{"record_kind": "decision", "record_uuid": SEALED}],
+        "governed_by": [{"document_kind": "guideline", "document_uuid": TARGET}],
+        "revises": [{"document_kind": "decision", "document_uuid": SEALED}],
     }
-    assert [c.record_uuid for c in since_cited.citations_in(fields, ())] == [TARGET, SEALED]
-    assert [c.record_uuid for c in since_cited.citations_in(fields, ("revises",))] == [SEALED]
+    assert [c.document_uuid for c in since_cited.citations_in(fields, ())] == [TARGET, SEALED]
+    assert [c.document_uuid for c in since_cited.citations_in(fields, ("revises",))] == [SEALED]
     assert since_cited.citations_in(fields, ("supersedes",)) == []
 
 
@@ -151,7 +151,7 @@ class TestCitedCommit:
         found = queries.cited_commit(refresh(tmp_path), tmp_path, citation(f"v1+{tag(change_uuid(9))}"))
         assert isinstance(found, queries.VersionPending) and tag(change_uuid(9)) in found.detail
 
-    def test_a_number_the_record_never_had_or_a_malformed_version_is_not_resolvable(self, tmp_path: Path) -> None:
+    def test_a_number_the_document_never_had_or_a_malformed_version_is_not_resolvable(self, tmp_path: Path) -> None:
         seeded(tmp_path)
         index = refresh(tmp_path)
         for cited in ("v2", "v0", "latest"):
@@ -161,7 +161,7 @@ class TestCitedCommit:
 # ---------- the versioned view ----------
 
 
-def test_an_unchanged_record_has_an_empty_diff_and_no_changes(tmp_path: Path) -> None:
+def test_an_unchanged_document_has_an_empty_diff_and_no_changes(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     view = only_view(tmp_path)
@@ -225,7 +225,7 @@ def test_no_version_says_no_version_is_cited_and_gives_the_current_text_only(tmp
     assert view.cited_text is None and view.changes == () and view.current_text is not None
 
 
-def test_a_number_the_record_never_had_is_not_resolvable(tmp_path: Path) -> None:
+def test_a_number_the_document_never_had_is_not_resolvable(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     write_citing(repository, reference("guideline", TARGET, "target", at_version("v9")))
     view = only_view(tmp_path)
@@ -246,14 +246,16 @@ def test_a_sealed_target_gets_no_versioned_view_and_needs_no_history(tmp_path: P
     assert found.branch is None
 
 
-def test_a_record_held_elsewhere_is_left_to_its_holder(tmp_path: Path) -> None:
+def test_a_document_held_elsewhere_is_left_to_its_holder(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
-    in_workspace = "  - {record_kind: guideline, record_uuid: " + TARGET + ', record_title: "target", workspace_uuid: ' + CITING + "}\n"
+    in_workspace = (
+        "  - {document_kind: guideline, document_uuid: " + TARGET + ', document_title: "target", workspace_uuid: ' + CITING + "}\n"
+    )
     write_citing(repository, in_workspace + reference("guideline", standing_uuid(99), "absent"))
     assert [view.status for view in answer(tmp_path).views] == [since_cited.HELD_ELSEWHERE] * 2
 
 
-def test_a_record_the_default_branch_never_held_has_no_history_here(tmp_path: Path) -> None:
+def test_a_document_the_default_branch_never_held_has_no_history_here(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     repository.start_branch("side")
     repository.write("guidelines/new.md", guideline_text(standing_uuid(20), "new", "New."))
@@ -262,7 +264,7 @@ def test_a_record_the_default_branch_never_held_has_no_history_here(tmp_path: Pa
     assert view.status == since_cited.NO_HISTORY and view.current_text is not None
 
 
-def test_a_record_renamed_since_it_was_cited_is_read_at_its_former_path(tmp_path: Path) -> None:
+def test_a_document_renamed_since_it_was_cited_is_read_at_its_former_path(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     repository.git("mv", TARGET_PATH, "guidelines/moved.md")
     repository.commit("Move", change_uuid(4))
@@ -279,17 +281,17 @@ def test_the_field_option_keeps_only_that_fields_citations(tmp_path: Path) -> No
     assert answer(tmp_path, ("supersedes",)).views == []
 
 
-def test_a_living_record_cited_in_the_body_as_a_plain_id_is_listed_once_as_naming_no_version(tmp_path: Path) -> None:
+def test_a_living_document_cited_in_the_body_as_a_plain_id_is_listed_once_as_naming_no_version(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     body = f"Follows `guideline:target`, again `guideline:target`, and {TARGET}; also `decision:sealed`."
     repository.write(CITING_PATH, guideline_text(CITING, "citing", body))
     repository.commit("Cite in prose")
     view = only_view(tmp_path)  # the sealed record is left out: its text never changes
-    assert (view.citation.field, view.citation.record_uuid, view.status) == ("body", TARGET, since_cited.NO_VERSION_CITED)
+    assert (view.citation.field, view.citation.document_uuid, view.status) == ("body", TARGET, since_cited.NO_VERSION_CITED)
     assert "`guideline:target`" in view.detail and view.current_text is None
 
 
-def test_a_body_citation_of_a_record_a_reference_object_cites_is_not_listed_twice(tmp_path: Path) -> None:
+def test_a_body_citation_of_a_document_a_reference_object_cites_is_not_listed_twice(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     references = reference("guideline", TARGET, "target", at_version("v1"))
     repository.write(CITING_PATH, guideline_text(CITING, "citing", "Follows `guideline:target`.", f"governed_by:\n{references}"))
@@ -354,7 +356,7 @@ def test_a_current_text_that_changed_since_the_session_got_it_is_given_again(tmp
     assert "held by session" not in out and "Line four." in out.split("Current text:", 1)[1]
 
 
-def test_a_record_cited_at_two_versions_gives_its_current_text_once(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_document_cited_at_two_versions_gives_its_current_text_once(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     references = reference("guideline", TARGET, "target", at_version("v1")) + reference("guideline", TARGET, "target", at_version("v2"))
     altered_and_cited(tmp_path, references)
     assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH]) == 0
@@ -364,7 +366,7 @@ def test_a_record_cited_at_two_versions_gives_its_current_text_once(tmp_path: Pa
 
 def test_gather_with_since_cited_does_not_repeat_a_current_text_the_bundle_gave(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     altered_and_cited(tmp_path)
-    assert cli.main(["--root", str(tmp_path), "gather", "edit-record", CITING_PATH, "--text", "--since-cited"]) == 0
+    assert cli.main(["--root", str(tmp_path), "gather", "edit-document", CITING_PATH, "--text", "--since-cited"]) == 0
     out = capsys.readouterr().out
     assert '<context-item key="guideline:target"' in out
     assert "Current text: given above in this answer." in out.split("# Since cited", 1)[1]
@@ -421,14 +423,14 @@ def test_a_shallow_clone_still_answers_for_sealed_targets(tmp_path: Path) -> Non
     assert [view.status for view in answer(shallow).views] == [since_cited.NOT_LIVING]
 
 
-def test_trace_follow_points_to_since_cited_for_living_records_only(tmp_path: Path) -> None:
+def test_trace_follow_points_to_since_cited_for_living_documents_only(tmp_path: Path) -> None:
     repository = seeded(tmp_path)
     write_citing(repository, reference("guideline", TARGET, "target") + reference("decision", SEALED, "sealed"))
     index = open_current_index(tmp_path)
     reader = relations.Reader(index.conn, index.catalog)
     document = relations.require_subject(reader, CITING_PATH)
     followed = relations.trace(reader, document, None, (), follow=("governed_by",))
-    assert any("Living records reached (1)" in line and "since-cited" in line for line in followed.coverage)
+    assert any("Living documents reached (1)" in line and "since-cited" in line for line in followed.coverage)
     by_depth = relations.trace(reader, document, 1, ())
     assert not any("since-cited" in line for line in by_depth.coverage)
 
@@ -438,10 +440,10 @@ def test_gather_adds_the_since_cited_view_only_when_asked(tmp_path: Path, capsys
     read_at = repository.head()
     change_target(repository, 2, "merge", "altered", "Line one.\n\nLine three.", "Alter the target")
     write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
-    assert cli.main(["--root", str(tmp_path), "gather", "edit-record", CITING_PATH]) == 0
+    assert cli.main(["--root", str(tmp_path), "gather", "edit-document", CITING_PATH]) == 0
     plain = capsys.readouterr().out
     assert "# Since cited" not in plain
-    assert cli.main(["--root", str(tmp_path), "gather", "edit-record", CITING_PATH, "--since-cited"]) == 0
+    assert cli.main(["--root", str(tmp_path), "gather", "edit-document", CITING_PATH, "--since-cited"]) == 0
     both = capsys.readouterr().out
     assert both.startswith(plain.rstrip("\n").split("\n", 1)[0])
     assert "# Since cited" in both and f"Cited at {read_at}. Changes since: 1 (1 altering)." in both
@@ -455,7 +457,7 @@ def test_the_help_describes_what_the_view_holds(capsys: pytest.CaptureFixture[st
     assert "the text at the version the citation names" in out and "fails closed" in out
 
 
-# ---------- the pinned kernel's records ----------
+# ---------- the pinned kernel's documents ----------
 
 
 def kernel_and_engine(tmp_path: Path) -> tuple[Repository, str, Path, Path]:
@@ -481,7 +483,7 @@ def kernel_answer(engine: Path, installed: Path, kernel: since_cited.KernelHisto
     return since_cited.since_cited(reader, engine, document, (), lambda: refresh(engine), kernel, prefix)
 
 
-def test_a_kernel_record_is_read_in_the_kernels_history_up_to_the_pinned_commit(tmp_path: Path) -> None:
+def test_a_kernel_document_is_read_in_the_kernels_history_up_to_the_pinned_commit(tmp_path: Path) -> None:
     kernel, pinned, installed, engine = kernel_and_engine(tmp_path)
     index = open_current_index(engine, pinned_kernel=installed)
     history = cli.kernel_history(index, kernel.path, pinned)
@@ -494,7 +496,7 @@ def test_a_kernel_record_is_read_in_the_kernels_history_up_to_the_pinned_commit(
     assert [change.change_uuid for change in view.changes] == [change_uuid(2)]  # Change 3 came after the pin
 
 
-def test_without_a_kernel_clone_a_kernel_record_says_how_to_give_one(tmp_path: Path) -> None:
+def test_without_a_kernel_clone_a_kernel_document_says_how_to_give_one(tmp_path: Path) -> None:
     _kernel, _pinned, installed, engine = kernel_and_engine(tmp_path)
     [view] = kernel_answer(engine, installed, None).views
     assert view.status == since_cited.HELD_ELSEWHERE and "--kernel-clone" in view.detail
@@ -510,8 +512,8 @@ def test_a_clone_without_the_pinned_commit_or_no_recorded_commit_fails_loud(tmp_
     assert cli.kernel_history(index, None, "f" * 40) is None
 
 
-def backlog_text(record_uuid: str, slug: str) -> str:
-    header = f'backlog_item_uuid: {record_uuid}\nbacklog_item_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 4\n'
+def backlog_text(document_uuid: str, slug: str) -> str:
+    header = f'backlog_item_uuid: {document_uuid}\nbacklog_item_slug: {slug}\ntitle: "{slug}"\ndocument_schema_version: 4\n'
     return f"---\n{header}---\n\n# {slug}\n\nA gap.\n"
 
 
@@ -538,7 +540,7 @@ def test_a_backlog_item_cited_in_the_body_as_a_plain_id_is_unversioned(tmp_path:
     repository.write("backlog/a-gap.md", backlog_text(standing_uuid(30), "a-gap"))
     repository.write(CITING_PATH, guideline_text(CITING, "citing", "Follows `backlog:a-gap` and `guideline:target`."))
     repository.commit("Cite in prose")
-    statuses = {view.citation.record_uuid: view.status for view in answer(tmp_path).views}
+    statuses = {view.citation.document_uuid: view.status for view in answer(tmp_path).views}
     assert statuses == {standing_uuid(30): since_cited.UNVERSIONED, TARGET: since_cited.NO_VERSION_CITED}
 
 
@@ -550,7 +552,9 @@ def migrated_then_altered(path: Path) -> Repository:
     repository = seeded(path)
     write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
     change_target(repository, 2, "merge", "altered", "Line one.\n\nLine three.", "Alter the target")
-    migrated = guideline_text(TARGET, "target", "Line one.\n\nLine three.").replace("record_schema_version: 2", "record_schema_version: 3")
+    migrated = guideline_text(TARGET, "target", "Line one.\n\nLine three.").replace(
+        "document_schema_version: 2", "document_schema_version: 3"
+    )
     repository.request("migrate", "merge", change_uuid(3), [Covered(TARGET, "migrated", "guideline")], {TARGET_PATH: migrated}, "Migrate")
     return repository
 
@@ -560,7 +564,7 @@ def test_a_migration_between_is_left_out_of_the_changes_and_its_hunk_out_of_the_
     view = only_view(tmp_path)
     assert [c.change_uuid for c in view.changes] == [change_uuid(2)]
     assert view.migrations_left_out == 1 and view.hunks_left_out == 1
-    assert "+Line three." in view.diff and "record_schema_version" not in view.diff
+    assert "+Line three." in view.diff and "document_schema_version" not in view.diff
 
 
 def test_migrations_asked_for_are_listed_and_their_hunk_shown(tmp_path: Path) -> None:
@@ -570,20 +574,22 @@ def test_migrations_asked_for_are_listed_and_their_hunk_shown(tmp_path: Path) ->
     document = relations.require_subject(reader, CITING_PATH)
     view = since_cited.since_cited_many(reader, tmp_path, [document], (), lambda: refresh(tmp_path), migrations=True).of(document).views[0]
     assert [c.change_uuid for c in view.changes] == [change_uuid(2), change_uuid(3)]
-    assert view.migrations_left_out == 0 and "+record_schema_version: 3" in view.diff
+    assert view.migrations_left_out == 0 and "+document_schema_version: 3" in view.diff
 
 
 def test_a_view_changed_only_by_a_migration_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repository = seeded(tmp_path)
     write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
-    migrated = guideline_text(TARGET, "target", "Line one.\n\nLine two.").replace("record_schema_version: 2", "record_schema_version: 3")
+    migrated = guideline_text(TARGET, "target", "Line one.\n\nLine two.").replace(
+        "document_schema_version: 2", "document_schema_version: 3"
+    )
     repository.request("migrate", "merge", change_uuid(3), [Covered(TARGET, "migrated", "guideline")], {TARGET_PATH: migrated}, "Migrate")
     assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH]) == 0
     out = capsys.readouterr().out
     assert "Changes since: 0; 1 migration(s) left out (--migrations)." in out
     assert "none beyond what migrations did: 1 hunk(s) only migrations made left out" in out
     assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--migrations"]) == 0
-    assert "+record_schema_version: 3" in capsys.readouterr().out
+    assert "+document_schema_version: 3" in capsys.readouterr().out
 
 
 def test_a_hunk_mixing_a_migration_with_other_edits_is_kept_whole() -> None:

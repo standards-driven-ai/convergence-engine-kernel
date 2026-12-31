@@ -2,16 +2,16 @@
 backlog_item_uuid: 07f8b66f-fcf7-4f50-bdff-f74b8adef425
 backlog_item_slug: curated-compositions-of-standard-modules
 title: "Curated, tested, versioned compositions of standard modules for a purpose"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-28
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "A group with no specialist wants a working set of standard modules for a purpose, or two groups assemble the same set by hand"
 concerns: [standard-modules]
 cites_decisions:
-  - {record_kind: decision, record_uuid: 88294f26-be96-4ec4-a03b-4eff6c48851d, record_title: "One term, standard module: the standards package is retired"}
+  - {document_kind: decision, document_uuid: 88294f26-be96-4ec4-a03b-4eff6c48851d, document_title: "One term, standard module: the standards package is retired"}
 ---
 
 # Curated, tested, versioned compositions of standard modules for a purpose

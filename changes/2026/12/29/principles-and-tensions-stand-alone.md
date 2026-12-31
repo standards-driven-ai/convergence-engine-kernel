@@ -2,15 +2,15 @@
 change_uuid: 01a2bff8-2030-738b-9d72-6957c4473621
 change_slug: principles-and-tensions-stand-alone
 title: "Principles and tensions stand alone, and a tension's module requires the principles it names"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [standard-modules]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
-covers_records: [{record_uuid: 95e347b3-c817-430a-8a9a-51bbfd0c1970, effect: altered}, {record_uuid: 7033e3df-7d60-47e5-a2f2-0cd969dfc5fe, effect: added}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: 95e347b3-c817-430a-8a9a-51bbfd0c1970, effect: altered}, {document_uuid: 7033e3df-7d60-47e5-a2f2-0cd969dfc5fe, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Decisions", version: v1+237837}
+  - {document_kind: guideline, document_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, document_title: "Writing Documents", section: "Decisions", version: v1+237837}
 ---
 
 # Principles and tensions stand alone, and a tension's module requires the principles it names
@@ -25,7 +25,7 @@ conforms_to:
 
 ## Rationale
 
-The maintainer ruled that a tension stands alone and requires the principles it names, extending the guideline's rule that keeps principles out of a standard's own module: a principle or tension held inside another module is tied to it, and vanishes when that module drops it while others still rely on it. The rule is stated in the guideline that says how standard modules are written, and the Decision records why, as `guideline:writing-records` § Decisions asks. Both rules compare records with a manifest, so they are lint checks where the module is written, like `STATEMENT_CITATION`, at no model cost.
+The maintainer ruled that a tension stands alone and requires the principles it names, extending the guideline's rule that keeps principles out of a standard's own module: a principle or tension held inside another module is tied to it, and vanishes when that module drops it while others still rely on it. The rule is stated in the guideline that says how standard modules are written, and the Decision records why, as `guideline:writing-documents` § Decisions asks. Both rules compare records with a manifest, so they are lint checks where the module is written, like `STATEMENT_CITATION`, at no model cost.
 
 The maintainer then ruled that each principle or tension is a standard module of its own, and that the tools must fetch many modules cheaply, one fetch per source repository at a commit rather than one per module. The rule joins § Principles and the existing check, since it narrows what a principles module may hold; the batching was measured before it was built, and the tests assert the counts so a later change cannot quietly return to a fetch per module.
 

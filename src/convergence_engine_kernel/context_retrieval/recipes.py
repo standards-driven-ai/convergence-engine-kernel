@@ -43,9 +43,9 @@ ANSWERS: dict[str, Callable[[Reader, list[store.Document]], dict[int, Answer]]] 
 }
 CONTENTS = frozenset({"whole", "listing"})
 EXPANSIONS = frozenset({"change"})  # `expand: change` adds the bundle of each Change a step reaches
-RECORDS_FORM = "records"  # a subject is a record ID, a former ID, a UUID or a path
-PATHS_FORM = "paths"  # a subject is a path, a directory or a glob, which need not be a record or exist now
-SUBJECT_FORMS = frozenset({RECORDS_FORM, PATHS_FORM})
+DOCUMENTS_FORM = "documents"  # a subject is a document ID, a former ID, a UUID or a path
+PATHS_FORM = "paths"  # a subject is a path, a directory or a glob, which need not be a document or exist now
+SUBJECT_FORMS = frozenset({DOCUMENTS_FORM, PATHS_FORM})
 DECIDED = "decided"  # the work needs every text the steps take whole: given in the call, within the text budget
 EXPLORATORY = "exploratory"  # the work chooses from what the steps list: the manifest first
 ITEM_SETS = frozenset({DECIDED, EXPLORATORY})
@@ -72,7 +72,7 @@ class Recipe:
     subject: str
     steps: tuple[Step, ...]
     item_set: str
-    subject_form: str = RECORDS_FORM
+    subject_form: str = DOCUMENTS_FORM
 
 
 def _text(value: Any, where: str) -> str:
@@ -113,7 +113,7 @@ def parse_recipes(text: str, source: str) -> dict[str, Recipe]:
         if not isinstance(raw, dict) or not isinstance(raw.get("steps"), list) or not raw["steps"]:
             raise RecipeError(f"recipe {name} needs at least one step")
         steps = tuple(parse_step(step, str(name)) for step in raw["steps"])
-        form = raw.get("subject_form", RECORDS_FORM)
+        form = raw.get("subject_form", DOCUMENTS_FORM)
         if form not in SUBJECT_FORMS:
             raise RecipeError(f"recipe {name}: subject_form must be one of {', '.join(sorted(SUBJECT_FORMS))}")
         if form == PATHS_FORM and any(step.take != MADE_BY_STEP for step in steps):
@@ -182,7 +182,7 @@ class GatherOptions:
     budget_tokens: int | None = None  # without `text`: include the texts of the first tiers that fit this many tokens
     commits: bool = False  # include each Change's commits, folded under it
     diffs: bool = False  # include each commit's patch (and so its commits)
-    migrations: bool = False  # include what only migrated a record: Changes that only migrated a subject, migrated records
+    migrations: bool = False  # include what only migrated a document: Changes that only migrated a subject, migrated documents
     known: Mapping[str, str] = field(default_factory=dict)  # items delivered earlier in the session: key -> text digest
     versions: made_by.CoveredVersions | None = None
 
@@ -191,7 +191,7 @@ class GatherOptions:
 class Gathered:
     bundle: Bundle
     missing: list[str]  # subjects that name nothing
-    subjects: list[store.Document]  # the records the subjects name (none for a recipe over paths)
+    subjects: list[store.Document]  # the documents the subjects name (none for a recipe over paths)
     delivered: dict[str, str]  # each item whose text this answer holds: key -> text digest
     tiers: text_budget.TiersGiven | None = None  # which tiers' texts the budget gave, when one applied
 
@@ -265,7 +265,7 @@ def _committed_files_step(reader: Reader, root: Path, bundle: Bundle, step: Step
     """For each Assumption subject, only the files committed under it, each by its path with its state (present, moved
     or gone) and its first commit; Change and Assumption records left out. Files committed in one commit and sharing a
     state are one row. Two queries for every subject."""
-    assumptions = {str(d.record_uuid): d for d in documents if d.kind == made_by.ASSUMPTION_KIND and d.record_uuid}
+    assumptions = {str(d.document_uuid): d for d in documents if d.kind == made_by.ASSUMPTION_KIND and d.document_uuid}
     if not assumptions:
         return
     found = store.committed_files(reader.conn, root, assumptions)
@@ -351,10 +351,10 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
         for step in recipe.steps
         if step.take == SUBJECT_STEP and step.expand == "change"
         for d in documents
-        if d.kind == made_by.CHANGE_KIND and d.record_uuid
+        if d.kind == made_by.CHANGE_KIND and d.document_uuid
     ]
     if expanded:
-        changes = {str(d.record_uuid): d for d in expanded}
+        changes = {str(d.document_uuid): d for d in expanded}
         made_by.add_change_bundles(reader, root, bundle, list(changes), changes, _versions(root, options), options.migrations)
         _commits_on_request(reader, root, bundle, list(changes), changes, options)
     if any(step.take not in HISTORY_STEPS for step in recipe.steps):

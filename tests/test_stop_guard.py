@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.atomic_files import replace_atomically
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE_HOOKS, KERNEL_IN_LOCKFILE, hook_command, merged_claude_code_settings
 from convergence_engine_kernel.procedures.cli import unreadable_run_repair
 from convergence_engine_kernel.procedures.definitions import Procedure, ProcedureStep
@@ -403,12 +403,12 @@ class TestDeclaredConditions:
         ],
     )
     def test_a_malformed_configuration_is_refused(self, raw: Any, names: str) -> None:
-        with pytest.raises(MalformedRecord, match=names):
+        with pytest.raises(MalformedDocument, match=names):
             declarations_from(raw)
 
     def test_a_configuration_that_does_not_parse_is_refused(self, tmp_path: Path) -> None:
         (tmp_path / CONFIG_FILE).write_text("conditions: [", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="does not parse"):
+        with pytest.raises(MalformedDocument, match="does not parse"):
             read_declarations(tmp_path)
 
     def test_a_condition_that_raises_reports_its_error(self, tmp_path: Path) -> None:

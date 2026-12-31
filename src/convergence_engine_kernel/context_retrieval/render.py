@@ -24,7 +24,7 @@ def member_line(reader: Reader, member: Member, document: store.Document | None)
     where = member.path + (f" § {member.section}" if member.section else "")
     if document is None:
         return f"- {where} | {member.why}"
-    parts = [where, document.title[:TITLE_WIDTH], document.record_id or document.kind or "-"]
+    parts = [where, document.title[:TITLE_WIDTH], document.document_id or document.kind or "-"]
     standing = reader.standing(document)
     if standing:
         parts.append(standing)
@@ -79,7 +79,7 @@ def render_find(
         else f"{len(found)} file(s) hold a search word.",
     ]
     if rest:
-        kinds = Counter(d.kind or "not a record" for d, _ in rest)
+        kinds = Counter(d.kind or "not a governed document" for d, _ in rest)
         folders = Counter(d.path.split("/", 1)[0] if "/" in d.path else "(root)" for d, _ in rest)
         top = folders.most_common(FOLDER_FACETS)
         more = len(folders) - len(top)
@@ -89,7 +89,7 @@ def render_find(
             + (f" and {more} more" if more else "")
             + f". Next page: add --page {page + 1}."
         )
-    lines.append("For a question about a record, ask `governs`, `cited-by`, `reach` or `trace`; for a topic, `topic`.")
+    lines.append("For a question about a document, ask `governs`, `cited-by`, `reach` or `trace`; for a topic, `topic`.")
     return "\n".join(lines) + "\n"
 
 
@@ -118,9 +118,9 @@ def render_show_many(reader: Reader, documents: list[store.Document], root: Path
     blocks = []
     for document in documents:
         lines = [
-            f"{document.record_id or '-'}\t{document.path}",
+            f"{document.document_id or '-'}\t{document.path}",
             f"Title: {document.title}",
-            f"Kind: {document.kind or '-'}\tStanding: {reader.standing(document) or '-'}\tUUID: {document.record_uuid or '-'}",
+            f"Kind: {document.kind or '-'}\tStanding: {reader.standing(document) or '-'}\tUUID: {document.document_uuid or '-'}",
         ]
         parts = parts_of.get(document.file_id, {})
         if parts:
@@ -137,7 +137,7 @@ def render_show_many(reader: Reader, documents: list[store.Document], root: Path
         lines.append("Outgoing:")
         for edge in outbound.get(document.file_id, []):
             target = others.get(edge.target) if edge.target is not None else None
-            named = (target.record_id or target.path) if target else f"{edge.raw} (unresolved)"
+            named = (target.document_id or target.path) if target else f"{edge.raw} (unresolved)"
             detail = ", ".join(
                 filter(None, [f"in § {edge.section}" if edge.section else "", f"to § {edge.target_section}" if edge.target_section else ""])
             )
@@ -146,7 +146,7 @@ def render_show_many(reader: Reader, documents: list[store.Document], root: Path
         lines.append("Incoming:")
         for edge in inbound.get(document.file_id, []):
             source = others[edge.source]
-            lines.append(f"  {edge.relation}: {source.record_id or source.path} (in § {edge.section or 'top'})")
+            lines.append(f"  {edge.relation}: {source.document_id or source.path} (in § {edge.section or 'top'})")
         if not inbound.get(document.file_id):
             lines.append("  none")
         blocks.append("\n".join(lines) + "\n")
@@ -169,10 +169,10 @@ def render_read(
     sections: list[store.SectionSpan] | None = None,
 ) -> tuple[str, bool]:
     """The text, or one section; a file over the limit gives its outline, unless its kind is read whole (a Decision).
-    `session_text` is the record with its conditional parts in force appended, when any applies: read in place of the
+    `session_text` is the document with its conditional parts in force appended, when any applies: read in place of the
     file, so a part's statements bind beside the core's. Returns (text, whether it was found)."""
     text = session_text if session_text is not None else (root / document.path).read_text(encoding="utf-8")
-    identity = document.record_id or document.kind or "-"
+    identity = document.document_id or document.kind or "-"
     head = f"{document.path} | {document.title} | {identity} | {reader.standing(document) or '-'} | {len(text)} characters\n"
     if sections is None:
         sections = store.sections_of(reader.conn, document.file_id)
@@ -203,7 +203,7 @@ def _fenced(label: str, text: str, language: str = "") -> list[str]:
 
 @dataclass
 class CurrentTexts:
-    """Which current texts a since-cited answer gives whole: each record's once, and none the session already holds
+    """Which current texts a since-cited answer gives whole: each document's once, and none the session already holds
     unchanged (`known`, item identity -> text digest, from `--known`). What it gives is kept in `delivered`."""
 
     known: Mapping[str, str] = field(default_factory=dict)
@@ -214,7 +214,7 @@ class CurrentTexts:
         text = view.current_text
         if text is None:
             return []
-        identity = view.target.record_uuid if view.target and view.target.record_uuid else view.citation.record_uuid
+        identity = view.target.document_uuid if view.target and view.target.document_uuid else view.citation.document_uuid
         digest = call_log.text_digest(text)
         if self.delivered.get(identity) == digest:
             return [f"{label} given above in this answer."]
@@ -228,9 +228,9 @@ def _view_lines(view: CitedView, current: CurrentTexts) -> list[str]:
     citation = view.citation
     target = view.target
     named = (
-        f"{target.record_id or target.path} | {target.title} | {target.path}"
+        f"{target.document_id or target.path} | {target.title} | {target.path}"
         if target
-        else f"{citation.record_title} ({citation.record_uuid})"
+        else f"{citation.document_title} ({citation.document_uuid})"
     )
     lines = ["", f"## {citation.field}: {named}"]
     if view.status != VERSIONED:
@@ -252,13 +252,13 @@ def _view_lines(view: CitedView, current: CurrentTexts) -> list[str]:
         unchanged = f"none beyond what migrations did: {hunks}." if hunks else "none, the text is unchanged."
         return [*lines, f"Diff, cited to current: {unchanged}", *current.lines(view, "Current text:")]
     lines += _fenced(f"Diff, cited to current{'; ' + hunks if hunks else ''}:", view.diff, "diff")
-    if target and target.record_id and citation.version:
-        lines.append(f"The cited text whole: `read {target.record_id}@{citation.version}`.")
+    if target and target.document_id and citation.version:
+        lines.append(f"The cited text whole: `read {target.document_id}@{citation.version}`.")
     return lines + current.lines(view, "Current text:")
 
 
 CURRENT_TEXT_COVERAGE = (
-    "- Each living record's current text is given whole once, with the diff from the cited text; with --known, one the session"
+    "- Each living document's current text is given whole once, with the diff from the cited text; with --known, one the session"
     " already holds unchanged is named, not repeated, and the diff alone is given."
 )
 
@@ -266,10 +266,10 @@ CURRENT_TEXT_COVERAGE = (
 def render_since_cited(
     reader: Reader, document: store.Document, found: SinceCited, fields: tuple[str, ...], current: CurrentTexts | None = None
 ) -> str:
-    """Each citation of the record, with the versioned view of each living record it cites."""
+    """Each citation of the document, with the versioned view of each living document it cites."""
     current = current if current is not None else CurrentTexts()
     where = f" in {', '.join(fields)}" if fields else ""
-    lines = [f"# Since cited: what {document.record_id or document.path} cites{where}, and what changed since"]
+    lines = [f"# Since cited: what {document.document_id or document.path} cites{where}, and what changed since"]
     for view in found.views:
         lines += _view_lines(view, current)
     if not found.views:
@@ -278,7 +278,7 @@ def render_since_cited(
     lines += ["", f"Coverage ({len(found.views)} citation(s), {versioned} with a versioned view):"]
     lines.append(
         f"- Every reference object in its front matter{where}"
-        + ("." if fields else "; and each living record its body cites as a plain ID, which names no version, without its text.")
+        + ("." if fields else "; and each living document its body cites as a plain ID, which names no version, without its text.")
     )
     lines.append(CURRENT_TEXT_COVERAGE)
     if found.branch:
@@ -288,7 +288,7 @@ def render_since_cited(
         )
     if found.kernel_tip:
         lines.append(
-            f"- A record of the pinned kernel is read in the kernel's history: its Changes up to the pinned commit {found.kernel_tip},"
+            f"- A document of the pinned kernel is read in the kernel's history: its Changes up to the pinned commit {found.kernel_tip},"
             " and its current text the pinned one."
         )
     return "\n".join(lines) + "\n"
@@ -328,20 +328,20 @@ def render_since_cited_many(
     fields: tuple[str, ...],
     current: CurrentTexts | None = None,
 ) -> str:
-    """Every subject's citations of living records, each record at each cited version shown once with the subjects and
-    fields that cite it, and each record's current text once."""
+    """Every subject's citations of living documents, each document at each cited version shown once with the subjects and
+    fields that cite it, and each document's current text once."""
     current = current if current is not None else CurrentTexts()
     where = f" in {', '.join(fields)}" if fields else ""
     groups: dict[tuple[str, str | None, str | None, str], tuple[CitedView, list[str]]] = {}
     for document in documents:
         for view in found.by_subject.get(document.file_id, []):
             key = view_key(view)
-            cited_by = f"`{document.record_id or document.path}` ({view.citation.field})"
+            cited_by = f"`{document.document_id or document.path}` ({view.citation.field})"
             if key in groups:
                 groups[key][1].append(cited_by)
             else:
                 groups[key] = (view, [cited_by])
-    lines = [f"# Since cited: what {len(documents)} subject(s) cite{where}, each cited record and version once, and what changed since"]
+    lines = [f"# Since cited: what {len(documents)} subject(s) cite{where}, each cited document and version once, and what changed since"]
     for view, citing in groups.values():
         block = _view_lines(view, current)
         block.insert(2, f"Cited by: {', '.join(citing)}.")
@@ -350,7 +350,10 @@ def render_since_cited_many(
         lines += ["", f"- none: no subject's front matter holds a reference object{where}"]
     every = [view for views in found.by_subject.values() for view in views]
     versioned = sum(view.status == VERSIONED for view, _ in groups.values())
-    lines += ["", f"Coverage ({len(every)} citation(s), {len(groups)} distinct record and version(s), {versioned} with a versioned view):"]
+    lines += [
+        "",
+        f"Coverage ({len(every)} citation(s), {len(groups)} distinct document and version(s), {versioned} with a versioned view):",
+    ]
     lines.append(f"- Every reference object in each subject's front matter{where}.")
     lines.append(CURRENT_TEXT_COVERAGE)
     if found.branch:
@@ -359,5 +362,5 @@ def render_since_cited_many(
             " so an edit not yet merged shows in the diff with no Change listed."
         )
     if found.kernel_tip:
-        lines.append(f"- A record of the pinned kernel is read in the kernel's history, up to the pinned commit {found.kernel_tip}.")
+        lines.append(f"- A document of the pinned kernel is read in the kernel's history, up to the pinned commit {found.kernel_tip}.")
     return "\n".join(lines) + "\n"

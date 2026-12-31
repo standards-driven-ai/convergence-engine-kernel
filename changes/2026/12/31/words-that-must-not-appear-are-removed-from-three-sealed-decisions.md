@@ -2,11 +2,11 @@
 change_uuid: 01a2ce8b-90d9-77ef-946c-dad81519aec1
 change_slug: words-that-must-not-appear-are-removed-from-three-sealed-decisions
 title: "Words that must not appear are removed from three sealed Decisions"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [privacy]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
-covers_records: [{record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, effect: corrected}, {record_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, effect: corrected}, {record_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608, effect: corrected}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, effect: corrected}, {document_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, effect: corrected}, {document_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608, effect: corrected}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 ---

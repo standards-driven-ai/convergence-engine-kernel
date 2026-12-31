@@ -40,7 +40,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import yaml_quoted
 from convergence_engine_kernel.harness.definitions import (
     AGENT_DEFINITIONS,
@@ -119,7 +119,7 @@ def harness_model(harness: str, model: str, model_map: Mapping[str, Mapping[str,
         return model
     if harness == OPENCODE and model.startswith(_CLAUDE_MODEL_PREFIX):
         return f"{_OPENCODE_ANTHROPIC_PROVIDER}/{model}"
-    raise MalformedRecord(f"{harness} has no name for the model `{model}`; map it under models.{harness} in .engine-harness.yaml")
+    raise MalformedDocument(f"{harness} has no name for the model `{model}`; map it under models.{harness} in .engine-harness.yaml")
 
 
 def _front_matter(source: PurePosixPath, gaps: tuple[Gap, ...], fields: list[str], resolved: ResolvedGrade | None = None) -> str:
@@ -133,7 +133,7 @@ def _resolved_grade(harness: str, definition: AgentDefinition, grade_models: Gra
     if definition.model_grade is None or dict(definition.harness_models).get(harness) is not None:
         return None
     if grade_models is None:
-        raise MalformedRecord(f"{AGENT_DEFINITIONS}/{definition.name}.md names a capability grade, and no grades are pinned")
+        raise MalformedDocument(f"{AGENT_DEFINITIONS}/{definition.name}.md names a capability grade, and no grades are pinned")
     return grade_models.resolve(harness, definition.model_grade, definition.discipline or DEFAULT_DISCIPLINE)
 
 
@@ -214,7 +214,7 @@ def render_agent_files(
     elif harness == OPENCODE:
         render = _opencode_agent
     else:
-        raise MalformedRecord(f"no renderer for the harness `{harness}`")
+        raise MalformedDocument(f"no renderer for the harness `{harness}`")
     if is_main_session(definition) and harness == CLAUDE_CODE:
         return []
     if definition.identity and not is_main_session(definition):
@@ -240,14 +240,14 @@ def render_agent(
             if definition.identity and not is_main_session(definition)
             else MAIN_SESSION_GAP_FIELD
         )
-        raise MalformedRecord(f"{harness} renders {AGENT_DEFINITIONS}/{definition.name}.md nowhere: {reason}")
+        raise MalformedDocument(f"{harness} renders {AGENT_DEFINITIONS}/{definition.name}.md nowhere: {reason}")
     return files[0]
 
 
 def render_skill(harness: str, definition: SkillDefinition) -> Rendered:
     """Both harnesses read the same skill file, each from its own directory."""
     if harness not in (CLAUDE_CODE, OPENCODE):
-        raise MalformedRecord(f"no renderer for the harness `{harness}`")
+        raise MalformedDocument(f"no renderer for the harness `{harness}`")
     source = SKILL_DEFINITIONS / f"{definition.name}.md"
     fields = [f"name: {definition.name}", f"description: {yaml_quoted(definition.description)}"]
     return Rendered(SKILLS / definition.name / SKILL_FILE, _front_matter(source, (), fields) + "\n" + definition.instructions, ())

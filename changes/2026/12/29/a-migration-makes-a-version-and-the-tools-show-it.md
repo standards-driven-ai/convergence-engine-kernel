@@ -2,16 +2,16 @@
 change_uuid: 01a2c0dd-39b7-7323-b86c-3e7755135f78
 change_slug: a-migration-makes-a-version-and-the-tools-show-it
 title: "A migration makes a version, the version tool shows what a Change did to a record, and the context tool a part's last ratified text"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
-covers_records: [{record_uuid: 875fee2e-6f2e-4302-8d8d-edeb83fe8f24, effect: added}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: 875fee2e-6f2e-4302-8d8d-edeb83fe8f24, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: guideline, record_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, record_title: "Versioning", section: "A Record's Number", version: v1+0291ef}
-  - {record_kind: guideline, record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, record_title: "Finding Context", section: "Reading a Record at Several Versions", version: v1+720e4b}
+  - {document_kind: guideline, document_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, document_title: "Versioning", section: "A Document's Number", version: v1+0291ef}
+  - {document_kind: guideline, document_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, document_title: "Finding Context", section: "Reading a Document at Several Versions", version: v1+720e4b}
 ---
 
 # A migration makes a version, the version tool shows what a Change did to a record, and the context tool a part's last ratified text
@@ -26,7 +26,7 @@ This Change adds the draft `decision:2026-12-29-a-migration-makes-a-version-and-
 
 ## Rationale
 
-The maintainer ruled that a migration which changes a record gives it a new version, and that a migration's diff be viewable with the version tool; and accepted that a part changed under a draft Decision stays draft until that Decision is ratified, with both the last ratified text and the latest text available from the tools. The version tool already holds which commits of each Change touched each record, so it answers what a Change did to one. The context tool reads texts and computes each part's standing from its backing Decisions, so it reads the last ratified text. A migration changes no meaning, so a citation stays current across it, as `guideline:versioning` § A Record's Number keeps staleness for alteration alone.
+The maintainer ruled that a migration which changes a record gives it a new version, and that a migration's diff be viewable with the version tool; and accepted that a part changed under a draft Decision stays draft until that Decision is ratified, with both the last ratified text and the latest text available from the tools. The version tool already holds which commits of each Change touched each record, so it answers what a Change did to one. The context tool reads texts and computes each part's standing from its backing Decisions, so it reads the last ratified text. A migration changes no meaning, so a citation stays current across it, as `guideline:versioning` § A Document's Number keeps staleness for alteration alone.
 
 ## Consequences
 

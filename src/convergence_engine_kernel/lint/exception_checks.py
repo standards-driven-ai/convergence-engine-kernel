@@ -20,21 +20,21 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from convergence_engine_kernel.grants.records import fields_of
+from convergence_engine_kernel.documents.asks import AGENT_VIEW_FIELD, ANSWERED_FIELD, ASK_KIND, agent_view_problems, answered_problems
+from convergence_engine_kernel.documents.assumption_lock import AssumptionState, owner_findings, superseded_accepted_findings
+from convergence_engine_kernel.documents.guardrails_in_force import GuardrailsBySlug, ambiguity
+from convergence_engine_kernel.documents.losses import LOSSES_FIELD, losses_problem
+from convergence_engine_kernel.documents.overturn import CHANGE_KIND, OVERTURNED_FIELD, overturn_problems
+from convergence_engine_kernel.grants.documents import fields_of
 from convergence_engine_kernel.lint.checks import (
     FINGERPRINT_LENGTH,
-    RecordSummary,
+    DocumentSummary,
     is_fingerprint,
     is_lint_check,
     is_repository_path,
     is_sha256,
 )
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS, Finding
-from convergence_engine_kernel.records.asks import AGENT_VIEW_FIELD, ANSWERED_FIELD, ASK_KIND, agent_view_problems, answered_problems
-from convergence_engine_kernel.records.assumption_lock import AssumptionState, owner_findings, superseded_accepted_findings
-from convergence_engine_kernel.records.guardrails_in_force import GuardrailsBySlug, ambiguity
-from convergence_engine_kernel.records.losses import LOSSES_FIELD, losses_problem
-from convergence_engine_kernel.records.overturn import CHANGE_KIND, OVERTURNED_FIELD, overturn_problems
 
 ASSUMPTION_KIND = "assumption"
 WAIVER_KIND = "waiver"
@@ -79,7 +79,7 @@ class Waiver:
         )
 
 
-def check_assumption_gates(summaries: Iterable[RecordSummary], texts: Callable[[str], str]) -> list[Finding]:
+def check_assumption_gates(summaries: Iterable[DocumentSummary], texts: Callable[[str], str]) -> list[Finding]:
     """An Assumption its owner has not accepted names what permitted it (ASSUMPTION_GATE)."""
     findings: list[Finding] = []
     for summary in summaries:
@@ -102,7 +102,7 @@ OWNER_FIELD = "answer_owned_by_member_uuid"
 
 
 def check_assumption_gaps(
-    summaries: Iterable[RecordSummary], texts: Callable[[str], str], gap_in_optional_for: Callable[[str | None], bool]
+    summaries: Iterable[DocumentSummary], texts: Callable[[str], str], gap_in_optional_for: Callable[[str | None], bool]
 ) -> list[Finding]:
     """An Assumption names where its gap is in `gap_in`, unless `advanced.assumptions.gap_in_optional` is on for its owner,
     or for the group where it names none (ASSUMPTION_GAP_IN); the entries' form is REFERENCE_OBJECT's."""
@@ -116,7 +116,7 @@ def check_assumption_gaps(
         owner = fields.get(OWNER_FIELD)
         if not gap_in_optional_for(owner if isinstance(owner, str) else None):
             message = (
-                "names no gap_in: the record where its gap is, or the nearest record that would hold it"
+                "names no gap_in: the document where its gap is, or the nearest document that would hold it"
                 " (a member may make it optional for their own Assumptions: advanced.assumptions.gap_in_optional)"
             )
             findings.append(Finding("ASSUMPTION_GAP_IN", summary.path, message))
@@ -124,12 +124,12 @@ def check_assumption_gaps(
 
 
 def check_assumption_overturns(
-    summaries: Iterable[RecordSummary], texts: Callable[[str], str], reference_problem: Callable[[Any], str | None]
+    summaries: Iterable[DocumentSummary], texts: Callable[[str], str], reference_problem: Callable[[Any], str | None]
 ) -> list[Finding]:
     """An Assumption's `overturned` names the member, the mark that the overturn was agreed, when it was stated, in UTC, and a
     Change here that applies it (ASSUMPTION_OVERTURN)."""
     listed = list(summaries)
-    change_titles = {summary.record_uuid: summary.title for summary in listed if summary.kind_name == CHANGE_KIND}
+    change_titles = {summary.document_uuid: summary.title for summary in listed if summary.kind_name == CHANGE_KIND}
     findings: list[Finding] = []
     for summary in listed:
         if summary.kind_name != ASSUMPTION_KIND:
@@ -142,20 +142,20 @@ def check_assumption_overturns(
 
 
 def check_assumption_lock(
-    summaries: Iterable[RecordSummary], texts: Callable[[str], str], unasked_of_accepted: Callable[[str], bool]
+    summaries: Iterable[DocumentSummary], texts: Callable[[str], str], unasked_of_accepted: Callable[[str], bool]
 ) -> list[Finding]:
-    """The lock's checks over the records as they stand: an accepting mark is the owner's (ASSUMPTION_OWNER_MATCH), and an
+    """The lock's checks over the documents as they stand: an accepting mark is the owner's (ASSUMPTION_OWNER_MATCH), and an
     accepted Assumption is replaced only by an accepted one unless the danger setting for accepted Assumptions is on for its
     files (ASSUMPTION_SUPERSEDED_ACCEPTED)."""
     states = {
-        summary.record_uuid: AssumptionState(summary.record_uuid, summary.path, fields_of(texts(summary.path)) or {})
+        summary.document_uuid: AssumptionState(summary.document_uuid, summary.path, fields_of(texts(summary.path)) or {})
         for summary in summaries
         if summary.kind_name == ASSUMPTION_KIND
     }
     return owner_findings(states.values()) + superseded_accepted_findings(states, unasked_of_accepted)
 
 
-def check_asks_and_losses(summaries: Iterable[RecordSummary], texts: Callable[[str], str], answers: frozenset[str]) -> list[Finding]:
+def check_asks_and_losses(summaries: Iterable[DocumentSummary], texts: Callable[[str], str], answers: frozenset[str]) -> list[Finding]:
     """An Assumption's and an ask's `losses_if_wrong` hold `none` alone or the losses found (LOSSES_IF_WRONG); an ask's
     `agent_view` holds its four notes (ASK_AGENT_VIEW), and its `answered`, where it has one, the member, an answer of
     `registry:ask-answers` and when it was stated, in UTC (ASK_ANSWERED). A missing required field is FIELD_VALUE's."""
@@ -192,7 +192,7 @@ def _well_typed(fields: Mapping[str, Any]) -> bool:
 
 
 def _waived_check_id(
-    fields: Mapping[str, Any], guardrails: GuardrailsBySlug, known_records: Mapping[str, RecordSummary]
+    fields: Mapping[str, Any], guardrails: GuardrailsBySlug, known_documents: Mapping[str, DocumentSummary]
 ) -> tuple[str | None, str | None]:
     """The check ID a well-typed waiver covers, or why it covers none; (None, None) when the fault is another check's to report."""
     if WAIVES_LINT_CHECK_FIELD in fields:
@@ -201,10 +201,10 @@ def _waived_check_id(
             return None, f"{WAIVES_LINT_CHECK_FIELD} names {check}, which no waiver may cover"
         return check, None
     reference = fields[WAIVES_GUARDRAIL_FIELD]
-    guardrail_uuid = reference.get("record_uuid") if isinstance(reference, dict) else None
-    if not isinstance(guardrail_uuid, str) or reference.get("record_kind") != GUARDRAIL_KIND:
+    guardrail_uuid = reference.get("document_uuid") if isinstance(reference, dict) else None
+    if not isinstance(guardrail_uuid, str) or reference.get("document_kind") != GUARDRAIL_KIND:
         return None, None  # REFERENCE_OBJECT reports it
-    target = known_records.get(guardrail_uuid)
+    target = known_documents.get(guardrail_uuid)
     if target is not None and target.kind_name != GUARDRAIL_KIND:
         return None, None  # REFERENCE_OBJECT reports it
     named = next(
@@ -221,14 +221,14 @@ def _waived_check_id(
 
 
 def read_waivers(
-    summaries: Iterable[RecordSummary],
+    summaries: Iterable[DocumentSummary],
     texts: Callable[[str], str],
-    known_records: Mapping[str, RecordSummary],
+    known_documents: Mapping[str, DocumentSummary],
     exists: Callable[[str], bool],
     guardrails: GuardrailsBySlug,
 ) -> tuple[list[Waiver], list[Finding]]:
     """The waivers in force here (well formed, marked, and over an unchanged file), and what is wrong with the others.
-    `known_records` is every record a reference may resolve to, by UUID; `guardrails` are the guardrails in force here, by
+    `known_records` is every document a reference may resolve to, by UUID; `guardrails` are the guardrails in force here, by
     slug (`records.guardrails_in_force`), the ones a waiver may name."""
     waivers: list[Waiver] = []
     findings: list[Finding] = []
@@ -238,7 +238,7 @@ def read_waivers(
         fields = fields_of(texts(summary.path)) or {}
         if not _well_typed(fields):
             continue
-        check_id, problem = _waived_check_id(fields, guardrails, known_records)
+        check_id, problem = _waived_check_id(fields, guardrails, known_documents)
         problems = [problem] if problem else []
         target = fields["applies_to_path"]
         if not exists(target):

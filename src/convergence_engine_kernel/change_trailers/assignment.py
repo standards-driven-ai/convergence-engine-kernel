@@ -2,16 +2,16 @@
 
 1. An explicit choice: the `Change-UUID` trailer the commit message already carries, unless a path it commits is
    claimed only by other Changes.
-2. Else the open Changes that claim the commit's paths: a Change claims its own record, each record it declares in
-   `covers_records`, and each path in its `changed_paths`. Exactly one claiming every claimed path wins, unless another
+2. Else the open Changes that claim the commit's paths: a Change claims its own record, each document it declares in
+   `covers_documents`, and each path in its `changed_paths`. Exactly one claiming every claimed path wins, unless another
    Change is selected in this worktree: then the commit is refused, never credited silently to the claiming Change.
 3. Else none, where every path it commits is a backlog item or a run log, which need no Change (`needs_no_change`), even
    with a Change selected: a backlog-only edit is no part of a Change that does not claim it.
 4. Else the Change selected in this worktree.
 5. Else none: refused where Changes are required, naming the commands that settle it.
 
-A commit spanning several Changes is refused: split it. One exception: a commit whose Change migrates (declares a record
-`migrated` in `covers_records`) may also reshape other open Changes' own records, each changed only as the migration
+A commit spanning several Changes is refused: split it. One exception: a commit whose Change migrates (declares a document
+`migrated` in `covers_documents`) may also reshape other open Changes' own records, each changed only as the migration
 chain writes it, with citations of what the commit renames rewritten to their new names (`reshaped`,
 `record_reshaping`); those records are left out of the rule above, and never a record another Change covers.
 """
@@ -22,8 +22,8 @@ from dataclasses import dataclass
 from convergence_engine_kernel.backlog_only import is_backlog_item_path, is_run_log_path
 from convergence_engine_kernel.tool_commands import runnable
 
-SELECT_COMMAND = runnable("engine-record") + " select-change"
-NEW_CHANGE_COMMAND = runnable("engine-record") + " new change"
+SELECT_COMMAND = runnable("engine-document") + " select-change"
+NEW_CHANGE_COMMAND = runnable("engine-document") + " new change"
 SPLIT = "split this commit, one Change to a commit"
 NEEDS_NO_CHANGE_REASON = "only backlog items and run logs, which need no Change"
 
@@ -39,10 +39,10 @@ class OpenChange:
     """A Change record on the branch that has not reached the default branch, as it stands in the commit being made."""
 
     change_uuid: str
-    record_path: str
-    covered_record_uuids: frozenset[str]
+    document_path: str
+    covered_document_uuids: frozenset[str]
     changed_paths: frozenset[str]
-    migrates: bool = False  # it declares a record `migrated` in `covers_records`
+    migrates: bool = False  # it declares a document `migrated` in `covers_documents`
 
 
 @dataclass(frozen=True)
@@ -56,17 +56,17 @@ class Refused:
     message: str
 
 
-def claims(open_changes: Iterable[OpenChange], record_uuid_at: Mapping[str, str]) -> dict[str, frozenset[str]]:
-    """Each path, mapped to the open Changes that claim it. `record_uuid_at` maps a path to the UUID of the record there."""
+def claims(open_changes: Iterable[OpenChange], document_uuid_at: Mapping[str, str]) -> dict[str, frozenset[str]]:
+    """Each path, mapped to the open Changes that claim it. `document_uuid_at` maps a path to the UUID of the document there."""
     claimed: dict[str, set[str]] = {}
     changes = list(open_changes)
     for change in changes:
-        claimed.setdefault(change.record_path, set()).add(change.change_uuid)
+        claimed.setdefault(change.document_path, set()).add(change.change_uuid)
         for path in change.changed_paths:
             claimed.setdefault(path, set()).add(change.change_uuid)
-    for path, record_uuid in record_uuid_at.items():
+    for path, document_uuid in document_uuid_at.items():
         for change in changes:
-            if record_uuid in change.covered_record_uuids:
+            if document_uuid in change.covered_document_uuids:
                 claimed.setdefault(path, set()).add(change.change_uuid)
     return {path: frozenset(owners) for path, owners in claimed.items()}
 
@@ -116,7 +116,7 @@ def assign_change(
     migrating: frozenset[str] = frozenset(),
 ) -> Assigned | Refused:
     """The Change a commit belongs to, by the rule in this module's docstring. `reshaped` are the staged Change records
-    changed only as the migration chain writes them; `migrating` the open Changes that declare a record `migrated`."""
+    changed only as the migration chain writes them; `migrating` the open Changes that declare a document `migrated`."""
     rest = paths - reshaped
     if reshaped and rest:
         found = _assign(explicit, rest, claimed, selected, open_change_uuids, changes_required)

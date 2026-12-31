@@ -2,11 +2,11 @@
 guideline_uuid: 59c08b9a-2dde-4691-9640-8fae2ef86ca3
 guideline_slug: engine-messages
 title: "Messages between an engine and its steward"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, record_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
-  - {record_kind: decision, record_uuid: b77250e1-c145-459d-893b-31612bd6e675, record_title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"}
+  - {document_kind: decision, document_uuid: 4a93bdc1-b32e-49f8-8509-d42c1bb0679e, document_title: "An engine frames its messages to the steward to a standard, and checks them before sending"}
+  - {document_kind: decision, document_uuid: b77250e1-c145-459d-893b-31612bd6e675, document_title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"}
 ---
 
 # Messages between an engine and its steward

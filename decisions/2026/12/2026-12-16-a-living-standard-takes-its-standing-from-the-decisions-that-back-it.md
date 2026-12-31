@@ -2,13 +2,13 @@
 decision_uuid: d71a421a-2164-481c-a0cf-3ff965078097
 decision_slug: 2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it
 title: "A living standard takes its standing from the Decisions that back it"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-16
 concerns: [decision-records, change-control]
 revises:
-  - {record_kind: decision, record_uuid: 23e42655-b1ef-4393-b86f-00c5767d0016, record_title: "Living records store a status named for its vocabulary; a sealed record's standing is computed", section: Decision}
-  - {record_kind: decision, record_uuid: 92064267-dff4-4e70-ae32-72ef53664238, record_title: "A draft at merge is a warning; the record migration runs once, before release, with no exception to edit sealed records", section: Decision}
+  - {document_kind: decision, document_uuid: 23e42655-b1ef-4393-b86f-00c5767d0016, document_title: "Living documents store a status named for its vocabulary; a sealed record's standing is computed", section: Decision}
+  - {document_kind: decision, document_uuid: 92064267-dff4-4e70-ae32-72ef53664238, document_title: "A draft at merge is a warning; the document migration runs once, before release, with no exception to edit sealed records", section: Decision}
 ---
 
 # A living standard takes its standing from the Decisions that back it
@@ -21,14 +21,14 @@ A sealed record's standing is already computed from its mark and the default bra
 
 ## Decision
 
-1. **A living record never stores `draft`.** It stores where it stands once in force: `active`, `superseded` or `retired` (`registry:standings`). A standard module's and a bundle's manifest likewise. A stored draft is refused (`STORED_STANDING`), and `engine-migrate` turns one into `active` (`living-records-store-no-draft-standing`, `manifests-store-no-draft-standing`).
+1. **A living document never stores `draft`.** It stores where it stands once in force: `active`, `superseded` or `retired` (`registry:standings`). A standard module's and a bundle's manifest likewise. A stored draft is refused (`STORED_STANDING`), and `engine-migrate` turns one into `active` (`living-records-store-no-draft-standing`, `manifests-store-no-draft-standing`).
 2. **Whether an active standard is in force is computed**: it is draft while none of the Decisions it names is ratified, and in force once one is (`standings.living_standing`). The context tool shows the computed standing.
 3. **The manual step and its warning go.** Ratifying a Decision is all it takes to bring what it backs into force: `DRAFT_AFTER_RATIFICATION` and `guideline:members-and-grants` § Grants item 7's step are removed. Templates start `active`.
 4. **A standard never merges without a Decision that backs it.** `STANDARD_BACKED` fails closed: no configuration lowers it and no waiver covers it.
 5. **A standard is in force part by part.** A Decision's entry in a standard's header may name, in `backs_section`, the heading of the part it backs; an entry naming none backs the whole standard. A part named by its own Decisions is in force once one of them is ratified, and draft until then, whatever the rest of the standard stands at; a heading under a named part takes that part's standing, and every other part takes the standard's own (`standings.part_standings`). `STANDARD_BACKED` checks each part: every `backs_section` names a heading of the standard, and where no Decision backs the whole standard, every top-level part is named by one. The context tool's `show` lists each named part with its standing. Principles and module manifests stay outside `STANDARD_BACKED`.
-6. **What a Change adds is draft until the Change is marked.** A record a Change adds is in force once the Change carries its sign-off and reaches the default branch; until then it is draft by computation (`CHANGE_UNSIGNED` reports the Change), and nothing stores it.
+6. **What a Change adds is draft until the Change is marked.** A document a Change adds is in force once the Change carries its sign-off and reaches the default branch; until then it is draft by computation (`CHANGE_UNSIGNED` reports the Change), and nothing stores it.
 
-This revises `decision:2026-11-26-status-fields-are-named-per-vocabulary` (a living record's stored `draft`) and `decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records` (the warning at merge, which the computation replaces).
+This revises `decision:2026-11-26-status-fields-are-named-per-vocabulary` (a living document's stored `draft`) and `decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records` (the warning at merge, which the computation replaces).
 
 ## Rationale
 
@@ -42,7 +42,7 @@ A standard is in force once any Decision it names is ratified, rather than all o
 
 ### Compute a living standard's standing from its backing Decisions (chosen)
 
-A living record stores only standings that hold once in force; draft is computed from the marks of the Decisions it names.
+A living document stores only standings that hold once in force; draft is computed from the marks of the Decisions it names.
 
 **Advantages**
 
@@ -66,7 +66,7 @@ A living record stores only standings that hold once in force; draft is computed
 
 ## Consequences
 
-Every repository moving its kernel pin runs `engine-migrate`, which turns each stored draft into `active`. Copied templates in engines are refreshed with the pin move. `STANDARD_BACKED` can no longer be lowered or waived; no repository lowered or waived it. Engine and standard-module records already backed by ratified Decisions read as active with no further edit.
+Every repository moving its kernel pin runs `engine-migrate`, which turns each stored draft into `active`. Copied templates in engines are refreshed with the pin move. `STANDARD_BACKED` can no longer be lowered or waived; no repository lowered or waived it. Engine and standard-module documents already backed by ratified Decisions read as active with no further edit.
 
 ## Authors and Contributors
 

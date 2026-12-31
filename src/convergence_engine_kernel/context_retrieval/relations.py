@@ -1,7 +1,7 @@
 """The questions the index answers: what governs a file, what cites it, what a change to it reaches, what it leads to,
 and what is written about a topic. Composed over the store; no I/O of its own beyond the index connection.
 
-Relation names carry meaning here and only here: the governance relations a record or kind may state, and the
+Relation names carry meaning here and only here: the governance relations a document or kind may state, and the
 relationships a later sealed record writes about an earlier one (the kernel's `RELATIONSHIP_FIELDS`).
 """
 
@@ -26,9 +26,9 @@ from convergence_engine_kernel.context_retrieval.considerations import (
 )
 from convergence_engine_kernel.context_retrieval.extraction import FRONT_MATTER_SECTION, UUID, citation_pattern, is_literal_needle
 from convergence_engine_kernel.context_retrieval.stems import query_words, stem_variants
-from convergence_engine_kernel.record_kinds import BACKS_SECTION_FIELD, DECLARATION_FILE, RELATIONSHIP_FIELDS
-from convergence_engine_kernel.record_scopes import GOVERNING_KINDS
-from convergence_engine_kernel.records.overturn import ASSUMPTION_KIND, OVERTURNED_FIELD
+from convergence_engine_kernel.document_kinds import BACKS_SECTION_FIELD, DECLARATION_FILE, RELATIONSHIP_FIELDS
+from convergence_engine_kernel.document_scopes import GOVERNING_KINDS
+from convergence_engine_kernel.documents.overturn import ASSUMPTION_KIND, OVERTURNED_FIELD
 from convergence_engine_kernel.standings import (
     Relationships,
     SealedRecord,
@@ -39,12 +39,12 @@ from convergence_engine_kernel.standings import (
 )
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 
-# A record states what governs it (outbound), or a guardrail states what it enforces (inbound to the governed record).
+# A document states what governs it (outbound), or a guardrail states what it enforces (inbound to the governed document).
 GOVERNED_BY_RELATIONS = ("governed_by", "enforced_by")
 GOVERNS_RELATIONS = ("enforces",)
 MECHANISM_RELATION = "mechanism"
 LATER_RELATIONS = RELATIONSHIP_FIELDS
-DECISION_KIND = "decision"  # how a Decision is cited, as the index stores a record's kind
+DECISION_KIND = "decision"  # how a Decision is cited, as the index stores a document's kind
 INDEX_FILE_NAMES = frozenset({"registry.md", "README.md", "CLAUDE.md"})
 DECLARATION_SECTION_SEPARATOR = " § "
 TOPIC_DEPTH = 200
@@ -57,13 +57,13 @@ NAMES_IT = "names it"
 GOVERNS_TIERS = (
     (STATED, "Stated: typed governance relations, the kind's declared governance, and later records that changed them (certain)"),
     (BY_KIND, "By kind: the kind's declaration, definition and template (found by name)"),
-    (NAMES_IT, "Names it: governing records that cite it (a guess; read to confirm)"),
+    (NAMES_IT, "Names it: governing documents that cite it (a guess; read to confirm)"),
 )
 IN_FRONT_MATTER = "in front matter"
 IN_BODY = "in the body"
 CITES_TIERS = (
-    (IN_FRONT_MATTER, "In front matter: a record it cites in a field, as a reference object, an ID or a UUID"),
-    (IN_BODY, "In the body: a record it cites in its text, as an ID or a UUID, placed with the content it bears on"),
+    (IN_FRONT_MATTER, "In front matter: a document it cites in a field, as a reference object, an ID or a UUID"),
+    (IN_BODY, "In the body: a document it cites in its text, as an ID or a UUID, placed with the content it bears on"),
 )
 LINKED = "link"
 LITERAL = "literal"
@@ -80,14 +80,14 @@ TOPIC_TIERS = (
     ("linked", "Linked: one link in or out of the best seeds"),
     (
         "consideration",
-        "Consideration: the seeds' working-paper folders, their other passes and prior work (stated by a record, or inferred from names)",
+        "Consideration: the seeds' working-paper folders, their other passes and prior work (stated by a document, or inferred from names)",
     ),
     ("stems", "Stems: match only an inflection of a query word"),
 )
 
 
 class SubjectNotFound(LookupError):
-    """No record, UUID or path in the index matches the subject."""
+    """No document, UUID or path in the index matches the subject."""
 
 
 class StoppingRuleMissing(ValueError):
@@ -105,7 +105,7 @@ class Reader:
     conn: sqlite3.Connection
     catalog: KindCatalog
     declared_by_module: Mapping[str, ModuleDeclarer] = field(default_factory=dict)  # each kind a selected standard module declares
-    # What `standing` reads for many documents at once, filled by `prime`: each living record's backing Decisions, and
+    # What `standing` reads for many documents at once, filled by `prime`: each living document's backing Decisions, and
     # the label of each record that ended a sealed one.
     _backing: dict[int, list[bool]] = field(default_factory=dict)
     _labels: dict[str, str] = field(default_factory=dict)
@@ -125,23 +125,23 @@ class Reader:
         ended = {
             u
             for d in documents
-            if d.sealed and d.record_uuid in self.standings
-            for u in self.standings[d.record_uuid].ended_by
+            if d.sealed and d.document_uuid in self.standings
+            for u in self.standings[d.document_uuid].ended_by
             if u not in self._labels
         }
         if ended:
             found = store.documents_by_uuids(self.conn, ended)
-            self._labels.update({u: found[u][0].record_id or found[u][0].path if u in found else u for u in ended})
+            self._labels.update({u: found[u][0].document_id or found[u][0].path if u in found else u for u in ended})
 
     @cached_property
     def standings(self) -> dict[str, StandingReport]:
         relationships: dict[str, dict[str, list[str]]] = {}
         ratified: dict[str, bool] = {}
-        for record_uuid, is_ratified, relation, cited in store.sealed_relationships(self.conn, LATER_RELATIONS):
-            ratified[record_uuid] = is_ratified
-            relationships.setdefault(record_uuid, {})
+        for document_uuid, is_ratified, relation, cited in store.sealed_relationships(self.conn, LATER_RELATIONS):
+            ratified[document_uuid] = is_ratified
+            relationships.setdefault(document_uuid, {})
             if relation:
-                relationships[record_uuid].setdefault(relation, []).append(cited)
+                relationships[document_uuid].setdefault(relation, []).append(cited)
         return compute_standings(
             SealedRecord(u, ratified[u], Relationships(**{k: tuple(v) for k, v in relationships[u].items()})) for u in ratified
         )
@@ -151,8 +151,8 @@ class Reader:
         return considerations(store.consideration_folders(self.conn), self.stated_considerations())
 
     def stated_considerations(self) -> list[StatedConsideration]:
-        """What each record of a folder-record kind states: the folder it sits in, its earlier pass and its prior work."""
-        kinds = sorted(self.catalog.folder_record_kinds)
+        """What each document of a folder-document kind states: the folder it sits in, its earlier pass and its prior work."""
+        kinds = sorted(self.catalog.folder_document_kinds)
         if not kinds:
             return []
         records = store.documents_where(self.conn, f"d.kind IN ({', '.join('?' for _ in kinds)})", kinds)
@@ -162,7 +162,7 @@ class Reader:
             targets = self.documents(edge.target for edge in edges if edge.target is not None)
 
             def folder_of(target: store.Document) -> str:
-                return dirname(target.path) if target.kind in self.catalog.folder_record_kinds else target.path
+                return dirname(target.path) if target.kind in self.catalog.folder_document_kinds else target.path
 
             earlier = [folder_of(targets[e.target]) for e in edges if e.relation == EARLIER_PASS_FIELD and e.target is not None]
             prior = tuple(folder_of(targets[e.target]) for e in edges if e.relation == PRIOR_WORK_FIELD and e.target is not None)
@@ -175,15 +175,15 @@ class Reader:
         return store.files_with_relation(self.conn, OVERTURNED_FIELD)
 
     def standing(self, document: store.Document) -> str:
-        """Where a record stands, with an Assumption's overturn beside it wherever it is listed; the mark changes no standing."""
+        """Where a document stands, with an Assumption's overturn beside it wherever it is listed; the mark changes no standing."""
         label = self._standing(document)
         if document.kind == ASSUMPTION_KIND and document.file_id in self.overturned:
             return f"{label}, overturned" if label else "overturned"
         return label
 
     def _standing(self, document: store.Document) -> str:
-        if document.sealed and document.record_uuid in self.standings:
-            report = self.standings[document.record_uuid]
+        if document.sealed and document.document_uuid in self.standings:
+            report = self.standings[document.document_uuid]
             ended = f" by {', '.join(self.label_uuid(u) for u in report.ended_by)}" if report.ended_by else ""
             pending = report.replacements_pending if document.kind == ASSUMPTION_KIND else ()
             waiting = f", replacement pending: {', '.join(self.label_uuid(u) for u in pending)}" if pending else ""
@@ -213,30 +213,30 @@ class Reader:
                 for entry in value if isinstance(value, list) else [value]:
                     if (
                         isinstance(entry, dict)
-                        and entry.get("record_kind") == DECISION_KIND
+                        and entry.get("document_kind") == DECISION_KIND
                         and isinstance(entry.get(BACKS_SECTION_FIELD), str)
                     ):
-                        parts.setdefault(document.file_id, []).append((entry[BACKS_SECTION_FIELD], str(entry.get("record_uuid"))))
-        held = store.documents_by_uuids(self.conn, {record_uuid for found in parts.values() for _, record_uuid in found})
+                        parts.setdefault(document.file_id, []).append((entry[BACKS_SECTION_FIELD], str(entry.get("document_uuid"))))
+        held = store.documents_by_uuids(self.conn, {document_uuid for found in parts.values() for _, document_uuid in found})
         statuses = {document.file_id: document.status for document in documents}
         found_parts = {}
         for file_id, entries in parts.items():
             backing: dict[str, list[bool]] = {}
-            for part, record_uuid in entries:
-                backing.setdefault(part, []).append(record_uuid in held and held[record_uuid][0].ratified)
+            for part, document_uuid in entries:
+                backing.setdefault(part, []).append(document_uuid in held and held[document_uuid][0].ratified)
             found_parts[file_id] = part_standings(str(statuses[file_id]), backing)
         return found_parts
 
     def backing_decisions_ratified(self, document: store.Document) -> list[bool]:
-        """Whether each Decision a living record names is ratified, by the links it holds to them."""
+        """Whether each Decision a living document names is ratified, by the links it holds to them."""
         targets = self.documents(edge.target for edge in store.outbound(self.conn, document.file_id) if edge.target is not None)
         return [target.ratified for target in targets.values() if target.kind == DECISION_KIND]
 
-    def label_uuid(self, record_uuid: str) -> str:
-        if record_uuid in self._labels:
-            return self._labels[record_uuid]
-        found = store.documents_where(self.conn, "d.record_uuid = ?", (record_uuid,))
-        return found[0].record_id or found[0].path if found else record_uuid
+    def label_uuid(self, document_uuid: str) -> str:
+        if document_uuid in self._labels:
+            return self._labels[document_uuid]
+        found = store.documents_where(self.conn, "d.document_uuid = ?", (document_uuid,))
+        return found[0].document_id or found[0].path if found else document_uuid
 
     def by_path(self, path: str) -> store.Document | None:
         found = store.documents_where(self.conn, "f.path = ?", (path,))
@@ -260,7 +260,7 @@ def resolved_section(reader: Reader, document: store.Document, hint: str | None)
 
 
 def label(document: store.Document) -> str:
-    return document.record_id or document.path
+    return document.document_id or document.path
 
 
 def _cleaned(reference: str) -> str:
@@ -269,14 +269,14 @@ def _cleaned(reference: str) -> str:
 
 
 def resolve_subjects(reader: Reader, references: Iterable[str]) -> dict[str, list[store.Document]]:
-    """The documents each subject names: a path, a record ID, a former ID, a UUID, or a unique path ending. Six queries
+    """The documents each subject names: a path, a document ID, a former ID, a UUID, or a unique path ending. Six queries
     however many subjects, each form tried for all of them at once, and each subject takes the first form that names
     something."""
     conn = reader.conn
     wanted = {reference: _cleaned(reference) for reference in references}
     values = set(wanted.values())
     by_path = store.documents_by_paths(conn, values)
-    by_id = store.documents_by_record_ids(conn, values)
+    by_id = store.documents_by_document_ids(conn, values)
     by_uuid = store.documents_by_uuids(conn, values)
     unnamed = {value for value in values if value not in by_path and value not in by_id and value not in by_uuid}
     former_paths = store.paths_of_former_ids(conn, unnamed)
@@ -300,14 +300,14 @@ def resolve_subjects(reader: Reader, references: Iterable[str]) -> dict[str, lis
 
 
 def resolve_subject(reader: Reader, reference: str) -> list[store.Document]:
-    """The documents a subject names: a path, a record ID, a former ID, a UUID, or a unique path ending."""
+    """The documents a subject names: a path, a document ID, a former ID, a UUID, or a unique path ending."""
     return resolve_subjects(reader, [reference])[reference]
 
 
 def require_subject(reader: Reader, reference: str) -> store.Document:
     found = resolve_subject(reader, reference)
     if not found:
-        raise SubjectNotFound(f"no record, UUID or path in the index matches `{reference}`")
+        raise SubjectNotFound(f"no document, UUID or path in the index matches `{reference}`")
     return found[0]
 
 
@@ -333,7 +333,7 @@ def _unique(documents: Iterable[store.Document]) -> list[store.Document]:
 # ---------- governs ----------
 
 
-def later_records_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, list[tuple[store.Document, str]]]:
+def later_documents_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, list[tuple[store.Document, str]]]:
     """For each document, the records that supersede, revise, extend, retire or carry forward it, followed to the end:
     one step of every chain at a time, two queries a step however many documents."""
     origins = _unique(documents)
@@ -359,14 +359,14 @@ def later_records_many(reader: Reader, documents: Iterable[store.Document]) -> d
     return found
 
 
-def later_records(reader: Reader, document: store.Document) -> list[tuple[store.Document, str]]:
+def later_documents(reader: Reader, document: store.Document) -> list[tuple[store.Document, str]]:
     """Records that supersede, revise, extend, retire or carry forward the document, followed to the end."""
-    return later_records_many(reader, [document])[document.file_id]
+    return later_documents_many(reader, [document])[document.file_id]
 
 
 @dataclass(frozen=True)
 class KindGovernance:
-    """What the record-kinds declaration says governs every record of one kind, and what it names that is not here."""
+    """What the document-kinds declaration says governs every document of one kind, and what it names that is not here."""
 
     members: list[Member]
     missing: list[str]
@@ -374,7 +374,7 @@ class KindGovernance:
 
 
 def kind_declared_governors_many(reader: Reader, kinds: Iterable[str]) -> dict[str, KindGovernance]:
-    """For each kind (as cited), what its declaration says governs its records: three queries for every kind at once."""
+    """For each kind (as cited), what its declaration says governs its documents: three queries for every kind at once."""
     entries = []
     for cited_as in sorted(set(kinds)):
         kind = reader.catalog.by_cited_as(cited_as)
@@ -383,7 +383,7 @@ def kind_declared_governors_many(reader: Reader, kinds: Iterable[str]) -> dict[s
             reference, _, section = item.partition(DECLARATION_SECTION_SEPARATOR)
             in_module = f"{declarer.directory}/{reference.strip()}" if declarer else None
             entries.append((cited_as, kind, item, reference, section, in_module))
-    # A path a standard module's kind names is relative to that standard module; a record ID is found wherever it is held.
+    # A path a standard module's kind names is relative to that standard module; a document ID is found wherever it is held.
     module_documents = store.documents_by_paths(reader.conn, [entry[5] for entry in entries if entry[5]])
     resolved = resolve_subjects(reader, [entry[3] for entry in entries])
     found: dict[str, KindGovernance] = {cited_as: KindGovernance([], [], []) for cited_as in set(kinds)}
@@ -400,7 +400,7 @@ def kind_declared_governors_many(reader: Reader, kinds: Iterable[str]) -> dict[s
 
 
 def kind_declared_governors(reader: Reader, document: store.Document) -> tuple[list[Member], list[str]]:
-    """What the record-kinds declaration says governs every record of the document's kind; and what it names that is not here."""
+    """What the document-kinds declaration says governs every document of the document's kind; and what it names that is not here."""
     if not document.kind:
         return [], []
     governance = kind_declared_governors_many(reader, [document.kind])[document.kind]
@@ -485,7 +485,7 @@ def governs_many(reader: Reader, documents: Iterable[store.Document]) -> dict[in
         governors += [targets[e.source] for e in inbound.get(document.file_id, []) if e.relation in GOVERNS_RELATIONS]
         governors += declared[document.kind].governors if document.kind else []
         governors_of[document.file_id] = governors
-    later = later_records_many(reader, [*subjects, *(g for governors in governors_of.values() for g in governors)])
+    later = later_documents_many(reader, [*subjects, *(g for governors in governors_of.values() for g in governors)])
     coverage = _coverage_many(reader, subjects, outbound)
     answers = {}
     for document in subjects:
@@ -532,7 +532,7 @@ def governs(reader: Reader, document: store.Document) -> Answer:
 
 
 def literal_needles(reader: Reader, document: store.Document, former_ids: Iterable[str] | None = None) -> list[tuple[str, str]]:
-    needles = [("ID", document.record_id), ("UUID", document.record_uuid), ("path", document.path)]
+    needles = [("ID", document.document_id), ("UUID", document.document_uuid), ("path", document.path)]
     former = store.former_ids_of(reader.conn, document.path) if former_ids is None else former_ids
     needles += [("former ID", identifier) for identifier in former]
     return [(what, needle) for what, needle in needles if needle]
@@ -550,7 +550,7 @@ def title_phrase_files(conn: sqlite3.Connection, title: str) -> set[int]:
 
 
 def cites_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, Answer]:
-    """Every record each document cites, in its front matter or in its body, with the section a citation names."""
+    """Every document that each document cites, in its front matter or in its body, with the section a citation names."""
     conn = reader.conn
     subjects = _unique(documents)
     outbound = _by_source(store.outbound_many(conn, [d.file_id for d in subjects]))
@@ -562,15 +562,15 @@ def cites_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int,
         members = []
         for edge in outbound.get(document.file_id, []):
             target = targets.get(edge.target) if edge.target is not None else None
-            if target is None or target.record_uuid is None or target.file_id == document.file_id:
+            if target is None or target.document_uuid is None or target.file_id == document.file_id:
                 continue
             tier = IN_FRONT_MATTER if edge.section == FRONT_MATTER_SECTION else IN_BODY
             where = edge.relation if tier == IN_FRONT_MATTER else f"§ {edge.section or 'top'}"
             section = _section_in(sections.get(target.file_id, []), edge.target_section)
             members.append(Member(target.path, tier, f"{where}: {edge.raw}", section))
-        answer = Answer(f"Records {label(document)} ({document.path}) cites", CITES_TIERS, collect(members, document.path))
+        answer = Answer(f"Documents {label(document)} ({document.path}) cites", CITES_TIERS, collect(members, document.path))
         answer.coverage = [
-            "Complete over the citations that resolve to a record: every field, and every ID or UUID written in its text.",
+            "Complete over the citations that resolve to a document: every field, and every ID or UUID written in its text.",
             *coverage[document.file_id],
         ]
         answers[document.file_id] = answer
@@ -578,7 +578,7 @@ def cites_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int,
 
 
 def cites(reader: Reader, document: store.Document) -> Answer:
-    """Every record the document cites, in its front matter or in its body, with the section a citation names."""
+    """Every document the document cites, in its front matter or in its body, with the section a citation names."""
     return cites_many(reader, [document])[document.file_id]
 
 
@@ -661,8 +661,8 @@ def cited_by_id(reader: Reader, cited_id: str) -> Answer:
     return cited_by_ids(reader, [cited_id])[cited_id]
 
 
-def records_of_kinds_governed_by_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, list[Member]]:
-    """For each document, every record of each kind whose declaration names it as governing it: two queries in all."""
+def documents_of_kinds_governed_by_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, list[Member]]:
+    """For each document, every document of each kind whose declaration names it as governing it: two queries in all."""
     subjects = {document.file_id for document in documents}
     entries = [
         (kind, item.partition(DECLARATION_SECTION_SEPARATOR)[0].strip()) for kind in reader.catalog.kinds for item in kind.governed_by
@@ -687,9 +687,9 @@ def records_of_kinds_governed_by_many(reader: Reader, documents: Iterable[store.
     }
 
 
-def records_of_kinds_governed_by(reader: Reader, document: store.Document) -> list[Member]:
-    """Every record of each kind whose declaration names the document as governing it."""
-    return records_of_kinds_governed_by_many(reader, [document])[document.file_id]
+def documents_of_kinds_governed_by(reader: Reader, document: store.Document) -> list[Member]:
+    """Every document of each kind whose declaration names the document as governing it."""
+    return documents_of_kinds_governed_by_many(reader, [document])[document.file_id]
 
 
 def reach_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int, Answer]:
@@ -701,8 +701,8 @@ def reach_many(reader: Reader, documents: Iterable[store.Document]) -> dict[int,
         [e.source for edges in inbound.values() for e in edges]
         + [e.target for edges in outbound.values() for e in edges if e.target is not None]
     )
-    governed_kinds = records_of_kinds_governed_by_many(reader, subjects)
-    later = later_records_many(reader, subjects)
+    governed_kinds = documents_of_kinds_governed_by_many(reader, subjects)
+    later = later_documents_many(reader, subjects)
     citing = cited_by_many(reader, subjects)
     answers = {}
     for document in subjects:
@@ -745,7 +745,7 @@ def require_link_fields(reader: Reader, fields: Iterable[str]) -> None:
     unknown = sorted(set(fields) - reader.catalog.followable_fields)
     if unknown:
         names = ", ".join(unknown)
-        raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a record's links")
+        raise UnknownLinkField(f"no kind in force declares a link field named {names}; `show <subject>` lists a document's links")
 
 
 @dataclass
@@ -841,8 +841,8 @@ def trace_many(
         reached_living = [path for path in living if path in {member.path for member in walk.members}]
         if reached_living:
             answer.coverage.append(
-                f"Living records reached ({len(reached_living)}): their text may have changed since it was cited; "
-                f"`since-cited <record> --field <field>` on the record citing one gives the cited text, the current text, the diff "
+                f"Living documents reached ({len(reached_living)}): their text may have changed since it was cited; "
+                f"`since-cited <document> --field <field>` on the document citing one gives the cited text, the current text, the diff "
                 "and the Changes between."
             )
         answer.coverage += coverage[document.file_id]
@@ -916,7 +916,7 @@ def topic(reader: Reader, query: str, depth: int = TOPIC_DEPTH, seeds: int = TOP
         consideration = reader.considerations.get(seed.consideration or "")
         if consideration is None:
             continue
-        how = "stated by its record" if consideration.stated else "inferred from folder names"
+        how = "stated by its document" if consideration.stated else "inferred from folder names"
         related = [
             (consideration.folder, "same consideration"),
             *((f, "another pass") for f in (*consideration.earlier, *consideration.later)),
@@ -969,19 +969,19 @@ def index_coverage(conn: sqlite3.Connection) -> str:
     not_read = ", ".join(f"{count} {reason}" for reason, count in sorted(reasons.items())) or "none"
     unresolved = store.unresolved_count(conn)
     read = store.file_count(conn)
-    return f"Index: {read} text file(s) read; not read: {not_read}; {unresolved} record citation(s) in the repository name no record."
+    return f"Index: {read} text file(s) read; not read: {not_read}; {unresolved} document citation(s) in the repository name no document."
 
 
 def _coverage_many(
     reader: Reader, documents: list[store.Document], outbound: dict[int, list[store.Edge]] | None = None
 ) -> dict[int, list[str]]:
-    """Each subject's unresolved record citations, and the index's coverage, from one read of their links."""
+    """Each subject's unresolved document citations, and the index's coverage, from one read of their links."""
     edges = outbound if outbound is not None else _by_source(store.outbound_many(reader.conn, [d.file_id for d in documents]))
     index = index_coverage(reader.conn)
     found = {}
     for document in documents:
         unresolved = sorted({e.raw for e in edges.get(document.file_id, []) if e.target is None and e.cited_id is not None})
-        line = f"Unresolved record citations in the subject: {len(unresolved)}" + (f" ({', '.join(unresolved)})." if unresolved else ".")
+        line = f"Unresolved document citations in the subject: {len(unresolved)}" + (f" ({', '.join(unresolved)})." if unresolved else ".")
         found[document.file_id] = [line, index]
     return found
 

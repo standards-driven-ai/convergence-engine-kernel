@@ -1,4 +1,4 @@
-"""`engine-record add-missing-change-trailers`: trailer the commits made without the hook, never rewriting pushed history.
+"""`engine-document add-missing-change-trailers`: trailer the commits made without the hook, never rewriting pushed history.
 
 Only commits no remote-tracking branch holds are rewritten. Each one missing its trailer is assigned by the hook's rule
 (`assignment`), with `--assign COMMIT=CHANGE` as the explicit choice, the Changes open at HEAD, and this worktree's
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.assignment import Refused, assign_change, claims
-from convergence_engine_kernel.change_trailers.branch_changes import merged_change_uuids, open_changes, record_uuids_at
+from convergence_engine_kernel.change_trailers.branch_changes import document_uuids_at, merged_change_uuids, open_changes
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.errors import InvalidArgument
@@ -81,7 +81,7 @@ def plan_repair(root: Path, policy: MergePolicy, assignments: Mapping[str, str])
         explicit = (explicit_by_commit[commit.commit],) if commit.commit in explicit_by_commit else ()
         revisions = [commit.commit, *commit.parents[:1]]
         found = assign_change(
-            explicit, paths, claims(changes, record_uuids_at(root, revisions, paths)), selected, open_uuids, policy.changes_required
+            explicit, paths, claims(changes, document_uuids_at(root, revisions, paths)), selected, open_uuids, policy.changes_required
         )
         if isinstance(found, Refused):
             if commit.commit in unpushed:
@@ -141,5 +141,5 @@ def add_missing_change_trailers(root: Path, policy: MergePolicy, assignments: Ma
         message = git.with_trailers(identity.message, added) if added else identity.message
         rewritten[commit.commit] = remade_commit(root, commit, parents, identity, message)
     new_head = rewritten.get(old_head, old_head)
-    git.update_ref(root, branch, new_head, old_head, "engine-record add-missing-change-trailers")
+    git.update_ref(root, branch, new_head, old_head, "engine-document add-missing-change-trailers")
     return RepairResult(plan, rewritten, new_head)

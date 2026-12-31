@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from zoneinfo import available_timezones
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.markdown import lines_outside_fences, section_text
 
@@ -102,17 +102,17 @@ def parse_options(registry_text: str, tiers: frozenset[str], engine_slug: str | 
         where = f"registry:configuration-keys § {GROUP_CONFIGURATION_FILE}: `{key}`"
         tier = sections.get(key.split(".", 1)[0])
         if tier is None or "." not in key:
-            raise MalformedRecord(f"{where} starts with a tier's section ({', '.join(sorted(sections))})")
+            raise MalformedDocument(f"{where} starts with a tier's section ({', '.join(sorted(sections))})")
         values = tuple(_value(word) for word in _BACKTICKED.findall(row["values"]))
         capability = _MARK_CAPABILITY.search(row["values"])
         defaults = _BACKTICKED.findall(row["default"])
         open_kind = next((kind for kind in OPEN_VALUE_KINDS if kind.lower() in row["values"].lower()), None)
         if len(values) < (1 if open_kind else 2) or len(set(values)) != len(values):
-            raise MalformedRecord(f"{where} lists at least two different values, each in backticks, or names an open kind of value")
+            raise MalformedDocument(f"{where} lists at least two different values, each in backticks, or names an open kind of value")
         if not defaults or _value(defaults[0]) not in values:
-            raise MalformedRecord(f"{where}: its default is one of its values, in backticks")
+            raise MalformedDocument(f"{where}: its default is one of its values, in backticks")
         if not row["description"]:
-            raise MalformedRecord(f"{where} has no description")
+            raise MalformedDocument(f"{where} has no description")
         options[prefix + key] = Option(
             key=prefix + key,
             tier=tier,
@@ -126,7 +126,7 @@ def parse_options(registry_text: str, tiers: frozenset[str], engine_slug: str | 
         )
     unknown = sorted(cascading - set(keys))
     if unknown:
-        raise MalformedRecord(f"registry:configuration-keys § {SUBDIRECTORY_HEADING}: {', '.join(unknown)} is not an option")
+        raise MalformedDocument(f"registry:configuration-keys § {SUBDIRECTORY_HEADING}: {', '.join(unknown)} is not an option")
     return options
 
 

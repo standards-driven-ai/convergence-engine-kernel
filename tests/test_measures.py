@@ -188,13 +188,13 @@ def repository(tmp_path: Path) -> Path:
     for directory in ("guidelines", "registries", "decisions/2026/12", "guard-log"):
         (root / directory).mkdir(parents=True)
     (root / "guidelines" / "used.md").write_text(
-        "---\nguideline_uuid: 11111111-1111-4111-8111-111111111111\nguideline_slug: used\ntitle: Used\nrecord_schema_version: 1\n---\n"
+        "---\nguideline_uuid: 11111111-1111-4111-8111-111111111111\nguideline_slug: used\ntitle: Used\ndocument_schema_version: 1\n---\n"
     )
-    (root / "guidelines" / "unused.md").write_text("---\nguideline_slug: unused\ntitle: Unused\nrecord_schema_version: 1\n---\n")
+    (root / "guidelines" / "unused.md").write_text("---\nguideline_slug: unused\ntitle: Unused\ndocument_schema_version: 1\n---\n")
     (root / "guidelines" / "registry.md").write_text(
         "---\nregistry_slug: guidelines\n---\n| `guideline:used` | x |\n| `guideline:unused` | x |\n"
     )
-    (root / "registries" / "terms.md").write_text("---\nregistry_slug: terms\ntitle: Terms\nrecord_schema_version: 1\n---\n")
+    (root / "registries" / "terms.md").write_text("---\nregistry_slug: terms\ntitle: Terms\ndocument_schema_version: 1\n---\n")
     (root / "notes.md").write_text("By UUID: 11111111-1111-4111-8111-111111111111.\n")
     (root / "decisions/2026/12/2026-12-01-a.md").write_text(
         "---\ndecision_slug: 2026-12-01-a\ndecided_on: 2026-12-01\nratified: {member_uuid: x}\n---\n"
@@ -228,7 +228,9 @@ class TestSources:
 
     def test_a_checklist_is_counted_as_a_standard_and_its_index_is_not(self, repository: Path) -> None:
         (repository / "checklists").mkdir()
-        (repository / "checklists" / "intake.md").write_text("---\nchecklist_slug: intake\ntitle: Intake\nrecord_schema_version: 1\n---\n")
+        (repository / "checklists" / "intake.md").write_text(
+            "---\nchecklist_slug: intake\ntitle: Intake\ndocument_schema_version: 1\n---\n"
+        )
         (repository / "checklists" / "registry.md").write_text("---\nregistry_slug: checklists\n---\n| `checklist:intake` | x |\n")
         (repository / "notes.md").write_text("Asked at intake: `checklist:intake`.\n")
         git(repository, "add", "checklists", "notes.md")
@@ -236,7 +238,7 @@ class TestSources:
         assert uses["checklist:intake"].cited and uses["checklist:intake"].path == "checklists/intake.md"
         assert "registry:checklists" not in uses and not any(use.path == "checklists/registry.md" for use in uses.values())
 
-    def test_decisions_and_run_logs_are_read_from_the_records(self, repository: Path) -> None:
+    def test_decisions_and_run_logs_are_read_from_the_documents(self, repository: Path) -> None:
         assert sources.added_decisions(repository) == [AddedDecision(datetime.date(2026, 12, 1), "2026-12-01-a", True)]
         assert sources.run_log_summaries(repository) == [
             RunLogSummary("kernel/x", datetime.datetime(2026, 12, 2, 10, 0, tzinfo=datetime.UTC), (("explain-back", "violation"),))

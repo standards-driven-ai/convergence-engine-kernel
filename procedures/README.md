@@ -1,6 +1,6 @@
 # Procedures
 
-The kernel's shared procedures, one YAML file each (kind `procedure`, `record-kinds.yaml`; `decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them`).
+The kernel's shared procedures, one YAML file each (kind `procedure`, `document-kinds.yaml`; `decision:2026-12-02-a-procedure-declares-steps-and-a-run-records-them`).
 
 | Procedure | Runs when | Rules |
 | --- | --- | --- |

@@ -2,16 +2,16 @@
 backlog_item_uuid: 5a3a0977-0d88-47f7-8126-b851099fafd3
 backlog_item_slug: queue-detects-a-message-still-to-arrive
 title: "The message queue tells a receiver that a message has not arrived yet"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-09
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "When a receiver needs to know that a message in its stream has not arrived yet"
 concerns: [repository-structure]
 cites_decisions:
-  - {record_kind: decision, record_uuid: b77250e1-c145-459d-893b-31612bd6e675, record_title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"}
+  - {document_kind: decision, document_uuid: b77250e1-c145-459d-893b-31612bd6e675, document_title: "Each message-queue file is named by a UUID minted for it and written once, so merges never conflict"}
 ---
 
 # The message queue tells a receiver that a message has not arrived yet

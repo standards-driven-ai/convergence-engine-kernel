@@ -24,15 +24,15 @@ from convergence_engine_kernel.discovery.manifest import (
     is_standard_path,
     standards_repository_manifest,
 )
+from convergence_engine_kernel.document_kinds import ENGINE_IDENTITY_FILE
 from convergence_engine_kernel.errors import (
     InvalidArgument,
-    MalformedRecord,
+    MalformedDocument,
     ModuleResolutionFailed,
     ModuleSourceUnavailable,
     SourceUnreachable,
 )
 from convergence_engine_kernel.modules.git_source import GitSource
-from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE
 
 CATALOG_SIZE_LIMIT = 10_000_000  # bytes; a list of a thousand engines is well under this
 NETWORK_TIMEOUT_SECONDS = 60
@@ -95,7 +95,7 @@ def _manifest_from(repository: str, commit: str, paths: Sequence[str], show: Cal
         manifests = {path: text for path, text in texts.items() if is_standard_module_manifest(path)}
         standards = {path: text for path, text in texts.items() if path not in manifests}
         return standards_repository_manifest(repository, commit, manifests, standards)
-    except MalformedRecord as error:
+    except MalformedDocument as error:
         raise SourceUnreachable(str(error)) from error
 
 

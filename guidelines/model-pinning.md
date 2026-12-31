@@ -2,12 +2,12 @@
 guideline_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9
 guideline_slug: model-pinning
 title: "Model Pinning"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
-  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Known Models"}
-  - {record_kind: decision, record_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, record_title: "A record names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "The Kernel's Defaults"}
+  - {document_kind: decision, document_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, document_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
+  - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Known Models"}
+  - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "The Kernel's Defaults"}
 ---
 
 # Model Pinning
@@ -57,14 +57,14 @@ A new harness gets its grades pinned in `model-grades.yaml` when it is added.
 
 ## Known Models
 
-Every model a pin, an agent definition or a record names is a known model (`decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model`).
+Every model a pin, an agent definition or a document names is a known model (`decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model`).
 
-- **The list only grows.** The kernel's `known-models.yaml` maps each model ID it knows to `{tested_since: YYYY-MM-DD}` or `{}`; a repository adds its own in `.engine-harness.yaml`, `known_models: [ID, …]`. No entry is removed, since every record naming the model would then fail. Pins, an agent definition's `model` and its `harness_models` (normalised as `guideline:harness-support` § What Made a Record says) name listed models (`KNOWN_MODELS`).
-- **Tested** means a recorded run has used the model: the kernel's list gives it `tested_since`, the day of the first record in the kernel whose `recorded_by` the harness wrote naming it, the agent form without `attested_in`. That record shows the run, since only a harness's shell running an agent on that model writes it; a backfill shows none, and neither does a pin. `KNOWN_MODELS` checks in the kernel that each model with `tested_since` has such a record. A model sessions used before any record here named it is tested on a member's statement instead: its entry adds `tested_basis: member-statement`, `tested_since` is the day of the statement, and `KNOWN_MODELS` asks no record of it. A model keeps its date after the pins move on, and pinning a model does not test it. A repository's own additions are never tested. No other standing is stored: which models are pinned now is read from the pins.
-- **A run for evaluation** tests an untested known model: the branch that holds the run's records gives the model `tested_since` in the kernel's `known-models.yaml`, the day of its first record there, so the creator and lint accept those records on that branch, and the date lands with the records that show the run or not at all. Until a formal process for evaluating a model exists (`backlog:a-formal-model-evaluation-process`), adding a model this way is ad hoc.
+- **The list only grows.** The kernel's `known-models.yaml` maps each model ID it knows to `{tested_since: YYYY-MM-DD}` or `{}`; a repository adds its own in `.engine-harness.yaml`, `known_models: [ID, …]`. No entry is removed, since every document naming the model would then fail. Pins, an agent definition's `model` and its `harness_models` (normalised as `guideline:harness-support` § What Made a Document says) name listed models (`KNOWN_MODELS`).
+- **Tested** means a recorded run has used the model: the kernel's list gives it `tested_since`, the day of the first document in the kernel whose `written_by` the harness wrote naming it, the agent form without `attested_in`. That document shows the run, since only a harness's shell running an agent on that model writes it; a backfill shows none, and neither does a pin. `KNOWN_MODELS` checks in the kernel that each model with `tested_since` has such a document. A model sessions used before any document here named it is tested on a member's statement instead: its entry adds `tested_basis: member-statement`, `tested_since` is the day of the statement, and `KNOWN_MODELS` asks no document of it. A model keeps its date after the pins move on, and pinning a model does not test it. A repository's own additions are never tested. No other standing is stored: which models are pinned now is read from the pins.
+- **A run for evaluation** tests an untested known model: the branch that holds the run's documents gives the model `tested_since` in the kernel's `known-models.yaml`, the day of its first document there, so the creator and lint accept those documents on that branch, and the date lands with the documents that show the run or not at all. Until a formal process for evaluating a model exists (`backlog:a-formal-model-evaluation-process`), adding a model this way is ad hoc.
 - **Which models agents use** is, for now, the maintainer's direction, within the pins and the tested models.
-- **Where it matters.** A record made in an official repository names a tested model (`RECORDED_BY`); in its own workspaces a group may use any known model. A record valid when it was made stays valid, since neither its model's entry nor its date ever goes.
-- **Today** `claude-opus-5-5` is tested by a recorded run, from 2026-12-28, and Claude Fable 5.2, Claude Sonnet 5.5 and Claude Haiku 5.5 on the maintainer's statement, from 2026-12-29. Kimi K3.1 Pro and GLM-5.4 are pinned or named but untested, so an agent on one of them makes no record of these kinds in an official repository outside a run for evaluation.
+- **Where it matters.** A document made in an official repository names a tested model (`WRITTEN_BY`); in its own workspaces a group may use any known model. A document valid when it was made stays valid, since neither its model's entry nor its date ever goes.
+- **Today** `claude-opus-5-5` is tested by a recorded run, from 2026-12-28, and Claude Fable 5.2, Claude Sonnet 5.5 and Claude Haiku 5.5 on the maintainer's statement, from 2026-12-29. Kimi K3.1 Pro and GLM-5.4 are pinned or named but untested, so an agent on one of them makes no document of these kinds in an official repository outside a run for evaluation.
 
 ## Agent Definitions
 

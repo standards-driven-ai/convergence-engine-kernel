@@ -2,16 +2,16 @@
 backlog_item_uuid: f600ba84-40b5-48b3-bde4-599bfb5e7078
 backlog_item_slug: mutation-testing-before-launch
 title: "Mutation testing deferred to the end, run on every repository before launch"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-06
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The foundation and engine code settles, before launch"
 concerns: [guardrails, efficiency]
 cites_backlog_items:
-  - {record_kind: backlog_item, record_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d, record_title: "Semantic versioning for the kernel"}
+  - {document_kind: backlog_item, document_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d, document_title: "Semantic versioning for the kernel"}
 ---
 
 # Mutation testing deferred to the end, run on every repository before launch
@@ -22,7 +22,7 @@ Mutation testing is held until the end of the foundation and engine work, then r
 
 | Repository | Code | State |
 | --- | --- | --- |
-| `convergence-engine-kernel` | `src/`: `engine-lint`, `engine-record`, `engine-review`, `engine-procedure`, `engine-stop-guard`, `engine-context-retrieval` | no mutation task and no coverage measure in `Taskfile.yml` |
+| `convergence-engine-kernel` | `src/`: `engine-lint`, `engine-document`, `engine-review`, `engine-procedure`, `engine-stop-guard`, `engine-context-retrieval` | no mutation task and no coverage measure in `Taskfile.yml` |
 | `convergence-engine-standards` | the use-case checks tool, `modules/result-kind/use-case/checks/` | never run: `mutmut` needs `libcst` built from source on Intel macOS, which needs a Rust toolchain (its `backlog/load-use-case-checks-in-engine-lint.md`) |
 | steward and the software engines | none yet | each gets a run once it has code |
 

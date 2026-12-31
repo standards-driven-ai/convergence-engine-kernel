@@ -1,12 +1,12 @@
-"""How long lint's reads of history take on a synthetic repository with a long history of deleted records.
+"""How long lint's reads of history take on a synthetic repository with a long history of deleted documents.
 
     uv run --frozen python benchmarks/history_at_scale.py 10000 100000
 
 Each size N gets a fresh repository whose history has N commits: each adds one backlog item and deletes the one before,
 so N - 1 items are deleted, the most a history of N commits can hold, and the working tree stays small. `git
 fast-import` writes the history. The script times the one `git log` that lists every deletion (run on every lint),
-and finding the records ten references name among the deleted ones: one `git cat-file --batch` reading every deleted
-record's last text, and parsing only those whose UUID is named (run only when a reference names a record that is not
+and finding the documents ten references name among the deleted ones: one `git cat-file --batch` reading every deleted
+document's last text, and parsing only those whose UUID is named (run only when a reference names a document that is not
 present).
 """
 
@@ -17,9 +17,9 @@ import time
 import uuid
 from pathlib import Path
 
+from convergence_engine_kernel.document_kinds import kernel_kinds
 from convergence_engine_kernel.lint.changes import deleted_files
 from convergence_engine_kernel.lint.runner import RepositoryFiles, _retired_summaries, kernel_vocabularies
-from convergence_engine_kernel.record_kinds import kernel_kinds
 
 ITEM = """---
 backlog_item_uuid: {item_uuid}
@@ -29,7 +29,7 @@ scope: {{scope_kind: repository-wide}}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-recorded_by: {{member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc}}
+written_by: {{member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc}}
 trigger: on-request
 concerns: [privacy]
 cites_decisions: []
@@ -95,7 +95,7 @@ def main() -> None:
             found = time.perf_counter()
             print(
                 f"{count:>7} commits, {len(deleted):>6} deletions: git log {logged - started:6.2f}s; "
-                f"finding {len(retired)} named records among them {found - logged:6.2f}s"
+                f"finding {len(retired)} named documents among them {found - logged:6.2f}s"
             )
 
 

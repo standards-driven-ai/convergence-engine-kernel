@@ -46,7 +46,7 @@ def _standard(number: int, rng: random.Random) -> list[str]:
         f"guideline_uuid: {uuid.UUID(int=number + 1, version=4)}",
         f"guideline_slug: g{number}",
         f'title: "Guideline {number}"',
-        "record_schema_version: 3",
+        "document_schema_version: 4",
         "standing: active",
         "---",
         "",

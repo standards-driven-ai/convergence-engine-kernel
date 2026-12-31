@@ -1,7 +1,7 @@
-"""Which sections of a Markdown record a diff altered: the hunks of a zero-context patch mapped to the headings of the
+"""Which sections of a Markdown document a diff altered: the hunks of a zero-context patch mapped to the headings of the
 file on each side (decision:2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them).
 
-A changed line belongs to the innermost heading above it, read outside code fences; the title (`#`) is the record's own,
+A changed line belongs to the innermost heading above it, read outside code fences; the title (`#`) is the document's own,
 so a line under it before the first `##` belongs to its opening. Lines in the front matter are its header, never a
 section. Blank lines are left out, so a hunk git slides across a section boundary names only the sections whose text
 changed. Pure: the caller reads the texts and the patch from git.

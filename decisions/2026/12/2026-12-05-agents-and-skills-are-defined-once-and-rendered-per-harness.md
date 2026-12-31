@@ -2,14 +2,14 @@
 decision_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e
 decision_slug: 2026-12-05-agents-and-skills-are-defined-once-and-rendered-per-harness
 title: "Agents and skills are defined once and rendered for each harness"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-05
 concerns: [repository-structure, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
-  - {record_kind: decision, record_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, record_title: "A stop guard blocks a session that still owes work"}
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+  - {document_kind: decision, document_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, document_title: "A stop guard blocks a session that still owes work"}
 ---
 
 # Agents and skills are defined once and rendered for each harness
@@ -31,7 +31,7 @@ The fields, the rendering per harness, model mapping, gaps and ownership: `guide
 
 ## Rationale
 
-The engines are not to depend on one harness. They may run in several at once, one engine in each, for the variety of their models, and a feature that works in Claude Code is only Claude Code's adaptation of something defined once. An agent's purpose, which the guardrail records own, therefore lives apart from how each harness spells it, which changes with the harness: a harness renames a field or adds one, and only its renderer changes.
+The engines are not to depend on one harness. They may run in several at once, one engine in each, for the variety of their models, and a feature that works in Claude Code is only Claude Code's adaptation of something defined once. An agent's purpose, which the guardrail documents own, therefore lives apart from how each harness spells it, which changes with the harness: a harness renames a field or adds one, and only its renderer changes.
 
 Rendering at install rather than committing each harness's copy follows the just-in-time install already decided (`decision:2026-12-02-a-stop-guard-blocks-a-session-that-still-owes-work` § Decision): everything a harness needs is installed when that harness is used, a repository carries one copy, a harness nobody uses gets no files, and an install brings every session current. A person's own configuration is left alone unless they choose the global option. Both launch harnesses pick up a changed agent file without a restart (Claude Code: code.claude.com/docs/en/sub-agents § Write subagent files; OpenCode v2.4.4 `packages/core/src/config/plugin/entry-observer.ts`; read 2026-12-05), so rendering at session start is in time for the first delegation.
 

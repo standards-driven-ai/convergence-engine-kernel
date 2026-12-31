@@ -2,7 +2,7 @@
 decision_uuid: f6d405ed-53de-48f2-a8bc-d4b7b172ec33
 decision_slug: 2026-11-26-decision-slugs-are-a-date-and-words
 title: "A Decision's slug is its date and words, and it is filed by scope, year and month"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-26
 concerns: [decision-records, vocabulary]
@@ -34,7 +34,7 @@ With scope and date in their own fields, a scope label in the slug is a second h
 
 Decisions sit in year and month folders because one flat folder does not scale with the group. A group with thousands of members can write more Decisions than even a folder per day keeps small, if every Decision lived in one place. Separating Decisions by scope first (a project, a workspace, one standard, the standards overall, an engine, the kernel) divides that volume among many small folders, so inside one scope a folder per month is enough, and the year and month come from the Decision's own date, so no tool has to be told where one lives. The slug's date still orders the Decisions within a month.
 
-A kind prefix was weighed for grouping kinds when people browse, and declined. The engines' records are optimized for agents rather than for browsing by people, and the dated form already shows people which Decisions were made close together. A prefix would help only if Decisions of different kinds or layers shared one directory, and they do not: kinds live in their own directories, kernel Decisions in the kernel and workspace Decisions in the workspace, and shared standards in the standards layer.
+A kind prefix was weighed for grouping kinds when people browse, and declined. The engines' documents are optimized for agents rather than for browsing by people, and the dated form already shows people which Decisions were made close together. A prefix would help only if Decisions of different kinds or layers shared one directory, and they do not: kinds live in their own directories, kernel Decisions in the kernel and workspace Decisions in the workspace, and shared standards in the standards layer.
 
 No former slug is kept in a field. References go by UUID, so a record of former slugs would linger without value and suggest that slugs may be renamed, which they are not.
 
@@ -115,7 +115,7 @@ Each existing label maps to `repository` or to a package; a package Decision is 
 
 - Repeats what the directory already says, since every kind has its own directory and every layer its own repository.
 - Adds length to every citation.
-- Serves browsing by people, which the records are not optimized for.
+- Serves browsing by people, which the documents are not optimized for.
 
 ### Rename, keeping each former slug in a field
 
@@ -130,7 +130,7 @@ Each existing label maps to `repository` or to a package; a package Decision is 
 
 ## Consequences
 
-- `engine-record` names new Decisions in the new form, and lint checks the slug's grammar, uniqueness within the repository, and `decided_on` against the slug's date.
+- `engine-document` names new Decisions in the new form, and lint checks the slug's grammar, uniqueness within the repository, and `decided_on` against the slug's date.
 - Package-scoped Decisions sit under their package's root and carry `scope: {package slug}`.
 - `engine-migrate` moves every existing Decision into its year and month folders and rewrites every path reference to it.
 

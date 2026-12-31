@@ -1,7 +1,7 @@
 """engine-context-retrieval: what a piece of work needs, from one call.
 
-Ask by task: `governs`, `cited-by`, `reach`, `trace` and `gather` answer questions about a record and say how complete
-they are. `topic` and `find` are for questions with no subject record. Every command first brings the repository's
+Ask by task: `governs`, `cited-by`, `reach`, `trace` and `gather` answer questions about a document and say how complete
+they are. `topic` and `find` are for questions with no subject document. Every command first brings the repository's
 index up to date from its files, so its answers match them.
 """
 
@@ -32,11 +32,11 @@ from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY, index_directory
 from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_current_index, project_directories_listed
 from convergence_engine_kernel.context_retrieval.stems import query_words
+from convergence_engine_kernel.document_kinds import DocumentLocator
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.kernel_data import pinned_kernel_commit
 from convergence_engine_kernel.lint.changes import changed_paths
 from convergence_engine_kernel.modules.loading import kinds_in_force, session_text
-from convergence_engine_kernel.record_kinds import RecordLocator
 from convergence_engine_kernel.review.git import default_branch
 from convergence_engine_kernel.versions import history
 from convergence_engine_kernel.versions.history import HistoryUnavailable
@@ -97,7 +97,7 @@ def _deliver(
 
 def _report_missing(missing: list[str]) -> None:
     for subject in missing:
-        print(f"no record, UUID or path matches `{subject}`; try: engine-context-retrieval find {subject}", file=sys.stderr)
+        print(f"no document, UUID or path matches `{subject}`; try: engine-context-retrieval find {subject}", file=sys.stderr)
 
 
 def _resolved(reader: relations.Reader, subjects: list[str]) -> tuple[list[store.Document], list[str]]:
@@ -193,15 +193,15 @@ RATIFIED = "ratified"  # how an answer names a part's last ratified text
 def _versions_asked(
     reader: relations.Reader, subjects: list[str], plain: list[store.Document]
 ) -> tuple[list[version_texts.VersionsAsked], list[str]]:
-    """Each record some subject names at a version, with every version asked and whether its current text is asked too
-    (the record named without a version among `plain`); and the versioned subjects that name nothing."""
+    """Each document some subject names at a version, with every version asked and whether its current text is asked too
+    (the document named without a version among `plain`); and the versioned subjects that name nothing."""
     versioned = {subject: found for subject in subjects if (found := version_texts.split_versioned(subject))}
     resolved = relations.resolve_subjects(reader, [record for record, _ in versioned.values()])
     asked: dict[int, tuple[store.Document, list[str]]] = {}
     missing = []
     for subject, (record, version) in versioned.items():
         documents = resolved[record]
-        if not documents or not documents[0].record_uuid:
+        if not documents or not documents[0].document_uuid:
             missing.append(subject)
             continue
         entry = asked.setdefault(documents[0].file_id, (documents[0], []))
@@ -226,7 +226,7 @@ def _version_blocks(
             already.append(found.key)
             continue
         delivered[found.identity] = digest
-        attributes = f'key="{found.key}" uuid="{found.document.record_uuid}" path="{found.document.path}" version="{found.version}"'
+        attributes = f'key="{found.key}" uuid="{found.document.document_uuid}" path="{found.document.path}" version="{found.version}"'
         attributes += f' diff-from="{found.diff_from}"' if found.diff_from else ""
         blocks += [f"<context-item {attributes}>", found.text.rstrip(), "</context-item>", ""]
     return blocks, problems
@@ -250,7 +250,7 @@ def _ratified_block(
     latest = ratified_texts.part_text((root / document.path).read_text(encoding="utf-8"), part) or ""
     ratified_key = f"{key}@{RATIFIED}"
     diff = unified_diff(found.text, latest, ratified_key, key) or "unchanged: the latest text is the text last ratified\n"
-    identity = (document.record_uuid or document.path) + (f" § {part}" if part else "") + f"@{RATIFIED}"
+    identity = (document.document_uuid or document.path) + (f" § {part}" if part else "") + f"@{RATIFIED}"
     digest = call_log.text_digest(diff)
     if known.get(identity) == digest:
         already.append(ratified_key)
@@ -262,14 +262,14 @@ def _ratified_block(
 
 def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     """One subject: its text, or its outline when long. Several: each one's text once, in one answer. A commit's hash
-    gives its patch. A record named at versions (`kind:slug@v2`) gives one text whole and the rest as diffs from it. With
+    gives its patch. A document named at versions (`kind:slug@v2`) gives one text whole and the rest as diffs from it. With
     --known, an item the session already holds unchanged is named, not repeated."""
     reader = _reader(index)
     subjects: list[str] = args.subject
     unversioned = [subject for subject in subjects if version_texts.split_versioned(subject) is None]
     documents, missing = _resolved(reader, unversioned)
     if args.against and len(unversioned) == len(subjects):
-        print("engine-context-retrieval: --against compares versions: name a record at a version (`kind:slug@v2`)", file=sys.stderr)
+        print("engine-context-retrieval: --against compares versions: name a document at a version (`kind:slug@v2`)", file=sys.stderr)
         return EXIT_ERROR
     asked, missing_versioned = _versions_asked(reader, subjects, documents) if len(unversioned) < len(subjects) else ([], [])
     commits = store.commits_by_prefixes(index.conn, [s for s in missing if COMMIT_KEY.match(s)])
@@ -298,7 +298,7 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
                 continue  # its current text is the latest of the versions asked, given with them
             section = args.section or (subject.partition(relations.DECLARATION_SECTION_SEPARATOR)[2].strip() or None)
             key = relations.label(document) + (f" § {section}" if section else "")
-            identity = (document.record_uuid or document.path) + (f" § {section}" if section else "")
+            identity = (document.document_uuid or document.path) + (f" § {section}" if section else "")
             applied = session_text(index.root, document.path, projects)
             # Asked for by name, among others or against a session: its whole text, never an outline.
             text, read_ok = render.render_read(
@@ -335,7 +335,7 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
     lines = [f"# Read: {len(delivered)} item(s) with their text"]
     if versions and not args.whole_versions:
         lines.append(
-            "Versions of a record: one is given whole, each other as a diff from it (`diff-from`); --whole-versions gives each whole."
+            "Versions of a document: one is given whole, each other as a diff from it (`diff-from`); --whole-versions gives each whole."
         )
     if already:
         lines.append(f"Already delivered in session {args.known}, unchanged, not repeated ({len(already)}): {', '.join(already)}.")
@@ -355,38 +355,38 @@ def run_read(index: OpenIndex, args: argparse.Namespace) -> int:
 
 
 SINCE_CITED_DESCRIPTION = """\
-For each reference object in the subject's front matter that cites a living record, it gives:
+For each reference object in the subject's front matter that cites a living document, it gives:
 
 - a unified diff from the text at the version the citation names, `v{n}`, to the current text, or "unchanged". The
   cited text is that version's state: the n-th commit on the default branch's first-parent line that changed the
-  record's text, whether or not a Change made it (guideline:versioning § Citations);
+ document's text, whether or not a Change made it (guideline:versioning § Citations);
 - the current text, this checkout's file;
-- the Changes between, from the version index: each Change covering the record that reached the default branch after
+- the Changes between, from the version index: each Change covering the document that reached the default branch after
   the cited version, with its UUID, title, the commit where it reached the branch, and its effect marked altering or
   correcting (any other effect by its own name). An edit in this checkout not yet merged shows in the diff with no
   Change listed.
 
 A migration carries no meaning for a reader, so the migrations between are left out of the Changes and each diff hunk
 only they made (every line it removes a migration removed, every line it adds a migration added) is left out of the
-diff, both counted; --migrations gives them, and `engine-versions diff <record> <change>` one migration's own diff.
+diff, both counted; --migrations gives them, and `engine-versions diff <document> <change>` one migration's own diff.
 
-The cited text is not repeated whole: the diff gives what changed, and `read <record>@<version>` gives it whole. Each
-record's current text is given once in the answer; with --known, one the session already holds unchanged is named, not
+The cited text is not repeated whole: the diff gives what changed, and `read <document>@<version>` gives it whole. Each
+document's current text is given once in the answer; with --known, one the session already holds unchanged is named, not
 repeated, so the answer is the diffs and the Changes.
 
 Where there is no version to compare, it says why and gives the current text alone: the citation names no version;
 the version is pending (`v{base}+{tag}`, whose Change is not yet on the default branch); or it is not resolvable (a
-number the record never had, or a file git cannot find there). A sealed record gets no view, since its text never
-changes; a record held by a workspace or another repository is left to its holder. A record of the pinned kernel is
+number the document never had, or a file git cannot find there). A sealed record gets no view, since its text never
+changes; a document held by a workspace or another repository is left to its holder. A document of the pinned kernel is
 read in the kernel's history when --kernel-clone names a local clone holding the pinned commit: its Changes up to that
-commit, its current text the pinned one. A living record cited by a plain ID, in the body or in a front-matter field,
+commit, its current text the pinned one. A living document cited by a plain ID, in the body or in a front-matter field,
 is listed as naming no version, without its text.
 Where history is missing (a shallow clone), it fails closed and names the command to run, as engine-versions does.
 """
 
 
 def kernel_history(index: OpenIndex, clone: Path | None, pinned_commit: str | None) -> since_cited.KernelHistory | None:
-    """The pinned kernel's history, read in a local clone of the kernel, when the index holds the pinned kernel's records,
+    """The pinned kernel's history, read in a local clone of the kernel, when the index holds the pinned kernel's documents,
     a clone is given and the installer recorded the commit it was built from. Fails loud when the clone lacks that commit."""
     if clone is None or index.pinned_kernel is None:
         return None
@@ -570,7 +570,7 @@ def run_assumptions_since(index: OpenIndex, args: argparse.Namespace) -> int:
     return 0
 
 
-def _located_kind(kinds: RecordLocator, path: str) -> str | None:
+def _located_kind(kinds: DocumentLocator, path: str) -> str | None:
     located = kinds.locate(PurePosixPath(path))
     return located.kind.cited_as if located is not None else None
 
@@ -625,9 +625,9 @@ KNOWN_HELP = (
 
 
 MIGRATIONS_HELP = (
-    "include what only migrated a record, left out by default since it carries no meaning: Changes that only migrated a "
-    "subject, a Change's migrated records one by one, and in a since-cited view the migrations between and the diff hunks "
-    "only they made (`engine-versions diff <record> <change>` gives one migration's diff)"
+    "include what only migrated a document, left out by default since it carries no meaning: Changes that only migrated a "
+    "subject, a Change's migrated documents one by one, and in a since-cited view the migrations between and the diff hunks "
+    "only they made (`engine-versions diff <document> <change>` gives one migration's diff)"
 )
 
 
@@ -635,7 +635,7 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="engine-context-retrieval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", help="the repository to answer over (default: the git repository holding the current directory)")
     sub = p.add_subparsers(dest="command", required=True)
-    subject_help = "record IDs (`kind:slug`), former IDs, UUIDs or paths: one, or many in one call, answered together with each item once"
+    subject_help = "document IDs (`kind:slug`), former IDs, UUIDs or paths: one, or many in one call, answered together with each item once"
     for name, description in (
         ("governs", "everything that governs a file, in three tiers, with what each tier is certain of"),
         ("cited-by", "every file that cites it: by link, ID, UUID, path or title; holds what `grep -F` finds"),
@@ -685,11 +685,11 @@ def parser() -> argparse.ArgumentParser:
         "--kernel-clone",
         type=Path,
         metavar="PATH",
-        help="a local clone of the kernel holding the pinned commit, to read the history of the kernel's records it cites",
+        help="a local clone of the kernel holding the pinned commit, to read the history of the kernel's documents it cites",
     )
 
     topic = sub.add_parser(
-        "topic", help="a candidate set for a subject in words with no record: never complete, always says what it covered"
+        "topic", help="a candidate set for a subject in words with no document: never complete, always says what it covered"
     )
     topic.add_argument("query")
     topic.add_argument("--depth", type=int, default=relations.TOPIC_DEPTH, help="BM25 ranks listed (default 200)")
@@ -705,16 +705,18 @@ def parser() -> argparse.ArgumentParser:
     read.add_argument(
         "subject",
         nargs="+",
-        help=subject_help + "; also a manifest's item keys, a commit's hash among them, and a record at a version (`kind:slug@v2`)",
+        help=subject_help + "; also a manifest's item keys, a commit's hash among them, and a document at a version (`kind:slug@v2`)",
     )
     read.add_argument("--section", help="a heading, or part of one")
     read.add_argument(
         "--against",
         metavar="VERSION",
-        help="the version of each record named at versions that the others are diffed from (default: its current text when "
+        help="the version of each document named at versions that the others are diffed from (default: its current text when "
         "named without a version, else the newest version named)",
     )
-    read.add_argument("--whole-versions", action="store_true", help="give each version of a record named at versions whole, not as a diff")
+    read.add_argument(
+        "--whole-versions", action="store_true", help="give each version of a document named at versions whole, not as a diff"
+    )
     read.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
     read.add_argument(
         "--ratified",
@@ -724,7 +726,7 @@ def parser() -> argparse.ArgumentParser:
     )
     cited = sub.add_parser(
         "since-cited",
-        help="for each living record it cites: the text at the version cited, the current text, the diff and the Changes between",
+        help="for each living document it cites: the text at the version cited, the current text, the diff and the Changes between",
         description=SINCE_CITED_DESCRIPTION,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -736,7 +738,7 @@ def parser() -> argparse.ArgumentParser:
         "--kernel-clone",
         type=Path,
         metavar="PATH",
-        help="a local clone of the kernel holding the pinned commit, to read the history of the kernel's records it cites",
+        help="a local clone of the kernel holding the pinned commit, to read the history of the kernel's documents it cites",
     )
 
     sub.add_parser("recipes", help="the recipes `gather` takes")

@@ -14,9 +14,9 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "7"
+SCHEMA_VERSION = "8"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
-# Column weights for BM25: record ID, title, heading, body, front matter.
+# Column weights for BM25: document ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)
 # FTS5's own BM25 constants (https://www.sqlite.org/fts5.html#the_bm25_function, read 2026-12-08), which ranking across
 # several indexes reproduces with statistics summed over all of them.
@@ -33,10 +33,10 @@ TABLES = (
         file_id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, blob TEXT, mtime_ns INTEGER NOT NULL, size INTEGER NOT NULL,
         skipped_because TEXT)""",
     """CREATE TABLE documents (
-        file_id INTEGER PRIMARY KEY, record_id TEXT, record_uuid TEXT, kind TEXT, title TEXT NOT NULL, status TEXT,
+        file_id INTEGER PRIMARY KEY, record_id TEXT, document_uuid TEXT, kind TEXT, title TEXT NOT NULL, status TEXT,
         sealed INTEGER NOT NULL, ratified INTEGER NOT NULL, consideration TEXT, characters INTEGER NOT NULL)""",
     "CREATE INDEX documents_by_record_id ON documents (record_id)",
-    "CREATE INDEX documents_by_record_uuid ON documents (record_uuid)",
+    "CREATE INDEX documents_by_document_uuid ON documents (document_uuid)",
     "CREATE INDEX documents_by_kind ON documents (kind)",
     "CREATE INDEX documents_by_consideration ON documents (consideration)",
     """CREATE TABLE sections (
@@ -106,8 +106,8 @@ class StoredFile:
 class Document:
     file_id: int
     path: str
-    record_id: str | None
-    record_uuid: str | None
+    document_id: str | None
+    document_uuid: str | None
     kind: str | None
     title: str
     status: str | None
@@ -127,7 +127,7 @@ class Edge:
     target_section: str | None
     cited_id: str | None
     version: str | None = None  # the version a reference object names
-    effect: str | None = None  # what a Change did to the record a `covers_records` entry names
+    effect: str | None = None  # what a Change did to the document a `covers_documents` entry names
 
 
 @dataclass(frozen=True)
@@ -247,7 +247,7 @@ def insert_extracted(conn: sqlite3.Connection, file_id: int, extracted: Extracte
     d = extracted.document
     conn.execute(
         "INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (file_id, d.record_id, d.record_uuid, d.kind, d.title, d.status, int(d.sealed), int(d.ratified), consideration, characters),
+        (file_id, d.document_id, d.document_uuid, d.kind, d.title, d.status, int(d.sealed), int(d.ratified), consideration, characters),
     )
     conn.executemany(
         "INSERT INTO sections VALUES (?, ?, ?, ?, ?, ?)",
@@ -267,7 +267,7 @@ def insert_extracted(conn: sqlite3.Connection, file_id: int, extracted: Extracte
         row_id = int(conn.execute("INSERT INTO search_rows (file_id, heading) VALUES (?, ?)", (file_id, row.heading)).lastrowid or 0)
         conn.execute(
             "INSERT INTO search (rowid, record_id, title, heading, body, front_matter) VALUES (?, ?, ?, ?, ?, ?)",
-            (row_id, row.record_id, row.title, row.heading, row.body, row.front_matter),
+            (row_id, row.document_id, row.title, row.heading, row.body, row.front_matter),
         )
 
 
@@ -280,17 +280,17 @@ def replace_former_id(conn: sqlite3.Connection, former_id: str, old_path: str, n
 # ---------- reads ----------
 
 _DOCUMENT_COLUMNS = (
-    "d.file_id, f.path, d.record_id, d.record_uuid, d.kind, d.title, d.status, d.sealed, d.ratified, d.consideration, d.characters"
+    "d.file_id, f.path, d.record_id, d.document_uuid, d.kind, d.title, d.status, d.sealed, d.ratified, d.consideration, d.characters"
 )
 
 
 def _document(row: Sequence[object]) -> Document:
-    file_id, path, record_id, record_uuid, kind, title, status, sealed, ratified, consideration, characters = row
+    file_id, path, document_id, document_uuid, kind, title, status, sealed, ratified, consideration, characters = row
     return Document(
         int(str(file_id)),
         str(path),
-        None if record_id is None else str(record_id),
-        None if record_uuid is None else str(record_uuid),
+        None if document_id is None else str(document_id),
+        None if document_uuid is None else str(document_uuid),
         None if kind is None else str(kind),
         str(title),
         None if status is None else str(status),
@@ -323,17 +323,17 @@ def documents_by_paths(conn: sqlite3.Connection, paths: Iterable[str]) -> dict[s
     return {document.path: document for document in documents_where(conn, f"f.path {IN_SET}", (json_set(paths),))}
 
 
-def documents_by_record_ids(conn: sqlite3.Connection, record_ids: Iterable[str]) -> dict[str, list[Document]]:
+def documents_by_document_ids(conn: sqlite3.Connection, document_ids: Iterable[str]) -> dict[str, list[Document]]:
     found: dict[str, list[Document]] = {}
-    for document in documents_where(conn, f"d.record_id {IN_SET}", (json_set(record_ids),)):
-        found.setdefault(str(document.record_id), []).append(document)
+    for document in documents_where(conn, f"d.record_id {IN_SET}", (json_set(document_ids),)):
+        found.setdefault(str(document.document_id), []).append(document)
     return found
 
 
-def documents_by_uuids(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> dict[str, list[Document]]:
+def documents_by_uuids(conn: sqlite3.Connection, document_uuids: Iterable[str]) -> dict[str, list[Document]]:
     found: dict[str, list[Document]] = {}
-    for document in documents_where(conn, f"d.record_uuid {IN_SET}", (json_set(record_uuids),)):
-        found.setdefault(str(document.record_uuid), []).append(document)
+    for document in documents_where(conn, f"d.document_uuid {IN_SET}", (json_set(document_uuids),)):
+        found.setdefault(str(document.document_uuid), []).append(document)
     return found
 
 
@@ -389,7 +389,7 @@ _RESOLVED_EDGES = """
         l.version, l.effect
     FROM links l
     LEFT JOIN documents di ON di.record_id = l.cited_id
-    LEFT JOIN documents du ON du.record_uuid = l.cited_uuid
+    LEFT JOIN documents du ON du.document_uuid = l.cited_uuid
     LEFT JOIN files fp ON fp.path = l.cited_path AND fp.skipped_because IS NULL
     LEFT JOIN former_ids fo ON fo.former_id = l.cited_id AND di.file_id IS NULL
     LEFT JOIN files ff ON ff.path = fo.path
@@ -410,15 +410,15 @@ def outbound(conn: sqlite3.Connection, file_id: int) -> list[Edge]:
 
 def inbound(conn: sqlite3.Connection, document: Document) -> list[Edge]:
     """Every link that names the document: by its ID, a former ID, its UUID or its path."""
-    keys = [document.record_id, *former_ids_of(conn, document.path)]
+    keys = [document.document_id, *former_ids_of(conn, document.path)]
     conditions = ["l.cited_path = ?"]
     parameters: list[object] = [document.path]
     for key in filter(None, keys):
         conditions.append("l.cited_id = ?")
         parameters.append(key)
-    if document.record_uuid:
+    if document.document_uuid:
         conditions.append("l.cited_uuid = ?")
-        parameters.append(document.record_uuid)
+        parameters.append(document.document_uuid)
     edges = _edges(conn, " OR ".join(conditions), parameters)
     return [edge for edge in edges if edge.target == document.file_id and edge.source != document.file_id]
 
@@ -440,8 +440,8 @@ def inbound_many(conn: sqlite3.Connection, documents: Iterable[Document]) -> lis
         return []
     paths = [document.path for document in wanted.values()]
     former = former_ids_of_paths(conn, paths)
-    ids = [document.record_id for document in wanted.values() if document.record_id] + [i for found in former.values() for i in found]
-    uuids = [document.record_uuid for document in wanted.values() if document.record_uuid]
+    ids = [document.document_id for document in wanted.values() if document.document_id] + [i for found in former.values() for i in found]
+    uuids = [document.document_uuid for document in wanted.values() if document.document_uuid]
     edges = _edges(
         conn, f"l.cited_path {IN_SET} OR l.cited_id {IN_SET} OR l.cited_uuid {IN_SET}", (json_set(paths), json_set(ids), json_set(uuids))
     )
@@ -449,7 +449,7 @@ def inbound_many(conn: sqlite3.Connection, documents: Iterable[Document]) -> lis
 
 
 def unresolved_from(conn: sqlite3.Connection, file_id: int) -> list[Edge]:
-    """The file's record citations (by ID) that name no record here."""
+    """The file's document citations (by ID) that name no document here."""
     return [edge for edge in outbound(conn, file_id) if edge.target is None and edge.cited_id is not None]
 
 
@@ -566,12 +566,12 @@ def search(conn: sqlite3.Connection, phrases: Sequence[str]) -> list[SearchHit]:
 # The repository's own index is `main`. Another index answered over with it (an engine's pinned kernel, say) is attached
 # under its own schema; temporary views named like the tables shadow them, so every read above sees one set of files.
 # An attached index's file IDs are negative and its paths are read from the repository's root, so neither meets the
-# repository's own. Where both declare a record ID, the ID names the repository's own record.
+# repository's own. Where both declare a document ID, the ID names the repository's own document.
 
 SOURCES_TABLE = "index_sources"
 _SHADOWED_VIEWS = {
     "files": "{file_id}, {prefix}path, blob, mtime_ns, size, skipped_because",
-    "documents": "{file_id}, {record_id}, record_uuid, kind, title, status, sealed, ratified, {prefix}consideration, characters",
+    "documents": "{file_id}, {record_id}, document_uuid, kind, title, status, sealed, ratified, {prefix}consideration, characters",
     "sections": "{file_id}, ordinal, heading, level, start_line, end_line",
     "links": "{file_id}, section, relation, raw, cited_id, cited_uuid, {prefix}cited_path, target_section, version, effect",
     "former_ids": "former_id, {prefix}path",
@@ -1059,9 +1059,9 @@ def sealed_relationships(conn: sqlite3.Connection, relations: Sequence[str]) -> 
     """(record UUID, ratified, relation, cited UUID) for every sealed record, one row per relationship (relation '' if none)."""
     placeholders = ",".join("?" * len(relations))
     query = (
-        "SELECT d.record_uuid, d.ratified, coalesce(l.relation, ''), coalesce(l.cited_uuid, '') FROM documents d "
+        "SELECT d.document_uuid, d.ratified, coalesce(l.relation, ''), coalesce(l.cited_uuid, '') FROM documents d "
         f"LEFT JOIN links l ON l.file_id = d.file_id AND l.relation IN ({placeholders}) AND l.cited_uuid IS NOT NULL "
-        "WHERE d.sealed = 1 AND d.record_uuid IS NOT NULL"
+        "WHERE d.sealed = 1 AND d.document_uuid IS NOT NULL"
     )
     return [(str(u), bool(r), str(rel), str(c)) for u, r, rel, c in conn.execute(query, tuple(relations))]
 

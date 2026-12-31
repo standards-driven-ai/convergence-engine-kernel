@@ -2,15 +2,15 @@
 change_uuid: 01a2a58e-00af-750f-865a-0b072aea39e3
 change_slug: backlog-records-a-vocabulary-for-found-during-activities
 title: "The backlog records a closed vocabulary for the activity that found an item"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [vocabulary]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
-covers_records: [{record_uuid: 2f7497cf-f811-40a1-b35b-f0835a648256, effect: added}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
+covers_documents: [{document_uuid: 2f7497cf-f811-40a1-b35b-f0835a648256, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: registry, record_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, record_title: "Record Kinds and the Record Header", section: "Backlog Item", version: v1+0291ef}
+  - {document_kind: registry, document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, document_title: "Document Kinds and the Document Header", section: "Backlog Item", version: v1+0291ef}
 ---
 
 # The backlog records a closed vocabulary for the activity that found an item
@@ -21,7 +21,7 @@ The backlog gains an item for a closed vocabulary of the activities that a backl
 
 ## Rationale
 
-The maintainer ruled that this vocabulary be recorded as a backlog item. The step `records-name-what-made-them` (`decision:2026-12-22-a-record-names-what-made-it`) moves an old backlog item's `discovered_by` text into § Context to Resume as "Found during: …", free text no tool can group. The item has a Change of its own rather than sharing `change:backlog-records-checking-kernel-migrations-before-merge`, the other backlog item this request adds, because a Change records one change to one thing and the two items concern unrelated subjects. It follows `artifact-types/registry.md` § Backlog Item: a trigger, at least one cited record, and every section filled.
+The maintainer ruled that this vocabulary be recorded as a backlog item. The step `records-name-what-made-them` (`decision:2026-12-22-a-document-names-what-made-it`) moves an old backlog item's `discovered_by` text into § Context to Resume as "Found during: …", free text no tool can group. The item has a Change of its own rather than sharing `change:backlog-records-checking-kernel-migrations-before-merge`, the other backlog item this request adds, because a Change records one change to one thing and the two items concern unrelated subjects. It follows `artifact-types/registry.md` § Backlog Item: a trigger, at least one cited record, and every section filled.
 
 ## Consequences
 

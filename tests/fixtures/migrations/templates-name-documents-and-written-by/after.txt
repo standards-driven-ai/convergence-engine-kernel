@@ -1,0 +1,9 @@
+---
+ruling_uuid: $ruling_uuid
+ruling_slug: $ruling_slug
+title: $title_yaml
+document_schema_version: 1
+# cites_decisions: [{document_kind: decision, document_uuid: <…>, document_title: "<…>"}]   Decisions cited
+---
+
+# $title

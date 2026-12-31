@@ -25,20 +25,20 @@ A use case states what one actor needs to achieve with a product, how the produc
 
 ## The Record
 
-A use case is a Markdown record of the kind declared in `record-kinds.yaml`: sealed once confirmed, identified by a standing UUID, held in a workspace. The kernel's record header rules apply to it unchanged (the kernel's `artifact-types/registry.md` § The Record Header).
+A use case is a Markdown record of the kind declared in `document-kinds.yaml`: sealed once confirmed, identified by a standing UUID, held in a workspace. The kernel's document header rules apply to it unchanged (the kernel's `artifact-types/registry.md` § The Document Header).
 
 ### Header
 
 | Field | Holds |
 | --- | --- |
-| `use_case_uuid` | A version-4 UUID minted by the kernel's tool (`engine-record mint-uuid standing`); never typed or invented |
+| `use_case_uuid` | A version-4 UUID minted by the kernel's tool (`engine-document mint-uuid standing`); never typed or invented |
 | `use_case_slug` | Words joined by hyphens, equal to the file's name (§ Versions of a Use Case for later versions) |
 | `title` | The actor's goal in the actor's own words ("Renew a Library Loan", not "Loan renewal endpoint"); equal to the single H1 |
 | `written_on` | The date this version was written |
 | `supplied_by_member_uuid` | Present only when a person supplied the use case: the UUID of the member who supplied it |
 | `ratified` | The confirmation mark, made under the capability `confirm-use-case`; absent while the use case is a draft |
 | `supersedes` | The earlier version this one replaces, as a reference object |
-| `related_records` | Other records it relates to, as reference objects |
+| `related_records` | Other documents it relates to, as reference objects |
 
 A use case stores no status. Its standing is computed as for any sealed record: a draft until it carries the confirmation mark and is on the default branch; then in force until a later version supersedes it.
 
@@ -161,14 +161,14 @@ Every statement ends with tags naming its sources, `[S1]` or `[S1, S3]`; a crite
 
 ```markdown
 - **S1** request: request record `5037b601-7862-466e-ae99-4fa4a6cd6d0d`
-- **S2** ruling: {record_kind: decision, record_uuid: 3c6a3a26-0f31-4e0d-bd61-3bcfdcee5ff4, record_title: "Loans renew for 21 days, at most twice, unless reserved or blocked by fines"}
+- **S2** ruling: {document_kind: decision, document_uuid: 3c6a3a26-0f31-4e0d-bd61-3bcfdcee5ff4, document_title: "Loans renew for 21 days, at most twice, unless reserved or blocked by fines"}
 ```
 
 - **The type** is one of three:
   - `request`: the member's request;
   - `supplied-result`: a result someone supplied, cited by its result kind and UUID;
   - `ruling`: a ruling in force, such as a Decision.
-- **The locator** holds a record UUID in backticks (after words naming the record, if wanted), a reference object, a URL, or a repository path in backticks. Until the kernel's request record exists, a request may instead be cited as `the member's statement of {YYYY-MM-DD}` with where it was made.
+- **The locator** holds a document UUID in backticks (after words naming the document, if wanted), a reference object, a URL, or a repository path in backticks. Until the kernel's request record exists, a request may instead be cited as `the member's statement of {YYYY-MM-DD}` with where it was made.
 - Every tag names a listed source, and every listed source is cited at least once.
 - A statement with no source in a request, a supplied result or a ruling does not belong in the use case: it becomes an open question.
 
@@ -186,7 +186,7 @@ Every statement ends with tags naming its sources, `[S1]` or `[S1, S3]`; a crite
 | Open question | `Q-{n}` | `{use_case_slug} Q-{n}` |
 | Source | `S{n}` | Not cited from elsewhere |
 
-Each identifier is unique within the use case. A reference object citing a part uses `part` (`{record_kind: use_case, record_uuid: …, record_title: …, part: "AC-3"}`). A test cites the criterion it proves as `{use_case_slug} AC-{n}`.
+Each identifier is unique within the use case. A reference object citing a part uses `part` (`{document_kind: use_case, document_uuid: …, document_title: …, part: "AC-3"}`). A test cites the criterion it proves as `{use_case_slug} AC-{n}`.
 
 ### Versions of a Use Case
 
@@ -206,7 +206,7 @@ Two families, both runnable by any holder of the file.
 - **Rule-based checks** are stated so a program can implement them exactly, and are built as a tool: `use-case-check` (`checks/`, § Running the Rule-Based Checks). Agents do not run them by hand.
 - **Closed-question guardrails** are each one narrow question, asked per item, with a yes-or-no answer and the passage that decided it.
 
-The header itself is checked by the kernel's baseline lint against `record-kinds.yaml` (identity, fields and their types, references, the confirmation mark); this definition adds nothing to it.
+The header itself is checked by the kernel's baseline lint against `document-kinds.yaml` (identity, fields and their types, references, the confirmation mark); this definition adds nothing to it.
 
 ### Rule-based
 
@@ -266,7 +266,7 @@ The version is `module_version` in `module.yaml`, in `MAJOR.MINOR.PATCH`.
 - **Conforming:** `examples/conforming/renew-a-library-loan.md`. It passes every check.
 - **Near miss:** `examples/near-miss/renew-a-library-loan.md`, the same use case with five defects of the kinds the website's format allowed. `examples/near-miss/expected-findings.yaml` lists the findings it must produce, and no others.
 
-Both are about a fictional library catalogue. The UUIDs in them name no real records.
+Both are about a fictional library catalogue. The UUIDs in them name no real documents.
 
 ## Decisions Behind This Definition
 
@@ -288,7 +288,7 @@ The starting point is the use-case format proven on the group's website (`docs/u
 | Coverage of every flow by criteria is a rule | Each criterion names the flows it Covers | Makes the coverage rule checkable |
 | Negative cases implied | An optional Not line, and a closed-question guardrail where it is absent | Every criterion has positive and negative tests (a ruling) |
 | Open Questions must be `None.` before approval | Each question names what it Affects; only one that affects nothing may stay open at confirmation | Lets a use case be confirmed with a question that changes no behaviour, as an engine's standards may allow |
-| `id`, `file_version` and `status` | `use_case_uuid`, `use_case_slug`, `supersedes` and a computed standing | The kernel's record header and its sealed records |
+| `id`, `file_version` and `status` | `use_case_uuid`, `use_case_slug`, `supersedes` and a computed standing | The kernel's document header and its sealed records |
 | `status: implemented` | Not stored | Whether behaviour is built and tested is the builder's to report, through tests that cite each criterion |
 | `domain` | Not a field; directories group use cases | The kernel's term `domain` means a division of a discipline's work |
 | `actor.role`, `actor.relationship` | The Actor part, starting with the role | The kernel's header holds no nested fields |

@@ -2,15 +2,15 @@
 decision_uuid: 7934639c-7232-4ade-870b-862920e29611
 decision_slug: 2026-12-28-an-ask-and-its-answer-are-kept-with-the-agents-own-text
 title: "An ask and its answer are kept as a record holding the agent's own text"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, session-conduct]
 extends:
-  - {record_kind: decision, record_uuid: ba321dd1-142b-4a07-a463-95ee4c07a9ab, record_title: "An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it"}
+  - {document_kind: decision, document_uuid: ba321dd1-142b-4a07-a463-95ee4c07a9ab, document_title: "An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: d32bf388-83f1-419a-b777-612071c43cf5, record_title: "A live Assumption is locked, and overturning it is asked"}
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: decision, document_uuid: d32bf388-83f1-419a-b777-612071c43cf5, document_title: "A live Assumption is locked, and overturning it is asked"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
 ---
 
 # An ask and its answer are kept as a record holding the agent's own text
@@ -21,9 +21,9 @@ An agent asks the member who owns a gap's answer before it overturns a live Assu
 
 ## Decision
 
-1. **An ask is a record of its own kind**, `ask`, sealed and time-ordered, at `asks/{YYYY}/{MM}/{DD}/{slug}.md`, written by `engine-record new ask` in the repository of the work it concerns. Its § Ask holds the ask as the agent put it, in the agent's own words: the fill shown, the reasons given, the risks and costs named, the choices. It never holds the member's words.
-2. **Its fields:** `asked_at`, in UTC; `recorded_by`, the agent that asked (`artifact-types/registry.md` § What Made a Record); `asked_member_uuid`, the owner asked; `gap_kind`; `losses_if_wrong`, the agent's judgement of the six losses for the fill it proposes; `agent_view`, four yes-or-no notes (whether the answer belongs to a person, whether the agent would have gone ahead without asking, whether the fill is easily undone, and whether it is kept contained); `shown_commit`, the commit the member is shown, where there is one; and `cites_assumptions`, the Assumptions it is about, none for a gap not yet filled.
-3. **The answer is a mark**, `answered: {member_uuid, answer, stated_at}`, the answer a value of `registry:ask-answers`, written once by `engine-record answer-ask`; asking again is a new ask. It is declared `attested_by_named_member`, so where members and grants govern it counts only under the member's signed statement. Lint checks its shape and the agent's view (`ASK_ANSWERED`, `ASK_AGENT_VIEW`), and `losses_if_wrong` on an ask as on an Assumption (`LOSSES_IF_WRONG`).
+1. **An ask is a record of its own kind**, `ask`, sealed and time-ordered, at `asks/{YYYY}/{MM}/{DD}/{slug}.md`, written by `engine-document new ask` in the repository of the work it concerns. Its § Ask holds the ask as the agent put it, in the agent's own words: the fill shown, the reasons given, the risks and costs named, the choices. It never holds the member's words.
+2. **Its fields:** `asked_at`, in UTC; `written_by`, the agent that asked (`artifact-types/registry.md` § What Made a Document); `asked_member_uuid`, the owner asked; `gap_kind`; `losses_if_wrong`, the agent's judgement of the six losses for the fill it proposes; `agent_view`, four yes-or-no notes (whether the answer belongs to a person, whether the agent would have gone ahead without asking, whether the fill is easily undone, and whether it is kept contained); `shown_commit`, the commit the member is shown, where there is one; and `cites_assumptions`, the Assumptions it is about, none for a gap not yet filled.
+3. **The answer is a mark**, `answered: {member_uuid, answer, stated_at}`, the answer a value of `registry:ask-answers`, written once by `engine-document answer-ask`; asking again is a new ask. It is declared `attested_by_named_member`, so where members and grants govern it counts only under the member's signed statement. Lint checks its shape and the agent's view (`ASK_ANSWERED`, `ASK_AGENT_VIEW`), and `losses_if_wrong` on an ask as on an Assumption (`LOSSES_IF_WRONG`).
 4. **Kept whatever any measurement setting says.** The answer has to be recorded wherever it lives, so the ask is always written; the agent's notes are part of it. What is measured from asks is reported only for a member who turns the measure on (`assumption-asks`, `registry:measures`), and records nothing beyond the asks themselves.
 5. **The overturn mark stays** on the Assumption, naming the Change that applies it; the ask names the Assumption, so each leads to the other.
 
@@ -69,9 +69,9 @@ The kernel keeps a member's acts as marks and an agent's work as records, and an
 
 ## Consequences
 
-- `record-kinds.yaml` declares `ask`; `templates/records/ask.template.md`; `registry:ask-answers`; `engine-record new ask` and `engine-record answer-ask`; lint's `ASK_ANSWERED`, `ASK_AGENT_VIEW` and `LOSSES_IF_WRONG`; the measure `assumption-asks`.
+- `document-kinds.yaml` declares `ask`; `templates/documents/ask.template.md`; `registry:ask-answers`; `engine-document new ask` and `engine-document answer-ask`; lint's `ASK_ANSWERED`, `ASK_AGENT_VIEW` and `LOSSES_IF_WRONG`; the measure `assumption-asks`.
 - `artifact-types/registry.md` § Ask and `guideline:assumptions-objections-and-waivers` § Assumptions describe them.
-- No record changes shape, so no migration step is needed.
+- No document changes shape, so no migration step is needed.
 
 ## Authors and Contributors
 

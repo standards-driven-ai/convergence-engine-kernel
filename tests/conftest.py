@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.document_kinds import kernel_kinds
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
-from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.scaffold.create import create_engine_repository
 
 KERNEL_REV = "0123456789abcdef0123456789abcdef01234567"
@@ -30,7 +30,7 @@ def isolated_machine_configuration(tmp_path_factory: pytest.TempPathFactory, mon
 @pytest.fixture(autouse=True)
 def harness_names_the_main_session(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every test runs as the main session on a tested model in Claude Code's shell, whatever shell runs the tests
-    (artifact-types/registry.md § What Made a Record); a test of another case sets or removes the variables itself."""
+    (artifact-types/registry.md § What Made a Document); a test of another case sets or removes the variables itself."""
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.delenv("OPENCODE", raising=False)
     monkeypatch.setenv("CLAUDE_EFFORT", "high")
@@ -49,13 +49,13 @@ def fixed_uuid(number: int, version: int) -> str:
 
 
 @pytest.fixture
-def record_minter() -> Callable[[], str]:
+def document_minter() -> Callable[[], str]:
     counter: Iterator[int] = iter(range(1, 10_000))
     return lambda: fixed_uuid(next(counter), 4)
 
 
 @pytest.fixture
-def engine_repository(tmp_path: Path, record_minter: Callable[[], str]) -> Path:
+def engine_repository(tmp_path: Path, document_minter: Callable[[], str]) -> Path:
     create_engine_repository(
         into=tmp_path,
         engine_slug="software-design",
@@ -66,7 +66,7 @@ def engine_repository(tmp_path: Path, record_minter: Callable[[], str]) -> Path:
         today=datetime.date(2026, 11, 25),
         lock=None,
         mint_engine_uuid=lambda: fixed_uuid(99, 4),
-        mint_registry_uuid=record_minter,
+        mint_registry_uuid=document_minter,
     )
     return tmp_path
 

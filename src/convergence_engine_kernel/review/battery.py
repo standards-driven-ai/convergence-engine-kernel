@@ -11,11 +11,12 @@ import yaml
 from convergence_engine_kernel.atomic_files import create_atomically
 from convergence_engine_kernel.clock import today as utc_today
 from convergence_engine_kernel.context_retrieval.review_context import ChangedPath, reviewer_context_lines
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.grants.chain import chain_problems, grant_records
+from convergence_engine_kernel.grants.documents import GrantVocabularies, fields_of, read_members_and_grants
 from convergence_engine_kernel.grants.model import mark_from_fields
-from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, read_members_and_grants
-from convergence_engine_kernel.grants.workspaces import records_at
+from convergence_engine_kernel.grants.workspaces import documents_at
 from convergence_engine_kernel.identity import mint_standing_uuid, mint_time_ordered_uuid
 from convergence_engine_kernel.kernel_data import (
     REVIEW_FINDINGS_PATTERN,
@@ -30,7 +31,6 @@ from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.markdown import section_text
 from convergence_engine_kernel.modules.loading import kinds_in_force
-from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.config import (
     CONFIG_FILE,
     LOCAL_CONFIG_FILE,
@@ -101,7 +101,7 @@ def _load_yaml(path: Path) -> object:
     try:
         return yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as error:
-        raise MalformedRecord(f"{path.name} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{path.name} does not parse: {str(error).splitlines()[0]}") from error
 
 
 def local_config_paths(root: Path) -> list[Path]:
@@ -114,7 +114,7 @@ def local_config_paths(root: Path) -> list[Path]:
 def read_review_config(root: Path) -> ReviewConfig:
     path = root / CONFIG_FILE
     if not path.is_file():
-        raise MalformedRecord(f"{CONFIG_FILE} not found in {root}; the review battery needs it to know what to select")
+        raise MalformedDocument(f"{CONFIG_FILE} not found in {root}; the review battery needs it to know what to select")
     return config_from_mappings(
         _load_yaml(path),
         tuple(_load_yaml(local) for local in local_config_paths(root)),
@@ -136,7 +136,7 @@ def target_branch(root: Path, base: str | None) -> str:
     try:
         return committed_base(yaml.safe_load(committed))
     except yaml.YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} on the default branch {default} does not parse: {str(error).splitlines()[0]}") from None
+        raise MalformedDocument(f"{CONFIG_FILE} on the default branch {default} does not parse: {str(error).splitlines()[0]}") from None
 
 
 @dataclass(frozen=True)
@@ -201,7 +201,7 @@ def load_change_set(
     request = _changed_files(root, start, head, generated_files)
     since_commit = None if since_reviewed_head is None else reviewed_since(root, since_reviewed_head, start, head)
     reviewed = request if since_commit is None else _changed_files(root, since_commit, head, generated_files)
-    records, signed = change_records_signed(request.files)
+    documents, signed = change_records_signed(request.files)
     return ChangeSet(
         base,
         start,
@@ -211,7 +211,7 @@ def load_change_set(
         reviewed.version_bump_only,
         committed_sign_off(root, start, list(request.touched)),
         signed,
-        records,
+        documents,
         since_commit,
     )
 
@@ -220,15 +220,15 @@ def change_records_signed(files: tuple[ChangedFile, ...]) -> tuple[tuple[str, ..
     """The Change records the request adds or changes, and whether every one carries a member's signature (`ratified`);
     a request with none is unsigned. Whether a signature counts is the gate's to decide (`engine-review gate`)."""
     kinds = kernel_kinds()
-    records = [
+    documents = [
         changed
         for changed in files
         if changed.after_text is not None
         and (located := kinds.locate(PurePosixPath(changed.path))) is not None
         and located.kind.name == CHANGE_KIND
     ]
-    signed = bool(records) and all("ratified" in (fields_of(changed.after_text or "") or {}) for changed in records)
-    return tuple(changed.path for changed in records), signed
+    signed = bool(documents) and all("ratified" in (fields_of(changed.after_text or "") or {}) for changed in documents)
+    return tuple(changed.path for changed in documents), signed
 
 
 def committed_sign_off(root: Path, commit: str, paths: list[str]) -> SignOffRequirement:
@@ -242,9 +242,9 @@ def committed_sign_off(root: Path, commit: str, paths: list[str]) -> SignOffRequ
         try:
             parsed = yaml.safe_load(committed)
         except yaml.YAMLError as error:
-            raise MalformedRecord(f"{file_path} at the base commit {commit[:12]} does not parse: {str(error).splitlines()[0]}") from None
+            raise MalformedDocument(f"{file_path} at the base commit {commit[:12]} does not parse: {str(error).splitlines()[0]}") from None
         if not isinstance(parsed, Mapping):
-            raise MalformedRecord(f"{file_path} at the base commit {commit[:12]} must be a mapping")
+            raise MalformedDocument(f"{file_path} at the base commit {commit[:12]} must be a mapping")
         return parsed
 
     return sign_off_requirement(CONFIG_FILE, paths, read)
@@ -269,7 +269,7 @@ def scope_change(
 
 
 def gate_merge(root: Path, base: str | None, head: str, read_workspace: WorkspaceReader | None = None) -> list[str]:
-    """The pre-merge gate: every mark the request adds, changes or removes, and every record changed under a mark, is
+    """The pre-merge gate: every mark the request adds, changes or removes, and every document changed under a mark, is
     covered by a statement its member signed with a key listed before the request (statements/gate.py). Where members
     and grants do not govern, an official repository, nothing is checked and no workspace is read. The marks
     are those of every kind in force at each path, the selected standard modules' included, read at `root` as lint reads them."""
@@ -288,7 +288,7 @@ def members_and_grants_govern(root: Path, base: str | None, head: str) -> bool:
 
 
 def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader | None = None) -> Members:
-    """The members as they stand before the working tree's request, for `engine-record sign-statement`; refused in an
+    """The members as they stand before the working tree's request, for `engine-document sign-statement`; refused in an
     official repository, which takes no signed statements."""
     kinds = kernel_kinds()
     start = merge_base(root, base, WORKING_TREE)
@@ -345,7 +345,7 @@ def reviewer_templates() -> ReviewerTemplates:
 def findings_contract() -> str:
     found = section_text(read_kernel_file(REVIEW_FINDINGS_PATTERN), "Shape", 2)
     if not found:
-        raise MalformedRecord(f"{REVIEW_FINDINGS_PATTERN} has no `## Shape` section")
+        raise MalformedDocument(f"{REVIEW_FINDINGS_PATTERN} has no `## Shape` section")
     return found
 
 
@@ -375,11 +375,11 @@ def reviewer_files_for_new_engine(config_text: str) -> list[PlannedFile]:
     try:
         raw = yaml.safe_load(config_text)
     except yaml.YAMLError as error:
-        raise MalformedRecord(f"the engine template {CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"the engine template {CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
     config = config_from_mappings(raw, (), read_vocabulary("battery-modes"))
     kernel_root = kernel_data_root()
     selected = selected_guardrails(config, available_guardrails(kernel_root, kernel_root))
-    identities = ReviewerIdentities({}, mint_standing_uuid, lambda record_uuid: FIRST_VERSION)
+    identities = ReviewerIdentities({}, mint_standing_uuid, lambda document_uuid: FIRST_VERSION)
     return plan_reviewer_files(selected, config.agent_models, reviewer_templates(), findings_contract(), identities)
 
 
@@ -442,10 +442,10 @@ def explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, s
     """A selected blind-reading guardrail's readers and the one task they share: only the reviewed diff."""
     scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     if guardrail_slug not in scope.selection.selected:
-        raise MalformedRecord(f"guardrail:{guardrail_slug} is not selected or no changed path is on its surfaces")
+        raise MalformedDocument(f"guardrail:{guardrail_slug} is not selected or no changed path is on its surfaces")
     guardrail = scope.selection.selected[guardrail_slug][0]
     if guardrail.review_pass != BLIND_READING:
-        raise MalformedRecord(f"guardrail:{guardrail_slug} is not a {BLIND_READING} guardrail")
+        raise MalformedDocument(f"guardrail:{guardrail_slug} is not a {BLIND_READING} guardrail")
     readers = agent_names(guardrail)
     require_agent_definitions(root, readers)
     return BlindReading(reader_task(reviewed_diff(root, scope.change_set)), readers)
@@ -486,7 +486,7 @@ def base_disclosure_settings(root: Path, commit: str) -> CommittedDisclosureSett
     committed = file_at(root, commit, CONFIG_FILE)
     try:
         settings = committed_disclosure_settings(yaml.safe_load(committed) if committed is not None else None)
-    except (yaml.YAMLError, MalformedRecord) as error:
+    except (yaml.YAMLError, MalformedDocument) as error:
         first_line = str(error).splitlines()[0]
         raise DisclosureRefused(
             f"{CONFIG_FILE} at the base commit {commit[:12]} does not parse, so nothing is sent: {first_line}"
@@ -527,7 +527,7 @@ def _require_entitled(root: Path, commit: str, permission: RatificationMark, rea
     kinds = kernel_kinds()
     vocabularies = GrantVocabularies.of(kernel_vocabularies(kinds))
     workspace_uuid = permission.grant.get("workspace_uuid")
-    found = records_at(root, commit, "this repository") if workspace_uuid is None else read_workspace(workspace_uuid)
+    found = documents_at(root, commit, "this repository") if workspace_uuid is None else read_workspace(workspace_uuid)
     if found.unresolved is not None:
         raise DisclosureRefused(f"the permission's grant cannot be checked, so nothing is sent: {found.unresolved}")
     mark = mark_from_fields(
@@ -546,7 +546,7 @@ def _require_entitled(root: Path, commit: str, permission: RatificationMark, rea
 
 def _closed_question_settings(config: ReviewConfig, gate: DisclosureGate) -> ClosedQuestionSettings:
     if config.closed_questions is None:
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"{CONFIG_FILE} has no `closed_questions` settings, so no hybrid guardrail can ask the closed-question service"
         )
     refusal = sending_refusal(gate)
@@ -682,7 +682,7 @@ def fixture_reviewer(root: Path, guardrail_slug: str) -> str:
     config = read_review_config(root)
     guardrails = {guardrail.slug: guardrail for guardrail in selected_guardrails(config, available_guardrails(root, kernel_data_root()))}
     if guardrail_slug not in guardrails or guardrails[guardrail_slug].review_pass != CHECKLIST:
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"guardrail:{guardrail_slug} is not a selected {CHECKLIST} guardrail, so it has no reviewer to send fixtures to"
         )
     name = agent_names(guardrails[guardrail_slug])[0]

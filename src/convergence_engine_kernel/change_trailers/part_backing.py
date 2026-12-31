@@ -1,13 +1,13 @@
 """CHANGED_PART_BACKED: a part of a standard a range adds or changes is named, in `backs_section`, by a Decision the range
 adds (decision:2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them).
 
-A standard and its parts are what `STANDARD_BACKED` reads: a record of a standard kind (a registry that is not an index
+A standard and its parts are what `STANDARD_BACKED` reads: a document of a standard kind (a registry that is not an index
 included), whose parts are its headings below the title; a heading under a named part takes that part's backing. What
 the range did to each standard is the diff from the base (where it meets the head) to the head, mapped to headings
 (`section_alterations`). The check reads only a standard whose header, at the head, names a Decision the range adds; a
 standard changed with no new Decision behind it is outside this check.
 
-A correction alters no meaning (`guideline:versioning` § A Record's Number), so it needs no Decision: a part every commit
+A correction alters no meaning (`guideline:versioning` § A Document's Number), so it needs no Decision: a part every commit
 of the range changed under Changes recording the standard as `corrected` is exempt. The exemption is read per top-level
 part, from each commit's own diff, and fails closed: a commit naming no Change, or any Change that alters the standard,
 leaves the part to be backed.
@@ -19,12 +19,12 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.change_trailers import git
+from convergence_engine_kernel.document_kinds import BACKS_SECTION_FIELD
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.lint.repository_checks import STANDARD_RECORD_KINDS
+from convergence_engine_kernel.lint.repository_checks import STANDARD_DOCUMENT_KINDS
 from convergence_engine_kernel.markdown import headings
-from convergence_engine_kernel.record_kinds import BACKS_SECTION_FIELD
 from convergence_engine_kernel.section_alterations import (
     ADDED,
     REMOVED,
@@ -56,9 +56,9 @@ class NewBacking:
         return self.whole or bool(self.named)
 
 
-def record_kind_of(fields: Mapping[str, Any] | None) -> str | None:
-    """A record's kind, read from its first header field (`{kind}_uuid`) when that holds a UUID; a template's placeholder
-    is no record."""
+def document_kind_of(fields: Mapping[str, Any] | None) -> str | None:
+    """A document's kind, read from its first header field (`{kind}_uuid`) when that holds a UUID; a template's placeholder
+    is no document."""
     if not fields:
         return None
     first, value = next(iter(fields.items()))
@@ -70,7 +70,11 @@ def new_backing(fields: Mapping[str, Any], new_decisions: frozenset[str]) -> New
     whole = False
     for value in fields.values():
         for entry in value if isinstance(value, list) else [value]:
-            if not isinstance(entry, dict) or entry.get("record_kind") != DECISION_KIND or entry.get("record_uuid") not in new_decisions:
+            if (
+                not isinstance(entry, dict)
+                or entry.get("document_kind") != DECISION_KIND
+                or entry.get("document_uuid") not in new_decisions
+            ):
                 continue
             part = entry.get(BACKS_SECTION_FIELD)
             if isinstance(part, str):
@@ -127,10 +131,10 @@ def corrected_parts(commit_alterations: Iterable[tuple[bool, FileAlteration]]) -
     return frozenset(correcting - altering)
 
 
-def only_corrects(change_uuids: Iterable[str], record_uuid: str, change_effects: Mapping[str, Mapping[str, str]]) -> bool:
+def only_corrects(change_uuids: Iterable[str], document_uuid: str, change_effects: Mapping[str, Mapping[str, str]]) -> bool:
     """Whether a commit's Changes all record the standard as `corrected`; a commit naming none does not. Pure."""
     named = list(change_uuids)
-    return bool(named) and all(change_effects.get(change_uuid, {}).get(record_uuid) == CORRECTED_EFFECT for change_uuid in named)
+    return bool(named) and all(change_effects.get(change_uuid, {}).get(document_uuid) == CORRECTED_EFFECT for change_uuid in named)
 
 
 def _alteration_against(root: Path, parent: str, commit: str, path: str) -> FileAlteration | None:
@@ -160,7 +164,7 @@ def resolved_by_merge(against_parents: Iterable[FileAlteration | None]) -> FileA
 
 
 def _commit_alterations(
-    root: Path, commits: Iterable[git.CommitFacts], path: str, record_uuid: str, change_effects: Mapping[str, Mapping[str, str]]
+    root: Path, commits: Iterable[git.CommitFacts], path: str, document_uuid: str, change_effects: Mapping[str, Mapping[str, str]]
 ) -> list[tuple[bool, FileAlteration]]:
     """What each commit of the range did to one standard, with whether it only corrects it; a merge counts only for what
     it resolved."""
@@ -172,13 +176,13 @@ def _commit_alterations(
         against = [_alteration_against(root, parent, commit.commit, path) for parent in parents]
         altered = against[0] if len(against) == 1 else resolved_by_merge(against)
         if altered is not None:
-            found.append((only_corrects(commit.change_uuids, record_uuid, change_effects), altered))
+            found.append((only_corrects(commit.change_uuids, document_uuid, change_effects), altered))
     return found
 
 
 def _uuid_kind_and_fields(text: str | None) -> tuple[str | None, Mapping[str, Any]]:
     fields = front_matter_fields(text) if text is not None else None
-    return record_kind_of(fields), fields or {}
+    return document_kind_of(fields), fields or {}
 
 
 def changed_part_findings(
@@ -186,7 +190,7 @@ def changed_part_findings(
 ) -> list[Finding]:
     """CHANGED_PART_BACKED over a range: two `git cat-file` reads and one `git diff`, however many standards it touches,
     and a diff per commit only for a standard with a part no new Decision names. `change_effects` maps each Change at the
-    head to the effect it records on each record it covers."""
+    head to the effect it records on each document it covers."""
     start = git.merge_base(root, base, head) or base
     changed = sorted(path for path in git.tree_differences(root, start, head) if path.endswith(".md") and not is_change_record_path(path))
     if not changed:
@@ -201,7 +205,7 @@ def changed_part_findings(
     standards: dict[str, NewBacking] = {}
     for path in changed:
         kind, fields = _uuid_kind_and_fields(texts.get(f"{head}:{path}"))
-        if (kind in STANDARD_RECORD_KINDS or kind == REGISTRY_KIND) and path not in index_registries:
+        if (kind in STANDARD_DOCUMENT_KINDS or kind == REGISTRY_KIND) and path not in index_registries:
             backing = new_backing(fields, frozenset(new_decisions))
             if backing.any:
                 standards[path] = backing
@@ -223,8 +227,8 @@ def changed_part_findings(
         if altered.whole is None and unbacked_parts(altered, backing, top_parts):
             commits = git.commits_in_range(root, start, head) if commits is None else commits
             _, fields = _uuid_kind_and_fields(new_text)
-            record_uuid = str(next(iter(fields.values())))
-            exempt = corrected_parts(_commit_alterations(root, commits, path, record_uuid, change_effects))
+            document_uuid = str(next(iter(fields.values())))
+            exempt = corrected_parts(_commit_alterations(root, commits, path, document_uuid, change_effects))
             kept = tuple(alteration for alteration in altered.sections if top_part(alteration) not in exempt)
             altered = FileAlteration(altered.whole, altered.header, kept)
         findings += [Finding(CHECK_ID, path, message) for message in unbacked_parts(altered, backing, top_parts)]

@@ -2,16 +2,16 @@
 backlog_item_uuid: 136333e2-d2aa-4aa8-ae83-4e62a6098f55
 backlog_item_slug: interconnection-map
 title: "A map of how public material, repositories, experiments and measurements connect, so a change names what else must change"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-31
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "a change to one part leaves another out of date that nothing flagged; or on request"
 concerns: [repository-structure, documentation]
 cites_guidelines:
-  - {record_kind: guideline, record_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, record_title: "Finding Context"}
+  - {document_kind: guideline, document_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, document_title: "Finding Context"}
 ---
 
 # A map of how public material, repositories, experiments and measurements connect, so a change names what else must change
@@ -26,9 +26,9 @@ Public material states what the repositories do and what the measurements showed
 
 ## Context to Resume
 
-- `guideline:finding-context` covers this within one repository: `task context -- reach` and `cited-by` name what a change to a record reaches, from typed relationships. Nothing spans repositories, or material outside them, such as a site or a post.
-- A Change records what changed in a record; versions say which text a citation names (`guideline:versioning`). A map would need the same for material outside the records: what each part cites, and at which version.
-- Open questions: whether the map is a record kind of its own, a registry, or an index the context tool builds; whether material outside the repositories is described by records in a repository that owns it; and how a measurement is tied to the claims it supports.
+- `guideline:finding-context` covers this within one repository: `task context -- reach` and `cited-by` name what a change to a document reaches, from typed relationships. Nothing spans repositories, or material outside them, such as a site or a post.
+- A Change records what changed in a document; versions say which text a citation names (`guideline:versioning`). A map would need the same for material outside the documents: what each part cites, and at which version.
+- Open questions: whether the map is a document kind of its own, a registry, or an index the context tool builds; whether material outside the repositories is described by documents in a repository that owns it; and how a measurement is tied to the claims it supports.
 
 ## Intended Shape
 

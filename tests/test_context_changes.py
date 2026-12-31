@@ -26,7 +26,7 @@ CHANGE_TWO = "01a29000-0000-7000-8000-000000000002"
 CHANGE_SQUASHED = "01a29000-0000-7000-8000-000000000003"
 MANY = 40
 KERNEL_RECIPE_SETS = {
-    "edit-record": "decided",
+    "edit-document": "decided",
     "change": "decided",
     "change-impact": "exploratory",
     "artifact": "exploratory",
@@ -50,27 +50,28 @@ def commit(root: Path, message: str, change_uuid: str | None = None) -> None:
     git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message, *trailer)
 
 
-def guideline(slug: str, record_uuid: str, title: str, body: str = "") -> str:
+def guideline(slug: str, document_uuid: str, title: str, body: str = "") -> str:
     return (
-        f'---\nguideline_uuid: {record_uuid}\nguideline_slug: {slug}\ntitle: "{title}"\nrecord_schema_version: 3\nstanding: active\n---\n\n'
+        f'---\nguideline_uuid: {document_uuid}\nguideline_slug: {slug}\ntitle: "{title}"\n'
+        "document_schema_version: 4\nstanding: active\n---\n\n"
         f"# {title}\n\n## Rule\n\n{body or 'Keep it short.'}\n"
     )
 
 
 def change(slug: str, change_uuid: str, covers: str, extra: str = "") -> str:
     return (
-        f'---\nchange_uuid: {change_uuid}\nchange_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 2\n'
+        f'---\nchange_uuid: {change_uuid}\nchange_slug: {slug}\ntitle: "{slug}"\ndocument_schema_version: 2\n'
         "scope: {scope_kind: repository-wide}\n"
-        f"concerns: [efficiency]\ncovers_records: [{covers}]\n{extra}---\n\n# {slug}\n\n## Change\n\nIt changed.\n\n"
+        f"concerns: [efficiency]\ncovers_documents: [{covers}]\n{extra}---\n\n# {slug}\n\n## Change\n\nIt changed.\n\n"
         "## Rationale\n\nBecause.\n\n## Consequences\n\nNone.\n"
     )
 
 
 CONFORMS = (
     "conforms_to:\n"
-    f'  - {{record_kind: guideline, record_uuid: {OTHER_GUIDELINE_UUID}, record_title: "Other", section: "Rule", version: v1}}\n'
+    f'  - {{document_kind: guideline, document_uuid: {OTHER_GUIDELINE_UUID}, document_title: "Other", section: "Rule", version: v1}}\n'
     "relies_on_assumptions:\n"
-    f'  - {{record_kind: assumption, record_uuid: {MISSING_ASSUMPTION_UUID}, record_title: "Not here"}}\n'
+    f'  - {{document_kind: assumption, document_uuid: {MISSING_ASSUMPTION_UUID}, document_title: "Not here"}}\n'
 )
 
 
@@ -89,7 +90,7 @@ def repository(tmp_path: Path) -> Path:
     write(
         tmp_path,
         "changes/2026/12/22/change-one.md",
-        change("change-one", CHANGE_ONE, f"{{record_uuid: {GUIDELINE_UUID}, effect: altered}}", CONFORMS),
+        change("change-one", CHANGE_ONE, f"{{document_uuid: {GUIDELINE_UUID}, effect: altered}}", CONFORMS),
     )
     for number in range(MANY):
         write(tmp_path, f"many/file_{number:03}.py", f"N = {number + 1}\n")
@@ -97,7 +98,7 @@ def repository(tmp_path: Path) -> Path:
     write(
         tmp_path,
         "changes/2026/12/22/change-two.md",
-        change("change-two", CHANGE_TWO, f"{{record_uuid: {OTHER_GUIDELINE_UUID}, effect: altered}}"),
+        change("change-two", CHANGE_TWO, f"{{document_uuid: {OTHER_GUIDELINE_UUID}, effect: altered}}"),
     )
     write(tmp_path, "guidelines/other.md", guideline("other", OTHER_GUIDELINE_UUID, "The Other Rule", "Say why."))
     write(tmp_path, "src/b.py", "B = 2\n")
@@ -109,7 +110,7 @@ def repository(tmp_path: Path) -> Path:
     write(
         tmp_path,
         "changes/2026/12/22/squashed.md",
-        change("squashed", CHANGE_SQUASHED, f"{{record_uuid: {GUIDELINE_UUID}, effect: corrected}}"),
+        change("squashed", CHANGE_SQUASHED, f"{{document_uuid: {GUIDELINE_UUID}, effect: corrected}}"),
     )
     write(tmp_path, "src/c.py", "C = 1\n")
     write(tmp_path, "guidelines/rule.md", guideline("rule", GUIDELINE_UUID, "The Rule", "Keep it shorter, always."))
@@ -223,10 +224,10 @@ def test_a_change_gives_what_it_covers_with_effect_and_version(repository: Path,
     rows = {(edge[1], edge[2]): edge[3] for edge in edges(out)}
     assert rows[("covers (altered)", "`guideline:rule`")] == "v2"  # merged on main: it made the rule's second version
     assert rows[("conforms to (§ Rule)", "`guideline:other`")] == "v1"
-    assert ("relies on", f"`record {MISSING_ASSUMPTION_UUID}`") in rows
+    assert ("relies on", f"`document {MISSING_ASSUMPTION_UUID}`") in rows
     found = items(out)
     assert found["guideline:rule"][0] == "guideline"
-    assert found[f"record {MISSING_ASSUMPTION_UUID}"][0] == "not held here"
+    assert found[f"document {MISSING_ASSUMPTION_UUID}"][0] == "not held here"
     assert not commit_lines(out) and "Commits are left out: --commits" in out
     assert "diff --git" not in out
 
@@ -237,8 +238,8 @@ def test_diffs_come_only_when_asked(repository: Path, capsys: pytest.CaptureFixt
     assert commit_lines(out)["change:change-one"][1]  # a patch comes with its commit
 
 
-def test_edit_record_lists_the_changes_that_made_it(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _, out = run(repository, capsys, "gather", "edit-record", "guideline:rule")
+def test_edit_document_lists_the_changes_that_made_it(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "edit-document", "guideline:rule")
     made = {edge[2] for edge in edges(out) if edge[1] == "made by"}
     assert names(", ".join(made)) == {"change:squashed", "change:change-one"}
     assert items(out)["change:change-one"][4] == "listed"
@@ -343,7 +344,7 @@ def test_known_names_what_the_session_holds_and_gives_it_again_once_changed(repo
 
 def test_gather_text_with_known_leaves_out_what_the_session_holds(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     run(repository, capsys, "read", "guideline:rule", "--known", "s")
-    _, out = run(repository, capsys, "gather", "edit-record", "guideline:rule", "--text", "--known", "s")
+    _, out = run(repository, capsys, "gather", "edit-document", "guideline:rule", "--text", "--known", "s")
     assert 'key="guideline:rule"' not in out and "delivered in this session" in out
     assert call_log.delivered_in_session(repository, "s").keys() >= {GUIDELINE_UUID}  # kept by UUID, shown by ID
 
@@ -387,7 +388,7 @@ MANY_PATHS = [f"many/file_{number:03}.py" for number in range(MANY)]
     "command",
     [
         ["gather", "artifact"],
-        ["gather", "edit-record"],
+        ["gather", "edit-document"],
         ["gather", "change-impact"],
         ["governs"],
         ["cited-by"],
@@ -413,8 +414,8 @@ def test_edges_group_by_source_then_by_target() -> None:
     bundle = Bundle("t", ["a", "b"])
     for subject in ("a", "b"):
         bundle.add_edge(BundleEdge(subject, "made by", "change:x"))
-    for record in ("r1", "r2"):
-        bundle.add_edge(BundleEdge("change:x", "covers", record, "v2", "altered"))
+    for document in ("r1", "r2"):
+        bundle.add_edge(BundleEdge("change:x", "covers", document, "v2", "altered"))
     rows = bundles.grouped_edges(bundle.edges)
     assert [(row.sources, row.targets) for row in rows] == [(("a", "b"), ("change:x",)), (("change:x",), ("r1", "r2"))]
 
@@ -467,9 +468,9 @@ def test_tiers_are_given_in_order_while_they_fit() -> None:
 def test_the_index_schema_holds_each_links_version_and_effect(repository: Path) -> None:
     index = open_current_index(repository)
     rows = index.conn.execute(
-        "SELECT relation, version, effect FROM links WHERE relation IN ('covers_records', 'conforms_to') ORDER BY 1, 3"
+        "SELECT relation, version, effect FROM links WHERE relation IN ('covers_documents', 'conforms_to') ORDER BY 1, 3"
     ).fetchall()
-    assert ("conforms_to", "v1", None) in rows and ("covers_records", None, "altered") in rows
+    assert ("conforms_to", "v1", None) in rows and ("covers_documents", None, "altered") in rows
     index.conn.close()
     assert isinstance(index.conn, sqlite3.Connection)
 
@@ -526,7 +527,7 @@ def test_a_standard_shows_the_changes_that_altered_each_section(repository: Path
     assert "Changes by section: § Rule: change:change-two" in other
 
 
-def test_a_record_with_no_section_altered_by_a_change_shows_none(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_document_with_no_section_altered_by_a_change_shows_none(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _, out = run(repository, capsys, "show", "change:change-two")
     assert "Changes by section" not in out and "Sections altered in guidelines/other.md: § Rule" in out
 
@@ -539,7 +540,7 @@ def _same_second_repository(root: Path, rounds: int) -> list[str]:
     for number in range(rounds):
         change_uuid = fixed_uuid(900 + number, version=7)
         write(root, "guidelines/rule.md", guideline("rule", GUIDELINE_UUID, "The Rule", f"Round {number}."))
-        covers = f"{{record_uuid: {GUIDELINE_UUID}, effect: altered}}"
+        covers = f"{{document_uuid: {GUIDELINE_UUID}, effect: altered}}"
         write(root, f"changes/2026/12/28/round-{number}.md", change(f"round-{number}", change_uuid, covers))
         subprocess.run(["git", "-C", str(root), "add", "-A"], check=True, env=env)
         message = ["-m", f"Round {number}", "--trailer", f"Change-UUID: {change_uuid}"]
@@ -563,7 +564,7 @@ def test_commits_made_in_one_second_are_ordered_newest_first_by_history_not_by_h
 
 def _commit_bundle() -> Bundle:
     bundle = Bundle("t", ["src/a.py"])
-    bundle.add_item(Item("change:one", "change", "One", record_uuid="u-1"))
+    bundle.add_item(Item("change:one", "change", "One", document_uuid="u-1"))
     for key, title in (("aaaaaaaaaaaa", "Touches a"), ("bbbbbbbbbbbb", "Touches only b")):
         bundle.add_item(Item(key, bundles.COMMIT, title, detail=f"2026-12-29; {title}"))
         bundle.add_edge(BundleEdge("change:one", bundles.COMMIT, key))
@@ -600,7 +601,7 @@ def test_listed_rows_leave_out_nothing_the_manifest_shows_and_render_withholds_t
 def test_a_changed_row_has_another_digest() -> None:
     before = set(bundles.listed_rows(_commit_bundle()))
     bundle = _commit_bundle()
-    bundle.items["u-1"] = Item("change:one", "change", "One, retitled", record_uuid="u-1")
+    bundle.items["u-1"] = Item("change:one", "change", "One, retitled", document_uuid="u-1")
     rendered = bundles.render_manifest(bundle, before)
     assert "One, retitled" in rendered and "left out: 0 item(s), 1 edge(s), 1 commit line(s)" in rendered
 
@@ -685,8 +686,10 @@ def _migrated(repository: Path, covers: str) -> None:
     commit(repository, "Migrate", MIGRATION)
 
 
-def test_a_change_that_only_migrated_a_record_is_left_out_and_counted(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _migrated(repository, f"{{record_uuid: {OTHER_GUIDELINE_UUID}, effect: migrated}}, {{record_uuid: {GUIDELINE_UUID}, effect: altered}}")
+def test_a_change_that_only_migrated_a_document_is_left_out_and_counted(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _migrated(
+        repository, f"{{document_uuid: {OTHER_GUIDELINE_UUID}, effect: migrated}}, {{document_uuid: {GUIDELINE_UUID}, effect: altered}}"
+    )
     _, out = run(repository, capsys, "gather", "artifact", "guidelines/other.md", "src/b.py")
     made = {(edge[0], target) for edge in edges(out) if edge[1] == "made by" for target in names(edge[2])}
     assert ("`guidelines/other.md`", "change:migration") not in {(s, t) for s, t in made}
@@ -697,12 +700,12 @@ def test_a_change_that_only_migrated_a_record_is_left_out_and_counted(repository
 
 
 def test_a_migration_only_change_is_left_out_of_every_file_it_touched(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _migrated(repository, f"{{record_uuid: {OTHER_GUIDELINE_UUID}, effect: migrated}}")
+    _migrated(repository, f"{{document_uuid: {OTHER_GUIDELINE_UUID}, effect: migrated}}")
     _, out = run(repository, capsys, "gather", "artifact", "guidelines/other.md", "src/b.py")
     assert "change:migration" not in items(out) and "1 Change(s) that only migrated" in out
 
 
-def test_a_change_that_altered_a_record_is_never_left_out(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _migrated(repository, f"{{record_uuid: {OTHER_GUIDELINE_UUID}, effect: altered}}")
+def test_a_change_that_altered_a_document_is_never_left_out(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _migrated(repository, f"{{document_uuid: {OTHER_GUIDELINE_UUID}, effect: altered}}")
     _, out = run(repository, capsys, "gather", "artifact", "guidelines/other.md")
     assert "change:migration" in items(out) and "only migrated" not in out

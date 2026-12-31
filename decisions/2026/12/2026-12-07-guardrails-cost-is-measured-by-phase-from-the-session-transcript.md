@@ -2,14 +2,14 @@
 decision_uuid: 82684563-8cfe-4ceb-8eaa-b7d4e4fe1d30
 decision_slug: 2026-12-07-guardrails-cost-is-measured-by-phase-from-the-session-transcript
 title: "What guardrails cost is measured by phase, from the session's own transcript, and reported per domain across runs"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-07
 concerns: [efficiency, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 
 # What guardrails cost is measured by phase, from the session's own transcript, and reported per domain across runs

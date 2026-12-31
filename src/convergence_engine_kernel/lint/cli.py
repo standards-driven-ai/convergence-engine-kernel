@@ -1,4 +1,4 @@
-"""engine-lint: lint a convergence engine repository (or the kernel's own) against the kernel's record shapes."""
+"""engine-lint: lint a convergence engine repository (or the kernel's own) against the kernel's document shapes."""
 
 import argparse
 import sys
@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="engine-lint",
         description=(
-            "Lint a repository's records, registries, engine identity and forbidden terms;"
+            "Lint a repository's documents, registries, engine identity and forbidden terms;"
             " `engine-lint commits --base REF` checks a range of commits; `engine-lint commit-timezone`, from a commit hook,"
             " the zone of the commit being made."
         ),
@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="REV",
         help="check titles only in files that differ from this commit or are untracked (default: HEAD; a pull request passes its base)",
     )
-    parser.add_argument("--all-titles", action="store_true", help="check the title of every record, changed or not")
+    parser.add_argument("--all-titles", action="store_true", help="check the title of every document, changed or not")
     arguments = parser.parse_args(given)
 
     root = Path(arguments.root).resolve()

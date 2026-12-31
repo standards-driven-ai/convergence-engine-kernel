@@ -2,16 +2,16 @@
 backlog_item_uuid: b0a2d6a9-f94d-46ee-8d01-fe99d36b94ab
 backlog_item_slug: blind-readers-on-other-harnesses
 title: "Run the blind readers headless on their pinned OpenCode models, and on harnesses added later"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "A provider for the readers' pinned OpenCode models is configured, or another harness is added"
 concerns: [guardrails]
 cites_decisions:
-  - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on two different pinned models, and may run headless"}
+  - {document_kind: decision, document_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, document_title: "The two blind readers run on two different pinned models, and may run headless"}
 ---
 
 # Run the blind readers headless on their pinned OpenCode models, and on harnesses added later

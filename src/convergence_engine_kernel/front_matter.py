@@ -1,4 +1,4 @@
-"""Splitting a Markdown record into its YAML front matter and its body."""
+"""Splitting a Markdown document into its YAML front matter and its body."""
 
 import json
 from dataclasses import dataclass
@@ -10,7 +10,7 @@ _DELIMITER = "---"
 
 
 @dataclass(frozen=True)
-class SplitRecord:
+class SplitDocument:
     front_matter_text: str | None
     body: str
 
@@ -21,14 +21,14 @@ class ParsedFrontMatter:
     error: str | None
 
 
-def split_front_matter(text: str) -> SplitRecord:
+def split_front_matter(text: str) -> SplitDocument:
     lines = text.splitlines(keepends=True)
     if not lines or lines[0].rstrip("\r\n") != _DELIMITER:
-        return SplitRecord(front_matter_text=None, body=text)
+        return SplitDocument(front_matter_text=None, body=text)
     for index in range(1, len(lines)):
         if lines[index].rstrip("\r\n") == _DELIMITER:
-            return SplitRecord(front_matter_text="".join(lines[1:index]), body="".join(lines[index + 1 :]))
-    return SplitRecord(front_matter_text=None, body=text)
+            return SplitDocument(front_matter_text="".join(lines[1:index]), body="".join(lines[index + 1 :]))
+    return SplitDocument(front_matter_text=None, body=text)
 
 
 def parse_front_matter(front_matter_text: str) -> ParsedFrontMatter:

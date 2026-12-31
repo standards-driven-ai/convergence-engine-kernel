@@ -2,13 +2,13 @@
 guideline_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568
 guideline_slug: review-battery
 title: "Review Battery"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 ---
 
 # Review Battery
 
-The contract every guardrail and every review-battery run follows, in the kernel and in every engine. Why the battery is a kernel tool and each repository selects its own guardrails: `decision:2026-11-27-the-review-battery-is-a-kernel-tool`. The `guardrail` record kind's fields: `artifact-types/registry.md` § Guardrail.
+The contract every guardrail and every review-battery run follows, in the kernel and in every engine. Why the battery is a kernel tool and each repository selects its own guardrails: `decision:2026-11-27-the-review-battery-is-a-kernel-tool`. The `guardrail` document kind's fields: `artifact-types/registry.md` § Guardrail.
 
 ## What Qualifies as a Guardrail
 
@@ -36,7 +36,7 @@ The `review-battery` skill runs it. Each run:
 
 1. **Lints first**, so no reviewer spends turns on what lint already knows.
 2. **Drafts the description**, so the guardrails that read it can run.
-3. **Scopes once.** `engine-review scope` selects the guardrails; `engine-review write-context` writes the review context: the diff command, the changed files with their surfaces and changed sections, the generated files and the version-bump-only files left out (a file whose every changed line is a `version` line in YAML or TOML; it still selects the guardrails over its surfaces, so versioning checks it), the guardrails selected, forbidden-string matches, the lint output, and what the change touches: what governs each changed file, what each newly cited record is, and what cites each changed record, answered whole by `engine-context-retrieval`. Every reviewer reads it first, reads only the hunks its checklist needs, and asks `engine-context-retrieval` before searching for anything else.
+3. **Scopes once.** `engine-review scope` selects the guardrails; `engine-review write-context` writes the review context: the diff command, the changed files with their surfaces and changed sections, the generated files and the version-bump-only files left out (a file whose every changed line is a `version` line in YAML or TOML; it still selects the guardrails over its surfaces, so versioning checks it), the guardrails selected, forbidden-string matches, the lint output, and what the change touches: what governs each changed file, what each newly cited document is, and what cites each changed document, answered whole by `engine-context-retrieval`. Every reviewer reads it first, reads only the hunks its checklist needs, and asks `engine-context-retrieval` before searching for anything else.
 4. **Runs the reviewers** of each selected guardrail, in parallel, each seeing only the inputs its review pass permits (`registry:review-passes`).
 5. **Gates**: findings are fixed or waived (§ Findings) before the pull request is marked ready or merged.
 6. **Reports** once, in `.claude/guard-reports/` (git-ignored), summarized in the description.
@@ -59,18 +59,18 @@ The `closed_questions` key holds `model` (the service's model ID; the realizatio
 
 ## Standard Module Closed-Question Guardrails
 
-A standard module may declare checks that ask one closed question per item (`artifact-types/registry.md` § Standard Module Manifest, Closed-question providers). Each declares its question and a review-agent form, so every check runs for every group, whether or not it has the closed-question service or an account with credits for it. `engine-review closed-questions --provider {slug} [--session-id {id}] {record …}` runs one standard module's checks on records, in or outside the battery:
+A standard module may declare checks that ask one closed question per item (`artifact-types/registry.md` § Standard Module Manifest, Closed-question providers). Each declares its question and a review-agent form, so every check runs for every group, whether or not it has the closed-question service or an account with credits for it. `engine-review closed-questions --provider {slug} [--session-id {id}] {record …}` runs one standard module's checks on documents, in or outside the battery:
 
-- **The service answers** where `closed_questions` is configured, a client can be made, and the disclosure gates (§ Battery Modes, What may be sent) permit the repository's content. Who wrote or supplied a record makes no difference: it is checked the same way, and the gates decide only whether it may go to the service.
+- **The service answers** where `closed_questions` is configured, a client can be made, and the disclosure gates (§ Battery Modes, What may be sent) permit the repository's content. Who wrote or supplied a document makes no difference: it is checked the same way, and the gates decide only whether it may go to the service.
 - **Everything else is owed to the check's review agent, a subagent of the session, never a pass:** an answer below the confidence threshold, a failed request, a request withheld for a personal detail, and every item when the service is not configured or not permitted. Nothing is answered headless (§ Session Agents). The run lists each owed item, writes them with their checks' review-agent forms to `.claude/guard-reports/{date}-{branch}.closed-questions-{slug}.md`, and exits 3; given `--session-id`, it records them as a run of the kernel's procedure `answer-owed-closed-questions`, which `engine-procedure open`, and so the stop guard, report until each item's `answer` step is recorded. The session's review agent answers each from the brief, yes or no with the passage that decided it; a no is a finding under the check's ID.
 - **Each finding quotes the passage that decided it:** the review agent's quotation, or the item the service judged.
 - **Exit codes:** 0 when every item passed, 1 when there are findings and nothing is owed, 3 when anything is owed.
 
-In the battery, `engine-review write-context --session-id {id}` runs them, in every mode and with no separate command: each closed-question provider of a standard module the repository selects or holds, over the change's records of that standard module's kinds (a record by the `{kind}_uuid` in its front matter). The review context gains a section listing their findings, which gate as violations do, and their owed items, which go to a review agent in the session before the gate.
+In the battery, `engine-review write-context --session-id {id}` runs them, in every mode and with no separate command: each closed-question provider of a standard module the repository selects or holds, over the change's documents of that standard module's kinds (a document by the `{kind}_uuid` in its front matter). The review context gains a section listing their findings, which gate as violations do, and their owed items, which go to a review agent in the session before the gate.
 
 ## Agent Definitions
 
-`engine-review write-reviewers` writes, from the guardrail records, one harness-neutral agent definition per reviewer in `.agent-definitions/agents/` (`guard-{slug}` for a `checklist` guardrail; `guard-{slug}-reader-a` and `-reader-b` for a `blind-reading` one), on the models `agent_models` pins, and the `review-battery` skill in `.agent-definitions/skills/`. `engine-harness install` renders them into each harness's own files (`guideline:harness-support` § Agent and Skill Definitions). Each definition carries its guardrail's question, checklist and findings rules and `pattern:review-findings` § Shape, so a reviewer needs no other file to know its task. The guardrail record stays the owner: the definitions are rewritten, never edited, and `engine-review write-reviewers --check`, run by the pre-commit hook, fails when they differ from what the records and the configuration produce. Generated definitions no selected guardrail needs are removed; a hand-written definition is never touched.
+`engine-review write-reviewers` writes, from the guardrail documents, one harness-neutral agent definition per reviewer in `.agent-definitions/agents/` (`guard-{slug}` for a `checklist` guardrail; `guard-{slug}-reader-a` and `-reader-b` for a `blind-reading` one), on the models `agent_models` pins, and the `review-battery` skill in `.agent-definitions/skills/`. `engine-harness install` renders them into each harness's own files (`guideline:harness-support` § Agent and Skill Definitions). Each definition carries its guardrail's question, checklist and findings rules and `pattern:review-findings` § Shape, so a reviewer needs no other file to know its task. The guardrail document stays the owner: the definitions are rewritten, never edited, and `engine-review write-reviewers --check`, run by the pre-commit hook, fails when they differ from what the documents and the configuration produce. Generated definitions no selected guardrail needs are removed; a hand-written definition is never touched.
 
 ## Session Agents
 
@@ -92,7 +92,7 @@ A guardrail's fixtures (`pattern:guardrail-fixture`) are changes whose right ans
 
 ## Run Log
 
-A brief, committed record of every battery run, so the value of each guardrail and lint check can be judged against its cost over time: the `run_log` record kind (`artifact-types/registry.md` § Run Log), at `guard-log/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml` in the repository changed (the time is `ran_at` in UTC, then the run's own UUID, so two runs on one branch in the same minute never collide), one file per run, never edited once committed, so parallel sessions never conflict. `engine-review new-run-log` writes it with a minted time-ordered UUID, the branch, the mode, the head reviewed (`reviewed_head`, with `--head` when it is not HEAD; on a re-run also `reviewed_since`, from `--since-reviewed-head`; each of the type `commit`, a full, lowercase commit hash, checked by `RUN_LOG`) and the guardrails from the scope; pass the lint findings seen before fixes (`--lint-finding CHECK_ID=COUNT`) and, when the run was measured, the `cost` block `report-costs` printed (`--cost`), then add each catch before committing. `engine-lint` checks every run log.
+A brief, committed record of every battery run, so the value of each guardrail and lint check can be judged against its cost over time: the `run_log` document kind (`artifact-types/registry.md` § Run Log), at `guard-log/{YYYY-MM-DD}-{HHMM}-{branch-slug}-{run-log-uuid}.yaml` in the repository changed (the time is `ran_at` in UTC, then the run's own UUID, so two runs on one branch in the same minute never collide), one file per run, never edited once committed, so parallel sessions never conflict. `engine-review new-run-log` writes it with a minted time-ordered UUID, the branch, the mode, the head reviewed (`reviewed_head`, with `--head` when it is not HEAD; on a re-run also `reviewed_since`, from `--since-reviewed-head`; each of the type `commit`, a full, lowercase commit hash, checked by `RUN_LOG`) and the guardrails from the scope; pass the lint findings seen before fixes (`--lint-finding CHECK_ID=COUNT`) and, when the run was measured, the `cost` block `report-costs` printed (`--cost`), then add each catch before committing. `engine-lint` checks every run log.
 
 ```yaml
 run_log_uuid: 01a21fa3-e2dd-73f4-a26b-381ae0ac8b37

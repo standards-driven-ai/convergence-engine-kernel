@@ -2,17 +2,17 @@
 backlog_item_uuid: a276030a-ba46-4fb9-a6a8-0d6fdb1c3420
 backlog_item_slug: group-and-personal-settings
 title: "Classify every setting as group or personal, and let a member override only personal ones"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "Before a second member joins a group"
 concerns: [repository-structure, session-conduct]
 cites_decisions:
-  - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: decision, document_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, document_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
 ---
 
 # Classify every setting as group or personal, and let a member override only personal ones
@@ -23,7 +23,7 @@ The group holds every setting. Settings about how the workspace works, how infor
 
 ## Why It Matters
 
-Until it is built, one member can change for everyone how records are written (for example, how members are cited), and nothing tells a member which settings are theirs to choose.
+Until it is built, one member can change for everyone how documents are written (for example, how members are cited), and nothing tells a member which settings are theirs to choose.
 
 ## Context to Resume
 

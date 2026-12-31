@@ -2,7 +2,7 @@
 decision_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e
 decision_slug: 2026-12-31-a-default-that-adds-friction-says-how-to-change-it-and-the-risk
 title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [repository-structure, session-conduct]

@@ -57,7 +57,7 @@ def yes_no_question(check: ModuleClosedQuestion) -> YesNoQuestion:
 
 
 def _subjects(plan: ClosedQuestionPlan) -> tuple[list[Subject], dict[int, PlannedItem]]:
-    """One subject per item; items asked against the same text in the same record share one request."""
+    """One subject per item; items asked against the same text in the same document share one request."""
     subjects = []
     items_by_probe: dict[int, PlannedItem] = {}
     for item in plan.items:

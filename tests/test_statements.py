@@ -13,18 +13,18 @@ from typing import Any
 
 import pytest
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, register_workspace
+from convergence_engine_kernel.document_kinds import FieldDeclaration, LocatedDocument, kernel_kinds
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
+from convergence_engine_kernel.grants.workspaces import WorkspaceDocuments, register_workspace
 from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.machine_settings import set_group_workspace
-from convergence_engine_kernel.record_kinds import FieldDeclaration, LocatedRecord, kernel_kinds
 from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_and_grants_govern, members_for_signing
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.selection import ChangedFile
 from convergence_engine_kernel.statements.coverage import UNNAMED_SIGNER, named_member, public_keys, requirements, signing_key_problems
 from convergence_engine_kernel.statements.model import (
-    CoveredRecord,
+    CoveredDocument,
     Statement,
     digest,
     parse_statement,
@@ -43,7 +43,8 @@ LINT = 'governed_dirs: [members, decisions, changes]\nscanned_suffixes: [".md"]\
 DECISION = "decisions/2026/12/2026-12-08-a-ruling.md"
 ROOT_SLUG = "2026-12-07-the-root"
 ROOT_GRANT_TEXT = (
-    f'---\ngrant_uuid: {fixed_uuid(920, 4)}\ngrant_slug: {ROOT_SLUG}\ntitle: "The root"\nrecord_schema_version: 1\nmember_uuid: {FOUNDER}\n'
+    f'---\ngrant_uuid: {fixed_uuid(920, 4)}\ngrant_slug: {ROOT_SLUG}\ntitle: "The root"\n'
+    f"document_schema_version: 1\nmember_uuid: {FOUNDER}\n"
     "basis: bootstrap\nstarts_on: 2026-12-07\nstatements: []\n---\n\n# The root\n"
 )
 CHANGE = "changes/2026/12/08/a-change.md"
@@ -66,7 +67,7 @@ def make_key(directory: Path, name: str) -> tuple[Path, str]:
 
 def member(member_uuid: str, slug: str, keys: list[str]) -> str:
     listed = ", ".join(f'"{key}"' for key in keys)
-    header = f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\nrecord_schema_version: 1\nmember_status: active\nsigning_keys: [{listed}]\n'  # noqa: E501
+    header = f'member_uuid: {member_uuid}\nmember_slug: {slug}\ntitle: "A member"\ndocument_schema_version: 1\nmember_status: active\nsigning_keys: [{listed}]\n'  # noqa: E501
     return f"---\n{header}---\n\n# A member\n\n## Member\n\nA role.\n"
 
 
@@ -79,7 +80,7 @@ def mark(member_uuid: str) -> str:
 
 def decision(signed_by: str | None, body: str = "The ruling.") -> str:
     signed = mark(signed_by) if signed_by else ""
-    return f'---\ndecision_uuid: {fixed_uuid(910, 4)}\ntitle: "A ruling"\nrecord_schema_version: 1\n{signed}---\n\n# A ruling\n\n{body}\n'
+    return f'---\ndecision_uuid: {fixed_uuid(910, 4)}\ntitle: "A ruling"\ndocument_schema_version: 1\n{signed}---\n\n# A ruling\n\n{body}\n'
 
 
 class Repository:
@@ -169,7 +170,7 @@ def group_workspace(root: Path, founder_keys: list[str]) -> Path:
 
 class TestTheStatement:
     def test_it_renders_and_parses_back(self) -> None:
-        statement = Statement(fixed_uuid(1, 4), FOUNDER, NOW, (CoveredRecord(DECISION, None, digest(b"x"), None),))
+        statement = Statement(fixed_uuid(1, 4), FOUNDER, NOW, (CoveredDocument(DECISION, None, digest(b"x"), None),))
         assert parse_statement(render_statement(statement)) == statement
         assert statement_path(statement.statement_uuid, NOW) == f"statements/2026-12-08-0410-{statement.statement_uuid}.yaml"
 
@@ -185,8 +186,8 @@ class TestTheStatement:
         ],
     )
     def test_a_malformed_statement_is_refused(self, change: Callable[[str], str], expected: str) -> None:
-        statement = Statement(fixed_uuid(1, 4), FOUNDER, NOW, (CoveredRecord(DECISION, None, digest(b"x"), None),))
-        with pytest.raises(MalformedRecord, match=expected):
+        statement = Statement(fixed_uuid(1, 4), FOUNDER, NOW, (CoveredDocument(DECISION, None, digest(b"x"), None),))
+        with pytest.raises(MalformedDocument, match=expected):
             parse_statement(change(render_statement(statement)))
 
     def test_a_signature_verifies_only_with_the_signers_key_and_bytes(self, tmp_path: Path) -> None:
@@ -241,7 +242,7 @@ class TestTheGate:
         path.write_text(path.read_text().replace("2026-12-08T04:10:07Z", "2026-12-08T04:10:08Z"))
         assert any("not signed by a key" in problem for problem in repository.gate())
 
-    def test_a_record_changed_after_signing_is_refused(self, repository: Repository) -> None:
+    def test_a_document_changed_after_signing_is_refused(self, repository: Repository) -> None:
         repository.write(DECISION, decision(FOUNDER))
         repository.sign(FOUNDER, repository.founder_key)
         repository.write(DECISION, decision(FOUNDER, "A different ruling."))
@@ -284,7 +285,7 @@ class TestTheGate:
     def test_a_statement_covering_what_needs_none_is_refused(self, repository: Repository) -> None:
         repository.write("decisions/2026/12/2026-12-08-unsigned.md", decision(None))
         statement = Statement(
-            fixed_uuid(980, 4), FOUNDER, NOW, (CoveredRecord("decisions/2026/12/2026-12-08-unsigned.md", None, digest(b"x"), None),)
+            fixed_uuid(980, 4), FOUNDER, NOW, (CoveredDocument("decisions/2026/12/2026-12-08-unsigned.md", None, digest(b"x"), None),)
         )
         path = repository.root / statement_path(statement.statement_uuid, NOW)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -331,14 +332,14 @@ class TestTheGate:
 
 BACKLOG_ITEM = "backlog/an-idea.md"
 AGENT_FORM = (
-    f'{{agent_definition: {{record_kind: agent_definition, record_uuid: {fixed_uuid(960, 4)}, record_title: "Engine Lead", '
+    f'{{agent_definition: {{document_kind: agent_definition, document_uuid: {fixed_uuid(960, 4)}, document_title: "Engine Lead", '
     "version: v1}, model: claude-opus-5-5}"
 )
 
 
-def backlog_item(recorded_by: str | None, body: str = "An idea.") -> str:
-    made = f"recorded_by: {recorded_by}\n" if recorded_by else ""
-    return f'---\nbacklog_item_uuid: {fixed_uuid(912, 4)}\ntitle: "An idea"\nrecord_schema_version: 4\n{made}---\n\n# An idea\n\n{body}\n'
+def backlog_item(written_by: str | None, body: str = "An idea.") -> str:
+    made = f"written_by: {written_by}\n" if written_by else ""
+    return f'---\nbacklog_item_uuid: {fixed_uuid(912, 4)}\ntitle: "An idea"\ndocument_schema_version: 4\n{made}---\n\n# An idea\n\n{body}\n'
 
 
 def made_by(member_uuid: str) -> str:
@@ -353,9 +354,9 @@ class TestAMemberNamedAsActor:
     """A field naming a member as the one who did or supplied something counts only under that member's signed statement
     (decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement)."""
 
-    def test_a_record_naming_a_member_as_its_maker_needs_that_members_statement(self, repository: Repository) -> None:
+    def test_a_document_naming_a_member_as_its_maker_needs_that_members_statement(self, repository: Repository) -> None:
         repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
-        assert repository.gate() == [needs(BACKLOG_ITEM, "recorded_by", FOUNDER)]
+        assert repository.gate() == [needs(BACKLOG_ITEM, "written_by", FOUNDER)]
 
     def test_the_members_own_statement_covers_it(self, repository: Repository) -> None:
         repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
@@ -367,11 +368,11 @@ class TestAMemberNamedAsActor:
         with pytest.raises(InvalidArgument, match="nothing in this request needs a statement"):
             repository.sign(EDITOR, repository.editor_key)
 
-    def test_a_record_an_agent_made_needs_no_statement(self, repository: Repository) -> None:
+    def test_a_document_an_agent_made_needs_no_statement(self, repository: Repository) -> None:
         repository.write(BACKLOG_ITEM, backlog_item(AGENT_FORM))
         assert repository.gate() == []
 
-    def test_editing_the_record_while_it_names_the_same_member_needs_none(self, repository: Repository) -> None:
+    def test_editing_the_document_while_it_names_the_same_member_needs_none(self, repository: Repository) -> None:
         repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
         repository.sign(FOUNDER, repository.founder_key)
         repository.gate()
@@ -385,7 +386,7 @@ class TestAMemberNamedAsActor:
         repository.gate()
         repository.merge()
         repository.write(BACKLOG_ITEM, backlog_item(made_by(EDITOR)))
-        assert repository.gate() == [needs(BACKLOG_ITEM, "recorded_by", EDITOR), needs(BACKLOG_ITEM, "recorded_by", FOUNDER)]
+        assert repository.gate() == [needs(BACKLOG_ITEM, "written_by", EDITOR), needs(BACKLOG_ITEM, "written_by", FOUNDER)]
 
     def test_taking_a_member_out_needs_the_member_it_named(self, repository: Repository) -> None:
         repository.write(BACKLOG_ITEM, backlog_item(made_by(FOUNDER)))
@@ -393,14 +394,14 @@ class TestAMemberNamedAsActor:
         repository.gate()
         repository.merge()
         repository.write(BACKLOG_ITEM, backlog_item(AGENT_FORM))
-        assert repository.gate() == [needs(BACKLOG_ITEM, "recorded_by", FOUNDER)]
+        assert repository.gate() == [needs(BACKLOG_ITEM, "written_by", FOUNDER)]
 
-    def test_a_signed_record_needs_its_mark_and_its_maker(self, repository: Repository) -> None:
+    def test_a_signed_document_needs_its_mark_and_its_maker(self, repository: Repository) -> None:
         change = decision(FOUNDER).replace("decision_uuid", "change_uuid").replace("ratify-decision", "ratify-change")
-        repository.write(CHANGE, change.replace("ratified:", f"recorded_by: {made_by(EDITOR)}\nratified:"))
+        repository.write(CHANGE, change.replace("ratified:", f"written_by: {made_by(EDITOR)}\nratified:"))
         assert repository.gate() == [
             f"{CHANGE}: its mark needs a statement signed by member {FOUNDER}, covering it",
-            needs(CHANGE, "recorded_by", EDITOR),
+            needs(CHANGE, "written_by", EDITOR),
         ]
         repository.sign(FOUNDER, repository.founder_key)
         repository.sign(EDITOR, repository.editor_key)
@@ -408,10 +409,10 @@ class TestAMemberNamedAsActor:
 
 
 class EveryPathIs:
-    def __init__(self, located: LocatedRecord) -> None:
+    def __init__(self, located: LocatedDocument) -> None:
         self.located = located
 
-    def locate(self, relative_path: PurePosixPath) -> LocatedRecord | None:
+    def locate(self, relative_path: PurePosixPath) -> LocatedDocument | None:
         return self.located
 
 
@@ -434,11 +435,11 @@ class TestNamedMember:
         backlog = kernel_kinds()["backlog_item"]
         supplied = FieldDeclaration("supplied_by_member_uuid", "uuid", False, None, (), True)
         kind = dataclasses.replace(backlog, fields=(*backlog.fields, supplied))
-        locator = EveryPathIs(LocatedRecord(kind, "an-idea"))
+        locator = EveryPathIs(LocatedDocument(kind, "an-idea"))
         old = backlog_item(None).encode()
         new = (
             backlog_item(None)
-            .replace("record_schema_version: 4\n", f"record_schema_version: 4\nsupplied_by_member_uuid: {EDITOR}\n")
+            .replace("document_schema_version: 4\n", f"document_schema_version: 4\nsupplied_by_member_uuid: {EDITOR}\n")
             .encode()
         )
         needed, _refused = requirements([BACKLOG_ITEM], lambda _p: old, lambda _p: new, locator, frozenset())
@@ -466,12 +467,12 @@ def with_keys(text: str, keys: list[str]) -> str:
     return text[:start] + "signing_keys: [" + ", ".join(f'"{key}"' for key in keys) + text[end:]
 
 
-class TestMemberRecordsAndKeys:
+class TestMemberDocumentsAndKeys:
     def test_a_member_adds_a_key_with_a_key_already_listed(self, repository: Repository) -> None:
         founder = repository.root / "members/founder.md"
         founder.write_text(with_keys(founder.read_text(), [repository.founder_public, repository.stranger_public]))
         assert repository.gate() == [
-            "members/founder.md: a change to the member's own record, keys included needs a statement signed by member "
+            "members/founder.md: a change to the member's own document, keys included needs a statement signed by member "
             f"{FOUNDER}, covering it"
         ]
         repository.sign(FOUNDER, repository.founder_key)
@@ -506,27 +507,27 @@ class TestMemberRecordsAndKeys:
         repository.sign(FOUNDER, repository.founder_key)
         assert repository.gate() == []
 
-    def test_a_new_member_record_needs_the_root(self, repository: Repository) -> None:
+    def test_a_new_member_document_needs_the_root(self, repository: Repository) -> None:
         repository.write("members/reader.md", member(fixed_uuid(903, 4), "reader", [repository.stranger_public]))
-        assert any("a new member record, which the root signs" in problem for problem in repository.gate())
+        assert any("a new member document, which the root signs" in problem for problem in repository.gate())
         repository.sign(FOUNDER, repository.founder_key)
         assert repository.gate() == []
 
-    def test_a_member_record_is_never_removed_or_renumbered(self, repository: Repository) -> None:
+    def test_a_member_document_is_never_removed_or_renumbered(self, repository: Repository) -> None:
         (repository.root / "members/editor.md").unlink()
         assert any("retired (member_status: left), never removed" in problem for problem in repository.gate())
 
-    def test_a_member_record_keeps_its_uuid(self, repository: Repository) -> None:
+    def test_a_member_document_keeps_its_uuid(self, repository: Repository) -> None:
         editor = repository.root / "members/editor.md"
         editor.write_text(editor.read_text().replace(EDITOR, fixed_uuid(904, 4)))
         assert any("keeps its member_uuid" in problem for problem in repository.gate())
 
 
 class TestGoverningFiles:
-    @pytest.mark.parametrize("path", [".engine-lint.yaml", "notes/.engine-review.yaml", "record-kinds.yaml", ".gitattributes"])
-    def test_a_change_to_how_records_are_read_needs_the_root(self, repository: Repository, path: str) -> None:
+    @pytest.mark.parametrize("path", [".engine-lint.yaml", "notes/.engine-review.yaml", "document-kinds.yaml", ".gitattributes"])
+    def test_a_change_to_how_documents_are_read_needs_the_root(self, repository: Repository, path: str) -> None:
         repository.write(path, (LINT if path == ".engine-lint.yaml" else "") + "# changed\n")
-        assert any(problem.startswith(f"{path}: a file that decides how records are read") for problem in repository.gate())
+        assert any(problem.startswith(f"{path}: a file that decides how documents are read") for problem in repository.gate())
         repository.sign(FOUNDER, repository.founder_key)
         assert repository.gate() == []
 
@@ -558,12 +559,12 @@ def test_the_members_and_grants_workspace_a_lint_configuration_names(text: str |
     [("- a list\n", "must be a mapping"), ("members_and_grants_workspace_uuid: group\n", "version 4 UUID")],
 )
 def test_a_members_and_grants_workspace_setting_that_is_not_one_is_refused(text: str, message: str) -> None:
-    with pytest.raises(MalformedRecord, match=message):
+    with pytest.raises(MalformedDocument, match=message):
         members_and_grants_workspace_uuid_in(text, "at the merge base")
 
 
 def never_reach_for_a_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fails the test if anything reads this machine's settings, its workspace directory or a workspace's records."""
+    """Fails the test if anything reads this machine's settings, its workspace directory or a workspace's documents."""
 
     def refuse(*_arguments: object) -> None:
         pytest.fail("an official repository's gate reached for a workspace")
@@ -571,8 +572,8 @@ def never_reach_for_a_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
     for target in (
         "convergence_engine_kernel.machine_settings.read_machine_settings",
         "convergence_engine_kernel.lint.grant_checks.read_workspace_directory",
-        "convergence_engine_kernel.lint.grant_checks.read_workspace_records",
-        "convergence_engine_kernel.statements.gate.records_at",
+        "convergence_engine_kernel.lint.grant_checks.read_workspace_documents",
+        "convergence_engine_kernel.statements.gate.documents_at",
     ):
         monkeypatch.setattr(target, refuse)
 
@@ -644,9 +645,9 @@ class TestWhereTheMembersAreRead:
         official.commit("the request")
         asked: list[str] = []
 
-        def read_workspace(workspace_uuid: str) -> WorkspaceRecords:
+        def read_workspace(workspace_uuid: str) -> WorkspaceDocuments:
             asked.append(workspace_uuid)
-            return WorkspaceRecords(unresolved="the named workspace is not on this machine")
+            return WorkspaceDocuments(unresolved="the named workspace is not on this machine")
 
         with pytest.raises(InvalidArgument, match="the named workspace is not on this machine"):
             gate_merge(official.root, "main", "HEAD", read_workspace)
@@ -658,7 +659,7 @@ class TestWhereTheMembersAreRead:
         official.merge()
         official.write(".engine-lint.yaml", LINT)
         official.commit("the request")
-        with pytest.raises(MalformedRecord, match="at the merge base does not parse"):
+        with pytest.raises(MalformedDocument, match="at the merge base does not parse"):
             gate_merge(official.root, "main", "HEAD", lambda _uuid: pytest.fail("no workspace is named"))
 
     def test_a_workspace_holding_its_own_members_reads_itself(self, repository: Repository, tmp_path: Path) -> None:
@@ -688,7 +689,7 @@ class TestLinksAndChain:
         repository.write(DECISION, decision(FOUNDER, "Edited under the mark."))
         before = digest((repository.root / DECISION).read_bytes())
         start_bytes = run_git(repository.root, "show", f"main:{DECISION}").encode()
-        statement = Statement(fixed_uuid(981, 4), FOUNDER, NOW, (CoveredRecord(DECISION, digest(start_bytes), before, None),))
+        statement = Statement(fixed_uuid(981, 4), FOUNDER, NOW, (CoveredDocument(DECISION, digest(start_bytes), before, None),))
         path = repository.root / statement_path(statement.statement_uuid, NOW)
         path.write_text(render_statement(statement))
         sign_file(path, repository.founder_key)
@@ -708,7 +709,7 @@ class TestAGuardrailsPass:
 
     def change(self, source: str) -> str:
         passed = f"guardrail_passed: {{guardrails: [hidden-choice], passed_at: 2026-12-08T04:10:00Z, source: {source}}}\n"
-        return f'---\nchange_uuid: {fixed_uuid(911, 4)}\ntitle: "A change"\nrecord_schema_version: 1\n{passed}---\n\n# A change\n'
+        return f'---\nchange_uuid: {fixed_uuid(911, 4)}\ntitle: "A change"\ndocument_schema_version: 1\n{passed}---\n\n# A change\n'
 
     def test_a_pass_shown_by_the_requests_run_log_passes(self, repository: Repository) -> None:
         repository.write(self.LOG, run_log(["hidden-choice"], "2026-12-08T04:10:00Z"))

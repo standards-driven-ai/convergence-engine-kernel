@@ -18,7 +18,8 @@ from typing import Any
 
 import yaml
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
 from convergence_engine_kernel.modules.facets import FacetInstanceInForce, SelectedFacetInstance
@@ -29,7 +30,6 @@ from convergence_engine_kernel.modules.manifest import (
     reference_problem,
     release_version,
 )
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 
 SELECTION_FILE = "selected-modules.yaml"
 LOCK_FILE = "selected-modules.lock"
@@ -208,12 +208,12 @@ def with_root_sources(project_selection: Selection, root_selection: Selection | 
         if source.source_slug not in own:
             inherited.append(source)
         elif own[source.source_slug] != source.url:
-            raise MalformedRecord(f"{label}: the source {source.source_slug} is {source.url} at the root; a source has one URL")
+            raise MalformedDocument(f"{label}: the source {source.source_slug} is {source.url} at the root; a source has one URL")
     combined = replace(project_selection, sources=(*project_selection.sources, *inherited))
     known = {source.source_slug for source in combined.sources}
     unknown = sorted(({module.source_slug for module in combined.modules} | {bundle.source_slug for bundle in combined.bundles}) - known)
     if unknown:
-        raise MalformedRecord(f"{label}: source_slug {', '.join(unknown)} names none of its sources or the root's")
+        raise MalformedDocument(f"{label}: source_slug {', '.join(unknown)} names none of its sources or the root's")
     return combined
 
 
@@ -379,7 +379,7 @@ def parse_selection(raw: Any, is_project: bool = False, label: str = SELECTION_F
     """The selection; MalformedRecord, naming every problem, if it is not in shape."""
     problems = selection_problems(raw, is_project)
     if problems:
-        raise MalformedRecord(f"{label}: " + "; ".join(problems))
+        raise MalformedDocument(f"{label}: " + "; ".join(problems))
     return Selection(
         sources=tuple(ModuleSource(entry["source_slug"], entry["url"]) for entry in raw["sources"]),
         modules=tuple(SelectedModule(**{key: entry[key] for key in sorted(_SELECTED_KEYS)}) for entry in raw["modules"]),
@@ -480,13 +480,13 @@ def _locked_facet_instance_problems(entry: Any, position: int) -> list[str]:
 def parse_lock(raw: Any, label: str = LOCK_FILE) -> Lock:
     """The lock; MalformedRecord if it is not in shape (it is never edited by hand)."""
     if not isinstance(raw, dict) or set(raw) != _LOCK_KEYS:
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"{label} holds selection_sha256, bundles, facet instances and standard modules; run `engine-module lock`;{OLDER_SHAPE_HINT}"
         )
     if not isinstance(raw["selection_sha256"], str) or not CONTENT_DIGEST_PATTERN.match(raw["selection_sha256"]):
-        raise MalformedRecord(f"{label}: selection_sha256 is malformed; run `engine-module lock`")
+        raise MalformedDocument(f"{label}: selection_sha256 is malformed; run `engine-module lock`")
     if not all(isinstance(raw[key], list) for key in ("modules", "bundles", "facet_instances")):
-        raise MalformedRecord(f"{label}: bundles, facet instances and standard modules are lists; run `engine-module lock`")
+        raise MalformedDocument(f"{label}: bundles, facet instances and standard modules are lists; run `engine-module lock`")
     problems = [problem for position, entry in enumerate(raw["modules"], start=1) for problem in _locked_problems(entry, position)]
     problems += [problem for position, entry in enumerate(raw["bundles"], start=1) for problem in _locked_bundle_problems(entry, position)]
     problems += [
@@ -495,7 +495,7 @@ def parse_lock(raw: Any, label: str = LOCK_FILE) -> Lock:
         for problem in _locked_facet_instance_problems(entry, position)
     ]
     if problems:
-        raise MalformedRecord(f"{label}: " + "; ".join(problems) + "; run `engine-module lock`")
+        raise MalformedDocument(f"{label}: " + "; ".join(problems) + "; run `engine-module lock`")
     modules = tuple(LockedModule(**{key: entry[key] for key in _LOCKED_KEYS}) for entry in raw["modules"])
     bundles = tuple(LockedBundle(**{key: entry[key] for key in _LOCKED_BUNDLE_KEYS}) for entry in raw["bundles"])
     facet_instances = tuple(

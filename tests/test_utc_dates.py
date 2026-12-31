@@ -1,5 +1,5 @@
 """Every date a tool writes or compares is the UTC date, wherever the machine's local zone puts the day
-(guideline:writing-records § Every Record). Each test runs in a local zone whose date differs from UTC's."""
+(guideline:writing-documents § Every Document). Each test runs in a local zone whose date differs from UTC's."""
 
 import datetime
 import os
@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel import clock
-from convergence_engine_kernel.records import cli as record_cli
-from convergence_engine_kernel.records.cli import main as record_main
+from convergence_engine_kernel.documents import cli as document_cli
+from convergence_engine_kernel.documents.cli import main as document_main
 
 SOURCE = Path(clock.__file__).resolve().parent
 # The westernmost zone, UTC-12: at 03:50Z its local day is still the day before.
@@ -47,7 +47,7 @@ def local_day_differs_from_utc(monkeypatch: pytest.MonkeyPatch, restore_local_zo
 @pytest.fixture
 def pinned_late_night_in_the_west(monkeypatch: pytest.MonkeyPatch, restore_local_zone: None) -> None:
     _set_local_zone(monkeypatch, WEST_OF_UTC)
-    monkeypatch.setattr(record_cli, "now", lambda: LATE_AT_NIGHT_IN_THE_WEST)
+    monkeypatch.setattr(document_cli, "now", lambda: LATE_AT_NIGHT_IN_THE_WEST)
 
 
 def _utc_days_around(action: object) -> set[str]:
@@ -69,12 +69,12 @@ class TestClock:
         assert datetime.date.today().isoformat() not in days
 
 
-class TestNewRecordsTakeTheUtcDay:
+class TestNewDocumentsTakeTheUtcDay:
     def test_a_decision_made_on_the_real_clock_is_dated_by_utc(
         self, engine_repository: Path, local_day_differs_from_utc: None, capsys: pytest.CaptureFixture[str]
     ) -> None:
         arguments = ["new", "--root", str(engine_repository), "decision", "--slug", "d", "--title", "D", "--concern", "vocabulary"]
-        days = _utc_days_around(lambda: record_main(arguments))
+        days = _utc_days_around(lambda: document_main(arguments))
         written = capsys.readouterr().out.strip()
         day = re.search(r"(\d{4}-\d{2}-\d{2})-d\.md$", written)
         assert day is not None and day.group(1) in days
@@ -84,7 +84,7 @@ class TestNewRecordsTakeTheUtcDay:
         self, engine_repository: Path, pinned_late_night_in_the_west: None, capsys: pytest.CaptureFixture[str]
     ) -> None:
         arguments = ["new", "--root", str(engine_repository), "decision", "--slug", "d", "--title", "D", "--concern", "vocabulary"]
-        assert record_main(arguments) == 0
+        assert document_main(arguments) == 0
         written = capsys.readouterr().out.strip()
         assert written == "decisions/2026/12/2026-12-29-d.md"
         text = (engine_repository / written).read_text()
@@ -116,7 +116,7 @@ class TestNewRecordsTakeTheUtcDay:
     ) -> None:
         index_uuid = (engine_repository / "decisions" / "registry.md").read_text().splitlines()[1].split(": ")[1]
         given = [argument.format(index_uuid=index_uuid) for argument in kind_arguments]
-        assert record_main(["new", "--root", str(engine_repository), *given]) == 0
+        assert document_main(["new", "--root", str(engine_repository), *given]) == 0
         written = capsys.readouterr().out.strip()
         assert written == expected_path
         assert expected_line in (engine_repository / written).read_text()
@@ -125,7 +125,7 @@ class TestNewRecordsTakeTheUtcDay:
         self, engine_repository: Path, pinned_late_night_in_the_west: None, capsys: pytest.CaptureFixture[str]
     ) -> None:
         arguments = ["--slug", "d", "--title", "D", "--concern", "vocabulary", "--date", "2026-11-25"]
-        assert record_main(["new", "--root", str(engine_repository), "decision", *arguments]) == 0
+        assert document_main(["new", "--root", str(engine_repository), "decision", *arguments]) == 0
         assert capsys.readouterr().out.strip() == "decisions/2026/11/2026-11-25-d.md"
 
 

@@ -2,10 +2,10 @@
 registry_uuid: 538f5f2e-7703-4402-b56c-6b54c567fbf6
 registry_slug: loss-kinds
 title: "Loss Kinds"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: d32bf388-83f1-419a-b777-612071c43cf5, record_title: "A live Assumption is locked, and overturning it is asked"}
+  - {document_kind: decision, document_uuid: d32bf388-83f1-419a-b777-612071c43cf5, document_title: "A live Assumption is locked, and overturning it is asked"}
 ---
 
 # Loss Kinds

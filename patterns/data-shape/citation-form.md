@@ -2,20 +2,20 @@
 pattern_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8
 pattern_slug: citation-form
 title: "A Citation"
-record_schema_version: 4
+document_schema_version: 5
 scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: data-shape
 governed_by:
-  - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
-  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Shape"}
-  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Example"}
-  - {record_kind: decision, record_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, record_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Conformance Question"}
-  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Shape"}
-  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Example"}
-  - {record_kind: decision, record_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, record_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Conformance Question"}
+  - {document_kind: decision, document_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, document_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
+  - {document_kind: decision, document_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, document_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Shape"}
+  - {document_kind: decision, document_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, document_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Example"}
+  - {document_kind: decision, document_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, document_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Conformance Question"}
+  - {document_kind: decision, document_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, document_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Shape"}
+  - {document_kind: decision, document_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, document_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Example"}
+  - {document_kind: decision, document_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, document_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Conformance Question"}
 cites_guidelines:
-  - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
+  - {document_kind: guideline, document_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, document_title: "Sourcing and Citation"}
 ---
 
 # A Citation
@@ -36,13 +36,13 @@ Its title, the organization that owns it, the URL, and the date read where the s
 
 A setting or an account screen: the surface, the element and the date read, attested by whoever read it.
 
-### A record
+### A document
 
 Its reference alone.
 
 ### A file of the kernel, an engine or the standards repository
 
-A file of the Standards-Driven AI repositories that the citing repository cannot cite as a record: the repository's name and the file's path in it, each in backticks, with what says which state of it was read as `artifact-types/registry.md` § Citing Sources gives. Never its web URL (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`): lint refuses a link to a file, tree or raw view of one of these repositories, on the code host `.engine-lint.yaml` names (`code_host`, GitHub when unset), in any scanned file, records and templates alike (`OWN_FILE_BY_PATH`). A claim about how one of these repositories behaves gives the commit read and names the function, where one carries the behaviour, beside the path. A reader opens the file through the tooling or a local checkout; a kernel file from an engine through the kernel the engine has installed, which carries its files at the pinned commit (the engine's `CLAUDE.md` says where). Reading one file from its code host is acceptable where no checkout is needed.
+A file of the Standards-Driven AI repositories that the citing repository cannot cite as a document: the repository's name and the file's path in it, each in backticks, with what says which state of it was read as `artifact-types/registry.md` § Citing Sources gives. Never its web URL (`decision:2026-12-28-our-own-files-are-cited-by-repository-and-path`): lint refuses a link to a file, tree or raw view of one of these repositories, on the code host `.engine-lint.yaml` names (`code_host`, GitHub when unset), in any scanned file, documents and templates alike (`OWN_FILE_BY_PATH`). A claim about how one of these repositories behaves gives the commit read and names the function, where one carries the behaviour, beside the path. A reader opens the file through the tooling or a local checkout; a kernel file from an engine through the kernel the engine has installed, which carries its files at the pinned commit (the engine's `CLAUDE.md` says where). Reading one file from its code host is acceptable where no checkout is needed.
 
 ### A member's statement
 

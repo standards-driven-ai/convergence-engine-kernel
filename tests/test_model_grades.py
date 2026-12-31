@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.harness import cli as harness_cli
 from convergence_engine_kernel.harness.definitions import AgentDefinition, parse_agent_definition
@@ -34,7 +34,7 @@ from convergence_engine_kernel.procedures.definitions import DONE, SKIPPED, reso
 from convergence_engine_kernel.procedures.store import load_procedures
 from convergence_engine_kernel.review.config import AgentModels
 from convergence_engine_kernel.review.reviewers import ReviewerIdentities, plan_reviewer_files
-from tests.agent_definition_texts import as_record
+from tests.agent_definition_texts import as_document
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 GRADES = ("frontier", "advanced", "proficient", "light")
@@ -53,8 +53,8 @@ PINS: GradePins = {
     },
     "software-implementation": {CLAUDE_CODE: {"light": (HAIKU, SONNET)}},
 }
-IDENTITIES = ReviewerIdentities({}, lambda: "00000000-0000-4000-8000-0000000000b1", lambda record_uuid: "v1")
-LEAD = as_record("""---
+IDENTITIES = ReviewerIdentities({}, lambda: "00000000-0000-4000-8000-0000000000b1", lambda document_uuid: "v1")
+LEAD = as_document("""---
 name: lead
 description: Leads.
 model_grade: frontier
@@ -110,12 +110,12 @@ class TestPins:
         ],
     )
     def test_malformed_pins_are_refused(self, raw: Any, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             grade_pins_from(raw, "f", GRADES)
 
     @pytest.mark.parametrize(("raw", "message"), [([], "maps a discipline"), ({"default": "top"}, "`top` is not in registry")])
     def test_malformed_standard_grades_are_refused(self, raw: Any, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             standard_grades_from(raw, "f", GRADES)
 
     def test_the_kernels_defaults_are_the_maintainers(self) -> None:
@@ -130,7 +130,7 @@ class TestPins:
 
     @pytest.mark.parametrize("raw", [[], {"gemini-cli": []}, {"claude-code": FABLE}])
     def test_malformed_unavailable_models_are_refused(self, raw: Any) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             unavailable_models_from(raw, "f")
 
     def test_a_repository_replaces_only_the_lists_it_sets(self) -> None:
@@ -194,7 +194,7 @@ class TestResolve:
         assert fallback_grades(GRADES, "proficient", order) == expected
 
     def test_an_unknown_fallback_order_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="`sideways` is not a grade fallback order"):
+        with pytest.raises(MalformedDocument, match="`sideways` is not a grade fallback order"):
             fallback_grades(GRADES, "advanced", "sideways")
 
     def test_the_fallback_orders_are_the_registry_options_values_and_its_default_is_more_capable_first(self) -> None:
@@ -204,15 +204,15 @@ class TestResolve:
         assert option.values == GRADE_FALLBACK_ORDERS and option.default == MORE_CAPABLE_FIRST
 
     def test_nothing_available_anywhere_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="no model is available at any grade in opencode"):
+        with pytest.raises(MalformedDocument, match="no model is available at any grade in opencode"):
             grade_models({OPENCODE: frozenset({KIMI})}).resolve(OPENCODE, "frontier")
 
     def test_an_unknown_grade_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="`top` is not a capability grade"):
+        with pytest.raises(MalformedDocument, match="`top` is not a capability grade"):
             grade_models().resolve(CLAUDE_CODE, "top")
 
     def test_no_standard_grade_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="no grade is standard"):
+        with pytest.raises(MalformedDocument, match="no grade is standard"):
             grade_models(standards={"writing": "light"}).resolve(CLAUDE_CODE, "standard", "coding")
 
     def test_every_grade_then_standard(self) -> None:
@@ -237,7 +237,7 @@ class TestDefinitions:
         ],
     )
     def test_malformed_model_fields_are_refused(self, line: str, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             parse_agent_definition("lead", LEAD.replace("model_grade: frontier", line))
 
 
@@ -265,7 +265,7 @@ class TestRender:
         assert front_matter(render_agent(CLAUDE_CODE, definition, {}).text)["model"] == OPUS
 
     def test_a_grade_without_pins_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="no grades are pinned"):
+        with pytest.raises(MalformedDocument, match="no grades are pinned"):
             render_agent(CLAUDE_CODE, agent(), {}, None)
 
     def test_an_agent_naming_a_model_is_unchanged(self) -> None:
@@ -334,12 +334,12 @@ class TestInstall:
 
     def test_a_malformed_repository_list_is_refused(self, repository: Path, home: Path) -> None:
         (repository / ".engine-harness.yaml").write_text("model_grades: {default: {claude-code: {frontier: [opus]}}}\n")
-        with pytest.raises(MalformedRecord, match="opus is not a full model ID"):
+        with pytest.raises(MalformedDocument, match="opus is not a full model ID"):
             install(repository, [CLAUDE_CODE])
 
     def test_the_local_file_holds_only_its_listed_keys(self, repository: Path, home: Path) -> None:
         (repository / ".engine-harness.local.yaml").write_text("model_grades: {default: {claude-code: {frontier: [claude-opus-5-5]}}}\n")
-        with pytest.raises(MalformedRecord, match="holds only unavailable_models, delegate_briefs_workspace_uuid"):
+        with pytest.raises(MalformedDocument, match="holds only unavailable_models, delegate_briefs_workspace_uuid"):
             install(repository, [CLAUDE_CODE])
 
     def test_the_main_checkouts_local_file_and_a_worktrees_add_up(self, tmp_path: Path) -> None:
@@ -418,7 +418,7 @@ class TestReviewersOnOpenCode:
         guardrails = [available_guardrails(KERNEL_ROOT, KERNEL_ROOT)["explain-back"]]
         pairing = {"guard-explain-back-reader-a": HAIKU, "guard-explain-back-reader-b": SONNET}
         same = AgentModels(OPUS, pairing, {OPENCODE: KIMI})
-        with pytest.raises(MalformedRecord, match=r"different model \(agent_models.by_agent_in_harness.opencode\)"):
+        with pytest.raises(MalformedDocument, match=r"different model \(agent_models.by_agent_in_harness.opencode\)"):
             plan_reviewer_files(guardrails, same, reviewer_templates(), findings_contract(), IDENTITIES)
         apart = AgentModels(OPUS, pairing, {OPENCODE: KIMI}, {OPENCODE: {"guard-explain-back-reader-b": GLM}})
         planned = plan_reviewer_files(guardrails, apart, reviewer_templates(), findings_contract(), IDENTITIES)
@@ -433,7 +433,7 @@ class TestReviewersOnOpenCode:
 
         guardrails = [available_guardrails(KERNEL_ROOT, KERNEL_ROOT)["ratification-backing"]]
         models = AgentModels(OPUS, {}, {}, {OPENCODE: {"guard-nobody": GLM}})
-        with pytest.raises(MalformedRecord, match="guard-nobody"):
+        with pytest.raises(MalformedDocument, match="guard-nobody"):
             plan_reviewer_files(guardrails, models, reviewer_templates(), findings_contract(), IDENTITIES)
 
 
@@ -494,5 +494,5 @@ class TestReviewerModelsConfiguration:
     def test_a_reviewers_model_in_a_harness_that_is_not_opencodes_provider_model_is_refused(self, by_agent_in_harness: Any) -> None:
         from convergence_engine_kernel.review.config import _agent_models
 
-        with pytest.raises(MalformedRecord, match="by_agent_in_harness"):
+        with pytest.raises(MalformedDocument, match="by_agent_in_harness"):
             _agent_models({"default": OPUS, "by_agent_in_harness": by_agent_in_harness})

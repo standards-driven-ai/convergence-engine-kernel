@@ -13,12 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.procedures.cli import unreadable_run_problems, unreadable_run_repair
 from convergence_engine_kernel.procedures.definitions import DONE, SKIPPED
 from convergence_engine_kernel.procedures.operations import OpenRun, UnreadableRun, open_runs
 from convergence_engine_kernel.procedures.runs import OWES_BRANCH, OWES_ITEMS, OWES_REPETITION, PATH_SEPARATOR
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.git import git
 from convergence_engine_kernel.stop_guard.obligations import ConditionOutcome, Obligation
 from convergence_engine_kernel.tool_commands import runnable
@@ -140,21 +140,21 @@ def declarations_from(raw: Any) -> list[ConditionDeclaration]:
     if raw is None:
         return []
     if not isinstance(raw, dict) or set(raw) - set(_CONFIG_KEYS):
-        raise MalformedRecord(f"{CONFIG_FILE} is a mapping holding only {', '.join(_CONFIG_KEYS)}")
+        raise MalformedDocument(f"{CONFIG_FILE} is a mapping holding only {', '.join(_CONFIG_KEYS)}")
     entries = raw.get("conditions", [])
     if not isinstance(entries, list):
-        raise MalformedRecord(f"{CONFIG_FILE}: conditions lists {', '.join(_CONDITION_KEYS)} pairs")
+        raise MalformedDocument(f"{CONFIG_FILE}: conditions lists {', '.join(_CONDITION_KEYS)} pairs")
     declarations: list[ConditionDeclaration] = []
     for position, entry in enumerate(entries, start=1):
         if not isinstance(entry, dict) or set(entry) != set(_CONDITION_KEYS):
-            raise MalformedRecord(f"{CONFIG_FILE}: condition {position} holds exactly {', '.join(_CONDITION_KEYS)}")
+            raise MalformedDocument(f"{CONFIG_FILE}: condition {position} holds exactly {', '.join(_CONDITION_KEYS)}")
         slug, path = entry["condition_slug"], entry["callable"]
         if not isinstance(slug, str) or not SLUG_PATTERN.match(slug):
-            raise MalformedRecord(f"{CONFIG_FILE}: condition {position}: condition_slug is a slug")
+            raise MalformedDocument(f"{CONFIG_FILE}: condition {position}: condition_slug is a slug")
         if slug in KERNEL_CONDITIONS or slug == CONFIGURATION_SLUG or any(d.condition_slug == slug for d in declarations):
-            raise MalformedRecord(f"{CONFIG_FILE}: condition_slug `{slug}` is already taken")
+            raise MalformedDocument(f"{CONFIG_FILE}: condition_slug `{slug}` is already taken")
         if not isinstance(path, str) or not _CALLABLE_PATH.match(path):
-            raise MalformedRecord(f"{CONFIG_FILE}: condition `{slug}`: callable is `package.module:function`")
+            raise MalformedDocument(f"{CONFIG_FILE}: condition `{slug}`: callable is `package.module:function`")
         declarations.append(ConditionDeclaration(slug, path))
     return declarations
 
@@ -166,7 +166,7 @@ def read_declarations(root: Path) -> list[ConditionDeclaration]:
     try:
         raw = load_yaml(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
     return declarations_from(raw)
 
 
@@ -196,7 +196,7 @@ def ask_every_condition(root: Path, session_id: str) -> list[ConditionOutcome]:
     outcomes = [ask(slug, condition, root, session_id) for slug, condition in KERNEL_CONDITIONS.items()]
     try:
         declarations = read_declarations(root)
-    except MalformedRecord as error:
+    except MalformedDocument as error:
         return [*outcomes, ConditionOutcome(CONFIGURATION_SLUG, (), str(error))]
     for declaration in declarations:
         try:

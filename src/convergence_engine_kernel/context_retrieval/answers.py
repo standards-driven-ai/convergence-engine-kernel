@@ -1,6 +1,6 @@
 """What every command answers with: a set of files in tiers, each with the reason it is there, and a coverage statement.
 
-Pure. An answer is a set, never a ranked page: nothing is cut. A record question's coverage says what each source gave
+Pure. An answer is a set, never a ranked page: nothing is cut. A document question's coverage says what each source gave
 and what could not be resolved; a topic's says what was searched and what was not listed, never that it is complete.
 """
 

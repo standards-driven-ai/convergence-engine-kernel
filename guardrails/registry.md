@@ -2,13 +2,13 @@
 registry_uuid: 90c00c50-75b6-4632-8346-9b1acfd22fc3
 registry_slug: guardrails
 title: "Guardrail Registry"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
 # Guardrail Registry
 
-The kernel's guardrails, which any engine may select in its `.engine-review.yaml`; how they run is in `guideline:review-battery`. Create one with `task record -- new guardrail --slug … --title … --review-pass …`.
+The kernel's guardrails, which any engine may select in its `.engine-review.yaml`; how they run is in `guideline:review-battery`. Create one with `task document -- new guardrail --slug … --title … --review-pass …`.
 
 | Guardrail | Title |
 | --- | --- |

@@ -18,7 +18,20 @@ from convergence_engine_kernel.declarations import (
     relationship_field_name_problems,
     structure_fields,
 )
-from convergence_engine_kernel.errors import KernelDataMissing, KernelError, MalformedRecord
+from convergence_engine_kernel.document_kinds import (
+    DECLARATION_FILE,
+    RUN_LOG_DIRECTORY,
+    DocumentKinds,
+    kernel_declared_kinds,
+    kernel_kinds,
+    kinds_with_extensions,
+    read_declaration,
+    referenceable_uuid_versions,
+)
+from convergence_engine_kernel.document_scopes import SCOPE_KINDS_VOCABULARY, StandardModuleIdentity
+from convergence_engine_kernel.documents.guardrails_in_force import guardrails_in_force
+from convergence_engine_kernel.documents.written_by import ATTESTATION_KIND, BRIEFS_DIRECTORY, WrittenByContext, definition_documents
+from convergence_engine_kernel.errors import KernelDataMissing, KernelError, MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KEYS, STATEMENT_KEYS, WITHIN_KEYS
 from convergence_engine_kernel.grants.workspaces import workspace_identity_problems
@@ -52,10 +65,10 @@ from convergence_engine_kernel.lint.changes import (
     union_merged_paths,
 )
 from convergence_engine_kernel.lint.checks import (
-    RecordSummary,
+    DocumentSummary,
     Vocabularies,
+    check_document,
     check_engine_identity,
-    check_record,
     check_run_log,
     reference_object_problem,
 )
@@ -114,27 +127,19 @@ from convergence_engine_kernel.lint.read_point_checks import (
     retired_read_point_findings,
     unchecked_findings,
 )
-from convergence_engine_kernel.lint.recorded_by_checks import (
-    check_attestations,
-    check_objections_raised,
-    check_recorded_by,
-    check_stored_briefs,
-    cited_definition_uuids,
-    run_models,
-)
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
+    check_documents_indexed,
     check_index_registry,
-    check_records_indexed,
     check_references,
     check_standards_backed,
     check_stored_standing,
     check_unique_slugs,
     check_unique_uuids,
     checked_references,
+    documents_by_uuid,
     is_index_registry_path,
     parse_index_registry,
-    records_by_uuid,
 )
 from convergence_engine_kernel.lint.scope_checks import check_change_scopes, check_scopes_resolve
 from convergence_engine_kernel.lint.table_checks import table_order_problems
@@ -152,7 +157,16 @@ from convergence_engine_kernel.lint.text_checks import (
     check_secrets,
     check_stale_pending,
 )
+from convergence_engine_kernel.lint.written_by_checks import (
+    check_attestations,
+    check_objections_raised,
+    check_stored_briefs,
+    check_written_by,
+    cited_definition_uuids,
+    run_models,
+)
 from convergence_engine_kernel.markdown import all_headings, table_values
+from convergence_engine_kernel.migrations.moves import OLD_KIND_DECLARATION_FILE
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, migrated_paths, pending_steps
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
 from convergence_engine_kernel.modules.facets import (
@@ -174,19 +188,6 @@ from convergence_engine_kernel.modules.projects import project_directories, proj
 from convergence_engine_kernel.modules.providers import run_provider
 from convergence_engine_kernel.procedures.operations import procedure_set_problems
 from convergence_engine_kernel.procedures.store import load_procedure_set
-from convergence_engine_kernel.record_kinds import (
-    DECLARATION_FILE,
-    RUN_LOG_DIRECTORY,
-    RecordKinds,
-    kernel_declared_kinds,
-    kernel_kinds,
-    kinds_with_extensions,
-    read_declaration,
-    referenceable_uuid_versions,
-)
-from convergence_engine_kernel.record_scopes import SCOPE_KINDS_VOCABULARY, StandardModuleIdentity
-from convergence_engine_kernel.records.guardrails_in_force import guardrails_in_force
-from convergence_engine_kernel.records.recorded_by import ATTESTATION_KIND, BRIEFS_DIRECTORY, RecordedByContext, definition_records
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
 from convergence_engine_kernel.versions import queries as version_queries
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
@@ -196,7 +197,7 @@ from convergence_engine_kernel.vocabulary_extensions import EXTENSIBLE_VOCABULAR
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 DECISION_REGISTRY = "decisions/registry.md"
-# Claude Code's own files keep Claude Code's formats; the record rules never apply to them, wherever they sit.
+# Claude Code's own files keep Claude Code's formats; the document rules never apply to them, wherever they sit.
 CLAUDE_CODE_DIRECTORY = ".claude"
 CLAUDE_CODE_FILE_NAMES = frozenset({"CLAUDE.md", "CLAUDE.local.md"})
 SECTION_SIGN = "§"  # separates a path from a heading in it
@@ -212,7 +213,7 @@ CAPABILITIES_VOCABULARY = "capabilities"
 UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "change-origins", "grant-effects", SCOPE_KINDS_VOCABULARY)
 
 
-def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
+def kernel_vocabularies(kinds: DocumentKinds | None = None) -> Vocabularies:
     """Every vocabulary the kinds name, the run log's battery modes, a Change's origins, the scope kinds, and the vocabularies a
     grant's statements use."""
     kinds = kinds or kernel_kinds()
@@ -223,14 +224,14 @@ def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
 def _module_vocabulary(slug: str, modules: LoadedModules) -> frozenset[str] | None:
     holders = [module for module in modules.modules if (module.directory / "registries" / f"{slug}.md").is_file()]
     if len(holders) > 1:
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"registry:{slug} is defined by several selected modules: {', '.join(m.manifest.module_slug for m in holders)}"
         )
     if not holders:
         return None
     values = table_values(split_front_matter((holders[0].directory / "registries" / f"{slug}.md").read_text(encoding="utf-8")).body)
     if not values:
-        raise MalformedRecord(f"registry:{slug} in standard module {holders[0].manifest.module_slug} lists no values")
+        raise MalformedDocument(f"registry:{slug} in standard module {holders[0].manifest.module_slug} lists no values")
     return frozenset(values)
 
 
@@ -244,7 +245,7 @@ def _extended_by_modules(slug: str, modules: LoadedModules) -> frozenset[str]:
             additions.append(VocabularyAddition(f"standard module {module.manifest.module_slug}", values))
     values, problems = merged_vocabulary(slug, additions)
     if problems:
-        raise MalformedRecord("; ".join(problem.message for problem in problems))
+        raise MalformedDocument("; ".join(problem.message for problem in problems))
     return values
 
 
@@ -262,7 +263,7 @@ def _own_vocabulary_paths(slug: str, own_roots: Sequence[Path]) -> list[Path]:
 def _own_vocabulary(slug: str, paths: list[Path]) -> frozenset[str]:
     values = table_values(split_front_matter(paths[0].read_text(encoding="utf-8")).body)
     if not values:
-        raise MalformedRecord(f"registry:{slug} in {paths[0]} lists no values")
+        raise MalformedDocument(f"registry:{slug} in {paths[0]} lists no values")
     return frozenset(values)
 
 
@@ -277,7 +278,7 @@ def vocabularies_for(modules: LoadedModules, own_roots: Sequence[Path] = ()) -> 
     repository's own (`own_roots`, nearest first), so a repository's own kind can use a vocabulary it holds. A
     vocabulary has one declarer: the repository's own registry of a slug the kernel or a standard module declares stops lint.
     For an extensible vocabulary, the kernel's values and every selected standard module's together (the repository's own
-    additions are read by lint with its records). The capabilities are the kernel's and those the selected standard modules'
+    additions are read by lint with its documents). The capabilities are the kernel's and those the selected standard modules'
     kinds are signed by (`signed_by`), so a grant here may name them bare (guideline:members-and-grants § Grants)."""
     slugs = {field.vocabulary for kind in modules.kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
     found: dict[str, frozenset[str]] = {}
@@ -298,14 +299,14 @@ def vocabularies_for(modules: LoadedModules, own_roots: Sequence[Path] = ()) -> 
             if values is None and not own:
                 raise
         if values is not None and own and slug in _vocabularies_named_by_kinds(modules.kinds):
-            raise MalformedRecord(
+            raise MalformedDocument(
                 f"registry:{slug} is declared by {declarer} and again by the repository ({own[0]}); a vocabulary has one declarer"
             )
         found[slug] = values if values is not None else _own_vocabulary(slug, own)
     return Vocabularies(found)
 
 
-def _vocabularies_named_by_kinds(kinds: RecordKinds) -> frozenset[str]:
+def _vocabularies_named_by_kinds(kinds: DocumentKinds) -> frozenset[str]:
     return frozenset(field.vocabulary for kind in kinds.kinds for field in kind.fields if field.vocabulary)
 
 
@@ -338,7 +339,7 @@ def _in_dirs(relative: str, directories: tuple[str, ...]) -> bool:
     return any(relative.startswith(directory.rstrip("/") + "/") for directory in directories)
 
 
-def dot_directory_homes(kinds: RecordKinds) -> tuple[str, ...]:
+def dot_directory_homes(kinds: DocumentKinds) -> tuple[str, ...]:
     """The fixed directories of every Markdown home under a directory whose name starts with a dot, such as an agent
     definition's `.agent-definitions/agents/`. A repository's `governed_dirs` never needs to list them: everything else under
     a dot-directory is skipped as content, so these alone are governed there, wherever a kind declares them."""
@@ -351,20 +352,20 @@ def dot_directory_homes(kinds: RecordKinds) -> tuple[str, ...]:
     return tuple(dict.fromkeys(found))
 
 
-def _governed_dirs(config: LintConfig, kinds: RecordKinds) -> tuple[str, ...]:
+def _governed_dirs(config: LintConfig, kinds: DocumentKinds) -> tuple[str, ...]:
     return (*config.governed_dirs, *dot_directory_homes(kinds))
 
 
-def _check_records(
+def _check_documents(
     files: RepositoryFiles,
     texts: dict[str, str],
     config: LintConfig,
-    kinds: RecordKinds,
+    kinds: DocumentKinds,
     vocabularies: Vocabularies,
     changed: frozenset[str] | None,
-) -> tuple[list[Finding], list[RecordSummary]]:
+) -> tuple[list[Finding], list[DocumentSummary]]:
     findings: list[Finding] = []
-    summaries: list[RecordSummary] = []
+    summaries: list[DocumentSummary] = []
     versions = referenceable_uuid_versions(kinds)
     governed = sorted(
         path
@@ -375,7 +376,8 @@ def _check_records(
     for relative in governed:
         module_root = module_root_of(relative, roots)
         if module_root is not None:
-            # Inside a standard module, only a file at a record home (relative to the standard module) is a record; the rest is its content.
+            # Inside a standard module, only a file at a document home (relative to the standard module) is a document;
+            # the rest is its content.
             within = PurePosixPath(relative).relative_to(module_root)
             located = kinds.locate(within, enclosing_module=_enclosing_module(files, module_root))
         else:
@@ -392,10 +394,10 @@ def _check_records(
                     )
                 )
             elif module_root is None and PurePosixPath(relative).name != "README.md":
-                findings.append(Finding("UNRECOGNIZED_RECORD", relative, "not a record kind the kernel knows in this place"))
+                findings.append(Finding("UNRECOGNIZED_DOCUMENT", relative, "not a document kind the kernel knows in this place"))
             continue
         text = texts[relative] if relative in texts else files.text(relative)
-        result = check_record(relative, located, text, vocabularies, versions, check_title=changed is None or relative in changed)
+        result = check_document(relative, located, text, vocabularies, versions, check_title=changed is None or relative in changed)
         findings.extend(result.findings)
         if result.summary is not None:
             summaries.append(result.summary)
@@ -414,10 +416,10 @@ def _known_modules(files: RepositoryFiles, modules: LoadedModules) -> dict[str, 
     return known
 
 
-def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds) -> list[Finding]:
-    """A kind declared for workspaces (`repository: workspace` or `group`) has records only in a workspace, a repository
+def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: DocumentKinds) -> list[Finding]:
+    """A kind declared for workspaces (`repository: workspace` or `group`) has documents only in a workspace, a repository
     whose `.engine-lint.yaml` names its `workspace_identity_file`; anywhere else, wherever the file sits, it is refused
-    (KIND_REPOSITORY), so a workspace's records, personal data among them, never pass in an engine or the kernel."""
+    (KIND_REPOSITORY), so a workspace's documents, personal data among them, never pass in an engine or the kernel."""
     if config.is_workspace:
         return []
     roots = module_roots(files.paths)
@@ -442,11 +444,11 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Re
     return findings
 
 
-def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, owned_paths: frozenset[str]) -> list[Finding]:
-    """Content is recorded in a registered record kind, from its template (CONTENT_OUTSIDE_KINDS). Every Markdown file
-    outside the governed directories (where UNRECOGNIZED_RECORD applies) is a record at its kind's home, a navigation
+def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: DocumentKinds, owned_paths: frozenset[str]) -> list[Finding]:
+    """Content is recorded in a registered document kind, from its template (CONTENT_OUTSIDE_KINDS). Every Markdown file
+    outside the governed directories (where UNRECOGNIZED_DOCUMENT applies) is a document at its kind's home, a navigation
     `README.md`, a template (`*.template.md`), part of a standard module, Claude Code's own, under a directory whose name starts
-    with a dot, listed in `content_exempt_paths`, or a file a record owns (`owned_paths`); anything else is free-form content."""
+    with a dot, listed in `content_exempt_paths`, or a file a document owns (`owned_paths`); anything else is free-form content."""
     roots = module_roots(files.paths)
     findings = []
     for relative in sorted(path for path in files.paths if path.endswith(".md")):
@@ -469,34 +471,34 @@ def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: Reco
             Finding(
                 "CONTENT_OUTSIDE_KINDS",
                 relative,
-                "free-form content; record it as a registered record kind, from that kind's template "
-                "(artifact-types/registry.md § Content Uses the Record Kinds)",
+                "free-form content; record it as a registered document kind, from that kind's template "
+                "(artifact-types/registry.md § Content Uses the Document Kinds)",
             )
         )
     return findings
 
 
 @cache
-def installed_kernel_records(kernel_root: Path) -> tuple[RecordSummary, ...]:
-    """The pinned kernel's own records, which a repository's references and relationships may name by UUID."""
+def installed_kernel_documents(kernel_root: Path) -> tuple[DocumentSummary, ...]:
+    """The pinned kernel's own documents, which a repository's references and relationships may name by UUID."""
     kinds = kernel_kinds()
     vocabularies = kernel_vocabularies(kinds)
     versions = referenceable_uuid_versions(kinds)
     summaries = []
-    # A record sits one directory down, two where its home names a directory after a field (a pattern's type), or three in
+    # A document sits one directory down, two where its home names a directory after a field (a pattern's type), or three in
     # month folders (a Decision).
     for path in sorted([*kernel_root.glob("*/*.md"), *kernel_root.glob("*/*/*.md"), *kernel_root.glob("*/*/*/*.md")]):
         relative = path.relative_to(kernel_root).as_posix()
         located = kinds.locate(PurePosixPath(relative))
         if located is not None:
-            summary = check_record(relative, located, path.read_text(encoding="utf-8"), vocabularies, versions).summary
+            summary = check_document(relative, located, path.read_text(encoding="utf-8"), vocabularies, versions).summary
             if summary is not None:
                 summaries.append(summary)
     return tuple(summaries)
 
 
-def module_records(module: LoadedModule, kinds: RecordKinds, vocabularies: Vocabularies) -> list[RecordSummary]:
-    """A selected standard module's own records, which a repository's references and relationships may name by UUID."""
+def module_documents(module: LoadedModule, kinds: DocumentKinds, vocabularies: Vocabularies) -> list[DocumentSummary]:
+    """A selected standard module's own documents, which a repository's references and relationships may name by UUID."""
     versions = referenceable_uuid_versions(kinds)
     summaries = []
     for path in sorted(module.directory.rglob("*.md")):
@@ -505,16 +507,16 @@ def module_records(module: LoadedModule, kinds: RecordKinds, vocabularies: Vocab
         located = kinds.locate(PurePosixPath(relative), enclosing_module=identity)
         if located is not None:
             label = f"{module.manifest.module_slug}@{module.locked.commit[:12]}/{relative}"
-            summary = check_record(label, located, path.read_text(encoding="utf-8"), vocabularies, versions).summary
+            summary = check_document(label, located, path.read_text(encoding="utf-8"), vocabularies, versions).summary
             if summary is not None:
                 summaries.append(replace(summary, selected_module_slug=module.manifest.module_slug))
     return summaries
 
 
-def _installed_records(root: Path, modules: LoadedModules, vocabularies: Vocabularies) -> list[RecordSummary]:
+def _installed_documents(root: Path, modules: LoadedModules, vocabularies: Vocabularies) -> list[DocumentSummary]:
     kernel_root = kernel_data_root().resolve()
-    kernel = [] if kernel_root == root.resolve() else list(installed_kernel_records(kernel_root))
-    return kernel + [summary for module in modules.modules for summary in module_records(module, modules.kinds, vocabularies)]
+    kernel = [] if kernel_root == root.resolve() else list(installed_kernel_documents(kernel_root))
+    return kernel + [summary for module in modules.modules for summary in module_documents(module, modules.kinds, vocabularies)]
 
 
 def _held_declarations(files: RepositoryFiles) -> list[tuple[str, str, Any]]:
@@ -530,20 +532,20 @@ def _held_declarations(files: RepositoryFiles) -> list[tuple[str, str, Any]]:
         if manifest_problems(raw, standings):
             continue
         manifest = parse_manifest(raw)
-        path = f"{module_root}/{manifest.record_kinds}" if manifest.record_kinds else None
+        path = f"{module_root}/{manifest.document_kinds}" if manifest.document_kinds else None
         if path is None or path not in files.paths:
             continue
         try:
             found.append((module_root, path, read_declaration(files.text(path), path)))
-        except MalformedRecord:
+        except MalformedDocument:
             continue
     return found
 
 
 def _with_held_kinds(
     files: RepositoryFiles, modules: LoadedModules, vocabularies: Vocabularies
-) -> tuple[RecordKinds, Vocabularies, list[Finding]]:
-    """The kinds lint reads records of: the kernel's and the selected standard modules', then those the repository's own standard modules
+) -> tuple[DocumentKinds, Vocabularies, list[Finding]]:
+    """The kinds lint reads documents of: the kernel's and the selected standard modules', then those the repository's own standard modules
     declare, so a standard module's parts are linted where they are written. A held standard module's kind that collides with one already
     read is reported (EXTENSION_DECLARATION) and left out; its vocabularies come from that standard module's `registries/`."""
     kinds = modules.kinds
@@ -556,7 +558,7 @@ def _with_held_kinds(
             continue  # MODULE_MANIFEST's checks report what is wrong with it alone
         try:
             extended = kinds_with_extensions([*selected, (path, declaration)])
-        except MalformedRecord as error:
+        except MalformedDocument as error:
             findings.append(Finding("EXTENSION_DECLARATION", path, f"its kinds cannot be read beside those already in force: {error}"))
             continue
         selected.append((path, declaration))
@@ -635,7 +637,7 @@ def _own_facet_instances(files: RepositoryFiles) -> tuple[frozenset[str], list[F
 
 
 def _check_own_conditional_parts(files: RepositoryFiles, modules: LoadedModules) -> list[Finding]:
-    """The repository's own facet registry, and the conditional parts of its own records: each extends a record here and
+    """The repository's own facet registry, and the conditional parts of its own documents: each extends a document here and
     is keyed to a facet instance a standard module in force or the repository's own registry defines (FACET_MANIFEST)."""
     own, findings = _own_facet_instances(files)
     findings += check_conditional_part_files("", files.paths, files.text, None)
@@ -692,9 +694,9 @@ def _check_modules_held(files: RepositoryFiles, config: LintConfig) -> list[Find
 
 
 def _run_providers(
-    root: Path, config: LintConfig, modules: LoadedModules, files: RepositoryFiles, local: list[RecordSummary]
+    root: Path, config: LintConfig, modules: LoadedModules, files: RepositoryFiles, local: list[DocumentSummary]
 ) -> list[Finding]:
-    """The check providers listed under `extensions:`, each over the records of its standard module's kinds: a selected standard module's
+    """The check providers listed under `extensions:`, each over the documents of its standard module's kinds: a selected standard module's
     from the cache, a standard module the repository holds from its own tree. One provider slug names one provider."""
     sites: dict[str, list[tuple[Path, frozenset[str], CheckProviderDeclaration]]] = {}
     for slug, (module, provider) in modules.providers().items():
@@ -704,22 +706,22 @@ def _run_providers(
     findings: list[Finding] = []
     for provider_slug in config.extensions:
         if provider_slug not in sites:
-            raise MalformedRecord(f"{CONFIG_FILE}: extensions lists {provider_slug}, which no selected or held standard module provides")
+            raise MalformedDocument(f"{CONFIG_FILE}: extensions lists {provider_slug}, which no selected or held standard module provides")
         if len(sites[provider_slug]) > 1:
-            raise MalformedRecord(f"{CONFIG_FILE}: the check provider {provider_slug} is offered by more than one standard module")
+            raise MalformedDocument(f"{CONFIG_FILE}: the check provider {provider_slug} is offered by more than one standard module")
         ((directory, kind_names, provider),) = sites[provider_slug]
-        record_paths = tuple(sorted(summary.path for summary in local if summary.kind_name in kind_names))
-        findings.extend(run_provider(directory, provider, root, record_paths))
+        document_paths = tuple(sorted(summary.path for summary in local if summary.kind_name in kind_names))
+        findings.extend(run_provider(directory, provider, root, document_paths))
     return findings
 
 
-def _root_index_registries(files: RepositoryFiles, kinds: RecordKinds) -> dict[str, str]:
+def _root_index_registries(files: RepositoryFiles, kinds: DocumentKinds) -> dict[str, str]:
     """The index registries at the repository's root, each indexed kind's where it is held, and the kind each lists. One
-    that is missing lists nothing, so RECORD_INDEXED reports each record of its kind here."""
+    that is missing lists nothing, so DOCUMENT_INDEXED reports each document of its kind here."""
     return {path: kind_name for path, kind_name in kinds.index_registries.items() if path in files.paths}
 
 
-def _check_index_registries(files: RepositoryFiles, kinds: RecordKinds, summaries: list[RecordSummary]) -> list[Finding]:
+def _check_index_registries(files: RepositoryFiles, kinds: DocumentKinds, summaries: list[DocumentSummary]) -> list[Finding]:
     findings: list[Finding] = []
     held_module_roots = module_roots(files.paths)
     for registry_path, kind_name in _root_index_registries(files, kinds).items():
@@ -739,7 +741,7 @@ def _check_index_registries(files: RepositoryFiles, kinds: RecordKinds, summarie
 
 
 def _listed_under(path: str, directory: PurePosixPath, module_root: str | None, paths: frozenset[str]) -> bool:
-    """Whether the repository's index of `directory` lists the record at `path`: one under the directory itself, or under the
+    """Whether the repository's index of `directory` lists the document at `path`: one under the directory itself, or under the
     same directory of a standard module that keeps no index there of its own."""
     parents = PurePosixPath(path).parents
     if module_root is None:
@@ -747,7 +749,9 @@ def _listed_under(path: str, directory: PurePosixPath, module_root: str | None, 
     return f"{module_root}/{directory}/registry.md" not in paths and PurePosixPath(module_root) / directory in parents
 
 
-def _check_records_indexed(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, local: list[RecordSummary]) -> list[Finding]:
+def _check_documents_indexed(
+    files: RepositoryFiles, config: LintConfig, kinds: DocumentKinds, local: list[DocumentSummary]
+) -> list[Finding]:
     held_module_roots = module_roots(files.paths)
     listed: dict[str, frozenset[tuple[str, str]]] = {}
 
@@ -756,7 +760,7 @@ def _check_records_indexed(files: RepositoryFiles, config: LintConfig, kinds: Re
             listed[index] = frozenset(parse_index_registry(index, files.text(index)).listed) if index in files.paths else frozenset()
         return listed[index]
 
-    return check_records_indexed(
+    return check_documents_indexed(
         local,
         {kind.name: kind.index_registry for kind in kinds.kinds},
         lambda path: module_root_of(path, held_module_roots),
@@ -766,7 +770,7 @@ def _check_records_indexed(files: RepositoryFiles, config: LintConfig, kinds: Re
     )
 
 
-def _index_registry_paths(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds) -> set[str]:
+def _index_registry_paths(files: RepositoryFiles, config: LintConfig, kinds: DocumentKinds) -> set[str]:
     """The index registries here: those the lint configuration names, and each indexed kind's at the root or a standard
     module's."""
     declared = [kind.index_registry for kind in kinds.kinds if kind.index_registry is not None]
@@ -792,7 +796,7 @@ def _structure_reference_problems(files: RepositoryFiles, raw: Any, known_check_
 
 
 def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_check_ids: frozenset[str]) -> list[Finding]:
-    """A repository's own `record-kinds.yaml` keeps the header rules and collides with no kernel or standard module field,
+    """A repository's own `document-kinds.yaml` keeps the header rules and collides with no kernel or standard module field,
     each structure field names where its shape is defined and the check that enforces it, and each reference field is
     named by the naming form of a relationship field (RELATIONSHIP_FIELD_NAME).
 
@@ -802,7 +806,7 @@ def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_che
         return []
     try:
         raw = read_declaration(files.text(DECLARATION_FILE), DECLARATION_FILE)
-    except MalformedRecord as error:
+    except MalformedDocument as error:
         return [Finding("EXTENSION_DECLARATION", DECLARATION_FILE, str(error))]
     kernel_root = kernel_data_root().resolve()
     existing = []
@@ -874,7 +878,7 @@ def _check_group_configuration(files: RepositoryFiles) -> list[Finding]:
         return []
     try:
         options = kernel_options()
-    except MalformedRecord as error:
+    except MalformedDocument as error:
         return [Finding("GROUP_CONFIGURATION", CONFIGURATION_KEYS_REGISTRY, str(error))]
     findings = []
     for path in found:
@@ -889,15 +893,15 @@ def _check_group_configuration(files: RepositoryFiles) -> list[Finding]:
 
 
 def _known_models(root: Path) -> KnownModels | None:
-    """The models a record may name as what made it; None where the list cannot be read, which KNOWN_MODELS reports."""
+    """The models a document may name as what made it; None where the list cannot be read, which KNOWN_MODELS reports."""
     try:
         return known_models(root)
     except KernelError:
         return None
 
 
-def _check_known_models(root: Path, local: list[RecordSummary], texts: Callable[[str], str], kinds: RecordKinds) -> list[Finding]:
-    """Pins and agent definitions name known models (KNOWN_MODELS); in the kernel, every tested model has made a record."""
+def _check_known_models(root: Path, local: list[DocumentSummary], texts: Callable[[str], str], kinds: DocumentKinds) -> list[Finding]:
+    """Pins and agent definitions name known models (KNOWN_MODELS); in the kernel, every tested model has made a document."""
     from convergence_engine_kernel.harness.install import pinned_model_ids  # reads the lint configuration
 
     try:
@@ -913,19 +917,19 @@ def _check_known_models(root: Path, local: list[RecordSummary], texts: Callable[
         if summary.kind_name == AGENT_DEFINITION_KIND:
             try:
                 definitions.append((summary.path, parse_agent_definition(summary.slug, texts(summary.path))))
-            except MalformedRecord:
+            except MalformedDocument:
                 continue  # AGENT_DEFINITION reports it
     is_kernel = (root / KNOWN_MODELS_FILE).resolve() == (kernel_data_root() / KNOWN_MODELS_FILE).resolve()
     return check_known_models(known, pinned, definitions, run_models(local, texts, kinds) if is_kernel else None)
 
 
-def _attestation_unsigned(local: list[RecordSummary]) -> list[Finding]:
-    """An attestation backs the records that cite it only once its member signs it (ATTESTATION_UNSIGNED)."""
+def _attestation_unsigned(local: list[DocumentSummary]) -> list[Finding]:
+    """An attestation backs the documents that cite it only once its member signs it (ATTESTATION_UNSIGNED)."""
     return [
         Finding(
             "ATTESTATION_UNSIGNED",
             summary.path,
-            "pending until the member it names ratifies it: the records citing it in attested_in stand on it",
+            "pending until the member it names ratifies it: the documents citing it in attested_in stand on it",
         )
         for summary in local
         if summary.kind_name == ATTESTATION_KIND and not summary.ratified
@@ -957,7 +961,7 @@ def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> lis
     return [Finding("WORKSPACE_IDENTITY", path, problem) for problem in workspace_identity_problems(identity)]
 
 
-def _check_signing_capabilities(kinds: RecordKinds, vocabularies: Vocabularies) -> list[Finding]:
+def _check_signing_capabilities(kinds: DocumentKinds, vocabularies: Vocabularies) -> list[Finding]:
     """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kind names, in its
     `signed_by`, the capability it registers, which the kernel's registry does not list."""
     capabilities = vocabularies.of(CAPABILITIES_VOCABULARY)
@@ -979,7 +983,7 @@ def _configuration_reader(files: RepositoryFiles) -> Callable[[str], Mapping[str
             return None
         parsed = load_yaml(files.text(relative))
         if not isinstance(parsed, Mapping):
-            raise MalformedRecord(f"{relative} must be a mapping")
+            raise MalformedDocument(f"{relative} must be a mapping")
         return parsed
 
     return read
@@ -1005,16 +1009,16 @@ def gap_in_optional_reader(root: Path) -> Callable[[str | None], bool]:
     return optional_for
 
 
-def accepted_overturns_unasked_reader(root: Path, summaries: list[RecordSummary], texts: Callable[[str], str]) -> Callable[[str], bool]:
+def accepted_overturns_unasked_reader(root: Path, summaries: list[DocumentSummary], texts: Callable[[str], str]) -> Callable[[str], bool]:
     """Whether `advanced.assumptions.unasked_overturns_of_accepted` is on for an Assumption's files, the settings and the
     files read only when an accepted Assumption's unaccepted replacement is met; where they cannot be read, off."""
     from convergence_engine_kernel.context_retrieval.assumption_files import danger_setting_paths
-    from convergence_engine_kernel.grants.records import fields_of
+    from convergence_engine_kernel.grants.documents import fields_of
     from convergence_engine_kernel.group_configuration.assumption_settings import group_assumption_settings
 
     def on_for(assumption_uuid: str) -> bool:
         relying = [
-            summary.record_uuid
+            summary.document_uuid
             for summary in summaries
             if summary.kind_name == "change"
             and assumption_uuid in str((fields_of(texts(summary.path)) or {}).get("relies_on_assumptions", ""))
@@ -1044,13 +1048,13 @@ def _check_run_logs(files: RepositoryFiles, vocabularies: Vocabularies) -> list[
         if not relative.endswith(".yaml"):
             continue
         try:
-            record = load_yaml(files.text(relative))
+            document = load_yaml(files.text(relative))
         except YAMLError as error:
             findings.append(Finding("RUN_LOG", relative, f"does not parse: {str(error).splitlines()[0]}"))
             continue
-        findings.extend(check_run_log(relative, record, vocabularies))
-        if isinstance(record, dict) and isinstance(record.get("run_log_uuid"), str):
-            paths_by_uuid.setdefault(record["run_log_uuid"], []).append(relative)
+        findings.extend(check_run_log(relative, document, vocabularies))
+        if isinstance(document, dict) and isinstance(document.get("run_log_uuid"), str):
+            paths_by_uuid.setdefault(document["run_log_uuid"], []).append(relative)
     findings += [
         Finding("UUID_UNIQUE", paths[0], f"the same UUID is used by {', '.join(paths)}")
         for paths in paths_by_uuid.values()
@@ -1059,8 +1063,8 @@ def _check_run_logs(files: RepositoryFiles, vocabularies: Vocabularies) -> list[
     return findings
 
 
-def _retired_records(kinds: RecordKinds, deleted: list[DeletedFile], present: frozenset[str]) -> set[tuple[str, str]]:
-    """Records retired by deleting their file (a backlog item, once resolved), so citations written before still resolve."""
+def _retired_documents(kinds: DocumentKinds, deleted: list[DeletedFile], present: frozenset[str]) -> set[tuple[str, str]]:
+    """Documents retired by deleting their file (a backlog item, once resolved), so citations written before still resolve."""
     retired = set()
     for path in {file.path for file in deleted} - present:
         located = kinds.locate(PurePosixPath(path))
@@ -1070,59 +1074,59 @@ def _retired_records(kinds: RecordKinds, deleted: list[DeletedFile], present: fr
 
 
 def _retired_summaries(
-    files: RepositoryFiles, kinds: RecordKinds, vocabularies: Vocabularies, deleted: list[DeletedFile], wanted: frozenset[str]
-) -> dict[str, RecordSummary]:
-    """Each record retired by deleting its file whose UUID is `wanted`, as its last text in history read it. Every
-    deletion of a path is read, since a path may have held more than one record; one `git cat-file --batch` reads them
+    files: RepositoryFiles, kinds: DocumentKinds, vocabularies: Vocabularies, deleted: list[DeletedFile], wanted: frozenset[str]
+) -> dict[str, DocumentSummary]:
+    """Each document retired by deleting its file whose UUID is `wanted`, as its last text in history read it. Every
+    deletion of a path is read, since a path may have held more than one document; one `git cat-file --batch` reads them
     all, and only a text whose UUID line names a wanted UUID is parsed."""
     versions = referenceable_uuid_versions(kinds)
-    records = []
+    documents = []
     for file in deleted:
         located = kinds.locate(PurePosixPath(file.path))
         if file.path.endswith(".md") and file.path not in files.paths and located is not None:
-            records.append((file, located))
-    texts = deleted_texts(files.root, [file for file, _ in records])
-    retired: dict[str, RecordSummary] = {}
-    for file, located in records:
+            documents.append((file, located))
+    texts = deleted_texts(files.root, [file for file, _ in documents])
+    retired: dict[str, DocumentSummary] = {}
+    for file, located in documents:
         text = texts.get(file)
         uuid_line = None if text is None else re.search(rf"^{located.kind.uuid_field}:\s*(\S+)", text, re.MULTILINE)
         if uuid_line is None or uuid_line.group(1) not in wanted or uuid_line.group(1) in retired:
-            continue  # the newest deletion of a record is the one read
-        summary = check_record(file.path, located, texts[file], vocabularies, versions).summary
+            continue  # the newest deletion of a document is the one read
+        summary = check_document(file.path, located, texts[file], vocabularies, versions).summary
         if summary is not None:
-            retired[summary.record_uuid] = summary
+            retired[summary.document_uuid] = summary
     return retired
 
 
 def _check_references(
     files: RepositoryFiles,
-    kinds: RecordKinds,
+    kinds: DocumentKinds,
     vocabularies: Vocabularies,
-    local: list[RecordSummary],
-    by_uuid: dict[str, RecordSummary],
+    local: list[DocumentSummary],
+    by_uuid: dict[str, DocumentSummary],
     deleted: list[DeletedFile],
 ) -> list[Finding]:
-    """Reference objects; history is read only when one of them names a record that is not present."""
-    unresolved = frozenset(reference.record_uuid for _, reference in checked_references(local)) - by_uuid.keys()
+    """Reference objects; history is read only when one of them names a document that is not present."""
+    unresolved = frozenset(reference.document_uuid for _, reference in checked_references(local)) - by_uuid.keys()
     retired = _retired_summaries(files, kinds, vocabularies, deleted, unresolved) if unresolved else {}
     return check_references(local, by_uuid, retired, _former_titles_reader(files.root))
 
 
 def _definition_titles(
-    files: RepositoryFiles, kinds: RecordKinds, vocabularies: Vocabularies, local: list[RecordSummary], deleted: list[DeletedFile]
+    files: RepositoryFiles, kinds: DocumentKinds, vocabularies: Vocabularies, local: list[DocumentSummary], deleted: list[DeletedFile]
 ) -> dict[str, tuple[str, str]]:
-    """Each agent definition's title and path, by UUID: those here and in the pinned kernel, then, for a UUID a record's
-    `recorded_by` names that neither holds, one retired by deleting its file, as its last text in history read it."""
+    """Each agent definition's title and path, by UUID: those here and in the pinned kernel, then, for a UUID a document's
+    `written_by` names that neither holds, one retired by deleting its file, as its last text in history read it."""
     found = {
-        definition.record_uuid: (definition.title, _definition_path(files, definition.slug))
-        for definition in definition_records(files.root).values()
+        definition.document_uuid: (definition.title, _definition_path(files, definition.slug))
+        for definition in definition_documents(files.root).values()
     }
     cited = frozenset(cited_definition_uuids(local, files.text)) - found.keys()
     retired = _retired_summaries(files, kinds, vocabularies, deleted, cited) if cited else {}
     found.update(
         {
-            record_uuid: (summary.title, summary.path)
-            for record_uuid, summary in retired.items()
+            document_uuid: (summary.title, summary.path)
+            for document_uuid, summary in retired.items()
             if summary.kind_name == AGENT_DEFINITION_KIND and summary.title
         }
     )
@@ -1135,13 +1139,13 @@ def _definition_path(files: RepositoryFiles, slug: str) -> str:
     return own if files.exists(own) else (SHIPPED_DEFINITIONS / AGENT_DEFINITIONS.name / f"{slug}.md").as_posix()
 
 
-def _former_titles_reader(root: Path) -> Callable[[RecordSummary], frozenset[str]]:
-    """The titles a record held before, read from its file's history once per record and only when asked."""
+def _former_titles_reader(root: Path) -> Callable[[DocumentSummary], frozenset[str]]:
+    """The titles a document held before, read from its file's history once per document and only when asked."""
     read = cache(lambda path: former_titles(root, path))
     return lambda target: read(target.path)
 
 
-def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: frozenset[tuple[str, str]]) -> list[Finding]:
+def _source_findings(files: RepositoryFiles, summary: DocumentSummary, citable: frozenset[tuple[str, str]]) -> list[Finding]:
     """Every path a `paths` field states (a guardrail's `mechanism`), and a repository path or citation
     in a mark's `source`, resolve."""
     findings = [
@@ -1155,19 +1159,19 @@ def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: fr
         prefix, _, slug = source.strip("`").partition(":")
         if slug and "/" not in source:
             if (prefix, slug) not in citable:
-                findings.append(Finding("REF_RESOLVES", summary.path, f"ratified.source: `{source}` names no record"))
+                findings.append(Finding("REF_RESOLVES", summary.path, f"ratified.source: `{source}` names no document"))
         elif not files.exists(source):
             findings.append(Finding("REF_RESOLVES", summary.path, f"ratified.source: `{source}` does not exist"))
     return findings
 
 
-# The repository's tool configurations, whose keys may be written in backticks in prose and equal a record's slug.
+# The repository's tool configurations, whose keys may be written in backticks in prose and equal a document's slug.
 CONFIGURATION_FILES = (CONFIG_FILE, ".engine-review.yaml", "context-recipes.yaml")
 KERNEL_DISTRIBUTION = "convergence-engine-kernel"
 
 
 def tool_names(files: RepositoryFiles) -> set[str]:
-    """The commands the kernel and this repository install, named in prose as tools (`engine-lint`), never as records."""
+    """The commands the kernel and this repository install, named in prose as tools (`engine-lint`), never as documents."""
     try:
         names = {entry.name for entry in metadata.distribution(KERNEL_DISTRIBUTION).entry_points if entry.group == "console_scripts"}
     except metadata.PackageNotFoundError:
@@ -1187,7 +1191,7 @@ STRUCTURE_KEYS = STATEMENT_KEYS | CONDITION_KEYS | frozenset(WITHIN_KEYS) | COVE
 
 
 def skill_names(root: Path) -> set[str]:
-    """The skills invoked by name, never records: the kernel's review-battery skill, which every repository installs,
+    """The skills invoked by name, never documents: the kernel's review-battery skill, which every repository installs,
     and each skill this repository defines for every harness."""
     skills = root / SKILL_DEFINITIONS
     defined = {entry.stem for entry in skills.glob("*.md")} if skills.is_dir() else set()
@@ -1202,7 +1206,7 @@ def _keys(value: object) -> set[str]:
     return set()
 
 
-def ordinary_words(files: RepositoryFiles, kinds: RecordKinds, vocabularies: Vocabularies) -> frozenset[str]:
+def ordinary_words(files: RepositoryFiles, kinds: DocumentKinds, vocabularies: Vocabularies) -> frozenset[str]:
     """Backticked words that are not citations even when they equal a slug: vocabulary values, field names and the keys
     inside structured fields, configuration keys, and tool and skill names."""
     words = {value for values in vocabularies.values.values() for value in values}
@@ -1222,17 +1226,17 @@ def _check_text(
     files: RepositoryFiles,
     texts: dict[str, str],
     config: LintConfig,
-    kinds: RecordKinds,
+    kinds: DocumentKinds,
     vocabularies: Vocabularies,
-    local: list[RecordSummary],
-    installed: list[RecordSummary],
+    local: list[DocumentSummary],
+    installed: list[DocumentSummary],
     deleted: list[DeletedFile],
 ) -> list[Finding]:
     slugs = build_slug_index([*local, *installed], ordinary_words(files, kinds, vocabularies))
     citations = build_citation_index(
         (kind.cited_as for kind in kinds.kinds),
         [*local, *installed],
-        _retired_records(kinds, deleted, files.paths),
+        _retired_documents(kinds, deleted, files.paths),
         config.pending_citations,
     )
     findings = check_stale_pending(config.pending_citations, citations, CONFIG_FILE)
@@ -1254,16 +1258,16 @@ def _check_text(
     return findings
 
 
-def _renamed_records(
+def _renamed_documents(
     files: RepositoryFiles,
-    kinds: RecordKinds,
-    present: list[RecordSummary],
+    kinds: DocumentKinds,
+    present: list[DocumentSummary],
     deleted: list[DeletedFile],
     cited: set[tuple[str, str]],
 ) -> dict[tuple[str, str], tuple[str, str]]:
-    """Each cited former name of a record still present under another: a deleted file whose UUID a present record holds.
+    """Each cited former name of a document still present under another: a deleted file whose UUID a present document holds.
     History is read only for the deleted files the cited names point at."""
-    by_uuid = {summary.record_uuid: (summary.cited_as, summary.slug) for summary in present}
+    by_uuid = {summary.document_uuid: (summary.cited_as, summary.slug) for summary in present}
     wanted = []
     for file in deleted:
         located = kinds.locate(PurePosixPath(file.path))
@@ -1284,30 +1288,30 @@ def _renamed_records(
 def _check_citation_graph(
     files: RepositoryFiles,
     texts: dict[str, str],
-    kinds: RecordKinds,
-    local: list[RecordSummary],
-    installed: list[RecordSummary],
+    kinds: DocumentKinds,
+    local: list[DocumentSummary],
+    installed: list[DocumentSummary],
     deleted: list[DeletedFile],
     citations: CitationIndex,
 ) -> list[Finding]:
-    """Inside records: no citation names a former name (REF_FORMER_NAME), and a relation stated in prose has its typed
+    """Inside documents: no citation names a former name (REF_FORMER_NAME), and a relation stated in prose has its typed
     field (RELATION_IN_PROSE)."""
-    record_texts = {summary.path: texts[summary.path] for summary in local if summary.path in texts}
+    document_texts = {summary.path: texts[summary.path] for summary in local if summary.path in texts}
     pattern = citations.pattern()
     retired_only = {
         cited
-        for text in record_texts.values()
+        for text in document_texts.values()
         for cited in pattern.findall(text)
         if cited in citations.retired and cited not in citations.current
     }
-    renamed = _renamed_records(files, kinds, [*local, *installed], deleted, retired_only) if retired_only else {}
+    renamed = _renamed_documents(files, kinds, [*local, *installed], deleted, retired_only) if retired_only else {}
     context = RelationContext(
-        uuid_of={(summary.cited_as, summary.slug): summary.record_uuid for summary in [*local, *installed]},
+        uuid_of={(summary.cited_as, summary.slug): summary.document_uuid for summary in [*local, *installed]},
         kind_governed_by={kind.name: frozenset(item.partition(" § ")[0] for item in kind.governed_by) for kind in kinds.kinds},
     )
     findings: list[Finding] = []
     for summary in local:
-        text = record_texts.get(summary.path)
+        text = document_texts.get(summary.path)
         if text is None:
             continue
         if renamed:
@@ -1316,15 +1320,15 @@ def _check_citation_graph(
     return findings
 
 
-def _check_citation_versions(files: RepositoryFiles, local: list[RecordSummary]) -> list[Finding]:
-    """Citations name a version the record has had, or a pending one whose Change is here or merged; no result keeps
+def _check_citation_versions(files: RepositoryFiles, local: list[DocumentSummary]) -> list[Finding]:
+    """Citations name a version the document has had, or a pending one whose Change is here or merged; no result keeps
     the retired read-at commit.
 
     Needs the version index, so it runs only when a citation names a version; where git cannot answer (a shallow clone,
-    no default branch), each such record is reported as unchecked instead.
+    no default branch), each such document is reported as unchecked instead.
     """
     retired = retired_read_point_findings(local)
-    local_uuids = frozenset(summary.record_uuid for summary in local)
+    local_uuids = frozenset(summary.document_uuid for summary in local)
     if not has_versions(local, local_uuids):
         return retired
     try:
@@ -1336,16 +1340,16 @@ def _check_citation_versions(files: RepositoryFiles, local: list[RecordSummary])
         declaration = change_declaration(files.text(path))
         if declaration is not None:
             for item in declaration.covered:
-                open_covering.setdefault(item.record_uuid, set()).add(declaration.change_uuid)
+                open_covering.setdefault(item.document_uuid, set()).add(declaration.change_uuid)
 
-    def merged_changes(record_uuid: str) -> dict[str, int]:
-        history = version_queries.record_history(index, record_uuid)
+    def merged_changes(document_uuid: str) -> dict[str, int]:
+        history = version_queries.document_history(index, document_uuid)
         return {row.change_uuid: history.number_at(row.seq) for row in history.rows}
 
     lookup = VersionLookup(
-        current_number=lambda record_uuid: version_queries.record_number(index, record_uuid),
+        current_number=lambda document_uuid: version_queries.document_number(index, document_uuid),
         merged_changes=merged_changes,
-        open_changes=lambda record_uuid: frozenset(open_covering.get(record_uuid, ())),
+        open_changes=lambda document_uuid: frozenset(open_covering.get(document_uuid, ())),
     )
     return retired + check_versions(local, local_uuids, lookup)
 
@@ -1362,7 +1366,11 @@ def _check_union_tables(files: RepositoryFiles, texts: dict[str, str]) -> list[F
 
 def _check_shapes_current(files: RepositoryFiles) -> list[Finding]:
     """No machine-read file is in a shape an older kernel read: a stray file merged from another branch is caught here."""
-    findings = []
+    findings = [
+        Finding("SHAPE_CURRENT", name, f"is a kinds declaration under its old name, read by no tool: run `{MIGRATE_COMMAND}`")
+        for name in sorted(files.paths)
+        if PurePosixPath(name).name == OLD_KIND_DECLARATION_FILE
+    ]
     for name in migrated_paths(sorted(files.paths)):
         needed = pending_steps(name, files.text(name))
         if needed:
@@ -1411,11 +1419,11 @@ def lint_scope(
     changed: frozenset[str] | None = None,
     modules: LoadedModules | None = None,
     excluded_subtrees: tuple[str, ...] = (),
-    known_records: Sequence[RecordSummary] = (),
+    known_documents: Sequence[DocumentSummary] = (),
     read_workspace: WorkspaceReader | None = None,
-) -> tuple[list[Finding], list[RecordSummary]]:
+) -> tuple[list[Finding], list[DocumentSummary]]:
     """Every check over the files under `root` but outside `excluded_subtrees` (the projects below it, each linted with
-    the standard modules in force there), and the records found. `known_records` are records elsewhere in the repository that
+    the standard modules in force there), and the documents found. `known_records` are documents elsewhere in the repository that
     these may cite. `read_workspace` reads another workspace's members and grants (default: through this
     machine's directory)."""
     modules = modules or no_modules()
@@ -1424,15 +1432,15 @@ def lint_scope(
     texts = {path: files.text(path) for path in files.paths if PurePosixPath(path).suffix in config.scanned_suffixes}
     kinds, vocabularies, declaration_findings = _with_held_kinds(files, modules, vocabularies)
 
-    findings, local = _check_records(files, texts, config, kinds, vocabularies, changed)
-    # Only a workspace reads the files a record lists in owned_files as the record's; elsewhere they are content as before.
+    findings, local = _check_documents(files, texts, config, kinds, vocabularies, changed)
+    # Only a workspace reads the files a document lists in owned_files as the document's; elsewhere they are content as before.
     owned_paths = owned_file_paths(local) if config.is_workspace else frozenset()
-    findings = [finding for finding in findings if not (finding.check_id == "UNRECOGNIZED_RECORD" and finding.path in owned_paths)]
+    findings = [finding for finding in findings if not (finding.check_id == "UNRECOGNIZED_DOCUMENT" and finding.path in owned_paths)]
     if config.is_workspace:
         findings.extend(check_owned_files_in_folder(local))
     findings.extend(declaration_findings)
-    installed = [*_installed_records(root, modules, vocabularies), *known_records]
-    by_uuid = records_by_uuid(local, installed)
+    installed = [*_installed_documents(root, modules, vocabularies), *known_documents]
+    by_uuid = documents_by_uuid(local, installed)
     deleted = deleted_files(root)
     findings.extend(_check_kind_repository(files, config, kinds))
     findings.extend(_check_content_kinds(files, config, kinds, owned_paths))
@@ -1460,7 +1468,7 @@ def lint_scope(
     findings.extend(check_undeclared_tensions(local, installed))
     findings.extend(check_ended_principles(local, by_uuid))
     findings.extend(_check_index_registries(files, kinds, local))
-    findings.extend(_check_records_indexed(files, config, kinds, local))
+    findings.extend(_check_documents_indexed(files, config, kinds, local))
     findings.extend(check_standards_backed(local, texts, _index_registry_paths(files, config, kinds)))
     findings.extend(check_stored_standing(local, _held_module_standings(files)))
     findings.extend(_check_configuration_described(files))
@@ -1499,24 +1507,24 @@ def lint_scope(
     roots = module_roots(files.paths)
     findings.extend(check_scopes_resolve(local, _known_modules(files, modules), lambda path: module_root_of(path, roots) is not None))
     findings.extend(check_agent_definitions(local, change_text))
-    attestations = {summary.record_uuid: summary.title for summary in [*local, *known_records] if summary.kind_name == ATTESTATION_KIND}
+    attestations = {summary.document_uuid: summary.title for summary in [*local, *known_documents] if summary.kind_name == ATTESTATION_KIND}
     definitions = _definition_titles(files, kinds, vocabularies, local, deleted)
-    recorded_by_context = RecordedByContext(
+    written_by_context = WrittenByContext(
         _known_models(root),
         not config.is_workspace,
         lambda entry: reference_object_problem(entry, reference_versions, ()),
-        lambda record_uuid: definitions[record_uuid][0] if record_uuid in definitions else None,
-        lambda record_uuid: attestations.get(record_uuid),
+        lambda document_uuid: definitions[document_uuid][0] if document_uuid in definitions else None,
+        lambda document_uuid: attestations.get(document_uuid),
         # An official repository's briefs are kept in a member's own workspace, which it never reads: a digest is checked
         # only where the brief is stored here.
         lambda digest: not config.is_workspace or f"{BRIEFS_DIRECTORY}/{digest}.yaml" in files.paths,
     )
     findings.extend(
-        check_recorded_by(
-            local, change_text, kinds, recorded_by_context, definitions, cache(lambda record_uuid, path: former_titles(files.root, path))
+        check_written_by(
+            local, change_text, kinds, written_by_context, definitions, cache(lambda document_uuid, path: former_titles(files.root, path))
         )
     )
-    findings.extend(check_attestations(local, change_text, kinds, recorded_by_context))
+    findings.extend(check_attestations(local, change_text, kinds, written_by_context))
     findings.extend(check_objections_raised(local, change_text))
     findings.extend(
         check_stored_briefs(
@@ -1534,13 +1542,13 @@ def lint_scope(
     findings.extend(_check_citation_versions(files, local))
     findings.extend(_check_union_tables(files, texts))
     findings.extend(_check_shapes_current(files))
-    record_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731
-    findings.extend(check_assumption_gates(local, record_text))
-    findings.extend(check_assumption_gaps(local, record_text, gap_in_optional_reader(root)))
-    findings.extend(check_assumption_overturns(local, record_text, lambda entry: reference_object_problem(entry, reference_versions, ())))
-    findings.extend(check_asks_and_losses(local, record_text, read_vocabulary("ask-answers")))
-    findings.extend(check_assumption_lock(local, record_text, accepted_overturns_unasked_reader(root, local, record_text)))
-    waivers, waiver_findings = read_waivers(local, record_text, by_uuid, files.exists, guardrails_in_force(root, modules))
+    document_text = lambda path: texts[path] if path in texts else files.text(path)  # noqa: E731
+    findings.extend(check_assumption_gates(local, document_text))
+    findings.extend(check_assumption_gaps(local, document_text, gap_in_optional_reader(root)))
+    findings.extend(check_assumption_overturns(local, document_text, lambda entry: reference_object_problem(entry, reference_versions, ())))
+    findings.extend(check_asks_and_losses(local, document_text, read_vocabulary("ask-answers")))
+    findings.extend(check_assumption_lock(local, document_text, accepted_overturns_unasked_reader(root, local, document_text)))
+    waivers, waiver_findings = read_waivers(local, document_text, by_uuid, files.exists, guardrails_in_force(root, modules))
     findings = apply_waivers([*findings, *waiver_findings], waivers)
     kept = [finding for finding in findings if config.severities[finding.check_id] != "off"]
     return sorted(kept, key=lambda finding: (finding.path, finding.check_id, finding.message)), local
@@ -1551,12 +1559,12 @@ def lint_repository(
     config: LintConfig,
     vocabularies: Vocabularies,
     changed: frozenset[str] | None = None,
-    kinds: RecordKinds | None = None,
+    kinds: DocumentKinds | None = None,
     modules: LoadedModules | None = None,
     read_workspace: WorkspaceReader | None = None,
 ) -> list[Finding]:
     """Every check over the repository. `changed`, when given, limits the title check to those paths. `modules` are
-    the selected standard modules, loaded; their kinds are read as records and their listed check providers run."""
+    the selected standard modules, loaded; their kinds are read as documents and their listed check providers run."""
     modules = modules or no_modules()
     if kinds is not None:
         modules = replace(modules, kinds=kinds)
@@ -1565,12 +1573,14 @@ def lint_repository(
 
 def lint_every_scope(root: Path, since: str, all_titles: bool) -> list[tuple[Finding, str]]:
     """The root, outside its projects, with the root's standard modules; then each project, as its own tree, with the standard modules in
-    force there. A project's records may cite the root's. A project with its own `.engine-lint.yaml` is linted by it."""
+    force there. A project's documents may cite the root's. A project with its own `.engine-lint.yaml` is linted by it."""
     projects = project_directories(root)
     modules = load_selected_modules(root)
     config = read_config(root, modules.kinds, modules.check_ids | held_check_ids(root, module_standings()))
     changed = None if all_titles else changed_paths(root, since)
-    root_findings, root_records = lint_scope(root, config, vocabularies_for(modules, [root]), changed, modules, excluded_subtrees=projects)
+    root_findings, root_documents = lint_scope(
+        root, config, vocabularies_for(modules, [root]), changed, modules, excluded_subtrees=projects
+    )
     findings = [(finding, config.severities[finding.check_id]) for finding in root_findings]
     for project in projects:
         project_root = root / project
@@ -1585,7 +1595,7 @@ def lint_every_scope(root: Path, since: str, all_titles: bool) -> list[tuple[Fin
             vocabularies_for(project_modules, [project_root, root]),
             project_changed,
             project_modules,
-            known_records=root_records,
+            known_documents=root_documents,
         )
         findings.extend(
             (replace(finding, path=f"{project}/{finding.path}"), project_config.severities[finding.check_id])

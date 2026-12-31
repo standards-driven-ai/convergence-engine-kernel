@@ -2,7 +2,7 @@
 guideline_uuid: caa73328-4f82-42eb-a609-68ee87951f18
 guideline_slug: repository-routing
 title: "Repository Routing"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 ---
 
@@ -16,7 +16,7 @@ The ruling behind this section and the next two: `decision:2026-11-25-a-change-g
 
 | Repository | Owns | Never holds |
 | --- | --- | --- |
-| `convergence-engine-kernel` | The record kinds and the record header, the shared definitions (`registries/`: the terms every engine shares and the vocabularies every engine reads), the `engine-` tools and the scaffold that creates engine repositories | One discipline's content; personal data |
+| `convergence-engine-kernel` | The document kinds and the document header, the shared definitions (`registries/`: the terms every engine shares and the vocabularies every engine reads), the `engine-` tools and the scaffold that creates engine repositories | One discipline's content; personal data |
 | `convergence-engine-standards` (**planned**: the maintainer plans it as an open-source repository; not yet created as of 2026-11-25) | The official standards shared between engines | One engine's own standards; personal data |
 | `{engine-slug}-convergence-engine` (an engine's own repository) | That engine's own standards, Decisions, registries and backlog, and its own tools, named with its slug | Anything every engine needs unchanged; another discipline's content; personal data |
 | A steward engine, if one is used | Routing: which engine a request goes to, and which repository a change request goes to | Any engine's standards; personal data |
@@ -24,11 +24,11 @@ The ruling behind this section and the next two: `decision:2026-11-25-a-change-g
 
 Telling the kernel from the standards repository: the kernel holds what every engine needs unchanged and nobody selects (`registry:terms`, `kernel`); the standards repository holds standards that several engines adopt. Work that belongs in one discipline goes to that engine; the discipline test places work that could go to several (`registry:terms`, `discipline-test`).
 
-**Personal data never goes in an engine, the kernel or the standards repository.** A record refers to a person an engine serves as "the individual", or by the phrase the engine names for it in its own `registries/terms.md`; the people a group's engines serve are its members (`registry:terms`, `member`, `the-individual`). Anything personal belongs in that person's workspace.
+**Personal data never goes in an engine, the kernel or the standards repository.** A document refers to a person an engine serves as "the individual", or by the phrase the engine names for it in its own `registries/terms.md`; the people a group's engines serve are its members (`registry:terms`, `member`, `the-individual`). Anything personal belongs in that person's workspace.
 
 **Material a member supplies that names other people** is used in session where that helps its purpose, referring to the people in it by role or relationship, not by name. Nothing stored ties back to an individual, and where only an aggregate is needed only the aggregate is kept. Text carrying personal details is redacted before it goes to the closed-question service. Names tied to a member's private work never enter a repository that will become open source; they may go in that member's personal workspace (`decision:2026-11-26-private-details-are-used-for-their-purpose-and-never-stored-or-published`, `decision:2026-11-26-private-details-are-used-for-their-purpose-and-never-stored-or-published`).
 
-**A Change lives where its content changed**: a Change to the kernel in the kernel, a Change to an engine in that engine, a Change an engine makes to a member's work in a workspace. An Assumption lives with the Change that relies on it. A Change in a public repository links a private request by the request's UUID only, plus any other non-private information usually stored (`decision:2026-11-26-the-kernel-record-kinds-and-their-fields`).
+**A Change lives where its content changed**: a Change to the kernel in the kernel, a Change to an engine in that engine, a Change an engine makes to a member's work in a workspace. An Assumption lives with the Change that relies on it. A Change in a public repository links a private request by the request's UUID only, plus any other non-private information usually stored (`decision:2026-11-26-the-kernel-document-kinds-and-their-fields`).
 
 **Until `convergence-engine-standards` exists**, a standard shared between engines is recorded as a backlog item in the kernel that names that repository as its home. It is neither added to the kernel nor copied into the engines that need it.
 
@@ -67,7 +67,7 @@ When an engine's work finds a change that another repository owns, the engine pa
 
 ## Citing Across Repositories
 
-A record cites, or relates to, a record in its own repository, or one of the pinned kernel or a pinned standard module, by UUID; lint resolves these from installed data (`REFERENCE_RESOLVES`, `RELATION_TARGET`). No engine cites another engine's standards or Decisions: a Decision several engines need goes to the standards repository, which engines select. A result citing another result by its result kind and UUID, and the steward's routing data, are not citations of standards and are exempt (`decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards`). A case that seems to need a citation of another engine is raised at once.
+A document cites, or relates to, a document in its own repository, or one of the pinned kernel or a pinned standard module, by UUID; lint resolves these from installed data (`REFERENCE_RESOLVES`, `RELATION_TARGET`). No engine cites another engine's standards or Decisions: a Decision several engines need goes to the standards repository, which engines select. A result citing another result by its result kind and UUID, and the steward's routing data, are not citations of standards and are exempt (`decision:2026-11-26-engines-cite-only-the-kernel-and-selected-standards`). A case that seems to need a citation of another engine is raised at once.
 
 ## When and Where to Push
 

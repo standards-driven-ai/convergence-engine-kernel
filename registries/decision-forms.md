@@ -2,10 +2,10 @@
 registry_uuid: 446309fd-4278-412a-83f1-f27359d25275
 registry_slug: decision-forms
 title: "Decision Forms"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: e955fc7d-8a0c-4518-9eb7-0a68a63a5535, record_title: "A ruling becomes a Decision in the repository that owns it, carries the options weighed, and merges with its change"}
+  - {document_kind: decision, document_uuid: e955fc7d-8a0c-4518-9eb7-0a68a63a5535, document_title: "A ruling becomes a Decision in the repository that owns it, carries the options weighed, and merges with its change"}
 ---
 
 # Decision Forms

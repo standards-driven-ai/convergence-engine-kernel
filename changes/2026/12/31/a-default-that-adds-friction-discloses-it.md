@@ -2,15 +2,15 @@
 change_uuid: 01a2cb58-5d86-762c-8b07-8351cddf3fd0
 change_slug: a-default-that-adds-friction-discloses-it
 title: "A default that adds friction gives the friction-disclosure notice where the friction is first met"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [repository-structure]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
-covers_records: [{record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, effect: altered}, {record_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, effect: added}]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, effect: altered}, {document_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Decisions", version: v1+237837}
+  - {document_kind: guideline, document_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, document_title: "Writing Documents", section: "Decisions", version: v1+237837}
 ---
 
 # A default that adds friction gives the friction-disclosure notice where the friction is first met
@@ -23,7 +23,7 @@ conforms_to:
 
 ## Rationale
 
-The request ruled that the kernel defines the notice in the configuration guideline, with its Decision: that it says a default can be changed in settings, states the risk of turning it off, and is given when the friction is first met. The other settings built in this round refer to it, so the form is written once, in the guideline and in one function. The Decision follows `guideline:writing-records` § Decisions, recording a directive.
+The request ruled that the kernel defines the notice in the configuration guideline, with its Decision: that it says a default can be changed in settings, states the risk of turning it off, and is given when the friction is first met. The other settings built in this round refer to it, so the form is written once, in the guideline and in one function. The Decision follows `guideline:writing-documents` § Decisions, recording a directive.
 
 ## Consequences
 

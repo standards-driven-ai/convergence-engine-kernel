@@ -1,7 +1,7 @@
 """A wrong Assumption trailer is corrected by a later commit, which may change nothing, carrying a repair trailer (a file
 to add) or a release trailer (a file to drop); several commits may carry trailers for one Change or Assumption; where
 squash merging is on, the Change's stored `assumption_paths` take the corrections its own commits make. Also what round 9
-built and the rulings keep: `gap_in` names records only, a record file is shown like any other file, and the hook refuses
+built and the rulings keep: `gap_in` names documents only, a document file is shown like any other file, and the hook refuses
 an Assumption trailer on a commit holding a Change or Assumption record
 (decision:2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap)."""
 
@@ -13,13 +13,12 @@ from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.changed_paths import assumption_paths_of, write_changed_paths
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
 from convergence_engine_kernel.context_retrieval import cli as context_cli
+from convergence_engine_kernel.documents.create import GapIn, create_assumption
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.grants.records import fields_of
+from convergence_engine_kernel.grants.documents import fields_of
 from convergence_engine_kernel.lint.config import MergePolicy
-from convergence_engine_kernel.records.create import GapIn, create_assumption
 from convergence_engine_kernel.versions.history import path_trailer, path_trailers
 from tests.change_trailers_repository import TrailerRepository
-from tests.recorded_by_values import MADE_BY_MEMBER
 from tests.test_assumption_links import (
     ASSUMED,
     ASSUMPTION,
@@ -32,6 +31,7 @@ from tests.test_assumption_links import (
     relies_on,
     with_assumption,
 )
+from tests.written_by_values import MADE_BY_MEMBER
 
 REPAIR = "Repairs-Assumption-Path"
 RELEASE = "Releases-Assumption-Path"
@@ -64,7 +64,7 @@ class TestStoredPathsTakeCorrections:
         ]
         assert assumption_paths_of(commits) == {ASSUMPTION: frozenset({"a.py", "c.py"})}
 
-    def test_a_repair_of_a_record_is_ignored_and_an_emptied_assumption_is_dropped(self) -> None:
+    def test_a_repair_of_a_document_is_ignored_and_an_emptied_assumption_is_dropped(self) -> None:
         commits = [
             facts("1", repairs=((ASSUMPTION, "changes/2026/12/29/x.md"),)),
             facts("2", named=(OTHER_ASSUMPTION,), paths=("a.py",)),
@@ -125,7 +125,7 @@ class TestTheHook:
         refused = repository.commit("correct", "--allow-empty", "--trailer", trailer, check=False)
         assert refused.returncode != 0 and expected in refused.stderr
 
-    def test_the_hook_still_refuses_an_assumption_trailer_beside_a_record(self, tmp_path: Path) -> None:
+    def test_the_hook_still_refuses_an_assumption_trailer_beside_a_document(self, tmp_path: Path) -> None:
         repository = self._repository(tmp_path)
         repository.write("src/a.py", "A = 2\n")
         repository.write_change(1, "first", extra="# touched\n")
@@ -186,7 +186,7 @@ class TestTheContextTool:
         return repository
 
     def files(self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]) -> str:
-        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-document", ASSUMPTION]) == 0
         return capsys.readouterr().out.split("## Edges", 1)[1].split("## Items", 1)[0]
 
     def test_several_commits_carry_trailers_for_one_change_and_one_assumption(
@@ -221,7 +221,7 @@ class TestTheContextTool:
         repository.commit("again", "--trailer", f"Change-UUID: {C1}", "--trailer", f"{TRAILER}: {ASSUMPTION}")
         assert "src/wrong.py" in self.files(repository, capsys)
 
-    def test_a_record_file_starts_at_its_first_commit_under_it_with_no_version_shown(
+    def test_a_document_file_starts_at_its_first_commit_under_it_with_no_version_shown(
         self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]
     ) -> None:
         repository.write("guidelines/limits.md", "# Limits\n\nFive.\n")
@@ -230,7 +230,7 @@ class TestTheContextTool:
         assert len(rows) == 1 and repository.head()[:12] in rows[0] and " v1" not in rows[0]
 
 
-class TestGapInTakesRecordsOnly:
+class TestGapInTakesDocumentsOnly:
     def test_a_path_is_refused(self, tmp_path: Path) -> None:
         (tmp_path / "src").mkdir()
         (tmp_path / "src" / "a.py").write_text("A = 1\n")
@@ -254,18 +254,18 @@ class TestAReplacementPending:
         repository = TrailerRepository(tmp_path, hook=False)
         with_assumption(repository)
         replacement = assumption_text(OTHER_ASSUMPTION, "a-new-limit").replace(
-            "scope:", f'supersedes:\n  - {{record_kind: assumption, record_uuid: {ASSUMPTION}, record_title: "a-limit"}}\nscope:'
+            "scope:", f'supersedes:\n  - {{document_kind: assumption, document_uuid: {ASSUMPTION}, document_title: "a-limit"}}\nscope:'
         )
         repository.write("assumptions/2026/12/2026-12-29-a-new-limit.md", replacement)
         repository.commit("start", "--trailer", f"Change-UUID: {C1}")
-        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-document", ASSUMPTION]) == 0
         assert "replacement pending" in capsys.readouterr().out
 
     def test_an_assumption_nothing_would_supersede_says_nothing(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repository = TrailerRepository(tmp_path, hook=False)
         with_assumption(repository)
         repository.commit("start", "--trailer", f"Change-UUID: {C1}")
-        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-document", ASSUMPTION]) == 0
         assert "replacement pending" not in capsys.readouterr().out
 
 
@@ -298,5 +298,5 @@ class TestAReleaseOfAPathAnEarlierSquashStored:
 
     def test_the_context_tool_leaves_the_released_file_out(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         repository = self._squashed_then_released(tmp_path, squash=True)
-        assert context_cli.main(["--root", str(repository.root), "gather", "edit-record", ASSUMPTION]) == 0
+        assert context_cli.main(["--root", str(repository.root), "gather", "edit-document", ASSUMPTION]) == 0
         assert "src/a.py" not in capsys.readouterr().out.split("## Edges", 1)[1].split("## Items", 1)[0]

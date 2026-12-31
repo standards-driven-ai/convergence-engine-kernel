@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel import identity
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import DocumentKind, parse_kind
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.migrations import cli
 from convergence_engine_kernel.migrations.steps import (
     STEPS,
@@ -21,15 +22,22 @@ from convergence_engine_kernel.migrations.steps import (
     records_state_structured_scopes,
     steps_resolving_repository,
 )
-from convergence_engine_kernel.record_kinds import RecordKind, parse_kind
 from tests.test_engine_kinds import declare, posture_kind
 
 FIXTURES = Path(__file__).parent / "fixtures" / "migrations"
 STEP_BY_SLUG = {step.step_slug: step for step in STEPS}
+# A step that writes nothing and refuses until the repository answers has no after fixture: it is tested on its own.
+# The side every kind in the kinds fixtures states.
+FIXTURE_SIDE = '    is_record: false\n    record_reason: "A fixture kind, which states its side as every kind must."\n'
+REFUSING_STEPS = frozenset({"kind-declarations-state-their-side"})
+WRITING_STEPS = tuple(step for step in STEPS if step.step_slug not in REFUSING_STEPS)
 # The UUID the one minting step writes in its after fixture.
 FIXTURE_MINTED_UUID = "00000000-0000-4000-8000-0000000000ad"
 # A path each step limited to some directories reads.
-PATH_IT_READS = {"agent-definitions-as-records": ".agent-definitions/agents/record.md"}
+PATH_IT_READS = {
+    "agent-definitions-as-records": ".agent-definitions/agents/record.md",
+    "procedures-name-documents": "procedures/release.yaml",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -44,13 +52,13 @@ def a_path_it_reads(step: MigrationStep) -> str:
 
 
 def fixture(step_slug: str, name: str) -> str:
-    """A step's fixture; `.txt` for a step that reads every record, so the kernel's own migration and lint leave it alone."""
+    """A step's fixture; `.txt` for a step that reads every document, so the kernel's own migration and lint leave it alone."""
     folder = FIXTURES / step_slug
     path = folder / f"{name}.yaml" if (folder / f"{name}.yaml").is_file() else folder / f"{name}.txt"
     return path.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("step", STEPS, ids=lambda step: step.step_slug)
+@pytest.mark.parametrize("step", WRITING_STEPS, ids=lambda step: step.step_slug)
 class TestEachStep:
     def test_the_before_fixture_becomes_the_after_fixture(self, step: MigrationStep) -> None:
         assert step.migrate(fixture(step.step_slug, "before")) == fixture(step.step_slug, "after")
@@ -80,10 +88,10 @@ class TestMatching:
         assert not reads(step, "standard-modules/use-case/module.yaml.bak")
 
     def test_only_paths_some_step_reads_are_listed(self) -> None:
-        paths = ["README.txt", "record-kinds.yaml", "a/module.yaml", "p/selected-modules.lock", "notes.json"]
-        assert migrated_paths(paths) == ["a/module.yaml", "p/selected-modules.lock", "record-kinds.yaml"]
+        paths = ["README.txt", "document-kinds.yaml", "a/module.yaml", "p/selected-modules.lock", "notes.json"]
+        assert migrated_paths(paths) == ["a/module.yaml", "document-kinds.yaml", "p/selected-modules.lock"]
 
-    def test_the_mark_step_reads_every_record_and_configuration(self) -> None:
+    def test_the_mark_step_reads_every_document_and_configuration(self) -> None:
         step = STEP_BY_SLUG["mark-without-quote"]
         assert all(reads(step, path) for path in ("decisions/a.md", ".engine-review.yaml", "config/x.yml"))
         assert not reads(step, "decisions/a.md.bak")
@@ -219,8 +227,8 @@ class TestGovernedBy:
 
 
 class TestTypedRelationships:
-    """A record's `related_records` entries move into `cites_{plural of each entry's kind}`, and the record is raised one
-    schema version (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind)."""
+    """A document's `related_records` entries move into `cites_{plural of each entry's kind}`, and the document is raised one
+    schema version (decision:2026-12-15-a-document-cites-another-in-a-field-named-for-its-kind)."""
 
     STEP = STEP_BY_SLUG["records-with-typed-relationships"]
     RULING = '  - {record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000071, record_title: "A ruling"}\n'
@@ -247,7 +255,7 @@ class TestTypedRelationships:
         before = self.header("backlog_item_uuid", 1, f"related_records:\n{self.ITEM}{paths}# related_paths: [<path>]   guidance\n")
         assert self.STEP.migrate(before) == self.header("backlog_item_uuid", 2, f"cites_backlog_items:\n{self.ITEM}")
 
-    def test_a_record_already_raised_that_holds_only_related_paths_loses_it_and_keeps_its_version(self) -> None:
+    def test_a_document_already_raised_that_holds_only_related_paths_loses_it_and_keeps_its_version(self) -> None:
         before = self.header("backlog_item_uuid", 2, f"cites_backlog_items:\n{self.ITEM}related_paths: [src/a.py]\n")
         assert self.STEP.in_old_shape(before)
         after = self.STEP.migrate(before)
@@ -270,7 +278,7 @@ class TestTypedRelationships:
         )
         assert self.STEP.migrate(before) == self.header("decision_uuid", 2, f"cites_decisions:\n{self.RULING}{second}extends: []\n")
 
-    def test_an_entry_naming_another_section_is_kept_beside_the_whole_record(self) -> None:
+    def test_an_entry_naming_another_section_is_kept_beside_the_whole_document(self) -> None:
         with_section = self.RULING.replace('"A ruling"}', '"A ruling", section: Decision}')
         before = self.header("decision_uuid", 1, f"related_records:\n{self.RULING}{with_section}")
         assert self.STEP.migrate(before) == self.header("decision_uuid", 2, f"cites_decisions:\n{self.RULING}{with_section}")
@@ -305,18 +313,18 @@ class TestTypedRelationships:
         assert pending_steps("decisions/d.md", unreadable) == ["records-with-typed-relationships"]
 
     @pytest.mark.parametrize(("identity", "version"), [("decision_uuid", 1), ("guideline_uuid", 2), ("use_case_uuid", 1)])
-    def test_a_record_of_a_kind_that_declared_the_field_is_raised_without_it(self, identity: str, version: int) -> None:
+    def test_a_document_of_a_kind_that_declared_the_field_is_raised_without_it(self, identity: str, version: int) -> None:
         before = self.header(identity, version, "scope: repository\n")
         assert self.STEP.in_old_shape(before)
         assert self.STEP.migrate(before) == self.header(identity, version + 1, "scope: repository\n")
 
-    def test_a_record_of_a_kind_the_step_does_not_know_is_moved_and_keeps_its_version(self) -> None:
+    def test_a_document_of_a_kind_the_step_does_not_know_is_moved_and_keeps_its_version(self) -> None:
         plain = self.header("outline_uuid", 1, "scope: repository\n")
         assert not self.STEP.in_old_shape(plain)
         holding = self.header("outline_uuid", 1, f"related_records:\n{self.RULING}")
         assert self.STEP.migrate(holding) == self.header("outline_uuid", 1, f"cites_decisions:\n{self.RULING}")
 
-    def test_a_record_already_past_the_step_is_moved_without_being_raised(self) -> None:
+    def test_a_document_already_past_the_step_is_moved_without_being_raised(self) -> None:
         before = self.header("decision_uuid", 2, f"related_records:\n{self.RULING}")
         assert self.STEP.migrate(before) == self.header("decision_uuid", 2, f"cites_decisions:\n{self.RULING}")
 
@@ -351,9 +359,9 @@ class TestKindsWithTypedRelationships:
     def test_only_a_known_kind_that_declares_the_field_is_raised(self) -> None:
         after = self.STEP.migrate(fixture("record-kinds-with-typed-relationships", "before"))
         assert "      related_records:" not in after and "Comments that name related_records stay." in after
-        assert "brief\n    cited_as: brief\n    record_schema_version: 2\n" in after
-        assert "note\n    cited_as: note\n    record_schema_version: 3\n" in after
-        assert "outline\n    cited_as: outline\n    record_schema_version: 2\n" in after
+        assert f"brief\n    cited_as: brief\n{FIXTURE_SIDE}    record_schema_version: 2\n" in after
+        assert f"note\n    cited_as: note\n{FIXTURE_SIDE}    record_schema_version: 3\n" in after
+        assert f"outline\n    cited_as: outline\n{FIXTURE_SIDE}    record_schema_version: 2\n" in after
 
     def test_a_known_kind_at_another_version_drops_the_field_without_being_raised(self) -> None:
         text = "kinds:\n  - name: brief\n    record_schema_version: 4\n    fields:\n      related_records: {type: references}\n"
@@ -383,13 +391,16 @@ class TestKindsWithTypedRelationships:
         assert self.STEP.migrate(text) == "kinds:\n  - name: note\n    record_schema_version: 1\n    fields:\n"
 
     def test_a_declaration_without_the_field_is_left_alone(self) -> None:
-        text = "kinds:\n  - name: note\n    record_schema_version: 1\n    fields:\n      note_uuid: {type: uuid}\n"
+        text = (
+            'kinds:\n  - name: note\n    document_schema_version: 1\n    is_record: false\n    record_reason: "A note."\n'
+            "    fields:\n      note_uuid: {type: uuid}\n"
+        )
         assert not self.STEP.in_old_shape(text)
-        assert pending_steps("record-kinds.yaml", text) == []
+        assert pending_steps("document-kinds.yaml", text) == []
 
     def test_the_kernels_own_declaration_is_in_the_new_shape(self) -> None:
-        kernel = (Path(__file__).parents[1] / "record-kinds.yaml").read_text(encoding="utf-8")
-        assert pending_steps("record-kinds.yaml", kernel) == []
+        kernel = (Path(__file__).parents[1] / "document-kinds.yaml").read_text(encoding="utf-8")
+        assert pending_steps("document-kinds.yaml", kernel) == []
 
 
 class TestCommand:
@@ -424,7 +435,7 @@ class TestClassificationByEcosystem:
 class TestLivingRecordsStoreNoDraftStanding:
     STEP = STEP_BY_SLUG["living-records-store-no-draft-standing"]
 
-    def test_a_records_header_stores_active_and_its_body_is_left_alone(self) -> None:
+    def test_a_documents_header_stores_active_and_its_body_is_left_alone(self) -> None:
         text = "---\nguideline_uuid: u\nguideline_slug: g\ntitle: G\nstanding: draft\n---\n\n# G\n\nstanding: draft\n"
         assert self.STEP.in_old_shape(text)
         assert self.STEP.migrate(text) == text.replace("standing: draft\n---", "standing: active\n---")
@@ -457,7 +468,7 @@ class TestLeaveOutEmptyFields:
         assert not reads(self.STEP, "standard-modules/x/templates/thing.md")
         assert not reads(self.STEP, "elsewhere/thing.template.md")
 
-    def test_a_file_that_is_not_a_record_is_left_alone(self) -> None:
+    def test_a_file_that_is_not_a_document_is_left_alone(self) -> None:
         text = "---\ndescription:\nname: a-skill\n---\n\nBody.\n"
         assert not self.STEP.in_old_shape(text)
         assert migrated("skills/SKILL.md", text) == text
@@ -472,7 +483,8 @@ class TestAgentDefinitionsAsRecords:
 
     @pytest.mark.parametrize("path", [".agent-definitions/agents/helper.md", "engines/x/.kernel-agent-definitions/agents/helper.md"])
     def test_it_reads_definitions_in_either_home(self, path: str) -> None:
-        assert pending_steps(path, self.HAND_WRITTEN) == ["agent-definitions-as-records"]
+        # The definition it makes is then named in the current keys.
+        assert pending_steps(path, self.HAND_WRITTEN) == ["agent-definitions-as-records", "keys-name-documents-and-written-by"]
 
     @pytest.mark.parametrize("path", [".agent-definitions/skills/helper.md", "agents/helper.md", "docs/agents/helper.md"])
     def test_a_skill_or_a_file_elsewhere_is_left_alone(self, path: str) -> None:
@@ -529,7 +541,9 @@ class TestRecordsNameWhatMadeThem:
 
     def test_a_template_is_left_to_the_kernel(self) -> None:
         template = "---\nchange_uuid: $change_uuid\nrecorded_by_engine_uuid: <…>\n---\n"
-        assert migrated("templates/records/change.template.md", template) == template
+        # Only the later step naming documents renames its key; this one adds nothing.
+        expected = template.replace("recorded_by_engine_uuid", "written_by_engine_uuid")
+        assert migrated("templates/records/change.template.md", template) == expected
 
     @pytest.mark.parametrize("kind", ["decision", "waiver", "guideline"])
     def test_other_kinds_are_left(self, kind: str) -> None:
@@ -570,30 +584,30 @@ class TestRecordsStateStructuredScopes:
         before = "---\ndecision_uuid: x\ndecision_slug: s\ntitle: T\nscope: repository\n---\n"
         assert not self.STEP.in_old_shape(before)
 
-    def test_through_the_whole_chain_a_record_two_versions_behind_rises_to_the_current(self) -> None:
+    def test_through_the_whole_chain_a_document_two_versions_behind_rises_to_the_current(self) -> None:
         before = self.record("waiver", 2, "repository").replace("title: T\n", "title: T\nwaives_check: SECRET_SHAPE\n")
         after = migrated("waivers/2026/12/2026-12-08-w.md", before)
-        assert f"record_schema_version: 4\n{self.REPOSITORY_WIDE}" in after
+        assert f"document_schema_version: 5\n{self.REPOSITORY_WIDE}" in after
         assert pending_steps("waivers/2026/12/2026-12-08-w.md", after) == []
 
-    def test_a_modules_record_resolves_by_the_slug_it_names(self) -> None:
+    def test_a_modules_document_resolves_by_the_slug_it_names(self) -> None:
         after = self.resolving({"principles": self.MODULE_UUID, "other": "00000000-0000-4000-8000-000000000402"}).migrate(
             self.record("principle", 2, "principles")
         )
         expected = f"scope: {{scope_kind: standard-module, standard_module_uuid: {self.MODULE_UUID}, standard_module_slug: principles}}"
         assert f"record_schema_version: 3\n{expected}\n" in after
 
-    def test_in_lints_chain_a_modules_record_stays_pending(self) -> None:
+    def test_in_lints_chain_a_modules_document_stays_pending(self) -> None:
         before = self.record("principle", 2, "principles")
         assert self.STEP.migrate(before) == before
         assert pending_steps("standard-modules/general/principles/principles/p.md", before) == ["records-state-structured-scopes"]
 
     @pytest.mark.parametrize("scope", ["framework", "[framework, workspace]", "''"])
     def test_engine_migrate_refuses_a_scope_it_cannot_resolve(self, scope: str) -> None:
-        with pytest.raises(MalformedRecord, match="scope"):
+        with pytest.raises(MalformedDocument, match="scope"):
             self.resolving({"principles": self.MODULE_UUID}).migrate(self.record("decision", 2, scope))
 
-    def test_a_structured_scope_or_a_record_without_one_is_not_the_old_shape(self) -> None:
+    def test_a_structured_scope_or_a_document_without_one_is_not_the_old_shape(self) -> None:
         assert not self.STEP.in_old_shape(self.record("decision", 3, "{scope_kind: repository-wide}"))
         assert not self.STEP.in_old_shape("---\nguideline_uuid: x\ntitle: T\nrecord_schema_version: 3\n---\n\nscope: repository\n")
 
@@ -601,7 +615,7 @@ class TestRecordsStateStructuredScopes:
         assert not reads(self.STEP, "templates/records/decision.template.md")
         assert reads(self.STEP, "decisions/2026/12/d.md")
 
-    def test_engine_migrate_resolves_a_modules_records_from_its_manifest_and_refuses_what_it_cannot(self, tmp_path: Path) -> None:
+    def test_engine_migrate_resolves_a_modules_documents_from_its_manifest_and_refuses_what_it_cannot(self, tmp_path: Path) -> None:
         module = tmp_path / "standard-modules" / "general" / "principles"
         (module / "principles").mkdir(parents=True)
         (module / "module.yaml").write_text(f"module_uuid: {self.MODULE_UUID}\nmodule_slug: principles\n", encoding="utf-8")
@@ -634,10 +648,11 @@ class TestGrantsNameStandardModules:
     def test_a_grant_at_version_3_is_left(self) -> None:
         assert not self.STEP.in_old_shape("---\ngrant_uuid: x\ngrant_slug: g\ntitle: G\nrecord_schema_version: 3\nstatements: []\n---\n")
 
-    def test_a_marks_covered_as_package_is_renamed_on_any_record_without_a_rise(self) -> None:
+    def test_a_marks_covered_as_package_is_renamed_on_any_document_without_a_rise(self) -> None:
         before = "---\ndecision_uuid: x\ntitle: T\nrecord_schema_version: 3\nratified: {covered_as: {package_uuid: u, concerns: []}}\n---\n"
         after = migrated("decisions/d.md", before)
-        assert after == before.replace("package_uuid:", "standard_module_uuid:")
+        renamed = before.replace("package_uuid:", "standard_module_uuid:")
+        assert after == renamed.replace("record_schema_version: 3", "document_schema_version: 4")
 
     def test_scopes_outside_a_grant_and_outside_a_mark_are_left(self) -> None:
         text = "---\ndecision_uuid: x\ntitle: T\nrecord_schema_version: 3\nnotes_scopes: [repository]\n---\n\npackage_uuid: prose\n"
@@ -658,6 +673,13 @@ class TestRecordedByIsRequired:
     LISTED = "00000000-0000-4000-8000-0000000000c1"
     BACKFILL = Backfill(ATTESTATION, ATTESTED, {}, LEAD_MEDIUM)
     GROUPED = Backfill(ATTESTATION, ATTESTED, {LISTED: DELEGATE_MEDIUM}, LEAD_MEDIUM)
+    # An attestation is read in the current keys, so what it states names documents.
+    GROUPED_READ = Backfill(
+        ATTESTATION,
+        ATTESTED.replace("record_", "document_"),
+        {LISTED: AttestedForm(DELEGATE_MEDIUM.agent_pairs.replace("record_", "document_"), ENGINE)},
+        AttestedForm(LEAD_MEDIUM.agent_pairs.replace("record_", "document_"), ENGINE),
+    )
 
     def change(self, recorded_by: str | None, change_uuid: str = "x") -> str:
         line = f"recorded_by: {recorded_by}\n" if recorded_by is not None else ""
@@ -682,13 +704,13 @@ class TestRecordedByIsRequired:
         expected = f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}, attested_in: {self.ATTESTED}}}"
         assert after == self.change(expected)
 
-    def test_a_listed_record_takes_its_groups_form_and_any_other_the_remaining_groups(self) -> None:
+    def test_a_listed_document_takes_its_groups_form_and_any_other_the_remaining_groups(self) -> None:
         listed = self.step(self.GROUPED).migrate(self.change(None, self.LISTED))
         other = self.step(self.GROUPED).migrate(self.change(None))
         assert f"{self.DELEGATE_MEDIUM.agent_pairs}, attested_in:" in listed
         assert f"{self.LEAD_MEDIUM.agent_pairs}, attested_in:" in other
 
-    def test_with_no_remaining_group_an_unlisted_record_says_why_its_maker_is_not_known(self) -> None:
+    def test_with_no_remaining_group_an_unlisted_document_says_why_its_maker_is_not_known(self) -> None:
         only_listed = Backfill(self.ATTESTATION, self.ATTESTED, {self.LISTED: self.DELEGATE_MEDIUM}, None)
         after = self.step(only_listed).migrate(self.change(f"{{engine_uuid: {self.ENGINE}}}"))
         assert after == self.change(f"{{engine_uuid: {self.ENGINE}, not_known_because: predates-field}}")
@@ -705,7 +727,7 @@ class TestRecordedByIsRequired:
         record = self.change(f"{{engine_uuid: {self.ENGINE}, {self.LEAD_MEDIUM.agent_pairs}, attested_in: {other}}}", self.LISTED)
         assert not self.step(self.GROUPED).in_old_shape(record)
 
-    def test_a_record_keeps_the_engine_it_names_over_the_attestations(self) -> None:
+    def test_a_document_keeps_the_engine_it_names_over_the_attestations(self) -> None:
         other = "11111111-1111-4111-8111-111111111111"
         after = self.step(self.BACKFILL).migrate(self.change(f"{{engine_uuid: {other}}}"))
         assert f"recorded_by: {{engine_uuid: {other}, agent_definition:" in after
@@ -733,7 +755,7 @@ class TestRecordedByIsRequired:
         backlog = "---\nbacklog_item_uuid: x\nrecord_schema_version: 4\ndiscovered_on: 2026-12-08\ntrigger: t\n---\n"
         assert "discovered_on: 2026-12-08\nrecorded_by: {not_known_because: predates-field}\ntrigger: t\n" in self.step().migrate(backlog)
 
-    def test_a_record_of_another_kind_and_a_template_are_left(self) -> None:
+    def test_a_document_of_another_kind_and_a_template_are_left(self) -> None:
         assert not self.step().in_old_shape("---\ndecision_uuid: x\nrecord_schema_version: 3\n---\n")
         assert (
             migrated("templates/records/change.template.md", "---\nchange_uuid: $change_uuid\n---\n")
@@ -749,9 +771,9 @@ class TestRecordedByIsRequired:
         stated = f"[{{applies_to: [{self.LISTED}], recorded_by: {delegate}}}, {{applies_to: remaining, recorded_by: {lead}}}]"
         text = f'---\nattestation_uuid: {self.ATTESTATION}\ntitle: "Earlier"\nstates_recorded_by: {stated}\n---\n'
         (directory / "2026-12-28-earlier.md").write_text(text, encoding="utf-8")
-        assert cli.attestation_backfill(tmp_path) == self.GROUPED
+        assert cli.attestation_backfill(tmp_path) == self.GROUPED_READ
         (directory / "2026-12-28-again.md").write_text(text, encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="one applies"):
+        with pytest.raises(MalformedDocument, match="one applies"):
             cli.attestation_backfill(tmp_path)
 
     def test_engine_migrate_rewrites_a_value_the_attestation_now_states_otherwise(self, tmp_path: Path) -> None:
@@ -771,7 +793,7 @@ class TestRecordedByIsRequired:
         record.write_text(self.change(earlier, self.LISTED), encoding="utf-8")
         assert cli.main([str(tmp_path), "--check"]) == 1
         assert cli.main([str(tmp_path)]) == 0
-        assert f"{self.DELEGATE_MEDIUM.agent_pairs}, attested_in:" in record.read_text(encoding="utf-8")
+        assert f"{self.GROUPED_READ.by_record[self.LISTED].agent_pairs}, attested_in:" in record.read_text(encoding="utf-8")
         assert cli.main([str(tmp_path), "--check"]) == 0
 
     def test_an_attestation_stating_no_agent_form_is_refused(self, tmp_path: Path) -> None:
@@ -779,7 +801,7 @@ class TestRecordedByIsRequired:
         groups = "[{applies_to: remaining, recorded_by: {agent_definition: {record_kind: agent_definition}, model: m}}]"
         for stated, refusal in (("{model: m}", "list of groups"), (groups, "agent form")):
             (tmp_path / "attestations" / "a.md").write_text(f"---\nattestation_uuid: x\ntitle: T\nstates_recorded_by: {stated}\n---\n")
-            with pytest.raises(MalformedRecord, match=refusal):
+            with pytest.raises(MalformedDocument, match=refusal):
                 cli.attestation_backfill(tmp_path)
 
 
@@ -820,8 +842,8 @@ class TestRecordsOfOwnKindsAtTheirKindsVersion:
     SLUG = "records-of-own-kinds-at-their-kinds-version"
 
     @staticmethod
-    def kind(version: int = 2, **overrides: object) -> RecordKind:
-        return parse_kind(posture_kind(record_schema_version=version, **overrides))
+    def kind(version: int = 2, **overrides: object) -> DocumentKind:
+        return parse_kind(posture_kind(document_schema_version=version, **overrides))
 
     def step(self, version: int = 2, **overrides: object) -> MigrationStep:
         return records_of_own_kinds_at_their_kinds_version({"posture": self.kind(version, **overrides)})
@@ -832,20 +854,20 @@ class TestRecordsOfOwnKindsAtTheirKindsVersion:
         assert step.in_old_shape(before) and step.migrate(before) == after
         assert not step.in_old_shape(after) and step.migrate(after) == after
 
-    def test_a_record_at_its_kinds_version_or_of_another_kind_is_left_alone(self) -> None:
+    def test_a_document_at_its_kinds_version_or_of_another_kind_is_left_alone(self) -> None:
         before = fixture(self.SLUG, "before")
         assert not self.step(version=1).in_old_shape(before)
         assert not records_of_own_kinds_at_their_kinds_version({}).in_old_shape(before)
         decision = fixture("records-state-structured-scopes", "after")
         assert not self.step().in_old_shape(decision)
 
-    def test_a_record_not_in_its_kinds_shape_is_refused_naming_what_it_lacks_or_holds_beyond_it(self) -> None:
+    def test_a_document_not_in_its_kinds_shape_is_refused_naming_what_it_lacks_or_holds_beyond_it(self) -> None:
         fields = {**posture_kind()["fields"], "severity": {"type": "text", "required": True}}
         lacking = self.step(fields=fields)
-        with pytest.raises(MalformedRecord, match=r"missing fields.*severity"):
+        with pytest.raises(MalformedDocument, match=r"missing fields.*severity"):
             lacking.migrate(fixture(self.SLUG, "before"))
         beyond = fixture(self.SLUG, "before").replace("standing: active\n", "standing: active\nretired_key: x\n")
-        with pytest.raises(MalformedRecord, match="not allowed on a posture: retired_key"):
+        with pytest.raises(MalformedDocument, match="not allowed on a posture: retired_key"):
             self.step().migrate(beyond)
 
     def test_it_is_not_in_the_kernels_chain_and_engine_migrate_appends_it_last(self) -> None:
@@ -854,8 +876,8 @@ class TestRecordsOfOwnKindsAtTheirKindsVersion:
         assert chain[-1].step_slug == self.SLUG and len(chain) == len(STEPS) + 1
         assert len(steps_resolving_repository(lambda slug: slug, {}, None, {})) == len(STEPS)
 
-    def test_engine_migrate_raises_a_repositorys_own_records_and_refuses_one_out_of_shape(self, tmp_path: Path) -> None:
-        declare(tmp_path, posture_kind(record_schema_version=2))
+    def test_engine_migrate_raises_a_repositorys_own_documents_and_refuses_one_out_of_shape(self, tmp_path: Path) -> None:
+        declare(tmp_path, posture_kind(document_schema_version=2))
         (tmp_path / "postures").mkdir()
         record = tmp_path / "postures" / "careful.md"
         record.write_text(fixture(self.SLUG, "before"), encoding="utf-8")
@@ -867,12 +889,12 @@ class TestRecordsOfOwnKindsAtTheirKindsVersion:
         stray.write_text(fixture(self.SLUG, "before").replace("careful", "stray").replace("standing: active\n", "extra: x\n"))
         assert cli.main([str(tmp_path), "--check"]) == 1
         assert cli.main([str(tmp_path)]) == 2
-        assert "record_schema_version: 1" in stray.read_text(encoding="utf-8")
+        assert "document_schema_version: 1" in stray.read_text(encoding="utf-8")
 
     def test_own_kinds_are_read_from_the_repositorys_own_declaration_alone(self, tmp_path: Path) -> None:
         (tmp_path / "decisions").mkdir()
         assert cli.own_kinds(tmp_path) == {}
-        declare(tmp_path, posture_kind(record_schema_version=2))
+        declare(tmp_path, posture_kind(document_schema_version=2))
         assert set(cli.own_kinds(tmp_path)) == {"posture"}
 
 
@@ -895,3 +917,147 @@ class TestLintConfigurationWithoutIndexRegistries:
         text = "extensions:\n  index_registries: {}\n# about b\nb: 2\n"
         assert not self.step.in_old_shape(text)
         assert self.step.migrate(text) == text
+
+
+class TestDocumentKeysAndWrittenBy:
+    """decision:2026-12-31-every-governed-file-is-a-document-and-a-record-is-an-account-written-at-the-time: every key and
+    check that said "record" for any governed file says "document", `recorded_by` becomes `written_by`, and each kernel
+    kind but the Change and the Assumption rises one schema version."""
+
+    step = STEP_BY_SLUG["keys-name-documents-and-written-by"]
+
+    def test_a_change_and_an_assumption_are_renamed_and_not_raised(self) -> None:
+        for kind in ("change", "assumption"):
+            before = f"---\n{kind}_uuid: x\nrecord_schema_version: 2\ncovers_records: []\nrecorded_by: {{engine_uuid: e}}\n---\n\n# C\n"
+            after = f"---\n{kind}_uuid: x\ndocument_schema_version: 2\ncovers_documents: []\nwritten_by: {{engine_uuid: e}}\n---\n\n# C\n"
+            assert self.step.migrate(before) == after
+
+    @pytest.mark.parametrize(
+        ("kind", "before", "after"),
+        [("decision", 3, 4), ("backlog_item", 5, 6), ("objection", 5, 6), ("registry", 1, 2), ("attestation", 1, 2)],
+    )
+    def test_each_other_kernel_kind_rises_one_version(self, kind: str, before: int, after: int) -> None:
+        text = f"---\n{kind}_uuid: x\nrecord_schema_version: {before}\n---\n\n# T\n"
+        assert self.step.migrate(text) == f"---\n{kind}_uuid: x\ndocument_schema_version: {after}\n---\n\n# T\n"
+
+    def test_a_document_behind_the_version_it_raises_is_left_to_the_earlier_steps_and_the_chain_carries_it(self) -> None:
+        behind = "---\ndecision_uuid: x\ndecision_slug: s\ntitle: T\nrecord_schema_version: 2\nscope: repository\n---\n\n# T\n"
+        assert not self.step.in_old_shape(behind)
+        assert "document_schema_version: 4\n" in migrated("decisions/s.md", behind)
+
+    def test_a_kind_declared_outside_the_kernel_keeps_its_version(self) -> None:
+        text = "---\nposture_uuid: x\nrecord_schema_version: 7\nrecorded_by: {engine_uuid: e}\n---\n"
+        assert self.step.migrate(text) == "---\nposture_uuid: x\ndocument_schema_version: 7\nwritten_by: {engine_uuid: e}\n---\n"
+
+    def test_a_waivers_checks_are_renamed_in_its_header_and_the_body_and_a_longer_check_stay(self) -> None:
+        before = (
+            "---\nwaiver_uuid: x\nrecord_schema_version: 4\nwaives_lint_check: RECORDED_BY\nalso: RECORDED_BY_EXTRA\n---\n\n"
+            "Waives RECORDED_BY.\n"
+        )
+        after = self.step.migrate(before)
+        assert after == (
+            "---\nwaiver_uuid: x\ndocument_schema_version: 5\nwaives_lint_check: WRITTEN_BY\nalso: RECORDED_BY_EXTRA\n---\n\n"
+            "Waives RECORDED_BY.\n"
+        )
+
+    def test_a_key_that_only_ends_or_starts_like_an_old_one_stays(self) -> None:
+        text = "---\ndecision_uuid: x\nrecord_schema_version: 3\nmy_record_kind: a\nrecorded_by_hand: b\n---\n"
+        assert self.step.migrate(text) == "---\ndecision_uuid: x\ndocument_schema_version: 4\nmy_record_kind: a\nrecorded_by_hand: b\n---\n"
+
+    def test_a_reference_to_a_renamed_kernel_standard_takes_its_new_title_and_heading_and_another_keeps_its_own(self) -> None:
+        artifact_types = "c9b2d606-3378-4e04-9f80-bdc87e7beeef"
+        before = (
+            f"---\nguideline_uuid: x\nrecord_schema_version: 3\ngoverned_by:\n"
+            f'  - {{record_kind: registry, record_uuid: {artifact_types}, record_title: "Record Kinds and the Record Header", '
+            f'backs_section: "What Made a Record"}}\n'
+            f'  - {{record_kind: registry, record_uuid: {artifact_types}, record_title: "Record Kinds and the Record Header", '
+            f"section: Kinds}}\n---\n"
+        )
+        assert self.step.migrate(before) == (
+            f"---\nguideline_uuid: x\ndocument_schema_version: 4\ngoverned_by:\n"
+            f'  - {{document_kind: registry, document_uuid: {artifact_types}, document_title: "Document Kinds and the Document Header", '
+            f'backs_section: "What Made a Document"}}\n'
+            f'  - {{document_kind: registry, document_uuid: {artifact_types}, document_title: "Document Kinds and the Document Header", '
+            f"section: Kinds}}\n---\n"
+        )
+
+    def test_a_template_is_left_to_the_template_step_and_a_file_without_a_header_to_none(self) -> None:
+        template = "---\nruling_uuid: $ruling_uuid\nrecord_schema_version: 1\n---\n"
+        assert not reads(self.step, "templates/ruling.template.md")
+        assert migrated("templates/ruling.template.md", template) == template.replace("record_schema_version", "document_schema_version")
+        assert not self.step.in_old_shape("No header; record_kind: decision.\n")
+
+    def test_a_document_already_in_the_document_shape_is_left_alone_by_the_earlier_steps(self) -> None:
+        current = (
+            "---\ndecision_uuid: x\ndecision_slug: s\ntitle: T\ndocument_schema_version: 4\nscope: {scope_kind: repository-wide}\n---\n"
+        )
+        assert migrated("decisions/s.md", current) == current
+        assert pending_steps("decisions/s.md", current) == []
+
+    def test_a_procedure_outside_a_procedures_folder_is_left_alone(self) -> None:
+        text = fixture("procedures-name-documents", "before")
+        assert migrated("procedures/release.yaml", text) == fixture("procedures-name-documents", "after")
+        assert migrated("elsewhere/release.yaml", text) == text
+
+    def test_a_quoted_subject_form_is_renamed_and_another_form_stays(self) -> None:
+        recipes = STEP_BY_SLUG["recipes-name-documents"]
+        assert recipes.migrate('recipes:\n  - subject_form: "records"\n') == "recipes:\n  - subject_form: documents\n"
+        assert not recipes.in_old_shape("recipes:\n  - subject_form: records_of_kind\n")
+
+    def test_the_attestation_is_read_in_its_new_keys_too(self, tmp_path: Path) -> None:
+        directory = tmp_path / "attestations"
+        directory.mkdir()
+        form = "{engine_uuid: 00000000-0000-4000-8000-000000000001, not_known_because: predates-named-agents}"
+        stated = f"[{{applies_to: remaining, written_by: {form}}}]"
+        text = f"---\nattestation_uuid: a\ntitle: T\ndocument_schema_version: 2\nstates_written_by: {stated}\n---\n"
+        (directory / "a.md").write_text(text, encoding="utf-8")
+        with pytest.raises(MalformedDocument, match="agent form"):
+            cli.attestation_backfill(tmp_path)
+
+    def test_lint_names_a_kinds_declaration_left_under_its_old_name(self, tmp_path: Path) -> None:
+        from convergence_engine_kernel.document_kinds import kernel_kinds
+        from convergence_engine_kernel.lint.config import read_config
+        from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
+
+        (tmp_path / ".engine-lint.yaml").write_text("changes_required: false\n", encoding="utf-8")
+        (tmp_path / "record-kinds.yaml").write_text("kinds: []\n", encoding="utf-8")
+        kinds = kernel_kinds()
+        findings = lint_repository(tmp_path, read_config(tmp_path, kinds), kernel_vocabularies(kinds), None, kinds)
+        old_name = [finding for finding in findings if finding.check_id == "SHAPE_CURRENT"]
+        assert len(old_name) == 1 and "old name" in old_name[0].message
+        (tmp_path / "record-kinds.yaml").rename(tmp_path / "document-kinds.yaml")
+        findings = lint_repository(tmp_path, read_config(tmp_path, kinds), kernel_vocabularies(kinds), None, kinds)
+        assert not [finding for finding in findings if "old name" in finding.message]
+
+
+class TestKindDeclarationsStateTheirSide:
+    step = STEP_BY_SLUG["kind-declarations-state-their-side"]
+    SIDE = '    is_record: false\n    record_reason: "A living text, edited as it changes."\n'
+
+    def test_a_declaration_missing_a_side_is_refused_naming_each_kind_it_must_answer_for(self) -> None:
+        text = (
+            "kinds:\n  - name: posture\n    document_schema_version: 1\n"
+            f"  - name: brief\n    document_schema_version: 1\n{self.SIDE}  - name: note\n    document_schema_version: 1\n"
+        )
+        assert self.step.in_old_shape(text)
+        with pytest.raises(MalformedDocument, match=r"the kinds posture, note state no `is_record`"):
+            self.step.migrate(text)
+        assert pending_steps("document-kinds.yaml", text) == ["kind-declarations-state-their-side"]
+
+    def test_a_reason_without_a_side_is_refused_too(self) -> None:
+        text = 'kinds:\n  - name: posture\n    record_reason: "Why."\n'
+        with pytest.raises(MalformedDocument, match="posture"):
+            self.step.migrate(text)
+
+    def test_a_declaration_stating_every_side_and_one_with_no_kinds_are_left_alone(self) -> None:
+        text = f"kinds:\n  - name: posture\n    document_schema_version: 1\n{self.SIDE}"
+        assert not self.step.in_old_shape(text) and self.step.migrate(text) == text
+        assert not self.step.in_old_shape("kinds: []\n") and not self.step.in_old_shape("{not yaml: [")
+        assert pending_steps("document-kinds.yaml", text) == []
+
+    def test_engine_migrate_refuses_and_writes_nothing(self, tmp_path: Path) -> None:
+        declaration = tmp_path / "document-kinds.yaml"
+        declaration.write_text("kinds:\n  - name: posture\n    document_schema_version: 1\n", encoding="utf-8")
+        assert cli.main([str(tmp_path), "--check"]) == 1
+        assert cli.main([str(tmp_path)]) == 2
+        assert declaration.read_text(encoding="utf-8") == "kinds:\n  - name: posture\n    document_schema_version: 1\n"

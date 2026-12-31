@@ -1,4 +1,4 @@
-"""Pure checks over one record, read against its kind's declaration, and over the engine identity file."""
+"""Pure checks over one document, read against its kind's declaration, and over the engine identity file."""
 
 import datetime
 import re
@@ -6,21 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_schema_version
-from convergence_engine_kernel.empty_fields import empty_fields
-from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
-from convergence_engine_kernel.grants.model import covered_as_problems
-from convergence_engine_kernel.identity import minted_on, uuid_version
-from convergence_engine_kernel.lint.findings import CHECK_IDS, Finding
-from convergence_engine_kernel.markdown import headings, lines_outside_fences
-from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, OLDER_SHAPE_HINT
-from convergence_engine_kernel.modules.engine_slots import (
-    STANDARDS_DEFAULT_BUNDLE_FIELD,
-    STANDARDS_SLOTS_FIELD,
-    default_bundle_problems,
-    standards_slot_problems,
-)
-from convergence_engine_kernel.record_kinds import (
+from convergence_engine_kernel.declarations import DOCUMENT_SCHEMA_VERSION_FIELD, is_schema_version
+from convergence_engine_kernel.document_kinds import (
     BACKS_SECTION_FIELD,
     ENGINE_FIELDS,
     ENGINE_UUID_VERSION,
@@ -43,20 +30,33 @@ from convergence_engine_kernel.record_kinds import (
     SINGLE_KIND_FIELD_SUFFIXES,
     SLUG_PATTERN,
     VERDICT_CLASSES,
+    DocumentKind,
     FieldDeclaration,
-    LocatedRecord,
-    RecordKind,
+    LocatedDocument,
 )
-from convergence_engine_kernel.record_scopes import (
+from convergence_engine_kernel.document_scopes import (
     REPOSITORY_WIDE_SCOPE,
     SCOPE_FIELD,
     SCOPE_KINDS_VOCABULARY,
-    RecordScope,
+    DocumentScope,
     StandardModuleIdentity,
     module_scope,
     parsed_scope,
     placement_problem,
     scope_shape_problem,
+)
+from convergence_engine_kernel.empty_fields import empty_fields
+from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
+from convergence_engine_kernel.grants.model import covered_as_problems
+from convergence_engine_kernel.identity import minted_on, uuid_version
+from convergence_engine_kernel.lint.findings import CHECK_IDS, Finding
+from convergence_engine_kernel.markdown import headings, lines_outside_fences
+from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, OLDER_SHAPE_HINT
+from convergence_engine_kernel.modules.engine_slots import (
+    STANDARDS_DEFAULT_BUNDLE_FIELD,
+    STANDARDS_SLOTS_FIELD,
+    default_bundle_problems,
+    standards_slot_problems,
 )
 from convergence_engine_kernel.standings import Relationships
 from convergence_engine_kernel.utc_times import UTC_TIME_EXAMPLE, as_aware_time, not_in_utc_message, times_not_in_utc
@@ -89,11 +89,11 @@ PATHS_MAY_BE_GONE = frozenset({"changed_paths"})
 
 
 @dataclass(frozen=True)
-class RecordReference:
+class DocumentReference:
     field: str
-    record_kind: str
-    record_uuid: str
-    record_title: str
+    document_kind: str
+    document_uuid: str
+    document_title: str
     section: str | None = None
     part: str | None = None
     workspace_uuid: str | None = None
@@ -102,16 +102,16 @@ class RecordReference:
 
 
 @dataclass(frozen=True)
-class RecordSummary:
-    """What the checks across records need to know about one record."""
+class DocumentSummary:
+    """What the checks across documents need to know about one document."""
 
     path: str
     kind_name: str
     cited_as: str
     slug: str
-    record_uuid: str
+    document_uuid: str
     title: str | None = None
-    references: tuple[RecordReference, ...] = ()
+    references: tuple[DocumentReference, ...] = ()
     relationships: Relationships = field(default_factory=Relationships)
     sealed: bool = False
     ratified: bool = False
@@ -121,17 +121,17 @@ class RecordSummary:
     stated_paths: tuple[tuple[str, str], ...] = ()  # (field, path) for every field the kind types `paths`
     mark: Mapping[str, Any] | None = None  # a well-formed `ratified` mark, as written
     # The scope it states, or, for a kind with no `scope` field, the one where it sits gives it; None when unreadable.
-    scope: RecordScope | None = None
+    scope: DocumentScope | None = None
     concerns: tuple[str, ...] = ()
     read_at_commit: str | None = None  # the retired result-wide read point, reported until `engine-migrate` removes it
-    standing: str | None = None  # a living record's stored standing
+    standing: str | None = None  # a living document's stored standing
     selected_module_slug: str | None = None  # the selected standard module it sits in; None for this repository's and the kernel's
 
 
 @dataclass(frozen=True)
-class RecordCheckResult:
+class DocumentCheckResult:
     findings: list[Finding]
-    summary: RecordSummary | None
+    summary: DocumentSummary | None
 
 
 @dataclass(frozen=True)
@@ -194,14 +194,14 @@ def is_lint_check(value: Any) -> bool:
 
 
 def source_problem(value: Any) -> str | None:
-    """A mark's `source` names where it was signed: a URL, a repository path, or a cited record; never a session."""
+    """A mark's `source` names where it was signed: a URL, a repository path, or a cited document; never a session."""
     if not is_text(value):
         return "must name, on one line, where the member signed"
     if SESSION_REFERENCE.search(value):
         return "never names a session's ID or address: a mark holds the time, the member and the words"
     if _URL.match(value) or CITATION_PATTERN.match(value) or ("/" in value and is_repository_path(value)):
         return None
-    return "must be a URL, a repository path, or a cited record (`kind:slug`), so it resolves"
+    return "must be a URL, a repository path, or a cited document (`kind:slug`), so it resolves"
 
 
 def _vocabulary_list_problem(value: Any, allowed: frozenset[str]) -> str | None:
@@ -220,13 +220,13 @@ def reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_ex
     if not isinstance(entry, dict) or not set(REFERENCE_OBJECT_FIELDS) <= set(entry) or not set(entry) <= allowed_keys:
         optional = REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra
         return f"holds exactly {', '.join(REFERENCE_OBJECT_FIELDS)}, and optionally {', '.join(optional)}"
-    record_kind, record_uuid = entry["record_kind"], entry["record_uuid"]
-    if record_kind not in versions:
-        return f"record_kind `{record_kind}` is not a known kind ({', '.join(versions)})"
-    if uuid_version(record_uuid) != versions[record_kind]:
-        return f"record_uuid must be the {record_kind}'s own lowercase version {versions[record_kind]} UUID"
-    if not is_text(entry["record_title"]):
-        return "record_title must be the referenced record's title, on one line"
+    document_kind, document_uuid = entry["document_kind"], entry["document_uuid"]
+    if document_kind not in versions:
+        return f"document_kind `{document_kind}` is not a known kind ({', '.join(versions)})"
+    if uuid_version(document_uuid) != versions[document_kind]:
+        return f"document_uuid must be the {document_kind}'s own lowercase version {versions[document_kind]} UUID"
+    if not is_text(entry["document_title"]):
+        return "document_title must be the referenced document's title, on one line"
     if "section" in entry and "part" in entry:
         return "names at most one of section and part"
     for key in ("section", "part"):
@@ -234,17 +234,17 @@ def reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_ex
             return f"{key} must be one line of text"
     if "workspace_uuid" in entry and uuid_version(entry["workspace_uuid"]) != 4:
         return "workspace_uuid must be the workspace's lowercase version 4 UUID"
-    if BACKS_SECTION_FIELD in entry and (record_kind != "decision" or not is_text(entry[BACKS_SECTION_FIELD])):
-        return f"{BACKS_SECTION_FIELD} names, on a Decision's entry only, one heading of this record that the Decision backs"
+    if BACKS_SECTION_FIELD in entry and (document_kind != "decision" or not is_text(entry[BACKS_SECTION_FIELD])):
+        return f"{BACKS_SECTION_FIELD} names, on a Decision's entry only, one heading of this document that the Decision backs"
     return version_problem(entry)
 
 
-def _as_reference(field_name: str, entry: dict[str, Any]) -> RecordReference:
-    return RecordReference(
+def _as_reference(field_name: str, entry: dict[str, Any]) -> DocumentReference:
+    return DocumentReference(
         field=field_name,
-        record_kind=entry["record_kind"],
-        record_uuid=entry["record_uuid"],
-        record_title=entry["record_title"],
+        document_kind=entry["document_kind"],
+        document_uuid=entry["document_uuid"],
+        document_title=entry["document_title"],
         section=entry.get("section"),
         part=entry.get("part"),
         workspace_uuid=entry.get("workspace_uuid"),
@@ -254,14 +254,14 @@ def _as_reference(field_name: str, entry: dict[str, Any]) -> RecordReference:
 
 
 @dataclass
-class _RecordContext:
+class _DocumentContext:
     path: str
-    kind: RecordKind
+    kind: DocumentKind
     vocabularies: Vocabularies
     reference_versions: Mapping[str, int]
     enclosing_module: StandardModuleIdentity | None = None
     findings: list[Finding] = field(default_factory=list)
-    references: list[RecordReference] = field(default_factory=list)
+    references: list[DocumentReference] = field(default_factory=list)
 
     def report(self, check_id: str, message: str) -> None:
         self.findings.append(Finding(check_id, self.path, message))
@@ -269,7 +269,7 @@ class _RecordContext:
 
 @dataclass(frozen=True)
 class RatificationMark:
-    """A member's approval: of a record (`ratified`) or of a permission (such as a review configuration's)."""
+    """A member's approval: of a document (`ratified`) or of a permission (such as a review configuration's)."""
 
     member_uuid: str
     capability: str
@@ -354,12 +354,12 @@ def ratification_mark(mark: dict[str, Any]) -> RatificationMark:
     )
 
 
-def _check_mark(context: _RecordContext, mark: Any) -> None:
+def _check_mark(context: _DocumentContext, mark: Any) -> None:
     for problem in mark_problems(mark, context.kind.signed_by):
         context.report("RATIFICATION_MARK", f"ratified: {problem}")
 
 
-def _check_references(context: _RecordContext, declared: FieldDeclaration, value: Any) -> None:
+def _check_references(context: _DocumentContext, declared: FieldDeclaration, value: Any) -> None:
     if declared.field_type == "references" and (not isinstance(value, list) or not value):
         context.report("REFERENCE_OBJECT", f"{declared.name} is a non-empty list of reference objects")
         return
@@ -370,8 +370,10 @@ def _check_references(context: _RecordContext, declared: FieldDeclaration, value
         if problem:
             context.report("REFERENCE_OBJECT", f"{label}: a reference object {problem}")
             continue
-        if declared.reference_kinds and entry["record_kind"] not in declared.reference_kinds:
-            context.report("REFERENCE_OBJECT", f"{label}: {declared.name} names only records of kind {', '.join(declared.reference_kinds)}")
+        if declared.reference_kinds and entry["document_kind"] not in declared.reference_kinds:
+            context.report(
+                "REFERENCE_OBJECT", f"{label}: {declared.name} names only documents of kind {', '.join(declared.reference_kinds)}"
+            )
             continue
         if declared.name == "revises" and "section" not in entry and "part" not in entry:
             context.report("REFERENCE_OBJECT", f"{label}: a revision names the part it changes, with section or part")
@@ -384,7 +386,7 @@ def _slugs_problem(value: Any) -> str | None:
     return None if len(set(value)) == len(value) else "lists each slug once"
 
 
-def _value_problem(context: _RecordContext, declared: FieldDeclaration, value: Any) -> str | None:
+def _value_problem(context: _DocumentContext, declared: FieldDeclaration, value: Any) -> str | None:
     field_type = declared.field_type
     if field_type == "text":
         return None if is_text(value) else "must be one line of text"
@@ -423,7 +425,7 @@ def _value_problem(context: _RecordContext, declared: FieldDeclaration, value: A
     return None
 
 
-def _check_field(context: _RecordContext, declared: FieldDeclaration, value: Any) -> None:
+def _check_field(context: _DocumentContext, declared: FieldDeclaration, value: Any) -> None:
     if declared.field_type in ("reference", "references"):
         _check_references(context, declared, value)
     elif declared.field_type == "mark":
@@ -434,12 +436,12 @@ def _check_field(context: _RecordContext, declared: FieldDeclaration, value: Any
             context.report("FIELD_VALUE", f"{declared.name} {problem}")
 
 
-def _check_identity(context: _RecordContext, fields: dict[str, Any], located: LocatedRecord) -> None:
+def _check_identity(context: _DocumentContext, fields: dict[str, Any], located: LocatedDocument) -> None:
     kind = context.kind
     if list(fields)[:3] != [kind.uuid_field, kind.slug_field, "title"]:
         context.report("IDENTITY_FIRST", f"a {kind.name}'s header starts {kind.uuid_field}, {kind.slug_field}, title, in that order")
     if uuid_version(fields.get(kind.uuid_field)) != kind.uuid_version:
-        context.report("UUID_FORM", f"{kind.uuid_field} must be a lowercase version {kind.uuid_version} UUID minted by engine-record")
+        context.report("UUID_FORM", f"{kind.uuid_field} must be a lowercase version {kind.uuid_version} UUID minted by engine-document")
     elif located.in_dated_folders and located.folder_day != minted_on(fields[kind.uuid_field]):
         day = minted_on(fields[kind.uuid_field])
         context.report("DATED_FOLDER", f"a {kind.name} lives in the folders of the UTC day its UUID was minted, {day:%Y/%m/%d}")
@@ -467,8 +469,8 @@ def _check_identity(context: _RecordContext, fields: dict[str, Any], located: Lo
         )
 
 
-def _check_home_fields(context: _RecordContext, fields: dict[str, Any], located: LocatedRecord) -> None:
-    """A record whose home names a directory after one of its fields sits in the directory its value names."""
+def _check_home_fields(context: _DocumentContext, fields: dict[str, Any], located: LocatedDocument) -> None:
+    """A document whose home names a directory after one of its fields sits in the directory its value names."""
     for name, directory in located.home_fields:
         if fields.get(name) != directory:
             context.report(
@@ -476,36 +478,36 @@ def _check_home_fields(context: _RecordContext, fields: dict[str, Any], located:
             )
 
 
-def _check_allowed(context: _RecordContext, fields: dict[str, Any]) -> None:
+def _check_allowed(context: _DocumentContext, fields: dict[str, Any]) -> None:
     for problem in context.kind.shape_problems(fields):
         context.report("FIELDS_ALLOWED", problem)
 
 
-def _check_schema_version(context: _RecordContext, fields: dict[str, Any]) -> None:
-    """The record states the version of its kind's schema it was written to: a version the kind has had, and its current
-    one unless the record is still to be migrated (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations)."""
+def _check_schema_version(context: _DocumentContext, fields: dict[str, Any]) -> None:
+    """The document states the version of its kind's schema it was written to: a version the kind has had, and its current
+    one unless the document is still to be migrated (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations)."""
     kind = context.kind
-    current = kind.record_schema_version
-    if RECORD_SCHEMA_VERSION_FIELD not in fields:
+    current = kind.document_schema_version
+    if DOCUMENT_SCHEMA_VERSION_FIELD not in fields:
         context.report(
-            "RECORD_SCHEMA_VERSION",
-            f"states no {RECORD_SCHEMA_VERSION_FIELD}; a record written before versions existed is at 1: run `{MIGRATE_COMMAND}`",
+            "DOCUMENT_SCHEMA_VERSION",
+            f"states no {DOCUMENT_SCHEMA_VERSION_FIELD}; a document written before versions existed is at 1: run `{MIGRATE_COMMAND}`",
         )
         return
-    stated = fields[RECORD_SCHEMA_VERSION_FIELD]
+    stated = fields[DOCUMENT_SCHEMA_VERSION_FIELD]
     if not is_schema_version(stated) or stated > current:
         context.report(
-            "RECORD_SCHEMA_VERSION",
-            f"{RECORD_SCHEMA_VERSION_FIELD} `{stated}` is no version of the {kind.name} schema, which runs from 1 to {current}",
+            "DOCUMENT_SCHEMA_VERSION",
+            f"{DOCUMENT_SCHEMA_VERSION_FIELD} `{stated}` is no version of the {kind.name} schema, which runs from 1 to {current}",
         )
     elif stated < current:
         context.report(
-            "RECORD_SCHEMA_BEHIND",
+            "DOCUMENT_SCHEMA_BEHIND",
             f"written to version {stated} of the {kind.name} schema, which is at {current}: migrate it with `{MIGRATE_COMMAND}`",
         )
 
 
-def _check_bare_values(context: _RecordContext, fields: dict[str, Any]) -> None:
+def _check_bare_values(context: _DocumentContext, fields: dict[str, Any]) -> None:
     """A field named for one kind holds the bare value; `kind:` belongs to prose."""
     for name, value in fields.items():
         if not name.endswith(SINGLE_KIND_FIELD_SUFFIXES):
@@ -516,8 +518,8 @@ def _check_bare_values(context: _RecordContext, fields: dict[str, Any]) -> None:
             context.report("BARE_VALUE", f"{name} is named for its kind, so it holds the bare value: drop the prefix from {prefixed[0]}")
 
 
-def _check_no_template_guidance(context: _RecordContext, front_matter_text: str) -> None:
-    """A record carries only the fields it uses; its template's guidance comments are dropped when it is made."""
+def _check_no_template_guidance(context: _DocumentContext, front_matter_text: str) -> None:
+    """A document carries only the fields it uses; its template's guidance comments are dropped when it is made."""
     guidance = [line for line in front_matter_text.splitlines() if line.startswith("#")]
     if guidance:
         context.report(
@@ -526,10 +528,10 @@ def _check_no_template_guidance(context: _RecordContext, front_matter_text: str)
         )
 
 
-def _check_title(context: _RecordContext, fields: dict[str, Any], body: str) -> None:
+def _check_title(context: _DocumentContext, fields: dict[str, Any], body: str) -> None:
     main_headings = headings(body, 1)
     if len(main_headings) != 1:
-        context.report("TITLE_MATCHES_H1", f"a record has exactly one H1; found {len(main_headings)}")
+        context.report("TITLE_MATCHES_H1", f"a document has exactly one H1; found {len(main_headings)}")
     elif "title" in fields and fields["title"] != main_headings[0]:
         context.report("TITLE_MATCHES_H1", f"title must equal the H1, `{main_headings[0]}`")
 
@@ -547,7 +549,7 @@ def _section_bodies(body: str) -> dict[str, list[str]]:
     return bodies
 
 
-def _check_sections(context: _RecordContext, body: str) -> None:
+def _check_sections(context: _DocumentContext, body: str) -> None:
     kind = context.kind
     if not kind.sections:
         return
@@ -564,21 +566,21 @@ def _check_sections(context: _RecordContext, body: str) -> None:
 
 
 DECISION_KIND = "decision"
-# The kinds whose every record is a standard; a registry is one unless it is an index.
+# The kinds whose every document is a standard; a registry is one unless it is an index.
 STANDARD_KINDS = frozenset({"guideline", "pattern"})
 GOVERNED_BY_FIELD = "governed_by"
 
 
-def _check_standard_governance(context: _RecordContext) -> None:
+def _check_standard_governance(context: _DocumentContext) -> None:
     """A guideline's or a pattern's `governed_by` names only Decisions (decision:2026-12-09-each-relationship-is-a-typed-header-field).
     Neither kind declares `cites_decisions`, so a Decision it names in its header is in `governed_by` (FIELDS_ALLOWED)."""
     if context.kind.name not in STANDARD_KINDS:
         return
     for reference in context.references:
-        if reference.field == GOVERNED_BY_FIELD and reference.record_kind != DECISION_KIND:
+        if reference.field == GOVERNED_BY_FIELD and reference.document_kind != DECISION_KIND:
             context.report(
                 "STANDARD_GOVERNED_BY_KIND",
-                f"governed_by names {reference.record_kind} `{reference.record_title}`: a {context.kind.name}'s governed_by "
+                f"governed_by names {reference.document_kind} `{reference.document_title}`: a {context.kind.name}'s governed_by "
                 "names only Decisions (artifact-types/registry.md § Guideline, § Pattern)",
             )
 
@@ -606,7 +608,7 @@ def decision_form_problem(form: str, options_lines: list[str]) -> str | None:
     return None
 
 
-def _check_decision_form(context: _RecordContext, fields: dict[str, Any], body: str) -> None:
+def _check_decision_form(context: _DocumentContext, fields: dict[str, Any], body: str) -> None:
     if context.kind.name != DECISION_KIND or OPTIONS_SECTION not in context.kind.sections:
         return
     form = fields.get(DECISION_FORM_FIELD, "weighed")
@@ -620,26 +622,26 @@ def _check_decision_form(context: _RecordContext, fields: dict[str, Any], body: 
         context.report("DECISION_FORM", problem)
 
 
-def _uuids(references: list[RecordReference], field_name: str) -> tuple[str, ...]:
-    return tuple(reference.record_uuid for reference in references if reference.field == field_name)
+def _uuids(references: list[DocumentReference], field_name: str) -> tuple[str, ...]:
+    return tuple(reference.document_uuid for reference in references if reference.field == field_name)
 
 
 def _strings(value: Any) -> tuple[str, ...]:
     return tuple(item for item in value if isinstance(item, str)) if isinstance(value, list) else ()
 
 
-def _summary(context: _RecordContext, fields: dict[str, Any], body: str) -> RecordSummary | None:
+def _summary(context: _DocumentContext, fields: dict[str, Any], body: str) -> DocumentSummary | None:
     kind = context.kind
-    record_uuid, slug = fields.get(kind.uuid_field), fields.get(kind.slug_field)
-    if not isinstance(record_uuid, str) or not isinstance(slug, str):
+    document_uuid, slug = fields.get(kind.uuid_field), fields.get(kind.slug_field)
+    if not isinstance(document_uuid, str) or not isinstance(slug, str):
         return None
     mark_failed = any(finding.check_id == "RATIFICATION_MARK" for finding in context.findings)
-    return RecordSummary(
+    return DocumentSummary(
         path=context.path,
         kind_name=kind.name,
         cited_as=kind.cited_as,
         slug=slug,
-        record_uuid=record_uuid,
+        document_uuid=document_uuid,
         title=fields["title"] if is_text(fields.get("title")) else None,
         references=tuple(context.references),
         relationships=Relationships(**{name: _uuids(context.references, name) for name in RELATIONSHIP_FIELDS}),
@@ -655,14 +657,14 @@ def _summary(context: _RecordContext, fields: dict[str, Any], body: str) -> Reco
             for path in _strings(fields.get(declared.name))
         ),
         mark=fields["ratified"] if "ratified" in fields and not mark_failed else None,
-        scope=_record_scope(context, fields),
+        scope=_document_scope(context, fields),
         concerns=_strings(fields.get("concerns")),
         read_at_commit=str(fields[READ_AT_COMMIT_FIELD]) if READ_AT_COMMIT_FIELD in fields else None,
         standing=fields["standing"] if isinstance(fields.get("standing"), str) else None,
     )
 
 
-def _record_scope(context: _RecordContext, fields: dict[str, Any]) -> RecordScope | None:
+def _document_scope(context: _DocumentContext, fields: dict[str, Any]) -> DocumentScope | None:
     if SCOPE_FIELD in fields:
         return parsed_scope(fields[SCOPE_FIELD])
     return REPOSITORY_WIDE_SCOPE if context.enclosing_module is None else module_scope(context.enclosing_module)
@@ -672,8 +674,8 @@ def _mark_sources(mark: Any) -> tuple[str, ...]:
     return (mark["source"],) if isinstance(mark, dict) and is_text(mark.get("source")) else ()
 
 
-def _check_no_empty_optional_fields(context: _RecordContext, text: str) -> None:
-    """A record leaves out an optional field that holds nothing (decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing);
+def _check_no_empty_optional_fields(context: _DocumentContext, text: str) -> None:
+    """A document leaves out an optional field that holds nothing (decision:2026-12-19-a-document-leaves-out-fields-that-hold-nothing);
     a required one is FIELDS_ALLOWED's."""
     required = set(context.kind.required_fields)
     for empty in empty_fields(text):
@@ -681,23 +683,23 @@ def _check_no_empty_optional_fields(context: _RecordContext, text: str) -> None:
             context.report("EMPTY_OPTIONAL_FIELD", f"line {empty.line}: `{empty.name}` holds nothing; leave it out, which states none")
 
 
-def check_record(
+def check_document(
     path: str,
-    located: LocatedRecord,
+    located: LocatedDocument,
     text: str,
     vocabularies: Vocabularies,
     reference_versions: Mapping[str, int],
     check_title: bool = True,
-) -> RecordCheckResult:
-    """Every check on one record. `check_title` is False for a record the change under review leaves untouched."""
+) -> DocumentCheckResult:
+    """Every check on one document. `check_title` is False for a document the change under review leaves untouched."""
     split = split_front_matter(text)
     if split.front_matter_text is None:
-        return RecordCheckResult([Finding("FRONT_MATTER", path, "a record starts with YAML front matter between --- lines")], None)
+        return DocumentCheckResult([Finding("FRONT_MATTER", path, "a document starts with YAML front matter between --- lines")], None)
     parsed = parse_front_matter(split.front_matter_text)
     if parsed.fields is None:
-        return RecordCheckResult([Finding("FRONT_MATTER", path, f"front matter does not parse: {parsed.error}")], None)
+        return DocumentCheckResult([Finding("FRONT_MATTER", path, f"front matter does not parse: {parsed.error}")], None)
     fields = parsed.fields
-    context = _RecordContext(
+    context = _DocumentContext(
         path=path,
         kind=located.kind,
         vocabularies=vocabularies,
@@ -722,7 +724,7 @@ def check_record(
         _check_title(context, fields, split.body)
     _check_sections(context, split.body)
     _check_decision_form(context, fields, split.body)
-    return RecordCheckResult(context.findings, _summary(context, fields, split.body))
+    return DocumentCheckResult(context.findings, _summary(context, fields, split.body))
 
 
 def check_engine_identity(path: str, identity: Any) -> list[Finding]:
@@ -834,31 +836,31 @@ def _run_log_cost_problem(cost: Any) -> str | None:
     return None
 
 
-def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Finding]:
+def check_run_log(path: str, document: Any, vocabularies: Vocabularies) -> list[Finding]:
     """One run log (`guideline:review-battery` § Run Log)."""
-    if not isinstance(record, dict):
+    if not isinstance(document, dict):
         return [Finding("RUN_LOG", path, "a run log is a YAML mapping")]
-    keys = list(record)
+    keys = list(document)
     if not keys or keys[0] != "run_log_uuid":
         return [Finding("RUN_LOG", path, "run_log_uuid comes first")]
-    missing = [name for name in RUN_LOG_REQUIRED_FIELDS if name not in record]
+    missing = [name for name in RUN_LOG_REQUIRED_FIELDS if name not in document]
     unknown = [name for name in keys if name not in RUN_LOG_REQUIRED_FIELDS + RUN_LOG_OPTIONAL_FIELDS]
     if missing or unknown:
         return [Finding("RUN_LOG", path, f"missing fields {missing or 'none'}; fields not on its allow-list {unknown or 'none'}")]
     battery_modes = vocabularies.of("battery-modes")
     problems = [
         None
-        if uuid_version(record["run_log_uuid"]) == RUN_LOG_UUID_VERSION
+        if uuid_version(document["run_log_uuid"]) == RUN_LOG_UUID_VERSION
         else f"run_log_uuid is a lowercase version {RUN_LOG_UUID_VERSION} UUID",
-        _run_log_name_problem(path.rsplit("/", 1)[-1], record["ran_at"], record["run_log_uuid"]),
-        None if is_text(record["branch"]) else "branch is one line",
-        None if record["mode"] in battery_modes else f"mode `{record['mode']}` is not in registry:battery-modes",
-        *(_run_log_commit_problem(name, record[name]) for name in ("reviewed_head", "reviewed_since") if name in record),
-        _run_log_lint_problem(record["lint"]),
-        _run_log_guardrails_problem(record["guardrails"]),
-        None if "cost" not in record else _run_log_cost_problem(record["cost"]),
+        _run_log_name_problem(path.rsplit("/", 1)[-1], document["ran_at"], document["run_log_uuid"]),
+        None if is_text(document["branch"]) else "branch is one line",
+        None if document["mode"] in battery_modes else f"mode `{document['mode']}` is not in registry:battery-modes",
+        *(_run_log_commit_problem(name, document[name]) for name in ("reviewed_head", "reviewed_since") if name in document),
+        _run_log_lint_problem(document["lint"]),
+        _run_log_guardrails_problem(document["guardrails"]),
+        None if "cost" not in document else _run_log_cost_problem(document["cost"]),
     ]
-    catches = record.get("catches", [])
+    catches = document.get("catches", [])
     if not isinstance(catches, list):
         problems.append("catches is a list")
     else:
@@ -866,5 +868,5 @@ def check_run_log(path: str, record: Any, vocabularies: Vocabularies) -> list[Fi
             f"catches entry {n}: {problem}" for n, entry in enumerate(catches, start=1) if (problem := _run_log_catch_problem(entry))
         ]
     return [Finding("RUN_LOG", path, problem) for problem in problems if problem] + [
-        Finding("TIME_IN_UTC", path, not_in_utc_message(where)) for where in times_not_in_utc(record)
+        Finding("TIME_IN_UTC", path, not_in_utc_message(where)) for where in times_not_in_utc(document)
     ]

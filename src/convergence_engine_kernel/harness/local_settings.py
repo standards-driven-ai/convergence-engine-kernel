@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.errors import KernelError, MalformedRecord
+from convergence_engine_kernel.errors import KernelError, MalformedDocument
 from convergence_engine_kernel.harness.installations import LOCAL_CONFIG_FILE
 from convergence_engine_kernel.harness.model_grades import UNAVAILABLE_MODELS_KEY
 from convergence_engine_kernel.identity import uuid_version
@@ -41,11 +41,11 @@ def local_settings(root: Path) -> list[tuple[Path, Mapping[str, Any]]]:
         try:
             raw = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
         except YAMLError as error:
-            raise MalformedRecord(f"{path} does not parse: {str(error).splitlines()[0]}") from error
+            raise MalformedDocument(f"{path} does not parse: {str(error).splitlines()[0]}") from error
         if raw is None:
             continue
         if not isinstance(raw, Mapping) or set(raw) - set(LOCAL_KEYS):
-            raise MalformedRecord(f"{path} holds only {', '.join(LOCAL_KEYS)}")
+            raise MalformedDocument(f"{path} holds only {', '.join(LOCAL_KEYS)}")
         found.append((path, raw))
     return found
 
@@ -59,6 +59,6 @@ def delegate_briefs_workspace_uuid(root: Path) -> str | None:
             continue
         value = settings[DELEGATE_BRIEFS_WORKSPACE_KEY]
         if uuid_version(value) != 4:
-            raise MalformedRecord(f"{path}: {DELEGATE_BRIEFS_WORKSPACE_KEY} is a workspace's version 4 workspace_uuid")
+            raise MalformedDocument(f"{path}: {DELEGATE_BRIEFS_WORKSPACE_KEY} is a workspace's version 4 workspace_uuid")
         chosen = str(value)
     return chosen

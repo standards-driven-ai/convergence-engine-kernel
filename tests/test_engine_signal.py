@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.kernel_data import read_kernel_file
 from convergence_engine_kernel.messages import cli
 from convergence_engine_kernel.messages.compose import (
@@ -188,13 +188,13 @@ def test_the_kinds_and_their_fixed_fields_are_read_from_their_homes() -> None:
 
 
 def test_a_registry_row_without_a_sender_is_refused() -> None:
-    with pytest.raises(MalformedRecord, match="sender"):
+    with pytest.raises(MalformedDocument, match="sender"):
         senders_of_kinds("| `need` | nobody | soon | no | x |\n")
-    with pytest.raises(MalformedRecord, match="senders"):
+    with pytest.raises(MalformedDocument, match="senders"):
         senders_of_kinds("| `need` | engine, nobody | soon | no | x |\n")
-    with pytest.raises(MalformedRecord, match="senders"):
+    with pytest.raises(MalformedDocument, match="senders"):
         senders_of_kinds("| `need` | engine, engine | soon | no | x |\n")
-    with pytest.raises(MalformedRecord, match="no kinds"):
+    with pytest.raises(MalformedDocument, match="no kinds"):
         senders_of_kinds("no table\n")
 
 
@@ -206,16 +206,16 @@ def test_a_kind_may_name_both_senders() -> None:
 
 
 def test_a_pattern_without_its_fixed_fields_section_or_with_a_short_row_is_refused() -> None:
-    with pytest.raises(MalformedRecord, match="Fixed Fields by Kind"):
+    with pytest.raises(MalformedDocument, match="Fixed Fields by Kind"):
         fixed_fields_of_kinds("# Title\n\n## Other\n")
-    with pytest.raises(MalformedRecord, match="is not kind, field"):
+    with pytest.raises(MalformedDocument, match="is not kind, field"):
         fixed_fields_of_kinds("### Fixed Fields by Kind\n\n| `need` | `purpose` | always |\n")
 
 
 def test_fixed_fields_for_a_kind_the_registry_does_not_list_are_refused() -> None:
     registry = "---\nx: 1\n---\n| `need` | engine | soon | no | x |\n"
     pattern = "---\nx: 1\n---\n### Fixed Fields by Kind\n\n| `wish` | `what` | always | any | x |\n"
-    with pytest.raises(MalformedRecord, match="wish"):
+    with pytest.raises(MalformedDocument, match="wish"):
         message_kinds_from(registry, pattern)
 
 
@@ -324,7 +324,7 @@ def test_the_question_is_the_patterns_and_the_material_is_the_kinds() -> None:
 
 
 def test_a_pattern_without_its_question_is_refused() -> None:
-    with pytest.raises(MalformedRecord, match="quotes no closed question"):
+    with pytest.raises(MalformedDocument, match="quotes no closed question"):
         framing_question("## Conformance Question\n\nNo quote here.\n")
 
 
@@ -521,7 +521,7 @@ def test_a_file_in_the_earlier_layout_is_refused_not_skipped(
     written = queue / REQUEST / ENGINE_SLUG / TO_STEWARD / directory / name
     written.parent.mkdir(parents=True)
     written.write_text("outcome: acted-on\n")
-    with pytest.raises(MalformedRecord, match="earlier layout"):
+    with pytest.raises(MalformedDocument, match="earlier layout"):
         read(DirectoryQueue(queue), stream())
 
 

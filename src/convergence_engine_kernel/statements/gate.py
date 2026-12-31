@@ -1,7 +1,7 @@
 """The gate that runs before a merge (`guideline:members-and-grants` § Signed Statements).
 
 Every requirement `statements.coverage` finds is met by a statement, new in the request, signed over its exact bytes by a
-key the member's record listed before the request, whose digests match each covered record before and after and whose
+key the member's document listed before the request, whose digests match each covered document before and after and whose
 chain names the statement that last covered it. Statements are append only and each UUID counts once; a statement
 covers nothing the request did not need. Symbolic links and submodules are refused. A Change that carries a
 guardrail's pass in place of a signature names the run log, added in the same request, that shows the pass.
@@ -17,13 +17,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.document_kinds import GRANT_KIND, MEMBER_KIND, DocumentKinds, DocumentLocator
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
+from convergence_engine_kernel.grants.documents import fields_of
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
-from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, records_at
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceDocuments, documents_at
 from convergence_engine_kernel.lint.config import CONFIG_FILE as LINT_CONFIG_FILE
 from convergence_engine_kernel.lint.config import members_and_grants_workspace_uuid_in
-from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds, RecordLocator
 from convergence_engine_kernel.review.git import WORKING_TREE, git, object_exists
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
 from convergence_engine_kernel.statements.model import (
@@ -87,10 +87,10 @@ def changed_paths(root: Path, start: str, head: str) -> list[ChangedPath]:
     return changes
 
 
-def members_from(records: WorkspaceRecords, kinds: RecordKinds) -> Members:
+def members_from(documents: WorkspaceDocuments, kinds: DocumentKinds) -> Members:
     keys: dict[str, tuple[str, ...]] = {}
     roots: set[str] = set()
-    for path, text in records.texts:
+    for path, text in documents.texts:
         located = kinds.locate(PurePosixPath(path))
         fields = fields_of(text) if located is not None else None
         if located is None or not fields or not isinstance(fields.get("member_uuid"), str):
@@ -122,15 +122,15 @@ def members_and_grants_govern_at(root: Path, start: str) -> bool:
     return members_and_grants_workspace_named(root, start) is not None or was_a_workspace_at(root, start)
 
 
-def members_before(root: Path, start: str, read_workspace: Callable[[str], WorkspaceRecords], kinds: RecordKinds) -> Members:
+def members_before(root: Path, start: str, read_workspace: Callable[[str], WorkspaceDocuments], kinds: DocumentKinds) -> Members:
     """The members as they stood before the request, each source decided at the merge base, so a request here cannot move
     it: the default branch of the workspace the repository named, else the repository's own. Only called where members and
     grants govern (`members_and_grants_govern_at`); never reads the workspace this machine acts for."""
     workspace_uuid = members_and_grants_workspace_named(root, start)
-    records = read_workspace(workspace_uuid) if workspace_uuid else records_at(root, start, "the merge base")
-    if records.unresolved is not None:
-        raise InvalidArgument(f"the members' keys cannot be read: {records.unresolved}")
-    return members_from(records, kinds)
+    documents = read_workspace(workspace_uuid) if workspace_uuid else documents_at(root, start, "the merge base")
+    if documents.unresolved is not None:
+        raise InvalidArgument(f"the members' keys cannot be read: {documents.unresolved}")
+    return members_from(documents, kinds)
 
 
 def last_statements(statements: Mapping[str, bytes]) -> dict[str, str]:
@@ -139,7 +139,7 @@ def last_statements(statements: Mapping[str, bytes]) -> dict[str, str]:
     for data in statements.values():
         try:
             statement = parse_statement(data.decode("utf-8"))
-        except MalformedRecord, UnicodeDecodeError:
+        except MalformedDocument, UnicodeDecodeError:
             continue
         for entry in statement.covers:
             if entry.path not in last or last[entry.path][0] < statement.made_at:
@@ -190,7 +190,7 @@ def _verified(path: str, gate: GateInput, used: set[str], problems: list[str]) -
         return None
     try:
         statement = parse_statement(data.decode("utf-8"))
-    except (MalformedRecord, UnicodeDecodeError) as error:
+    except (MalformedDocument, UnicodeDecodeError) as error:
         problems.append(f"{path}: {error}")
         return None
     if not path.endswith(f"-{statement.statement_uuid}.yaml"):
@@ -202,7 +202,7 @@ def _verified(path: str, gate: GateInput, used: set[str], problems: list[str]) -
     used.add(statement.statement_uuid)
     if not signature_verifies(data, signature, statement.member_uuid, gate.members.keys.get(statement.member_uuid, ())):
         problems.append(
-            f"{path}: not signed by a key member {statement.member_uuid}'s record listed before this request, over these exact bytes"
+            f"{path}: not signed by a key member {statement.member_uuid}'s document listed before this request, over these exact bytes"
         )
         return None
     return statement
@@ -211,7 +211,7 @@ def _verified(path: str, gate: GateInput, used: set[str], problems: list[str]) -
 def _link_problems(gate: GateInput) -> list[str]:
     return [
         f"{change.path}: {'a symbolic link' if change.mode == SYMBOLIC_LINK_MODE else 'a submodule'} is refused; "
-        "the gate reads records only as files"
+        "the gate reads documents only as files"
         for change in gate.changes
         if change.mode in (SYMBOLIC_LINK_MODE, SUBMODULE_MODE)
     ]
@@ -229,7 +229,7 @@ def shown_by_run_log(data: bytes | None, named: set[str], passed_at: object) -> 
     return bool(named) and named <= gating and str(log.get("ran_at")) == str(passed_at)
 
 
-def _guardrail_pass_problems(gate: GateInput, kinds: RecordLocator) -> list[str]:
+def _guardrail_pass_problems(gate: GateInput, kinds: DocumentLocator) -> list[str]:
     """A Change's `guardrail_passed` names a run log added in this request that ran each named guardrail, at that time."""
     added = {change.path for change in gate.changes if change.status == "A"}
     problems = []
@@ -255,7 +255,7 @@ def _coverage_problems(path: str, statement: Statement, gate: GateInput, accepta
         if statement.member_uuid not in acceptable.get(entry.path, set()):
             outcome[entry.path] = f"{path}: covers {entry.path}, which needs no statement from member {statement.member_uuid} here"
         elif entry.before_sha256 != digest(gate.before(entry.path)) or entry.after_sha256 != digest(gate.after(entry.path)):
-            outcome[entry.path] = f"{path}: its digests of {entry.path} do not match the record before and after this request"
+            outcome[entry.path] = f"{path}: its digests of {entry.path} do not match the document before and after this request"
         elif entry.previous_statement_uuid != previous.get(entry.path):
             outcome[entry.path] = (
                 f"{path}: names {entry.previous_statement_uuid} as the statement before it for {entry.path}; "
@@ -266,12 +266,12 @@ def _coverage_problems(path: str, statement: Statement, gate: GateInput, accepta
     return outcome
 
 
-def gate_problems(gate: GateInput, kinds: RecordLocator) -> list[str]:
+def gate_problems(gate: GateInput, kinds: DocumentLocator) -> list[str]:
     """Everything that stops the request merging, each as one line; empty when every requirement is met."""
     problems = _link_problems(gate)
     statements = _new_statements(gate, problems)
-    record_paths = [change.path for change in gate.changes if not change.path.startswith(f"{STATEMENTS_DIRECTORY}/")]
-    needed, refused = requirements(record_paths, gate.before, gate.after, kinds, gate.members.roots)
+    document_paths = [change.path for change in gate.changes if not change.path.startswith(f"{STATEMENTS_DIRECTORY}/")]
+    needed, refused = requirements(document_paths, gate.before, gate.after, kinds, gate.members.roots)
     problems += [f"{refusal.path}: {refusal.reason}" for refusal in refused]
     acceptable: dict[str, set[str]] = {}
     for requirement in needed:
@@ -290,7 +290,7 @@ def gate_problems(gate: GateInput, kinds: RecordLocator) -> list[str]:
     return problems + _guardrail_pass_problems(gate, kinds)
 
 
-def gate_request(root: Path, start: str, head: str, kinds: RecordLocator, members: Members) -> list[str]:
+def gate_request(root: Path, start: str, head: str, kinds: DocumentLocator, members: Members) -> list[str]:
     """The gate over the request from `start` (the merge base) to `head`."""
     gate = GateInput(
         tuple(changed_paths(root, start, head)),

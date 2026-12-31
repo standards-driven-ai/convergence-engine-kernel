@@ -2,10 +2,10 @@
 registry_uuid: 9cac8875-5d5c-49d0-8409-70b5b5c51379
 registry_slug: configuration-option-tiers
 title: "Configuration Option Tiers"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: c0c5bbfc-f2ed-46b0-9733-90c7ba97c59c, record_title: "Most configuration options are advanced: findable, not presented"}
+  - {document_kind: decision, document_uuid: c0c5bbfc-f2ed-46b0-9733-90c7ba97c59c, document_title: "Most configuration options are advanced: findable, not presented"}
 ---
 
 # Configuration Option Tiers

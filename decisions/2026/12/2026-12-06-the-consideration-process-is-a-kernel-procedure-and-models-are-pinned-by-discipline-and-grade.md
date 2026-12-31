@@ -2,21 +2,21 @@
 decision_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a
 decision_slug: 2026-12-06-the-consideration-process-is-a-kernel-procedure-and-models-are-pinned-by-discipline-and-grade
 title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-06
 concerns: [session-conduct, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc, record_title: "A procedure declares its steps, and a run records each one"}
-  - {record_kind: decision, record_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, record_title: "Agents and skills are defined once and rendered for each harness"}
+  - {document_kind: decision, document_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc, document_title: "A procedure declares its steps, and a run records each one"}
+  - {document_kind: decision, document_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, document_title: "Agents and skills are defined once and rendered for each harness"}
 ---
 
 # The consideration process is a kernel procedure, and models are pinned by discipline and capability grade
 
 ## Challenge Statement
 
-When anyone asked for something to be considered, sessions ran a fixed process (research, critic, response, joint) whose rules no kernel record held, so each session rebuilt it from memory and dropped rules added one ruling at a time, and no engine could run it through the kernel it pins. The rules named models, but Fable is offered only by Anthropic and not on every plan, and OpenCode sessions may have no Anthropic model at all. Models were pinned only for guardrail reviewers; every other agent ran on whatever a session or an alias resolved to. A first answer named three model classes (top, standard, light), one list of models each per harness. It could not pin Haiku and Sonnet apart, could not say that one group's standard for coding is Sonnet and another's Opus, and offered one model per class where plans, providers and people's mixes of models differ.
+When anyone asked for something to be considered, sessions ran a fixed process (research, critic, response, joint) whose rules no kernel document held, so each session rebuilt it from memory and dropped rules added one ruling at a time, and no engine could run it through the kernel it pins. The rules named models, but Fable is offered only by Anthropic and not on every plan, and OpenCode sessions may have no Anthropic model at all. Models were pinned only for guardrail reviewers; every other agent ran on whatever a session or an alias resolved to. A first answer named three model classes (top, standard, light), one list of models each per harness. It could not pin Haiku and Sonnet apart, could not say that one group's standard for coding is Sonnet and another's Opus, and offered one model per class where plans, providers and people's mixes of models differ.
 
 ## Decision
 

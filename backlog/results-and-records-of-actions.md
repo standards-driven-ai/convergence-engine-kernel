@@ -2,18 +2,18 @@
 backlog_item_uuid: bc6e07f1-79fb-468c-a5e2-7aa24fb0982e
 backlog_item_slug: results-and-records-of-actions
 title: "Distinguish an engine's results from the records of actions it took"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-07
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The kernel defines `result` or `result kind` as a term, or the first engine whose work is an action declares what it produces"
 concerns: [vocabulary, repository-structure]
 cites_registries:
-  - {record_kind: registry, record_uuid: 423a5a7a-9e59-4f69-81bb-058f8205ff48, record_title: "Kernel Terms"}
+  - {document_kind: registry, document_uuid: 423a5a7a-9e59-4f69-81bb-058f8205ff48, document_title: "Kernel Terms"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}
+  - {document_kind: decision, document_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, document_title: "Discipline, standard module and engine"}
 ---
 
 # Distinguish an engine's results from the records of actions it took

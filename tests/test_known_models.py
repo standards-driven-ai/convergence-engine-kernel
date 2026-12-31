@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.group_configuration.reading import brief_recording_for, forbidden_terms_of, is_workspace_repository
 from convergence_engine_kernel.harness.definitions import AgentDefinition, parse_agent_definition
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE
@@ -19,11 +20,10 @@ from convergence_engine_kernel.harness.known_models import (
     repository_additions_from,
 )
 from convergence_engine_kernel.harness.renderers import render_agent_files
-from convergence_engine_kernel.lint.checks import RecordSummary
+from convergence_engine_kernel.lint.checks import DocumentSummary
 from convergence_engine_kernel.lint.known_model_checks import PINS_SOURCE, check_known_models
-from convergence_engine_kernel.lint.recorded_by_checks import run_models
-from convergence_engine_kernel.record_kinds import kernel_kinds
-from tests.agent_definition_texts import as_record
+from convergence_engine_kernel.lint.written_by_checks import run_models
+from tests.agent_definition_texts import as_document
 from tests.conftest import check_ids, lint
 
 PINNED_ON = datetime.date(2026, 12, 9)
@@ -53,7 +53,7 @@ class TestTheKernelsList:
         ],
     )
     def test_a_malformed_list_is_refused(self, raw: object) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             kernel_known_models_from(raw)
 
     def test_a_tested_model_may_stand_on_a_members_statement(self) -> None:
@@ -67,7 +67,7 @@ class TestTheKernelsList:
         [{"tested_basis": "member-statement"}, {"tested_since": PINNED_ON, "tested_basis": "a-hunch"}],
     )
     def test_a_basis_without_a_date_or_outside_its_vocabulary_is_refused(self, entry: dict[str, object]) -> None:
-        with pytest.raises(MalformedRecord, match="tested_basis"):
+        with pytest.raises(MalformedDocument, match="tested_basis"):
             kernel_known_models_from({"known_models": {"claude-fable-5-2": entry}})
 
     def test_the_shipped_list_tests_the_models_run_or_stated_used_and_leaves_the_rest_for_evaluation(self) -> None:
@@ -78,7 +78,7 @@ class TestTheKernelsList:
         assert {"moonshotai/kimi-k3.1-pro", "zhipuai/glm-5.4"} <= shipped.untested
 
     def test_a_model_the_branch_gives_tested_since_is_tested_there(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        # A run for evaluation: the kernel's list on the branch gives the model its date, so the run's records are accepted.
+        # A run for evaluation: the kernel's list on the branch gives the model its date, so the run's documents are accepted.
         (tmp_path / "known-models.yaml").write_text("known_models:\n  moonshotai/kimi-k3.1-pro: {tested_since: 2026-12-30}\n")
         monkeypatch.setattr("convergence_engine_kernel.harness.known_models.kernel_data_root", lambda: tmp_path)
         assert known_models(tmp_path).tested == {"moonshotai/kimi-k3.1-pro": datetime.date(2026, 12, 30)}
@@ -96,7 +96,7 @@ class TestARepositorysAdditions:
 
     @pytest.mark.parametrize("raw", [{"known_models": "a-model"}, {"known_models": [""]}, {"known_models": [3]}])
     def test_malformed_additions_are_refused(self, raw: object) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             repository_additions_from(raw)
 
     def test_no_key_adds_nothing(self) -> None:
@@ -145,7 +145,7 @@ class TestTheCheck:
         stated = KnownModels({"claude-opus-5-5": PINNED_ON, "claude-fable-5-2": PINNED_ON}, frozenset(), frozenset({"claude-fable-5-2"}))
         assert check_known_models(stated, [], [], ["claude-opus-5-5"]) == []
         assert [f.message for f in check_known_models(stated, [], [], [])] == [
-            "`claude-opus-5-5` has tested_since, and no record here was made by a run on it"
+            "`claude-opus-5-5` has tested_since, and no document here was made by a run on it"
         ]
 
     def test_a_pinned_model_no_run_used_is_known_and_untested_without_a_finding(self) -> None:
@@ -154,13 +154,15 @@ class TestTheCheck:
     def test_lint_reports_a_definition_naming_a_model_not_known(self, engine_repository: Path) -> None:
         agents = engine_repository / ".agent-definitions" / "agents"
         agents.mkdir(parents=True, exist_ok=True)
-        text = as_record("---\nname: reader\ndescription: Reads.\nmodel: a-model\n---\nRead.\n")
+        text = as_document("---\nname: reader\ndescription: Reads.\nmodel: a-model\n---\nRead.\n")
         (agents / "reader.md").write_text(text, encoding="utf-8")
         assert "KNOWN_MODELS" in check_ids(lint(engine_repository))
 
 
 class TestAnIdentity:
-    DELEGATE = as_record("---\nname: engine-delegate\ndescription: A subagent given a brief.\nidentity: true\n---\nIt follows its brief.\n")
+    DELEGATE = as_document(
+        "---\nname: engine-delegate\ndescription: A subagent given a brief.\nidentity: true\n---\nIt follows its brief.\n"
+    )
 
     def test_an_identity_parses_and_renders_nowhere(self) -> None:
         parsed = parse_agent_definition("engine-delegate", self.DELEGATE)
@@ -169,7 +171,7 @@ class TestAnIdentity:
         assert render_agent_files(OPENCODE, parsed, {}) == []
 
     def test_a_definition_is_not_an_identity_unless_it_says_so(self) -> None:
-        parsed = parse_agent_definition("helper", as_record("---\nname: helper\ndescription: Helps.\n---\nHelp.\n"))
+        parsed = parse_agent_definition("helper", as_document("---\nname: helper\ndescription: Helps.\n---\nHelp.\n"))
         assert not parsed.identity
         assert render_agent_files(CLAUDE_CODE, parsed, {}) != []
 
@@ -177,7 +179,7 @@ class TestAnIdentity:
         ("old", "new"), [("identity: true", "identity: yes-please"), ("identity: true", "identity: true\ntools: [read]")]
     )
     def test_an_identity_that_is_not_a_flag_or_limits_tools_is_refused(self, old: str, new: str) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             parse_agent_definition("engine-delegate", self.DELEGATE.replace(old, new, 1))
 
     def test_the_kernel_ships_both_identities(self) -> None:
@@ -207,7 +209,7 @@ class TestWhereTheBriefSettingIsRead:
     )
     def test_a_local_file_naming_anything_but_a_workspace_uuid_is_refused(self, tmp_path: Path, text: str) -> None:
         (tmp_path / ".engine-harness.local.yaml").write_text(text)
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             brief_recording_for(tmp_path)
 
     def test_a_workspace_is_told_apart_and_its_terms_read(self, tmp_path: Path) -> None:
@@ -220,11 +222,11 @@ ATTESTATION = """---
 attestation_uuid: 00000000-0000-4000-8000-0000000000a1
 attestation_slug: 2026-12-28-what-made-the-records
 title: "What made the records"
-record_schema_version: 1
+document_schema_version: 2
 scope: {{scope_kind: repository-wide}}
 attested_on: 2026-12-28
 attested_by_member_uuid: 00000000-0000-4000-8000-0000000000b1
-states_recorded_by: {states}
+states_written_by: {states}
 ---
 
 # What made the records
@@ -233,7 +235,7 @@ states_recorded_by: {states}
 
 - The main session made them.
 """
-LEAD = '{record_kind: agent_definition, record_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, record_title: "Engine Lead", version: v1}'
+LEAD = '{document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1}'
 
 
 class TestAnAttestation:
@@ -251,21 +253,21 @@ class TestAnAttestation:
 
     def test_an_unsigned_attestation_stating_an_agent_form_is_pending(self, engine_repository: Path) -> None:
         agent = f"{{agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: medium}}"
-        self.write(engine_repository, f"[{{applies_to: remaining, recorded_by: {agent}}}]")
+        self.write(engine_repository, f"[{{applies_to: remaining, written_by: {agent}}}]")
         assert self.found(engine_repository) == ["ATTESTATION_UNSIGNED"]
 
     @pytest.mark.parametrize(
         "states",
         [
-            "[{applies_to: remaining, recorded_by: {member_uuid: 00000000-0000-4000-8000-0000000000b1}}]",
-            "[{applies_to: remaining, recorded_by: {not_known_because: predates-field}}]",
-            f"[{{applies_to: remaining, recorded_by: {{agent_definition: {LEAD}, model: a-model, harness: claude-code, effort: high}}}}]",
+            "[{applies_to: remaining, written_by: {member_uuid: 00000000-0000-4000-8000-0000000000b1}}]",
+            "[{applies_to: remaining, written_by: {not_known_because: predates-field}}]",
+            f"[{{applies_to: remaining, written_by: {{agent_definition: {LEAD}, model: a-model, harness: claude-code, effort: high}}}}]",
             f"{{agent_definition: {LEAD}, model: claude-opus-5-5, harness: claude-code, effort: high}}",
-            f"[{{applies_to: [00000000-0000-4000-8000-0000000000c9], recorded_by: {{agent_definition: {LEAD}, model: claude-opus-5-5, "
+            f"[{{applies_to: [00000000-0000-4000-8000-0000000000c9], written_by: {{agent_definition: {LEAD}, model: claude-opus-5-5, "
             "harness: claude-code, effort: high}}]",
         ],
     )
-    def test_an_attestation_stating_anything_but_valid_groups_of_known_records_is_reported(
+    def test_an_attestation_stating_anything_but_valid_groups_of_known_documents_is_reported(
         self, engine_repository: Path, states: str
     ) -> None:
         self.write(engine_repository, states)
@@ -273,17 +275,17 @@ class TestAnAttestation:
 
 
 class TestRunModels:
-    """Which models made records here in a run the harness reported: what makes a model tested in the kernel."""
+    """Which models made documents here in a run the harness reported: what makes a model tested in the kernel."""
 
     AGENT = "agent_definition: " + LEAD.replace("{", "{{").replace("}", "}}") + ", model: {model}, harness: claude-code, effort: medium"
-    ATTESTED = '{record_kind: attestation, record_uuid: 00000000-0000-4000-8000-0000000000a1, record_title: "Earlier"}'
+    ATTESTED = '{document_kind: attestation, document_uuid: 00000000-0000-4000-8000-0000000000a1, document_title: "Earlier"}'
 
     def models(self, values: dict[str, tuple[str, str]]) -> frozenset[str]:
         summaries = [
-            RecordSummary(path, kind, kind, "s", f"00000000-0000-4000-8000-00000000000{i}")
+            DocumentSummary(path, kind, kind, "s", f"00000000-0000-4000-8000-00000000000{i}")
             for i, (path, (kind, _)) in enumerate(values.items())
         ]
-        texts = {path: f"---\nrecorded_by: {value}\n---\n" for path, (_, value) in values.items()}
+        texts = {path: f"---\nwritten_by: {value}\n---\n" for path, (_, value) in values.items()}
         return run_models(summaries, texts.__getitem__, kernel_kinds())
 
     def test_a_harness_written_agent_form_counts_its_model(self) -> None:

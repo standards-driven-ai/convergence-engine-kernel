@@ -2,16 +2,16 @@
 decision_uuid: 6c5a68c0-c7a3-44f6-9652-26ce39427a7d
 decision_slug: 2026-11-27-a-guardrail-may-run-only-where-changes-are-unsigned
 title: "A guardrail may run only where nobody signs each Change"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
-  - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+  - {document_kind: decision, document_uuid: 35b870ed-c707-4535-a884-868858a11cd1, document_title: "Configuration cascades by directory, the deepest file deciding"}
 cites_guardrails:
-  - {record_kind: guardrail, record_uuid: 858a7878-9979-4474-927f-dd6ae620d901, record_title: "Hidden Choice"}
+  - {document_kind: guardrail, document_uuid: 858a7878-9979-4474-927f-dd6ae620d901, document_title: "Hidden Choice"}
 ---
 
 # A guardrail may run only where nobody signs each Change
@@ -127,7 +127,7 @@ The guardrail gates every Change in every repository.
 ## Consequences
 
 - The kernel selects `guardrail:hidden-choice` with `change_signer: person`, so it is held for every kernel Change; new engines start the same way. A section opts out with its own `.engine-review.yaml`.
-- The Change kind is declared in `record-kinds.yaml`, its template offers both sign-offs, and `engine-record new change` creates a draft; lint checks each Change's sign-off against its paths (`CHANGE_SIGN_OFF`, and `CHANGE_UNSIGNED` for a draft).
+- The Change kind is declared in `document-kinds.yaml`, its template offers both sign-offs, and `engine-document new change` creates a draft; lint checks each Change's sign-off against its paths (`CHANGE_SIGN_OFF`, and `CHANGE_UNSIGNED` for a draft).
 - For the kernel, the engines and the shared standards, member `d34b098e-07cd-4331-9010-6bf509f0f0dc` alone signs their Changes until another member is given `ratify-change`. These repositories are linked to no workspace, so their marks name no grant; a signed statement proves the signature (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`).
 - A signature on a Change counts only when a statement its member signed covers it, checked by `engine-review gate` before each merge (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`); the battery reads whether the request's Change records carry signatures.
 - `engine-review scope` and the review context name the requirement, the path that decided it and the file that set it; a guardrail run beside a signature is marked `recorded, not blocking`, and the battery's gate skips its findings.

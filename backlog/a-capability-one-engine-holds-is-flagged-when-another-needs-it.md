@@ -2,16 +2,16 @@
 backlog_item_uuid: bc9d352f-7ddd-40da-92da-75d715c45db9
 backlog_item_slug: a-capability-one-engine-holds-is-flagged-when-another-needs-it
 title: "A capability one engine holds is flagged when another engine needs it"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-29
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "A second engine needs a capability that one engine already holds, or a session starts building one"
 concerns: [repository-structure, efficiency]
 cites_backlog_items:
-  - {record_kind: backlog_item, record_uuid: ace97afa-f45d-4e4f-8c89-4727904e8ff4, record_title: "Engines state their bounds in the manifest, and a check catches two engines that overlap"}
+  - {document_kind: backlog_item, document_uuid: ace97afa-f45d-4e4f-8c89-4727904e8ff4, document_title: "Engines state their bounds in the manifest, and a check catches two engines that overlap"}
 ---
 
 # A capability one engine holds is flagged when another engine needs it

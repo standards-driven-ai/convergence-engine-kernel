@@ -2,11 +2,11 @@
 registry_uuid: 6c5228e7-71f3-48f6-a6c5-789e8c8e7e25
 registry_slug: battery-modes
 title: "Battery Modes"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f, record_title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"}
-  - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}
+  - {document_kind: decision, document_uuid: ee03fa61-edb6-42b4-a58b-9a7e2d198f2f, document_title: "Hybrid guardrails ask closed questions, behind two gates on what may be sent"}
+  - {document_kind: guideline, document_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, document_title: "Review Battery"}
 ---
 
 # Battery Modes

@@ -28,9 +28,9 @@ from convergence_engine_kernel.change_trailers.assumption_trailers import never_
 from convergence_engine_kernel.change_trailers.branch_changes import (
     INDEX,
     change_records,
+    document_uuids_at,
     merged_change_uuids,
     open_changes,
-    record_uuids_at,
 )
 from convergence_engine_kernel.change_trailers.commit_renames import read_commit_renames
 from convergence_engine_kernel.change_trailers.merges import merge_outcome
@@ -54,7 +54,7 @@ def _ordinary(root: Path, explicit: tuple[str, ...], policy: MergePolicy, paths:
     changes = open_changes(root, INDEX, merged)
     paths = git.staged_paths(root) if paths is None else paths
     head = "HEAD" if git.resolve(root, "HEAD") else None
-    claimed = claims(changes, record_uuids_at(root, [INDEX, *([head] if head else [])], paths))
+    claimed = claims(changes, document_uuids_at(root, [INDEX, *([head] if head else [])], paths))
     return assign_change(
         explicit,
         paths,
@@ -62,7 +62,7 @@ def _ordinary(root: Path, explicit: tuple[str, ...], policy: MergePolicy, paths:
         selected_change(root),
         frozenset(change.change_uuid for change in changes),
         policy.changes_required,
-        _reshaped_records(root, paths, [change.record_path for change in changes]) if head else frozenset(),
+        _reshaped_records(root, paths, [change.document_path for change in changes]) if head else frozenset(),
         frozenset(change.change_uuid for change in changes if change.migrates),
     )
 
@@ -81,8 +81,8 @@ def _reshaped_records(root: Path, paths: frozenset[str], record_paths: list[str]
 
 def _squashed_changes(root: Path) -> tuple[str, ...]:
     """The Changes whose records the staged squash adds."""
-    before = {record.change_uuid for record in change_records(root, "HEAD")} if git.resolve(root, "HEAD") else set()
-    return tuple(record.change_uuid for record in change_records(root, INDEX) if record.change_uuid not in before)
+    before = {document.change_uuid for document in change_records(root, "HEAD")} if git.resolve(root, "HEAD") else set()
+    return tuple(document.change_uuid for document in change_records(root, INDEX) if document.change_uuid not in before)
 
 
 def trailered_message(root: Path, message: str, policy: MergePolicy) -> TrailerOutcome:
@@ -109,11 +109,11 @@ def _assumption_trailer_refusal(root: Path, named: tuple[str, ...]) -> str | Non
     unknown = unknown_assumptions(root, named, [INDEX])
     if unknown:
         return f"{ASSUMPTION_TRAILER} names no Assumption record in this commit's tree: {', '.join(unknown)}"
-    records = sorted(path for path in git.staged_paths(root) if never_rests(path))
-    if records:
+    documents = sorted(path for path in git.staged_paths(root) if never_rests(path))
+    if documents:
         return (
             f"a commit naming an Assumption holds only files resting on every Assumption it names, and a Change or Assumption "
-            f"record never does: commit {', '.join(records)} on its own"
+            f"record never does: commit {', '.join(documents)} on its own"
         )
     return None
 
@@ -134,9 +134,9 @@ def _path_trailer_refusal(root: Path, corrections: dict[str, tuple[str, ...]]) -
     if unknown:
         return f"{keys} names no Assumption record in this commit's tree: {', '.join(unknown)}"
     repaired = [path for _, path in pairs.get(REPAIR_TRAILER, [])]
-    records = sorted(path for path in repaired if never_rests(path))
-    if records:
-        return f"{REPAIR_TRAILER} names {', '.join(records)}: a Change or Assumption record never rests on an Assumption"
+    documents = sorted(path for path in repaired if never_rests(path))
+    if documents:
+        return f"{REPAIR_TRAILER} names {', '.join(documents)}: a Change or Assumption record never rests on an Assumption"
     held = frozenset(git.run(root, "ls-files", "-z", "--full-name", "--", *repaired).split("\0")) - {""}
     missing = sorted(set(repaired) - held)
     if missing:

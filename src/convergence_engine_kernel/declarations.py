@@ -1,4 +1,4 @@
-"""Checking a record-kinds declaration (`record-kinds.yaml`) against the header rules, before anything reads it.
+"""Checking a document-kinds declaration (`document-kinds.yaml`) against the header rules, before anything reads it.
 
 Pure: takes the parsed YAML and returns the problems found, each tagged with the check that reports it. Nothing here
 reads a file or raises for a malformed declaration.
@@ -51,11 +51,11 @@ VOCABULARY_TYPES = frozenset({"vocabulary", "vocabulary_list"})
 SHAPES = frozenset({"sealed", "living", "event"})
 STORAGES = frozenset({"markdown", "yaml"})
 REPOSITORIES = frozenset({"engine", "workspace", "group"})
-WORKSPACE_REPOSITORIES = frozenset({"workspace", "group"})  # kinds whose records only a workspace holds
+WORKSPACE_REPOSITORIES = frozenset({"workspace", "group"})  # kinds whose documents only a workspace holds
 SLUG_FORMS = frozenset({"words", "dated-words"})
 IDENTITY_CLASSES = frozenset(str(identity_class) for identity_class in IdentityClass)
-# A record supersedes only a record of its own kind: whatever takes its place is the same kind of thing
-# (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind).
+# A document supersedes only a document of its own kind: whatever takes its place is the same kind of thing
+# (decision:2026-12-15-a-document-cites-another-in-a-field-named-for-its-kind).
 SUPERSEDES_FIELD = "supersedes"
 OWN_KIND = "its own kind"
 # A field named for one kind holds that kind's bare value, so only these types may carry these suffixes.
@@ -81,19 +81,23 @@ _KIND_KEYS = frozenset(
         "section_markers",
         "signed_by",
         "governed_by",
-        "folder_record",
+        "folder_document",
         "read_whole",
         "indexed",
         "template",
-        "record_schema_version",
+        "document_schema_version",
         "purpose",
         "plural",
+        "is_record",
+        "record_reason",
     }
 )
+# The shapes whose documents are records: each an account of one thing done or decided, written at the time.
+RECORD_SHAPES = frozenset({"sealed", "event"})
 _REQUIRED_KIND_KEYS = (
     "name",
     "cited_as",
-    "record_schema_version",
+    "document_schema_version",
     "identity_class",
     "shape",
     "storage",
@@ -102,10 +106,12 @@ _REQUIRED_KIND_KEYS = (
     "fields",
     "sections",
     "signed_by",
+    "is_record",
+    "record_reason",
 )
-# The header field every record states, beside its kind's own fields: the version of its kind's schema it was written to
+# The header field every document states, beside its kind's own fields: the version of its kind's schema it was written to
 # (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations).
-RECORD_SCHEMA_VERSION_FIELD = "record_schema_version"
+DOCUMENT_SCHEMA_VERSION_FIELD = "document_schema_version"
 _FIELD_KEYS = frozenset({"type", "required", "vocabulary", "reference_kinds", "defined_in", "checked_by", "attested_by_named_member"})
 # A field naming a member as the one who did or supplied something counts only when that member's signed statement covers
 # it (decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement): a uuid field ending
@@ -116,12 +122,12 @@ ATTESTED_UUID_SUFFIX = "_by_member_uuid"
 STRUCTURE_TYPE = "structure"
 STRUCTURE_KEYS = ("defined_in", "checked_by")
 CHECK_ID_PATTERN = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$")
-# A home may name a directory after one of the record's own fields, `{field_name}` (a pattern sits under its type), as
+# A home may name a directory after one of the document's own fields, `{field_name}` (a pattern sits under its type), as
 # well as `{slug}` and the dated placeholders. Such a field is required and holds one slug or vocabulary value.
 HOME_FIELD_PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\}")
 HOME_FIELD_TYPES = frozenset({"slug", "vocabulary"})
 SLUG_PLACEHOLDER = "slug"
-# What a kind declared by a standard module or an engine must carry beyond the header rules (guideline:record-kind-standard).
+# What a kind declared by a standard module or an engine must carry beyond the header rules (guideline:document-kind-standard).
 DECISION_PREFIX = "decision:"
 _GUIDANCE_FIELD = re.compile(r"^#\s*([a-z][a-z0-9]*(?:_[a-z0-9]+)*):")
 _TOP_LEVEL_KEY = re.compile(r"^([a-z][a-z0-9]*(?:_[a-z0-9]+)*):")
@@ -170,7 +176,7 @@ def _field_problems(kind_name: str, field_name: Any, spec: Any) -> list[Declarat
     if field_name == SUPERSEDES_FIELD and (field_type not in REFERENCE_TYPES or spec.get("reference_kinds") != [kind_name]):
         problems.append(
             _problem(
-                f"{where}: a record supersedes only a record of its own kind, so supersedes is a reference field with "
+                f"{where}: a document supersedes only a document of its own kind, so supersedes is a reference field with "
                 f"`reference_kinds: [{kind_name}]`; a declaration in an older shape is brought up to date by `{MIGRATE_COMMAND}`"
             )
         )
@@ -256,6 +262,16 @@ def _is_folder_home(home: Any) -> bool:
     return isinstance(home, str) and "/{slug}/" in f"/{home}" and "/" not in home.rpartition("/{slug}/")[2]
 
 
+def _record_side_problems(kind: dict[str, Any], label: str) -> list[DeclarationProblem]:
+    """A kind states its side of `registry:terms` `record` and why; a sealed or event kind is always a record."""
+    is_record, reason = kind.get("is_record"), kind.get("record_reason")
+    if not isinstance(is_record, bool) or not isinstance(reason, str) or not reason.strip() or "\n" in reason.strip():
+        return [_problem(f"kind {label}: is_record is true or false, and record_reason one sentence saying why")]
+    if kind.get("shape") in RECORD_SHAPES and not is_record:
+        return [_problem(f"kind {label}: a sealed or event kind is a record, so is_record is true")]
+    return []
+
+
 def _kind_problems(kind: Any) -> list[DeclarationProblem]:
     if not isinstance(kind, dict):
         return [_problem("each kind is a mapping")]
@@ -267,8 +283,8 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         hint = f"; a declaration in an older shape is brought up to date by `{MIGRATE_COMMAND}`" if missing else ""
         return [_problem(f"kind {label}: missing keys {missing or 'none'}; unknown keys {unknown or 'none'}{hint}")]
     problems: list[DeclarationProblem] = []
-    if not is_schema_version(kind["record_schema_version"]):
-        problems.append(_problem(f"kind {label}: record_schema_version is a whole number, 1 or more"))
+    if not is_schema_version(kind["document_schema_version"]):
+        problems.append(_problem(f"kind {label}: document_schema_version is a whole number, 1 or more"))
     if not isinstance(name, str) or not NAME_PATTERN.match(name):
         problems.append(_problem(f"kind {label}: the name is lowercase words joined by underscores"))
     if not isinstance(kind["cited_as"], str) or not CITED_AS_PATTERN.match(kind["cited_as"]):
@@ -324,14 +340,15 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
     for key in ("sections", "optional_sections", "reference_keys", "governed_by"):
         if key in kind and not _is_text_list(kind[key]):
             problems.append(_problem(f"kind {label}: {key} is a list of names"))
-    folder_record = kind.get("folder_record", False)
-    if not isinstance(folder_record, bool) or (
-        folder_record and not all(_is_folder_home(home) for home in (homes if _is_text_list(homes) else []))
+    folder_document = kind.get("folder_document", False)
+    if not isinstance(folder_document, bool) or (
+        folder_document and not all(_is_folder_home(home) for home in (homes if _is_text_list(homes) else []))
     ):
-        problems.append(_problem(f"kind {label}: folder_record is true only when every home is a file inside a folder named {{slug}}"))
+        problems.append(_problem(f"kind {label}: folder_document is true only when every home is a file inside a folder named {{slug}}"))
     purpose = kind.get("purpose")
     if "purpose" in kind and (not isinstance(purpose, str) or not purpose.strip() or "\n" in purpose.strip()):
-        problems.append(_problem(f"kind {label}: purpose is one sentence saying what the kind's records hold"))
+        problems.append(_problem(f"kind {label}: purpose is one sentence saying what the kind's documents hold"))
+    problems.extend(_record_side_problems(kind, label))
     if "read_whole" in kind and kind["read_whole"] is not True:
         problems.append(_problem(f"kind {label}: read_whole is `true` when present, left out otherwise"))
     problems.extend(_indexed_problems(label, kind, homes))
@@ -349,12 +366,12 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
 
 
 def home_field_names(home: str) -> list[str]:
-    """The record fields a home names a directory after: every `{field_name}` but `{slug}`."""
+    """The document fields a home names a directory after: every `{field_name}` but `{slug}`."""
     return [name for name in HOME_FIELD_PLACEHOLDER.findall(home) if name != SLUG_PLACEHOLDER]
 
 
 def _indexed_problems(label: str, kind: dict[str, Any], homes: Any) -> list[DeclarationProblem]:
-    """`indexed` is `true` when present, on a Markdown kind whose records are created in a named directory, where its index
+    """`indexed` is `true` when present, on a Markdown kind whose documents are created in a named directory, where its index
     registry sits."""
     if "indexed" not in kind:
         return []
@@ -400,10 +417,12 @@ def _specialized_problems(kind: dict[str, Any]) -> list[DeclarationProblem]:
     label = kind["name"]
     problems = []
     if kind["storage"] == "yaml":
-        # Lint reads only Markdown records, so a YAML kind declared here would pass every tool unchecked; it is refused
-        # until the kernel reads YAML records of declared kinds.
+        # Lint reads only Markdown documents, so a YAML kind declared here would pass every tool unchecked; it is refused
+        # until the kernel reads YAML documents of declared kinds.
         problems.append(
-            _problem(f"kind {label}: a kind a standard module or an engine declares is stored as Markdown; no tool reads its YAML records")
+            _problem(
+                f"kind {label}: a kind a standard module or an engine declares is stored as Markdown; no tool reads its YAML documents"
+            )
         )
     if kind["storage"] == "markdown" and not kind["sections"]:
         problems.append(_problem(f"kind {label}: a specialized Markdown kind names its sections, so its prose has fixed places"))
@@ -414,7 +433,7 @@ def _specialized_problems(kind: dict[str, Any]) -> list[DeclarationProblem]:
         problems.append(
             _problem(
                 f"kind {label}: a specialized kind lists under governed_by the Decision that admitted it and the standard that "
-                "says how its records are written"
+                "says how its documents are written"
             )
         )
     return problems
@@ -433,13 +452,13 @@ def is_schema_version(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
 
-_TEMPLATE_SCHEMA_VERSION = re.compile(rf"^{RECORD_SCHEMA_VERSION_FIELD}: *(\S*) *$", re.MULTILINE)
+_TEMPLATE_SCHEMA_VERSION = re.compile(rf"^{DOCUMENT_SCHEMA_VERSION_FIELD}: *(\S*) *$", re.MULTILINE)
 
 
 def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
     """How a Markdown kind's template departs from its declaration: its front matter keys every required field, states
     every reference field the kind declares (an optional one as a `# field:` guidance line), so a writer sees each
-    relationship the kind's records can state, and names only declared fields; its `##` headings are the kind's sections
+    relationship the kind's documents can state, and names only declared fields; its `##` headings are the kind's sections
     in order, with only its optional sections besides. A kind with no sections leaves its headings free."""
     named = template_text.replace("$uuid_field", f"{kind['name']}_uuid").replace("$slug_field", f"{kind['name']}_slug")
     lines = [_without_line_placeholders(line) for line in named.splitlines()]
@@ -457,10 +476,10 @@ def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
     if unstated:
         problems.append(f"the template's front matter does not state the reference fields {', '.join(unstated)}")
     stated = _TEMPLATE_SCHEMA_VERSION.search("\n".join(lines[1:end]))
-    if stated is None or stated.group(1) != str(kind["record_schema_version"]):
-        version = kind["record_schema_version"]
-        problems.append(f"the template's front matter states `{RECORD_SCHEMA_VERSION_FIELD}: {version}`, the kind's own")
-    unknown = [name for name in [*keyed, *guided] if name not in fields and name != RECORD_SCHEMA_VERSION_FIELD]
+    if stated is None or stated.group(1) != str(kind["document_schema_version"]):
+        version = kind["document_schema_version"]
+        problems.append(f"the template's front matter states `{DOCUMENT_SCHEMA_VERSION_FIELD}: {version}`, the kind's own")
+    unknown = [name for name in [*keyed, *guided] if name not in fields and name != DOCUMENT_SCHEMA_VERSION_FIELD]
     if unknown:
         problems.append(f"the template names fields the kind does not declare: {', '.join(unknown)}")
     sections = list(kind["sections"])

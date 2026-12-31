@@ -4,9 +4,9 @@ A repository keeps them in `.agent-definitions/agents/{slug}.md` and `.agent-def
 `engine-harness install` renders each into every harness it installs for (`harness/renderers.py`). The fields, and what
 each harness makes of them, are in `guideline:harness-support` § Agent and Skill Definitions.
 
-An agent definition is a record of the `agent_definition` kind (`record-kinds.yaml`): its header starts with its
+An agent definition is a document of the `agent_definition` kind (`document-kinds.yaml`): its header starts with its
 identity, its slug is its file's name and the agent's name, and its body opens with its title as the H1, which the
-instructions follow (decision:2026-12-22-agent-definitions-are-living-records). A skill is not a record.
+instructions follow (decision:2026-12-22-agent-definitions-are-living-documents). A skill is not a governed document.
 """
 
 import re
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.harness.installations import HARNESSES
 from convergence_engine_kernel.identity import uuid_version
@@ -37,7 +37,7 @@ MAIN_SESSION_DEFINITION = "engine-lead"
 DELEGATE_DEFINITION = "engine-delegate"
 AGENT_DEFINITION_KIND = "agent_definition"
 UUID_FIELD, SLUG_FIELD, TITLE_FIELD = "agent_definition_uuid", "agent_definition_slug", "title"
-SCHEMA_VERSION_FIELD = "record_schema_version"
+SCHEMA_VERSION_FIELD = "document_schema_version"
 APPLIES_GUARDRAIL_FIELD = "applies_guardrail"
 _AGENT_FIELDS = (
     UUID_FIELD,
@@ -83,87 +83,87 @@ class SkillDefinition:
 def _front_matter_fields(text: str, allowed: tuple[str, ...], where: str) -> tuple[dict[str, Any], str]:
     split = split_front_matter(text)
     if split.front_matter_text is None:
-        raise MalformedRecord(f"{where} has no front matter")
+        raise MalformedDocument(f"{where} has no front matter")
     parsed = parse_front_matter(split.front_matter_text)
     if parsed.fields is None:
-        raise MalformedRecord(f"{where}: {parsed.error}")
+        raise MalformedDocument(f"{where}: {parsed.error}")
     unknown = sorted(set(parsed.fields) - set(allowed))
     if unknown:
         hint = OLDER_SHAPE_HINT if "name" in unknown and allowed is _AGENT_FIELDS else ""
-        raise MalformedRecord(f"{where}: unknown field(s) {', '.join(unknown)}; a definition holds {', '.join(allowed)};{hint}")
+        raise MalformedDocument(f"{where}: unknown field(s) {', '.join(unknown)}; a definition holds {', '.join(allowed)};{hint}")
     if not isinstance(parsed.fields.get("description"), str) or not parsed.fields["description"].strip():
-        raise MalformedRecord(f"{where}: description is a non-empty string")
+        raise MalformedDocument(f"{where}: description is a non-empty string")
     return parsed.fields, split.body
 
 
 def _instructions(body: str, where: str) -> str:
     if not body.strip():
-        raise MalformedRecord(f"{where} has no instructions")
+        raise MalformedDocument(f"{where} has no instructions")
     return body.strip() + "\n"
 
 
-def _record_header(name: str, fields: dict[str, Any], body: str, where: str) -> str:
-    """The instructions after the record's H1, once its identity is checked: UUID, slug (the file's name) and title."""
+def _document_header(name: str, fields: dict[str, Any], body: str, where: str) -> str:
+    """The instructions after the document's H1, once its identity is checked: UUID, slug (the file's name) and title."""
     if fields.get(SLUG_FIELD) != name or not _NAME.match(name):
-        raise MalformedRecord(f"{where}: {SLUG_FIELD} is the file's name, lowercase words joined by hyphens")
+        raise MalformedDocument(f"{where}: {SLUG_FIELD} is the file's name, lowercase words joined by hyphens")
     if uuid_version(fields.get(UUID_FIELD)) != 4:
-        raise MalformedRecord(f"{where}: {UUID_FIELD} is a version 4 UUID minted by engine-record")
+        raise MalformedDocument(f"{where}: {UUID_FIELD} is a version 4 UUID minted by engine-document")
     title = fields.get(TITLE_FIELD)
     if not isinstance(title, str) or not title.strip() or "\n" in title:
-        raise MalformedRecord(f"{where}: {TITLE_FIELD} is one line of text")
+        raise MalformedDocument(f"{where}: {TITLE_FIELD} is one line of text")
     if SCHEMA_VERSION_FIELD in fields and (
         not isinstance(fields[SCHEMA_VERSION_FIELD], int) or isinstance(fields[SCHEMA_VERSION_FIELD], bool)
     ):
-        raise MalformedRecord(f"{where}: {SCHEMA_VERSION_FIELD} is a whole number")
+        raise MalformedDocument(f"{where}: {SCHEMA_VERSION_FIELD} is a whole number")
     applies = fields.get(APPLIES_GUARDRAIL_FIELD)
     if APPLIES_GUARDRAIL_FIELD in fields and not isinstance(applies, dict):
-        raise MalformedRecord(f"{where}: {APPLIES_GUARDRAIL_FIELD} is a reference object naming a guardrail at a version")
+        raise MalformedDocument(f"{where}: {APPLIES_GUARDRAIL_FIELD} is a reference object naming a guardrail at a version")
     lines = body.lstrip("\n").split("\n", 1)
     if lines[0].rstrip() != f"# {title}":
-        raise MalformedRecord(f"{where}: the body opens with the title as its H1, `# {title}`, then the instructions")
+        raise MalformedDocument(f"{where}: the body opens with the title as its H1, `# {title}`, then the instructions")
     return lines[1] if len(lines) > 1 else ""
 
 
 def _strings(value: Any, where: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not value or not all(isinstance(item, str) and item.strip() for item in value):
-        raise MalformedRecord(f"{where} is a non-empty list of strings")
+        raise MalformedDocument(f"{where} is a non-empty list of strings")
     return tuple(value)
 
 
 def parse_agent_definition(name: str, text: str) -> AgentDefinition:
     where = f"{AGENT_DEFINITIONS}/{name}.md"
     fields, body = _front_matter_fields(text, _AGENT_FIELDS, where)
-    instructions = _instructions(_record_header(name, fields, body, where), where)
+    instructions = _instructions(_document_header(name, fields, body, where), where)
     model = fields.get("model")
     if model is not None and (not isinstance(model, str) or not model.strip()):
-        raise MalformedRecord(f"{where}: model is a model ID")
+        raise MalformedDocument(f"{where}: model is a model ID")
     model_grade = fields.get("model_grade")
     if model_grade is not None and (not isinstance(model_grade, str) or not _NAME.match(model_grade)):
-        raise MalformedRecord(f"{where}: model_grade is a capability grade (registry:capability-grades) or standard")
+        raise MalformedDocument(f"{where}: model_grade is a capability grade (registry:capability-grades) or standard")
     if model is not None and model_grade is not None:
-        raise MalformedRecord(f"{where}: an agent names a model or a capability grade, never both")
+        raise MalformedDocument(f"{where}: an agent names a model or a capability grade, never both")
     discipline = fields.get("discipline")
     if discipline is not None and (model_grade is None or not isinstance(discipline, str) or not _NAME.match(discipline)):
-        raise MalformedRecord(f"{where}: discipline is a discipline's slug, beside model_grade")
+        raise MalformedDocument(f"{where}: discipline is a discipline's slug, beside model_grade")
     lead_chooses = fields.get("lead_chooses_model", False)
     if not isinstance(lead_chooses, bool) or (lead_chooses and model_grade is None):
-        raise MalformedRecord(f"{where}: lead_chooses_model is true or false, and true only beside model_grade")
+        raise MalformedDocument(f"{where}: lead_chooses_model is true or false, and true only beside model_grade")
     harness_models_raw = fields.get("harness_models", {})
     if not isinstance(harness_models_raw, dict) or not all(
         isinstance(harness, str) and isinstance(name, str) and name.strip() for harness, name in harness_models_raw.items()
     ):
-        raise MalformedRecord(f"{where}: harness_models maps a harness to its own name for the model it runs this agent on")
+        raise MalformedDocument(f"{where}: harness_models maps a harness to its own name for the model it runs this agent on")
     if set(harness_models_raw) - set(HARNESSES):
-        raise MalformedRecord(f"{where}: harness_models names harnesses from {', '.join(HARNESSES)}")
+        raise MalformedDocument(f"{where}: harness_models names harnesses from {', '.join(HARNESSES)}")
     identity = fields.get("identity", False)
     if not isinstance(identity, bool) or (identity and ("tools" in fields or "shell_commands" in fields)):
-        raise MalformedRecord(f"{where}: identity is true or false; an identity limits no tools or shell commands of its own")
+        raise MalformedDocument(f"{where}: identity is true or false; an identity limits no tools or shell commands of its own")
     tools = _strings(fields["tools"], f"{where}: tools") if "tools" in fields else None
     if tools is not None and set(tools) - set(TOOLS):
-        raise MalformedRecord(f"{where}: tools are some of {', '.join(TOOLS)}")
+        raise MalformedDocument(f"{where}: tools are some of {', '.join(TOOLS)}")
     shell_commands = _strings(fields["shell_commands"], f"{where}: shell_commands") if "shell_commands" in fields else None
     if shell_commands is not None and (tools is None or SHELL not in tools):
-        raise MalformedRecord(f"{where}: shell_commands limits the shell, so tools must list {SHELL}")
+        raise MalformedDocument(f"{where}: shell_commands limits the shell, so tools must list {SHELL}")
     return AgentDefinition(
         name,
         fields["description"],
@@ -183,5 +183,5 @@ def parse_skill_definition(name: str, text: str) -> SkillDefinition:
     where = f"{SKILL_DEFINITIONS}/{name}.md"
     fields, body = _front_matter_fields(text, _SKILL_FIELDS, where)
     if fields.get("name") != name or not _NAME.match(name):
-        raise MalformedRecord(f"{where}: name is the file's name, lowercase words joined by hyphens")
+        raise MalformedDocument(f"{where}: name is the file's name, lowercase words joined by hyphens")
     return SkillDefinition(name, fields["description"], _instructions(body, where))

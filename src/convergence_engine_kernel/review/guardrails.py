@@ -3,11 +3,11 @@
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.markdown import text_after_title
 from convergence_engine_kernel.modules.loading import LoadedModules, load_selected_modules
-from convergence_engine_kernel.record_kinds import kernel_kinds
 
 GUARDRAILS_DIRECTORY = str(PurePosixPath(kernel_kinds()["guardrail"].homes[-1]).parent)
 INDEX_FILE = "registry.md"
@@ -28,7 +28,7 @@ def parse_guardrail(path_label: str, text: str, source: str) -> Guardrail:
     split = split_front_matter(text)
     fields = parse_front_matter(split.front_matter_text).fields if split.front_matter_text is not None else None
     if fields is None or not all(isinstance(fields.get(name), str) for name in ("guardrail_slug", "title", "review_pass")):
-        raise MalformedRecord(f"{path_label} is not a guardrail record (run engine-lint)")
+        raise MalformedDocument(f"{path_label} is not a guardrail document (run engine-lint)")
     return Guardrail(
         fields["guardrail_slug"],
         fields["title"],
@@ -68,7 +68,7 @@ def merge_guardrails(kernel: list[Guardrail], *others: list[Guardrail]) -> dict[
     merged = {guardrail.slug: guardrail for guardrail in kernel}
     for guardrail in (guardrail for other in others for guardrail in other):
         if guardrail.slug in merged:
-            raise MalformedRecord(
+            raise MalformedDocument(
                 f"guardrail:{guardrail.slug} is defined by both {merged[guardrail.slug].source} and {guardrail.source}; rename one"
             )
         merged[guardrail.slug] = guardrail

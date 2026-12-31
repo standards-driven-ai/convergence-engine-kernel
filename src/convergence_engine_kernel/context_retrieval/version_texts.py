@@ -1,14 +1,14 @@
-"""A record at several versions, in one answer: one text whole, the rest as diffs from it (`read <record>@<version>…`).
+"""A document at several versions, in one answer: one text whole, the rest as diffs from it (`read <document>@<version>…`).
 
-Asking for a record at several versions usually means asking what changed between them, and each whole text repeats
+Asking for a document at several versions usually means asking what changed between them, and each whole text repeats
 most of the others. So one text is given whole, the base, and every other version as a unified diff from the base:
 
-- the base is the version `--against` names; else the current text, when the record is also asked for without a version
+- the base is the version `--against` names; else the current text, when the document is also asked for without a version
   (the latest); else the newest version asked for;
 - `--whole-versions` gives each version's whole text instead.
 
 A version is read where the version index says it began (`versions.queries.cited_commits`, the one place a version's form
-is read), so every version of every record asked about is resolved in a fixed number of queries, and every text is read in
+is read), so every version of every document asked about is resolved in a fixed number of queries, and every text is read in
 one `git cat-file --batch`.
 """
 
@@ -25,12 +25,12 @@ from convergence_engine_kernel.versions.text_diffs import unified_diff
 from convergence_engine_kernel.versions.version_form import parsed_version
 
 VERSION_SEPARATOR = "@"
-CURRENT = "current"  # the record's text in this checkout: its latest
+CURRENT = "current"  # the document's text in this checkout: its latest
 READ_FIELD = "read"  # the field a version asked for by `read` is cited from, for the version reader
 
 
 def split_versioned(subject: str) -> tuple[str, str] | None:
-    """(record, version) for a subject that names a version (`guideline:x@v2`); None for one that names none."""
+    """(document, version) for a subject that names a version (`guideline:x@v2`); None for one that names none."""
     record, separator, version = subject.rpartition(VERSION_SEPARATOR)
     if not separator or not record or parsed_version(version) is None:
         return None
@@ -39,7 +39,7 @@ def split_versioned(subject: str) -> tuple[str, str] | None:
 
 @dataclass(frozen=True)
 class VersionsAsked:
-    """One record and the versions of it a call asked for, in the order asked; `current` when also asked without one."""
+    """One document and the versions of it a call asked for, in the order asked; `current` when also asked without one."""
 
     document: store.Document
     versions: tuple[str, ...]
@@ -48,7 +48,7 @@ class VersionsAsked:
 
 @dataclass(frozen=True)
 class VersionText:
-    """One version of a record as the answer gives it: whole, or as a diff from the base; or why it has no text."""
+    """One version of a document as the answer gives it: whole, or as a diff from the base; or why it has no text."""
 
     document: store.Document
     version: str  # a version as asked, or `current`
@@ -58,14 +58,14 @@ class VersionText:
 
     @property
     def key(self) -> str:
-        """How the answer names it: the record's ID, with the version unless it is the current text."""
-        name = self.document.record_id or self.document.path
+        """How the answer names it: the document's ID, with the version unless it is the current text."""
+        name = self.document.document_id or self.document.path
         return name if self.version == CURRENT else f"{name}{VERSION_SEPARATOR}{self.version}"
 
     @property
     def identity(self) -> str:
-        """What a session holds it by: the record's UUID, the version, and the base a diff is taken from."""
-        name = self.document.record_uuid or self.document.path
+        """What a session holds it by: the document's UUID, the version, and the base a diff is taken from."""
+        name = self.document.document_uuid or self.document.path
         held = name if self.version == CURRENT else f"{name}{VERSION_SEPARATOR}{self.version}"
         return held + (f" from {self.diff_from}" if self.diff_from else "")
 
@@ -85,14 +85,14 @@ def _problem(point: queries.ReadPoint) -> str:
 def version_texts(
     root: Path, asked: Iterable[VersionsAsked], open_index: Callable[[], VersionIndex], against: str | None, whole: bool
 ) -> list[VersionText]:
-    """Each version asked for of each record: the base whole, the rest as diffs from it (each whole with `whole`)."""
+    """Each version asked for of each document: the base whole, the rest as diffs from it (each whole with `whole`)."""
     requests = list(asked)
     wanted = [(request, version) for request in requests for version in dict.fromkeys([*request.versions, *([against] if against else [])])]
     if not wanted:
         return []
     index = open_index()
     citations = [
-        Citation(READ_FIELD, str(request.document.record_uuid), request.document.title, None, version) for request, version in wanted
+        Citation(READ_FIELD, str(request.document.document_uuid), request.document.title, None, version) for request, version in wanted
     ]
     points = queries.cited_commits(index, citations)
     resolved = dict(zip(((r.document.file_id, v) for r, v in wanted), points, strict=True))
@@ -124,7 +124,7 @@ def version_texts(
 
 
 def _named(document: store.Document, version: str) -> str:
-    name = document.record_id or document.path
+    name = document.document_id or document.path
     return name if version == CURRENT else f"{name}{VERSION_SEPARATOR}{version}"
 
 
@@ -140,7 +140,7 @@ def _base(request: VersionsAsked, against: str | None, resolved: dict[tuple[int,
 
 
 def _texts_at(root: Path, points: dict[tuple[int, str], queries.CitedCommit], requests: list[VersionsAsked]) -> dict[tuple[int, str], str]:
-    """The text of each record at each commit, in one `git cat-file --batch` (a second only for a file renamed since)."""
+    """The text of each document at each commit, in one `git cat-file --batch` (a second only for a file renamed since)."""
     documents = {request.document.file_id: request.document for request in requests}
     specs = {key: f"{point.commit}:{documents[key[0]].path}" for key, point in points.items()}
     read = history.read_blobs(root, specs.values()) if specs else {}

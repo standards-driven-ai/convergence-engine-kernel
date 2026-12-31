@@ -2,14 +2,14 @@
 decision_uuid: 6410e4fe-75a8-4dd3-8e4a-ffab63839199
 decision_slug: 2026-12-09-facets-make-standard-modules-composable
 title: "Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [standard-modules, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T13:13:18Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
-  - {record_kind: decision, record_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d, record_title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"}
+  - {document_kind: decision, document_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, document_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
+  - {document_kind: decision, document_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d, document_title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"}
 ---
 
 # Facets make standard modules composable: a module's core stands alone and its conditional parts apply only while their facet is in force
@@ -23,21 +23,21 @@ The same modules exposed a second confusion: the `technology` domain's sub-class
 ## Decision
 
 1. **Ecosystem, not stack.** The `technology` domain's sub-classification is the **ecosystem**: the body of products and conventions a module's core governs (`aws`, `python`, `react`). It classifies a module (placement, finding, slot counting) and is never in force; a module sits under its ecosystem when it has exactly one, else `general/`, judged by its core alone. A named stack is a bundle: the modules and the facet instances selected with them.
-2. **Facets: types and instances.** A facet is one selectable face of the work a standard is applied to; the facets selected together build up the whole. Where precision matters, a **facet type** is the axis (`payload-format`, `datastore`, `paging-style`) and a **facet instance** is a value of it that is selected (`payload-format-json`, `datastore-dynamodb`). Each item the work holds has one instance of a type (one payload format per API), yet a project may have several instances of one type in force, each binding only the items that pass its membership test; nothing makes the instances of a type exclusive. Generally both are called facets, and records say "facet type" or "facet instance" where the difference matters.
-3. **The facet registry.** Facets are defined in a `registries/facets.md`, held by a module that asserts no facet instance or by the selecting repository: each facet type is a level-2 heading with its definition, followed by a table of its instances (`| Facet instance | Definition | Membership test |`), each slug `{facet_type_slug}-{value}`. A facet type and a facet instance are each defined once among everything in force and never renamed or reused. There is no facet record kind.
+2. **Facets: types and instances.** A facet is one selectable face of the work a standard is applied to; the facets selected together build up the whole. Where precision matters, a **facet type** is the axis (`payload-format`, `datastore`, `paging-style`) and a **facet instance** is a value of it that is selected (`payload-format-json`, `datastore-dynamodb`). Each item the work holds has one instance of a type (one payload format per API), yet a project may have several instances of one type in force, each binding only the items that pass its membership test; nothing makes the instances of a type exclusive. Generally both are called facets, and documents say "facet type" or "facet instance" where the difference matters.
+3. **The facet registry.** Facets are defined in a `registries/facets.md`, held by a module that asserts no facet instance or by the selecting repository: each facet type is a level-2 heading with its definition, followed by a table of its instances (`| Facet instance | Definition | Membership test |`), each slug `{facet_type_slug}-{value}`. A facet type and a facet instance are each defined once among everything in force and never renamed or reused. There is no facet document kind.
 4. **Three manifest keys.** `asserts_facet_instances` (selecting the module puts them in force), `requires_facet_instances` (the lock refuses unless they are in force) and `conditional_parts` (the facet instances the module has conditional parts for, each `{facet_instance_slug}` with, optionally, `cites_modules`). A module that names a facet instance requires the module whose registry defines it.
-5. **Conditional parts.** A conditional part is text of one record of its module, applied only while its facet instance is in force, at `conditional-parts/{facet_instance_slug}/{record path}`. Parts only add statements, keep the module's statement identifiers, and are appended to their record when it is read. The core cites only core statements. This is the one mechanism behind "conditional part": `requires` keeps one meaning, that a module cites another's statements or records or names a facet instance its registry defines. Alternative ways a module handles something (cursor or offset paging) are instances of one facet type, each with its own parts.
+5. **Conditional parts.** A conditional part is text of one document of its module, applied only while its facet instance is in force, at `conditional-parts/{facet_instance_slug}/{record path}`. Parts only add statements, keep the module's statement identifiers, and are appended to their document when it is read. The core cites only core statements. This is the one mechanism behind "conditional part": `requires` keeps one meaning, that a module cites another's statements or documents or names a facet instance its registry defines. Alternative ways a module handles something (cursor or offset paging) are instances of one facet type, each with its own parts.
 6. **Shared rules use the existing mechanism.** A rule several standards share is stated once, in the module that governs it, and cited and required by the others; or it is held in a conditional part keyed to the narrower facet instance, naming the other in words. Rules that apply where two or more facet instances meet have no mechanism of their own (deferred, below).
 7. **Selection, bundle and lock.** Selections and bundles list `facet_instances`, each `{facet_instance_slug}`. The instances in force are those selected at the root and in the project, and those asserted by the modules in force. The lock records each instance in force with its facet type and where it came from; it does not record applied parts, which follow from the instances and the pinned manifests. The cache keeps each module whole; what a session is handed is filtered when it is read.
-8. **Engine-held records** take conditional parts the same way, in a `conditional-parts/` tree at their repository's root, applied by the facet instances of the lock in force there.
+8. **Engine-held documents** take conditional parts the same way, in a `conditional-parts/` tree at their repository's root, applied by the facet instances of the lock in force there.
 
 The shapes, keys and refusals: `artifact-types/registry.md` § Standard Module Manifest, § Facets and Conditional Parts, § Bundles, § Standard Module Selection and Lock; how to write and use them: `guideline:standard-modules` § Facets.
 
 ## Rationale
 
-The perspective that decided it is that a standard should be selectable on its own merits: selecting one standard must never smuggle in another's conditions, and the text a session is handed should be exactly what binds the work in front of it. Everything else follows from putting the facet, not the module, at the centre. A facet instance names a face of the work once; a module says what it adds under it; the selection says which instances hold. The kernel's existing pieces already had this shape: a facet instance row is a slot row (a slug, a definition, a membership test), the provenance recorded in the lock mirrors `required_by` and `from_bundle`, and "keys a conditional part" was already a promised meaning of `requires`. So the design reuses the slot registry instead of inventing a record kind, and gives the promised conditional part its one mechanism instead of adding a second.
+The perspective that decided it is that a standard should be selectable on its own merits: selecting one standard must never smuggle in another's conditions, and the text a session is handed should be exactly what binds the work in front of it. Everything else follows from putting the facet, not the module, at the centre. A facet instance names a face of the work once; a module says what it adds under it; the selection says which instances hold. The kernel's existing pieces already had this shape: a facet instance row is a slot row (a slug, a definition, a membership test), the provenance recorded in the lock mirrors `required_by` and `from_bundle`, and "keys a conditional part" was already a promised meaning of `requires`. So the design reuses the slot registry instead of inventing a document kind, and gives the promised conditional part its one mechanism instead of adding a second.
 
-Two refinements came from a critique of the first proposal. If a facet were defined inside the module that asserts it, any module with a conditional part for the facet would have to require that module, and the closed lock would bring it, and its assertion, into force for everyone: the events module's DynamoDB part would then bind a Postgres project. Defining facets in a module that asserts nothing breaks that chain, and `cites_modules` lets a part cite the asserting module only while its facet instance is in force. And a part kept as its own file per record, in a tree named by its facet instance, leaves nothing per file in the manifest to drift, is never mistaken for a malformed record, and is appended to its record exactly where the old `## When …` section stood.
+Two refinements came from a critique of the first proposal. If a facet were defined inside the module that asserts it, any module with a conditional part for the facet would have to require that module, and the closed lock would bring it, and its assertion, into force for everyone: the events module's DynamoDB part would then bind a Postgres project. Defining facets in a module that asserts nothing breaks that chain, and `cites_modules` lets a part cite the asserting module only while its facet instance is in force. And a part kept as its own file per document, in a tree named by its facet instance, leaves nothing per file in the manifest to drift, is never mistaken for a malformed document, and is appended to its document exactly where the old `## When …` section stood.
 
 The axis returns as the **facet type**, and the selected value is the **facet instance**: the critique's point that "facet" named the value where libraries name the axis is resolved by naming both. The axis carries no exclusivity, since a project can legitimately hold a JSON API and protobuf events at once, or page one list by cursor and another by offset; each instance binds only its own items. "Facet" is kept, and "condition" was rejected, because the selected instances work together to build up the whole: a facet is a face of the work, not a constraint on it.
 
@@ -54,15 +54,15 @@ Replacing core statements was proposed and is deferred: no current module needs 
 **Advantages**
 
 - One mechanism: conditional parts keyed to facet instances, with "this module is in force" expressed by the module asserting a facet instance.
-- A facet instance row has the slot row's shape, so no new record kind, template or citation prefix is needed, and a selecting repository can define its own facets where it defines its own slots.
+- A facet instance row has the slot row's shape, so no new document kind, template or citation prefix is needed, and a selecting repository can define its own facets where it defines its own slots.
 - Requiring a facet's definer brings no facet instance into force, so selecting one module never imposes another's conditions.
 - Naming the axis (facet type) lets the registry group an axis's instances and the lock say which axis each belongs to, without making them exclusive.
-- The tree names the facet instance and the record, so the manifest lists only instances and nothing per file can drift; lint checks the tree against the records.
+- The tree names the facet instance and the document, so the manifest lists only instances and nothing per file can drift; lint checks the tree against the documents.
 - The cache and its digests are unchanged; filtering is a pure function of the instances in force and the manifests.
 
 **Disadvantages**
 
-- Text a module's records held as one file is split across the record and its conditional parts; a reader of the repository sees the core without its parts unless they read through the tools.
+- Text a module's documents held as one file is split across the document and its conditional parts; a reader of the repository sees the core without its parts unless they read through the tools.
 - A part that needs a module asserting its facet instance must name it in `cites_modules`, and the selector adds that module by hand until closure is automatic.
 - A rule that applies only where two facet instances meet sits in the narrower one's part, naming the other in words, until an integration-point mechanism exists.
 - Every key is new, so a repository pinning an older kernel refuses a manifest, bundle, selection or lock that uses facets.
@@ -71,7 +71,7 @@ Replacing core statements was proposed and is deferred: no current module needs 
 
 - Adopted:
   - a facet's definer asserts nothing, so supporting a facet never puts it in force (1);
-  - facets are entries of `registries/facets.md`, as slots are, with no record kind (2);
+  - facets are entries of `registries/facets.md`, as slots are, with no document kind (2);
   - one mechanism, the conditional part keyed to a facet instance (3);
   - flat keys `asserts_facet_instances`, `requires_facet_instances` and `conditional_parts`, never reusing `variant_slug` or a bare `requires` (4, 15, 16);
   - no handling variants: alternatives are instances of one facet type (5);
@@ -81,12 +81,12 @@ Replacing core statements was proposed and is deferred: no current module needs 
   - a stack is a bundle that may list facet instances (12);
   - the inversion: the axis is the facet type and the selection the facet instance, with "facet" kept for both (13);
   - "conditional part", never a bare "part" (14);
-  - a part is a section of one record at `conditional-parts/{facet_instance_slug}/{record path}`, with no front matter (17);
+  - a part is a section of one document at `conditional-parts/{facet_instance_slug}/{record path}`, with no front matter (17);
   - the cache stays whole and is filtered at read time (18);
   - a citation into a part not applied is refused at lock time (19);
   - a part names the modules it cites in `cites_modules`, checked in force (20);
   - definers assert nothing, so no asserts chain arises (21);
-  - an engine's own records take the same tree with no second declaration (22);
+  - an engine's own documents take the same tree with no second declaration (22);
   - parts only add, and `replaces` is deferred (23);
   - identifiers survive a move between core and part (24);
   - a facet type or instance is never renamed or reused (25);
@@ -98,11 +98,11 @@ Replacing core statements was proposed and is deferred: no current module needs 
 - Declined: the minimal scope for one evening (32), because the maintainer ruled the full build, bundle `facet_instances` included.
 - Noted: the rename is mostly data (11); new keys refuse older kernel pins, and the lock gains a migration step (28).
 
-### A facet record kind, defined in the module that owns the facet, with a nested `facets:` manifest block (the first proposal)
+### A facet document kind, defined in the module that owns the facet, with a nested `facets:` manifest block (the first proposal)
 
 **Advantages**
 
-- Each facet's definition is a record with its own file, history and citation prefix (`facet:{slug}`).
+- Each facet's definition is a document with its own file, history and citation prefix (`facet:{slug}`).
 - Definitions not in force could be withheld from a session.
 
 **Disadvantages**
@@ -166,11 +166,11 @@ Replacing core statements was proposed and is deferred: no current module needs 
 
 - The kernel renames the sub-classification in its documentation and fixtures; `engine-migrate` renames `stack` to `ecosystem` in a manifest's classifications. The standards repository renames its registry and manifests, and its ecosystem membership tests read the module's core.
 - `module.yaml`, `bundle.yaml`, `selected-modules.yaml` and `selected-modules.lock` gain the keys above; `engine-migrate` adds `facet_instances: []` to an older lock. A repository pinning an older kernel refuses them, so the first module using facets names the kernel commit it needs.
-- Lint, where modules are written: `FACET_REGISTRY` (facet types, their instances and rows), `FACET_MANIFEST` (instances resolve, a definer asserts nothing, the tree and the manifest agree, parts mirror records), and `STATEMENT_CITATION` extended so a core cites only core and a part only core, its facet instance's parts and its cited modules; where a repository holds conditional parts of its own records, `FACET_MANIFEST` checks them too.
+- Lint, where modules are written: `FACET_REGISTRY` (facet types, their instances and rows), `FACET_MANIFEST` (instances resolve, a definer asserts nothing, the tree and the manifest agree, parts mirror documents), and `STATEMENT_CITATION` extended so a core cites only core and a part only core, its facet instance's parts and its cited modules; where a repository holds conditional parts of its own documents, `FACET_MANIFEST` checks them too.
 - `engine-module lock` computes the facet instances in force, records each with its facet type and provenance, and refuses an undefined instance, a facet type defined twice, an unmet `requires_facet_instances`, a missing cited module, and a citation from applied text to text not applied; an instance in force that nothing has a part for is a notice.
-- The loader and `engine-context-retrieval` hand a session a record's core with its applied parts only.
+- The loader and `engine-context-retrieval` hand a session a document's core with its applied parts only.
 - Deferred, each with its trigger above: replacing statements, exclusive facet types, automatic closure over `cites_modules`, handling variants, an integration-point mechanism for rules where facet instances meet, facet retirement in the tools, a lock report of statements that became conditional, telltale-word notices for cores that assume a facet instance, and facet-conditional guardrails.
-- Every pre-existing module and engine-held record is reviewed for facets (`backlog:review-standards-for-facets`).
+- Every pre-existing module and engine-held document is reviewed for facets (`backlog:review-standards-for-facets`).
 
 ## Authors and Contributors
 

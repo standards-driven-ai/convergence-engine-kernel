@@ -1,4 +1,4 @@
-"""An Assumption's overturn, kept as a mark: its shape, lint's ASSUMPTION_OVERTURN, and `engine-record overturn-assumption`
+"""An Assumption's overturn, kept as a mark: its shape, lint's ASSUMPTION_OVERTURN, and `engine-document overturn-assumption`
 (decision:2026-12-28-an-assumptions-overturn-is-kept-as-a-mark)."""
 
 import datetime
@@ -7,17 +7,17 @@ from typing import Any
 
 import pytest
 
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.documents import cli as document_cli
+from convergence_engine_kernel.documents.create import create_assumption
+from convergence_engine_kernel.documents.overturn import Overturn, overturn_assumption, overturn_problems, overturn_value
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.lint.checks import RecordSummary
+from convergence_engine_kernel.grants.documents import fields_of
+from convergence_engine_kernel.lint.checks import DocumentSummary
 from convergence_engine_kernel.lint.exception_checks import check_assumption_overturns
-from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.records import cli as record_cli
-from convergence_engine_kernel.records.create import create_assumption
-from convergence_engine_kernel.records.overturn import Overturn, overturn_assumption, overturn_problems, overturn_value
 from convergence_engine_kernel.yaml_loading import load_yaml
 from tests.conftest import check_ids, lint
-from tests.recorded_by_values import MADE_BY_MEMBER, MEMBER
+from tests.written_by_values import MADE_BY_MEMBER, MEMBER
 
 NO_LOSS = ["none"]
 
@@ -32,7 +32,7 @@ def well_formed() -> dict[str, Any]:
 
 
 def shape_only(entry: Any) -> str | None:
-    return None if isinstance(entry, dict) and {"record_kind", "record_uuid", "record_title"} <= set(entry) else "is malformed"
+    return None if isinstance(entry, dict) and {"document_kind", "document_uuid", "document_title"} <= set(entry) else "is malformed"
 
 
 def problems_of(value: Any) -> list[str]:
@@ -44,7 +44,7 @@ class TestTheMark:
         value = overturn_value(Overturn(MEMBER, STATED, CHANGE_UUID, CHANGE_TITLE))
         assert value == (
             f"{{member_uuid: {MEMBER}, agreed: true, stated_at: 2026-12-28T09:15:00Z, "
-            f'applies_to_change: {{record_kind: change, record_uuid: {CHANGE_UUID}, record_title: "A change"}}}}'
+            f'applies_to_change: {{document_kind: change, document_uuid: {CHANGE_UUID}, document_title: "A change"}}}}'
         )
         assert problems_of(well_formed()) == []
 
@@ -58,9 +58,9 @@ class TestTheMark:
             (lambda mark: mark.update(stated_at="2026-12-28T10:15:00+01:00"), "in UTC"),
             (lambda mark: mark.update(stated_at="2026-12-28"), "in UTC"),
             (lambda mark: mark.update(applies_to_change="a change"), "a reference object, is malformed"),
-            (lambda mark: mark["applies_to_change"].update(record_kind="decision"), "names the Change that applies"),
-            (lambda mark: mark["applies_to_change"].update(record_uuid="01a2a000-0000-7000-8000-000000000009"), "no Change"),
-            (lambda mark: mark["applies_to_change"].update(record_title="Another"), "the Change's title, `A change`"),
+            (lambda mark: mark["applies_to_change"].update(document_kind="decision"), "names the Change that applies"),
+            (lambda mark: mark["applies_to_change"].update(document_uuid="01a2a000-0000-7000-8000-000000000009"), "no Change"),
+            (lambda mark: mark["applies_to_change"].update(document_title="Another"), "the Change's title, `A change`"),
         ],
     )
     def test_each_fault_is_named(self, change: Any, expected: str) -> None:
@@ -74,8 +74,8 @@ class TestTheMark:
         assert problems_of("overturned") == ["overturned holds member_uuid, agreed, stated_at, applies_to_change, in that order"]
 
 
-def summary(path: str, kind_name: str, record_uuid: str, title: str | None = None) -> RecordSummary:
-    return RecordSummary(path=path, kind_name=kind_name, cited_as=kind_name, slug="s", record_uuid=record_uuid, title=title)
+def summary(path: str, kind_name: str, document_uuid: str, title: str | None = None) -> DocumentSummary:
+    return DocumentSummary(path=path, kind_name=kind_name, cited_as=kind_name, slug="s", document_uuid=document_uuid, title=title)
 
 
 class TestTheLintCheck:
@@ -101,15 +101,15 @@ def write_change(root: Path) -> None:
     path.parent.mkdir(parents=True)
     path.write_text(
         f'---\nchange_uuid: {CHANGE_UUID}\nchange_slug: a-change\ntitle: "{CHANGE_TITLE}"\n'
-        f"record_schema_version: 2\nscope: {{scope_kind: repository-wide}}\nconcerns: [privacy]\nrecorded_by: {{member_uuid: {MEMBER}}}\n"
+        f"document_schema_version: 2\nscope: {{scope_kind: repository-wide}}\nconcerns: [privacy]\nwritten_by: {{member_uuid: {MEMBER}}}\n"
         "---\n\n# A change\n\n## Change\n\nA.\n\n## Rationale\n\nB.\n\n## Consequences\n\nC.\n",
         encoding="utf-8",
     )
 
 
-def overturn_command(root: Path, record: Path, *, change: str = CHANGE_UUID, stated_at: str = "2026-12-28T10:15:00+01:00") -> int:
-    relative = record.relative_to(root).as_posix()
-    return record_cli.main(
+def overturn_command(root: Path, document: Path, *, change: str = CHANGE_UUID, stated_at: str = "2026-12-28T10:15:00+01:00") -> int:
+    relative = document.relative_to(root).as_posix()
+    return document_cli.main(
         ["overturn-assumption", relative, "--root", str(root), "--member-uuid", MEMBER, "--stated-at", stated_at, "--change", change]
     )
 
@@ -117,33 +117,33 @@ def overturn_command(root: Path, record: Path, *, change: str = CHANGE_UUID, sta
 class TestTheCommand:
     def test_it_writes_the_mark_in_utc_and_lint_accepts_it(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
         write_change(engine_repository)
-        record = create_assumption(
+        document = create_assumption(
             engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
         )
-        assert overturn_command(engine_repository, record) == 0
-        assert capsys.readouterr().out.strip() == record.relative_to(engine_repository).as_posix()
-        mark = (fields_of(record.read_text()) or {})["overturned"]
-        assert mark["member_uuid"] == MEMBER and mark["agreed"] is True and mark["applies_to_change"]["record_title"] == CHANGE_TITLE
-        assert "stated_at: 2026-12-28T09:15:00Z" in record.read_text()
+        assert overturn_command(engine_repository, document) == 0
+        assert capsys.readouterr().out.strip() == document.relative_to(engine_repository).as_posix()
+        mark = (fields_of(document.read_text()) or {})["overturned"]
+        assert mark["member_uuid"] == MEMBER and mark["agreed"] is True and mark["applies_to_change"]["document_title"] == CHANGE_TITLE
+        assert "stated_at: 2026-12-28T09:15:00Z" in document.read_text()
         assert not {"ASSUMPTION_OVERTURN", "FIELDS_ALLOWED"} & set(check_ids(lint(engine_repository)))
 
     def test_writing_it_again_replaces_the_earlier_one(self, engine_repository: Path) -> None:
         write_change(engine_repository)
-        record = create_assumption(
+        document = create_assumption(
             engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
         )
-        overturn_command(engine_repository, record)
-        assert overturn_command(engine_repository, record, stated_at="2026-12-28T11:00:00Z") == 0
-        text = record.read_text()
+        overturn_command(engine_repository, document)
+        assert overturn_command(engine_repository, document, stated_at="2026-12-28T11:00:00Z") == 0
+        text = document.read_text()
         assert text.count("overturned:") == 1 and "stated_at: 2026-12-28T11:00:00Z" in text
 
     def test_a_tampered_mark_is_reported(self, engine_repository: Path) -> None:
         write_change(engine_repository)
-        record = create_assumption(
+        document = create_assumption(
             engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
         )
-        overturn_command(engine_repository, record)
-        record.write_text(record.read_text().replace("agreed: true", "agreed: false"))
+        overturn_command(engine_repository, document)
+        document.write_text(document.read_text().replace("agreed: true", "agreed: false"))
         assert "ASSUMPTION_OVERTURN" in check_ids(lint(engine_repository))
 
     @pytest.mark.parametrize(
@@ -158,12 +158,12 @@ class TestTheCommand:
         self, engine_repository: Path, capsys: pytest.CaptureFixture[str], change: str, stated_at: str
     ) -> None:
         write_change(engine_repository)
-        record = create_assumption(
+        document = create_assumption(
             engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
         )
-        before = record.read_text()
-        assert overturn_command(engine_repository, record, change=change, stated_at=stated_at) == 2
-        assert record.read_text() == before and "engine-record:" in capsys.readouterr().err
+        before = document.read_text()
+        assert overturn_command(engine_repository, document, change=change, stated_at=stated_at) == 2
+        assert document.read_text() == before and "engine-document:" in capsys.readouterr().err
 
     def test_only_an_assumption_takes_it(self, engine_repository: Path) -> None:
         write_change(engine_repository)
@@ -182,13 +182,13 @@ class TestTheCommand:
 
     def test_a_member_uuid_that_is_not_one_is_refused(self, engine_repository: Path) -> None:
         write_change(engine_repository)
-        record = create_assumption(
+        document = create_assumption(
             engine_repository, ASSUMED, "a-limit", "A limit", "missing-requirement", MADE_BY_MEMBER, losses_if_wrong=NO_LOSS
         )
         with pytest.raises(InvalidArgument, match="version 4 UUID"):
             overturn_assumption(
                 engine_repository,
-                record.relative_to(engine_repository).as_posix(),
+                document.relative_to(engine_repository).as_posix(),
                 "someone",
                 "2026-12-28T09:15:00Z",
                 CHANGE_UUID,

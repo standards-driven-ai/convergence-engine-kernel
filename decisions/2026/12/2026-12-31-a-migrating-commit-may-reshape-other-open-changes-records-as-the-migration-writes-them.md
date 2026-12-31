@@ -2,28 +2,28 @@
 decision_uuid: d97ccb4a-54d5-48a6-b1ca-ee518ad666a1
 decision_slug: 2026-12-31-a-migrating-commit-may-reshape-other-open-changes-records-as-the-migration-writes-them
 title: "A migrating commit may reshape other open Changes' records as the migration writes them"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [change-control]
 revises:
-  - {record_kind: decision, record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, record_title: "Each commit names its one Change by trailer, chosen by a fixed rule", section: Decision}
+  - {document_kind: decision, document_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, document_title: "Each commit names its one Change by trailer, chosen by a fixed rule", section: Decision}
 cites_decisions:
-  - {record_kind: decision, record_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, record_title: "A record's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint"}
+  - {document_kind: decision, document_uuid: b396dec4-446a-45ae-b8fd-daab6641cf9a, document_title: "A document's version is each state that reaches the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint"}
 ---
 
 # A migrating commit may reshape other open Changes' records as the migration writes them
 
 ## Challenge Statement
 
-A commit names one Change, and a commit naming one Change may not change another open Change's own record (`decision:2026-12-15-each-commit-names-its-one-change-by-trailer`). A shape change that reaches every record therefore reaches the records of the other open Changes too. Those reshapes had to be committed one record a commit, each under its own Change, and every commit before the last held records in the old shape and failed lint on its own tree. In the kernel's pull request #17 such runs made 56 of the 72 commits that failed. A pull request in which every commit passes the hook is wanted, so a fault can be found along the pull request's own commits.
+A commit names one Change, and a commit naming one Change may not change another open Change's own record (`decision:2026-12-15-each-commit-names-its-one-change-by-trailer`). A shape change that reaches every document therefore reaches the records of the other open Changes too. Those reshapes had to be committed one record a commit, each under its own Change, and every commit before the last held records in the old shape and failed lint on its own tree. In the kernel's pull request #17 such runs made 56 of the 72 commits that failed. A pull request in which every commit passes the hook is wanted, so a fault can be found along the pull request's own commits.
 
 ## Decision
 
-1. **A migrating commit may reshape other open Changes' records.** A commit whose Change declares a record `migrated` in `covers_records` may also change other open Changes' own records. Each such record may change only as the migration chain writes it from the record's text in the commit's parent, and in its citations of what the same commit renames (point 2). Nothing else about the record may change.
-2. **Citations of what the commit renames.** A reshape may also rewrite the record's citations of records and headings the same commit renames to their new names. The renames come from the commit alone. A record is renamed where a path the commit removes and a path it adds hold the same UUID: its citation `{kind}:{former slug}` becomes `{kind}:{new slug}`. A heading is renamed where a record the commit changes holds another heading in its place in the commit than in the parent: its citation `§ {former}`, or a reference's `section` naming it, becomes the new heading. Every difference left after the migration must be such a citation.
-3. **Only the records themselves.** The exception never reaches a record another Change covers. That record is still claimed by its Change, as before.
-4. **The hook and the range checks agree.** The `commit-msg` hook leaves such records out when it chooses the commit's Change. `CHANGE_COMMIT_TRAILED` runs the chain over each record's text in the parent, reads the commit's renames, and reports a commit whose change goes beyond it, or whose Change migrates nothing. A reshaped record is not listed in the reshaping Change's `covers_records`, since the version index counts no Change record as a touched record.
+1. **A migrating commit may reshape other open Changes' records.** A commit whose Change declares a document `migrated` in `covers_documents` may also change other open Changes' own records. Each such record may change only as the migration chain writes it from the record's text in the commit's parent, and in its citations of what the same commit renames (point 2). Nothing else about the record may change.
+2. **Citations of what the commit renames.** A reshape may also rewrite the record's citations of documents and headings the same commit renames to their new names. The renames come from the commit alone. A document is renamed where a path the commit removes and a path it adds hold the same UUID: its citation `{kind}:{former slug}` becomes `{kind}:{new slug}`. A heading is renamed where a document the commit changes holds another heading in its place in the commit than in the parent: its citation `§ {former}`, or a reference's `section` naming it, becomes the new heading. Every difference left after the migration must be such a citation.
+3. **Only the records themselves.** The exception never reaches a document another Change covers. That document is still claimed by its Change, as before.
+4. **The hook and the range checks agree.** The `commit-msg` hook leaves such records out when it chooses the commit's Change. `CHANGE_COMMIT_TRAILED` runs the chain over each record's text in the parent, reads the commit's renames, and reports a commit whose change goes beyond it, or whose Change migrates nothing. A reshaped record is not listed in the reshaping Change's `covers_documents`, since the version index counts no Change record as a touched document.
 
 ## Rationale
 
@@ -48,7 +48,7 @@ The narrower alternatives each leave a failing tree. Reordering cannot help: bef
 
 - A second path in the rule of which Change a commit belongs to, and a check that runs the migration chain over records in the range.
 
-### Let the migration step rewrite citations in record bodies
+### Let the migration step rewrite citations in document bodies
 
 **Advantages**
 
@@ -56,7 +56,7 @@ The narrower alternatives each leave a failing tree. Reordering cannot help: bef
 
 **Disadvantages**
 
-- The step changes record headers and leaves bodies as written. Engines would get rewrites of body text written at the time when they next move their pin.
+- The step changes document headers and leaves bodies as written. Engines would get rewrites of body text written at the time when they next move their pin.
 
 ### Keep one record a commit
 
@@ -68,7 +68,7 @@ The narrower alternatives each leave a failing tree. Reordering cannot help: bef
 
 - Every commit of the run before the last fails lint on its own tree, so a fault cannot be found along the pull request's commits.
 
-### List each reshaped record in the migrating Change's `covers_records`
+### List each reshaped record in the migrating Change's `covers_documents`
 
 **Advantages**
 
@@ -76,7 +76,7 @@ The narrower alternatives each leave a failing tree. Reordering cannot help: bef
 
 **Disadvantages**
 
-- The version index counts no Change record as a touched record, so each entry would be reported as a declaration no commit touched.
+- The version index counts no Change record as a touched document, so each entry would be reported as a declaration no commit touched.
 
 ## Consequences
 

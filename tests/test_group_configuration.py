@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.context_retrieval.text_budget import read_text_budget
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.group_configuration.cli import main as config_main
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE, parse_options, tier_section
 from convergence_engine_kernel.group_configuration.reading import (
@@ -49,7 +49,7 @@ REGISTRY = """---
 registry_uuid: 00000000-0000-4000-8000-000000000001
 registry_slug: configuration-keys
 title: "Configuration Keys"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -163,7 +163,7 @@ class TestOptions:
     )
     def test_a_row_that_is_not_an_option_is_refused(self, row: str, expected: str) -> None:
         text = REGISTRY.replace("| `members` |", row + "\n| `members` |")
-        with pytest.raises(MalformedRecord, match=expected):
+        with pytest.raises(MalformedDocument, match=expected):
             parse_options(text, TIERS)
 
     def test_a_whole_number_value_reads_as_an_integer_and_a_word_as_text(self) -> None:
@@ -186,12 +186,12 @@ class TestOptions:
 
     def test_an_option_listing_one_value_and_no_open_kind_is_refused(self) -> None:
         text = REGISTRY.replace("| `members` |", "| `other.zone` | `UTC`, a zone | `UTC` | r | Zone |\n| `members` |")
-        with pytest.raises(MalformedRecord, match="names an open kind of value"):
+        with pytest.raises(MalformedDocument, match="names an open kind of value"):
             parse_options(text, TIERS)
 
     def test_a_cascading_row_must_be_an_option(self) -> None:
         text = REGISTRY.replace("| `other.colour` | `red` or `blue` | The value above it |", "| `other.size` | `s` or `m` | x |")
-        with pytest.raises(MalformedRecord, match=r"other\.size is not an option"):
+        with pytest.raises(MalformedDocument, match=r"other\.size is not an option"):
             parse_options(text, TIERS)
 
 
@@ -314,7 +314,7 @@ class TestResolution:
 
     def test_a_subdirectory_holding_an_option_that_does_not_cascade_is_refused(self) -> None:
         configuration = self.configuration({f"policies/{GROUP_CONFIGURATION_FILE}": {"advanced": {"loud": True}}})
-        with pytest.raises(MalformedRecord, match=r"`advanced` is not a setting"):
+        with pytest.raises(MalformedDocument, match=r"`advanced` is not a setting"):
             configuration.setting("other.colour", path="policies/a.md")
 
     def test_a_path_does_not_change_an_option_that_does_not_cascade(self) -> None:
@@ -326,7 +326,7 @@ class TestResolution:
             self.configuration().setting("other.size")
 
     def test_a_malformed_root_file_is_refused_when_read(self) -> None:
-        with pytest.raises(MalformedRecord, match="engine-migrate"):
+        with pytest.raises(MalformedDocument, match="engine-migrate"):
             GroupConfiguration(self.options, files_reader({GROUP_CONFIGURATION_FILE: {"other": {"color": "x"}}}))
 
     def test_a_repository_without_personal_data_cites_by_uuid_alone(self) -> None:
@@ -496,7 +496,7 @@ class TestLint:
         config.write_text(config.read_text() + "personal_data_permitted: true\n")
         assert lint(engine_repository) == []
         config.write_text(config.read_text().replace("personal_data_permitted: true", "personal_data_permitted: yes please"))
-        with pytest.raises(MalformedRecord, match="personal_data_permitted"):
+        with pytest.raises(MalformedDocument, match="personal_data_permitted"):
             lint(engine_repository)
 
     def test_an_undescribed_selection_key_is_found(self, engine_repository: Path) -> None:

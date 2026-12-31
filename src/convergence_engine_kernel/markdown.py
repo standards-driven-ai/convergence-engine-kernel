@@ -130,7 +130,7 @@ def section_text(body: str, heading: str, level: int) -> str | None:
 
 
 def text_after_title(body: str) -> str:
-    """A record's body after its H1 line."""
+    """A document's body after its H1 line."""
     lines = body.splitlines()
     for index, line in enumerate(lines):
         if heading_level(line) == 1:

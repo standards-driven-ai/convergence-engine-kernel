@@ -2,7 +2,7 @@
 use_case_uuid: 4ba26025-4601-4ea0-a6bf-6b3b7a12cdbc
 use_case_slug: renew-a-library-loan
 title: "Renew a Library Loan"
-record_schema_version: 2
+document_schema_version: 2
 written_on: 2026-11-30
 supplied_by_member_uuid: 82f33667-de4c-4fe4-9a14-c302835369b1
 ---
@@ -203,5 +203,5 @@ Keep a borrowed item longer by renewing its loan online before it is due, and kn
 ## Sources
 
 - **S1** request: request record `5037b601-7862-466e-ae99-4fa4a6cd6d0d`
-- **S2** ruling: {record_kind: decision, record_uuid: 3c6a3a26-0f31-4e0d-bd61-3bcfdcee5ff4, record_title: "Loans renew for 21 days, at most twice, unless reserved or blocked by fines"}
-- **S3** ruling: {record_kind: decision, record_uuid: 2d0556e0-969b-44f5-82e0-49c19840dc33, record_title: "The catalogue meets WCAG 2.2 A and AA"}
+- **S2** ruling: {document_kind: decision, document_uuid: 3c6a3a26-0f31-4e0d-bd61-3bcfdcee5ff4, document_title: "Loans renew for 21 days, at most twice, unless reserved or blocked by fines"}
+- **S3** ruling: {document_kind: decision, document_uuid: 2d0556e0-969b-44f5-82e0-49c19840dc33, document_title: "The catalogue meets WCAG 2.2 A and AA"}

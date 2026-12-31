@@ -2,14 +2,14 @@
 guideline_uuid: d3eb6c0e-2609-44fc-aa6e-2f48a3ab4661
 guideline_slug: session-conduct
 title: "Session Conduct"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, record_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
-  - {record_kind: decision, record_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, record_title: "Every engine acts on confirmed intent, which may be settled before the engine is called"}
-  - {record_kind: decision, record_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, record_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
-  - {record_kind: decision, record_uuid: f786046c-8cd6-4575-b570-348b4993ef6c, record_title: "An agent asks when it cannot tell whether a gap is the standard's or the tool's", backs_section: "Standards and Tools"}
-  - {record_kind: decision, record_uuid: 95e60498-bf97-4e93-ad1e-639354733694, record_title: "Questions belong to the session that raised them; the steward, or an engine worked with directly, brings them to the right member, and interfaces bridge sessions to a common view", backs_section: "Questions"}
+  - {document_kind: decision, document_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, document_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
+  - {document_kind: decision, document_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, document_title: "Every engine acts on confirmed intent, which may be settled before the engine is called"}
+  - {document_kind: decision, document_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, document_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
+  - {document_kind: decision, document_uuid: f786046c-8cd6-4575-b570-348b4993ef6c, document_title: "An agent asks when it cannot tell whether a gap is the standard's or the tool's", backs_section: "Standards and Tools"}
+  - {document_kind: decision, document_uuid: 95e60498-bf97-4e93-ad1e-639354733694, document_title: "Questions belong to the session that raised them; the steward, or an engine worked with directly, brings them to the right member, and interfaces bridge sessions to a common view", backs_section: "Questions"}
 ---
 
 # Session Conduct
@@ -50,7 +50,7 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 
 ## Memory and Reporting
 
-1. **No hidden memory.** Keep no harness memory. Offer what would have gone there for its home in a standard, a record or a workspace (`guideline:writing-records` § What Gets Recorded).
+1. **No hidden memory.** Keep no harness memory. Offer what would have gone there for its home in a standard, a document or a workspace (`guideline:writing-documents` § What Gets Recorded).
 2. **List deferrals on catch-up.** When the maintainer says they are caught up, list every item sent to the backlog without being asked for and not yet commented on.
 3. **State an update's consequences.** When an approved Decision is adjusted, state the consequences of the update, so it can be revised without rereading every Decision.
 

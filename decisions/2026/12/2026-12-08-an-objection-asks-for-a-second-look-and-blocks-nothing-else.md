@@ -2,20 +2,20 @@
 decision_uuid: 3fdda03b-f1e6-4f60-b232-80eb294b71c6
 decision_slug: 2026-12-08-an-objection-asks-for-a-second-look-and-blocks-nothing-else
 title: "An objection asks for a second look at a Change or a Decision, and blocks nothing else"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [decision-records, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:08:00Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
+  - {document_kind: decision, document_uuid: f380b5b6-3310-4dea-a305-a71944883c33, document_title: "The kernel's document kinds and their fields"}
 ---
 
 # An objection asks for a second look at a Change or a Decision, and blocks nothing else
 
 ## Challenge Statement
 
-A member who disagrees with a Change or a Decision in force needs a recorded way to say so without reverting it, and its outcome must be traceable. `decision:2026-11-26-the-kernel-record-kinds-and-their-fields` settles that raising one takes `raise-objection`, that it may target a Decision as well as a Change, that the record objected to stays in force and nothing unrelated is blocked, and that an objection is urgent or not; it leaves its fields, home and how it is resolved to this Decision. A record signed into force must be sealed, so an objection cannot carry a status that changes after it is signed.
+A member who disagrees with a Change or a Decision in force needs a recorded way to say so without reverting it, and its outcome must be traceable. `decision:2026-11-26-the-kernel-document-kinds-and-their-fields` settles that raising one takes `raise-objection`, that it may target a Decision as well as a Change, that the record objected to stays in force and nothing unrelated is blocked, and that an objection is urgent or not; it leaves its fields, home and how it is resolved to this Decision. A record signed into force must be sealed, so an objection cannot carry a status that changes after it is signed.
 
 ## Decision
 
@@ -69,7 +69,7 @@ Sealing the objection and telling its outcome on the resolving record follows th
 
 ## Consequences
 
-- The kind is declared in `record-kinds.yaml`; Changes and Decisions gain `resolves_objections`; `engine-record new objection` writes one.
+- The kind is declared in `document-kinds.yaml`; Changes and Decisions gain `resolves_objections`; `engine-document new objection` writes one.
 - The steward lists open objections, and routes an urgent one to a member who may resolve it.
 
 ## Authors and Contributors

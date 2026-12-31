@@ -14,10 +14,14 @@ import yaml
 from convergence_engine_kernel.context_retrieval import relations
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.index import declarations_in_force, load_catalog, open_current_index
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.documents.cli import main as document_main
+from convergence_engine_kernel.documents.create import cited_documents_lines, create_waiver, find_document
+from convergence_engine_kernel.documents.guardrails_in_force import guardrails_in_force
 from convergence_engine_kernel.errors import (
     CheckProviderFailed,
     InvalidArgument,
-    MalformedRecord,
+    MalformedDocument,
     ModuleResolutionFailed,
     ModulesNotSynced,
 )
@@ -36,10 +40,6 @@ from convergence_engine_kernel.modules.operations import add_module, add_modules
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE, selection_digest
 from convergence_engine_kernel.procedures.operations import open_runs, procedure_set_problems, start_run
 from convergence_engine_kernel.procedures.store import load_procedure_set
-from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.records.cli import main as record_main
-from convergence_engine_kernel.records.create import cited_records_lines, create_waiver, find_record
-from convergence_engine_kernel.records.guardrails_in_force import guardrails_in_force
 from convergence_engine_kernel.review.battery import gate_merge
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.statements.coverage import requirements
@@ -219,7 +219,7 @@ class TestAdd:
             {"module_slug": "use-case", "module_uuid": USE_CASE_UUID, "source_slug": "standards", "rev": "use-case-0.1.0"}
         ]
         assert (workspace / LOCK_FILE).is_file()
-        assert (module_directory(workspace, USE_CASE_UUID, locked.commit) / "record-kinds.yaml").is_file()
+        assert (module_directory(workspace, USE_CASE_UUID, locked.commit) / "document-kinds.yaml").is_file()
 
     def test_fetches_only_the_selected_module(self, workspace: Path, standards: SourceRepository) -> None:
         select(workspace, standards)
@@ -486,7 +486,7 @@ class TestSyncAndLoad:
 
     def test_a_changed_cached_file_fails_and_sync_repairs_it(self, workspace: Path, standards: SourceRepository) -> None:
         locked = add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url)
-        cached = module_directory(workspace, USE_CASE_UUID, locked.commit) / "record-kinds.yaml"
+        cached = module_directory(workspace, USE_CASE_UUID, locked.commit) / "document-kinds.yaml"
         cached.write_text(cached.read_text(encoding="utf-8").replace("Goal", "Aim"), encoding="utf-8")
         with pytest.raises(ModulesNotSynced, match="differ from the lock"):
             load_selected_modules(workspace)
@@ -541,13 +541,13 @@ class TestSyncAndLoad:
             load_selected_modules(workspace)
 
     def test_a_kind_claimed_twice_is_refused_before_the_lock_is_written(self, workspace: Path, standards: SourceRepository) -> None:
-        kinds = (standards.path / USE_CASE / "record-kinds.yaml").read_text(encoding="utf-8")
-        standards.write("standard-modules/general/layered-functions/record-kinds.yaml", kinds)
+        kinds = (standards.path / USE_CASE / "document-kinds.yaml").read_text(encoding="utf-8")
+        standards.write("standard-modules/general/layered-functions/document-kinds.yaml", kinds)
         template = (standards.path / USE_CASE / "templates" / "use-case.template.md").read_text(encoding="utf-8")
         standards.write("standard-modules/general/layered-functions/templates/use-case.template.md", template)
         standards.write(
             "standard-modules/general/layered-functions/module.yaml",
-            manifest("layered-functions", LAYERED_UUID, provides={"record_kinds": "record-kinds.yaml"}),
+            manifest("layered-functions", LAYERED_UUID, provides={"document_kinds": "document-kinds.yaml"}),
         )
         standards.commit("Declare the use-case kind twice")
         select(workspace, standards, "use-case", release(standards, "use-case"))
@@ -667,7 +667,7 @@ class TestOneFetchPerSource:
 class TestLintWithTheUseCaseModule:
     def test_a_use_case_is_unrecognized_without_the_module(self, workspace: Path) -> None:
         (workspace / "use-cases" / "renew-a-library-loan.md").write_text(example("conforming"), encoding="utf-8")
-        assert [finding.check_id for finding in lint_with_modules(workspace)] == ["UNRECOGNIZED_RECORD"]
+        assert [finding.check_id for finding in lint_with_modules(workspace)] == ["UNRECOGNIZED_DOCUMENT"]
 
     def test_the_conforming_example_lints_clean(self, selected: Path) -> None:
         workspace = selected
@@ -722,12 +722,12 @@ class TestLintWithTheUseCaseModule:
     def test_a_listed_provider_no_module_provides(self, selected: Path) -> None:
         workspace = selected
         (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [layered-functions]\n", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="no selected or held standard module provides"):
+        with pytest.raises(MalformedDocument, match="no selected or held standard module provides"):
             lint_with_modules(workspace)
 
     def test_a_provider_severity_without_the_module_is_unknown(self, workspace: Path) -> None:
         (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "checks:\n  USE_CASE_SOURCES: warning\n", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match=r"checks.USE_CASE_SOURCES must be a known check"):
+        with pytest.raises(MalformedDocument, match=r"checks.USE_CASE_SOURCES must be a known check"):
             lint_with_modules(workspace)
 
     def test_lint_exits_2_when_the_cache_is_not_synced(self, selected: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -749,7 +749,7 @@ def provider_module(standards: SourceRepository, program: str, check_ids: list[s
         "provider_slug": "layered",
         "provider_api_version": 1,
         "python_path": "checks",
-        "entry_point": "layered_checks:check_records",
+        "entry_point": "layered_checks:check_documents",
         "check_ids": check_ids or ["LAYERED_SAMPLE"],
     }
     standards.write("standard-modules/general/layered-functions/checks/layered_checks.py", program)
@@ -774,8 +774,8 @@ class TestProviderContract:
 
     def test_receives_its_arguments(self, with_provider: Any) -> None:
         program = (
-            "def check_records(root, module_root, record_paths):\n"
-            "    return [('LAYERED_SAMPLE', 'x.md', f'{len(record_paths)} {module_root.endswith(\"0\") or True}')]\n"
+            "def check_documents(root, module_root, document_paths):\n"
+            "    return [('LAYERED_SAMPLE', 'x.md', f'{len(document_paths)} {module_root.endswith(\"0\") or True}')]\n"
         )
         root = with_provider(program)
         assert lint_with_modules(root) == [Finding("LAYERED_SAMPLE", "x.md", "0 True")]
@@ -783,10 +783,10 @@ class TestProviderContract:
     @pytest.mark.parametrize(
         ("program", "match"),
         [
-            ("def check_records(root, module_root, record_paths):\n    return [('OTHER', 'x.md', 'm')]\n", "does not declare"),
-            ("def check_records(root, module_root, record_paths):\n    return [('LAYERED_SAMPLE', 'x.md')]\n", "not \\(check_id"),
-            ("def check_records(root, module_root, record_paths):\n    return 7\n", "not a list"),
-            ("def check_records(root, module_root, record_paths):\n    raise ValueError('boom')\n", "raised ValueError"),
+            ("def check_documents(root, module_root, document_paths):\n    return [('OTHER', 'x.md', 'm')]\n", "does not declare"),
+            ("def check_documents(root, module_root, document_paths):\n    return [('LAYERED_SAMPLE', 'x.md')]\n", "not \\(check_id"),
+            ("def check_documents(root, module_root, document_paths):\n    return 7\n", "not a list"),
+            ("def check_documents(root, module_root, document_paths):\n    raise ValueError('boom')\n", "raised ValueError"),
             ("import not_a_package\n", "failed to load"),
             ("def other():\n    return []\n", "has no function"),
         ],
@@ -797,7 +797,7 @@ class TestProviderContract:
             lint_with_modules(root)
 
     def test_a_check_id_the_kernel_owns_is_refused(self, with_provider: Any) -> None:
-        root = with_provider("def check_records(root, module_root, record_paths):\n    return []\n", ["SECTIONS"])
+        root = with_provider("def check_documents(root, module_root, document_paths):\n    return []\n", ["SECTIONS"])
         with pytest.raises(ModuleResolutionFailed, match="SECTIONS is claimed by the kernel"):
             lint_with_modules(root)
 
@@ -805,13 +805,13 @@ class TestProviderContract:
         import sys
 
         before = list(sys.path)
-        lint_with_modules(with_provider("def check_records(root, module_root, record_paths):\n    return []\n"))
+        lint_with_modules(with_provider("def check_documents(root, module_root, document_paths):\n    return []\n"))
         assert sys.path == before
         assert "layered_checks" not in sys.modules
 
 
 class TestModulesHeldInARepository:
-    """Lint in the repository that holds modules: each manifest and declaration, and records inside a standard module."""
+    """Lint in the repository that holds modules: each manifest and declaration, and documents inside a standard module."""
 
     @pytest.fixture
     def held(self, standards: SourceRepository) -> Path:
@@ -868,8 +868,8 @@ class TestModulesHeldInARepository:
     def test_a_provided_file_missing(self, held: Path) -> None:
         (held / USE_CASE / "templates/use-case.template.md").unlink()
         assert [finding.message for finding in lint_with_modules(held)] == [
-            "provides templates/use-case.template.md, which the standard module does not hold",
             "kind use_case: its template `templates/use-case.template.md` does not exist",
+            "provides templates/use-case.template.md, which the standard module does not hold",
         ]
 
     def test_a_uuid_used_twice(self, held: Path) -> None:
@@ -892,20 +892,21 @@ class TestModulesHeldInARepository:
         assert any("does not sit inside another" in finding.message for finding in lint_with_modules(held))
 
     def test_a_declaration_colliding_with_the_kernel(self, held: Path) -> None:
-        declaration = held / USE_CASE / "record-kinds.yaml"
+        declaration = held / USE_CASE / "document-kinds.yaml"
         colliding = declaration.read_text(encoding="utf-8").replace(
             "ratified: {type: mark}", "ratified: {type: mark}\n      concerns: {type: text}"
         )
         declaration.write_text(colliding, encoding="utf-8")
         found = lint_with_modules(held)
         assert [finding.check_id for finding in found] == ["FIELD_COLLISION"]
-        assert found[0].path == f"{USE_CASE}/record-kinds.yaml"
+        assert found[0].path == f"{USE_CASE}/document-kinds.yaml"
 
-    def test_a_record_inside_a_module_is_scoped_to_it(self, held: Path, record_minter: Any) -> None:
+    def test_a_document_inside_a_module_is_scoped_to_it(self, held: Path, document_minter: Any) -> None:
         decision = held / "standard-modules/general/layered-functions/decisions/2026/12/2026-12-02-why-layers.md"
         decision.parent.mkdir(parents=True)
         text = (
-            f'---\ndecision_uuid: {record_minter()}\ndecision_slug: 2026-12-02-why-layers\ntitle: "Why layers"\nrecord_schema_version: 3\n'
+            f"---\ndecision_uuid: {document_minter()}\ndecision_slug: 2026-12-02-why-layers\n"
+            'title: "Why layers"\ndocument_schema_version: 4\n'
             "scope: {scope}\ndecided_on: 2026-12-02\nconcerns: [decision-records]\n---\n\n# Why layers\n\n"
             "## Challenge Statement\n\nA.\n\n## Decision\n\nB.\n\n## Rationale\n\nC.\n\n**When to revisit:** never.\n\n"
             "## Options Considered\n\n### One\n\n### Two\n\n## Consequences\n\nE.\n\n## Authors and Contributors\n\n- **Authors:** `x`\n"
@@ -913,13 +914,13 @@ class TestModulesHeldInARepository:
         layered = f"{{scope_kind: standard-module, standard_module_uuid: {LAYERED_UUID}, standard_module_slug: layered-functions}}"
         decision.write_text(text.replace("{scope}", layered), encoding="utf-8")
         # The Decision is written by hand, so no index lists it; that rule is not the subject here.
-        assert [finding for finding in lint_with_modules(held) if finding.check_id != "RECORD_INDEXED"] == []
+        assert [finding for finding in lint_with_modules(held) if finding.check_id != "DOCUMENT_INDEXED"] == []
         decision.write_text(text.replace("{scope}", "{scope_kind: repository-wide}"), encoding="utf-8")
-        found = [finding for finding in lint_with_modules(held) if finding.check_id != "RECORD_INDEXED"]
+        found = [finding for finding in lint_with_modules(held) if finding.check_id != "DOCUMENT_INDEXED"]
         assert [finding.check_id for finding in found] == ["FIELD_VALUE"]
-        assert "the standard module the record sits in" in found[0].message
+        assert "the standard module the document sits in" in found[0].message
 
-    def test_module_content_that_is_not_a_record_is_left_alone(self, held: Path) -> None:
+    def test_module_content_that_is_not_a_document_is_left_alone(self, held: Path) -> None:
         (held / "standard-modules/general/layered-functions/notes.md").write_text("# Notes\n", encoding="utf-8")
         assert lint_with_modules(held) == []
 
@@ -927,14 +928,14 @@ class TestModulesHeldInARepository:
 class TestAProviderTheRepositoryHolds:
     """An engine's own checks: a standard module in its own tree, run from the commit being linted, never a distribution."""
 
-    PROGRAM = "def check_records(root, module_root, record_paths):\n    return [('OWN_SAMPLE', 'x.md', 'from the tree')]\n"
+    PROGRAM = "def check_documents(root, module_root, document_paths):\n    return [('OWN_SAMPLE', 'x.md', 'from the tree')]\n"
 
     def hold(self, root: Path, provider_slug: str = "own", slug: str = "own-checks", module_uuid: str = fixed_uuid(12, 4)) -> None:
         provider = {
             "provider_slug": provider_slug,
             "provider_api_version": 1,
             "python_path": "checks",
-            "entry_point": "own_checks:check_records",
+            "entry_point": "own_checks:check_documents",
             "check_ids": ["OWN_SAMPLE"],
         }
         (root / "standard-modules" / slug / "checks").mkdir(parents=True)
@@ -956,17 +957,17 @@ class TestAProviderTheRepositoryHolds:
         assert lint_with_modules(workspace) == []
 
     def test_one_slug_offered_twice_is_refused(self, workspace: Path, standards: SourceRepository) -> None:
-        provider_module(standards, "def check_records(root, module_root, record_paths):\n    return []\n")
+        provider_module(standards, "def check_documents(root, module_root, document_paths):\n    return []\n")
         select(workspace, standards, "layered-functions", "layered-functions-0.2.0")
         self.hold(workspace, provider_slug="layered")
         (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [layered]\n", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="offered by more than one standard module"):
+        with pytest.raises(MalformedDocument, match="offered by more than one standard module"):
             lint_with_modules(workspace)
 
 
 class TestReviewSeesModuleGuardrails:
     GUARDRAIL = (
-        '---\nguardrail_uuid: {uuid}\nguardrail_slug: layered-calls\ntitle: "Layered Calls"\nrecord_schema_version: 2\nreview_pass: {review_pass}\n---\n\n'  # noqa: E501
+        '---\nguardrail_uuid: {uuid}\nguardrail_slug: layered-calls\ntitle: "Layered Calls"\ndocument_schema_version: 3\nreview_pass: {review_pass}\n---\n\n'  # noqa: E501
         "# Layered Calls\n\nBody.\n"
     )
 
@@ -984,7 +985,7 @@ class TestReviewSeesModuleGuardrails:
         assert guardrails["layered-calls"].source == "module:layered-functions"
         (workspace / "guardrails").mkdir()
         (workspace / "guardrails" / "layered-calls.md").write_text(text, encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="defined by both module:layered-functions and repository"):
+        with pytest.raises(MalformedDocument, match="defined by both module:layered-functions and repository"):
             available_guardrails(workspace, kernel_root)
 
 
@@ -1009,7 +1010,7 @@ class TestWaiversNameModuleGuardrails:
         self.select_guardrail(workspace, standards)
         assert [holder.source for holder in guardrails_in_force(workspace)["layered-calls"]] == ["module:layered-functions"]
         path = create_waiver(workspace, datetime.date(2026, 12, 8), "allow-it", "Allow it", "guardrail:layered-calls", "notes.md", None)
-        assert f"record_uuid: {fixed_uuid(11, 4)}" in path.read_text(encoding="utf-8")
+        assert f"document_uuid: {fixed_uuid(11, 4)}" in path.read_text(encoding="utf-8")
         assert [f for f in lint_with_modules(workspace) if f.check_id == "WAIVER_TARGET"] == []
 
     def test_a_slug_the_module_and_the_repository_both_hold_is_refused(self, workspace: Path, standards: SourceRepository) -> None:
@@ -1024,19 +1025,19 @@ class TestWaiversNameModuleGuardrails:
         assert "ambiguous" in targets[0].message
 
 
-class TestCitesModuleRecords:
-    """`--cites` resolves a record a standard module in force holds, as lint's REFERENCE_RESOLVES does: a selected standard
+class TestCitesModuleDocuments:
+    """`--cites` resolves a document a standard module in force holds, as lint's REFERENCE_RESOLVES does: a selected standard
     module's, from the cache, and a standard module the repository holds in its own tree."""
 
     DECISION = (
         '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-01-calls-go-down\ntitle: "Calls go down the layers"\n'
-        "record_schema_version: 2\nscope: layered-functions\ndecided_on: 2026-12-01\n---\n\n# Calls go down the layers\n"
+        "document_schema_version: 2\nscope: layered-functions\ndecided_on: 2026-12-01\n---\n\n# Calls go down the layers\n"
     )
     HOME = "decisions/2026/12/2026-12-01-calls-go-down.md"
     BACKLOG = kernel_kinds()["backlog_item"]
 
-    def cited(self, root: Path, record_uuid: str) -> dict[str, Any]:
-        loaded = yaml.safe_load(cited_records_lines(root, self.BACKLOG, [record_uuid]))
+    def cited(self, root: Path, document_uuid: str) -> dict[str, Any]:
+        loaded = yaml.safe_load(cited_documents_lines(root, self.BACKLOG, [document_uuid]))
         assert isinstance(loaded, dict)
         return loaded
 
@@ -1045,7 +1046,9 @@ class TestCitesModuleRecords:
         standards.commit("A decision")
         select(workspace, standards, "layered-functions", release(standards, "layered-functions"))
         assert self.cited(workspace, fixed_uuid(21, 4)) == {
-            "cites_decisions": [{"record_kind": "decision", "record_uuid": fixed_uuid(21, 4), "record_title": "Calls go down the layers"}]
+            "cites_decisions": [
+                {"document_kind": "decision", "document_uuid": fixed_uuid(21, 4), "document_title": "Calls go down the layers"}
+            ]
         }
 
     def test_a_decision_in_a_standard_module_the_repository_holds_is_cited(self, workspace: Path) -> None:
@@ -1053,30 +1056,30 @@ class TestCitesModuleRecords:
         (module_root / self.HOME).parent.mkdir(parents=True)
         (module_root / "module.yaml").write_text(manifest("layered-functions", LAYERED_UUID), encoding="utf-8")
         (module_root / self.HOME).write_text(self.DECISION.format(uuid=fixed_uuid(22, 4)), encoding="utf-8")
-        assert self.cited(workspace, fixed_uuid(22, 4))["cites_decisions"][0]["record_title"] == "Calls go down the layers"
+        assert self.cited(workspace, fixed_uuid(22, 4))["cites_decisions"][0]["document_title"] == "Calls go down the layers"
 
     def test_a_decision_in_a_module_not_in_force_is_refused(self, workspace: Path, standards: SourceRepository) -> None:
         standards.write(f"standard-modules/general/layered-functions/{self.HOME}", self.DECISION.format(uuid=fixed_uuid(23, 4)))
         standards.commit("A decision")
         release(standards, "layered-functions")
-        with pytest.raises(InvalidArgument, match="names no record"):
-            cited_records_lines(workspace, self.BACKLOG, [fixed_uuid(23, 4)])
+        with pytest.raises(InvalidArgument, match="names no document"):
+            cited_documents_lines(workspace, self.BACKLOG, [fixed_uuid(23, 4)])
 
-    def test_a_decision_outside_a_modules_record_homes_is_refused(self, workspace: Path) -> None:
+    def test_a_decision_outside_a_modules_document_homes_is_refused(self, workspace: Path) -> None:
         module_root = workspace / "standard-modules" / "general" / "layered-functions"
         (module_root / "notes").mkdir(parents=True)
         (module_root / "module.yaml").write_text(manifest("layered-functions", LAYERED_UUID), encoding="utf-8")
         (module_root / "notes" / "calls.md").write_text(self.DECISION.format(uuid=fixed_uuid(24, 4)), encoding="utf-8")
-        with pytest.raises(InvalidArgument, match="names no record"):
-            cited_records_lines(workspace, self.BACKLOG, [fixed_uuid(24, 4)])
+        with pytest.raises(InvalidArgument, match="names no document"):
+            cited_documents_lines(workspace, self.BACKLOG, [fixed_uuid(24, 4)])
 
-    def test_an_objection_still_names_only_this_repositorys_or_the_kernels_records(self, workspace: Path) -> None:
+    def test_an_objection_still_names_only_this_repositorys_or_the_kernels_documents(self, workspace: Path) -> None:
         module_root = workspace / "standard-modules" / "general" / "layered-functions"
         (module_root / self.HOME).parent.mkdir(parents=True)
         (module_root / "module.yaml").write_text(manifest("layered-functions", LAYERED_UUID), encoding="utf-8")
         (module_root / self.HOME).write_text(self.DECISION.format(uuid=fixed_uuid(25, 4)), encoding="utf-8")
-        assert find_record(workspace, fixed_uuid(25, 4)) is None
-        assert find_record(workspace, fixed_uuid(25, 4), in_modules=True) == ("decision", "Calls go down the layers")
+        assert find_document(workspace, fixed_uuid(25, 4)) is None
+        assert find_document(workspace, fixed_uuid(25, 4), in_modules=True) == ("decision", "Calls go down the layers")
 
 
 class TestCommandLine:
@@ -1093,7 +1096,7 @@ class TestCommandLine:
         assert "1 fetched" in capsys.readouterr().out
         assert module_main([*root, "list"]) == 0
         listing = capsys.readouterr().out
-        assert "record kinds: record-kinds.yaml" in listing
+        assert "document kinds: document-kinds.yaml" in listing
         assert "check providers: use-case" in listing
 
     def test_errors_exit_2(self, workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1110,8 +1113,10 @@ RULING_KINDS = """
 kinds:
   - name: ruling
     cited_as: ruling
-    record_schema_version: 1
+    document_schema_version: 1
     identity_class: standing
+    is_record: false
+    record_reason: A living standard that is kept current, not an account written at the time.
     shape: living
     storage: markdown
     repository: engine
@@ -1128,16 +1133,16 @@ kinds:
     governed_by: ["decision:2026-12-02-why-rulings", "definition.md"]
 """
 RULING_TEMPLATE = (
-    "---\nruling_uuid: $ruling_uuid\nruling_slug: $ruling_slug\ntitle: $title_yaml\nrecord_schema_version: 1\nruling_strength: $ruling_strength\n"  # noqa: E501
+    "---\nruling_uuid: $ruling_uuid\nruling_slug: $ruling_slug\ntitle: $title_yaml\ndocument_schema_version: 1\nruling_strength: $ruling_strength\n"  # noqa: E501
     "# cites_decisions: [<…>]\n---\n\n# $title\n\n## Ruling\n\n{The ruling.}\n"
 )
 STRENGTHS = (
-    '---\nregistry_uuid: {uuid}\nregistry_slug: ruling-strengths\ntitle: "Ruling Strengths"\nrecord_schema_version: 1\nstanding: active\n---\n\n'  # noqa: E501
+    '---\nregistry_uuid: {uuid}\nregistry_slug: ruling-strengths\ntitle: "Ruling Strengths"\ndocument_schema_version: 2\nstanding: active\n---\n\n'  # noqa: E501
     "# Ruling Strengths\n\nHow firmly a ruling binds.\n\n"
     "| Value | Meaning |\n| --- | --- |\n| `firm` | Always |\n| `default` | Unless overridden |\n"
 )
 WHY_RULINGS = (
-    '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-02-why-rulings\ntitle: "Why rulings"\nrecord_schema_version: 3\n'
+    '---\ndecision_uuid: {uuid}\ndecision_slug: 2026-12-02-why-rulings\ntitle: "Why rulings"\ndocument_schema_version: 4\n'
     "scope: {{scope_kind: standard-module, standard_module_uuid: " + RULINGS_UUID + ", standard_module_slug: rulings}}\n"
     "decided_on: 2026-12-02\n"
     "concerns: [decision-records]\n---\n\n# Why rulings\n\n## Challenge Statement\n\nA.\n\n## Decision\n\nB.\n\n## Rationale\n\nC.\n\n"
@@ -1153,9 +1158,9 @@ class TestWhatAModuleBringsToLint:
     def ruled(self, workspace: Path, standards: SourceRepository) -> Path:
         standards.write(
             "standard-modules/general/rulings/module.yaml",
-            manifest("rulings", RULINGS_UUID, provides={"record_kinds": "record-kinds.yaml"}),
+            manifest("rulings", RULINGS_UUID, provides={"document_kinds": "document-kinds.yaml"}),
         )
-        standards.write("standard-modules/general/rulings/record-kinds.yaml", RULING_KINDS)
+        standards.write("standard-modules/general/rulings/document-kinds.yaml", RULING_KINDS)
         standards.write("standard-modules/general/rulings/templates/ruling.template.md", RULING_TEMPLATE)
         standards.write("standard-modules/general/rulings/registries/ruling-strengths.md", STRENGTHS.format(uuid=fixed_uuid(604, 4)))
         standards.write(
@@ -1168,14 +1173,14 @@ class TestWhatAModuleBringsToLint:
         return workspace
 
     def ruling(self, root: Path, strength: str, related_uuid: str) -> None:
-        reference = f'{{record_kind: decision, record_uuid: {related_uuid}, record_title: "Why rulings"}}'
+        reference = f'{{document_kind: decision, document_uuid: {related_uuid}, document_title: "Why rulings"}}'
         text = (
-            f'---\nruling_uuid: {fixed_uuid(606, 4)}\nruling_slug: plain-words\ntitle: "Plain Words"\nrecord_schema_version: 1\nruling_strength: {strength}\n'  # noqa: E501
+            f'---\nruling_uuid: {fixed_uuid(606, 4)}\nruling_slug: plain-words\ntitle: "Plain Words"\ndocument_schema_version: 1\nruling_strength: {strength}\n'  # noqa: E501
             f"cites_decisions:\n  - {reference}\n---\n\n# Plain Words\n\n## Ruling\n\nUse plain words.\n"
         )
         (root / "rulings" / "plain-words.md").write_text(text, encoding="utf-8")
 
-    def test_a_vocabulary_and_a_record_from_the_module(self, ruled: Path) -> None:
+    def test_a_vocabulary_and_a_document_from_the_module(self, ruled: Path) -> None:
         self.ruling(ruled, "firm", self.WHY_UUID)
         assert lint_with_modules(ruled) == []
 
@@ -1185,20 +1190,22 @@ class TestWhatAModuleBringsToLint:
         assert [finding.check_id for finding in found] == ["FIELD_VALUE"]
         assert "registry:ruling-strengths" in found[0].message
 
-    def test_a_reference_to_no_record_of_the_module(self, ruled: Path) -> None:
+    def test_a_reference_to_no_document_of_the_module(self, ruled: Path) -> None:
         self.ruling(ruled, "firm", fixed_uuid(607, 4))
         assert [finding.check_id for finding in lint_with_modules(ruled)] == ["REFERENCE_RESOLVES"]
 
 
 class TestOwnKindsBesideModules:
-    """A repository's own `record-kinds.yaml` is read after the selected standard modules' and checked against them."""
+    """A repository's own `document-kinds.yaml` is read after the selected standard modules' and checked against them."""
 
     def own_kind(self, name: str = "brief", cited_as: str = "brief") -> str:
         kind = {
             "name": name,
             "cited_as": cited_as,
-            "record_schema_version": 1,
+            "document_schema_version": 1,
             "identity_class": "standing",
+            "is_record": False,
+            "record_reason": "A living standard that is kept current, not an account written at the time.",
             "shape": "living",
             "storage": "markdown",
             "repository": "workspace",
@@ -1216,12 +1223,12 @@ class TestOwnKindsBesideModules:
         return yaml.safe_dump({"kinds": [kind]}, sort_keys=False)
 
     def test_own_kinds_follow_the_modules(self, selected: Path) -> None:
-        (selected / "record-kinds.yaml").write_text(self.own_kind(), encoding="utf-8")
+        (selected / "document-kinds.yaml").write_text(self.own_kind(), encoding="utf-8")
         names = load_selected_modules(selected).kinds.names
         assert names.index("use_case") < names.index("brief")
 
     def test_an_own_kind_colliding_with_a_module_kind_is_reported_and_left_out(self, selected: Path) -> None:
-        (selected / "record-kinds.yaml").write_text(self.own_kind(cited_as="use-case"), encoding="utf-8")
+        (selected / "document-kinds.yaml").write_text(self.own_kind(cited_as="use-case"), encoding="utf-8")
         assert "brief" not in load_selected_modules(selected).kinds.names
         found = [finding for finding in lint_with_modules(selected) if finding.check_id == "EXTENSION_DECLARATION"]
         assert len(found) == 1 and "cited_as is declared more than once: use-case" in found[0].message
@@ -1285,19 +1292,19 @@ class TestPackageProcedures:
         assert any("provides.procedures" in problem for problem in manifest_problems(raw, module_standings()))
 
 
-USE_CASE_SECTIONS = yaml.safe_load((FIXTURE / USE_CASE / "record-kinds.yaml").read_text(encoding="utf-8"))["kinds"][0]["sections"]
+USE_CASE_SECTIONS = yaml.safe_load((FIXTURE / USE_CASE / "document-kinds.yaml").read_text(encoding="utf-8"))["kinds"][0]["sections"]
 
 
-class TestNewRecordOfAModuleKind:
-    """`engine-record new` creates a record of a selected module's kind from the template the module declares."""
+class TestNewDocumentOfAModuleKind:
+    """`engine-document new` creates a document of a selected module's kind from the template the module declares."""
 
     TEMPLATE = (
-        "---\nuse_case_uuid: $use_case_uuid\nuse_case_slug: $use_case_slug\ntitle: $title_yaml\nrecord_schema_version: 2\n"
+        "---\nuse_case_uuid: $use_case_uuid\nuse_case_slug: $use_case_slug\ntitle: $title_yaml\ndocument_schema_version: 2\n"
         "written_on: $written_on\n# guidance, dropped\n# supersedes: [{…}]\n---\n\n# $title\n\n"
     ) + "".join(f"## {section}\n\n{{…}}\n\n" for section in USE_CASE_SECTIONS)
 
     def new(self, root: Path) -> int:
-        return record_main(
+        return document_main(
             [
                 "new",
                 "--root",
@@ -1314,7 +1321,7 @@ class TestNewRecordOfAModuleKind:
 
     def test_creates_it_from_the_module_template(self, workspace: Path, standards: SourceRepository) -> None:
         standards.write(f"{USE_CASE}/templates/use-case.template.md", self.TEMPLATE)
-        standards.commit("The template takes its values from engine-record")
+        standards.commit("The template takes its values from engine-document")
         select(workspace, standards, rev=release(standards, "use-case"))
         assert self.new(workspace) == 0
         created = (workspace / "use-cases" / "renew-a-loan.md").read_text(encoding="utf-8")
@@ -1342,8 +1349,8 @@ class TestContextOverAModuleKind:
     def test_names_the_module_declaration_template_and_definition(self, selected: Path) -> None:
         (selected / "use-cases" / "renew-a-library-loan.md").write_text(example("conforming"), encoding="utf-8")
         answer = self.governs(selected, "use-cases/renew-a-library-loan.md")
-        module = next(path for path in (member.path for member in answer.members) if path.endswith("/record-kinds.yaml"))
-        directory = module.removesuffix("/record-kinds.yaml")
+        module = next(path for path in (member.path for member in answer.members) if path.endswith("/document-kinds.yaml"))
+        directory = module.removesuffix("/document-kinds.yaml")
         assert directory.startswith(f"{CACHE_DIRECTORY}/modules/{USE_CASE_UUID}/")
         by_path = {member.path: member for member in answer.members}
         assert by_path[module].tier == relations.BY_KIND
@@ -1352,12 +1359,12 @@ class TestContextOverAModuleKind:
         assert not any("definition.md" in line for line in answer.coverage if "not in the index" in line)
 
     def test_only_the_declaring_module_is_named_as_the_declaration(self, selected: Path) -> None:
-        (selected / "record-kinds.yaml").write_text("kinds: []\n", encoding="utf-8")
+        (selected / "document-kinds.yaml").write_text("kinds: []\n", encoding="utf-8")
         (selected / "use-cases" / "renew-a-library-loan.md").write_text(example("conforming"), encoding="utf-8")
         declarations = [
             member.path
             for member in self.governs(selected, "use-cases/renew-a-library-loan.md").members
-            if member.path.endswith("record-kinds.yaml")
+            if member.path.endswith("document-kinds.yaml")
         ]
         assert len(declarations) == 1 and declarations[0].startswith(CACHE_DIRECTORY)
 
@@ -1372,7 +1379,7 @@ class TestContextOverAModuleKind:
 
 class TestSigningAModuleKind:
     """A selected standard module's signing capability is known where it is selected, and a grant held anywhere may name it
-    qualified by the module's slug (guideline:members-and-grants § Grants); `engine-record ratify` marks the module's kinds."""
+    qualified by the module's slug (guideline:members-and-grants § Grants); `engine-document ratify` marks the module's kinds."""
 
     USE_CASE_PATH = "use-cases/renew-a-library-loan.md"
     QUALIFIED = "use-case/confirm-use-case"
@@ -1402,13 +1409,13 @@ class TestSigningAModuleKind:
         monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
         return root
 
-    def ratify(self, root: Path, member_uuid: str, grant_uuid: str, record: str = USE_CASE_PATH) -> int:
-        arguments = ["ratify", record, "--root", str(root), "--member-uuid", member_uuid, "--source", SOURCE]
-        return record_main([*arguments, "--grant-uuid", grant_uuid, "--date", "2026-12-08"])
+    def ratify(self, root: Path, member_uuid: str, grant_uuid: str, document: str = USE_CASE_PATH) -> int:
+        arguments = ["ratify", document, "--root", str(root), "--member-uuid", member_uuid, "--source", SOURCE]
+        return document_main([*arguments, "--grant-uuid", grant_uuid, "--date", "2026-12-08"])
 
     def new_grant(self, root: Path, capability: str) -> int:
         arguments = ["new", "--root", str(root), "grant", "--slug", "confirming", "--title", "Confirm use cases"]
-        return record_main([*arguments, "--member-uuid", DELEGATE, "--capability", capability, "--date", "2026-12-08"])
+        return document_main([*arguments, "--member-uuid", DELEGATE, "--capability", capability, "--date", "2026-12-08"])
 
     def test_the_group_workspace_lints_a_qualified_capability_clean(self, tmp_path: Path) -> None:
         assert lint_with_modules(self.group(tmp_path)) == []
@@ -1419,15 +1426,15 @@ class TestSigningAModuleKind:
         root = self.with_group_grants_and_a_use_case(selected, tmp_path, monkeypatch, self.group(tmp_path))
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 0
         mark = (root / self.USE_CASE_PATH).read_text(encoding="utf-8").split("ratified: ", 1)[1].splitlines()[0]
-        assert f"capability: confirm-use-case, grant: {{record_kind: grant, record_uuid: {DELEGATED_GRANT}" in mark
+        assert f"capability: confirm-use-case, grant: {{document_kind: grant, document_uuid: {DELEGATED_GRANT}" in mark
         assert f"workspace_uuid: {WORKSPACE}" in mark
         assert "module_slug: use-case" in mark
         assert lint_with_modules(root) == []
 
-    def test_a_mark_whose_coverage_omits_the_declaring_module_is_found_once_the_record_changes(
+    def test_a_mark_whose_coverage_omits_the_declaring_module_is_found_once_the_document_changes(
         self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The declaring module is a fact the mark keeps, checked against the record like its other facts."""
+        """The declaring module is a fact the mark keeps, checked against the document like its other facts."""
         root = self.with_group_grants_and_a_use_case(selected, tmp_path, monkeypatch, self.group(tmp_path))
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 0
         path = root / self.USE_CASE_PATH
@@ -1435,7 +1442,7 @@ class TestSigningAModuleKind:
         findings = lint_with_modules(root)
         assert any(finding.check_id == "GRANT_CHAIN" and "does not allow confirm-use-case" in finding.message for finding in findings)
         assert any(
-            finding.check_id == "GRANT_CHAIN" and "covered_as must be the record's own facts" in finding.message for finding in findings
+            finding.check_id == "GRANT_CHAIN" and "covered_as must be the document's own facts" in finding.message for finding in findings
         )
 
     @pytest.mark.parametrize("capability", ["other-module/confirm-use-case", "use-case/confirm-everything"])
@@ -1452,7 +1459,7 @@ class TestSigningAModuleKind:
     ) -> None:
         root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
         assert self.ratify(root, DELEGATE, DELEGATED_GRANT) == 2
-        assert "is not a record in this repository" in capsys.readouterr().err
+        assert "is not a governed document in this repository" in capsys.readouterr().err
 
     def test_a_bare_grant_entitles_a_mark_where_the_module_is_selected(self, selected: Path) -> None:
         lint_configuration = WORKSPACE_LINT.replace("[use-cases]", "[use-cases, members, grants]")
@@ -1494,17 +1501,17 @@ class TestSigningAModuleKind:
     def test_a_use_case_in_a_project_that_selects_the_module_is_ratified(
         self, workspace: Path, standards: SourceRepository, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Ratify reads the kinds in force where the record sits, as lint does: a project's own selection inside the project."""
+        """Ratify reads the kinds in force where the document sits, as lint does: a project's own selection inside the project."""
         (workspace / "products").mkdir()
         add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url, project="products")
         root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
         (root / self.USE_CASE_PATH).unlink()
-        record = f"products/{self.USE_CASE_PATH}"
-        (root / record).parent.mkdir(parents=True)
-        (root / record).write_text(example("conforming"), encoding="utf-8")
-        assert self.ratify(root, DELEGATE, DELEGATED_GRANT, record) == 0
-        assert "capability: confirm-use-case" in (root / record).read_text(encoding="utf-8")
-        assert kinds_in_force(root).locate(PurePosixPath(record)) is not None
+        document = f"products/{self.USE_CASE_PATH}"
+        (root / document).parent.mkdir(parents=True)
+        (root / document).write_text(example("conforming"), encoding="utf-8")
+        assert self.ratify(root, DELEGATE, DELEGATED_GRANT, document) == 0
+        assert "capability: confirm-use-case" in (root / document).read_text(encoding="utf-8")
+        assert kinds_in_force(root).locate(PurePosixPath(document)) is not None
         assert kinds_in_force(root).locate(PurePosixPath(self.USE_CASE_PATH)) is None
 
     @pytest.mark.parametrize("path", [SELECTION_FILE, LOCK_FILE, f"products/{SELECTION_FILE}", f"products/{LOCK_FILE}"])
@@ -1526,11 +1533,11 @@ class TestSigningAModuleKind:
             (root / "products/.engine-lint.yaml").write_text(
                 WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n", encoding="utf-8"
             )
-        record = f"products/{self.USE_CASE_PATH}"
-        (root / record).parent.mkdir(parents=True)
-        (root / self.USE_CASE_PATH).rename(root / record)
-        assert (self.ratify(root, DELEGATE, DELEGATED_GRANT, record) == 0) is project_names_the_group
-        assert ("ratified:" in (root / record).read_text(encoding="utf-8")) is project_names_the_group
+        document = f"products/{self.USE_CASE_PATH}"
+        (root / document).parent.mkdir(parents=True)
+        (root / self.USE_CASE_PATH).rename(root / document)
+        assert (self.ratify(root, DELEGATE, DELEGATED_GRANT, document) == 0) is project_names_the_group
+        assert ("ratified:" in (root / document).read_text(encoding="utf-8")) is project_names_the_group
 
     def test_ratify_stops_where_the_selected_modules_are_not_synced(
         self, selected: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -1546,7 +1553,7 @@ class TestSigningAModuleKind:
     ) -> None:
         shutil.rmtree(selected / CACHE_DIRECTORY)
         arguments = ["sign-statement", "--root", str(selected), "--member-uuid", DELEGATE, "--key", str(tmp_path / "key")]
-        assert record_main([*arguments, "--base", "main"]) == 2
+        assert document_main([*arguments, "--base", "main"]) == 2
         assert "engine-module sync" in capsys.readouterr().err
         assert not (selected / "statements").exists()
 
@@ -1581,7 +1588,7 @@ FACET_REGISTRY_TEXT = f"""---
 registry_uuid: {fixed_uuid(624, 4)}
 registry_slug: facets
 title: "Facets"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -1654,7 +1661,7 @@ class TestFacets:
     ) -> None:
         select(workspace, facet_standards, "http-apis")
         assert lock_modules(workspace)[None].facet_instances == ()
-        handed = load_selected_modules(workspace).session_records("http-apis")
+        handed = load_selected_modules(workspace).session_documents("http-apis")
         assert list(handed) == ["standard.md"]
         assert "lambda-timeout" not in handed["standard.md"]
 
@@ -1670,7 +1677,7 @@ class TestFacets:
             FACETS_MODULE_UUID,
             True,
         )
-        handed = load_selected_modules(workspace).session_records("http-apis")["standard.md"]
+        handed = load_selected_modules(workspace).session_documents("http-apis")["standard.md"]
         assert "*Conditional part, in force while the facet instance `handler-host-aws-lambda` is.*" in handed
         assert "http-apis#lambda-timeout" in handed and "opaque-cursor" not in handed
 
@@ -1678,7 +1685,7 @@ class TestFacets:
         select(workspace, facet_standards, "http-apis")
         self.select_facet_instances(workspace, "paging-style-cursor", "paging-style-offset")
         lock_modules(workspace)
-        handed = load_selected_modules(workspace).session_records("http-apis")["standard.md"]
+        handed = load_selected_modules(workspace).session_documents("http-apis")["standard.md"]
         assert "http-apis#opaque-cursor" in handed and "http-apis#offset-limit" in handed
 
     def test_an_undefined_instance_is_refused(self, workspace: Path, facet_standards: SourceRepository) -> None:
@@ -1711,7 +1718,7 @@ class TestFacets:
         assert "facet instance paging-style-cursor (facet type paging-style)\n" in out
         assert "  defined by technology-facets; in force: selected\n" in out
 
-    def test_read_hands_a_record_with_its_parts_in_force(self, workspace: Path, facet_standards: SourceRepository) -> None:
+    def test_read_hands_a_document_with_its_parts_in_force(self, workspace: Path, facet_standards: SourceRepository) -> None:
         select(workspace, facet_standards, "http-apis")
         (workspace / "use-cases" / "renew.md").write_text("# Renew\n\nCore.\n", encoding="utf-8")
         (workspace / "conditional-parts/handler-host-aws-lambda/use-cases").mkdir(parents=True)
@@ -1733,7 +1740,7 @@ class TestFacets:
         )
         # The facet registry is a standard like any vocabulary, so it names its Decision, and is listed in an index; those rules
         # are not the subject here.
-        assert [finding for finding in lint_with_modules(held) if finding.check_id not in {"STANDARD_BACKED", "RECORD_INDEXED"}] == []
+        assert [finding for finding in lint_with_modules(held) if finding.check_id not in {"STANDARD_BACKED", "DOCUMENT_INDEXED"}] == []
         stray = held / "standard-modules/general/http-apis/conditional-parts/edge-network-cdn/standard.md"
         stray.parent.mkdir(parents=True)
         stray.write_text("## At the edge\n")

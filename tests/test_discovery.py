@@ -30,7 +30,7 @@ from convergence_engine_kernel.discovery.manifest import (
     tools_of,
 )
 from convergence_engine_kernel.discovery.overlap import EngineScope, ResultKindOverlap, result_kind_overlaps
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, SourceUnreachable
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument, SourceUnreachable
 from tests.conftest import fixed_uuid
 
 NOW = datetime.datetime(2026, 12, 7, 12, 0, tzinfo=datetime.UTC)
@@ -38,9 +38,9 @@ IDENTITY = (
     f"engine_uuid: {fixed_uuid(7, 4)}\nengine_slug: software-design\nengine_name: Software Design\n"
     'engine_purpose: "Designs software systems."\nengine_version: "0.1.0"\nproduced_result_kinds: [system-design]\n'
 )
-GUIDELINE = '---\nguideline_uuid: x\nguideline_slug: release-guard\ntitle: "Guarding a release"\nrecord_schema_version: 1\nstanding: active\n---\n\n# Guarding a release\n'  # noqa: E501
+GUIDELINE = '---\nguideline_uuid: x\nguideline_slug: release-guard\ntitle: "Guarding a release"\ndocument_schema_version: 1\nstanding: active\n---\n\n# Guarding a release\n'  # noqa: E501
 PATTERN = (
-    '---\npattern_uuid: x\npattern_slug: staged-rollout\ntitle: "A staged rollout"\nrecord_schema_version: 1\n---\n\n# A staged rollout\n'
+    '---\npattern_uuid: x\npattern_slug: staged-rollout\ntitle: "A staged rollout"\ndocument_schema_version: 1\n---\n\n# A staged rollout\n'
 )
 MODULE_MANIFEST = (
     f"module_uuid: {fixed_uuid(31, 4)}\nmodule_slug: naming-rules\nmodule_name: Naming rules\n"
@@ -85,7 +85,7 @@ def engine_checkout(tmp_path: Path) -> Path:
     (root / "guidelines").mkdir(parents=True)
     (root / "engine.yaml").write_text(IDENTITY)
     (root / "guidelines" / "release-guard.md").write_text(GUIDELINE)
-    (root / "guidelines" / "registry.md").write_text("---\nregistry_slug: guidelines\ntitle: x\nrecord_schema_version: 1\n---\n")
+    (root / "guidelines" / "registry.md").write_text("---\nregistry_slug: guidelines\ntitle: x\ndocument_schema_version: 1\n---\n")
     (root / "pyproject.toml").write_text(PYPROJECT)
     git(root.parent, "init", "-q", "-b", "main", str(root))
     git(root, "add", ".")
@@ -124,11 +124,11 @@ class TestManifest:
         [("engine_slug: x\n", "lacks engine_uuid"), ("- a list\n", "not a mapping"), ("a: [\n", "does not parse")],
     )
     def test_a_malformed_identity_is_refused(self, identity: str, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             engine_manifest("repo", "c" * 40, identity, {}, {})
 
     def test_result_kinds_must_be_a_list_of_slugs(self) -> None:
-        with pytest.raises(MalformedRecord, match="produced_result_kinds"):
+        with pytest.raises(MalformedDocument, match="produced_result_kinds"):
             engine_manifest("repo", "c" * 40, IDENTITY.replace("[system-design]", "one"), {}, {})
 
     def test_a_pattern_is_a_standard(self) -> None:
@@ -147,7 +147,7 @@ class TestManifest:
         assert (module.module_slug, module.standards) == ("naming-rules", (ProvidedStandard("pattern:staged-rollout", "A staged rollout"),))
 
     def test_a_standard_module_manifest_lacking_its_identity_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="lacks module_name"):
+        with pytest.raises(MalformedDocument, match="lacks module_name"):
             standards_repository_manifest("repo", "d" * 40, {"standard-modules/x/module.yaml": "module_uuid: a\nmodule_slug: x\n"}, {})
 
     def test_a_file_without_a_guideline_header_is_not_a_standard(self) -> None:
@@ -156,7 +156,7 @@ class TestManifest:
 
     def test_tools_are_the_installed_scripts(self) -> None:
         assert tools_of('[project]\nname = "x"\n') == ()
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             tools_of("[project\n")
 
 
@@ -177,7 +177,7 @@ class TestEngineList:
         ],
     )
     def test_anything_else_is_refused(self, text: str) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             parse_engine_list(text, "l")
 
 
@@ -202,7 +202,7 @@ class TestCatalogFile:
     def test_a_catalog_is_parsed_strictly(self, change: tuple[str, str], message: str) -> None:
         text = render_catalog(Catalog("Official", NOW, (manifest("a-engine", 1),)))
         assert change[0] in text
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             parse_catalog(text.replace(*change), "c")
 
     def test_standards_repositories_render_and_parse_back(self) -> None:
@@ -222,20 +222,20 @@ class TestCatalogFile:
     def test_a_standards_repository_is_parsed_strictly(self, change: tuple[str, str], message: str) -> None:
         text = render_catalog(Catalog("Official", NOW, (), (), (standards_repository(),)))
         assert change[0] in text
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             parse_catalog(text.replace(*change), "c")
 
     def test_standard_modules_must_be_a_list(self) -> None:
         text = render_catalog(Catalog("Official", NOW, (), (), (standards_repository(),)))
-        with pytest.raises(MalformedRecord, match="standard_modules is a list"):
+        with pytest.raises(MalformedDocument, match="standard_modules is a list"):
             parse_catalog(text[: text.index("  standard_modules:")] + "  standard_modules: 3\n", "c")
 
     def test_a_standards_repository_listed_twice_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="standards repository twice"):
+        with pytest.raises(MalformedDocument, match="standards repository twice"):
             parse_catalog(render_catalog(Catalog("L", NOW, (), (), (standards_repository("a"), standards_repository("a")))), "c")
 
     def test_an_engine_listed_twice_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="twice"):
+        with pytest.raises(MalformedDocument, match="twice"):
             parse_catalog(render_catalog(Catalog("L", NOW, (manifest("a", 1), manifest("b", 1)))), "c")
 
     def test_staleness_is_age_past_the_limit(self) -> None:

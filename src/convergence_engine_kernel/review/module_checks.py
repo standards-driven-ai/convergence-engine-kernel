@@ -1,4 +1,4 @@
-"""Use case: run a standard module's closed-question guardrails on records, outside the battery or inside it.
+"""Use case: run a standard module's closed-question guardrails on documents, outside the battery or inside it.
 
 The service answers where `.engine-review.yaml` configures it, a client can be made, and the disclosure gates permit
 the repository's content. What it does not answer is owed to a review agent in the session: reported, written out
@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedDocument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.modules.closed_question_providers import (
@@ -56,7 +56,7 @@ class ModuleCheckReport:
 @dataclass(frozen=True)
 class ProviderSite:
     directory: Path  # the standard module's files
-    kind_names: frozenset[str]  # the kinds the standard module declares, whose records its checks are asked of
+    kind_names: frozenset[str]  # the kinds the standard module declares, whose documents its checks are asked of
     provider: ClosedQuestionProviderDeclaration
 
 
@@ -78,7 +78,7 @@ def closed_question_provider(root: Path, provider_slug: str) -> ProviderSite:
     if not sites:
         raise InvalidArgument(f"no selected or held standard module provides the closed-question guardrails {provider_slug}")
     if len(sites) > 1:
-        raise MalformedRecord(f"the closed-question provider {provider_slug} is offered by more than one standard module")
+        raise MalformedDocument(f"the closed-question provider {provider_slug} is offered by more than one standard module")
     return sites[0]
 
 
@@ -116,7 +116,7 @@ def service_route(root: Path, config: ReviewConfig | str, client_factory: Client
 
 
 def owed_item_slugs(owed: list[OwedItem]) -> list[str]:
-    """One slug per owed item, from its record, check and part; a repeat takes a number."""
+    """One slug per owed item, from its document, check and part; a repeat takes a number."""
     slugs: list[str] = []
     for entry in owed:
         words = f"{PurePosixPath(entry.item.path).stem} {entry.item.check_id} {entry.item.at}"
@@ -131,24 +131,24 @@ def owed_item_slugs(owed: list[OwedItem]) -> list[str]:
 def check_module_closed_questions(
     root: Path,
     provider_slug: str,
-    record_paths: tuple[str, ...],
+    document_paths: tuple[str, ...],
     session_id: str | None = None,
     client_factory: ClientFactory | None = None,  # default: the configured model's realization
     retry: RetryPolicy | None = None,
 ) -> ModuleCheckReport:
-    return _check_at_site(root, closed_question_provider(root, provider_slug), record_paths, session_id, client_factory, retry)
+    return _check_at_site(root, closed_question_provider(root, provider_slug), document_paths, session_id, client_factory, retry)
 
 
 def _check_at_site(
     root: Path,
     site: ProviderSite,
-    record_paths: tuple[str, ...],
+    document_paths: tuple[str, ...],
     session_id: str | None,
     client_factory: ClientFactory | None,
     retry: RetryPolicy | None,
 ) -> ModuleCheckReport:
     directory, provider, provider_slug = site.directory, site.provider, site.provider.provider_slug
-    plan = plan_closed_questions(directory, provider, root, record_paths)
+    plan = plan_closed_questions(directory, provider, root, document_paths)
     config = _review_config(root)
     service = service_route(root, config, client_factory or closed_question_client, retry or RetryPolicy())
     run = answer_module_questions(plan, service)
@@ -182,8 +182,8 @@ def owed_brief(report: ModuleCheckReport) -> str:
     return "\n".join(lines)
 
 
-def record_kind(text: str | None, kind_names: frozenset[str]) -> str | None:
-    """Which of `kind_names` a file is a record of, by the `{kind}_uuid` in its front matter; None when none."""
+def document_kind(text: str | None, kind_names: frozenset[str]) -> str | None:
+    """Which of `kind_names` a file is a document of, by the `{kind}_uuid` in its front matter; None when none."""
     if text is None:
         return None
     split = split_front_matter(text)
@@ -191,27 +191,27 @@ def record_kind(text: str | None, kind_names: frozenset[str]) -> str | None:
     return next((kind for kind in sorted(kind_names) if fields and f"{kind}_uuid" in fields), None)
 
 
-def check_changed_records(
+def check_changed_documents(
     root: Path,
     change_set: ChangeSet,
     session_id: str | None = None,
     client_factory: ClientFactory | None = None,  # default: the configured model's realization
     retry: RetryPolicy | None = None,
 ) -> list[ModuleCheckReport]:
-    """Every selected or held standard module's closed-question guardrails over the change's records of that standard module's kinds."""
+    """Every selected or held standard module's closed-question guardrails over the change's documents of that standard module's kinds."""
     reports = []
     for site in closed_question_sites(root):
-        paths = tuple(changed.path for changed in change_set.files if record_kind(changed.after_text, site.kind_names))
+        paths = tuple(changed.path for changed in change_set.files if document_kind(changed.after_text, site.kind_names))
         if paths:
             reports.append(_check_at_site(root, site, paths, session_id, client_factory, retry))
     return reports
 
 
 def module_check_lines(reports: list[ModuleCheckReport], briefs: dict[str, Path]) -> list[str]:
-    """The review context's section on the standard module closed-question guardrails the change's records were asked."""
+    """The review context's section on the standard module closed-question guardrails the change's documents were asked."""
     lines = ["## Standard module closed-question guardrails", ""]
     if not reports:
-        return [*lines, "No changed record is of a kind whose standard module declares closed-question guardrails.", ""]
+        return [*lines, "No changed document is of a kind whose standard module declares closed-question guardrails.", ""]
     for report in reports:
         run = report.run
         lines += [

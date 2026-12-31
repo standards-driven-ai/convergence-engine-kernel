@@ -11,8 +11,8 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from convergence_engine_kernel.change_trailers import git
-from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, SLUG_WORD, kernel_declared_kind
-from convergence_engine_kernel.versions.change_records import ChangeDeclaration, change_declaration, is_change_record_path, record_uuid_of
+from convergence_engine_kernel.document_kinds import RUN_LOG_DIRECTORY, SLUG_WORD, kernel_declared_kind
+from convergence_engine_kernel.versions.change_records import ChangeDeclaration, change_declaration, document_uuid_of, is_change_record_path
 
 _BACKLOG_ITEM_HOME = re.compile(re.escape(kernel_declared_kind("backlog_item").homes[0]).replace(re.escape("{slug}"), SLUG_WORD))
 
@@ -29,7 +29,7 @@ def is_run_log_path(path: str) -> bool:
 def is_backlog_only_change(declaration: ChangeDeclaration, backlog_item_uuids: Iterable[str]) -> bool:
     """Whether a Change covers something, and only backlog items among `backlog_item_uuids`."""
     known = frozenset(backlog_item_uuids)
-    return bool(declaration.covered) and all(item.record_uuid in known for item in declaration.covered)
+    return bool(declaration.covered) and all(item.document_uuid in known for item in declaration.covered)
 
 
 def is_backlog_only(paths: Iterable[str], text_of: Callable[[str], str | None]) -> bool:
@@ -39,7 +39,7 @@ def is_backlog_only(paths: Iterable[str], text_of: Callable[[str], str | None]) 
     backlog_items = [path for path in changed if is_backlog_item_path(path)]
     if not backlog_items:
         return False
-    backlog_item_uuids = {uuid for uuid in (record_uuid_of(text_of(path) or "") for path in backlog_items) if uuid is not None}
+    backlog_item_uuids = {uuid for uuid in (document_uuid_of(text_of(path) or "") for path in backlog_items) if uuid is not None}
     for path in changed:
         if is_backlog_item_path(path):
             continue

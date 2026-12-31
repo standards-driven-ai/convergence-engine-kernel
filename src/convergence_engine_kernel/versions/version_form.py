@@ -4,7 +4,7 @@
 A merged version is `v{n}`. A version a Change makes before it has merged is `v{base}+{tag}`: `base` is the number the
 Change was written against, a hint only, and `tag` the end of the Change's UUID. A version 7 UUID begins with a
 timestamp, so its random end tells Changes apart. Tools resolve a pending version by its tag alone. A tag is unique
-among the Changes that cover the cited record; where two would share one, it takes more characters from the UUID, as
+among the Changes that cover the cited document; where two would share one, it takes more characters from the UUID, as
 git lengthens an abbreviated hash.
 """
 
@@ -58,7 +58,7 @@ def tag_names(change_uuid: str, tag: str) -> bool:
 
 
 def change_tag(change_uuid: str, other_change_uuids: Iterable[str]) -> str:
-    """The shortest end of a Change's UUID, six characters at least, that no other Change covering the record ends with."""
+    """The shortest end of a Change's UUID, six characters at least, that no other Change covering the document ends with."""
     digits = _digits(change_uuid)
     others = [_digits(other) for other in other_change_uuids if _digits(other) != digits]
     length = SHORTEST_TAG

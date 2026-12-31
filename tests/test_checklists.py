@@ -5,15 +5,15 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.discovery.manifest import ProvidedStandard, is_standard_path, standard_of
-from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.records.cli import main as record_main
+from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.documents.cli import main as document_main
 from tests.conftest import check_ids, lint
 
-BACKING_DECISION = "decision:2026-12-09-record-kinds-are-chosen-by-a-stated-test"
+BACKING_DECISION = "decision:2026-12-09-document-kinds-are-chosen-by-a-stated-test"
 
 
 def new_checklist(root: Path, *arguments: str) -> int:
-    return record_main(["new", "--root", str(root), "checklist", "--slug", "design-intake", "--title", "Design Intake", *arguments])
+    return document_main(["new", "--root", str(root), "checklist", "--slug", "design-intake", "--title", "Design Intake", *arguments])
 
 
 def checklist_findings(root: Path) -> list[str]:
@@ -25,7 +25,7 @@ class TestChecklistKind:
         kind = kernel_kinds()["checklist"]
         assert kind.repository == "engine" and kind.homes == ("checklists/{slug}.md",)
         assert kind.sections == ("Applies To", "Items", "When an Item Fails")
-        assert kind.template == "templates/records/checklist.template.md"
+        assert kind.template == "templates/documents/checklist.template.md"
 
     def test_its_items_name_the_standards_they_check_in_the_field_a_guardrail_uses(self) -> None:
         checklist_fields = {field.name: field.field_type for field in kernel_kinds()["checklist"].fields}
@@ -33,7 +33,7 @@ class TestChecklistKind:
         assert checklist_fields["enforces"] == guardrail_fields["enforces"] == "references"
 
 
-class TestChecklistRecords:
+class TestChecklistDocuments:
     def test_a_scaffolded_engine_governs_its_checklists(self, engine_repository: Path) -> None:
         assert "  - checklists\n" in (engine_repository / ".engine-lint.yaml").read_text(encoding="utf-8")
 

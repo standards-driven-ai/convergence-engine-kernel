@@ -2,11 +2,11 @@
 registry_uuid: b14073cc-d642-4cb3-a193-5e6118c97477
 registry_slug: capabilities
 title: "Capabilities"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability"}
-  - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification"}
+  - {document_kind: decision, document_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, document_title: "Ratification is one mark, backed by a member's grant of a capability"}
+  - {document_kind: guideline, document_uuid: 88e96158-457b-49cf-9154-030eb3237b34, document_title: "Members, Grants and Ratification"}
 ---
 
 # Capabilities
@@ -20,8 +20,8 @@ The capabilities a member may be granted, each a verb on an object, named in a m
 | `ratify-result` | Sign an engine's result into force; a statement narrows it by `result_kinds` |
 | `ratify-change` | Sign a Change into force. Separate from `ratify-decision`, so authority over Changes never implies authority over Decisions |
 | `grant-capability` | Sign a grant to another member, giving only capabilities the signer holds, within the signer's own reach. The only way authority is delegated |
-| `attest-facts` | Sign an attestation: state, as the member it names, a fact no record holds, such as what made records made before the kernel recorded it; the records citing it stand on it |
-| `raise-objection` | Record an objection to a record in force |
+| `attest-facts` | Sign an attestation: state, as the member it names, a fact no document holds, such as what made documents made before the kernel recorded it; the documents citing it stand on it |
+| `raise-objection` | Record an objection to a document in force |
 | `accept-assumption` | Accept an Assumption that a Change relies on, as the person who owns its answer |
 | `waive-check` | Waive one finding, from lint or from a guardrail, with a reason |
 | `relocate-members-and-grants` | Name a different workspace to hold the group's members and grants |

@@ -1,6 +1,6 @@
 """A lock closed over what its standard modules require, and checked in one pass when it is written: rings, cited statements,
 principles defined once, and the types that cross between engines' standards. Also what a holding repository lints in
-its own standard modules, and that a selecting repository never ends a record in a standard module it selects. Sources are local git
+its own standard modules, and that a selecting repository never ends a document in a standard module it selects. Sources are local git
 repositories reached by `file://`."""
 
 import re
@@ -11,13 +11,13 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel.document_scopes import StandardModuleIdentity, module_scope
+from convergence_engine_kernel.documents.create import create_pattern
 from convergence_engine_kernel.errors import ModuleResolutionFailed
 from convergence_engine_kernel.modules.cli import main as module_main
 from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.modules.operations import add_modules, lock_report, type_report
 from convergence_engine_kernel.modules.selection import SELECTION_FILE
-from convergence_engine_kernel.record_scopes import StandardModuleIdentity, module_scope
-from convergence_engine_kernel.records.create import create_pattern
 from tests.conftest import fixed_uuid
 from tests.test_modules import (
     INVENTORY_UUID,
@@ -156,12 +156,12 @@ class TestRingsAndCitations:
             )
 
     def test_a_kind_declared_by_two_modules_is_refused_at_lock_naming_both(self, workspace: Path, standards: SourceRepository) -> None:
-        kinds = (standards.path / USE_CASE / "record-kinds.yaml").read_text(encoding="utf-8")
+        kinds = (standards.path / USE_CASE / "document-kinds.yaml").read_text(encoding="utf-8")
         publish(
             standards,
             "standard-modules/general/layered-functions",
-            manifest("layered-functions", LAYERED_UUID, provides={"record_kinds": "record-kinds.yaml"}),
-            {"record-kinds.yaml": kinds},
+            manifest("layered-functions", LAYERED_UUID, provides={"document_kinds": "document-kinds.yaml"}),
+            {"document-kinds.yaml": kinds},
         )
         layered = release(standards, "layered-functions")
         use_case = release(standards, PurePosixPath(USE_CASE).name)
@@ -291,17 +291,17 @@ class TestHoldingRepository:
     def test_a_modules_own_kinds_are_linted_where_it_is_written(self, held: Path) -> None:
         use_case = held / "use-cases-holder"
         assert not use_case.exists()
-        record = held / USE_CASE / "use-cases" / "broken.md"
-        record.parent.mkdir(parents=True)
-        record.write_text("---\nuse_case_slug: broken\n---\n# Broken\n", encoding="utf-8")
+        document = held / USE_CASE / "use-cases" / "broken.md"
+        document.parent.mkdir(parents=True)
+        document.write_text("---\nuse_case_slug: broken\n---\n# Broken\n", encoding="utf-8")
         found = {finding.check_id for finding in lint_with_modules(held)}
         assert "IDENTITY_FIRST" in found or "FIELDS_ALLOWED" in found
 
     def test_two_held_modules_declaring_one_kind(self, held: Path) -> None:
-        kinds = (held / USE_CASE / "record-kinds.yaml").read_text(encoding="utf-8")
-        (held / "standard-modules/general/layered-functions/record-kinds.yaml").write_text(kinds, encoding="utf-8")
+        kinds = (held / USE_CASE / "document-kinds.yaml").read_text(encoding="utf-8")
+        (held / "standard-modules/general/layered-functions/document-kinds.yaml").write_text(kinds, encoding="utf-8")
         (held / "standard-modules/general/layered-functions/module.yaml").write_text(
-            manifest("layered-functions", LAYERED_UUID, provides={"record_kinds": "record-kinds.yaml"}), encoding="utf-8"
+            manifest("layered-functions", LAYERED_UUID, provides={"document_kinds": "document-kinds.yaml"}), encoding="utf-8"
         )
         found = [finding for finding in lint_with_modules(held) if finding.check_id == "EXTENSION_DECLARATION"]
         assert len(found) == 1
@@ -312,7 +312,7 @@ class TestHoldingRepository:
         (module / "registries").mkdir(exist_ok=True)
         (module / "registries/pattern-types.md").write_text(
             f'---\nregistry_uuid: {fixed_uuid(904, 4)}\nregistry_slug: pattern-types\ntitle: "Pattern Types"\n'
-            "record_schema_version: 1\nstanding: active\n---\n\n# Pattern Types\n\nThis standard module's own.\n\n"
+            "document_schema_version: 2\nstanding: active\n---\n\n# Pattern Types\n\nThis standard module's own.\n\n"
             "| Value | Meaning |\n| --- | --- |\n| `http-response` | An HTTP response's shape |\n",
             encoding="utf-8",
         )
@@ -333,8 +333,8 @@ class TestHoldingRepository:
         found = [finding for finding in lint_with_modules(held) if "/patterns/" in finding.path or "pattern-types" in finding.path]
         # Each pattern and the standard module's types registry is placed, typed, read and, but for the registry written by hand,
         # listed; what is left is that each names its Decision.
-        assert {finding.check_id for finding in found} == {"STANDARD_BACKED", "RECORD_INDEXED"}
-        assert [finding.path for finding in found if finding.check_id == "RECORD_INDEXED"] == [
+        assert {finding.check_id for finding in found} == {"STANDARD_BACKED", "DOCUMENT_INDEXED"}
+        assert [finding.path for finding in found if finding.check_id == "DOCUMENT_INDEXED"] == [
             f"{module.relative_to(held)}/registries/pattern-types.md"
         ]
         assert len(found) == 5  # three patterns and the types registry, which is also unlisted
@@ -359,7 +359,7 @@ RULE_DECISION = """---
 decision_uuid: {uuid}
 decision_slug: 2026-12-08-{words}
 title: "{title}"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope}
 decided_on: 2026-12-08
 concerns: [decision-records]
@@ -397,7 +397,7 @@ E.
 """
 
 
-class TestNeverEndingASelectedModulesRecord:
+class TestNeverEndingASelectedModulesDocument:
     def test_a_repository_writes_an_override_instead(self, workspace: Path, standards: SourceRepository) -> None:
         module_decision = RULE_DECISION.format(
             uuid=fixed_uuid(910, 4), words="why-layers", title="Why layers", scope=LAYERED_SCOPE, extra=""
@@ -413,7 +413,7 @@ class TestNeverEndingASelectedModulesRecord:
             "governed_dirs: [decisions]\nscanned_suffixes: []\nexcluded_dirs: [.git, .engine-modules]\n", encoding="utf-8"
         )
         (workspace / "decisions/2026/12").mkdir(parents=True)
-        target = f'{{record_kind: decision, record_uuid: {fixed_uuid(910, 4)}, record_title: "Why layers"}}'
+        target = f'{{document_kind: decision, document_uuid: {fixed_uuid(910, 4)}, document_title: "Why layers"}}'
         own = workspace / "decisions/2026/12/2026-12-08-our-layers.md"
         for field, fails in (("supersedes", True), ("retires", True), ("cites_decisions", False), ("extends", False)):
             extra = f"{field}: [{target}]\n"

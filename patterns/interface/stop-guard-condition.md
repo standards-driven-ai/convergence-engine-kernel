@@ -2,7 +2,7 @@
 pattern_uuid: 23d5acbf-c9cb-46fc-aea8-ed46e30443b4
 pattern_slug: stop-guard-condition
 title: "A Stop-Guard Condition"
-record_schema_version: 4
+document_schema_version: 5
 scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: interface

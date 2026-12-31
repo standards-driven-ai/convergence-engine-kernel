@@ -2,21 +2,21 @@
 decision_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91
 decision_slug: 2026-12-08-an-assumption-records-a-gap-filled-without-its-owner
 title: "An Assumption records a gap filled without its owner, and its standing is computed"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [decision-records, change-control]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T00:08:00Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
-  - {record_kind: decision, record_uuid: 63848919-76e6-4434-a8d0-80ab2f5d920d, record_title: "Spend is chosen by the group, fast mode passes only reversible contained assumptions, and a stalled step pauses"}
+  - {document_kind: decision, document_uuid: f380b5b6-3310-4dea-a305-a71944883c33, document_title: "The kernel's document kinds and their fields"}
+  - {document_kind: decision, document_uuid: 63848919-76e6-4434-a8d0-80ab2f5d920d, document_title: "Spend is chosen by the group, fast mode passes only reversible contained assumptions, and a stalled step pauses"}
 ---
 
 # An Assumption records a gap filled without its owner, and its standing is computed
 
 ## Challenge Statement
 
-Agents fill gaps the standards and the request leave open, and a fill nobody recorded is a hidden choice that review cannot see. `decision:2026-11-26-the-kernel-record-kinds-and-their-fields` settles that an Assumption is sealed, that a Change lists the Assumptions it relies on, that its standing is computed, and that it pairs the gap with the test for recording it; it leaves its fields, home and checks to this Decision. Assumptions will far outnumber every other record, so their shape has to stay cheap to read and check.
+Agents fill gaps the standards and the request leave open, and a fill nobody recorded is a hidden choice that review cannot see. `decision:2026-11-26-the-kernel-document-kinds-and-their-fields` settles that an Assumption is sealed, that a Change lists the Assumptions it relies on, that its standing is computed, and that it pairs the gap with the test for recording it; it leaves its fields, home and checks to this Decision. Assumptions will far outnumber every other document, so their shape has to stay cheap to read and check.
 
 ## Decision
 
@@ -69,7 +69,7 @@ The record exists so that a person can see and settle a choice made in their abs
 
 ## Consequences
 
-- The kind is declared in `record-kinds.yaml`; `registry:gap-kinds` is added; the Change gains `relies_on_assumptions`; `engine-record new assumption` writes one.
+- The kind is declared in `document-kinds.yaml`; `registry:gap-kinds` is added; the Change gains `relies_on_assumptions`; `engine-document new assumption` writes one.
 - `guardrail:hidden-choice` treats a choice recorded as an Assumption the Change relies on as recorded.
 - What is deferred, each with its trigger, is listed in `backlog:four-record-kinds`.
 

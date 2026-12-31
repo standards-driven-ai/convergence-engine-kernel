@@ -1,7 +1,7 @@
-"""engine-context-retrieval reads versions set-based, gives a record's versions as diffs, and keeps its answers lean.
+"""engine-context-retrieval reads versions set-based, gives a document's versions as diffs, and keeps its answers lean.
 
 Generated git repositories whose Changes reach `main`, so every version is known. The query-count tests count the
-statements the version index's connection runs once it is open: they must not grow with the records asked about.
+statements the version index's connection runs once it is open: they must not grow with the documents asked about.
 """
 
 import subprocess
@@ -22,9 +22,9 @@ MANY = 40
 FEW = 2
 
 
-def guideline_text(record_uuid: str, slug: str, body: str, extra_front_matter: str = "") -> str:
+def guideline_text(document_uuid: str, slug: str, body: str, extra_front_matter: str = "") -> str:
     return (
-        f'---\nguideline_uuid: {record_uuid}\nguideline_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 3\nstanding: active\n'
+        f'---\nguideline_uuid: {document_uuid}\nguideline_slug: {slug}\ntitle: "{slug}"\ndocument_schema_version: 4\nstanding: active\n'
         f"{extra_front_matter}---\n\n# {slug}\n\n{body}\n"
     )
 
@@ -63,7 +63,7 @@ def blocks(out: str) -> dict[str, str]:
     return found
 
 
-# ---------- a record at several versions ----------
+# ---------- a document at several versions ----------
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def three_versions(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_a_versioned_subject_names_its_record_and_version() -> None:
+def test_a_versioned_subject_names_its_document_and_version() -> None:
     assert split_versioned("guideline:target@v2") == ("guideline:target", "v2")
     assert split_versioned("guideline:target@v1+0a1b2c") == ("guideline:target", "v1+0a1b2c")
     assert split_versioned("guideline:target") is None
@@ -122,7 +122,7 @@ def test_an_unchanged_version_says_so(three_versions: Path, capsys: pytest.Captu
     assert "unchanged from current" in out
 
 
-def test_a_version_the_record_never_had_is_reported(three_versions: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_version_the_document_never_had_is_reported(three_versions: Path, capsys: pytest.CaptureFixture[str]) -> None:
     code, out = run(three_versions, capsys, "read", "guideline:target@v1", "guideline:target@v9")
     assert code == cli.EXIT_NOT_FOUND
     assert "guideline:target@v9: it has no version 9" in out and "guideline:target@v1" in blocks(out)
@@ -139,23 +139,23 @@ def test_a_session_holds_a_version_by_uuid(three_versions: Path, capsys: pytest.
     assert "<context-item" not in again and "not repeated (2)" in again
 
 
-# ---------- version reads do not grow with the records asked about ----------
+# ---------- version reads do not grow with the documents asked about ----------
 
 
 @pytest.fixture
-def many_records(tmp_path: Path) -> Path:
-    """MANY living guidelines added by one Change and FEW of them altered by another, both merged; a record citing FEW of
+def many_documents(tmp_path: Path) -> Path:
+    """MANY living guidelines added by one Change and FEW of them altered by another, both merged; a document citing FEW of
     them at v1 and one citing all MANY."""
     repository = Repository(tmp_path)
     uuids = [standing_uuid(100 + number) for number in range(MANY)]
-    for number, record_uuid in enumerate(uuids):
-        repository.write(f"guidelines/g{number:03}.md", guideline_text(record_uuid, f"g{number:03}", "One."))
+    for number, document_uuid in enumerate(uuids):
+        repository.write(f"guidelines/g{number:03}.md", guideline_text(document_uuid, f"g{number:03}", "One."))
     repository.write_change(change_uuid(1), [Covered(u, "added", "guideline") for u in uuids], title="Add many")
     repository.commit("Add many", change_uuid(1))
     edits = {f"guidelines/g{number:03}.md": guideline_text(uuids[number], f"g{number:03}", "Two.") for number in range(FEW)}
     repository.request("alter", "merge", change_uuid(2), [Covered(u, "altered", "guideline") for u in uuids[:FEW]], edits)
     for slug, cited in (("cites-few", uuids[:FEW]), ("cites-many", uuids)):
-        references = "".join(f'  - {{record_kind: guideline, record_uuid: {u}, record_title: "g", version: v1}}\n' for u in cited)
+        references = "".join(f'  - {{document_kind: guideline, document_uuid: {u}, document_title: "g", version: v1}}\n' for u in cited)
         repository.write(
             f"guidelines/{slug}.md", guideline_text(standing_uuid(900 + len(cited)), slug, "Cites.", f"governed_by:\n{references}")
         )
@@ -195,16 +195,16 @@ def version_queries(root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.
         ),
     ],
 )
-def test_versions_are_read_once_for_every_record(
-    many_records: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], few: list[str], many: list[str]
+def test_versions_are_read_once_for_every_document(
+    many_documents: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], few: list[str], many: list[str]
 ) -> None:
-    few_count = version_queries(many_records, monkeypatch, capsys, few)
-    many_count = version_queries(many_records, monkeypatch, capsys, many)
-    assert 0 < few_count == many_count, f"{few[0]}: {few_count} version queries for {FEW} records, {many_count} for {MANY}"
+    few_count = version_queries(many_documents, monkeypatch, capsys, few)
+    many_count = version_queries(many_documents, monkeypatch, capsys, many)
+    assert 0 < few_count == many_count, f"{few[0]}: {few_count} version queries for {FEW} documents, {many_count} for {MANY}"
 
 
-def test_gather_change_still_gives_each_covered_records_version(many_records: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _, out = run(many_records, capsys, "gather", "change", change_uuid(2))
+def test_gather_change_still_gives_each_covered_documents_version(many_documents: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(many_documents, capsys, "gather", "change", change_uuid(2))
     rows = [edge for edge in edges(out) if edge[1] == "covers (altered)"]
     assert rows and all(edge[2] for edge in rows)
     assert "| v2 |" in out
@@ -216,8 +216,8 @@ def test_gather_change_still_gives_each_covered_records_version(many_records: Pa
 def migration_repository(root: Path, migrated: int) -> Path:
     repository = Repository(root)
     uuids = [standing_uuid(300 + number) for number in range(migrated + 1)]
-    for number, record_uuid in enumerate(uuids):
-        repository.write(f"guidelines/m{number:03}.md", guideline_text(record_uuid, f"m{number:03}", "One."))
+    for number, document_uuid in enumerate(uuids):
+        repository.write(f"guidelines/m{number:03}.md", guideline_text(document_uuid, f"m{number:03}", "One."))
     covered = [Covered(uuids[0], "altered", "guideline"), *(Covered(u, "migrated", "guideline") for u in uuids[1:])]
     repository.write_change(change_uuid(1), covered, title="Migrate")
     repository.commit("Migrate", change_uuid(1))
@@ -225,7 +225,7 @@ def migration_repository(root: Path, migrated: int) -> Path:
 
 
 @pytest.mark.parametrize("migrated", [1, 3, 25])
-def test_a_migration_change_counts_its_migrated_records_whatever_their_number(
+def test_a_migration_change_counts_its_migrated_documents_whatever_their_number(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], migrated: int
 ) -> None:
     root = migration_repository(tmp_path, migrated)
@@ -234,12 +234,12 @@ def test_a_migration_change_counts_its_migrated_records_whatever_their_number(
     assert "guidelines/m000.md" in found or "guideline:m000" in found  # what it altered is still listed
     assert not any(key.startswith("guideline:m0") and key != "guideline:m000" for key in found)
     change = next(cells for key, cells in found.items() if cells[0] == "change")
-    assert f"a migration Change: it moved {migrated} record(s)" in change[1]
+    assert f"a migration Change: it moved {migrated} document(s)" in change[1]
     assert not any(edge[1] == "covers (migrated)" for edge in edges(out))
-    assert f"{migrated} migrated record(s) as a count" in out
+    assert f"{migrated} migrated document(s) as a count" in out
 
 
-def test_migrations_lists_a_migration_changes_records(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_migrations_lists_a_migration_changes_documents(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     root = migration_repository(tmp_path, 3)
     _, out = run(root, capsys, "gather", "change", change_uuid(1), "--migrations")
     assert "a migration Change" not in out
@@ -247,7 +247,7 @@ def test_migrations_lists_a_migration_changes_records(tmp_path: Path, capsys: py
     assert rows and all(f"guideline:m00{number}" in rows[0][2] for number in (1, 2, 3))
 
 
-def test_a_change_with_no_migrated_record_is_not_a_migration_change(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_change_with_no_migrated_document_is_not_a_migration_change(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     root = migration_repository(tmp_path, 0)
     _, out = run(root, capsys, "gather", "change", change_uuid(1))
     assert "a migration Change" not in out and "as a count" not in out
@@ -298,10 +298,10 @@ def squash_repository(root: Path, squash_allowed: bool) -> Path:
     repository.commit("configure")
     first, second = change_uuid(1), change_uuid(2)
     for change, path in ((first, "src/first.py"), (second, "src/second.py")):
-        record = repository.write_change(change, [], title=f"Makes {path}")
-        text = (root / record).read_text(encoding="utf-8").replace("change_slug: change", f"change_slug: makes-{Path(path).stem}")
-        text = text.replace("covers_records:\n", f"changed_paths: [{path}, {record}]\ncovers_records:\n")
-        (root / record).write_text(text, encoding="utf-8")
+        document = repository.write_change(change, [], title=f"Makes {path}")
+        text = (root / document).read_text(encoding="utf-8").replace("change_slug: change", f"change_slug: makes-{Path(path).stem}")
+        text = text.replace("covers_documents:\n", f"changed_paths: [{path}, {document}]\ncovers_documents:\n")
+        (root / document).write_text(text, encoding="utf-8")
         repository.write(path, "X = 1\n")
     repository.git("add", "-A")
     repository.git("commit", "-q", "-m", f"Squash\n\nChange-UUID: {first}\nChange-UUID: {second}")
@@ -338,23 +338,23 @@ def test_turning_squash_on_rebuilds_the_history(tmp_path: Path, capsys: pytest.C
 # ---------- items are kept by UUID and shown by ID ----------
 
 
-def test_an_item_is_kept_by_its_records_uuid_and_shown_by_its_id() -> None:
+def test_an_item_is_kept_by_its_documents_uuid_and_shown_by_its_id() -> None:
     bundle = Bundle("t", [])
-    bundle.add_item(Item("guideline:old-name", "guideline", "A", record_uuid="u-1"))
-    bundle.add_item(Item("guideline:new-name", "guideline", "A", included=bundles.WHOLE, record_uuid="u-1"))
-    bundle.add_item(Item("guideline:old-name", "guideline", "B", record_uuid="u-2"))  # another record under that ID
+    bundle.add_item(Item("guideline:old-name", "guideline", "A", document_uuid="u-1"))
+    bundle.add_item(Item("guideline:new-name", "guideline", "A", included=bundles.WHOLE, document_uuid="u-1"))
+    bundle.add_item(Item("guideline:old-name", "guideline", "B", document_uuid="u-2"))  # another document under that ID
     assert list(bundle.items) == ["u-1", "u-2"]
     assert bundle.items["u-1"].key == "guideline:new-name"
     rendered = bundles.render_manifest(bundle)
     assert "`guideline:new-name`" in rendered and "`u-1`" not in rendered
 
 
-def test_an_item_with_no_record_is_kept_by_its_key() -> None:
+def test_an_item_with_no_document_is_kept_by_its_key() -> None:
     assert Item("src/a.py", "file", "src/a.py").identity == "src/a.py"
-    assert Item("guideline:x § Rule", "guideline", "X", section="Rule", record_uuid="u-1").identity == "u-1 § Rule"
+    assert Item("guideline:x § Rule", "guideline", "X", section="Rule", document_uuid="u-1").identity == "u-1 § Rule"
 
 
-def test_a_session_holds_a_record_by_uuid_whatever_name_it_is_read_by(three_versions: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_session_holds_a_document_by_uuid_whatever_name_it_is_read_by(three_versions: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _, first = run(three_versions, capsys, "read", TARGET, "--known", "s")
     _, second = run(three_versions, capsys, "read", "guideline:target", TARGET_PATH, "--known", "s")
     assert first.count("<context-item") == 1 and 'key="guideline:target"' in first

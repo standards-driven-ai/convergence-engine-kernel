@@ -2,7 +2,7 @@
 decision_uuid: cdefeb89-e7d1-4e76-a66a-81fec0ab0a77
 decision_slug: 2026-12-31-a-workspace-selects-a-published-bundle-by-slug-with-the-module-tool
 title: "A workspace selects a bundle the standards repository publishes by slug, with the module tool"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [standard-modules]

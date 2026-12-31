@@ -18,7 +18,7 @@ from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.versions.change_records import front_matter_fields, is_change_record_path
 from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER
 
-ASSUMPTIONS_DIRECTORY = "assumptions"  # the Assumption kind's home (record-kinds.yaml)
+ASSUMPTIONS_DIRECTORY = "assumptions"  # the Assumption kind's home (document-kinds.yaml)
 ASKS_DIRECTORY = "asks"  # the ask kind's home
 ASSUMPTION_UUID_FIELD = "assumption_uuid"
 
@@ -44,8 +44,8 @@ def assumption_uuids_at(root: Path, revisions: Iterable[str]) -> frozenset[str]:
     return frozenset(found)
 
 
-def record_fields_at(root: Path, revision: str, directory: str) -> dict[str, dict[str, Any]]:
-    """Each Markdown record's header fields under a directory of a revision's tree, by path."""
+def document_fields_at(root: Path, revision: str, directory: str) -> dict[str, dict[str, Any]]:
+    """Each Markdown document's header fields under a directory of a revision's tree, by path."""
     paths = [path for path in git.tree_paths(root, revision, directory) if path.endswith(".md")]
     texts = git.read_objects(root, [f"{revision}:{path}" for path in paths])
     return {path: fields for path in paths if (fields := front_matter_fields(texts.get(f"{revision}:{path}", "")) or {})}
@@ -102,5 +102,5 @@ def add_assumption_trailers(root: Path, assignments: Mapping[str, Iterable[str]]
         identity = git.commit_identity(root, commit.commit)
         message = git.with_trailers(identity.message, added.get(commit.commit, ()), key=ASSUMPTION_TRAILER)
         rewritten[commit.commit] = remade_commit(root, commit, parents, identity, message)
-    git.update_ref(root, branch, rewritten.get(old_head, old_head), old_head, "engine-record add-assumption-trailers")
+    git.update_ref(root, branch, rewritten.get(old_head, old_head), old_head, "engine-document add-assumption-trailers")
     return rewritten

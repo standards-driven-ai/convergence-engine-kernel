@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from convergence_engine_kernel.configuration_cascade import CascadingConfiguration, ReadConfiguration
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 
 CHANGE_SIGNER = "change_signer"
 DEFAULT_CHANGE_SIGNER = "person"
@@ -44,7 +44,7 @@ def sign_off_requirement(file_name: str, paths: Iterable[str], read: ReadConfigu
     for setting in by_path.values():
         if setting.value not in CHANGE_SIGNERS:
             where = setting.defined_in or "the default"
-            raise MalformedRecord(f"{where}: `{setting.value}` must be one of {', '.join(CHANGE_SIGNERS)}")
+            raise MalformedDocument(f"{where}: `{setting.value}` must be one of {', '.join(CHANGE_SIGNERS)}")
     to_sign = tuple(path for path, setting in by_path.items() if setting.value == "person")
     unsigned = tuple(path for path, setting in by_path.items() if setting.value != "person")
     deciding_path = to_sign[0] if to_sign else unique_paths[0]

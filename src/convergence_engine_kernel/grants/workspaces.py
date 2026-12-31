@@ -14,10 +14,10 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import is_text
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -38,16 +38,16 @@ def parse_workspace_directory(raw: Any, source: str) -> dict[str, Path]:
     """`workspaces: [{workspace_uuid, path}]`, each path absolute; MalformedRecord naming what is wrong."""
     entries = raw.get("workspaces") if isinstance(raw, dict) and set(raw) == {"workspaces"} else None
     if not isinstance(entries, list):
-        raise MalformedRecord(f"{source}: holds exactly `workspaces`, a list of {{workspace_uuid, path}}")
+        raise MalformedDocument(f"{source}: holds exactly `workspaces`, a list of {{workspace_uuid, path}}")
     found: dict[str, Path] = {}
     for position, entry in enumerate(entries, start=1):
         if not isinstance(entry, dict) or set(entry) != {"workspace_uuid", "path"}:
-            raise MalformedRecord(f"{source}: workspace {position} holds exactly workspace_uuid and path")
+            raise MalformedDocument(f"{source}: workspace {position} holds exactly workspace_uuid and path")
         if uuid_version(entry["workspace_uuid"]) != 4 or entry["workspace_uuid"] in found:
-            raise MalformedRecord(f"{source}: workspace {position} has a version 4 UUID listed once")
+            raise MalformedDocument(f"{source}: workspace {position} has a version 4 UUID listed once")
         path = Path(str(entry["path"])).expanduser()
         if not path.is_absolute():
-            raise MalformedRecord(f"{source}: workspace {position}'s path is absolute")
+            raise MalformedDocument(f"{source}: workspace {position}'s path is absolute")
         found[entry["workspace_uuid"]] = path
     return found
 
@@ -59,7 +59,7 @@ def read_workspace_directory(path: Path) -> dict[str, Path]:
     try:
         raw = load_yaml(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        raise MalformedRecord(f"{path} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{path} does not parse: {str(error).splitlines()[0]}") from error
     return parse_workspace_directory(raw, str(path))
 
 
@@ -69,7 +69,7 @@ def workspace_identity_problems(identity: Any) -> list[str]:
         return [f"holds {', '.join(WORKSPACE_FIELDS)}, in that order"]
     problems = []
     if uuid_version(identity["workspace_uuid"]) != 4:
-        problems.append("workspace_uuid is a lowercase version 4 UUID minted by engine-record")
+        problems.append("workspace_uuid is a lowercase version 4 UUID minted by engine-document")
     if not isinstance(identity["workspace_slug"], str) or not SLUG_PATTERN.match(identity["workspace_slug"]):
         problems.append("workspace_slug is lowercase words joined by hyphens")
     if not is_text(identity["workspace_name"]):
@@ -78,7 +78,7 @@ def workspace_identity_problems(identity: Any) -> list[str]:
 
 
 @dataclass(frozen=True)
-class WorkspaceRecords:
+class WorkspaceDocuments:
     """The member and grant files of a workspace's default branch, or why they could not be read."""
 
     texts: tuple[tuple[str, str], ...] = ()
@@ -115,14 +115,14 @@ def locate_workspace(workspace_uuid: str, directory: dict[str, Path]) -> Located
     return LocatedWorkspace(root=root, branch=branch)
 
 
-def read_workspace_records(workspace_uuid: str, directory: dict[str, Path]) -> WorkspaceRecords:
+def read_workspace_documents(workspace_uuid: str, directory: dict[str, Path]) -> WorkspaceDocuments:
     located = locate_workspace(workspace_uuid, directory)
     if located.root is None or located.branch is None:
-        return WorkspaceRecords(unresolved=located.unresolved)
-    return records_at(located.root, located.branch, f"workspace {workspace_uuid}")
+        return WorkspaceDocuments(unresolved=located.unresolved)
+    return documents_at(located.root, located.branch, f"workspace {workspace_uuid}")
 
 
-def records_at(root: Path, revision: str, label: str) -> WorkspaceRecords:
+def documents_at(root: Path, revision: str, label: str) -> WorkspaceDocuments:
     """The member and grant files of a repository at a revision, as committed there."""
     listed = subprocess.run(
         ["git", "-C", str(root), "ls-tree", "-r", "--name-only", revision, "--", *MEMBERS_AND_GRANTS_DIRECTORIES],
@@ -131,11 +131,11 @@ def records_at(root: Path, revision: str, label: str) -> WorkspaceRecords:
         check=False,
     )
     if listed.returncode != 0:
-        return WorkspaceRecords(unresolved=f"{label}: git ls-tree failed: {listed.stderr.strip()}")
+        return WorkspaceDocuments(unresolved=f"{label}: git ls-tree failed: {listed.stderr.strip()}")
     texts = tuple(
         (name, text) for name in listed.stdout.splitlines() if name.endswith(".md") and (text := file_at(root, revision, name)) is not None
     )
-    return WorkspaceRecords(texts=texts)
+    return WorkspaceDocuments(texts=texts)
 
 
 def workspace_uuid_at(checkout: Path) -> str:
@@ -147,7 +147,9 @@ def workspace_uuid_at(checkout: Path) -> str:
     try:
         identity = load_yaml(text) if text is not None else None
     except YAMLError as error:
-        raise MalformedRecord(f"{checkout}: {WORKSPACE_IDENTITY_FILE} on {branch} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(
+            f"{checkout}: {WORKSPACE_IDENTITY_FILE} on {branch} does not parse: {str(error).splitlines()[0]}"
+        ) from error
     if identity is None or workspace_identity_problems(identity):
         raise InvalidArgument(f"{checkout} holds no valid {WORKSPACE_IDENTITY_FILE} on its default branch ({branch})")
     return str(identity["workspace_uuid"])

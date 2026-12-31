@@ -1,4 +1,4 @@
-"""What the index knows about each record kind, read from the record-kinds declarations by declared type.
+"""What the index knows about each document kind, read from the document-kinds declarations by declared type.
 
 Pure: takes parsed declarations and returns the catalog. No field name is hard-coded here; a link field is any field
 the declaration types `reference`, `references` or `paths`, and a status field is the vocabulary field the kind names
@@ -24,11 +24,11 @@ class KindEntry:
     homes: tuple[str, ...]
     reference_fields: frozenset[str]
     path_fields: frozenset[str]
-    slug_fields: frozenset[str]  # declared slug or slugs fields other than its own slug, which may name another kind's records
+    slug_fields: frozenset[str]  # declared slug or slugs fields other than its own slug, which may name another kind's documents
     status_field: str | None
-    governed_by: tuple[str, ...]  # what governs every record of this kind: record IDs or repository paths
-    folder_record: bool = False  # a record of this kind describes the folder it sits in (a consideration)
-    read_whole: bool = False  # `read` gives a record of this kind whole, however long, never its outline first
+    governed_by: tuple[str, ...]  # what governs every document of this kind: document IDs or repository paths
+    folder_document: bool = False  # a document of this kind describes the folder it sits in (a consideration)
+    read_whole: bool = False  # `read` gives a document of this kind whole, however long, never its outline first
     template: str | None = None  # the declared template's path, relative to the declaring repository or standard module
     living: bool = False  # shape `living`: edited in place, so a citation of it names a version (guideline:versioning § Citations)
 
@@ -50,9 +50,9 @@ class KindCatalog:
         return frozenset(kind.cited_as for kind in self.kinds)
 
     @property
-    def folder_record_kinds(self) -> frozenset[str]:
-        """How the kinds whose records describe their folder are cited: the kind is found by its declaration, never its name."""
-        return frozenset(kind.cited_as for kind in self.kinds if kind.folder_record)
+    def folder_document_kinds(self) -> frozenset[str]:
+        """How the kinds whose documents describe their folder are cited: the kind is found by its declaration, never its name."""
+        return frozenset(kind.cited_as for kind in self.kinds if kind.folder_document)
 
     @property
     def followable_fields(self) -> frozenset[str]:
@@ -104,7 +104,7 @@ def _entry(raw: Mapping[str, Any]) -> KindEntry:
         ),
         status_field=_status_field(fields),
         governed_by=tuple(str(item) for item in governed_by if isinstance(item, str)),
-        folder_record=raw.get("folder_record") is True,
+        folder_document=raw.get("folder_document") is True,
         read_whole=raw.get("read_whole") is True,
         template=str(raw["template"]) if isinstance(raw.get("template"), str) else None,
         living=raw.get("shape") == "living",
@@ -128,4 +128,4 @@ class ModuleDeclarer:
     """Where a selected standard module that declares kinds sits in the standard module cache, read from the repository's root."""
 
     directory: str  # the standard module's files, from which its template and governed_by paths are read
-    declaration: str  # its record-kinds declaration
+    declaration: str  # its document-kinds declaration

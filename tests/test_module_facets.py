@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.context_retrieval.index import _walk
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.lint.module_checks import check_conditional_part_files, check_held_facets, check_held_statements
 from convergence_engine_kernel.modules.facets import (
     REPOSITORY_DEFINER,
@@ -24,12 +24,12 @@ from convergence_engine_kernel.modules.facets import (
     applied_part_paths,
     applied_paths,
     core_citation_problems,
+    document_with_parts,
     facet_instances_in_force,
     facet_registry_problems,
     is_core_path,
     parse_facet_registry,
     part_location,
-    record_with_parts,
     unapplied_statements,
 )
 from convergence_engine_kernel.modules.manifest import ConditionalParts, ModuleReference
@@ -194,7 +194,7 @@ class TestFacetRegistry:
     def test_parsing_labels_the_rows_and_refuses_problems(self) -> None:
         parsed = parse_facet_registry(REGISTRY, "here")
         assert {row.defined_in for row in parsed.facet_types} | {row.defined_in for row in parsed.facet_instances} == {"here"}
-        with pytest.raises(MalformedRecord, match="there: a facet registry defines at least one facet type"):
+        with pytest.raises(MalformedDocument, match="there: a facet registry defines at least one facet type"):
             parse_facet_registry("", "there")
 
 
@@ -246,7 +246,7 @@ class TestAppliedText:
         )
 
     def test_a_part_is_appended_under_its_heading_with_a_note(self) -> None:
-        text = record_with_parts("# Standard\n\nCore.\n", [(PartLocation("lambda", "standard.md"), "## When on Lambda\n\nRule.\n")])
+        text = document_with_parts("# Standard\n\nCore.\n", [(PartLocation("lambda", "standard.md"), "## When on Lambda\n\nRule.\n")])
         assert text == (
             "# Standard\n\nCore.\n\n## When on Lambda\n\n*Conditional part, in force while the facet instance `lambda` is.*\n\nRule.\n"
         )
@@ -440,12 +440,12 @@ class TestSelectionAndLockEntries:
 
     def test_a_malformed_locked_instance_is_refused(self) -> None:
         raw = {"selection_sha256": DIGEST, "bundles": [], "modules": [], "facet_instances": [{"facet_instance_slug": "a"}]}
-        with pytest.raises(MalformedRecord, match="facet_instances entry 1 holds exactly"):
+        with pytest.raises(MalformedDocument, match="facet_instances entry 1 holds exactly"):
             parse_lock(raw)
         instance = FacetInstanceInForce("edge-cdn", "edge", None, selected=True)
         entry = yaml.safe_load(render_lock(Lock(DIGEST, (), facet_instances=(instance,))))["facet_instances"][0]
         raw["facet_instances"] = [{**entry, "facet_type_slug": None}]
-        with pytest.raises(MalformedRecord, match="facet_type_slug"):
+        with pytest.raises(MalformedDocument, match="facet_type_slug"):
             parse_lock(raw)
 
 
@@ -514,13 +514,13 @@ def part_findings(files: dict[str, str], manifest: Any = HELD_HTTP, prefix: str 
 
 
 class TestConditionalPartFiles:
-    def test_a_part_extends_a_record_that_exists(self) -> None:
+    def test_a_part_extends_a_document_that_exists(self) -> None:
         files = {**HELD_FILES, f"{HTTP_PARTS}/handler-host-aws-lambda/missing.md": "## When\n"}
-        assert part_findings(files) == ["extends missing.md, which is not a record here"]
+        assert part_findings(files) == ["extends missing.md, which is not a document here"]
 
     def test_a_part_has_no_front_matter_and_starts_with_a_level_2_heading(self) -> None:
         assert part_findings({**HELD_FILES, LAMBDA_PART: "---\na: b\n---\n## When\n"}) == [
-            "a conditional part is never a record: it has no front matter"
+            "a conditional part is never a governed document: it has no front matter"
         ]
         assert part_findings({**HELD_FILES, LAMBDA_PART: "# When\n"}) == [
             "a conditional part starts with a level-2 heading naming its condition"
@@ -528,7 +528,7 @@ class TestConditionalPartFiles:
 
     def test_a_file_that_is_not_a_part(self) -> None:
         files = {**HELD_FILES, f"{HTTP_PARTS}/notes.txt": "x"}
-        assert part_findings(files) == ["a file under conditional-parts/ is a Markdown part at {facet_instance_slug}/{record path}"]
+        assert part_findings(files) == ["a file under conditional-parts/ is a Markdown part at {facet_instance_slug}/{document path}"]
 
     def test_the_tree_and_the_manifest_agree_both_ways(self) -> None:
         files = {**HELD_FILES, f"{HTTP_PARTS}/edge-cdn/standard.md": "## At the edge\n"}
@@ -538,7 +538,7 @@ class TestConditionalPartFiles:
             "conditional_parts names handler-host-aws-lambda, which has no part under standard-modules/http-apis/conditional-parts/"
         ]
 
-    def test_a_repository_takes_parts_of_its_own_records(self) -> None:
+    def test_a_repository_takes_parts_of_its_own_documents(self) -> None:
         files = {"use-cases/renew.md": "---\na: b\n---\n# Renew\n", "conditional-parts/handler-x/use-cases/renew.md": "## On Lambda\n"}
         assert part_findings(files, None, "") == []
 

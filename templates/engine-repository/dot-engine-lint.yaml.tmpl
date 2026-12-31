@@ -32,6 +32,6 @@ scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py"]
 excluded_dirs: [".git", ".venv", ".uv-cache", ".claude", ".pytest_cache", ".mypy_cache", "__pycache__"]
 
 # BARE_SLUG starts as a warning here: engine-lint does not yet read this engine's own vocabularies, so one of their
-# values that equals a record's slug would be flagged. Make it blocking once it reports nothing it should not.
+# values that equals a document's slug would be flagged. Make it blocking once it reports nothing it should not.
 checks:
   BARE_SLUG: warning

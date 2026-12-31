@@ -1,9 +1,9 @@
 """Bringing the version index up to date with the default branch's first-parent line.
 
-A record's versions are its states on that line: each first-parent commit that changed the record's text makes one,
-read against its first parent, so a pull request merged by merge commit makes at most one version of each record however
+A document's versions are its states on that line: each first-parent commit that changed the document's text makes one,
+read against its first parent, so a pull request merged by merge commit makes at most one version of each document however
 many commits it holds. A move alone changes no text and makes none. Each version lists the Changes whose commits made
-it: the commits the first-parent commit brought onto the line that touched the record, by their trailers. A Change is
+it: the commits the first-parent commit brought onto the line that touched the document, by their trailers. A Change is
 placed at the first-parent commit where its record first appears, and what it declares there is its effect, so editing
 a Change record after it merged changes nothing counted (the edit is reported instead).
 """
@@ -20,8 +20,8 @@ from convergence_engine_kernel.versions.change_records import (
     CHANGE_RECORDS_DIRECTORY,
     ChangeDeclaration,
     change_declaration,
+    document_uuid_of,
     is_change_record_path,
-    record_uuid_of,
 )
 from convergence_engine_kernel.versions.history import NULL_BLOB, CommitChanges, HistoryUnavailable, LineCommit, PathChange
 
@@ -50,7 +50,7 @@ def _blob_of(change: PathChange) -> str:
     return change.old_blob if change.status == "D" else change.new_blob
 
 
-def _is_record_candidate(path: str) -> bool:
+def _is_document_candidate(path: str) -> bool:
     return path.endswith(".md") and not is_change_record_path(path)
 
 
@@ -60,7 +60,7 @@ def needed_blobs(first_parent: list[CommitChanges], own: list[CommitChanges]) ->
     blobs = {change.new_blob for entry in first_parent for change in entry.paths if is_change_record_path(change.path)}
     for entry in first_parent:
         for change in entry.paths:
-            if _is_record_candidate(change.path) and not is_backlog_item_path(change.path):
+            if _is_document_candidate(change.path) and not is_backlog_item_path(change.path):
                 blobs.update((change.old_blob, change.new_blob))
     for entry in own:
         blobs.update(_blob_of(change) for change in entry.paths if change.path.endswith(".md"))
@@ -78,7 +78,7 @@ def _declarations_added(entry: CommitChanges, texts: dict[str, str]) -> list[tup
 
 
 def touch_rows(own: list[CommitChanges], texts: dict[str, str]) -> list[store.TouchRow]:
-    """Each record each commit touched, with the Change it names.
+    """Each document each commit touched, with the Change it names.
 
     A commit with no `Change-UUID` trailer belongs to the Changes whose records it adds (a squash commit); with none, it
     names no Change.
@@ -87,21 +87,21 @@ def touch_rows(own: list[CommitChanges], texts: dict[str, str]) -> list[store.To
     for entry in own:
         added = [declaration for _, declaration in _declarations_added(entry, texts)] if not entry.change_uuids else []
         for change in entry.paths:
-            if not _is_record_candidate(change.path):
+            if not _is_document_candidate(change.path):
                 continue
-            record_uuid = record_uuid_of(texts.get(_blob_of(change), ""))
-            if record_uuid is None:
+            document_uuid = document_uuid_of(texts.get(_blob_of(change), ""))
+            if document_uuid is None:
                 continue
-            rows.extend(store.TouchRow(entry.commit, owner, record_uuid, change.path) for owner in _owners(entry, added, record_uuid))
+            rows.extend(store.TouchRow(entry.commit, owner, document_uuid, change.path) for owner in _owners(entry, added, document_uuid))
     return rows
 
 
-def _owners(entry: CommitChanges, added: list[ChangeDeclaration], record_uuid: str) -> tuple[str | None, ...]:
-    """The Changes a commit's touch of a record belongs to: its trailers; for a squash, which keeps none, those of the
-    Changes it adds that cover the record, else all it adds; else none."""
+def _owners(entry: CommitChanges, added: list[ChangeDeclaration], document_uuid: str) -> tuple[str | None, ...]:
+    """The Changes a commit's touch of a document belongs to: its trailers; for a squash, which keeps none, those of the
+    Changes it adds that cover the document, else all it adds; else none."""
     if entry.change_uuids:
         return entry.change_uuids
-    covering = tuple(d.change_uuid for d in added if any(item.record_uuid == record_uuid for item in d.covered))
+    covering = tuple(d.change_uuid for d in added if any(item.document_uuid == document_uuid for item in d.covered))
     return covering or tuple(d.change_uuid for d in added) or (None,)
 
 
@@ -122,60 +122,62 @@ def landed_by(line: list[LineCommit], parents: dict[str, tuple[str, ...]]) -> di
     return landing
 
 
-def _record_sides(entry: CommitChanges, texts: dict[str, str]) -> dict[str, tuple[set[str], set[str], str]]:
-    """For each record a first-parent commit changed: its blobs before, its blobs after, and its path after."""
+def _document_sides(entry: CommitChanges, texts: dict[str, str]) -> dict[str, tuple[set[str], set[str], str]]:
+    """For each document a first-parent commit changed: its blobs before, its blobs after, and its path after."""
     sides: dict[str, tuple[set[str], set[str], str]] = {}
     for change in entry.paths:
-        if not _is_record_candidate(change.path) or is_backlog_item_path(change.path):
+        if not _is_document_candidate(change.path) or is_backlog_item_path(change.path):
             continue
         for blob, after in ((change.old_blob, False), (change.new_blob, True)):
-            record_uuid = record_uuid_of(texts.get(blob, "")) if blob != NULL_BLOB else None
-            if record_uuid is None:
+            document_uuid = document_uuid_of(texts.get(blob, "")) if blob != NULL_BLOB else None
+            if document_uuid is None:
                 continue
-            before_blobs, after_blobs, _ = sides.setdefault(record_uuid, (set(), set(), change.path))
+            before_blobs, after_blobs, _ = sides.setdefault(document_uuid, (set(), set(), change.path))
             (after_blobs if after else before_blobs).add(blob)
             if after:
-                sides[record_uuid] = (before_blobs, after_blobs, change.path)
+                sides[document_uuid] = (before_blobs, after_blobs, change.path)
     return sides
 
 
 def landing_rows(
     first_parent: list[CommitChanges], seq_of: dict[str, int], landing: dict[str, str], touches: list[store.TouchRow], texts: dict[str, str]
 ) -> list[store.LandingRow]:
-    """Each version each first-parent commit made: a record whose text it changed, with the Changes whose commits, among
-    those it brought onto the line, touched the record."""
+    """Each version each first-parent commit made: a document whose text it changed, with the Changes whose commits, among
+    those it brought onto the line, touched the document."""
     makers: dict[tuple[str, str], set[str]] = {}
     for touch in touches:
         if touch.change_uuid is not None and touch.commit_id in landing:
-            makers.setdefault((landing[touch.commit_id], touch.record_uuid), set()).add(touch.change_uuid)
+            makers.setdefault((landing[touch.commit_id], touch.document_uuid), set()).add(touch.change_uuid)
     rows = []
     for entry in first_parent:
-        for record_uuid, (before, after, path) in sorted(_record_sides(entry, texts).items()):
+        for document_uuid, (before, after, path) in sorted(_document_sides(entry, texts).items()):
             if after and after != before:
-                changes = tuple(sorted(makers.get((entry.commit, record_uuid), set())))
-                rows.append(store.LandingRow(seq_of[entry.commit], record_uuid, path, changes))
+                changes = tuple(sorted(makers.get((entry.commit, document_uuid), set())))
+                rows.append(store.LandingRow(seq_of[entry.commit], document_uuid, path, changes))
     return rows
 
 
-def backlog_items_among(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> frozenset[str]:
-    """The records among those given that a commit touched as backlog items: a backlog item takes no version, whatever
-    else its Change covers (guideline:versioning § A Record's Number)."""
-    paths = store.record_paths(conn, record_uuids)
-    return frozenset(record_uuid for record_uuid, at in paths.items() if any(is_backlog_item_path(path) for path in at))
+def backlog_items_among(conn: sqlite3.Connection, document_uuids: Iterable[str]) -> frozenset[str]:
+    """The documents among those given that a commit touched as backlog items: a backlog item takes no version, whatever
+    else its Change covers (guideline:versioning § A Document's Number)."""
+    paths = store.document_paths(conn, document_uuids)
+    return frozenset(document_uuid for document_uuid, at in paths.items() if any(is_backlog_item_path(path) for path in at))
 
 
-def uncounted_records(conn: sqlite3.Connection, declaration: ChangeDeclaration) -> frozenset[str]:
-    """The records a Change covers of which it makes no version: its backlog items."""
-    return backlog_items_among(conn, (item.record_uuid for item in declaration.covered))
+def uncounted_documents(conn: sqlite3.Connection, declaration: ChangeDeclaration) -> frozenset[str]:
+    """The documents a Change covers of which it makes no version: its backlog items."""
+    return backlog_items_among(conn, (item.document_uuid for item in declaration.covered))
 
 
-def _record_appearances(conn: sqlite3.Connection, first_parent: list[CommitChanges], seq_of: dict[str, int], texts: dict[str, str]) -> None:
+def _document_appearances(
+    conn: sqlite3.Connection, first_parent: list[CommitChanges], seq_of: dict[str, int], texts: dict[str, str]
+) -> None:
     for entry in first_parent:
         seq = seq_of[entry.commit]
         for path, declaration in _declarations_added(entry, texts):
             if store.change_seq(conn, declaration.change_uuid) is None:
-                covered = [(item.record_uuid, item.effect) for item in declaration.covered]
-                store.insert_change(conn, declaration.change_uuid, seq, path, covered, uncounted_records(conn, declaration))
+                covered = [(item.document_uuid, item.effect) for item in declaration.covered]
+                store.insert_change(conn, declaration.change_uuid, seq, path, covered, uncounted_documents(conn, declaration))
             else:
                 store.insert_change_edit(conn, declaration.change_uuid, seq, path)
 
@@ -191,7 +193,7 @@ def _read_texts(root: Path, tip: str, since: str | None, blobs: frozenset[str]) 
 
 
 def ingest(conn: sqlite3.Connection, root: Path, tip: str, since: str | None, line: list[LineCommit]) -> int:
-    """Add the line commits after `since`, the Changes they bring and the records their commits touch; return the new tip's seq."""
+    """Add the line commits after `since`, the Changes they bring and the documents their commits touch; return the new tip's seq."""
     first_parent = history.first_parent_changes(root, tip, since)
     own = history.own_commit_changes(root, tip, since)
     texts = _read_texts(root, tip, since, needed_blobs(first_parent, own))
@@ -205,7 +207,7 @@ def ingest(conn: sqlite3.Connection, root: Path, tip: str, since: str | None, li
     store.insert_touches(conn, touches)
     landing = landed_by(line, history.commit_parents(root, tip, since))
     store.insert_landings(conn, landing_rows(first_parent, seq_of, landing, touches, texts))
-    _record_appearances(conn, first_parent, seq_of, texts)
+    _document_appearances(conn, first_parent, seq_of, texts)
     return seq
 
 
@@ -275,7 +277,7 @@ def refresh(root: Path, branch: str | None = None, rebuild: bool = False) -> Ver
 
 
 def range_index(root: Path, base: str, head: str) -> VersionIndex:
-    """An index of one pull request's range alone, held in memory: its Changes and the records its commits touch.
+    """An index of one pull request's range alone, held in memory: its Changes and the documents its commits touch.
 
     Fails closed when the range cannot be read whole: an unknown base or head, or a shallow boundary inside the range.
     """
@@ -305,7 +307,7 @@ def pull_request_index(root: Path, base: str, head: str) -> VersionIndex:
     where it first reached the line (`range_index`, `refresh`)."""
     pull_request = range_index(root, base, head)
     for declaration in _declarations_at(root, pull_request.tip):
-        covered = [(item.record_uuid, item.effect) for item in declaration.covered]
-        store.replace_covered(pull_request.conn, declaration.change_uuid, covered, uncounted_records(pull_request.conn, declaration))
+        covered = [(item.document_uuid, item.effect) for item in declaration.covered]
+        store.replace_covered(pull_request.conn, declaration.change_uuid, covered, uncounted_documents(pull_request.conn, declaration))
     store.clear_change_edits(pull_request.conn)
     return pull_request

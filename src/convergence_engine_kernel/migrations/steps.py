@@ -11,22 +11,25 @@ Each step has a before and an after fixture in `tests/fixtures/migrations/{step_
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from convergence_engine_kernel import identity
 from convergence_engine_kernel.empty_fields import empty_fields, header_without_empty_fields
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import yaml_quoted
 from convergence_engine_kernel.relationship_fields import english_plural
 from convergence_engine_kernel.tool_commands import runnable
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-if TYPE_CHECKING:  # record_kinds reads this module's migrate command, so its kinds are named here for types alone
-    from convergence_engine_kernel.record_kinds import RecordKind
+if TYPE_CHECKING:  # document_kinds reads this module's migrate command, so its kinds are named here for types alone
+    from convergence_engine_kernel.document_kinds import DocumentKind
 
 MIGRATE_COMMAND = runnable("engine-migrate")
+# A kinds declaration's name before and after `kind-declarations-named-document-kinds` (migrations/moves.py), which runs
+# before every step; a step on the declaration reads either, so lint's chain finds an unmoved one in an older shape too.
+KIND_DECLARATION_FILES = ("record-kinds.yaml", "document-kinds.yaml")
 OLDER_SHAPE_HINT = f" a file in an older shape is brought up to date by `{MIGRATE_COMMAND}`"
 
 
@@ -242,7 +245,7 @@ def _with_kind_versions(text: str) -> str:
 
 KINDS_WITH_RECORD_SCHEMA_VERSION = MigrationStep(
     step_slug="record-kinds-with-record-schema-version",
-    file_names=("record-kinds.yaml",),
+    file_names=KIND_DECLARATION_FILES,
     in_old_shape=_kinds_lacking_version,
     migrate=_with_kind_versions,
 )
@@ -288,14 +291,14 @@ STANDARDS_GOVERNED_BY_SCHEMA_VERSION = 2
 _SCHEMA_VERSION_1 = re.compile(rf"^record_schema_version: {STANDARDS_GOVERNED_BY_SCHEMA_VERSION - 1}[ \t]*$", re.MULTILINE)
 _DECISION_ENTRY = re.compile(r"^[ \t]+-[ \t]+\{[ \t]*record_kind:[ \t]*decision[ \t]*,")
 _ENTRY_UUID = re.compile(r"\brecord_uuid:[ \t]*(?P<uuid>[0-9a-f-]+)")
-# The Decisions each kind's `governed_by` in record-kinds.yaml named when this step was written, copied because a step is a
+# The Decisions each kind's `governed_by` in document-kinds.yaml named when this step was written, copied because a step is a
 # pure function of a file's text (guideline:shapes-and-migrations § Migrating, 1) and frozen with it, as a released step's
 # output never changes; a later change to a kind's `governed_by` that records must follow is a new step's work.
 _KIND_GOVERNING_DECISIONS = {
     "guideline": frozenset(
         {
-            "4d7229b9-2472-443f-993e-95e54033cedc",  # decision:2026-11-25-record-header-and-identity-fields
-            "f380b5b6-3310-4dea-a305-a71944883c33",  # decision:2026-11-26-the-kernel-record-kinds-and-their-fields
+            "4d7229b9-2472-443f-993e-95e54033cedc",  # decision:2026-11-25-document-header-and-identity-fields
+            "f380b5b6-3310-4dea-a305-a71944883c33",  # decision:2026-11-26-the-kernel-document-kinds-and-their-fields
             "c20daaaf-f59e-4e03-af0f-afad49ad8acf",  # decision:2026-12-06-standards-live-in-guidelines-and-decisions-explain-them
             "9cd67ee4-b9e5-4616-8160-1bb713aa11de",  # decision:2026-12-09-each-relationship-is-a-typed-header-field
         }
@@ -465,12 +468,12 @@ LOCK_WITH_FACET_INSTANCES = MigrationStep(
     migrate=lambda text: _LOCK_MODULES_LINE.sub("facet_instances: []\nmodules:", text, count=1),
 )
 
-# No generic field holds a relationship (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind): a record
+# No generic field holds a relationship (decision:2026-12-15-a-document-cites-another-in-a-field-named-for-its-kind): a record
 # cites another without changing it in `cites_{plural of the cited kind}`, never in `related_records`. Which kinds declared
 # the field, and at which schema version, is copied here and frozen with the steps (guideline:shapes-and-migrations
 # § Migrating, 1): the kernel's own, and those declared outside it in the repositories that pinned the kernel when the steps
 # were written. The same steps drop `related_paths` from every kind and record: a record names a file that is not a record
-# in its prose (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind); the paths a record held stay
+# in its prose (decision:2026-12-15-a-document-cites-another-in-a-field-named-for-its-kind); the paths a record held stay
 # in git's history. Each of them is raised one schema version, its declaration and every record of it. A kind the steps do not
 # know keeps its version, since they cannot tell which of its records to raise; its declaration drops the field and its
 # records' entries move all the same.
@@ -540,7 +543,7 @@ def _kinds_without_related_records(text: str) -> str:
 
 KINDS_WITH_TYPED_RELATIONSHIPS = MigrationStep(
     step_slug="record-kinds-with-typed-relationships",
-    file_names=("record-kinds.yaml",),
+    file_names=KIND_DECLARATION_FILES,
     in_old_shape=_declares_related_records,
     migrate=_kinds_without_related_records,
 )
@@ -703,7 +706,7 @@ LIVING_RECORDS_STORE_NO_DRAFT_STANDING = MigrationStep(
 
 # A record leaves out every top-level header field that holds nothing, which states "none"; a template keeps its optional
 # fields. Leaving one out changes no meaning, so no record_schema_version rises
-# (decision:2026-12-19-a-record-leaves-out-fields-that-hold-nothing).
+# (decision:2026-12-19-a-document-leaves-out-fields-that-hold-nothing).
 def _is_not_a_template(path: str) -> bool:
     parts = PurePosixPath(path).parts
     return "templates" not in parts and not path.endswith(".template.md")
@@ -734,7 +737,7 @@ _WAIVER_HEADER = re.compile(r"\A---\n(?P<header>waiver_uuid:[^\n]*\n(?:(?!---\n)
 _WAIVES_CHECK_LINE = re.compile(r"^waives_check:[ \t]*(?P<value>[^\n]*)$", re.MULTILINE)
 _PLAIN_CHECK_ID = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*")
 _GUARDRAIL_CHECK_PREFIX = "guardrail:"
-# A guardrail's slug to its reference object; raises MalformedRecord when no one guardrail in force holds it.
+# A guardrail's slug to its reference object; raises MalformedDocument when no one guardrail in force holds it.
 GuardrailResolver = Callable[[str], str]
 
 
@@ -770,7 +773,7 @@ def _waiver_with_typed_target(text: str, resolve_guardrail: GuardrailResolver | 
     if replacement is None:
         if resolve_guardrail is None:
             return text  # left for engine-migrate, which knows the guardrails in force
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"waives_check `{line['value'].strip()}` names neither a lint check nor guardrail:{{slug}}; "
             "correct the waiver, then migrate again"
         )
@@ -794,7 +797,7 @@ def waivers_name_what_they_waive(resolve_guardrail: GuardrailResolver | None) ->
     )
 
 
-# A hand-written agent definition becomes an agent definition record (decision:2026-12-22-agent-definitions-are-living-records):
+# A hand-written agent definition becomes an agent definition record (decision:2026-12-22-agent-definitions-are-living-documents):
 # its `name` becomes `agent_definition_slug`, beneath a minted `agent_definition_uuid`, and it takes a title from its
 # name's words, stated in the header and as the body's H1, and version 1 of the kind's schema. The one step that is not
 # pure: it mints the UUID, through `identity.mint_standing_uuid` looked up when it runs, which a test replaces. A file
@@ -843,7 +846,7 @@ AGENT_DEFINITIONS_AS_RECORDS = MigrationStep(
 )
 
 
-# A record of a kind that names what made it holds one `recorded_by` (decision:2026-12-22-a-record-names-what-made-it):
+# A record of a kind that names what made it holds one `recorded_by` (decision:2026-12-22-a-document-names-what-made-it):
 # a Change's `recorded_by_engine_uuid` becomes its `engine_uuid`, and an Assumption's `assumed_by_member_uuid` its
 # `member_uuid`; neither rises a version, since both kinds are raised to 2 in the same unreleased kernel. What a record
 # never stated is not invented: an Assumption's `assumed_by_agent_name` names no definition or model and its
@@ -921,7 +924,7 @@ RECORDS_NAME_WHAT_MADE_THEM = MigrationStep(
 
 
 # A record's `scope` says what part of the repository it governs or is about, as a mapping
-# (decision:2026-12-23-a-records-scope-names-the-part-of-the-repository-it-governs-or-is-about):
+# (decision:2026-12-23-a-documents-scope-names-the-part-of-the-repository-it-governs-or-is-about):
 # `scope: repository` becomes `scope: {scope_kind: repository-wide}`, and `scope: {slug}`, which named the standard module
 # the record sits in, becomes `{scope_kind: standard-module, standard_module_uuid, standard_module_slug}`. Only the
 # repository knows its standard modules' UUIDs, so the step is given them by slug (`steps_resolving_repository`); in lint's
@@ -990,7 +993,7 @@ def _with_structured_scope(text: str, standard_modules: Mapping[str, str] | None
     if replacement is None:
         if standard_modules is None:
             return text  # left for engine-migrate, which knows the repository's standard modules
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"scope `{raw}` is neither `repository` nor the slug of one standard module this repository holds; correct it to "
             "one of them (or, for a record about another repository's own idea of scope, move that meaning to a field of its "
             "own), then migrate again"
@@ -1083,7 +1086,7 @@ GRANTS_NAME_STANDARD_MODULES = MigrationStep(
 
 
 # In a declaration, each kind's `supersedes` names only a record of its own kind
-# (decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind): a flow-mapping `supersedes` without
+# (decision:2026-12-15-a-document-cites-another-in-a-field-named-for-its-kind): a flow-mapping `supersedes` without
 # `reference_kinds` gains `reference_kinds: [{kind}]`. No kind rises a schema version for it: the kernel's three kinds with
 # `supersedes` already rise in this unreleased kernel, and a kind declared elsewhere keeps its version. A record that
 # supersedes another kind is then refused by REFERENCE_OBJECT, and a `supersedes` written in another form by the
@@ -1123,7 +1126,7 @@ def _kinds_superseding_their_own_kind(text: str) -> str:
 
 KINDS_SUPERSEDE_THEIR_OWN_KIND = MigrationStep(
     step_slug="record-kinds-supersede-their-own-kind",
-    file_names=("record-kinds.yaml",),
+    file_names=KIND_DECLARATION_FILES,
     in_old_shape=_declares_unlimited_supersedes,
     migrate=_kinds_superseding_their_own_kind,
 )
@@ -1187,7 +1190,7 @@ GRANTS_LEAVE_OUT_EMPTY_NARROWING = MigrationStep(
 
 
 # Every record of the four kinds names what made it, or why that is not known
-# (decision:2026-12-28-recorded-by-names-the-harness-a-delegate-and-a-known-model): an objection and a backlog item rise
+# (decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model): an objection and a backlog item rise
 # from 4 to 5, where `recorded_by` becomes required; a record with no `recorded_by`, one holding only the recording engine,
 # or one in the agent form written before `harness` and `effort` existed, is given a value. Where the repository holds a
 # member's attestation stating what made its records (`Backfill`, given by engine-migrate), each such record takes the
@@ -1335,27 +1338,27 @@ def recorded_by_is_required(backfill: Backfill | None) -> MigrationStep:
 
 
 # A kind a repository declares itself has no kernel step, so its records would keep the version they were written to
-# however far the repository raised the kind (decision:2026-12-28-engine-migrate-raises-a-repositorys-own-records-with-their-kind).
+# however far the repository raised the kind (decision:2026-12-28-engine-migrate-raises-a-repositorys-own-documents-with-their-kind).
 # engine-migrate gives this step the repository's own kinds, by name, and it runs last: a record of one of them behind its
 # kind's declared version rises to it once its header holds exactly the fields that version allows, since a shape is told
 # from its keys alone; a record not yet in that shape is refused, naming what it lacks or holds beyond it. In lint's chain
-# it is not run, and RECORD_SCHEMA_BEHIND names the migrate command.
+# it is not run, and DOCUMENT_SCHEMA_BEHIND names the migrate command.
 OWN_KINDS_STEP_SLUG = "records-of-own-kinds-at-their-kinds-version"
 
 
-def _behind_own_kind(text: str, own_kinds: Mapping[str, RecordKind]) -> tuple[re.Match[str], RecordKind, re.Match[str]] | None:
-    """The header, its own kind and its version line, when the record is of a kind given and behind that kind's version."""
+def _behind_own_kind(text: str, own_kinds: Mapping[str, DocumentKind]) -> tuple[re.Match[str], DocumentKind, re.Match[str]] | None:
+    """The header, its own kind and its version line, when the document is of a kind given and behind that kind's version."""
     header = _RECORD_HEADER.match(text)
     if header is None:
         return None
     kind = own_kinds.get(_identity_key(header["header"]).removesuffix("_uuid").removesuffix("_slug"))
-    version = _RECORD_SCHEMA_VERSION_LINE.search(header["header"])
-    if kind is None or version is None or int(version["version"]) >= kind.record_schema_version:
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(header["header"])
+    if kind is None or version is None or int(version["version"]) >= kind.document_schema_version:
         return None
     return header, kind, version
 
 
-def _raised_to_own_kind(text: str, own_kinds: Mapping[str, RecordKind]) -> str:
+def _raised_to_own_kind(text: str, own_kinds: Mapping[str, DocumentKind]) -> str:
     found = _behind_own_kind(text, own_kinds)
     if found is None:
         return text
@@ -1363,19 +1366,19 @@ def _raised_to_own_kind(text: str, own_kinds: Mapping[str, RecordKind]) -> str:
     try:
         fields = load_yaml(header["header"])
     except YAMLError as error:
-        raise MalformedRecord(f"its header does not parse ({str(error).splitlines()[0]}); correct it, then migrate again") from error
+        raise MalformedDocument(f"its header does not parse ({str(error).splitlines()[0]}); correct it, then migrate again") from error
     problems = kind.shape_problems(fields if isinstance(fields, dict) else {})
     if problems:
-        raise MalformedRecord(
-            f"a {kind.name} at version {kind.record_schema_version} of its schema holds other fields: {'; '.join(problems)}; "
-            "bring the record to that shape, then migrate again"
+        raise MalformedDocument(
+            f"a {kind.name} at version {kind.document_schema_version} of its schema holds other fields: {'; '.join(problems)}; "
+            "bring the document to that shape, then migrate again"
         )
-    raised = f"record_schema_version: {kind.record_schema_version}"
+    raised = f"document_schema_version: {kind.document_schema_version}"
     fields_text = header["header"][: version.start()] + raised + header["header"][version.end() :]
     return text[: header.start("header")] + fields_text + text[header.end("header") :]
 
 
-def records_of_own_kinds_at_their_kinds_version(own_kinds: Mapping[str, RecordKind]) -> MigrationStep:
+def records_of_own_kinds_at_their_kinds_version(own_kinds: Mapping[str, DocumentKind]) -> MigrationStep:
     """The step raising the records of the repository's own kinds, given those kinds by name."""
     return MigrationStep(
         step_slug=OWN_KINDS_STEP_SLUG,
@@ -1432,8 +1435,253 @@ CONCERNS_NAME_STANDARD_MODULES = MigrationStep(
 )
 
 
-STEPS = (
-    dropping_top_level_key("record-kinds-without-declaration-version", "record-kinds.yaml", "declaration_version"),
+# Every governed file is a document, and "record" keeps only its narrow meaning, an account written at the time
+# (decision:2026-12-31-every-governed-file-is-a-document-and-a-record-is-an-account-written-at-the-time). So the keys
+# that said "record" for any governed file say "document", and `recorded_by` becomes `written_by`:
+# `record_schema_version`, a reference object's `record_kind`, `record_uuid` and `record_title`, `covers_records`,
+# `recorded_by` (and `states_recorded_by`, and a grant's `recorded_by_engine_uuids` and a mark's
+# `recorded_by_engine_uuid`), `discovered_by_record` and a kind's `folder_record`. In a document's header the keys are
+# renamed and nothing in its body; in a kinds declaration, its keys and the fields it declares; in `.engine-lint.yaml`
+# and a waiver's header, the lint checks renamed with them; in `context-recipes.yaml`, the subject form `records`. Each
+# kernel kind rises one schema version, at the version copied here and frozen with the step, except a Change and an
+# Assumption, which the same unreleased kernel raises to 2 already. A document of a kind declared outside the kernel keeps
+# its version here; engine-migrate's last step raises it once its kind rises (`records_of_own_kinds_at_their_kinds_version`).
+_KINDS_BEFORE_DOCUMENT_KEYS = {
+    "agent_definition": 1,
+    "ask": 1,
+    "attestation": 1,
+    "backlog_item": 5,
+    "checklist": 3,
+    "consideration": 2,
+    "decision": 3,
+    "fact": 3,
+    "grant": 3,
+    "guardrail": 2,
+    "guideline": 3,
+    "member": 2,
+    "objection": 5,
+    "pattern": 4,
+    "principle": 3,
+    "registry": 1,
+    "tension": 3,
+    "waiver": 4,
+}
+_KEYS_NAMING_DOCUMENTS = {
+    "record_schema_version": "document_schema_version",
+    "record_kind": "document_kind",
+    "record_uuid": "document_uuid",
+    "record_title": "document_title",
+    "covers_records": "covers_documents",
+    "states_recorded_by": "states_written_by",
+    "recorded_by_engine_uuids": "written_by_engine_uuids",
+    "recorded_by_engine_uuid": "written_by_engine_uuid",
+    "recorded_by": "written_by",
+    "discovered_by_record": "discovered_by_document",
+    "folder_record": "folder_document",
+}
+_CHECKS_NAMING_DOCUMENTS = {
+    "RECORD_SCHEMA_VERSION": "DOCUMENT_SCHEMA_VERSION",
+    "RECORD_SCHEMA_BEHIND": "DOCUMENT_SCHEMA_BEHIND",
+    "RECORD_INDEXED": "DOCUMENT_INDEXED",
+    "UNRECOGNIZED_RECORD": "UNRECOGNIZED_DOCUMENT",
+    "CHANGE_RECORDS_IN_COMMITS": "CHANGE_DOCUMENTS_IN_COMMITS",
+    "RECORDED_BY": "WRITTEN_BY",
+}
+# The kernel standards another repository cites whose title or headings the rename changed, by UUID: a reference object
+# naming one carries its new title and headings, so it still resolves at the new kernel pin.
+_KERNEL_STANDARDS_RENAMED = {
+    "c9b2d606-3378-4e04-9f80-bdc87e7beeef": (
+        {"Record Kinds and the Record Header": "Document Kinds and the Document Header"},
+        {
+            "The Record Header": "The Document Header",
+            "What Made a Record": "What Made a Document",
+            "Content Uses the Record Kinds": "Content Uses the Document Kinds",
+        },
+    ),
+    "3e81f040-7705-4ef7-bfac-20cf26673242": ({"The Standard for a Record Kind": "The Standard for a Document Kind"}, {}),
+    "3ff180f4-2686-4cca-b749-b1cd4025a2e5": (
+        {"Writing Records": "Writing Documents"},
+        {"Every Record": "Every Document", "Choosing a Record's Kind": "Choosing a Document's Kind"},
+    ),
+    "7670a294-7ca8-4258-8759-7f0dbcb3c809": ({}, {"What Made a Record": "What Made a Document"}),
+    "1eb4b3e0-d182-4daf-90a5-63a09e7d92de": (
+        {},
+        {
+            "Reading a Record at Several Versions": "Reading a Document at Several Versions",
+            "Following a Citation to a Living Record": "Following a Citation to a Living Document",
+        },
+    ),
+    "cce0ca55-d384-480d-8ab7-71cc98bd7616": ({}, {"A Record's Number": "A Document's Number"}),
+}
+# The kernel files a kinds declaration names in `defined_in` or `governed_by`, and their renamed headings.
+_KERNEL_FILES_RENAMED = {
+    "artifact-types/registry.md": _KERNEL_STANDARDS_RENAMED["c9b2d606-3378-4e04-9f80-bdc87e7beeef"][1],
+    "guidelines/harness-support.md": _KERNEL_STANDARDS_RENAMED["7670a294-7ca8-4258-8759-7f0dbcb3c809"][1],
+}
+_FLOW_REFERENCE = re.compile(r"\{[^{}\n]*\bdocument_uuid:[ \t]*(?P<uuid>[0-9a-f-]{36})[^{}\n]*\}")
+_REFERENCE_VALUE = re.compile(
+    r"(?P<lead>\b(?:document_title|section|backs_section):[ \t]*)(?P<quote>[\"']?)(?P<value>[^,}\"'\n]+)(?P=quote)"
+)
+_FILE_SECTION = re.compile(r"(?P<file>" + "|".join(re.escape(path) for path in _KERNEL_FILES_RENAMED) + r") § (?P<heading>[^\"',}\n]+)")
+_OLD_DOCUMENT_KEY = re.compile(
+    r"(?P<lead>^[ \t]*(?:-[ \t]+)?|[{,][ \t]*)(?P<key>" + "|".join(_KEYS_NAMING_DOCUMENTS) + r")(?=[ \t]*:)", re.MULTILINE
+)
+_OLD_CHECK_ID = re.compile(r"(?<![A-Z0-9_])(?P<check>" + "|".join(_CHECKS_NAMING_DOCUMENTS) + r")(?![A-Z0-9_])")
+_OLD_SUBJECT_FORM = re.compile(r"^(?P<lead>[ \t]*(?:-[ \t]+)?subject_form:[ \t]*)[\"']?records[\"']?[ \t]*$", re.MULTILINE)
+_DOCUMENT_SCHEMA_VERSION_LINE = re.compile(r"^document_schema_version:[ \t]*(?P<version>\d+)[ \t]*$", re.MULTILINE)
+_YAML_DOCUMENT_HEADER = re.compile(r"\A(?:#[^\n]*\n)*(?P<header>[a-z][a-z0-9_]*_uuid:[^\n]*\n(?:[^\n]*\n?)*)")
+
+
+def _with_document_keys(text: str) -> str:
+    return _OLD_DOCUMENT_KEY.sub(lambda match: match["lead"] + _KEYS_NAMING_DOCUMENTS[match["key"]], text)
+
+
+def _with_document_checks(text: str) -> str:
+    return _OLD_CHECK_ID.sub(lambda match: _CHECKS_NAMING_DOCUMENTS[match["check"]], text)
+
+
+def _with_kernel_references_renamed(text: str) -> str:
+    """Each reference object naming a renamed kernel standard, with its new title and headings."""
+
+    def renamed(reference: re.Match[str]) -> str:
+        titles, headings = _KERNEL_STANDARDS_RENAMED.get(reference["uuid"], ({}, {}))
+
+        def value(match: re.Match[str]) -> str:
+            names = titles if match["lead"].startswith("document_title") else headings
+            return match["lead"] + match["quote"] + names.get(match["value"], match["value"]) + match["quote"]
+
+        return _REFERENCE_VALUE.sub(value, reference.group(0)) if titles or headings else reference.group(0)
+
+    return _FLOW_REFERENCE.sub(renamed, text)
+
+
+def _with_kernel_sections_renamed(text: str) -> str:
+    """Each `{kernel file} § {heading}` a kinds declaration names, with the heading's new name."""
+    return _FILE_SECTION.sub(
+        lambda match: f"{match['file']} § {_KERNEL_FILES_RENAMED[match['file']].get(match['heading'], match['heading'])}", text
+    )
+
+
+def _kinds_declaration_naming_documents(text: str) -> str:
+    return _with_kernel_sections_renamed(_with_document_checks(_with_document_keys(text)))
+
+
+def _header_naming_records(text: str) -> re.Match[str] | None:
+    """The header of a Markdown document, or a YAML document (a procedure), still holding a key or a check named for records,
+    once earlier steps have brought a kernel kind's document to the version this step raises."""
+    header = _RECORD_HEADER.match(text) or _YAML_DOCUMENT_HEADER.match(text)
+    if header is None:
+        return None
+    fields = header["header"]
+    if not (_OLD_DOCUMENT_KEY.search(fields) or _OLD_CHECK_ID.search(fields)):
+        return None
+    before = _KINDS_BEFORE_DOCUMENT_KEYS.get(_identity_key(fields).removesuffix("_uuid").removesuffix("_slug"))
+    version = _RECORD_SCHEMA_VERSION_LINE.search(fields)
+    if before is not None and version is not None and int(version["version"]) < before:
+        return None
+    return header
+
+
+def _document_naming_records(text: str) -> bool:
+    return _header_naming_records(text) is not None
+
+
+def _document_with_document_keys(text: str) -> str:
+    header = _header_naming_records(text)
+    if header is None:
+        return text
+    fields = header["header"]
+    before = _KINDS_BEFORE_DOCUMENT_KEYS.get(_identity_key(fields).removesuffix("_uuid").removesuffix("_slug"))
+    raised = _with_kernel_references_renamed(_with_document_checks(_with_document_keys(fields)))
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(raised)
+    if before is not None and version is not None and int(version["version"]) == before:
+        raised = raised[: version.start()] + f"document_schema_version: {before + 1}" + raised[version.end() :]
+    return text[: header.start("header")] + raised + text[header.end("header") :]
+
+
+DOCUMENTS_NAME_DOCUMENTS_AND_WRITERS = MigrationStep(
+    step_slug="keys-name-documents-and-written-by",
+    file_names=(),
+    in_old_shape=_document_naming_records,
+    migrate=_document_with_document_keys,
+    file_suffixes=(".md",),
+    applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
+)
+TEMPLATES_NAME_DOCUMENTS_AND_WRITERS = MigrationStep(
+    step_slug="templates-name-documents-and-written-by",
+    file_names=(),
+    in_old_shape=lambda text: bool(_OLD_DOCUMENT_KEY.search(text)),
+    migrate=_with_document_keys,
+    file_suffixes=(".template.md",),
+)
+PROCEDURES_NAME_DOCUMENTS = MigrationStep(
+    step_slug="procedures-name-documents",
+    file_names=(),
+    in_old_shape=lambda text: _YAML_DOCUMENT_HEADER.match(text) is not None and bool(_OLD_DOCUMENT_KEY.search(text)),
+    migrate=lambda text: _with_kernel_references_renamed(_with_document_keys(text)) if _YAML_DOCUMENT_HEADER.match(text) else text,
+    file_suffixes=(".yaml",),
+    applies_to=lambda path: "procedures" in PurePosixPath(path).parts,
+)
+KIND_DECLARATIONS_NAME_DOCUMENTS = MigrationStep(
+    step_slug="kind-declarations-name-documents",
+    file_names=KIND_DECLARATION_FILES,
+    in_old_shape=lambda text: bool(_OLD_DOCUMENT_KEY.search(text)),
+    migrate=_kinds_declaration_naming_documents,
+)
+LINT_CONFIGURATION_NAMES_DOCUMENT_CHECKS = MigrationStep(
+    step_slug="lint-configuration-names-document-checks",
+    file_names=(".engine-lint.yaml",),
+    in_old_shape=lambda text: bool(_OLD_CHECK_ID.search(text)),
+    migrate=_with_document_checks,
+)
+RECIPES_NAME_DOCUMENTS = MigrationStep(
+    step_slug="recipes-name-documents",
+    file_names=("context-recipes.yaml",),
+    in_old_shape=lambda text: bool(_OLD_SUBJECT_FORM.search(text)),
+    migrate=lambda text: _OLD_SUBJECT_FORM.sub(lambda match: match["lead"] + "documents", text),
+)
+
+
+def _kinds_without_a_side(text: str) -> list[str]:
+    """The kinds a declaration names that do not yet state `is_record` and `record_reason`."""
+    try:
+        raw = load_yaml(text)
+    except YAMLError:
+        return []
+    kinds = raw.get("kinds") if isinstance(raw, dict) else None
+    return [
+        str(kind.get("name", "?"))
+        for kind in (kinds if isinstance(kinds, list) else [])
+        if isinstance(kind, dict) and not ("is_record" in kind and "record_reason" in kind)
+    ]
+
+
+def _refuse_kinds_without_a_side(text: str) -> str:
+    missing = _kinds_without_a_side(text)
+    if missing:
+        raise MalformedDocument(
+            f"the kinds {', '.join(missing)} state no `is_record` and `record_reason`: state for each whether its documents are "
+            "records, accounts of one thing done or decided written at the time (`true`, required for a sealed or event kind), "
+            "or not (`false`), with one sentence saying why (artifact-types/registry.md § Kinds), then migrate again"
+        )
+    return text
+
+
+# A kinds declaration states each kind's side of `registry:terms` `record` (decision:2026-12-31-every-governed-file-is-a-
+# document-and-a-record-is-an-account-written-at-the-time). Only its author can answer, so the step writes nothing: it
+# refuses, naming each kind the repository must answer for.
+KIND_DECLARATIONS_STATE_THEIR_SIDE = MigrationStep(
+    step_slug="kind-declarations-state-their-side",
+    file_names=KIND_DECLARATION_FILES,
+    in_old_shape=lambda text: bool(_kinds_without_a_side(text)),
+    migrate=_refuse_kinds_without_a_side,
+)
+
+_STEPS_BEFORE_DOCUMENT_KEYS = (
+    replace(
+        dropping_top_level_key("record-kinds-without-declaration-version", "record-kinds.yaml", "declaration_version"),
+        file_names=KIND_DECLARATION_FILES,
+    ),
     dropping_top_level_key("module-manifest-without-manifest-version", "module.yaml", "manifest_version"),
     dropping_top_level_key("bundle-manifest-without-bundle-manifest-version", "bundle.yaml", "bundle_manifest_version"),
     dropping_top_level_key("selection-without-selection-version", "selected-modules.yaml", "selection_version"),
@@ -1472,12 +1720,49 @@ STEPS = (
     dropping_top_level_block("lint-configuration-without-index-registries", ".engine-lint.yaml", "index_registries"),
 )
 
+_DOCUMENT_KEY_STEPS = (
+    KIND_DECLARATIONS_NAME_DOCUMENTS,
+    DOCUMENTS_NAME_DOCUMENTS_AND_WRITERS,
+    TEMPLATES_NAME_DOCUMENTS_AND_WRITERS,
+    PROCEDURES_NAME_DOCUMENTS,
+    LINT_CONFIGURATION_NAMES_DOCUMENT_CHECKS,
+    RECIPES_NAME_DOCUMENTS,
+    KIND_DECLARATIONS_STATE_THEIR_SIDE,
+)
+
+
+# Every step before the document-key steps read keys that said "record", so a file already holding the keys that say
+# "document" has passed them all: they leave it as it is, which keeps the chain a no-op on a migrated file.
+_IN_DOCUMENT_SHAPE = re.compile(r"^[ \t]*document_schema_version[ \t]*:", re.MULTILINE)
+
+
+# The earlier steps that read a file as old for lacking a key that said "record" (`record_schema_version`, `recorded_by`),
+# and so would add it again to a file already in the document shape.
+_STEPS_KEYED_ON_RECORD_NAMES = frozenset(
+    {"record-kinds-with-record-schema-version", "records-with-record-schema-version", "recorded-by-is-required"}
+)
+
+
+def _before_document_keys(step: MigrationStep) -> MigrationStep:
+    """A step written before the document-key steps that keys on a name saying "record", passing over a file already in
+    the document shape; every other step runs on any file, so a retired field is still migrated out of a new one."""
+    if step.step_slug not in _STEPS_KEYED_ON_RECORD_NAMES:
+        return step
+    return replace(
+        step,
+        in_old_shape=lambda text: not _IN_DOCUMENT_SHAPE.search(text) and step.in_old_shape(text),
+        migrate=lambda text: text if _IN_DOCUMENT_SHAPE.search(text) else step.migrate(text),
+    )
+
+
+STEPS = tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS) + _DOCUMENT_KEY_STEPS
+
 
 def steps_resolving_repository(
     resolve_guardrail: GuardrailResolver,
     standard_modules: Mapping[str, str],
     backfill: Backfill | None = None,
-    own_kinds: Mapping[str, RecordKind] | None = None,
+    own_kinds: Mapping[str, DocumentKind] | None = None,
 ) -> tuple[MigrationStep, ...]:
     """The chain as engine-migrate runs it: the waiver step given what resolves a guardrail's slug among the guardrails in
     force, and the scope step given the repository's standard modules (each one's UUID, by slug), so a guardrail waiver or
@@ -1489,7 +1774,7 @@ def steps_resolving_repository(
         records_state_structured_scopes(standard_modules),
         recorded_by_is_required(backfill),
     )
-    resolving = {step.step_slug: step for step in given}
+    resolving = {step.step_slug: _before_document_keys(step) for step in given}
     own = (records_of_own_kinds_at_their_kinds_version(own_kinds),) if own_kinds else ()
     return tuple(resolving.get(step.step_slug, step) for step in STEPS) + own
 
@@ -1503,12 +1788,16 @@ def migrated(path: str, text: str, steps: tuple[MigrationStep, ...] = STEPS) -> 
 
 
 def pending_steps(path: str, text: str, steps: tuple[MigrationStep, ...] = STEPS) -> list[str]:
-    """The steps a file still needs, by slug, found by running the chain on its text."""
+    """The steps a file still needs, by slug, found by running the chain on its text; a step that refuses until the
+    repository answers ends the list, since no later step can run before it."""
     needed = []
     for step in steps:
         if reads(step, path) and step.in_old_shape(text):
             needed.append(step.step_slug)
-            text = step.migrate(text)
+            try:
+                text = step.migrate(text)
+            except MalformedDocument:
+                break
     return needed
 
 

@@ -5,10 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.document_kinds import LocatedDocument, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.friction_notices import states_friction_without_risk
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint import config as lint_config
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_record
+from convergence_engine_kernel.lint.checks import DocumentReference, DocumentSummary, Vocabularies, check_document
 from convergence_engine_kernel.lint.configuration_checks import (
     CONFIGURATION_KEYS_REGISTRY,
     check_configuration_described,
@@ -19,18 +20,17 @@ from convergence_engine_kernel.lint.findings import CHECK_IDS, FAIL_CLOSED_CHECK
 from convergence_engine_kernel.lint.repository_checks import check_standards_backed, check_stored_standing
 from convergence_engine_kernel.machine_settings import MACHINE_SETTINGS_KEYS
 from convergence_engine_kernel.modules import selection
-from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.review import config as review_config
 from convergence_engine_kernel.standings import living_standing, part_standings
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 from tests.conftest import check_ids, fixed_uuid
 
-DECISION_REFERENCE = RecordReference("cites_decisions", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
-GOVERNING_REFERENCE = RecordReference("governed_by", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
+DECISION_REFERENCE = DocumentReference("cites_decisions", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
+GOVERNING_REFERENCE = DocumentReference("governed_by", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")
 
 
-def summary(path: str, kind_name: str, references: tuple[RecordReference, ...] = ()) -> RecordSummary:
-    return RecordSummary(path=path, kind_name=kind_name, cited_as=kind_name, slug="s", record_uuid="u", references=references)
+def summary(path: str, kind_name: str, references: tuple[DocumentReference, ...] = ()) -> DocumentSummary:
+    return DocumentSummary(path=path, kind_name=kind_name, cited_as=kind_name, slug="s", document_uuid="u", references=references)
 
 
 class TestStandardsBacked:
@@ -47,7 +47,7 @@ class TestStandardsBacked:
         ],
         ids=["governed_by", "another header field, such as a checklist's cites_decisions", "cited in the text"],
     )
-    def test_a_guideline_naming_a_decision_passes(self, references: tuple[RecordReference, ...], text: str) -> None:
+    def test_a_guideline_naming_a_decision_passes(self, references: tuple[DocumentReference, ...], text: str) -> None:
         assert check_standards_backed([summary("guidelines/g.md", "guideline", references)], {"guidelines/g.md": text}, []) == []
 
     def test_a_vocabulary_registry_is_a_standard_and_an_index_is_not(self) -> None:
@@ -64,15 +64,15 @@ class TestStandardsBacked:
         assert check_standards_backed([summary("backlog/b.md", "backlog_item"), summary("decisions/d.md", "decision")], {}, []) == []
 
 
-def backing(part: str | None) -> RecordReference:
-    return RecordReference("governed_by", "decision", "00000000-0000-4000-8000-000000000001", "A ruling", backs_section=part)
+def backing(part: str | None) -> DocumentReference:
+    return DocumentReference("governed_by", "decision", "00000000-0000-4000-8000-000000000001", "A ruling", backs_section=part)
 
 
 PARTED = "# G\n\n## Rules\n\nOne.\n\n### Detail\n\nTwo.\n\n## Exceptions\n\nThree.\n"
 
 
 class TestPartsBacked:
-    def findings(self, *references: RecordReference) -> list[str]:
+    def findings(self, *references: DocumentReference) -> list[str]:
         found = check_standards_backed([summary("guidelines/g.md", "guideline", references)], {"guidelines/g.md": PARTED}, [])
         return [finding.message for finding in found]
 
@@ -97,13 +97,13 @@ class TestPartsBacked:
         assert part_standings("retired", {"Rules": [False]}) == {"Rules": "retired"}
 
 
-def standard(kind_name: str, standing: str, path: str = "guidelines/g.md") -> RecordSummary:
-    return RecordSummary(path=path, kind_name=kind_name, cited_as=kind_name, slug="g", record_uuid="u", standing=standing)
+def standard(kind_name: str, standing: str, path: str = "guidelines/g.md") -> DocumentSummary:
+    return DocumentSummary(path=path, kind_name=kind_name, cited_as=kind_name, slug="g", document_uuid="u", standing=standing)
 
 
 class TestStoredStanding:
     @pytest.mark.parametrize("kind_name", ["guideline", "pattern", "principle", "registry", "checklist"])
-    def test_a_living_record_storing_draft_is_refused(self, kind_name: str) -> None:
+    def test_a_living_document_storing_draft_is_refused(self, kind_name: str) -> None:
         findings = check_stored_standing([standard(kind_name, "draft")])
         assert [(finding.check_id, finding.path) for finding in findings] == [("STORED_STANDING", "guidelines/g.md")]
 
@@ -143,15 +143,15 @@ KINDS = kernel_kinds()
 STANDARD_VOCABULARIES = Vocabularies(
     {"standings": frozenset({"draft"}), "pattern-types": frozenset({"data-shape"}), "scope-kinds": frozenset({"repository-wide"})}
 )
-A_DECISION = f'{{record_kind: decision, record_uuid: {fixed_uuid(1, 4)}, record_title: "A ruling"}}'
-A_GUIDELINE = f'{{record_kind: guideline, record_uuid: {fixed_uuid(2, 4)}, record_title: "A guideline"}}'
-A_BACKLOG_ITEM = f'{{record_kind: backlog_item, record_uuid: {fixed_uuid(3, 4)}, record_title: "An item"}}'
+A_DECISION = f'{{document_kind: decision, document_uuid: {fixed_uuid(1, 4)}, document_title: "A ruling"}}'
+A_GUIDELINE = f'{{document_kind: guideline, document_uuid: {fixed_uuid(2, 4)}, document_title: "A guideline"}}'
+A_BACKLOG_ITEM = f'{{document_kind: backlog_item, document_uuid: {fixed_uuid(3, 4)}, document_title: "An item"}}'
 
 
 def standard_findings(kind_name: str, header: str) -> list[str]:
     """The findings on a guideline or a pattern whose header ends in `header`."""
-    version = KINDS[kind_name].record_schema_version
-    identity = f'{kind_name}_uuid: {fixed_uuid(9, 4)}\n{kind_name}_slug: s\ntitle: "S"\nrecord_schema_version: {version}\n'
+    version = KINDS[kind_name].document_schema_version
+    identity = f'{kind_name}_uuid: {fixed_uuid(9, 4)}\n{kind_name}_slug: s\ntitle: "S"\ndocument_schema_version: {version}\n'
     if kind_name == "pattern":
         identity += "scope: {scope_kind: repository-wide}\nstanding: draft\npattern_type: data-shape\n"
         body = "# S\n\n## Applies To\n\n## Shape\n\n## Example\n"
@@ -160,15 +160,15 @@ def standard_findings(kind_name: str, header: str) -> list[str]:
         identity += "standing: draft\n"
         body = "# S\n\nText.\n"
         path = "guidelines/s.md"
-    located = LocatedRecord(kind=KINDS[kind_name], expected_slug="s")
+    located = LocatedDocument(kind=KINDS[kind_name], expected_slug="s")
     text = f"---\n{identity}{header}---\n\n{body}"
-    return check_ids(check_record(path, located, text, STANDARD_VOCABULARIES, referenceable_uuid_versions(KINDS)).findings)
+    return check_ids(check_document(path, located, text, STANDARD_VOCABULARIES, referenceable_uuid_versions(KINDS)).findings)
 
 
 class TestStandardGovernance:
     """A standard's governed_by names only Decisions, and a standard declares no cites_decisions, so a Decision named in
     its header is in governed_by (decision:2026-12-09-each-relationship-is-a-typed-header-field;
-    decision:2026-12-15-a-record-cites-another-in-a-field-named-for-its-kind)."""
+    decision:2026-12-15-a-document-cites-another-in-a-field-named-for-its-kind)."""
 
     @pytest.mark.parametrize("kind_name", ["guideline", "pattern"])
     def test_decisions_in_governed_by_and_guidelines_in_cites_guidelines_pass(self, kind_name: str) -> None:
@@ -187,13 +187,13 @@ class TestStandardGovernance:
 
     def test_another_kinds_governed_by_is_not_checked(self) -> None:
         registry_header = (
-            f'registry_uuid: {fixed_uuid(9, 4)}\nregistry_slug: s\ntitle: "S"\nrecord_schema_version: 1\nstanding: draft\n'
+            f'registry_uuid: {fixed_uuid(9, 4)}\nregistry_slug: s\ntitle: "S"\ndocument_schema_version: 2\nstanding: draft\n'
             f"governed_by:\n  - {A_GUIDELINE}\n"
         )
-        located = LocatedRecord(kind=KINDS["registry"], expected_slug="s")
+        located = LocatedDocument(kind=KINDS["registry"], expected_slug="s")
         text = f"---\n{registry_header}---\n\n# S\n\nText.\n"
         found = check_ids(
-            check_record("registries/s.md", located, text, STANDARD_VOCABULARIES, referenceable_uuid_versions(KINDS)).findings
+            check_document("registries/s.md", located, text, STANDARD_VOCABULARIES, referenceable_uuid_versions(KINDS)).findings
         )
         assert found == []
 

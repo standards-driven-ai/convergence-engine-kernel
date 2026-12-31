@@ -11,7 +11,7 @@ there require, it names every broken rule.
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.markdown import lines_outside_fences
 from convergence_engine_kernel.modules.manifest import ModuleManifest
@@ -61,13 +61,13 @@ def parse_slot_registry(text: str, label: str) -> list[SlotDefinition]:
             continue
         slot = cells[0][1:-1]
         if len(cells) != 4 or not all(cells[1:]):
-            raise MalformedRecord(f"{label}: the row for {slot} holds the slot, what it takes, a definition and a membership test")
+            raise MalformedDocument(f"{label}: the row for {slot} holds the slot, what it takes, a definition and a membership test")
         cardinality = cells[1].strip("`")
         if cardinality not in CARDINALITIES:
-            raise MalformedRecord(f"{label}: {slot} takes `{cardinality}`, which is not in registry:slot-cardinalities")
+            raise MalformedDocument(f"{label}: {slot} takes `{cardinality}`, which is not in registry:slot-cardinalities")
         definitions.append(SlotDefinition(slot, cardinality, label))
     if not definitions:
-        raise MalformedRecord(f"{label} defines no slots")
+        raise MalformedDocument(f"{label} defines no slots")
     return definitions
 
 
@@ -78,7 +78,7 @@ def slot_vocabulary(slot_registries: Iterable[tuple[str, str]]) -> SlotVocabular
         for definition in parse_slot_registry(text, label):
             earlier = slots.get(definition.slot_slug)
             if earlier is not None and earlier.cardinality != definition.cardinality:
-                raise MalformedRecord(
+                raise MalformedDocument(
                     f"the slot {definition.slot_slug} takes {earlier.cardinality} in {earlier.defined_in} "
                     f"and {definition.cardinality} in {definition.defined_in}; a slot has one cardinality"
                 )

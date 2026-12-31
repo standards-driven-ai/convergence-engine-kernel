@@ -2,15 +2,15 @@
 change_uuid: 01a27cea-dbe7-7324-a5d6-ce704d957424
 change_slug: each-commit-names-its-change-by-trailer
 title: "Each commit names its one Change by trailer: the hook, the repair and the range checks"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control]
-covers_records: [{record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, effect: added}, {record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, effect: added}, {record_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, effect: added}, {record_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d, effect: added}, {record_uuid: 1bb37259-c1cf-4103-aa27-93796b09cea0, effect: added}, {record_uuid: 708df53b-36c5-486a-bbaf-9c69d9425f5a, effect: added}, {record_uuid: a2f3e875-c2d8-406d-93cb-8121208bebe8, effect: altered}]
+covers_documents: [{document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, effect: added}, {document_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, effect: added}, {document_uuid: 53f7032c-2b5a-4956-a611-c68d4cdecaf7, effect: added}, {document_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d, effect: added}, {document_uuid: 1bb37259-c1cf-4103-aa27-93796b09cea0, effect: added}, {document_uuid: 708df53b-36c5-486a-bbaf-9c69d9425f5a, effect: added}, {document_uuid: a2f3e875-c2d8-406d-93cb-8121208bebe8, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 conforms_to:
-  - {record_kind: guideline, record_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, record_title: "Changes and Commits", version: v1+957424}
+  - {document_kind: guideline, document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, document_title: "Changes and Commits", version: v1+957424}
 ---
 
 # Each commit names its one Change by trailer: the hook, the repair and the range checks

@@ -2,15 +2,15 @@
 decision_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634
 decision_slug: 2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap
 title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-29
 concerns: [decision-records, change-control, session-conduct]
 cites_decisions:
-  - {record_kind: decision, record_uuid: d32bf388-83f1-419a-b777-612071c43cf5, record_title: "A live Assumption is locked, and overturning it is asked"}
-  - {record_kind: decision, record_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, record_title: "Each commit names its one Change by trailer, chosen by a fixed rule"}
-  - {record_kind: decision, record_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, record_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call"}
-  - {record_kind: decision, record_uuid: b650260b-f840-42f7-b564-26a30f73d99c, record_title: "A record cites another in a field named for the cited kind, and no field holds a relationship generically"}
+  - {document_kind: decision, document_uuid: d32bf388-83f1-419a-b777-612071c43cf5, document_title: "A live Assumption is locked, and overturning it is asked"}
+  - {document_kind: decision, document_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, document_title: "Each commit names its one Change by trailer, chosen by a fixed rule"}
+  - {document_kind: decision, document_uuid: fcee6b00-3492-493a-bb92-6bc199cbabe5, document_title: "The context tool follows files to the Changes that made them, and answers many subjects in one normalized call"}
+  - {document_kind: decision, document_uuid: b650260b-f840-42f7-b564-26a30f73d99c, document_title: "A document cites another in a field named for the cited kind, and no field holds a relationship generically"}
 ---
 
 # An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is
@@ -24,27 +24,27 @@ An Assumption records a gap an agent filled without the member who owns the answ
 1. **A commit names each Assumption its files rest on** in a `Relies-On-Assumption-UUID:` trailer, one for each, beside its one `Change-UUID` trailer, read from the message's trailer block alone, never from words elsewhere in it. The committer writes it at the commit that makes a file rest on the Assumption. A commit naming an Assumption holds only files resting on every Assumption it names, and a merge or a squash takes none. The `commit-msg` hook keeps the trailer, and refuses one that names no Assumption record, one on a merge or a squash, and one on a commit holding a Change or Assumption record, which never rests on an Assumption; that a file rests on each Assumption named is the committer's to judge. The Change whose commit carries one lists that Assumption in `relies_on_assumptions`.
 2. **The answer is the files committed under the Assumption, not every file that rests on it:** every path changed by a commit carrying its trailer, Change and Assumption records left out, each from the first such commit and shown present, moved (renames followed) or gone. It is derived from the commits, so it only grows: a file that stops resting stays listed, and one never changed under the trailer is not. The tool's answer and the overturn's instructions say so.
 3. **Where squash merging is on, the relying Change stores each Assumption's paths** in `assumption_paths`, under the policy of `changed_paths` and written by the same command, since a squash keeps none of the branch's trailers. One reader, the context tool's index, takes both sources: the trailers, and, where squash merging is on, the stored paths a commit changes. While the pull request's commits are present, `engine-lint commits` checks that the stored paths are those the trailer commits change (`CHANGE_PATHS_POLICY` where missing, `CHANGE_PATHS_MATCH_SQUASH` where different).
-4. **A trailer is added only before a push, and corrected by a later commit.** `engine-record add-assumption-trailers COMMIT=ASSUMPTION` adds one to an unpushed commit and never rewrites a pushed one. A pushed trailer that is wrong is corrected by a later commit, which may change nothing else, carrying a repair trailer, `Repairs-Assumption-Path: {assumption_uuid} {path}`, for a file that rests on the Assumption and no commit named, or a release trailer, `Releases-Assumption-Path: {assumption_uuid} {path}`, for a file named that does not rest on it. A repaired file is committed under the Assumption from the repairing commit; a released one leaves the answer until a later commit names it again. Several commits may carry trailers for one Change or one Assumption. The hook refuses a correction on a merge or a squash, naming no Assumption record, or repairing a file not in the tree or a Change or Assumption record; `engine-lint commits` refuses one naming no Assumption record at the range's tip, or releasing a file no earlier commit holds under it (`ASSUMPTION_TRAILER_REPAIR`). Where squash merging is on, the relying Change's `assumption_paths` take the corrections its own commits make, and squash merging keeps that path.
+4. **A trailer is added only before a push, and corrected by a later commit.** `engine-document add-assumption-trailers COMMIT=ASSUMPTION` adds one to an unpushed commit and never rewrites a pushed one. A pushed trailer that is wrong is corrected by a later commit, which may change nothing else, carrying a repair trailer, `Repairs-Assumption-Path: {assumption_uuid} {path}`, for a file that rests on the Assumption and no commit named, or a release trailer, `Releases-Assumption-Path: {assumption_uuid} {path}`, for a file named that does not rest on it. A repaired file is committed under the Assumption from the repairing commit; a released one leaves the answer until a later commit names it again. Several commits may carry trailers for one Change or one Assumption. The hook refuses a correction on a merge or a squash, naming no Assumption record, or repairing a file not in the tree or a Change or Assumption record; `engine-lint commits` refuses one naming no Assumption record at the range's tip, or releasing a file no earlier commit holds under it (`ASSUMPTION_TRAILER_REPAIR`). Where squash merging is on, the relying Change's `assumption_paths` take the corrections its own commits make, and squash merging keeps that path.
 5. **The checks.** `engine-lint commits` refuses a trailer that names no Assumption record at the range's tip (`ASSUMPTION_TRAILER_RESOLVES`) and one whose commit's Change does not list the Assumption in `relies_on_assumptions` (`ASSUMPTION_TRAILER_RELIED_ON`).
-6. **The context tool shows it in answers it already gives, with no separate view:** a file's answer (`gather artifact`) gives the Assumptions it was committed under, each with its first commit; an Assumption's answer (`gather edit-record`) gives its files, each with its first commit and whether it is present, moved or gone; `gather change` gives the Assumptions each commit names.
+6. **The context tool shows it in answers it already gives, with no separate view:** a file's answer (`gather artifact`) gives the Assumptions it was committed under, each with its first commit; an Assumption's answer (`gather edit-document`) gives its files, each with its first commit and whether it is present, moved or gone; `gather change` gives the Assumptions each commit names.
 7. **A danger setting** of the lock Decision is read on the files of rule 2 that are present or moved; where no commit names an Assumption a Change relies on, on the paths of the relying work, as before.
 8. **No citation is asked of content.** An Assumption is not cited in code, documents or tests; a comment that names one is allowed. Agents ask the context tool once, up front, for every file the work will touch, in one call for all of them; they ask again only for files added later, naming the earlier call so that only what is new comes back (`guideline:finding-context`).
-9. **An Assumption names where its gap is** in `gap_in`: reference objects in the form `conforms_to` uses, each naming a record and, where one applies, a section or a part, at the version read. A gap can sit in a record of any kind a standard module declares, so the name is kept in `registry:kept-relationship-field-names`. It is required for every gap kind; where no single record holds the gap, it names the nearest record that would, in the standard module expected to settle it. A member may make it optional for their own Assumptions (`advanced.assumptions.gap_in_optional`).
+9. **An Assumption names where its gap is** in `gap_in`: reference objects in the form `conforms_to` uses, each naming a document and, where one applies, a section or a part, at the version read. A gap can sit in a document of any kind a standard module declares, so the name is kept in `registry:kept-relationship-field-names`. It is required for every gap kind; where no single document holds the gap, it names the nearest document that would, in the standard module expected to settle it. A member may make it optional for their own Assumptions (`advanced.assumptions.gap_in_optional`).
 10. **A member creating standards may have gaps proposed as changes to the standard** (`advanced.assumptions.gaps_proposed_as_standard_changes`, off by default): on, an agent that meets a standards gap proposes the standard's change in place of recording an Assumption. Signalling a gap to the repository that owns the standard is a backlog item (`backlog:signal-standards-gaps-to-the-repository-that-owns-the-standard`).
 
 The rules a session follows are `guideline:assumptions-objections-and-waivers` § Assumptions and `guideline:changes-and-commits` § Assumption Trailers; the fields in `artifact-types/registry.md` § Change and § Assumption, Objection and Waiver; the settings in `registry:configuration-keys`.
 
 ## Rationale
 
-The author knows, at the moment of the commit, which files rest on the choice; in a measurement of small work, every author named them whole and exactly. A trailer keeps that knowledge where the work is made, in the commit, without writing any path: the paths come from git, as a Change's do. It is narrower than the relying Changes' files wherever a Change's commits do more than the Assumption reaches, and it gives the state each file started at, which a list of paths would not. It costs one line per Assumption per commit and nothing in any record, so the repetition measured for a list of paths written into each gap's record does not arise.
+The author knows, at the moment of the commit, which files rest on the choice; in a measurement of small work, every author named them whole and exactly. A trailer keeps that knowledge where the work is made, in the commit, without writing any path: the paths come from git, as a Change's do. It is narrower than the relying Changes' files wherever a Change's commits do more than the Assumption reaches, and it gives the state each file started at, which a list of paths would not. It costs one line per Assumption per commit and nothing in any document, so the repetition measured for a list of paths written into each gap's record does not arise.
 
 Pushed commits are never rewritten, so a wrong trailer is corrected by a later commit carrying a repair or a release trailer, which keeps the correction in history beside the link it corrects, with no second store to keep in step; an otherwise empty commit serves where no file changes. The answer still says what it is, the files committed under the Assumption, so that no reader takes it for every file that rests on it. A squash loses the trailers, so where squash merging is on the Change stores the paths, as it already stores `changed_paths` for the same reason, and a check holds the two sources together while both exist. The committing rule keeps a commit's paths honest where the hook cannot judge rest: it refuses what never rests, and the merge that would name a whole branch. Keeping the reading in one place, the index, keeps a later switch to another arm cheap: a stored list or a derived starting set would change what the index reads, not what the tool or the settings ask.
 
 A citation in content is dropped because nothing reads it, nothing can check it, and most work has nowhere to put it. What it was for, an agent learning which Assumptions a file rests on before changing it, the context tool now answers from the trailers. One call up front for every file costs one answer, where a call per file repeats the same Changes and Assumptions for each; asking again only for files added later, against the earlier call, returns only what is new.
 
-`gap_in` makes the gap a link the tool can follow: from a standard to the Assumptions that fill its silences, and from an Assumption to whether the standard changed since it was read. Requiring it for every kind keeps that link whole; naming the nearest record where no single one holds the gap keeps the requirement possible to meet. A member who finds it friction may turn it off for their own Assumptions, knowingly. A member writing standards gains more from a proposed change to the standard than from an Assumption that only records the silence, so that member may turn on proposing it.
+`gap_in` makes the gap a link the tool can follow: from a standard to the Assumptions that fill its silences, and from an Assumption to whether the standard changed since it was read. Requiring it for every kind keeps that link whole; naming the nearest document where no single one holds the gap keeps the requirement possible to meet. A member who finds it friction may turn it off for their own Assumptions, knowingly. A member writing standards gains more from a proposed change to the standard than from an Assumption that only records the silence, so that member may turn on proposing it.
 
-**When to revisit:** when a measurement of the ways to link an Assumption to its files shows that another way finds the files that rest on an Assumption at lower cost; when trailers are found missing or wrong on pushed commits often enough to matter; when a host's merge method drops trailers; or when a gap is found that no record could hold.
+**When to revisit:** when a measurement of the ways to link an Assumption to its files shows that another way finds the files that rest on an Assumption at lower cost; when trailers are found missing or wrong on pushed commits often enough to matter; when a host's merge method drops trailers; or when a gap is found that no document could hold.
 
 ## Options Considered
 
@@ -53,7 +53,7 @@ A citation in content is dropped because nothing reads it, nothing can check it,
 **Advantages**
 
 - The author's knowledge of which files rest on the choice is kept at the moment it exists, in a few bytes per commit.
-- No path is written into any record, so nothing repeats and nothing drifts from git.
+- No path is written into any document, so nothing repeats and nothing drifts from git.
 - Each file's starting state comes with it.
 - Narrower than the relying Changes' files whenever a Change's commits reach beyond the Assumption.
 
@@ -117,7 +117,7 @@ A citation in content is dropped because nothing reads it, nothing can check it,
 
 **Advantages**
 
-- Never asks for a record that does not exist.
+- Never asks for a document that does not exist.
 
 **Disadvantages**
 
@@ -125,13 +125,13 @@ A citation in content is dropped because nothing reads it, nothing can check it,
 
 ## Consequences
 
-- Git trailers gain `Relies-On-Assumption-UUID`; the hook, `engine-record add-assumption-trailers`, `engine-lint commits` and the context tool's index read it, and `context-recipes.yaml` gains a `committed-files` step in `edit-record`.
-- The Change kind gains `assumption_paths`, written by `engine-record write-changed-paths` where squash merging is on and forbidden elsewhere.
-- The Assumption kind gains `gap_in`, unreleased at schema version 2, so no step migrates it; `engine-record new assumption` takes `--gap-in`, and lint requires it (`ASSUMPTION_GAP_IN`) unless the owner's setting makes it optional.
+- Git trailers gain `Relies-On-Assumption-UUID`; the hook, `engine-document add-assumption-trailers`, `engine-lint commits` and the context tool's index read it, and `context-recipes.yaml` gains a `committed-files` step in `edit-document`.
+- The Change kind gains `assumption_paths`, written by `engine-document write-changed-paths` where squash merging is on and forbidden elsewhere.
+- The Assumption kind gains `gap_in`, unreleased at schema version 2, so no step migrates it; `engine-document new assumption` takes `--gap-in`, and lint requires it (`ASSUMPTION_GAP_IN`) unless the owner's setting makes it optional.
 - `registry:configuration-keys` gains `advanced.assumptions.gap_in_optional` and `advanced.assumptions.gaps_proposed_as_standard_changes`, each with its friction and its risk.
 - The guideline no longer asks an Assumption to be cited in content.
 - A squash, by git or by a host, keeps the trailers only in the message body, where they are never read; where squash merging is on, the stored `assumption_paths` stand in for them.
-- Git trailers gain `Repairs-Assumption-Path` and `Releases-Assumption-Path`; the hook, `engine-lint commits` (`ASSUMPTION_TRAILER_REPAIR`), `engine-record write-changed-paths` and the context tool's index read them, the index keeping releases in a table of their own.
+- Git trailers gain `Repairs-Assumption-Path` and `Releases-Assumption-Path`; the hook, `engine-lint commits` (`ASSUMPTION_TRAILER_REPAIR`), `engine-document write-changed-paths` and the context tool's index read them, the index keeping releases in a table of their own.
 
 ## Authors and Contributors
 

@@ -2,14 +2,14 @@
 decision_uuid: ba321dd1-142b-4a07-a463-95ee4c07a9ab
 decision_slug: 2026-12-28-an-assumptions-overturn-is-kept-as-a-mark
 title: "An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, change-control]
 extends:
-  - {record_kind: decision, record_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91, record_title: "An Assumption records a gap filled without its owner, and its standing is computed"}
+  - {document_kind: decision, document_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91, document_title: "An Assumption records a gap filled without its owner, and its standing is computed"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 9ebdf23f-a631-44a4-bcfc-675d342788bf, record_title: "A member named as the one who acted counts only under that member's signed statement"}
+  - {document_kind: decision, document_uuid: 9ebdf23f-a631-44a4-bcfc-675d342788bf, document_title: "A member named as the one who acted counts only under that member's signed statement"}
 ---
 
 # An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it
@@ -23,7 +23,7 @@ An Assumption fills a gap without the member who owns the answer (`decision:2026
 1. **An overturn of an Assumption is always kept as a mark, never as words**: the Assumption's `overturned` field, `{member_uuid, agreed: true, stated_at, applies_to_change}`. `member_uuid` is the member who answered; `agreed: true` is the mark that the member agreed the overturn may proceed, and it accepts nothing: what replaces the Assumption is accepted only by its own mark; `stated_at` is when the member stated it, in UTC; `applies_to_change` is a reference object to the Change that applies it. No words of the answer are kept: what changed is the Change's own text.
 2. **Lint checks its shape** (`ASSUMPTION_OVERTURN`): the four keys in that order, a version 4 member UUID, `agreed` true, a time in UTC, and a reference to a Change in the repository under its title.
 3. **It counts only under the member's signed statement.** The field is declared `attested_by_named_member` (`decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement`), so where members and grants govern, `engine-review gate` refuses a request that adds, changes or removes it without a statement the member signed covering the Assumption.
-4. **It is written by the tool**: `engine-record overturn-assumption PATH --member-uuid … --stated-at … --change UUID`, which checks the Change exists, writes the time in UTC, replaces an overturn not yet merged, and refuses to replace one merged to the default branch. `engine-record overturn-assumption PATH --remove` takes off an overturn not yet merged, for one that is dropped, and refuses one merged by the same test; a mark added and taken off within one request leaves the field as it was at the merge base, so no signed statement is called for. The Assumption's template names the field.
+4. **It is written by the tool**: `engine-document overturn-assumption PATH --member-uuid … --stated-at … --change UUID`, which checks the Change exists, writes the time in UTC, replaces an overturn not yet merged, and refuses to replace one merged to the default branch. `engine-document overturn-assumption PATH --remove` takes off an overturn not yet merged, for one that is dropped, and refuses one merged by the same test; a mark added and taken off within one request leaves the field as it was at the merge base, so no signed statement is called for. The Assumption's template names the field.
 5. **The Assumption's schema stays at version 2**: it rose to 2 on this branch and has not shipped, so the optional field joins that rise. No record carries it yet, so no migration step is needed.
 6. **Its standing is unchanged, and the mark is shown**: an overturned Assumption's computed standing is what it was; the mark records the overturn and the Change that applies it. Wherever the context tool lists an Assumption, it shows `overturned` beside the standing of one that carries the mark, so a reader following a file to its Assumptions sees it. When to ask is `decision:2026-12-28-a-live-assumption-is-locked-and-overturning-it-is-asked`.
 
@@ -76,10 +76,10 @@ An overturn is a member's act on a record, of the same sort as a ratification: s
 
 ## Consequences
 
-- `record-kinds.yaml` declares `overturned` on the Assumption; its template, `artifact-types/registry.md` and `guideline:assumptions-objections-and-waivers` describe it.
-- `engine-record overturn-assumption` is added, with `--remove` for an overturn not yet merged; `without_mark` in the ratify module now takes the field it removes.
+- `document-kinds.yaml` declares `overturned` on the Assumption; its template, `artifact-types/registry.md` and `guideline:assumptions-objections-and-waivers` describe it.
+- `engine-document overturn-assumption` is added, with `--remove` for an overturn not yet merged; `without_mark` in the ratify module now takes the field it removes.
 - The context tool shows the mark beside an Assumption's standing wherever it lists one.
-- No record changes shape, so no migration step is needed.
+- No document changes shape, so no migration step is needed.
 
 ## Authors and Contributors
 

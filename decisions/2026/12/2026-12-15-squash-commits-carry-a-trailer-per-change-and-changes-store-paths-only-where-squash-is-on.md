@@ -2,16 +2,16 @@
 decision_uuid: 5f9f2d1b-4859-42c0-9da2-4dfdb027db2d
 decision_slug: 2026-12-15-squash-commits-carry-a-trailer-per-change-and-changes-store-paths-only-where-squash-is-on
 title: "A squash commit carries a trailer for each Change, and Changes store their paths only where squash merging is on"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-15
 concerns: [change-control]
 decision_form: directive
 extends:
-  - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
-  - {record_kind: decision, record_uuid: f45700cb-86da-4e86-9b20-7ada6937c433, record_title: "A Change records one change to one thing, split by what it concerns"}
+  - {document_kind: decision, document_uuid: f380b5b6-3310-4dea-a305-a71944883c33, document_title: "The kernel's document kinds and their fields"}
+  - {document_kind: decision, document_uuid: f45700cb-86da-4e86-9b20-7ada6937c433, document_title: "A Change records one change to one thing, split by what it concerns"}
 revises:
-  - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields", part: "a Change's changed_paths"}
+  - {document_kind: decision, document_uuid: f380b5b6-3310-4dea-a305-a71944883c33, document_title: "The kernel's document kinds and their fields", part: "a Change's changed_paths"}
 ---
 
 # A squash commit carries a trailer for each Change, and Changes store their paths only where squash merging is on
@@ -24,7 +24,7 @@ A squash merge replaces a pull request's commits with one. `git merge --squash` 
 
 - **`squash_merge_allowed`** in `.engine-lint.yaml`, `false` by default, says whether this repository's pull requests may land as one squash commit. It is set to match the host's merge settings when the steward is initialized, and each repository may change it.
 - **Where it is off,** no Change stores `changed_paths` or `branch_commits` (`CHANGE_PATHS_POLICY`); its paths and commits are read from the commits that name it. A commit that lands on the default branch carrying several Changes fails (`CHANGE_SQUASH_ALLOWED`, `engine-lint commits --default-branch`), and the hook refuses such a squash locally.
-- **Where it is on,** each Change stores `changed_paths` before it merges: every path its commits change, its own record included (`engine-record write-changed-paths --base …`; `CHANGE_PATHS_POLICY`, `CHANGE_PATHS_MATCH_SQUASH` in the pull request's range). A squash commit carries one trailer per Change, or, with none, belongs to the Changes whose records it adds; its changed paths are the union of those Changes' `changed_paths`, a path listed that exists on neither side, added and removed again, excepted (`CHANGE_PATHS_MATCH_SQUASH`).
+- **Where it is on,** each Change stores `changed_paths` before it merges: every path its commits change, its own record included (`engine-document write-changed-paths --base …`; `CHANGE_PATHS_POLICY`, `CHANGE_PATHS_MATCH_SQUASH` in the pull request's range). A squash commit carries one trailer per Change, or, with none, belongs to the Changes whose records it adds; its changed paths are the union of those Changes' `changed_paths`, a path listed that exists on neither side, added and removed again, excepted (`CHANGE_PATHS_MATCH_SQUASH`).
 - **Where it is on, each Change also stores its commits**, as `branch_commits`, written by the same tool, so the branch's commits are not lost to the Change when a squash folds them. The commit that writes the list leaves itself out, since a commit cannot name itself. After a squash merge those commits stay reachable only through the host's pull-request ref, never the default branch, so they are a record of the branch's history, not a path to it from the default branch.
 - The rules are `guideline:changes-and-commits` § Squash Merging and `artifact-types/registry.md` § Change.
 
@@ -40,7 +40,7 @@ No alternative was weighed: this Decision records a directive.
 
 ## Consequences
 
-- `changed_paths` becomes optional on the change kind; `engine-record new change` takes `--changed-path` only where squash merging is on.
+- `changed_paths` becomes optional on the change kind; `engine-document new change` takes `--changed-path` only where squash merging is on.
 - A repository turning squash merging on writes the paths of its open Changes with `write-changed-paths`; Changes already merged keep none.
 - Sign-off reads a Change's paths from its commits where it stores none (`CHANGE_SIGN_OFF`).
 

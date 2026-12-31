@@ -2,7 +2,7 @@
 pattern_uuid: 28b8b2b9-d84a-46d8-aede-f95f209c878e
 pattern_slug: engine-message
 title: "An Engine's Message to Its Steward"
-record_schema_version: 4
+document_schema_version: 5
 scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: data-shape
@@ -39,7 +39,7 @@ Every message carries these fields. The tools write the header; a session suppli
 
 ### The Body
 
-- The body holds prose and references: a branch, a commit, a pull request, a record identifier. It never holds a diff, tool output, a log, or a request's own words copied from its record.
+- The body holds prose and references: a branch, a commit, a pull request, a document identifier. It never holds a diff, tool output, a log, or a request's own words copied from its record.
 - It says what the receiver needs to act and nothing the receiver can look up from a reference it was given.
 - A message that changes what is wanted states the change with an example of each rule it adds.
 

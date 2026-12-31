@@ -1,0 +1,12 @@
+kinds:
+  - name: posture
+    cited_as: posture
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
+    document_schema_version: 2
+    folder_document: false
+    governed_by: ["guidelines/harness-support.md § What Made a Document", "guidelines/other.md § What Made a Record"]
+    fields:
+      posture_uuid: {type: uuid, required: true}
+      written_by: {type: structure, required: true, defined_in: "artifact-types/registry.md § What Made a Document", checked_by: WRITTEN_BY}
+      discovered_by_document: {type: reference}

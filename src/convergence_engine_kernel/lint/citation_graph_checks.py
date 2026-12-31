@@ -1,11 +1,11 @@
-"""Pure checks that keep the graph of record citations whole, so `engine-context-retrieval` can follow every relation.
+"""Pure checks that keep the graph of document citations whole, so `engine-context-retrieval` can follow every relation.
 
-- A record cites another by its current name: a citation of a renamed record's former name resolves only through
+- A document cites another by its current name: a citation of a renamed document's former name resolves only through
   history, so a search for the current ID misses it (`REF_FORMER_NAME`, blocking).
-- A sentence in a record that states a relation to another record (it supersedes, revises, extends, enforces it, is
+- A sentence in a document that states a relation to another document (it supersedes, revises, extends, enforces it, is
   governed by it…) has a typed field carrying the pair; a relation stated only in prose is invisible to `governs` and
-  `trace` (`RELATION_IN_PROSE`, a warning). A relation the record's kind declares in `governed_by` holds for every
-  record of the kind and is never reported.
+  `trace` (`RELATION_IN_PROSE`, a warning). A relation the document's kind declares in `governed_by` holds for every
+ document of the kind and is never reported.
 """
 
 import re
@@ -13,13 +13,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from convergence_engine_kernel.front_matter import split_front_matter
-from convergence_engine_kernel.lint.checks import RecordSummary
+from convergence_engine_kernel.lint.checks import DocumentSummary
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.text_checks import CitationIndex
 from convergence_engine_kernel.markdown import numbered_lines_outside_fences
 
 CitedId = tuple[str, str]  # (cited_as, slug)
-# The field of a record whose body is written from the record it names (`engine-review write-reviewers`).
+# The field of a document whose body is written from the document it names (`engine-review write-reviewers`).
 COPIES_ITS_TEXT_FROM = "applies_guardrail"
 
 # Words that state a relation a typed field can carry: a later record's relation to an earlier one, governance, what a
@@ -35,7 +35,7 @@ _BACKTICKED_SPAN = re.compile(r"`[^`]*`")
 
 
 def check_former_names(path: str, text: str, index: CitationIndex, renamed: Mapping[CitedId, CitedId]) -> list[Finding]:
-    """Every citation in a record of a renamed record's former name, naming the current one."""
+    """Every citation in a document of a renamed document's former name, naming the current one."""
     findings: list[Finding] = []
     pattern = index.pattern()
     for line_number, line in numbered_lines_outside_fences(text):
@@ -55,10 +55,10 @@ def check_former_names(path: str, text: str, index: CitationIndex, renamed: Mapp
 
 @dataclass(frozen=True)
 class RelationContext:
-    """What decides whether a prose relation is already typed: each cited record's UUID and the kind's declared governance."""
+    """What decides whether a prose relation is already typed: each cited document's UUID and the kind's declared governance."""
 
     uuid_of: Mapping[CitedId, str]
-    kind_governed_by: Mapping[str, frozenset[str]]  # kind name -> the record IDs its declaration's `governed_by` names
+    kind_governed_by: Mapping[str, frozenset[str]]  # kind name -> the document IDs its declaration's `governed_by` names
 
 
 def _names_closely(masked: str, relation_end: int, citation_start: int) -> bool:
@@ -72,12 +72,12 @@ def _sentences(line: str) -> list[str]:
     return [sentence for sentence in _SENTENCE_END.split(line) if sentence.strip()]
 
 
-def check_relations_in_prose(summary: RecordSummary, text: str, index: CitationIndex, context: RelationContext) -> list[Finding]:
-    """Each sentence of a record's body that states a relation to a record no typed field of it names. A reviewer's
+def check_relations_in_prose(summary: DocumentSummary, text: str, index: CitationIndex, context: RelationContext) -> list[Finding]:
+    """Each sentence of a document's body that states a relation to a document no typed field of it names. A reviewer's
     agent definition is skipped: its body is its guardrail's text, whose relations the guardrail's own fields carry."""
     if any(reference.field == COPIES_ITS_TEXT_FROM for reference in summary.references):
         return []
-    typed = {reference.record_uuid for reference in summary.references}
+    typed = {reference.document_uuid for reference in summary.references}
     declared = context.kind_governed_by.get(summary.kind_name, frozenset())
     own = (summary.cited_as, summary.slug)
     pattern = index.pattern()
@@ -103,7 +103,7 @@ def check_relations_in_prose(summary: RecordSummary, text: str, index: CitationI
                         "RELATION_IN_PROSE",
                         f"{summary.path}:{line_number + offset}",
                         f'"{relation.group(0)}" `{cited[0]}:{cited[1]}` is stated only in prose; '
-                        "add the record to the typed field named for the relation (a relation field, `governed_by` or `enforces`)",
+                        "add the document to the typed field named for the relation (a relation field, `governed_by` or `enforces`)",
                     )
                 )
     return findings

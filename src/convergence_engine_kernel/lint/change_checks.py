@@ -12,18 +12,18 @@ from typing import Any
 
 from yaml import YAMLError
 
-from convergence_engine_kernel.errors import MalformedRecord
-from convergence_engine_kernel.grants.records import fields_of
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import MalformedDocument
+from convergence_engine_kernel.grants.documents import fields_of
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.kernel_data import read_vocabulary
-from convergence_engine_kernel.lint.checks import RecordSummary, source_problem
+from convergence_engine_kernel.lint.checks import DocumentSummary, source_problem
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_line, sign_off_requirement
 from convergence_engine_kernel.versions.change_records import COVERS_FIELD, EFFECTS_VOCABULARY, MEMBER_REQUEST
 from convergence_engine_kernel.versions.citations import is_full_commit
 
-ASSUMPTION_UUID_VERSION = 4  # an Assumption is a standing record (record-kinds.yaml)
+ASSUMPTION_UUID_VERSION = 4  # an Assumption is a standing record (document-kinds.yaml)
 
 CHANGE_KIND = "change"
 REVIEW_CONFIG_FILE = ".engine-review.yaml"
@@ -65,32 +65,32 @@ def guardrail_passed_problems(value: Any) -> list[str]:
     return problems
 
 
-def covers_records_problems(value: Any) -> list[str]:
-    """What is wrong with a Change's `covers_records`, each as a phrase; empty when every entry is well formed."""
+def covers_documents_problems(value: Any) -> list[str]:
+    """What is wrong with a Change's `covers_documents`, each as a phrase; empty when every entry is well formed."""
     if not isinstance(value, list):
-        return [f"{COVERS_FIELD} is a list of {{record_uuid, effect}}"]
+        return [f"{COVERS_FIELD} is a list of {{document_uuid, effect}}"]
     effects = read_vocabulary(EFFECTS_VOCABULARY)
     problems = []
     for number, entry in enumerate(value, start=1):
-        if not isinstance(entry, Mapping) or set(entry) != {"record_uuid", "effect"}:
-            problems.append(f"{COVERS_FIELD} entry {number} holds exactly record_uuid and effect")
+        if not isinstance(entry, Mapping) or set(entry) != {"document_uuid", "effect"}:
+            problems.append(f"{COVERS_FIELD} entry {number} holds exactly document_uuid and effect")
             continue
-        if uuid_version(entry["record_uuid"]) is None:
-            problems.append(f"{COVERS_FIELD} entry {number}: record_uuid is not a UUID")
+        if uuid_version(entry["document_uuid"]) is None:
+            problems.append(f"{COVERS_FIELD} entry {number}: document_uuid is not a UUID")
         if entry["effect"] not in effects:
             problems.append(f"{COVERS_FIELD} entry {number}: effect is one of {', '.join(sorted(effects))}")
     return problems
 
 
-def check_change_coverage(summaries: Iterable[RecordSummary], texts: Callable[[str], str]) -> list[Finding]:
-    """Each Change's `covers_records`, which the version index reads, is well formed (CHANGE_COVERS)."""
+def check_change_coverage(summaries: Iterable[DocumentSummary], texts: Callable[[str], str]) -> list[Finding]:
+    """Each Change's `covers_documents`, which the version index reads, is well formed (CHANGE_COVERS)."""
     findings: list[Finding] = []
     for summary in summaries:
         if summary.kind_name != CHANGE_KIND:
             continue
         fields = fields_of(texts(summary.path)) or {}
         if COVERS_FIELD in fields:
-            findings.extend(Finding("CHANGE_COVERS", summary.path, problem) for problem in covers_records_problems(fields[COVERS_FIELD]))
+            findings.extend(Finding("CHANGE_COVERS", summary.path, problem) for problem in covers_documents_problems(fields[COVERS_FIELD]))
     return findings
 
 
@@ -119,7 +119,7 @@ HistoryPaths = Callable[[], Mapping[str, frozenset[str]]]
 
 
 def check_change_sign_offs(
-    summaries: Iterable[RecordSummary], texts: Callable[[str], str], read: ReadConfiguration, history_paths: HistoryPaths
+    summaries: Iterable[DocumentSummary], texts: Callable[[str], str], read: ReadConfiguration, history_paths: HistoryPaths
 ) -> list[Finding]:
     """Each Change's sign-off against what its paths require, read from the repository's review configuration. Its paths
     are its `changed_paths` where it stores them, else those of the commits naming it (`history_paths`, read once and only
@@ -135,10 +135,10 @@ def check_change_sign_offs(
             named = history_paths() if named is None else named
             paths = sorted(named.get(str(fields.get("change_uuid")), frozenset())) or [REVIEW_CONFIG_FILE]
         if not isinstance(paths, list) or not all(isinstance(changed, str) for changed in paths):
-            continue  # the record checks report the field
+            continue  # the document checks report the field
         try:
             requirement = sign_off_requirement(REVIEW_CONFIG_FILE, paths, read)
-        except (MalformedRecord, YAMLError) as error:
+        except (MalformedDocument, YAMLError) as error:
             findings.append(Finding("CHANGE_SIGN_OFF", summary.path, f"its sign-off cannot be resolved: {str(error).splitlines()[0]}"))
             continue
         findings.extend(change_sign_off_findings(summary.path, fields, requirement))
@@ -165,7 +165,9 @@ def _is_changed_sections(value: Any) -> bool:
     )
 
 
-def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callable[[str], str], squash_merge_allowed: bool) -> list[Finding]:
+def check_change_paths_policy(
+    summaries: Iterable[DocumentSummary], texts: Callable[[str], str], squash_merge_allowed: bool
+) -> list[Finding]:
     """Where squash merging is off, no Change stores `changed_paths`, `branch_commits`, `assumption_paths` or
     `changed_sections`: git gives them (CHANGE_PATHS_POLICY). Where it is on, they are required before the Change merges,
     which `engine-lint commits` checks; `branch_commits` is a list of full commit hashes, `assumption_paths` maps each
@@ -195,7 +197,7 @@ def check_change_paths_policy(summaries: Iterable[RecordSummary], texts: Callabl
 
 def request_link_problems(fields: Mapping[str, Any], origins: frozenset[str], reference_problem: Callable[[Any], str | None]) -> list[str]:
     """What is wrong with a Change's `requested_in` and `request_uuid`, each as a phrase; what recorded it is checked as
-    RECORDED_BY, with the other kinds that name what made them."""
+    WRITTEN_BY, with the other kinds that name what made them."""
     problems = []
     requested_in = fields.get("requested_in")
     if "requested_in" in fields and not (isinstance(requested_in, str) and requested_in in origins):
@@ -227,7 +229,7 @@ def conforms_to_problems(fields: Mapping[str, Any]) -> list[str]:
         if not isinstance(entry, Mapping):
             continue  # REFERENCE_OBJECT reports it
         reason = entry.get(NO_STANDARD_REASON_KEY)
-        if entry.get("record_kind") == DECISION_KIND:
+        if entry.get("document_kind") == DECISION_KIND:
             if not (isinstance(reason, str) and reason.strip() and "\n" not in reason):
                 problems.append(
                     f"conforms_to entry {position} names a Decision: a standard carries a rule to a Change, so name the standard,"
@@ -247,7 +249,7 @@ def _holds_reason(value: Any) -> bool:
     return isinstance(value, list) and any(_holds_reason(item) for item in value)
 
 
-def check_change_conformance(summaries: Iterable[RecordSummary], texts: Callable[[str], str]) -> list[Finding]:
+def check_change_conformance(summaries: Iterable[DocumentSummary], texts: Callable[[str], str]) -> list[Finding]:
     """Each Change names the standards it applied, a Decision only where no standard carries its rule (CHANGE_CONFORMS_TO)."""
     findings: list[Finding] = []
     for summary in summaries:
@@ -258,7 +260,10 @@ def check_change_conformance(summaries: Iterable[RecordSummary], texts: Callable
 
 
 def check_change_request_links(
-    summaries: Iterable[RecordSummary], texts: Callable[[str], str], origins: frozenset[str], reference_problem: Callable[[Any], str | None]
+    summaries: Iterable[DocumentSummary],
+    texts: Callable[[str], str],
+    origins: frozenset[str],
+    reference_problem: Callable[[Any], str | None],
 ) -> list[Finding]:
     """Each Change's link to what asked for it is well formed (CHANGE_REQUEST_LINK)."""
     findings: list[Finding] = []

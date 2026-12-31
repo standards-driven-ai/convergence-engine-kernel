@@ -2,7 +2,7 @@
 decision_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6
 decision_slug: 2026-11-25-engines-are-generated-from-one-scaffold
 title: "Engines are generated from one scaffold that pins the kernel"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [repository-structure]
@@ -17,14 +17,14 @@ Every engine is brought online now, in parallel, and used as needed, with the st
 
 ## Decision
 
-`engine-scaffold create` writes a new engine repository from the kernel's engine repository templates (`templates/engine-repository/`) and record templates (`templates/records/`):
+`engine-scaffold create` writes a new engine repository from the kernel's engine repository templates (`templates/engine-repository/`) and document templates (`templates/documents/`):
 
 - `README.md` as a navigation hub, `CLAUDE.md`, and `engine.yaml` with a minted `engine_uuid` and an empty `produced_result_kinds`;
-- `decisions/registry.md`, `registries/registry.md` and `backlog/README.md`; copies of the kernel's record templates, at `templates/records/` as in the kernel;
+- `decisions/registry.md`, `registries/registry.md` and `backlog/README.md`; copies of the kernel's document templates, at `templates/documents/` as in the kernel;
 - `.engine-lint.yaml`, a `Taskfile.yml`, a pre-commit hook in `.githooks/`, `.gitignore`;
 - `pyproject.toml` pinning the kernel at one full commit hash, with `exclude-newer` 14 days before the generation date, and the `uv.lock` it resolves.
 
-Decisions are ratified, not standards: each standard is governed by the Decisions that back it, and an engine works under standards whose Decisions are ratified. The engine templates state this (`templates/engine-repository/CLAUDE.md.tmpl`). An engine holds only its discipline's content. It runs the kernel's tools (`engine-lint`, `engine-record`) from its pinned commit and needs nothing else to work.
+Decisions are ratified, not standards: each standard is governed by the Decisions that back it, and an engine works under standards whose Decisions are ratified. The engine templates state this (`templates/engine-repository/CLAUDE.md.tmpl`). An engine holds only its discipline's content. It runs the kernel's tools (`engine-lint`, `engine-document`) from its pinned commit and needs nothing else to work.
 
 ## Rationale
 

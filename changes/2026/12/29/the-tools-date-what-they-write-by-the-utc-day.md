@@ -2,14 +2,14 @@
 change_uuid: 01a2bff3-5211-774f-9f1b-241e2ca91e50
 change_slug: the-tools-date-what-they-write-by-the-utc-day
 title: "The tools date what they write and compare by the UTC day, never the machine's local one"
-record_schema_version: 2
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control, decision-records]
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
-  - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records", section: "Every Record", version: v1+237837}
+  - {document_kind: guideline, document_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, document_title: "Writing Documents", section: "Every Document", version: v1+237837}
 ---
 
 # The tools date what they write and compare by the UTC day, never the machine's local one
@@ -20,7 +20,7 @@ The kernel's tools take the date they write or compare from one clock in UTC, `c
 
 ## Rationale
 
-`engine-record` set its default date from `datetime.date.today()`, the machine's local date, so a Decision made at 03:50 UTC on a machine west of UTC came out dated the day before, against `guideline:writing-records` § Every Record, which makes every date, a slug's and a file name's included, the UTC date. The same local read sat in `engine-review` and `engine-scaffold`. The root cause was a clock read in each tool rather than one UTC clock; `engine-record` already kept a replaceable UTC clock for an Assumption's `assumed_at`, so that clock moves to its own module and every tool reads it, rather than a new one being made. The tests set a local zone whose date differs from UTC's, so they fail on the old code.
+`engine-record` set its default date from `datetime.date.today()`, the machine's local date, so a Decision made at 03:50 UTC on a machine west of UTC came out dated the day before, against `guideline:writing-documents` § Every Document, which makes every date, a slug's and a file name's included, the UTC date. The same local read sat in `engine-review` and `engine-scaffold`. The root cause was a clock read in each tool rather than one UTC clock; `engine-record` already kept a replaceable UTC clock for an Assumption's `assumed_at`, so that clock moves to its own module and every tool reads it, rather than a new one being made. The tests set a local zone whose date differs from UTC's, so they fail on the old code.
 
 ## Consequences
 

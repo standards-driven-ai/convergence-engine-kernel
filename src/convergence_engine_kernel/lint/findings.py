@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 CHECK_IDS = (
-    # The declaration of the record kinds
+    # The declaration of the document kinds
     "EXTENSION_DECLARATION",
     "KIND_TEMPLATE",
     "VOCABULARY_EXTENSION",
@@ -19,9 +19,9 @@ CHECK_IDS = (
     "STATEMENT_CITATION",
     "FACET_REGISTRY",
     "FACET_MANIFEST",
-    # One record
+    # One document
     "FRONT_MATTER",
-    "UNRECOGNIZED_RECORD",
+    "UNRECOGNIZED_DOCUMENT",
     "KIND_REPOSITORY",
     "CONTENT_OUTSIDE_KINDS",
     "OWNED_FILE_IN_FOLDER",
@@ -33,8 +33,8 @@ CHECK_IDS = (
     "MONTH_FOLDER",
     "HOME_FIELD",
     "FIELDS_ALLOWED",
-    "RECORD_SCHEMA_VERSION",
-    "RECORD_SCHEMA_BEHIND",
+    "DOCUMENT_SCHEMA_VERSION",
+    "DOCUMENT_SCHEMA_BEHIND",
     "FIELD_VALUE",
     "SCOPE_RESOLVES",
     "BARE_VALUE",
@@ -47,14 +47,14 @@ CHECK_IDS = (
     "SECTIONS",
     "DECISION_FORM",
     "STANDARD_GOVERNED_BY_KIND",
-    # Records together
+    # Documents together
     "UUID_UNIQUE",
     "SLUG_UNIQUE",
     "REFERENCE_RESOLVES",
     "REFERENCE_TITLE",
     "SECTION_RESOLVES",
     "REGISTRY_SYNC",
-    "RECORD_INDEXED",
+    "DOCUMENT_INDEXED",
     "STANDARD_BACKED",
     "STORED_STANDING",
     "RELATION_TARGET",
@@ -110,7 +110,7 @@ CHECK_IDS = (
     "CHANGE_COMMIT_TRAILED",
     "CHANGE_TRAILER_RESOLVES",
     "CHANGE_HAS_COMMITS",
-    "CHANGE_RECORDS_IN_COMMITS",
+    "CHANGE_DOCUMENTS_IN_COMMITS",
     "CHANGE_RANGE_UNRESOLVED",
     "CHANGE_PATHS_MATCH_SQUASH",
     "CHANGE_SQUASH_ALLOWED",
@@ -126,7 +126,7 @@ CHECK_IDS = (
     "ASSUMPTION_STANDARDS_GAP",
     # An agent definition's own fields, as engine-harness install reads them (pattern:agent-definition-source)
     "AGENT_DEFINITION",
-    "RECORDED_BY",
+    "WRITTEN_BY",
     "BRIEF_STORED",
     "BRIEF_REUSED",
     "KNOWN_MODELS",
@@ -166,9 +166,9 @@ DEFAULT_SEVERITIES = {
     # grants, so the grants are not checkable there; that is reported, never a failure.
     "GRANT_UNRESOLVED": "notice",
     "CHANGE_UNSIGNED": "warning",
-    # An attestation backs backfilled records only once its member signs it; until then it is pending, as a Change is.
+    # An attestation backs backfilled documents only once its member signs it; until then it is pending, as a Change is.
     "ATTESTATION_UNSIGNED": "warning",
-    # A brief cited again is a candidate definition, for a person to consider (guideline:harness-support § What Made a Record).
+    # A brief cited again is a candidate definition, for a person to consider (guideline:harness-support § What Made a Document).
     "BRIEF_REUSED": "notice",
     # A lapsed waiver no longer applies, so the finding it covered is reported again in its own right.
     "WAIVER_LAPSED": "warning",
@@ -176,14 +176,14 @@ DEFAULT_SEVERITIES = {
     # A pending version is real information while its Change is open, and work to do once it merges; never a block
     # (decision:2026-12-16-a-citation-names-a-merged-version-by-number-and-a-pending-one-by-its-change).
     "CITATION_PENDING": "warning",
-    # A record behind its kind's schema is still read; it warns until it is migrated
+    # A document behind its kind's schema is still read; it warns until it is migrated
     # (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations).
-    "RECORD_SCHEMA_BEHIND": "warning",
+    "DOCUMENT_SCHEMA_BEHIND": "warning",
     # An overridden term's phrase is reported where it appears so it can be replaced, without failing lint
-    # (decision:2026-11-26-record-kinds-are-extended-by-declaration).
+    # (decision:2026-11-26-document-kinds-are-extended-by-declaration).
     "TERM_OVERRIDE": "warning",
     # About four in ten sentences it flags state no relation a field should carry, so it advises
-    # (decision:2026-12-06-the-context-tool-answers-record-questions-whole).
+    # (decision:2026-12-06-the-context-tool-answers-document-questions-whole).
     "RELATION_IN_PROSE": "warning",
 }
 
@@ -192,7 +192,7 @@ SEVERITIES = ("blocking", "warning", "notice", "off")
 # Checks that report a notice unless `.engine-lint.yaml` sets them otherwise; every other check is blocking.
 NOTICE_CHECK_IDS = frozenset({"WAIVED", "MODULE_DEPTH", "DECISION_PRINCIPLES", "TENSION_UNDECLARED", "PRINCIPLE_ENDED"})
 # Checks that fail closed: `.engine-lint.yaml` cannot lower them below blocking, since what they keep out (a workspace's
-# records, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
+# documents, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
 # A range of commits that cannot be read whole is never judged as if it were empty (CHANGE_RANGE_UNRESOLVED).
 # A standard never merges without a Decision that backs it (STANDARD_BACKED;
 # decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it).

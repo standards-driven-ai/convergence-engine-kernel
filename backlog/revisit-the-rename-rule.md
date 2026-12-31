@@ -2,17 +2,17 @@
 backlog_item_uuid: 62d97dc8-313b-4c57-b0cc-53a01ca8cdce
 backlog_item_slug: revisit-the-rename-rule
 title: "Revisit the rule that a new type or meaning is a new key name"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-28
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {record_kind: attestation, record_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, record_title: "What made this repository's earlier records"}}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "the migration process is proven on real pin moves, or the kernel is released"
 concerns: [change-control, vocabulary]
 cites_decisions:
-  - {record_kind: decision, record_uuid: 53e27b18-c0e1-46d7-938e-f050b7b20cbe, record_title: "Before release, a key may change type under its name in one kernel-wide migration"}
-  - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
+  - {document_kind: decision, document_uuid: 53e27b18-c0e1-46d7-938e-f050b7b20cbe, document_title: "Before release, a key may change type under its name in one kernel-wide migration"}
+  - {document_kind: decision, document_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, document_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
 ---
 
 
@@ -28,7 +28,7 @@ The rule trades clarity of terms for safety. A field whose right name is already
 
 ## Context to Resume
 
-Found during: the ruling that let `scope` keep its name when it became a mapping (`decision:2026-12-23-a-records-scope-names-the-part-of-the-repository-it-governs-or-is-about`).
+Found during: the ruling that let `scope` keep its name when it became a mapping (`decision:2026-12-23-a-documents-scope-names-the-part-of-the-repository-it-governs-or-is-about`).
 
 - The rule comes from `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations`; before release it now allows a change of type under the same name, made in one kernel-wide migration. A change of meaning still takes a new name.
 - Evidence to gather: whether pin moves in engines, the standards repository and workspaces ran the chain cleanly, whether any reader met a file in an old shape it misread, and how often a step had to tell an old shape by value rather than by key.

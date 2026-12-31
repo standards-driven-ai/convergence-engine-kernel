@@ -3,7 +3,7 @@
 No metadata goes into code files: every commit names its one Change by a `Change-UUID` trailer
 (`guideline:changes-and-commits`), and the index holds each commit HEAD reaches, the Changes it names and the paths it
 changed (`index.refresh_history`). A file's Changes are those of every commit that changed it, under its current path or
-one it had before a rename, and every Change whose `covers_records` names it. A Change's bundle is its record, each record
+one it had before a rename, and every Change whose `covers_documents` names it. A Change's bundle is its record, each document
 it covers with the effect and the version that effect gave, each standard it conforms to at the version it names, the
 Assumptions it relies on and the objections it resolves; its commits, on request, with the asked paths each changed and
 a count of the rest, never every path. A Change that only migrated a subject carries no meaning for it and is left out,
@@ -35,7 +35,7 @@ from convergence_engine_kernel.versions.index import VersionIndex
 from convergence_engine_kernel.versions.version_form import MergedVersion, PendingVersion, change_tag
 
 CHANGE_KIND = "change"  # how a Change record's kind is cited
-COVERS_FIELD = "covers_records"
+COVERS_FIELD = "covers_documents"
 # A Change's relationships, as its kind declares them, and how the bundle names each.
 CHANGE_RELATIONSHIPS = {
     COVERS_FIELD: "covers",
@@ -56,7 +56,7 @@ ASSUMPTION_KIND = "assumption"
 @dataclass(frozen=True)
 class Making:
     """A Change that made a subject: the commits naming it that changed one of the subject's paths, and whether its
-    `covers_records` names the subject."""
+    `covers_documents` names the subject."""
 
     change_uuid: str
     commits: tuple[str, ...]
@@ -83,12 +83,12 @@ def made_by(
     migrations: bool = False,
 ) -> MadeBy:
     """The Changes that made each subject: those of every commit that changed one of its paths, and those whose
-    `covers_records` names one of its records (`covered`). A Change that only migrated a subject (it covers the subject's
-    record only as `migrated`, or covers nothing but `migrated` records) carries no meaning for it, so it is left out and
+    `covers_documents` names one of its documents (`covered`). A Change that only migrated a subject (it covers the subject's
+    document only as `migrated`, or covers nothing but `migrated` documents) carries no meaning for it, so it is left out and
     counted, unless `migrations`. Four queries however many subjects."""
     pairs = [(subject, path) for subject, paths in subject_paths.items() for path in paths]
     rows = store.path_commits(reader.conn, pairs)
-    by_record = {document.file_id: subject for subject, documents in covered.items() for document in documents}
+    by_document = {document.file_id: subject for subject, documents in covered.items() for document in documents}
     documents = [document for found in covered.values() for document in found]
     covering = [edge for edge in store.inbound_many(reader.conn, documents) if edge.relation == COVERS_FIELD]
     covering_changes = reader.documents(edge.source for edge in covering)
@@ -105,9 +105,9 @@ def made_by(
     covers: set[tuple[str, str]] = set()
     for edge in covering:
         change = covering_changes[edge.source]
-        if edge.target is not None and change.record_uuid and change.kind == CHANGE_KIND:
-            covers.add((by_record[edge.target], change.record_uuid))
-    left_out = set() if migrations else _migration_touches(reader, covering, covering_changes, by_record, set(commits) | covers)
+        if edge.target is not None and change.document_uuid and change.kind == CHANGE_KIND:
+            covers.add((by_document[edge.target], change.document_uuid))
+    left_out = set() if migrations else _migration_touches(reader, covering, covering_changes, by_document, set(commits) | covers)
     makings: dict[str, list[Making]] = {subject: [] for subject in subject_paths}
     migrations_left_out: dict[str, list[str]] = {}
     for subject, change_uuid in sorted((set(commits) | covers) - left_out):
@@ -134,16 +134,16 @@ def _migration_touches(
     reader: Reader,
     covering: list[store.Edge],
     covering_changes: Mapping[int, store.Document],
-    by_record: Mapping[int, str],
+    by_document: Mapping[int, str],
     pairs: set[tuple[str, str]],
 ) -> set[tuple[str, str]]:
-    """The (subject, Change) pairs where the Change only migrated the subject: it covers the subject's record as
-    `migrated` and in no other way, or every record it covers is `migrated` (a migration-only Change). One query."""
+    """The (subject, Change) pairs where the Change only migrated the subject: it covers the subject's document as
+    `migrated` and in no other way, or every document it covers is `migrated` (a migration-only Change). One query."""
     effects: dict[tuple[str, str], set[str]] = {}
     for edge in covering:
         change = covering_changes[edge.source]
-        if edge.target is not None and change.record_uuid and change.kind == CHANGE_KIND:
-            effects.setdefault((by_record[edge.target], change.record_uuid), set()).add(edge.effect or "")
+        if edge.target is not None and change.document_uuid and change.kind == CHANGE_KIND:
+            effects.setdefault((by_document[edge.target], change.document_uuid), set()).add(edge.effect or "")
     migrated_only = {pair for pair, found in effects.items() if found == {MIGRATING_EFFECT}}
     held = store.documents_by_uuids(reader.conn, {change_uuid for _, change_uuid in pairs})
     documents = {found[0].file_id: change_uuid for change_uuid, found in held.items() if found[0].kind == CHANGE_KIND}
@@ -163,7 +163,7 @@ def assumption_keys(reader: Reader, bundle: Bundle, assumption_uuids: Iterable[s
     reader.prime(documents)
     keys: dict[str, str] = {}
     for assumption_uuid in wanted:
-        document = next((d for d in documents if d.record_uuid == assumption_uuid), None)
+        document = next((d for d in documents if d.document_uuid == assumption_uuid), None)
         if document is None:
             keys[assumption_uuid] = f"assumption {assumption_uuid}"
             bundle.add_item(Item(keys[assumption_uuid], f"assumption, {NOT_HELD}", "(no record here)"))
@@ -227,7 +227,7 @@ def history_coverage(reader: Reader, made: MadeBy) -> list[str]:
     if migrations:
         lines.append(
             f"{len(migrations)} Change(s) that only migrated these files are left out, since a migration's touch carries no "
-            "meaning for them: --migrations includes them, and `engine-versions diff <record> <change>` gives what one did."
+            "meaning for them: --migrations includes them, and `engine-versions diff <document> <change>` gives what one did."
         )
     missing = sorted({m.change_uuid for found in made.makings.values() for m in found} - set(made.changes))
     if missing:
@@ -245,9 +245,9 @@ VersionReader = Callable[[], VersionIndex]
 
 @dataclass
 class CoveredVersions:
-    """The version each Change gave each record it covers: `v{n}` once it reached the default branch, `v{base}+{tag}` while
+    """The version each Change gave each document it covers: `v{n}` once it reached the default branch, `v{base}+{tag}` while
     it is open, none for a migration's touch. Read from the version index, opened once and only when needed, in two
-    queries however many records and Changes."""
+    queries however many documents and Changes."""
 
     open_index: VersionReader
     problem: str | None = None
@@ -262,13 +262,13 @@ class CoveredVersions:
         return self._index
 
     def versions(self, covers: list[tuple[str, str, str]], open_covering: Mapping[str, set[str]]) -> dict[tuple[str, str], str]:
-        """For each (Change, record, effect), the version it gave the record. `open_covering` names, for each record, the
+        """For each (Change, document, effect), the version it gave the document. `open_covering` names, for each document, the
         Changes here that cover it, so a pending version's tag is unique among them all."""
         index = self.index()
         if index is None:
             return {}
         found: dict[tuple[str, str], str] = {}
-        histories = queries.record_histories(index, {record for _, record, _ in covers})
+        histories = queries.document_histories(index, {record for _, record, _ in covers})
         merged = versions_store.merged_changes(index.conn, {change for change, _, _ in covers})
         for change, record, effect in covers:
             if effect == MIGRATING_EFFECT:
@@ -301,7 +301,7 @@ def document_item(
         document.characters if characters is None else characters,
         None,
         included,
-        document.record_uuid,
+        document.document_uuid,
     )
 
 
@@ -330,7 +330,7 @@ def add_change_bundles(
     migrations: bool = False,
 ) -> None:
     """Add each Change's bundle: its record, and what it covers, conforms to, relies on and resolves. A Change's `migrated`
-    records are a count, whatever their number, unless `migrations`: a migration touches records mechanically, so their
+    documents are a count, whatever their number, unless `migrations`: a migration touches documents mechanically, so their
     texts say nothing of what it decided. Its commits come only on request (`add_change_commits`). Five queries for every
     Change at once."""
     wanted = list(dict.fromkeys(change_uuids))
@@ -345,8 +345,8 @@ def add_change_bundles(
     for edge in covering_edges:
         change = covering_documents[edge.source]
         target = targets.get(edge.target) if edge.target is not None else None
-        if target is not None and target.record_uuid and change.record_uuid:
-            open_covering.setdefault(target.record_uuid, set()).add(change.record_uuid)
+        if target is not None and target.document_uuid and change.document_uuid:
+            open_covering.setdefault(target.document_uuid, set()).add(change.document_uuid)
     by_file = {document.file_id: document for document in held}
     migrated: dict[int, int] = {}
     for edge in edges:
@@ -355,7 +355,7 @@ def add_change_bundles(
     counted = set() if migrations else set(migrated)
     edges = [e for e in edges if not (e.source in counted and e.relation == COVERS_FIELD and e.effect == MIGRATING_EFFECT)]
     covers = [
-        (str(by_file[e.source].record_uuid), str(e.raw), str(e.effect or ""))
+        (str(by_file[e.source].document_uuid), str(e.raw), str(e.effect or ""))
         for e in edges
         if e.relation == COVERS_FIELD and e.source in by_file
     ]
@@ -367,7 +367,7 @@ def add_change_bundles(
         elif document.file_id in counted:
             item = document_item(reader, document)
             detail = (
-                f"a migration Change: it moved {migrated[document.file_id]} record(s) to a new shape mechanically, counted here, "
+                f"a migration Change: it moved {migrated[document.file_id]} document(s) to a new shape mechanically, counted here, "
                 "not listed; their texts need no reading for what it decided; --migrations lists them"
             )
             bundle.add_item(item)
@@ -379,8 +379,8 @@ def add_change_bundles(
         source = label(change)
         target = targets.get(edge.target) if edge.target is not None else None
         if target is None:
-            key = f"record {edge.raw}"
-            bundle.add_item(Item(key, NOT_HELD, "(no record here holds this UUID)"))
+            key = f"document {edge.raw}"
+            bundle.add_item(Item(key, NOT_HELD, "(no document here holds this UUID)"))
         else:
             key = label(target)
             bundle.add_item(document_item(reader, target))
@@ -388,7 +388,7 @@ def add_change_bundles(
         version: str | None
         note: str | None
         if edge.relation == COVERS_FIELD:
-            version = given.get((str(change.record_uuid), edge.raw))
+            version = given.get((str(change.document_uuid), edge.raw))
             note = edge.effect or "no effect stated"
         else:
             version, note = edge.version, (f"§ {edge.target_section}" if edge.target_section else None)
@@ -397,16 +397,16 @@ def add_change_bundles(
         total = sum(migrated[file_id] for file_id in counted)
         bundle.add_coverage(
             [
-                f"{len(counted)} migration Change(s) list their {total} migrated record(s) as a count, not one by one: a migration "
-                "touches records mechanically, so their texts say nothing of what it decided; --migrations lists them."
+                f"{len(counted)} migration Change(s) list their {total} migrated document(s) as a count, not one by one: a migration "
+                "touches documents mechanically, so their texts say nothing of what it decided; --migrations lists them."
             ]
         )
     if versions.problem:
-        bundle.add_coverage([f"Versions of covered records are not given: {versions.problem}."])
+        bundle.add_coverage([f"Versions of covered documents are not given: {versions.problem}."])
     elif covers:
         bundle.add_coverage(
             [
-                "A covered record's version is the one the Change gave it: `v{n}` once the Change reached the default branch, "
+                "A covered document's version is the one the Change gave it: `v{n}` once the Change reached the default branch, "
                 "`v{base}+{tag}` while it is open; a migration's touch has none."
             ]
         )

@@ -2,16 +2,16 @@
 backlog_item_uuid: 5c2ed98c-ad14-4c2f-8efa-2d556840b642
 backlog_item_slug: a-guideline-for-designing-closed-questions
 title: "A kernel guideline for designing closed questions"
-record_schema_version: 5
+document_schema_version: 6
 scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-29
-recorded_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {record_kind: agent_definition, record_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, record_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "A standard module or engine writes a closed-question check, or two checks phrase the same kind of question differently"
 concerns: [guardrails]
 cites_guidelines:
-  - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}
+  - {document_kind: guideline, document_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, document_title: "Review Battery"}
 ---
 
 # A kernel guideline for designing closed questions
@@ -28,7 +28,7 @@ Closed questions carry checks that code alone cannot settle, and their answers d
 
 Found during: the request for full Change support (request 01a27cc1), when the maintainer's rulings asked for this as a backlog item.
 
-- Closed questions today: hybrid guardrails (`guideline:engine-guardrails`, `guideline:review-battery` § Battery Modes); standard module closed-question providers (`artifact-types/registry.md` § Standard Module Manifest); the engine messages' fastest closed-question model (`guideline:engine-messages`); a checklist of closed questions asked together (`guideline:writing-records`); the experiment with a local closed-question model (`backlog:local-closed-question-model`).
+- Closed questions today: hybrid guardrails (`guideline:engine-guardrails`, `guideline:review-battery` § Battery Modes); standard module closed-question providers (`artifact-types/registry.md` § Standard Module Manifest); the engine messages' fastest closed-question model (`guideline:engine-messages`); a checklist of closed questions asked together (`guideline:writing-documents`); the experiment with a local closed-question model (`backlog:local-closed-question-model`).
 - Open: whether the guideline is a kernel guideline or a standard module, and how a question's consistency is measured (repeat runs, two models, a person).
 
 ## Intended Shape

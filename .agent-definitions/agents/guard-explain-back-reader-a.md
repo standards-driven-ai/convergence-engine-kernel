@@ -2,13 +2,13 @@
 agent_definition_uuid: baff4ef4-f583-4492-8f10-b1eec3923d8d
 agent_definition_slug: guard-explain-back-reader-a
 title: "Blind Reader A for Explain-Back"
-record_schema_version: 1
+document_schema_version: 2
 description: "One of the two blind readers for guardrail:explain-back. Explains what a diff does, file by file, without any statement of intent. Pass only the diff."
 model: claude-haiku-5-5
 harness_models: {opencode: moonshotai/kimi-k3.1-pro}
 tools: [read, grep, glob, shell]
 shell_commands: ["git diff *", "git show *", "git log *"]
-applies_guardrail: {record_kind: guardrail, record_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184, record_title: "Explain-Back", version: v2+509997}
+applies_guardrail: {document_kind: guardrail, document_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184, document_title: "Explain-Back", version: v2+509997}
 ---
 
 # Blind Reader A for Explain-Back

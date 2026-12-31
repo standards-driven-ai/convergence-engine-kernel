@@ -9,13 +9,13 @@ standing: active
 defines_result_kind: use-case
 supply_by_person_allowed: true
 provides:
-  record_kinds: record-kinds.yaml
+  document_kinds: document-kinds.yaml
   templates: [templates/use-case.template.md]
   check_providers:
     - provider_slug: use-case
       provider_api_version: 1
       python_path: checks/src
-      entry_point: use_case_checks.handlers.engine_lint:check_records
+      entry_point: use_case_checks.handlers.engine_lint:check_documents
       check_ids:
         - USE_CASE_PARTS
         - USE_CASE_IDENTIFIERS

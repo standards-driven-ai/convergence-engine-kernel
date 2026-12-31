@@ -208,8 +208,8 @@ def _vocabulary(root: Path, modules: Iterable[ResolvedModule]) -> SlotVocabulary
 
 
 def _declaration_of(module: ResolvedModule) -> Any:
-    """A standard module's record-kinds declaration, parsed; None when it declares none or it does not parse (loading reports that)."""
-    path = module.manifest.record_kinds
+    """A standard module's document-kinds declaration, parsed; None when it declares none or it does not parse (loading reports that)."""
+    path = module.manifest.document_kinds
     if path is None or path not in module.files:
         return None
     try:

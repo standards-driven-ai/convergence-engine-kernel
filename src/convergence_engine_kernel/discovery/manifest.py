@@ -11,7 +11,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.discovery.overlap import EngineScope
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
@@ -20,7 +20,7 @@ IDENTITY_FIELDS = ("engine_uuid", "engine_slug", "engine_name", "engine_purpose"
 # Where a standards repository keeps its standard modules, each a directory holding its manifest.
 STANDARD_MODULES_DIRECTORY = "standard-modules"
 STANDARD_MODULE_FIELDS = ("module_uuid", "module_slug", "module_name", "module_purpose")
-# The record kinds a catalog lists as standards, by the directory each lives in and its slug field.
+# The document kinds a catalog lists as standards, by the directory each lives in and its slug field.
 REPOSITORY_ROOT = PurePosixPath()
 STANDARD_DIRECTORIES = {
     "guidelines": ("guideline", "guideline_slug"),
@@ -57,15 +57,15 @@ def _identity(text: str) -> dict[str, Any]:
     try:
         identity = load_yaml(text)
     except YAMLError as error:
-        raise MalformedRecord(f"engine.yaml does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"engine.yaml does not parse: {str(error).splitlines()[0]}") from error
     if not isinstance(identity, dict):
-        raise MalformedRecord("engine.yaml is not a mapping")
+        raise MalformedDocument("engine.yaml is not a mapping")
     missing = [name for name in IDENTITY_FIELDS if not isinstance(identity.get(name), str) or not identity[name]]
     if missing:
-        raise MalformedRecord(f"engine.yaml lacks {', '.join(missing)}")
+        raise MalformedDocument(f"engine.yaml lacks {', '.join(missing)}")
     kinds = identity.get("produced_result_kinds") or []
     if not isinstance(kinds, list) or not all(isinstance(kind, str) for kind in kinds):
-        raise MalformedRecord("engine.yaml: produced_result_kinds is a list of result kind slugs")
+        raise MalformedDocument("engine.yaml: produced_result_kinds is a list of result kind slugs")
     return identity
 
 
@@ -96,7 +96,7 @@ def tools_of(pyproject_text: str) -> tuple[str, ...]:
     try:
         scripts = tomllib.loads(pyproject_text).get("project", {}).get("scripts", {})
     except tomllib.TOMLDecodeError as error:
-        raise MalformedRecord(f"pyproject.toml does not parse: {error}") from error
+        raise MalformedDocument(f"pyproject.toml does not parse: {error}") from error
     return tuple(sorted(str(name) for name in scripts)) if isinstance(scripts, dict) else ()
 
 
@@ -145,12 +145,12 @@ def _standard_module(path: str, text: str, standard_texts: Mapping[str, str]) ->
     try:
         raw = load_yaml(text)
     except YAMLError as error:
-        raise MalformedRecord(f"{path} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{path} does not parse: {str(error).splitlines()[0]}") from error
     if not isinstance(raw, dict):
-        raise MalformedRecord(f"{path} is not a mapping")
+        raise MalformedDocument(f"{path} is not a mapping")
     missing = [name for name in STANDARD_MODULE_FIELDS if not isinstance(raw.get(name), str) or not raw[name]]
     if missing:
-        raise MalformedRecord(f"{path} lacks {', '.join(missing)}")
+        raise MalformedDocument(f"{path} lacks {', '.join(missing)}")
     directory = PurePosixPath(path).parent
     held = {name: content for name, content in standard_texts.items() if is_standard_path(name, directory)}
     return StandardModule(raw["module_uuid"], raw["module_slug"], raw["module_name"], raw["module_purpose"], standards_in(held))

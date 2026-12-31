@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.lint.checks import ForbiddenTerm, RecordSummary
+from convergence_engine_kernel.lint.checks import DocumentSummary, ForbiddenTerm
 from convergence_engine_kernel.lint.runner import STRUCTURE_KEYS
 from convergence_engine_kernel.lint.text_checks import (
     build_citation_index,
@@ -20,11 +20,11 @@ from convergence_engine_kernel.lint.text_checks import (
 from convergence_engine_kernel.yaml_loading import C_LOADER, PURE_PYTHON_LOADER, SAFE_LOADER, load_yaml
 from tests.conftest import check_ids, fixed_uuid, lint
 
-RECORDS = [
-    RecordSummary("d.md", "decision", "decision", "2026-11-25-a", fixed_uuid(1, 4)),
-    RecordSummary("b.md", "backlog_item", "backlog", "a-gap", fixed_uuid(2, 4)),
+DOCUMENTS = [
+    DocumentSummary("d.md", "decision", "decision", "2026-11-25-a", fixed_uuid(1, 4)),
+    DocumentSummary("b.md", "backlog_item", "backlog", "a-gap", fixed_uuid(2, 4)),
 ]
-INDEX = build_citation_index(["decision", "backlog", "registry"], RECORDS, retired=[("backlog", "done")], pending=[("registry", "roles")])
+INDEX = build_citation_index(["decision", "backlog", "registry"], DOCUMENTS, retired=[("backlog", "done")], pending=[("registry", "roles")])
 
 
 def cited(text: str) -> list[str]:
@@ -49,21 +49,21 @@ class TestProseCitations:
         findings = check_prose_citations("a.md", "fine\nSee `decision:2026-11-25-b`.\n", INDEX)
         assert [(finding.check_id, finding.path) for finding in findings] == [("REF_RESOLVES", "a.md:2")]
 
-    def test_an_earlier_slug_names_no_record(self) -> None:
+    def test_an_earlier_slug_names_no_document(self) -> None:
         findings = check_prose_citations("a.md", "See `decision:framework-2026-11-25-a`.", INDEX)
         assert check_ids(findings) == ["REF_RESOLVES"]
 
     def test_with_no_kinds_nothing_is_checked(self) -> None:
-        assert check_prose_citations("a.md", "`decision:x`", build_citation_index([], RECORDS)) == []
+        assert check_prose_citations("a.md", "`decision:x`", build_citation_index([], DOCUMENTS)) == []
 
     def test_a_pending_citation_that_now_resolves_is_found(self) -> None:
-        index = build_citation_index(["backlog"], RECORDS, pending=[("backlog", "a-gap"), ("backlog", "later")])
+        index = build_citation_index(["backlog"], DOCUMENTS, pending=[("backlog", "a-gap"), ("backlog", "later")])
         assert [finding.message.split("`")[1] for finding in check_stale_pending(index.pending, index, ".engine-lint.yaml")] == [
             "backlog:a-gap"
         ]
 
 
-REFERENCE_OBJECT = '{record_kind: decision, record_uuid: 00000000-0000-4000-8000-000000000001, record_title: "A"}'
+REFERENCE_OBJECT = '{document_kind: decision, document_uuid: 00000000-0000-4000-8000-000000000001, document_title: "A"}'
 
 
 class TestDatesBesideReferences:
@@ -103,12 +103,12 @@ class TestDatesBesideReferences:
         assert check_dates_beside_references("a.md", text, INDEX) == []
 
     def test_with_no_kinds_nothing_is_checked(self) -> None:
-        assert check_dates_beside_references("a.md", "`decision:x` (2026-11-25)", build_citation_index([], RECORDS)) == []
+        assert check_dates_beside_references("a.md", "`decision:x` (2026-11-25)", build_citation_index([], DOCUMENTS)) == []
 
 
 class TestBareSlugs:
     SLUGS = build_slug_index(
-        [*RECORDS, RecordSummary("r.md", "registry", "registry", "a-gap", fixed_uuid(3, 4))], ordinary=["draft", "2026-11-25-a-value"]
+        [*DOCUMENTS, DocumentSummary("r.md", "registry", "registry", "a-gap", fixed_uuid(3, 4))], ordinary=["draft", "2026-11-25-a-value"]
     )
 
     def bare(self, text: str) -> list[tuple[str, str]]:
@@ -116,7 +116,7 @@ class TestBareSlugs:
 
     def test_a_backticked_slug_without_its_kind_is_found_with_its_citation_form(self) -> None:
         assert self.bare("fine\nAs `2026-11-25-a` rules.\n") == [
-            ("a.md:2", "`2026-11-25-a` is a record's slug without its kind; cite it as `decision:2026-11-25-a`")
+            ("a.md:2", "`2026-11-25-a` is a document's slug without its kind; cite it as `decision:2026-11-25-a`")
         ]
 
     def test_a_slug_two_kinds_share_names_both_forms(self) -> None:
@@ -136,7 +136,7 @@ class TestBareSlugs:
         assert self.bare(text) == []
 
     def test_a_slug_that_is_also_an_ordinary_word_is_skipped(self) -> None:
-        index = build_slug_index(RECORDS, ordinary=["a-gap"])
+        index = build_slug_index(DOCUMENTS, ordinary=["a-gap"])
         assert check_bare_slugs("a.md", "`a-gap`", index) == []
 
 
@@ -193,7 +193,7 @@ class TestInARepository:
         )
         assert check_ids(lint(engine_repository)) == ["SECRET_SHAPE"]
 
-    def test_a_pending_citation_resolves_until_its_record_exists(self, engine_repository: Path) -> None:
+    def test_a_pending_citation_resolves_until_its_document_exists(self, engine_repository: Path) -> None:
         config = engine_repository / ".engine-lint.yaml"
         (engine_repository / "notes").mkdir()
         (engine_repository / "notes" / "README.md").write_text("`registry:pending-vocabulary`\n")
@@ -208,13 +208,13 @@ class TestInARepository:
         (engine_repository / "notes" / "README.md").write_text("Run `engine-lint`; `governed_dirs` lists `guidelines/`.\n")
         assert lint(engine_repository) == []
 
-    def test_a_record_slug_that_is_a_configuration_key_is_not_a_bare_slug(self, engine_repository: Path) -> None:
+    def test_a_document_slug_that_is_a_configuration_key_is_not_a_bare_slug(self, engine_repository: Path) -> None:
         (engine_repository / "context-recipes.yaml").write_text("guidelines: {}\n")
         (engine_repository / "notes").mkdir()
         (engine_repository / "notes" / "README.md").write_text("The `guidelines` key.\n")
         assert "BARE_SLUG" not in check_ids(lint(engine_repository))
 
-    def test_a_record_slug_that_is_a_skill_name_is_not_a_bare_slug(self, engine_repository: Path) -> None:
+    def test_a_document_slug_that_is_a_skill_name_is_not_a_bare_slug(self, engine_repository: Path) -> None:
         (engine_repository / "notes").mkdir(exist_ok=True)
         (engine_repository / "notes" / "README.md").write_text("Run the `guidelines` skill.\n")
         assert "BARE_SLUG" in check_ids(lint(engine_repository))
@@ -222,7 +222,7 @@ class TestInARepository:
         (engine_repository / ".agent-definitions" / "skills" / "guidelines.md").write_text("---\nname: guidelines\n---\n")
         assert "BARE_SLUG" not in check_ids(lint(engine_repository))
 
-    def test_a_record_slug_that_is_a_key_inside_a_structured_field_is_not_a_bare_slug(self) -> None:
+    def test_a_document_slug_that_is_a_key_inside_a_structured_field_is_not_a_bare_slug(self) -> None:
         assert {"capabilities", "effect", "within", "concerns"} <= STRUCTURE_KEYS
 
 

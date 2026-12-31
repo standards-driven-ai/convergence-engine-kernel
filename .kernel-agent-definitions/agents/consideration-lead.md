@@ -2,7 +2,7 @@
 agent_definition_uuid: bcefcb3c-2d95-40fd-9309-2eacef287618
 agent_definition_slug: consideration-lead
 title: "Consideration Lead"
-record_schema_version: 1
+document_schema_version: 2
 description: "Leads a consideration (the kernel procedure `procedure:consideration`): researches, frames every experiment, responds to the critic and writes the joint report with it."
 model_grade: frontier
 ---

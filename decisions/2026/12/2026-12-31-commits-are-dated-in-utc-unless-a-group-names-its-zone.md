@@ -2,7 +2,7 @@
 decision_uuid: 424482e2-51fd-42a4-b7fe-30ed87952d77
 decision_slug: 2026-12-31-commits-are-dated-in-utc-unless-a-group-names-its-zone
 title: "Commits are dated in UTC unless a group names its zone, and the commit hook refuses a date in another"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [change-control, privacy]

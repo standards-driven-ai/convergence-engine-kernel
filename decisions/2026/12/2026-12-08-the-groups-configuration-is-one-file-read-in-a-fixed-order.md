@@ -2,17 +2,17 @@
 decision_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91
 decision_slug: 2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order
 title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [repository-structure, privacy]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: c0c5bbfc-f2ed-46b0-9733-90c7ba97c59c, record_title: "Most configuration options are advanced: findable, not presented"}
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
-  - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}
-  - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
-  - {record_kind: decision, record_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, record_title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"}
+  - {document_kind: decision, document_uuid: c0c5bbfc-f2ed-46b0-9733-90c7ba97c59c, document_title: "Most configuration options are advanced: findable, not presented"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: decision, document_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, document_title: "Every configuration key carries a description in its registry"}
+  - {document_kind: decision, document_uuid: 35b870ed-c707-4535-a884-868858a11cd1, document_title: "Configuration cascades by directory, the deepest file deciding"}
+  - {document_kind: decision, document_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, document_title: "A Decision carries its reasons in its options and Rationale, and documents hold only what serves them"}
 ---
 
 # The group's configuration is one file in its workspace, read by one reader in a fixed order
@@ -47,7 +47,7 @@ The personal-data limit is not a preference but a property of the place: a repos
 
 Refusing an unknown key instead of ignoring it follows the shapes guideline: a misspelt or outdated key that was silently ignored would leave a member believing a choice was in force.
 
-Work in a workspace needs the same guarantees as work in the repository a session started in. A session that assumed a setting, or carried a value it read earlier into a tool, would act on a choice the group may have changed, so the configuration is found through the reader and each tool reads its own values when it runs, which keeps one route to every setting. Pulling a setting when the work first needs it, rather than loading the whole configuration at the start, spends tokens only on settings the work turns on, and most sessions need few or none. A workspace is the group's record, so a session that changes it leaves it as checked as the repository it came from; a file added in a workspace without lint is a defect found later by someone else, while the session that made it has the context to fix it now.
+Work in a workspace needs the same guarantees as work in the repository a session started in. A session that assumed a setting, or carried a value it read earlier into a tool, would act on a choice the group may have changed, so the configuration is found through the reader and each tool reads its own values when it runs, which keeps one route to every setting. Pulling a setting when the work first needs it, rather than loading the whole configuration at the start, spends tokens only on settings the work turns on, and most sessions need few or none. A workspace holds the group's documents, so a session that changes it leaves it as checked as the repository it came from; a file added in a workspace without lint is a defect found later by someone else, while the session that made it has the context to fix it now.
 
 **When to revisit:** when an engine needs a kernel option's default changed for its own work; when a setting must apply before the group workspace has a default branch; when a settings interface edits the file and comments must survive setup's rewrite; when the steward registers its first-tier review preferences.
 
@@ -71,7 +71,7 @@ Work in a workspace needs the same guarantees as work in the repository a sessio
 - Setup rewrites the file, so comments in it are not kept.
 - A session that changes files in another workspace runs that workspace's lint as well as its own.
 
-### Settings in each member's own record
+### Settings in each member's own document
 
 **Advantages**
 
@@ -79,7 +79,7 @@ Work in a workspace needs the same guarantees as work in the repository a sessio
 
 **Disadvantages**
 
-- Every change to a member record needs the member's signed statement, so changing an opt-in would need a signature.
+- Every change to a member document needs the member's signed statement, so changing an opt-in would need a signature.
 - The group's own settings would still need another home, so there would be two places to look.
 
 ### Settings in each engine's own configuration

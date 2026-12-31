@@ -7,7 +7,7 @@ from typing import Any
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
 from convergence_engine_kernel.commit_timezone import commit_timezone_for
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.harness.definitions import (
@@ -89,7 +89,7 @@ def _read_yaml(path: Path, name: str) -> Any:
     try:
         return load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
     except YAMLError as error:
-        raise MalformedRecord(f"{name} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{name} does not parse: {str(error).splitlines()[0]}") from error
 
 
 def read_harness_config(root: Path) -> HarnessConfig:
@@ -120,7 +120,7 @@ def _pins_and_standard_grades(root: Path, grades: tuple[str, ...]) -> tuple[Grad
     """The kernel's grade pins and standard grades, with the repository's replacements from its `.engine-harness.yaml`."""
     kernel_raw = load_yaml(read_kernel_file(KERNEL_PINS_FILE))
     if not isinstance(kernel_raw, dict) or set(kernel_raw) != {STANDARD_GRADE_KEY, MODEL_GRADES_KEY}:
-        raise MalformedRecord(f"the kernel's {KERNEL_PINS_FILE} holds {STANDARD_GRADE_KEY} and {MODEL_GRADES_KEY} only")
+        raise MalformedDocument(f"the kernel's {KERNEL_PINS_FILE} holds {STANDARD_GRADE_KEY} and {MODEL_GRADES_KEY} only")
     kernel = grade_pins_from(kernel_raw[MODEL_GRADES_KEY], f"{KERNEL_PINS_FILE}: {MODEL_GRADES_KEY}", grades)
     standards = standard_grades_from(kernel_raw[STANDARD_GRADE_KEY], f"{KERNEL_PINS_FILE}: {STANDARD_GRADE_KEY}", grades)
     repository_raw = _read_yaml(root / CONFIG_FILE, CONFIG_FILE)
@@ -132,7 +132,7 @@ def _pins_and_standard_grades(root: Path, grades: tuple[str, ...]) -> tuple[Grad
 
 def pinned_model_ids(root: Path) -> frozenset[str]:
     """Every model ID the pins in force list, for any discipline, harness and grade: the kernel's `model-grades.yaml` with
-    the repository's replacements (guideline:model-pinning). A record names the model that made it from these."""
+    the repository's replacements (guideline:model-pinning). A document names the model that made it from these."""
     pins, _ = _pins_and_standard_grades(root, capability_grades())
     return frozenset(
         model for by_harness in pins.values() for by_grade in by_harness.values() for models in by_grade.values() for model in models
@@ -180,7 +180,7 @@ def install_claude_code(path: Path, commit_timezone: str) -> str:
             try:
                 current = json.loads(path.read_text(encoding="utf-8"))
             except json.JSONDecodeError as error:
-                raise MalformedRecord(f"{path} is not JSON ({error}); fix it, then install again") from error
+                raise MalformedDocument(f"{path} is not JSON ({error}); fix it, then install again") from error
         return _write_if_different(path, settings_text(merged_claude_code_settings(current, commit_timezone)))
 
 
@@ -209,7 +209,7 @@ def install_definitions(harness: str, directory: Path, rendered: list[Rendered])
     with exclusive_lock(directory):
         in_the_way = [str(directory / file.path) for file in rendered if not _ours_to_replace(directory / file.path)]
         if in_the_way:
-            raise MalformedRecord(
+            raise MalformedDocument(
                 f"not written by engine-harness install, so left as they are: {', '.join(in_the_way)}; move them, then install again"
             )
         installed = [Installed(harness, directory / file.path, _write_if_different(directory / file.path, file.text)) for file in rendered]

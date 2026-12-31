@@ -2,14 +2,14 @@
 guideline_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5
 guideline_slug: configuration
 title: "Configuration"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
-  - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
-  - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
-  - {record_kind: decision, record_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, record_title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks", backs_section: "Defaults That Add Friction"}
+  - {document_kind: decision, document_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, document_title: "Every configuration key carries a description in its registry"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: decision, document_uuid: 35b870ed-c707-4535-a884-868858a11cd1, document_title: "Configuration cascades by directory, the deepest file deciding"}
+  - {document_kind: decision, document_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, document_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
+  - {document_kind: decision, document_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, document_title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks", backs_section: "Defaults That Add Friction"}
 ---
 
 # Configuration
@@ -81,7 +81,7 @@ How a session acting in a workspace (a group's workspace or any other repository
 
 ## This Machine's Settings
 
-Which group workspace a machine acts for, and the identifier records name it by, are the machine's, not any repository's. Why: `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`.
+Which group workspace a machine acts for, and the identifier documents name it by, are the machine's, not any repository's. Why: `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`.
 
 1. **They live in `machine.yaml`**, in the machine configuration directory beside the workspace directory `workspaces.yaml` (`guideline:members-and-grants` § Where Members and Grants Are Read, 3), never in a repository. Its keys: `registry:configuration-keys` § machine.yaml. No environment variable names the group workspace, and an engine's `.engine-lint.yaml` never does (`guideline:members-and-grants` § Where Members and Grants Are Read, 1).
 2. **The group workspace is named by its `workspace_uuid`** and found through the workspace directory, so the setting holds no path: `engine-config machine set-group-workspace <checkout or workspace_uuid>` (from the kernel, `task config -- machine set-group-workspace …`). Given a checkout, it reads the UUID from the checkout's `workspace.yaml` on its default branch and lists the checkout in the workspace directory when it is not there; given a UUID, the workspace must be listed already. A name the directory cannot find is refused and nothing is written.

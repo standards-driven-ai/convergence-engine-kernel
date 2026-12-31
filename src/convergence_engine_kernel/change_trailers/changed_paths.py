@@ -1,4 +1,4 @@
-"""`engine-record write-changed-paths`: where squash merging is allowed, store each open Change's paths and commits before
+"""`engine-document write-changed-paths`: where squash merging is allowed, store each open Change's paths and commits before
 it merges.
 
 A squash commit loses the commits that name each Change, so where squash merging is allowed each Change stores
@@ -152,16 +152,16 @@ def write_changed_paths(root: Path, base: str, policy: MergePolicy) -> list[str]
     by_change = work_by_change(root, base, "HEAD")
     merged = merged_change_uuids(root)
     written = []
-    for record in change_records(root, "HEAD"):
-        if record.change_uuid in merged or record.change_uuid not in by_change:
+    for document in change_records(root, "HEAD"):
+        if document.change_uuid in merged or document.change_uuid not in by_change:
             continue
-        path = root / record.path
+        path = root / document.path
         text = path.read_text(encoding="utf-8")
-        work = by_change[record.change_uuid]
+        work = by_change[document.change_uuid]
         updated = header_without_empty_fields(
-            with_changed_paths(text, work.paths | {record.path}, work.commits, work.assumption_paths, work.sections)
+            with_changed_paths(text, work.paths | {document.path}, work.commits, work.assumption_paths, work.sections)
         )
         if updated != text:
             path.write_text(updated, encoding="utf-8")
-            written.append(record.path)
+            written.append(document.path)
     return written

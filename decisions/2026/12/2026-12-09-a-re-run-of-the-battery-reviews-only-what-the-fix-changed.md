@@ -2,13 +2,13 @@
 decision_uuid: 1713ae1b-36f2-4818-a690-679ececbab22
 decision_slug: 2026-12-09-a-re-run-of-the-battery-reviews-only-what-the-fix-changed
 title: "A re-run of the review battery after fixes reviews only what the fixes changed"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-09
 concerns: [guardrails, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-09, stated_at: "2026-12-09T15:48:27Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 
 # A re-run of the review battery after fixes reviews only what the fixes changed
@@ -46,7 +46,7 @@ The refusal guards the one way a narrowed diff could hide work. A commit that is
 
 **Disadvantages**
 
-- A fix whose effect depends on text outside its own diff is reviewed without that text unless the reviewer reads it; the review context still lists what governs and cites each changed record, which narrows the gap.
+- A fix whose effect depends on text outside its own diff is reviewed without that text unless the reviewer reads it; the review context still lists what governs and cites each changed document, which narrows the gap.
 - A branch rebased between runs has no reviewed head among its ancestors, so the re-run is refused and the battery runs whole.
 
 ### Re-run the whole change, as before
@@ -73,7 +73,7 @@ The refusal guards the one way a narrowed diff could hide work. A commit that is
 
 - `engine-review scope`, `write-context`, `explain-back`, `run-hybrid` and `new-run-log` take `--since-reviewed-head`; the review context names the commit it re-reviews from.
 - The run log kind gains the optional fields `reviewed_head` and `reviewed_since`, each a full commit hash (`RUN_LOG`); logs written before stay valid.
-- The run log kind stays at `record_schema_version: 1`: a run log states no version, and the kind has no template and no migration step that states or raises one, so a raised version would change nothing. Giving run logs a stated version is `backlog:run-log-schema-version`.
+- The run log kind stays at `document_schema_version: 1`: a run log states no version, and the kind has no template and no migration step that states or raises one, so a raised version would change nothing. Giving run logs a stated version is `backlog:run-log-schema-version`.
 - The `review-battery` skill passes the last run log's `reviewed_head` as `--since-reviewed-head` on a re-run.
 
 ## Authors and Contributors

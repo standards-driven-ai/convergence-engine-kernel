@@ -1,5 +1,5 @@
 """The Assumptions lock: its settings (the fill setting, the two danger settings turned on only under a member's mark,
-proposing standards gaps) and its checks over the records and over a range
+proposing standards gaps) and its checks over the documents and over a range
 (decision:2026-12-28-a-live-assumption-is-locked-and-overturning-it-is-asked)."""
 
 from collections.abc import Mapping
@@ -9,6 +9,14 @@ from typing import Any
 import pytest
 
 from convergence_engine_kernel.change_trailers.commit_checks import CommitRange, check_commits
+from convergence_engine_kernel.documents.assumption_lock import (
+    LOCK_DECISION_UUID,
+    AssumptionState,
+    RangeAssumptions,
+    owner_findings,
+    range_findings,
+    superseded_accepted_findings,
+)
 from convergence_engine_kernel.group_configuration.assumption_settings import (
     GAP_FILLING_KEY,
     SETTLED_OVERTURNS_TOLD_KEY,
@@ -19,14 +27,6 @@ from convergence_engine_kernel.group_configuration.assumption_settings import (
 from convergence_engine_kernel.group_configuration.reading import kernel_options
 from convergence_engine_kernel.group_configuration.settings import GroupConfiguration, group_configuration_problems
 from convergence_engine_kernel.lint.config import MergePolicy
-from convergence_engine_kernel.records.assumption_lock import (
-    LOCK_DECISION_UUID,
-    AssumptionState,
-    RangeAssumptions,
-    owner_findings,
-    range_findings,
-    superseded_accepted_findings,
-)
 from tests.change_trailers_repository import TrailerRepository
 from tests.conftest import fixed_uuid
 from tests.test_assumption_links import RATIFIED, with_assumption
@@ -123,7 +123,7 @@ class TestTheSettings:
         assert not unread.records_fills() and not unread.overturns_unasked(False, []) and not unread.tells_settled_overturns()
 
 
-class TestTheRecordChecks:
+class TestTheDocumentChecks:
     def test_an_accepting_mark_must_be_the_owners(self) -> None:
         assert owner_findings([state(OLD, answer_owned_by_member_uuid=OWNER, ratified=ACCEPTED)]) == []
         found = owner_findings([state(OLD, answer_owned_by_member_uuid=OTHER, ratified=ACCEPTED)])
@@ -133,25 +133,25 @@ class TestTheRecordChecks:
         assert owner_findings([state(OLD, ratified=ACCEPTED), state(NEW, answer_owned_by_member_uuid=OTHER)]) == []
 
     def supersedes(self) -> list[dict[str, str]]:
-        return [{"record_kind": "assumption", "record_uuid": OLD, "record_title": "Old"}]
+        return [{"document_kind": "assumption", "document_uuid": OLD, "document_title": "Old"}]
 
     def test_an_accepted_assumptions_replacement_must_be_accepted(self) -> None:
-        records = {OLD: state(OLD, ratified=ACCEPTED), NEW: state(NEW, supersedes=self.supersedes())}
-        found = superseded_accepted_findings(records, lambda _uuid: False)
-        assert [(finding.check_id, finding.path) for finding in found] == [("ASSUMPTION_SUPERSEDED_ACCEPTED", records[NEW].path)]
+        documents = {OLD: state(OLD, ratified=ACCEPTED), NEW: state(NEW, supersedes=self.supersedes())}
+        found = superseded_accepted_findings(documents, lambda _uuid: False)
+        assert [(finding.check_id, finding.path) for finding in found] == [("ASSUMPTION_SUPERSEDED_ACCEPTED", documents[NEW].path)]
 
     def test_an_accepted_replacement_or_the_danger_setting_passes(self) -> None:
-        records = {OLD: state(OLD, ratified=ACCEPTED), NEW: state(NEW, supersedes=self.supersedes(), ratified=ACCEPTED)}
-        assert superseded_accepted_findings(records, lambda _uuid: False) == []
-        records[NEW] = state(NEW, supersedes=self.supersedes())
-        assert superseded_accepted_findings(records, lambda uuid: uuid == OLD) == []
+        documents = {OLD: state(OLD, ratified=ACCEPTED), NEW: state(NEW, supersedes=self.supersedes(), ratified=ACCEPTED)}
+        assert superseded_accepted_findings(documents, lambda _uuid: False) == []
+        documents[NEW] = state(NEW, supersedes=self.supersedes())
+        assert superseded_accepted_findings(documents, lambda uuid: uuid == OLD) == []
 
     def test_replacing_one_nobody_accepted_is_not_this_checks(self) -> None:
-        records = {OLD: state(OLD), NEW: state(NEW, supersedes=self.supersedes())}
-        assert superseded_accepted_findings(records, lambda _uuid: False) == []
+        documents = {OLD: state(OLD), NEW: state(NEW, supersedes=self.supersedes())}
+        assert superseded_accepted_findings(documents, lambda _uuid: False) == []
 
 
-SUPERSEDES_OLD = [{"record_kind": "assumption", "record_uuid": OLD, "record_title": "Old"}]
+SUPERSEDES_OLD = [{"document_kind": "assumption", "document_uuid": OLD, "document_title": "Old"}]
 
 
 def checked(
@@ -192,9 +192,9 @@ class TestTheRangeChecks:
 
     def test_dont_ask_again_on_it_or_one_it_replaced_lets_it_be_told(self) -> None:
         older = fixed_uuid(60, 4)
-        base = {older: state(older), OLD: state(OLD, supersedes=[{"record_kind": "assumption", "record_uuid": older}])}
+        base = {older: state(older), OLD: state(OLD, supersedes=[{"document_kind": "assumption", "document_uuid": older}])}
         head = {**base, NEW: state(NEW, supersedes=SUPERSEDES_OLD)}
-        ask = {"answered": {"answer": "do-not-ask-again"}, "cites_assumptions": [{"record_kind": "assumption", "record_uuid": older}]}
+        ask = {"answered": {"answer": "do-not-ask-again"}, "cites_assumptions": [{"document_kind": "assumption", "document_uuid": older}]}
         assert checked(base, head, asks=(ask,)) == []
         other_answer = {**ask, "answered": {"answer": "no-view"}}
         assert checked(base, head, asks=(other_answer,)) == [("ASSUMPTION_OVERTURN_ASKED", f"{OLD[:8]}.md")]
@@ -215,7 +215,7 @@ class TestTheRangeChecks:
 
     def test_a_settled_overturn_is_told_only_where_the_group_turns_it_on_and_never_for_an_accepted_one(self) -> None:
         told = settings(assumptions_setting(settled_overturns_told=True))
-        adopting = [{"record_kind": "decision", "record_uuid": fixed_uuid(70, 7)}]
+        adopting = [{"document_kind": "decision", "document_uuid": fixed_uuid(70, 7)}]
         head = {OLD: state(OLD), NEW: state(NEW, supersedes=SUPERSEDES_OLD, permitted_by=adopting)}
         assert checked({OLD: state(OLD)}, head, told) == []
         assert checked({OLD: state(OLD)}, head) == [("ASSUMPTION_OVERTURN_ASKED", f"{OLD[:8]}.md")]
@@ -223,8 +223,8 @@ class TestTheRangeChecks:
         assert checked(accepted, {**accepted, NEW: head[NEW]}, told) == [("ASSUMPTION_OVERTURN_ASKED", f"{OLD[:8]}.md")]
         assert SETTLED_OVERTURNS_TOLD_KEY in OPTIONS
 
-    def test_a_fill_recorded_without_asking_needs_record_and_no_loss(self) -> None:
-        lock = [{"record_kind": "decision", "record_uuid": LOCK_DECISION_UUID}]
+    def test_a_fill_recorded_without_asking_needs_document_and_no_loss(self) -> None:
+        lock = [{"document_kind": "decision", "document_uuid": LOCK_DECISION_UUID}]
         head = {NEW: state(NEW, permitted_by=lock, losses_if_wrong=["none"])}
         assert checked({}, head) == [("ASSUMPTION_FILL", f"{NEW[:8]}.md")]
         recording = settings(assumptions_setting(gap_filling="record"))

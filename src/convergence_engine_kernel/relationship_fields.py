@@ -2,7 +2,7 @@
 
 A `references` field is named `{verb phrase}_{plural of the kind}` and a `reference` field
 `{verb phrase}_{the kind}`, the field naming that one kind in `reference_kinds`; the names that predate the form are kept.
-A record cites another without changing it in `cites_{plural of the cited kind}`.
+A document cites another without changing it in `cites_{plural of the cited kind}`.
 """
 
 import re
@@ -75,12 +75,12 @@ def declared_plurals(raw_kinds: Any) -> dict[str, str]:
 @cache
 def kernel_plurals() -> dict[str, str]:
     """The plurals the kernel's own kinds declare."""
-    raw = load_yaml((kernel_data_root() / "record-kinds.yaml").read_text(encoding="utf-8")) or {}
+    raw = load_yaml((kernel_data_root() / "document-kinds.yaml").read_text(encoding="utf-8")) or {}
     return declared_plurals(raw.get("kinds"))
 
 
 def cites_field(kind_name: str, plurals: Mapping[str, str] | None = None) -> str:
-    """The field a record cites records of this kind in, without changing them."""
+    """The field a document cites documents of this kind in, without changing them."""
     return CITES_PREFIX + kind_plural(kind_name, plurals)
 
 

@@ -1,4 +1,4 @@
-"""Whether a grant holds a capability for a record, and whether one grant's reach contains another's.
+"""Whether a grant holds a capability for a document, and whether one grant's reach contains another's.
 
 Pure. Deny statements are checked first, then allow statements; anything no allow statement covers is refused. Until
 the kernel evaluates conditions, an allow statement that carries conditions covers nothing, and a deny statement that
@@ -7,6 +7,7 @@ carries them denies as if it had none: an unevaluated condition never widens wha
 
 from enum import StrEnum
 
+from convergence_engine_kernel.document_scopes import REPOSITORY_WIDE, STANDARD_MODULE
 from convergence_engine_kernel.grants.model import (
     WILDCARD,
     WITHIN_KEYS,
@@ -16,7 +17,6 @@ from convergence_engine_kernel.grants.model import (
     Within,
     names_may_denote_one_capability,
 )
-from convergence_engine_kernel.record_scopes import REPOSITORY_WIDE, STANDARD_MODULE
 
 
 class Outcome(StrEnum):
@@ -37,16 +37,16 @@ def _covers_key(key: str, values: tuple[str, ...], coverage: Coverage) -> bool:
     if key == "scope_kinds":
         return _scope_kind(coverage) in values
     if key == "concerns":
-        # A statement limited to some concerns never covers a record that lists none.
+        # A statement limited to some concerns never covers a document that lists none.
         return bool(coverage.concerns) and (WILDCARD in values or set(coverage.concerns) <= set(values))
-    if key == "recorded_by_engine_uuids":
-        recorded_by = coverage.recorded_by_engine_uuid
-        return recorded_by is not None and (WILDCARD in values or recorded_by in values)
+    if key == "written_by_engine_uuids":
+        written_by = coverage.written_by_engine_uuid
+        return written_by is not None and (WILDCARD in values or written_by in values)
     return coverage.result_kind is not None and (WILDCARD in values or coverage.result_kind in values)
 
 
 def covers(within: Within, coverage: Coverage) -> bool:
-    """A record is covered only when it matches every key the statement narrows by."""
+    """A document is covered only when it matches every key the statement narrows by."""
     return all(_covers_key(key, values, coverage) for key in WITHIN_KEYS if (values := within.values(key)) is not None)
 
 
@@ -60,7 +60,7 @@ def _denies_a_name_of(statement: Statement, capability: str) -> bool:
 
 
 def decide(grant: Grant, capability_names: tuple[str, ...], coverage: Coverage) -> Outcome:
-    """Whether the grant allows a mark for the record; `capability_names` are every name of the mark's capability a statement may
+    """Whether the grant allows a mark for the document; `capability_names` are every name of the mark's capability a statement may
     list (grants.model.capability_names), so a deny under any of them refuses."""
     if any(_names(statement, capability_names, "deny") and covers(statement.within, coverage) for statement in grant.statements):
         return Outcome.DENIED
@@ -73,7 +73,7 @@ def decide(grant: Grant, capability_names: tuple[str, ...], coverage: Coverage) 
 
 
 def _implied_scope_kinds(within: Within) -> tuple[str, ...] | None:
-    """A statement limited to standard modules holds only for records whose scope is a standard module, whether or not it
+    """A statement limited to standard modules holds only for documents whose scope is a standard module, whether or not it
     says so in `scope_kinds`."""
     if within.values("scope_kinds") is not None:
         return within.values("scope_kinds")
@@ -85,7 +85,7 @@ def _key_values(within: Within, key: str) -> tuple[str, ...] | None:
 
 
 def contains(outer: Within, inner: Within) -> bool:
-    """Every record `inner` covers, `outer` covers too."""
+    """Every document `inner` covers, `outer` covers too."""
     for key in WITHIN_KEYS:
         outer_values, inner_values = _key_values(outer, key), _key_values(inner, key)
         if outer_values is None or WILDCARD in outer_values:
@@ -98,7 +98,7 @@ def contains(outer: Within, inner: Within) -> bool:
 
 
 def overlaps(first: Within, second: Within) -> bool:
-    """Some record could be covered by both."""
+    """Some document could be covered by both."""
     for key in WITHIN_KEYS:
         first_values, second_values = _key_values(first, key), _key_values(second, key)
         if first_values is None or second_values is None or WILDCARD in first_values or WILDCARD in second_values:

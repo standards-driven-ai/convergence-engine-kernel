@@ -2,11 +2,11 @@
 registry_uuid: 889f43c0-3c60-4c06-82db-ada67e2b344b
 registry_slug: ask-answers
 title: "Ask Answers"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: d32bf388-83f1-419a-b777-612071c43cf5, record_title: "A live Assumption is locked, and overturning it is asked"}
-  - {record_kind: decision, record_uuid: 7934639c-7232-4ade-870b-862920e29611, record_title: "An ask and its answer are kept as a record holding the agent's own text"}
+  - {document_kind: decision, document_uuid: d32bf388-83f1-419a-b777-612071c43cf5, document_title: "A live Assumption is locked, and overturning it is asked"}
+  - {document_kind: decision, document_uuid: 7934639c-7232-4ade-870b-862920e29611, document_title: "An ask and its answer are kept as a record holding the agent's own text"}
 ---
 
 # Ask Answers

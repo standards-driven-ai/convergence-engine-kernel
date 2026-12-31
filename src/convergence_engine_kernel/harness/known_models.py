@@ -1,10 +1,10 @@
-"""The models a record, a pin or an agent definition may name: the kernel's `known-models.yaml` and a repository's
+"""The models a document, a pin or an agent definition may name: the kernel's `known-models.yaml` and a repository's
 additions in `.engine-harness.yaml` (`known_models`), a list that only grows (`guideline:model-pinning` § Known Models).
 
 A model the kernel lists with `tested_since` is tested: a recorded run has used it, and the date is the day of the first
-record in the kernel whose `recorded_by` the harness wrote naming it; or, with `tested_basis: member-statement`, a member
+document in the kernel whose `written_by` the harness wrote naming it; or, with `tested_basis: member-statement`, a member
 stated that sessions have used it, and the date is the day of that statement. A pin tests nothing. A repository's own additions
-are never tested. Neither list loses an entry, nor a tested model its date, so a record valid when made stays valid.
+are never tested. Neither list loses an entry, nor a tested model its date, so a document valid when made stays valid.
 
 Each harness reports models in its own form; `normalised_model` turns one into the kernel's ID and the effort it carries.
 """
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, CONFIG_FILE, OPENCODE
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
@@ -46,7 +46,7 @@ def kernel_known_models_from(raw: Any, where: str = KNOWN_MODELS_FILE) -> KnownM
     """The kernel's list, validated: `known_models` maps each model ID to `{tested_since: DATE}`, `{tested_since: DATE,
     tested_basis: member-statement}` or `{}`. Pure."""
     if not isinstance(raw, dict) or set(raw) != {KNOWN_MODELS_KEY} or not isinstance(raw[KNOWN_MODELS_KEY], dict):
-        raise MalformedRecord(f"{where} holds {KNOWN_MODELS_KEY}, a mapping of model IDs")
+        raise MalformedDocument(f"{where} holds {KNOWN_MODELS_KEY}, a mapping of model IDs")
     tested: dict[str, datetime.date] = {}
     untested: set[str] = set()
     stated: set[str] = set()
@@ -57,13 +57,13 @@ def kernel_known_models_from(raw: Any, where: str = KNOWN_MODELS_FILE) -> KnownM
             or not isinstance(entry, dict)
             or set(entry) - {TESTED_SINCE_KEY, TESTED_BASIS_KEY}
         ):
-            raise MalformedRecord(
+            raise MalformedDocument(
                 f"{where}: {model} maps to {{{TESTED_SINCE_KEY}: YYYY-MM-DD}}, with {TESTED_BASIS_KEY}: {MEMBER_STATEMENT} "
                 "where a member's statement is the basis, or {}"
             )
         since, basis = entry.get(TESTED_SINCE_KEY), entry.get(TESTED_BASIS_KEY)
         if basis is not None and (basis != MEMBER_STATEMENT or since is None):
-            raise MalformedRecord(f"{where}: {model}.{TESTED_BASIS_KEY} is {MEMBER_STATEMENT}, beside {TESTED_SINCE_KEY}")
+            raise MalformedDocument(f"{where}: {model}.{TESTED_BASIS_KEY} is {MEMBER_STATEMENT}, beside {TESTED_SINCE_KEY}")
         if since is None:
             untested.add(model)
         elif isinstance(since, datetime.date) and not isinstance(since, datetime.datetime):
@@ -71,7 +71,7 @@ def kernel_known_models_from(raw: Any, where: str = KNOWN_MODELS_FILE) -> KnownM
             if basis is not None:
                 stated.add(model)
         else:
-            raise MalformedRecord(f"{where}: {model}.{TESTED_SINCE_KEY} is a date, YYYY-MM-DD")
+            raise MalformedDocument(f"{where}: {model}.{TESTED_SINCE_KEY} is a date, YYYY-MM-DD")
     return KnownModels(tested, frozenset(untested), frozenset(stated))
 
 
@@ -79,7 +79,7 @@ def repository_additions_from(raw: Any) -> frozenset[str]:
     """A repository's own `known_models` in `.engine-harness.yaml`: a list of model IDs. Pure."""
     value = raw.get(KNOWN_MODELS_KEY, []) if isinstance(raw, dict) else []
     if not isinstance(value, list) or not all(isinstance(model, str) and model.strip() for model in value):
-        raise MalformedRecord(f"{CONFIG_FILE}: {KNOWN_MODELS_KEY} is a list of model IDs")
+        raise MalformedDocument(f"{CONFIG_FILE}: {KNOWN_MODELS_KEY} is a list of model IDs")
     return frozenset(value)
 
 
@@ -87,7 +87,7 @@ def _read(path: Path, name: str) -> Any:
     try:
         return load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
     except YAMLError as error:
-        raise MalformedRecord(f"{name} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{name} does not parse: {str(error).splitlines()[0]}") from error
 
 
 def known_models(root: Path) -> KnownModels:

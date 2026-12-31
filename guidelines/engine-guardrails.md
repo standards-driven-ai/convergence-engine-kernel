@@ -2,10 +2,10 @@
 guideline_uuid: 28f60420-5250-4e55-bf34-c28d56f9f2d2
 guideline_slug: engine-guardrails
 title: "An Engine's Own Guardrails"
-record_schema_version: 3
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 679562a6-da2e-41b7-b586-0180ac9bdd22, record_title: "An engine's own guardrails live in its guardrails package, imported from its files and run beside the kernel's"}
+  - {document_kind: decision, document_uuid: 679562a6-da2e-41b7-b586-0180ac9bdd22, document_title: "An engine's own guardrails live in its guardrails package, imported from its files and run beside the kernel's"}
 ---
 
 # An Engine's Own Guardrails
@@ -14,10 +14,10 @@ Where an engine keeps guardrails of its own, beside those the kernel provides th
 
 ## The Home
 
-Every engine the scaffold creates has `guardrails/{engine package}/`, a Python package named for the engine (`software-design` gives `software_design_guardrails`), so no two engines' packages share a name. It sits beside the engine's guardrail records (`guardrails/{slug}.md`), which say what each guardrail enforces; the package holds the code that carries them out:
+Every engine the scaffold creates has `guardrails/{engine package}/`, a Python package named for the engine (`software-design` gives `software_design_guardrails`), so no two engines' packages share a name. It sits beside the engine's guardrail documents (`guardrails/{slug}.md`), which say what each guardrail enforces; the package holds the code that carries them out:
 
 - **`hybrid.py`**, whose `hybrid_guardrails()` returns the engine's hybrid guardrails, keyed by slug. `engine_guardrails` in `.engine-review.yaml` names it (`python_path: guardrails`, `entry_point: {engine package}.hybrid:hybrid_guardrails`).
-- **Rule-based lint checks over the engine's records**, once `engine-lint` loads check providers from a standard module an engine holds (`backlog:review-battery-remaining-tools`). Until then, a rule an engine needs enforced is written as a hybrid guardrail whose plan settles every item in code and asks no question.
+- **Rule-based lint checks over the engine's documents**, once `engine-lint` loads check providers from a standard module an engine holds (`backlog:review-battery-remaining-tools`). Until then, a rule an engine needs enforced is written as a hybrid guardrail whose plan settles every item in code and asks no question.
 
 A guardrail every engine needs belongs in the kernel, not here; move one up as soon as it needs nothing engine-specific.
 

@@ -2,7 +2,7 @@
 agent_definition_uuid: 4e3ce16d-bb4d-41de-b5d6-1b47c902ad30
 agent_definition_slug: consideration-runner-light
 title: "Consideration Runner Light"
-record_schema_version: 1
+document_schema_version: 2
 description: "Runs one framed experiment of a consideration (the kernel procedure `procedure:consideration`) on the light grade, when the lead is confident it can do the work, and reports the results back to the lead."
 model_grade: light
 lead_chooses_model: true

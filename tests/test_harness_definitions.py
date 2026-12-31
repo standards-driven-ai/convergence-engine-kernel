@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.harness import cli as harness_cli
 from convergence_engine_kernel.harness.definitions import (
@@ -27,10 +27,10 @@ from convergence_engine_kernel.harness.renderers import (
     render_agent_files,
     render_skill,
 )
-from tests.agent_definition_texts import as_record
+from tests.agent_definition_texts import as_document
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
-READER = as_record("""---
+READER = as_document("""---
 name: reader
 description: "Reads a diff: what it does, file by file."
 model: claude-haiku-5-5
@@ -100,7 +100,7 @@ class TestParsing:
         )
 
     def test_only_name_description_and_instructions_are_required(self) -> None:
-        parsed = parse_agent_definition("helper", as_record("---\nname: helper\ndescription: Helps.\n---\nHelp.\n"))
+        parsed = parse_agent_definition("helper", as_document("---\nname: helper\ndescription: Helps.\n---\nHelp.\n"))
         assert (parsed.model, parsed.tools, parsed.shell_commands) == (None, None, None)
 
     def test_a_skill_definition_holds_a_name_and_a_description(self) -> None:
@@ -113,27 +113,27 @@ class TestParsing:
         [
             ("Explain.\n", "no front matter"),
             ("---\nname: [\n---\nExplain.\n", "reader"),
-            (as_record("---\nname: reader\ndescription: R.\ncolor: red\n---\nExplain.\n"), "unknown field"),
-            (as_record("---\nname: other\ndescription: R.\n---\nExplain.\n"), "the file's name"),
-            (as_record("---\nname: reader\ndescription: ''\n---\nExplain.\n"), "description"),
-            (as_record("---\nname: reader\ndescription: R.\n---\n\n"), "no instructions"),
-            (as_record("---\nname: reader\ndescription: R.\nmodel: 5\n---\nExplain.\n"), "model"),
-            (as_record("---\nname: reader\ndescription: R.\ntools: [Read]\n---\nExplain.\n"), "tools are some of"),
-            (as_record("---\nname: reader\ndescription: R.\ntools: []\n---\nExplain.\n"), "non-empty list"),
+            (as_document("---\nname: reader\ndescription: R.\ncolor: red\n---\nExplain.\n"), "unknown field"),
+            (as_document("---\nname: other\ndescription: R.\n---\nExplain.\n"), "the file's name"),
+            (as_document("---\nname: reader\ndescription: ''\n---\nExplain.\n"), "description"),
+            (as_document("---\nname: reader\ndescription: R.\n---\n\n"), "no instructions"),
+            (as_document("---\nname: reader\ndescription: R.\nmodel: 5\n---\nExplain.\n"), "model"),
+            (as_document("---\nname: reader\ndescription: R.\ntools: [Read]\n---\nExplain.\n"), "tools are some of"),
+            (as_document("---\nname: reader\ndescription: R.\ntools: []\n---\nExplain.\n"), "non-empty list"),
             (
-                as_record("---\nname: reader\ndescription: R.\ntools: [read]\nshell_commands: [git log]\n---\nExplain.\n"),
+                as_document("---\nname: reader\ndescription: R.\ntools: [read]\nshell_commands: [git log]\n---\nExplain.\n"),
                 "tools must list shell",
             ),
-            (as_record("---\nname: reader\ndescription: R.\nshell_commands: [git log]\n---\nExplain.\n"), "tools must list shell"),
+            (as_document("---\nname: reader\ndescription: R.\nshell_commands: [git log]\n---\nExplain.\n"), "tools must list shell"),
         ],
     )
     def test_a_malformed_agent_definition_is_refused(self, text: str, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             parse_agent_definition("reader", text)
 
     def test_a_name_neither_harness_accepts_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="lowercase words"):
-            parse_agent_definition("Reader_A", as_record("---\nname: Reader_A\ndescription: R.\n---\nExplain.\n"))
+        with pytest.raises(MalformedDocument, match="lowercase words"):
+            parse_agent_definition("Reader_A", as_document("---\nname: Reader_A\ndescription: R.\n---\nExplain.\n"))
 
     @pytest.mark.parametrize(
         ("old", "new", "message"),
@@ -142,26 +142,26 @@ class TestParsing:
             ("agent_definition_uuid: 00000000-0000-4000-8000-0000000000a1", "agent_definition_uuid: 0000", "version 4 UUID"),
             ("title: Reader\n", "title: Someone Else\n", "opens with the title as its H1"),
             ("# Reader\n", "", "opens with the title as its H1"),
-            ("record_schema_version: 1", "record_schema_version: one", "whole number"),
+            ("document_schema_version: 2", "document_schema_version: one", "whole number"),
             ("description: R.\n", "description: R.\napplies_guardrail: guard\n", "reference object"),
         ],
     )
-    def test_a_record_header_that_is_not_whole_is_refused(self, old: str, new: str, message: str) -> None:
-        text = as_record("---\nname: reader\ndescription: R.\n---\nExplain.\n")
+    def test_a_document_header_that_is_not_whole_is_refused(self, old: str, new: str, message: str) -> None:
+        text = as_document("---\nname: reader\ndescription: R.\n---\nExplain.\n")
         assert old in text
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             parse_agent_definition("reader", text.replace(old, new, 1))
 
     def test_a_definition_still_written_with_name_points_at_the_migration(self) -> None:
-        with pytest.raises(MalformedRecord, match=r"unknown field.*name.*engine-migrate"):
+        with pytest.raises(MalformedDocument, match=r"unknown field.*name.*engine-migrate"):
             parse_agent_definition("reader", "---\nname: reader\ndescription: R.\n---\nExplain.\n")
 
     def test_the_instructions_follow_the_title_and_leave_it_out(self) -> None:
-        parsed = parse_agent_definition("reader", as_record("---\nname: reader\ndescription: R.\n---\nExplain.\n"))
+        parsed = parse_agent_definition("reader", as_document("---\nname: reader\ndescription: R.\n---\nExplain.\n"))
         assert parsed.name == "reader" and parsed.instructions == "Explain.\n"
 
     def test_a_skill_takes_no_agent_fields(self) -> None:
-        with pytest.raises(MalformedRecord, match="unknown field"):
+        with pytest.raises(MalformedDocument, match="unknown field"):
             parse_skill_definition("battery", "---\nname: battery\ndescription: B.\nmodel: claude-opus-5-5\n---\nRun.\n")
 
     def test_the_kernels_own_definitions_parse_and_render_for_every_harness(self) -> None:
@@ -214,7 +214,7 @@ class TestModels:
 
     @pytest.mark.parametrize("harness", [CLAUDE_CODE, OPENCODE])
     def test_a_model_a_harness_cannot_name_is_refused_never_dropped(self, harness: str) -> None:
-        with pytest.raises(MalformedRecord, match=f"models.{harness}"):
+        with pytest.raises(MalformedDocument, match=f"models.{harness}"):
             harness_model(harness, "gpt-6", {})
 
 
@@ -274,7 +274,7 @@ class TestOpenCode:
         assert front_matter(rendered.text)["model"] == "ollama/qwen2.5:3b"
 
 
-LEAD = as_record("""---
+LEAD = as_document("""---
 name: engine-lead
 description: "The main session."
 ---
@@ -315,7 +315,7 @@ class TestMainSession:
         assert render_agent_files(CLAUDE_CODE, lead, {}) == []
         (gap,) = main_session_gaps(CLAUDE_CODE, lead)
         assert (gap.field, gap.definition) == (MAIN_SESSION_GAP_FIELD, ".agent-definitions/agents/engine-lead.md")
-        with pytest.raises(MalformedRecord, match=r"renders \.agent-definitions/agents/engine-lead\.md nowhere"):
+        with pytest.raises(MalformedDocument, match=r"renders \.agent-definitions/agents/engine-lead\.md nowhere"):
             render_agent(CLAUDE_CODE, lead, {})
 
     def test_no_gap_for_another_agent_or_for_opencode(self) -> None:
@@ -344,9 +344,9 @@ class TestSkills:
         assert split_front_matter(claude_code.text).body == "\n# Battery\n\n1. Lint.\n"
 
     def test_a_harness_without_a_renderer_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="no renderer"):
+        with pytest.raises(MalformedDocument, match="no renderer"):
             render_skill("gemini-cli", parse_skill_definition("battery", SKILL))
-        with pytest.raises(MalformedRecord, match="no renderer"):
+        with pytest.raises(MalformedDocument, match="no renderer"):
             render_agent("gemini-cli", agent(), {})
 
 
@@ -389,7 +389,7 @@ class TestInstall:
         install(repository, [CLAUDE_CODE])
         assert (agents / "mine.md").read_text().startswith("---\nname: mine")
         (agents / "reader.md").write_text("---\nname: reader\ndescription: By hand.\n---\nMine.\n", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="not written by engine-harness install"):
+        with pytest.raises(MalformedDocument, match="not written by engine-harness install"):
             install(repository, [CLAUDE_CODE])
         assert "By hand." in (agents / "reader.md").read_text()
 
@@ -406,7 +406,7 @@ class TestInstall:
 
     def test_a_malformed_definition_stops_the_install_before_anything_is_written(self, repository: Path, home: Path) -> None:
         (repository / ".agent-definitions" / "agents" / "broken.md").write_text("no front matter\n", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match=r"broken\.md has no front matter"):
+        with pytest.raises(MalformedDocument, match=r"broken\.md has no front matter"):
             install(repository, [CLAUDE_CODE])
         assert not (repository / ".claude").exists()
 
@@ -431,8 +431,8 @@ class TestCommandReportsGaps:
         assert capsys.readouterr() == ("", "")
 
 
-class TestLintReadsDefinitionsAsRecords:
-    """An agent definition under `.agent-definitions/agents/` is a record lint checks, with no `governed_dirs` entry."""
+class TestLintReadsDefinitionsAsDocuments:
+    """An agent definition under `.agent-definitions/agents/` is a document lint checks, with no `governed_dirs` entry."""
 
     def write(self, engine_repository: Path, name: str, text: str) -> None:
         directory = engine_repository / ".agent-definitions" / "agents"
@@ -440,8 +440,8 @@ class TestLintReadsDefinitionsAsRecords:
         (directory / f"{name}.md").write_text(text, encoding="utf-8")
 
     def test_the_homes_under_a_dot_directory_are_governed(self) -> None:
+        from convergence_engine_kernel.document_kinds import kernel_kinds
         from convergence_engine_kernel.lint.runner import dot_directory_homes
-        from convergence_engine_kernel.record_kinds import kernel_kinds
 
         assert dot_directory_homes(kernel_kinds()) == (".agent-definitions/agents", ".kernel-agent-definitions/agents")
 
@@ -451,27 +451,27 @@ class TestLintReadsDefinitionsAsRecords:
         self.write(
             engine_repository,
             "helper",
-            as_record("---\nname: helper\ndescription: Helps.\n---\nHelp.\n", "00000000-0000-4000-8000-0000000000d1"),
+            as_document("---\nname: helper\ndescription: Helps.\n---\nHelp.\n", "00000000-0000-4000-8000-0000000000d1"),
         )
         assert [finding for finding in lint(engine_repository) if finding.path.endswith("helper.md")] == []
 
-    def test_what_install_would_refuse_is_reported_where_the_record_is_written(self, engine_repository: Path) -> None:
+    def test_what_install_would_refuse_is_reported_where_the_document_is_written(self, engine_repository: Path) -> None:
         from tests.conftest import check_ids, lint
 
-        text = as_record(
+        text = as_document(
             "---\nname: helper\ndescription: Helps.\nshell_commands: [git log]\n---\nHelp.\n", "00000000-0000-4000-8000-0000000000d1"
         )
         self.write(engine_repository, "helper", text)
         assert check_ids([f for f in lint(engine_repository) if f.path.endswith("helper.md")]) == ["AGENT_DEFINITION"]
 
-    def test_a_definition_still_written_with_name_is_a_record_lint_refuses(self, engine_repository: Path) -> None:
+    def test_a_definition_still_written_with_name_is_a_document_lint_refuses(self, engine_repository: Path) -> None:
         from tests.conftest import check_ids, lint
 
         self.write(engine_repository, "helper", "---\nname: helper\ndescription: Helps.\n---\nHelp.\n")
         found = check_ids([f for f in lint(engine_repository) if f.path.endswith("helper.md")])
         assert "SHAPE_CURRENT" in found and "IDENTITY_FIRST" in found
 
-    def test_a_skill_is_not_a_record(self, engine_repository: Path) -> None:
+    def test_a_skill_is_not_a_document(self, engine_repository: Path) -> None:
         from tests.conftest import lint
 
         directory = engine_repository / ".agent-definitions" / "skills"

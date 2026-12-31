@@ -1,4 +1,4 @@
-"""An engine's own record kinds, declared in its root `record-kinds.yaml`: read as records beside the kernel's by lint,
+"""An engine's own document kinds, declared in its root `document-kinds.yaml`: read as documents beside the kernel's by lint,
 the review battery's lint and the context tool; a declaration that breaks a rule is reported, never silently read; and a
 structure field names where its shape is defined and the check that enforces it."""
 
@@ -10,11 +10,11 @@ import yaml
 
 from convergence_engine_kernel.context_retrieval.index import declarations_in_force, load_catalog
 from convergence_engine_kernel.declarations import check_declaration, template_problems
+from convergence_engine_kernel.document_kinds import kernel_declared_kinds
+from convergence_engine_kernel.documents.cli import main as document_main
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.runner import lint_every_scope
 from convergence_engine_kernel.modules.loading import load_selected_modules
-from convergence_engine_kernel.record_kinds import kernel_declared_kinds
-from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.review.battery import lint_lines
 from tests.conftest import fixed_uuid
 
@@ -25,9 +25,11 @@ def posture_kind(**overrides: object) -> dict[str, Any]:
     kind: dict[str, Any] = {
         "name": "posture",
         "cited_as": "posture",
-        "record_schema_version": 1,
+        "document_schema_version": 1,
         "identity_class": "standing",
         "shape": "living",
+        "is_record": False,
+        "record_reason": "A posture is a living default way of working, edited as it changes.",
         "storage": "markdown",
         "repository": "engine",
         "homes": ["postures/{slug}.md"],
@@ -52,18 +54,18 @@ def template_for(kind: dict[str, Any]) -> str:
     its sections as headings."""
     keys = "".join(f"{name}: ${name}\n" for name, spec in kind["fields"].items() if spec.get("required"))
     keys += "".join(
-        f"# {name}: [{{record_kind: <kind>, record_uuid: <…>, record_title: <…>}}]\n"
+        f"# {name}: [{{document_kind: <kind>, document_uuid: <…>, document_title: <…>}}]\n"
         for name, spec in kind["fields"].items()
         if spec.get("type") in ("reference", "references") and not spec.get("required")
     )
-    keys += f"record_schema_version: {kind.get('record_schema_version')}\n"
+    keys += f"document_schema_version: {kind.get('document_schema_version')}\n"
     headings = "".join(f"## {section}\n\n{{…}}\n\n" for section in kind["sections"])
     return f"---\n{keys}---\n\n# $title\n\n{headings}"
 
 
 def declare(root: Path, *kinds: dict[str, Any]) -> None:
     """The kinds, with a matching template for each that names one."""
-    (root / "record-kinds.yaml").write_text(yaml.safe_dump({"kinds": list(kinds)}, sort_keys=False))
+    (root / "document-kinds.yaml").write_text(yaml.safe_dump({"kinds": list(kinds)}, sort_keys=False))
     for kind in kinds:
         if isinstance(kind.get("template"), str) and isinstance(kind.get("fields"), dict):
             (root / kind["template"]).parent.mkdir(parents=True, exist_ok=True)
@@ -76,7 +78,7 @@ def govern(root: Path, directory: str) -> None:
 
 
 def write_posture(
-    root: Path, body: str = "## Posture\n\nShip carefully.\n", standing: str = "active", version_line: str = "record_schema_version: 1\n"
+    root: Path, body: str = "## Posture\n\nShip carefully.\n", standing: str = "active", version_line: str = "document_schema_version: 1\n"
 ) -> None:
     (root / "postures").mkdir(exist_ok=True)
     (root / "postures" / "careful.md").write_text(
@@ -101,23 +103,23 @@ def test_the_scaffold_lints_clean(engine_repository: Path) -> None:
     assert findings(engine_repository) == []
 
 
-def test_an_engine_kind_is_read_as_a_record(engine_with_postures: Path) -> None:
+def test_an_engine_kind_is_read_as_a_document(engine_with_postures: Path) -> None:
     assert findings(engine_with_postures) == []
     assert "posture" in load_selected_modules(engine_with_postures).kinds.names
 
 
-def test_an_engine_record_is_checked_against_its_kind(engine_with_postures: Path) -> None:
+def test_an_engine_document_is_checked_against_its_kind(engine_with_postures: Path) -> None:
     write_posture(engine_with_postures, body="No section here.\n", standing="unheard-of")
     found = {finding.check_id for finding in findings(engine_with_postures)}
     assert {"FIELD_VALUE", "SECTIONS"} <= found
 
 
-def test_without_the_declaration_the_file_is_not_a_record(engine_with_postures: Path) -> None:
-    (engine_with_postures / "record-kinds.yaml").unlink()
-    assert [finding.check_id for finding in findings(engine_with_postures)] == ["UNRECOGNIZED_RECORD"]
+def test_without_the_declaration_the_file_is_not_a_document(engine_with_postures: Path) -> None:
+    (engine_with_postures / "document-kinds.yaml").unlink()
+    assert [finding.check_id for finding in findings(engine_with_postures)] == ["UNRECOGNIZED_DOCUMENT"]
 
 
-def test_an_engine_record_can_be_cited(engine_with_postures: Path) -> None:
+def test_an_engine_document_can_be_cited(engine_with_postures: Path) -> None:
     (engine_with_postures / "postures" / "notes.md").write_text("# Notes\n\nSee `posture:careful` and `posture:missing`.\n")
     cited = [finding for finding in findings(engine_with_postures) if finding.check_id == "REF_RESOLVES"]
     assert len(cited) == 1 and "posture:missing" in cited[0].message
@@ -138,9 +140,9 @@ def test_a_field_type_colliding_with_the_kernel_is_reported(engine_with_postures
 
 
 def test_a_declaration_that_does_not_parse_is_reported(engine_with_postures: Path) -> None:
-    (engine_with_postures / "record-kinds.yaml").write_text("kinds: [unclosed\n")
+    (engine_with_postures / "document-kinds.yaml").write_text("kinds: [unclosed\n")
     found = findings(engine_with_postures)
-    assert {finding.check_id for finding in found} == {"EXTENSION_DECLARATION", "UNRECOGNIZED_RECORD"}
+    assert {finding.check_id for finding in found} == {"EXTENSION_DECLARATION", "UNRECOGNIZED_DOCUMENT"}
 
 
 def test_the_battery_lints_with_the_engine_kinds(engine_with_postures: Path) -> None:
@@ -163,7 +165,7 @@ BOLD_UUID = fixed_uuid(702, 4)
 
 
 class TestRelationshipFields:
-    """A kind names each relationship its records state in a typed field of its own, limited to the kinds it may point to;
+    """A kind names each relationship its documents state in a typed field of its own, limited to the kinds it may point to;
     lint resolves every reference object and refuses one of another kind."""
 
     def related_kind(self, **overrides: object) -> dict[str, Any]:
@@ -175,12 +177,12 @@ class TestRelationshipFields:
         }
         return kind
 
-    def careful_reference(self, title: str = "Careful", record_uuid: str = POSTURE_UUID, kind: str = "posture") -> str:
-        return f'{{record_kind: {kind}, record_uuid: {record_uuid}, record_title: "{title}"}}'
+    def careful_reference(self, title: str = "Careful", document_uuid: str = POSTURE_UUID, kind: str = "posture") -> str:
+        return f'{{document_kind: {kind}, document_uuid: {document_uuid}, document_title: "{title}"}}'
 
     def write_bold(self, root: Path, relations: str, body: str = "## Posture\n\nShip boldly.\n") -> None:
         (root / "postures" / "bold.md").write_text(
-            f'---\nposture_uuid: {BOLD_UUID}\nposture_slug: bold\ntitle: "Bold"\nrecord_schema_version: 1\nstanding: active\n'
+            f'---\nposture_uuid: {BOLD_UUID}\nposture_slug: bold\ntitle: "Bold"\ndocument_schema_version: 1\nstanding: active\n'
             f"{relations}---\n\n# Bold\n\n{body}"
         )
 
@@ -197,19 +199,31 @@ class TestRelationshipFields:
         ("relations", "expected"),
         [
             (
-                f"tempers_postures:\n  - {{record_kind: decision, record_uuid: {fixed_uuid(703, 4)}, record_title: X}}\n",
+                f"tempers_postures:\n  - {{document_kind: decision, document_uuid: {fixed_uuid(703, 4)}, document_title: X}}\n",
                 ["REFERENCE_OBJECT"],
             ),
             (
-                f"tempers_postures:\n  - {{record_kind: posture, record_uuid: {fixed_uuid(704, 4)}, record_title: X}}\n",
+                f"tempers_postures:\n  - {{document_kind: posture, document_uuid: {fixed_uuid(704, 4)}, document_title: X}}\n",
                 ["REFERENCE_RESOLVES"],
             ),
-            (f"tempers_postures:\n  - {{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Wrong}}\n", ["REFERENCE_TITLE"]),
-            (f"refines_posture: [{{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Careful}}]\n", ["REFERENCE_OBJECT"]),
+            (
+                f"tempers_postures:\n  - {{document_kind: posture, document_uuid: {POSTURE_UUID}, document_title: Wrong}}\n",
+                ["REFERENCE_TITLE"],
+            ),
+            (
+                f"refines_posture: [{{document_kind: posture, document_uuid: {POSTURE_UUID}, document_title: Careful}}]\n",
+                ["REFERENCE_OBJECT"],
+            ),
             # a field that holds nothing is also left out, by the migration step too
             ("tempers_postures: []\n", ["EMPTY_OPTIONAL_FIELD", "REFERENCE_OBJECT", "SHAPE_CURRENT"]),
         ],
-        ids=["a kind it may not point to", "a record that is not there", "a stale title", "a list where one is declared", "an empty list"],
+        ids=[
+            "a kind it may not point to",
+            "a document that is not there",
+            "a stale title",
+            "a list where one is declared",
+            "an empty list",
+        ],
     )
     def test_each_broken_relationship_is_reported(self, engine_with_postures: Path, relations: str, expected: list[str]) -> None:
         assert self.check_ids_for(engine_with_postures, relations) == expected
@@ -287,7 +301,7 @@ class TestOwnVocabularies:
         rows = "".join(f"| `{value}` | A strictness |\n" for value in values)
         (root / "registries" / f"{slug}.md").write_text(
             f'---\nregistry_uuid: {fixed_uuid(702, 4)}\nregistry_slug: {slug}\ntitle: "Posture Strictness"\n'
-            f"record_schema_version: 1\nstanding: active\n---\n\n# Posture Strictness\n\n| Value | Meaning |\n| --- | --- |\n{rows}"
+            f"document_schema_version: 2\nstanding: active\n---\n\n# Posture Strictness\n\n| Value | Meaning |\n| --- | --- |\n{rows}"
         )
         index = root / "registries" / "registry.md"
         index.write_text(index.read_text(encoding="utf-8") + f"| `registry:{slug}` | Posture Strictness |\n")
@@ -298,12 +312,12 @@ class TestOwnVocabularies:
 
     def test_a_value_from_the_repository_vocabulary_passes(self, engine_with_postures: Path) -> None:
         self.with_strictness(engine_with_postures)
-        write_posture(engine_with_postures, version_line="record_schema_version: 1\nstrictness: strict\n")
+        write_posture(engine_with_postures, version_line="document_schema_version: 1\nstrictness: strict\n")
         assert self.besides_backing(engine_with_postures) == []
 
     def test_a_value_outside_the_repository_vocabulary_is_reported(self, engine_with_postures: Path) -> None:
         self.with_strictness(engine_with_postures)
-        write_posture(engine_with_postures, version_line="record_schema_version: 1\nstrictness: lenient\n")
+        write_posture(engine_with_postures, version_line="document_schema_version: 1\nstrictness: lenient\n")
         assert self.besides_backing(engine_with_postures) == ["FIELD_VALUE"]
 
     def test_a_vocabulary_nobody_holds_still_stops_lint(self, engine_with_postures: Path) -> None:
@@ -319,13 +333,13 @@ class TestOwnVocabularies:
             findings(engine_with_postures)
 
 
-class TestNewRecordOfADeclaredKind:
-    """`engine-record new` creates a record of a kind the repository declares, from the template its declaration names."""
+class TestNewDocumentOfADeclaredKind:
+    """`engine-document new` creates a document of a kind the repository declares, from the template its declaration names."""
 
     def new(self, root: Path, *arguments: str) -> int:
-        return record_main(["new", "--root", str(root), "posture", "--slug", "bold", "--title", "Bold", *arguments])
+        return document_main(["new", "--root", str(root), "posture", "--slug", "bold", "--title", "Bold", *arguments])
 
-    def test_creates_a_record_that_lints_clean(self, engine_with_postures: Path) -> None:
+    def test_creates_a_document_that_lints_clean(self, engine_with_postures: Path) -> None:
         assert self.new(engine_with_postures, "--field", "standing=active") == 0
         created = (engine_with_postures / "postures" / "bold.md").read_text(encoding="utf-8")
         assert "posture_slug: bold\n" in created and "standing: active\n" in created and "# Bold\n" in created
@@ -345,9 +359,9 @@ class TestNewRecordOfADeclaredKind:
         assert "placeholder with no value" in capsys.readouterr().err
         assert not (engine_with_postures / "postures" / "bold.md").exists()
 
-    def test_an_existing_record_is_never_overwritten(self, engine_with_postures: Path) -> None:
+    def test_an_existing_document_is_never_overwritten(self, engine_with_postures: Path) -> None:
         assert (
-            record_main(
+            document_main(
                 [
                     "new",
                     "--root",
@@ -372,18 +386,18 @@ class TestNewRecordOfADeclaredKind:
         assert "is not a date" in capsys.readouterr().err
 
     def test_a_kind_nobody_declares_is_not_offered(self, engine_with_postures: Path) -> None:
-        (engine_with_postures / "record-kinds.yaml").unlink()
+        (engine_with_postures / "document-kinds.yaml").unlink()
         with pytest.raises(SystemExit):
             self.new(engine_with_postures, "--field", "standing=active")
 
 
 class TestIndexedKinds:
-    """A kind declared `indexed` has every record listed in its index registry, created where it is missing."""
+    """A kind declared `indexed` has every document listed in its index registry, created where it is missing."""
 
     def new(self, root: Path, slug: str = "bold") -> int:
-        return record_main(["new", "--root", str(root), "posture", "--slug", slug, "--title", slug.title(), "--field", "standing=active"])
+        return document_main(["new", "--root", str(root), "posture", "--slug", slug, "--title", slug.title(), "--field", "standing=active"])
 
-    def test_a_new_record_creates_the_kinds_missing_index(self, engine_with_postures: Path) -> None:
+    def test_a_new_document_creates_the_kinds_missing_index(self, engine_with_postures: Path) -> None:
         declare(engine_with_postures, posture_kind(indexed=True))
         (engine_with_postures / "postures" / "careful.md").unlink()
         assert self.new(engine_with_postures) == 0
@@ -392,13 +406,13 @@ class TestIndexedKinds:
         assert index.endswith("| Posture | Title |\n| --- | --- |\n| `posture:bold` | Bold |\n")
         assert findings(engine_with_postures) == []
 
-    def test_a_record_no_index_lists_is_reported(self, engine_with_postures: Path) -> None:
+    def test_a_document_no_index_lists_is_reported(self, engine_with_postures: Path) -> None:
         declare(engine_with_postures, posture_kind(indexed=True))
         assert [(finding.check_id, finding.path) for finding in findings(engine_with_postures)] == [
-            ("RECORD_INDEXED", "postures/careful.md")
+            ("DOCUMENT_INDEXED", "postures/careful.md")
         ]
         assert self.new(engine_with_postures) == 0
-        # The index now held at the root is kept in step by REGISTRY_SYNC, which names the record it leaves out.
+        # The index now held at the root is kept in step by REGISTRY_SYNC, which names the document it leaves out.
         assert [(finding.check_id, finding.path) for finding in findings(engine_with_postures)] == [
             ("REGISTRY_SYNC", "postures/registry.md")
         ]
@@ -408,7 +422,7 @@ class TestIndexedKinds:
         index.write_text("# Postures\n\n| Posture | Title |\n| --- | --- |\n", encoding="utf-8")
         assert self.new(engine_with_postures) == 0
         assert "posture:bold" not in index.read_text(encoding="utf-8")
-        assert "RECORD_INDEXED" not in [finding.check_id for finding in findings(engine_with_postures)]
+        assert "DOCUMENT_INDEXED" not in [finding.check_id for finding in findings(engine_with_postures)]
 
     @pytest.mark.parametrize(
         "overrides",

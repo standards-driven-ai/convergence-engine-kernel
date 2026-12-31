@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.document_kinds import kernel_kinds
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.runner import lint_every_scope
 from convergence_engine_kernel.lint.term_checks import (
@@ -14,7 +15,6 @@ from convergence_engine_kernel.lint.term_checks import (
     declared_overrides,
     overridable_terms,
 )
-from convergence_engine_kernel.record_kinds import kernel_kinds
 from tests.conftest import fixed_uuid
 
 KERNEL_TERMS = """| Term | Meaning | Overridable |
@@ -66,8 +66,8 @@ class TestPure:
 
 def write_terms(root: Path, body: str) -> None:
     (root / "registries" / "terms.md").write_text(
-        f'---\nregistry_uuid: {fixed_uuid(801, 4)}\nregistry_slug: terms\ntitle: "Engine Terms"\nrecord_schema_version: 1\nstanding: active\n---\n\n'  # noqa: E501
-        f"# Engine Terms\n\nThe engine's own terms (`decision:2026-11-26-record-kinds-are-extended-by-declaration`).\n\n{body}"
+        f'---\nregistry_uuid: {fixed_uuid(801, 4)}\nregistry_slug: terms\ntitle: "Engine Terms"\ndocument_schema_version: 2\nstanding: active\n---\n\n'  # noqa: E501
+        f"# Engine Terms\n\nThe engine's own terms (`decision:2026-11-26-document-kinds-are-extended-by-declaration`).\n\n{body}"
     )
     index = root / "registries" / "registry.md"
     text = index.read_text(encoding="utf-8")

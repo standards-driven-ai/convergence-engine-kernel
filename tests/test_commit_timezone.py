@@ -14,7 +14,7 @@ from convergence_engine_kernel.commit_timezone import (
     refusal,
     zone_offset,
 )
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.lint.cli import main as lint_main
 
 WINTER = 1798707611  # 2026-12-31T09:00:11Z
@@ -30,7 +30,7 @@ class TestReadingADate:
         assert ident_date(identity(WINTER, "-0500")) == (WINTER, "-0500")
 
     def test_an_identity_without_a_date_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="does not end with a git date"):
+        with pytest.raises(MalformedDocument, match="does not end with a git date"):
             ident_date("Someone <someone@example.invalid>")
 
 

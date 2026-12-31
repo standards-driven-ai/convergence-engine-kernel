@@ -8,14 +8,14 @@
 # commits name in `Relies-On-Assumption-UUID` trailers (`committed under`, from the first such commit); a Change that
 # only migrated the subject is left out and counted (`--migrations` includes it). `expand: change` adds each Change's
 # bundle: what it covers with each effect and version, the standards it conforms to at their versions, the Assumptions
-# it relies on and the objections it resolves (a Change's migrated records as a count, `--migrations` to list them).
+# it relies on and the objections it resolves (a Change's migrated documents as a count, `--migrations` to list them).
 # Commits come only on request (`--commits`, `--diffs` with their patches), folded under their Change, one line each:
 # where the subjects are paths, a line names only the subjects' paths it changed, and commits that changed none are
 # counted; elsewhere a line gives the count of its paths, never each one. Commits that name no Change are one `before
 # Changes` item, never a Change. A `committed-files` step takes, for an Assumption subject, only the files committed
 # under it, not every file that rests on it: each by its path with its first commit and whether it is present, moved
 # (renames followed) or gone, Change and Assumption records left out. A recipe whose `subject_form` is `paths` takes
-# paths, directories or globs, which need not be records, and only `made-by` steps.
+# paths, directories or globs, which need not be documents, and only `made-by` steps.
 #
 # Each recipe declares its `item_set`. `decided`: the work needs every text the steps take whole, so the answer gives
 # them in the same call, within the group's text budget (`advanced.context_text_budget_tokens`); over it, the texts of the
@@ -28,15 +28,15 @@
 # its fixture.
 
 recipes:
-  edit-record:
-    description: "Change one record: the record, what governs it and every later record that changed that, its kind's definition and template, what it cites, what cites it, and the Changes that made it, and for an Assumption the files committed under it"
-    subject: a record ID, UUID or path
+  edit-document:
+    description: "Change one document: the document, what governs it and every later document that changed that, its kind's definition and template, what it cites, what cites it, and the Changes that made it, and for an Assumption the files committed under it"
+    subject: a document ID, UUID or path
     item_set: decided
     steps:
-      - {take: subject, content: whole, why: "the record itself"}
+      - {take: subject, content: whole, why: "the document itself"}
       - {take: governs, tiers: [stated], content: whole, why: "governs it"}
       - {take: governs, tiers: [by kind], content: whole, why: "defines its kind"}
-      - {take: governs, tiers: [names it], content: listing, why: "a governing record that cites it; read to confirm"}
+      - {take: governs, tiers: [names it], content: listing, why: "a governing document that cites it; read to confirm"}
       - {take: cites, content: listing, why: "it cites this, in a field or in its text; read before relying on it"}
       - {take: cited-by, content: listing, why: "cites it; check after a change"}
       - {take: made-by, content: listing, why: "made it; `gather change <it>` gives its bundle"}
@@ -44,7 +44,7 @@ recipes:
 
   change-impact:
     description: "Before changing or removing a file: everything a change to it may reach, listed with the reason, and the Changes that made it"
-    subject: a record ID, UUID or path
+    subject: a document ID, UUID or path
     item_set: exploratory
     steps:
       - {take: subject, content: listing, why: "the subject"}
@@ -52,7 +52,7 @@ recipes:
       - {take: made-by, content: listing, why: "made it; `gather change <it>` gives its bundle"}
 
   change:
-    description: "A Change whole: its record, the records it covers with each effect and version, the standards it conforms to at their versions, the Assumptions it relies on and the objections it resolves (its commits with --commits, patches with --diffs)"
+    description: "A Change whole: its record, the documents it covers with each effect and version, the standards it conforms to at their versions, the Assumptions it relies on and the objections it resolves (its commits with --commits, patches with --diffs)"
     subject: a Change record's ID, UUID or path
     item_set: decided
     steps:

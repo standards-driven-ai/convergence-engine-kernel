@@ -2,18 +2,18 @@
 decision_uuid: 10937579-5e30-42bf-afdb-15a37b226512
 decision_slug: 2026-12-08-statements-about-the-outside-world-are-cited-to-their-owner
 title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [sourcing, guardrails]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_guidelines:
-  - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
+  - {document_kind: guideline, document_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, document_title: "Sourcing and Citation"}
 cites_guardrails:
-  - {record_kind: guardrail, record_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, record_title: "External Claims"}
+  - {document_kind: guardrail, document_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, document_title: "External Claims"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+  - {document_kind: decision, document_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, document_title: "A citation carries a date only when its source is outside the repository and may change"}
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 
 # Statements about the outside world are cited to the party that owns them, and a guardrail checks it

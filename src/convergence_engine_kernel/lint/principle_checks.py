@@ -3,7 +3,7 @@
 
 A Decision names the principles that ground it (`principles`), and the principles it sets aside (`principles_set_aside`); a
 tension names exactly two principles. Where `decisions_require_principles` is set, a Decision without `principles` fails;
-elsewhere one notice counts them. A Decision that sets a principle aside with no tension record naming both, and a record
+elsewhere one notice counts them. A Decision that sets a principle aside with no tension document naming both, and a document
 resting on a principle that has ended, are notices: a re-check list, not a fault. A principle or tension stands alone in a
 principles standard module, and a tension's module requires the principles it names
 (decision:2026-12-28-principles-and-tensions-stand-alone-and-a-tension-requires-the-principles-it-names).
@@ -12,7 +12,7 @@ principles standard module, and a tension's module requires the principles it na
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
-from convergence_engine_kernel.lint.checks import RecordSummary
+from convergence_engine_kernel.lint.checks import DocumentSummary
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.standings import ENDED_STANDINGS
 
@@ -35,11 +35,11 @@ class HeldModule:
     required_slugs: frozenset[str]
 
 
-def _named(summary: RecordSummary, field_name: str) -> list[str]:
-    return [reference.record_uuid for reference in summary.references if reference.field == field_name]
+def _named(summary: DocumentSummary, field_name: str) -> list[str]:
+    return [reference.document_uuid for reference in summary.references if reference.field == field_name]
 
 
-def check_decision_principles(local: Iterable[RecordSummary], required: bool, registry_path: str) -> list[Finding]:
+def check_decision_principles(local: Iterable[DocumentSummary], required: bool, registry_path: str) -> list[Finding]:
     """Each Decision names its principles where that is required; elsewhere one notice counts those that do not."""
     decisions = [summary for summary in local if summary.kind_name == DECISION_KIND]
     without = [summary for summary in decisions if not _named(summary, PRINCIPLES_FIELD)]
@@ -55,9 +55,11 @@ def check_decision_principles(local: Iterable[RecordSummary], required: bool, re
     ]
 
 
-def check_principle_placement(local: Iterable[RecordSummary], is_kernel: bool, is_inside_a_module: Callable[[str], bool]) -> list[Finding]:
-    """PRINCIPLE_PLACEMENT. The kernel defines the principle and tension kinds and holds no record of either; and a principle a
-    record inside one of the repository's standard modules rests on lives in a standard module, never at the repository's
+def check_principle_placement(
+    local: Iterable[DocumentSummary], is_kernel: bool, is_inside_a_module: Callable[[str], bool]
+) -> list[Finding]:
+    """PRINCIPLE_PLACEMENT. The kernel defines the principle and tension kinds and holds no document of either; and a principle a
+    document inside one of the repository's standard modules rests on lives in a standard module, never at the repository's
     home, since a selectable standard rests on it."""
     local = list(local)
     if is_kernel:
@@ -69,7 +71,7 @@ def check_principle_placement(local: Iterable[RecordSummary], is_kernel: bool, i
             if summary.kind_name in (PRINCIPLE_KIND, TENSION_KIND)
         ]
     at_home = {
-        summary.record_uuid: summary for summary in local if summary.kind_name == PRINCIPLE_KIND and not is_inside_a_module(summary.path)
+        summary.document_uuid: summary for summary in local if summary.kind_name == PRINCIPLE_KIND and not is_inside_a_module(summary.path)
     }
     resting: dict[str, list[str]] = {}
     for summary in local:
@@ -90,7 +92,7 @@ def check_principle_placement(local: Iterable[RecordSummary], is_kernel: bool, i
     ]
 
 
-def check_tension_pairs(local: Iterable[RecordSummary]) -> list[Finding]:
+def check_tension_pairs(local: Iterable[DocumentSummary]) -> list[Finding]:
     """A tension names exactly two different principles."""
     return [
         Finding("TENSION_PAIR", summary.path, "a tension names exactly two different principles, under principles")
@@ -99,16 +101,16 @@ def check_tension_pairs(local: Iterable[RecordSummary]) -> list[Finding]:
     ]
 
 
-def _declared_pairs(records: Iterable[RecordSummary]) -> frozenset[frozenset[str]]:
+def _declared_pairs(documents: Iterable[DocumentSummary]) -> frozenset[frozenset[str]]:
     return frozenset(
         frozenset(_named(summary, PRINCIPLES_FIELD))
-        for summary in records
+        for summary in documents
         if summary.kind_name == TENSION_KIND and len(set(_named(summary, PRINCIPLES_FIELD))) == 2
     )
 
 
-def check_undeclared_tensions(local: Iterable[RecordSummary], known: Iterable[RecordSummary]) -> list[Finding]:
-    """Each pair of a principle a record sets aside and a principle it rests on, with no tension record naming both."""
+def check_undeclared_tensions(local: Iterable[DocumentSummary], known: Iterable[DocumentSummary]) -> list[Finding]:
+    """Each pair of a principle a document sets aside and a principle it rests on, with no tension document naming both."""
     local = list(local)
     declared = _declared_pairs([*local, *known])
     findings = []
@@ -130,14 +132,14 @@ def check_undeclared_tensions(local: Iterable[RecordSummary], known: Iterable[Re
                         Finding(
                             "TENSION_UNDECLARED",
                             summary.path,
-                            f"principle {leader} leads over {set_aside} here, and no tension record names the two",
+                            f"principle {leader} leads over {set_aside} here, and no tension document names the two",
                         )
                     )
     return findings
 
 
-def check_ended_principles(local: Iterable[RecordSummary], by_uuid: Mapping[str, RecordSummary]) -> list[Finding]:
-    """Each record resting on a principle that is retired or superseded: something to re-check."""
+def check_ended_principles(local: Iterable[DocumentSummary], by_uuid: Mapping[str, DocumentSummary]) -> list[Finding]:
+    """Each document resting on a principle that is retired or superseded: something to re-check."""
     findings = []
     for summary in local:
         for principle_uuid in _named(summary, PRINCIPLES_FIELD):
@@ -154,11 +156,11 @@ def check_ended_principles(local: Iterable[RecordSummary], by_uuid: Mapping[str,
 
 
 def check_principles_stand_alone(
-    local: Iterable[RecordSummary], module_root_of: Callable[[str], str | None], held: Mapping[str, HeldModule]
+    local: Iterable[DocumentSummary], module_root_of: Callable[[str], str | None], held: Mapping[str, HeldModule]
 ) -> list[Finding]:
     """PRINCIPLES_STAND_ALONE. A standard module the repository holds that holds a principle or a tension holds exactly one
     of them, and beside it only the Decisions that admit it."""
-    by_root: dict[str, list[RecordSummary]] = {}
+    by_root: dict[str, list[DocumentSummary]] = {}
     for summary in local:
         root = module_root_of(summary.path)
         if root is not None:
@@ -195,16 +197,16 @@ def check_principles_stand_alone(
 
 
 def check_tension_requirements(
-    local: Iterable[RecordSummary],
-    installed: Iterable[RecordSummary],
+    local: Iterable[DocumentSummary],
+    installed: Iterable[DocumentSummary],
     module_root_of: Callable[[str], str | None],
     held: Mapping[str, HeldModule],
 ) -> list[Finding]:
     """TENSION_REQUIRES. Each principle a tension in a held standard module names is defined in that module or in a standard
     module it requires directly; never at the repository's home."""
     local = list(local)
-    local_principles = {summary.record_uuid: summary for summary in local if summary.kind_name == PRINCIPLE_KIND}
-    installed_principles = {summary.record_uuid: summary for summary in installed if summary.kind_name == PRINCIPLE_KIND}
+    local_principles = {summary.document_uuid: summary for summary in local if summary.kind_name == PRINCIPLE_KIND}
+    installed_principles = {summary.document_uuid: summary for summary in installed if summary.kind_name == PRINCIPLE_KIND}
     slug_of_root = {root: module.module_slug for root, module in held.items()}
     findings = []
     for tension in local:

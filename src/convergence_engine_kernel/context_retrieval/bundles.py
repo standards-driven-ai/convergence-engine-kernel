@@ -2,13 +2,13 @@
 
 An answer about several subjects repeats little: 100 files made by 10 Changes name those 10 Changes once each. So it is
 two parts. The edges say how each subject reaches an item (and how one item reaches another, as a Change reaches the
-records it covers), with the version and the relationship. The items hold each item exactly once: its ID, kind, title,
+documents it covers), with the version and the relationship. The items hold each item exactly once: its ID, kind, title,
 standing, version and a size estimate, and its text only where the call asked for text. A manifest is the answer without
 text; `read <item…>` then gives the texts of many items in one answer.
 
-An item is kept by its identity, a record's UUID (with the section, when only one is meant), so a rename never makes one
-record two items or makes a session's delivered text look new; it is shown by its record ID (`kind:slug`), which reads
-better. An item that is no record (a file, a commit) is kept and shown by its path or hash.
+An item is kept by its identity, a document's UUID (with the section, when only one is meant), so a rename never makes one
+document two items or makes a session's delivered text look new; it is shown by its document ID (`kind:slug`), which reads
+better. An item that is no document (a file, a commit) is kept and shown by its path or hash.
 
 A commit is shown folded under its Change, one line each, never as an items row and an edge apiece. Where the answer was
 asked about paths, a commit's line names only the asked paths it changed, and the Change's commits that changed none of
@@ -29,8 +29,8 @@ ROW_DIGEST_LENGTH = 16
 
 @dataclass(frozen=True)
 class Item:
-    key: str  # how a later call names it: a record ID, a path (with ` § section`), or a commit's hash
-    kind: str  # the record kind, `file`, `commit`, or `not held here`
+    key: str  # how a later call names it: a document ID, a path (with ` § section`), or a commit's hash
+    kind: str  # the document kind, `file`, `commit`, or `not held here`
     title: str
     path: str | None = None
     section: str | None = None  # the one section the text is, when not the whole file
@@ -39,14 +39,14 @@ class Item:
     characters: int | None = None  # the size of its text, when it has one here
     detail: str | None = None  # what the manifest says beside it, such as a commit's date and paths
     included: str = LISTED  # `whole`, `§ section`, or `listed`: what `--text` gives for it
-    record_uuid: str | None = None  # the record's UUID, which keeps it; None for an item that is no record
+    document_uuid: str | None = None  # the document's UUID, which keeps it; None for an item that is no document
 
     @property
     def identity(self) -> str:
-        """What keeps the item once, in a bundle and in a session: its record's UUID (with its section), else its key."""
-        if self.record_uuid is None:
+        """What keeps the item once, in a bundle and in a session: its document's UUID (with its section), else its key."""
+        if self.document_uuid is None:
             return self.key
-        return self.record_uuid + (f" § {self.section}" if self.section else "")
+        return self.document_uuid + (f" § {self.section}" if self.section else "")
 
 
 @dataclass(frozen=True)
@@ -109,7 +109,7 @@ class EdgeRow:
 
 def grouped_edges(edges: list[BundleEdge]) -> list[EdgeRow]:
     """Edges that differ only in their source as one row naming every source, then rows that differ only in their target
-    as one row naming every target: what keeps 100 subjects made by one Change, or one Change covering 100 records, to
+    as one row naming every target: what keeps 100 subjects made by one Change, or one Change covering 100 documents, to
     one row each. Every edge is in exactly one row."""
     by_target: dict[tuple[str, str, str | None, str | None], list[str]] = {}
     for edge in edges:
@@ -357,7 +357,7 @@ def render_texts(bundle: Bundle) -> str:
             continue
         attributes = (
             f' key="{item.key}"'
-            + (f' uuid="{item.record_uuid}"' if item.record_uuid else "")
+            + (f' uuid="{item.document_uuid}"' if item.document_uuid else "")
             + (f' path="{item.path}"' if item.path else "")
             + (f' section="{item.section}"' if item.section else "")
         )

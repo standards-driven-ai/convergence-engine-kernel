@@ -15,7 +15,7 @@ Assumption's replacement is not in force until its owner accepts it.
 A record has ever been in force when it is marked and on the default branch; marks on sealed records are never
 removed, so ending a successor never revives the record it replaced.
 
-A living record stores where it stands once in force: active, superseded or retired. Whether an active one is in force
+A living document stores where it stands once in force: active, superseded or retired. Whether an active one is in force
 yet is computed, by `living_standing`, from the marks of the Decisions that back it, and part by part, by
 `part_standings`, for a part whose own Decisions are named in `backs_section`
 (decision:2026-12-16-a-living-standard-takes-its-standing-from-the-decisions-that-back-it).
@@ -40,7 +40,7 @@ ENDED_STANDINGS = frozenset({Standing.RETIRED, Standing.SUPERSEDED, Standing.EXP
 
 
 def living_standing(stored: str, backing_decisions_ratified: Sequence[bool]) -> str:
-    """Where a living record stands: draft while it is stored active and none of the Decisions backing it is ratified,
+    """Where a living document stands: draft while it is stored active and none of the Decisions backing it is ratified,
     else what it stores. One backed by no Decision found keeps what it stores (STANDARD_BACKED asks for one)."""
     if stored != Standing.ACTIVE or not backing_decisions_ratified or any(backing_decisions_ratified):
         return stored
@@ -70,7 +70,7 @@ class Relationships:
 
 @dataclass(frozen=True)
 class SealedRecord:
-    record_uuid: str
+    document_uuid: str
     ratified: bool
     relationships: Relationships = field(default_factory=Relationships)
     on_default_branch: bool = True
@@ -95,30 +95,30 @@ class StandingReport:
     replacements_pending: tuple[str, ...] = ()  # records listing it in `supersedes` that have not been in force
 
 
-def _pending_listers(records: Iterable[SealedRecord], field: str) -> dict[str, list[str]]:
+def _pending_listers(documents: Iterable[SealedRecord], field: str) -> dict[str, list[str]]:
     """For each target UUID, the records that list it under `field` and have not been in force, in UUID order."""
     found: dict[str, list[str]] = defaultdict(list)
-    for record in records:
-        if not record.has_been_in_force:
-            for target in getattr(record.relationships, field):
-                found[target].append(record.record_uuid)
+    for document in documents:
+        if not document.has_been_in_force:
+            for target in getattr(document.relationships, field):
+                found[target].append(document.document_uuid)
     return {target: sorted(listers) for target, listers in found.items()}
 
 
-def _listers(records: Iterable[SealedRecord], field: str) -> dict[str, list[str]]:
+def _listers(documents: Iterable[SealedRecord], field: str) -> dict[str, list[str]]:
     """For each target UUID, the records that have been in force and list it under `field`, in UUID order."""
     found: dict[str, list[str]] = defaultdict(list)
-    for record in records:
-        if record.has_been_in_force:
-            for target in getattr(record.relationships, field):
-                found[target].append(record.record_uuid)
+    for document in documents:
+        if document.has_been_in_force:
+            for target in getattr(document.relationships, field):
+                found[target].append(document.document_uuid)
     return {target: sorted(listers) for target, listers in found.items()}
 
 
-def _chain_head(record_uuid: str, superseded_by: Mapping[str, list[str]]) -> str:
+def _chain_head(document_uuid: str, superseded_by: Mapping[str, list[str]]) -> str:
     """The latest record in the supersession chain that starts here; a cycle stops at the record seen twice."""
-    seen = {record_uuid}
-    current = record_uuid
+    seen = {document_uuid}
+    current = document_uuid
     while superseded_by.get(current):
         successor = superseded_by[current][0]
         if successor in seen:
@@ -128,36 +128,38 @@ def _chain_head(record_uuid: str, superseded_by: Mapping[str, list[str]]) -> str
     return current
 
 
-def _standing_of(record: SealedRecord, retired_by: list[str], superseded_by: list[str], today: datetime.date | None) -> Standing:
-    if not record.has_been_in_force:
+def _standing_of(document: SealedRecord, retired_by: list[str], superseded_by: list[str], today: datetime.date | None) -> Standing:
+    if not document.has_been_in_force:
         return Standing.DRAFT
     if retired_by:
         return Standing.RETIRED
     if superseded_by:
         return Standing.SUPERSEDED
-    if today is not None and record.expires_on is not None and today > record.expires_on:
+    if today is not None and document.expires_on is not None and today > document.expires_on:
         return Standing.EXPIRED
     return Standing.ACTIVE
 
 
-def compute_standings(records: Iterable[SealedRecord], today: datetime.date | None = None) -> dict[str, StandingReport]:
+def compute_standings(documents: Iterable[SealedRecord], today: datetime.date | None = None) -> dict[str, StandingReport]:
     """Every record's standing and notes, keyed by UUID. Pass `today` only when a query asks for expiry."""
-    records = list(records)
-    retired_by = _listers(records, "retires")
-    superseded_by = _listers(records, "supersedes")
-    revised_by = _listers(records, "revises")
-    extended_by = _listers(records, "extends")
-    carried_by = _listers(records, "carries_forward")
-    pending = _pending_listers(records, "supersedes")
+    documents = list(documents)
+    retired_by = _listers(documents, "retires")
+    superseded_by = _listers(documents, "supersedes")
+    revised_by = _listers(documents, "revises")
+    extended_by = _listers(documents, "extends")
+    carried_by = _listers(documents, "carries_forward")
+    pending = _pending_listers(documents, "supersedes")
 
     standings = {
-        record.record_uuid: _standing_of(record, retired_by.get(record.record_uuid, []), superseded_by.get(record.record_uuid, []), today)
-        for record in records
+        document.document_uuid: _standing_of(
+            document, retired_by.get(document.document_uuid, []), superseded_by.get(document.document_uuid, []), today
+        )
+        for document in documents
     }
     reports: dict[str, StandingReport] = {}
-    for record in records:
-        own = record.record_uuid
-        targets = record.relationships.revises + record.relationships.extends
+    for document in documents:
+        own = document.document_uuid
+        targets = document.relationships.revises + document.relationships.extends
         carried = carried_by.get(own, [])
         reports[own] = StandingReport(
             standing=standings[own],

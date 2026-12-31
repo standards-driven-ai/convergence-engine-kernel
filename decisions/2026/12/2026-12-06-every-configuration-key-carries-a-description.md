@@ -2,13 +2,13 @@
 decision_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a
 decision_slug: 2026-12-06-every-configuration-key-carries-a-description
 title: "Every configuration key carries a description in its registry"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-06
 concerns: [documentation, vocabulary]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_guidelines:
-  - {record_kind: guideline, record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, record_title: "Configuration"}
+  - {document_kind: guideline, document_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, document_title: "Configuration"}
 ---
 
 # Every configuration key carries a description in its registry

@@ -1,0 +1,19 @@
+---
+decision_uuid: 00000000-0000-4000-8000-000000000501
+decision_slug: 2026-12-30-a-ruling
+title: "A ruling"
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
+decided_on: 2026-12-30
+concerns: [vocabulary]
+cites_decisions:
+  - {document_kind: decision, document_uuid: 00000000-0000-4000-8000-000000000502, document_title: "An earlier ruling"}
+cites_backlog_items: [{document_kind: backlog_item, document_uuid: 00000000-0000-4000-8000-000000000503, document_title: "A backlog item"}]
+cites_guidelines:
+  - {document_kind: guideline, document_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, document_title: "Writing Documents", section: "Every Document"}
+  - {document_kind: guideline, document_uuid: 00000000-0000-4000-8000-000000000504, document_title: "Writing Records", section: Every Record}
+---
+
+# A ruling
+
+The body names record_kind: decision, covers_records and RECORDED_BY, and is left alone.

@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.discovery.manifest import EngineManifest, ProvidedStandard, StandardModule, StandardsRepository
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 CATALOG_VERSION = 1
@@ -72,30 +72,30 @@ def _load(text: str, label: str) -> Any:
     try:
         return load_yaml(text)
     except YAMLError as error:
-        raise MalformedRecord(f"{label} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{label} does not parse: {str(error).splitlines()[0]}") from error
 
 
 def _text(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip() or "\n" in value:
-        raise MalformedRecord(f"{label} is one line of text")
+        raise MalformedDocument(f"{label} is one line of text")
     return value
 
 
 def parse_engine_list(text: str, label: str) -> EngineList:
     raw = _load(text, label)
     if not isinstance(raw, dict) or set(raw) != _LIST_KEYS:
-        raise MalformedRecord(f"{label} holds exactly {', '.join(sorted(_LIST_KEYS))}")
+        raise MalformedDocument(f"{label} holds exactly {', '.join(sorted(_LIST_KEYS))}")
     if not isinstance(raw["engines"], list) or not raw["engines"]:
-        raise MalformedRecord(f"{label}: engines lists at least one engine")
+        raise MalformedDocument(f"{label}: engines lists at least one engine")
     engines = []
     for position, entry in enumerate(raw["engines"], start=1):
         if not isinstance(entry, dict) or "repository" not in entry or not set(entry) <= _LIST_ENTRY_KEYS:
-            raise MalformedRecord(f"{label}: engines entry {position} holds repository and, optionally, ref")
+            raise MalformedDocument(f"{label}: engines entry {position} holds repository and, optionally, ref")
         ref = entry.get("ref")
         engines.append(ListedEngine(_text(entry["repository"], f"{label}: engines entry {position} repository"), ref and str(ref)))
     repositories = [engine.repository for engine in engines]
     if len(set(repositories)) != len(repositories):
-        raise MalformedRecord(f"{label} names a repository twice")
+        raise MalformedDocument(f"{label} names a repository twice")
     return EngineList(_text(raw["list_name"], f"{label}: list_name"), tuple(engines))
 
 
@@ -142,7 +142,7 @@ CATALOG_HEADER = (
 
 
 def render_catalog(catalog: Catalog) -> str:
-    record: dict[str, Any] = {
+    document: dict[str, Any] = {
         "catalog_version": CATALOG_VERSION,
         "list_name": catalog.list_name,
         "generated_at": catalog.generated_at.astimezone(datetime.UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
@@ -150,36 +150,36 @@ def render_catalog(catalog: Catalog) -> str:
     }
     if catalog.standards_repositories:
         ordered = sorted(catalog.standards_repositories, key=lambda repository: repository.repository)
-        record["standards_repositories"] = [_standards_repository_mapping(repository) for repository in ordered]
+        document["standards_repositories"] = [_standards_repository_mapping(repository) for repository in ordered]
     if catalog.unreadable:
-        record["unreadable"] = [{"repository": item.repository, "reason": item.reason} for item in catalog.unreadable]
-    return CATALOG_HEADER + yaml.safe_dump(record, sort_keys=False, allow_unicode=True)
+        document["unreadable"] = [{"repository": item.repository, "reason": item.reason} for item in catalog.unreadable]
+    return CATALOG_HEADER + yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
 
 
 def _string_list(value: Any, label: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
-        raise MalformedRecord(f"{label} is a list of strings")
+        raise MalformedDocument(f"{label} is a list of strings")
     return tuple(value)
 
 
 def _standards(value: Any, label: str) -> tuple[ProvidedStandard, ...]:
     if not isinstance(value, list):
-        raise MalformedRecord(f"{label} is a list")
+        raise MalformedDocument(f"{label} is a list")
     standards = []
     for entry in value:
         if not isinstance(entry, dict) or set(entry) != {"cited_as", "title"}:
-            raise MalformedRecord(f"{label} entries hold exactly cited_as and title")
+            raise MalformedDocument(f"{label} entries hold exactly cited_as and title")
         standards.append(ProvidedStandard(_text(entry["cited_as"], f"{label} cited_as"), _text(entry["title"], f"{label} title")))
     return tuple(standards)
 
 
 def _engine(raw: Any, label: str) -> EngineManifest:
     if not isinstance(raw, dict) or set(raw) != _ENGINE_KEYS:
-        raise MalformedRecord(f"{label} holds exactly {', '.join(sorted(_ENGINE_KEYS))}")
+        raise MalformedDocument(f"{label} holds exactly {', '.join(sorted(_ENGINE_KEYS))}")
     if not isinstance(raw["engine_uuid"], str) or not _UUID.match(raw["engine_uuid"]):
-        raise MalformedRecord(f"{label}: engine_uuid is a lowercase UUID")
+        raise MalformedDocument(f"{label}: engine_uuid is a lowercase UUID")
     if not isinstance(raw["engine_slug"], str) or not _SLUG.match(raw["engine_slug"]):
-        raise MalformedRecord(f"{label}: engine_slug is lowercase words joined by hyphens")
+        raise MalformedDocument(f"{label}: engine_slug is lowercase words joined by hyphens")
     _commit(raw["commit"], label)
     return EngineManifest(
         repository=_text(raw["repository"], f"{label}: repository"),
@@ -197,17 +197,17 @@ def _engine(raw: Any, label: str) -> EngineManifest:
 
 def _commit(value: Any, label: str) -> str:
     if not isinstance(value, str) or not _COMMIT.match(value):
-        raise MalformedRecord(f"{label}: commit is a full commit hash")
+        raise MalformedDocument(f"{label}: commit is a full commit hash")
     return value
 
 
 def _standard_module(raw: Any, label: str) -> StandardModule:
     if not isinstance(raw, dict) or set(raw) != _STANDARD_MODULE_KEYS:
-        raise MalformedRecord(f"{label} holds exactly {', '.join(sorted(_STANDARD_MODULE_KEYS))}")
+        raise MalformedDocument(f"{label} holds exactly {', '.join(sorted(_STANDARD_MODULE_KEYS))}")
     if not isinstance(raw["module_uuid"], str) or not _UUID.match(raw["module_uuid"]):
-        raise MalformedRecord(f"{label}: module_uuid is a lowercase UUID")
+        raise MalformedDocument(f"{label}: module_uuid is a lowercase UUID")
     if not isinstance(raw["module_slug"], str) or not _SLUG.match(raw["module_slug"]):
-        raise MalformedRecord(f"{label}: module_slug is lowercase words joined by hyphens")
+        raise MalformedDocument(f"{label}: module_slug is lowercase words joined by hyphens")
     return StandardModule(
         module_uuid=raw["module_uuid"],
         module_slug=raw["module_slug"],
@@ -219,16 +219,16 @@ def _standard_module(raw: Any, label: str) -> StandardModule:
 
 def _standards_repository(raw: Any, label: str) -> StandardsRepository:
     if not isinstance(raw, dict) or set(raw) != _STANDARDS_REPOSITORY_KEYS:
-        raise MalformedRecord(f"{label} holds exactly {', '.join(sorted(_STANDARDS_REPOSITORY_KEYS))}")
+        raise MalformedDocument(f"{label} holds exactly {', '.join(sorted(_STANDARDS_REPOSITORY_KEYS))}")
     if not isinstance(raw["standard_modules"], list):
-        raise MalformedRecord(f"{label}: standard_modules is a list")
+        raise MalformedDocument(f"{label}: standard_modules is a list")
     modules = tuple(
         _standard_module(entry, f"{label}: standard_modules entry {position}")
         for position, entry in enumerate(raw["standard_modules"], start=1)
     )
     uuids = [module.module_uuid for module in modules]
     if len(set(uuids)) != len(uuids):
-        raise MalformedRecord(f"{label} lists a module_uuid twice")
+        raise MalformedDocument(f"{label} lists a module_uuid twice")
     return StandardsRepository(_text(raw["repository"], f"{label}: repository"), _commit(raw["commit"], label), modules)
 
 
@@ -240,39 +240,39 @@ def _generated_at(value: Any, label: str) -> datetime.datetime:
         except ValueError:
             moment = None
     if moment is None or moment.tzinfo is None:
-        raise MalformedRecord(f"{label}: generated_at is a time with its UTC offset")
+        raise MalformedDocument(f"{label}: generated_at is a time with its UTC offset")
     return moment.astimezone(datetime.UTC)
 
 
 def parse_catalog(text: str, label: str) -> Catalog:
     raw = _load(text, label)
     if not isinstance(raw, dict) or not {"catalog_version", "list_name", "generated_at", "engines"} <= set(raw) <= _CATALOG_KEYS:
-        raise MalformedRecord(
+        raise MalformedDocument(
             f"{label} is not a catalog: it holds {', '.join(sorted(_CATALOG_KEYS))}, standards_repositories and unreadable optional"
         )
     if raw["catalog_version"] != CATALOG_VERSION:
-        raise MalformedRecord(f"{label}: catalog_version {raw['catalog_version']!r} is not one this kernel reads ({CATALOG_VERSION})")
+        raise MalformedDocument(f"{label}: catalog_version {raw['catalog_version']!r} is not one this kernel reads ({CATALOG_VERSION})")
     if not isinstance(raw["engines"], list):
-        raise MalformedRecord(f"{label}: engines is a list")
+        raise MalformedDocument(f"{label}: engines is a list")
     engines = tuple(_engine(entry, f"{label}: engines entry {position}") for position, entry in enumerate(raw["engines"], start=1))
     uuids = [engine.engine_uuid for engine in engines]
     if len(set(uuids)) != len(uuids):
-        raise MalformedRecord(f"{label} lists an engine_uuid twice")
+        raise MalformedDocument(f"{label} lists an engine_uuid twice")
     unreadable_raw = raw.get("unreadable", [])
     if not isinstance(unreadable_raw, list) or not all(
         isinstance(item, dict) and set(item) == {"repository", "reason"} for item in unreadable_raw
     ):
-        raise MalformedRecord(f"{label}: unreadable entries hold exactly repository and reason")
+        raise MalformedDocument(f"{label}: unreadable entries hold exactly repository and reason")
     unreadable = tuple(Unreadable(str(item["repository"]), str(item["reason"])) for item in unreadable_raw)
     repositories_raw = raw.get("standards_repositories", [])
     if not isinstance(repositories_raw, list):
-        raise MalformedRecord(f"{label}: standards_repositories is a list")
+        raise MalformedDocument(f"{label}: standards_repositories is a list")
     repositories = tuple(
         _standards_repository(entry, f"{label}: standards_repositories entry {position}")
         for position, entry in enumerate(repositories_raw, start=1)
     )
     if len({repository.repository for repository in repositories}) != len(repositories):
-        raise MalformedRecord(f"{label} lists a standards repository twice")
+        raise MalformedDocument(f"{label} lists a standards repository twice")
     list_name = _text(raw["list_name"], f"{label}: list_name")
     return Catalog(list_name, _generated_at(raw["generated_at"], label), engines, unreadable, repositories)
 

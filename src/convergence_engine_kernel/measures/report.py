@@ -144,9 +144,9 @@ def unused_standards(standards: list[StandardUse]) -> list[str]:
     return lines
 
 
-def assumption_asks(records: AskRecords, since: datetime.datetime | None) -> list[str]:
+def assumption_asks(documents: AskRecords, since: datetime.datetime | None) -> list[str]:
     """How often members are asked about gaps and overturns, how they answer, and how often the agent's own view was wrong."""
-    asks = [ask for ask in records.asks if since is None or ask.asked_at >= since]
+    asks = [ask for ask in documents.asks if since is None or ask.asked_at >= since]
     answered = [ask for ask in asks if ask.answer is not None]
     by_answer = Counter(ask.answer for ask in answered)
     per_assumption = Counter(uuid for ask in asks for uuid in ask.assumption_uuids)
@@ -157,7 +157,7 @@ def assumption_asks(records: AskRecords, since: datetime.datetime | None) -> lis
         f"asks an Assumption, median: {_median(list(per_assumption.values()))}, most: {max(per_assumption.values(), default=0)}",
         f"asks before a gap was first filled whose fill names a loss: {first_fill_with_loss}",
         f"answered where the agent would have gone ahead and the answer changed the outcome: {overruled}",
-        f"Assumptions: {len(records.assumption_losses_found)}; naming a loss: {sum(records.assumption_losses_found)}",
+        f"Assumptions: {len(documents.assumption_losses_found)}; naming a loss: {sum(documents.assumption_losses_found)}",
     ]
     lines += [f"  {answer}: {count}" for answer, count in by_answer.most_common()]
     return lines

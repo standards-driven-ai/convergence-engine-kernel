@@ -1,7 +1,7 @@
-"""Checks on the standard modules a repository holds, where they are written, and where a record inside a standard module sits.
+"""Checks on the standard modules a repository holds, where they are written, and where a document inside a standard module sits.
 
 A standard module is wherever its `module.yaml` is, at any depth. Lint finds every one, checks its manifest, that its directory
-is named for its slug, that it holds what it says it provides, that its record-kinds declaration keeps the header rules,
+is named for its slug, that it holds what it says it provides, that its document-kinds declaration keeps the header rules,
 and that no UUID or slug is used by two standard modules and no standard module sits inside another (MODULE_MANIFEST); that no ring of
 requirements forms among them (MODULE_REQUIRES), with each one's depth and closure size as a notice (MODULE_DEPTH); that
 each cites statements only of itself or a standard module it requires directly, and that those resolve (STATEMENT_CITATION); and,
@@ -14,7 +14,9 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.declarations import check_declaration, declared_template_problems, relationship_field_name_problems
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import read_declaration
+from convergence_engine_kernel.document_scopes import StandardModuleIdentity
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import lines_outside_fences
@@ -31,8 +33,6 @@ from convergence_engine_kernel.modules.facets import (
 from convergence_engine_kernel.modules.manifest import DOMAIN_KEY, MANIFEST_FILE, ModuleManifest, manifest_problems, parse_manifest
 from convergence_engine_kernel.modules.requirements import reaches, requirement_rings
 from convergence_engine_kernel.modules.statements import Citation, ModuleStatements, read_statements
-from convergence_engine_kernel.record_kinds import read_declaration
-from convergence_engine_kernel.record_scopes import StandardModuleIdentity
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 DOMAIN_REGISTRY = "registries/domains.md"
@@ -48,7 +48,7 @@ def module_roots(paths: frozenset[str]) -> tuple[str, ...]:
 
 
 def module_identity(manifest_text: str, module_root: str) -> StandardModuleIdentity:
-    """The standard module a record inside `module_root` is scoped to, from its manifest's `module_uuid` and `module_slug`; a
+    """The standard module a document inside `module_root` is scoped to, from its manifest's `module_uuid` and `module_slug`; a
     manifest that does not give them yields an empty UUID and the directory's name, which no scope matches, while the
     manifest's own checks report it."""
     try:
@@ -76,7 +76,7 @@ def _declaration_findings(
     (RELATIONSHIP_FIELD_NAME)."""
     try:
         raw = read_declaration(read_text(path), path)
-    except MalformedRecord as error:
+    except MalformedDocument as error:
         return [Finding("EXTENSION_DECLARATION", path, str(error))]
     problems = check_declaration(raw, kernel_kinds, specialized=True)
     if problems:
@@ -116,8 +116,8 @@ def check_module(
     for provided in manifest.provided_paths():
         if not exists(f"{root}/{provided}"):
             findings.append(Finding("MODULE_MANIFEST", manifest_path, f"provides {provided}, which the standard module does not hold"))
-    if manifest.record_kinds is not None and exists(f"{root}/{manifest.record_kinds}"):
-        declaration_path = f"{root}/{manifest.record_kinds}"
+    if manifest.document_kinds is not None and exists(f"{root}/{manifest.document_kinds}"):
+        declaration_path = f"{root}/{manifest.document_kinds}"
         findings.extend(_declaration_findings(root, declaration_path, read_text, exists, kernel_kinds))
     return findings, manifest
 
@@ -289,7 +289,7 @@ def check_facet_registry(path: str, text: str) -> tuple[FacetRegistry, list[Find
 
 def _part_text_problems(text: str) -> list[str]:
     if text.startswith("---\n"):
-        return ["a conditional part is never a record: it has no front matter"]
+        return ["a conditional part is never a governed document: it has no front matter"]
     first = next((line for line in text.splitlines() if line.strip()), "")
     return [] if first.startswith("## ") else ["a conditional part starts with a level-2 heading naming its condition"]
 
@@ -298,7 +298,7 @@ def check_conditional_part_files(
     prefix: str, paths: frozenset[str], read_text: Callable[[str], str], manifest: ModuleManifest | None
 ) -> list[Finding]:
     """The `conditional-parts/` tree under `prefix` (a standard module's directory, or a repository's or project's root,
-    `""`): each file sits at `{facet_instance_slug}/{record path}` of a record that exists, has no front matter and starts
+    `""`): each file sits at `{facet_instance_slug}/{document path}` of a document that exists, has no front matter and starts
     with a level-2 heading; for a module, the tree and `conditional_parts` agree both ways (FACET_MANIFEST)."""
     base = f"{prefix}/" if prefix else ""
     tree = f"{base}{CONDITIONAL_PARTS_DIRECTORY}/"
@@ -312,13 +312,13 @@ def check_conditional_part_files(
                 Finding(
                     "FACET_MANIFEST",
                     path,
-                    f"a file under {CONDITIONAL_PARTS_DIRECTORY}/ is a Markdown part at {{facet_instance_slug}}/{{record path}}",
+                    f"a file under {CONDITIONAL_PARTS_DIRECTORY}/ is a Markdown part at {{facet_instance_slug}}/{{document path}}",
                 )
             )
             continue
         seen.add(location.facet_instance_slug)
-        if f"{base}{location.record_path}" not in paths or not is_core_path(location.record_path):
-            findings.append(Finding("FACET_MANIFEST", path, f"extends {location.record_path}, which is not a record here"))
+        if f"{base}{location.document_path}" not in paths or not is_core_path(location.document_path):
+            findings.append(Finding("FACET_MANIFEST", path, f"extends {location.document_path}, which is not a document here"))
         findings += [Finding("FACET_MANIFEST", path, problem) for problem in _part_text_problems(read_text(path))]
         if manifest is not None and manifest.conditional_parts_for(location.facet_instance_slug) is None:
             findings.append(

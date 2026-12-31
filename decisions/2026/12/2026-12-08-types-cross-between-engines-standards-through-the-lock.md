@@ -2,13 +2,13 @@
 decision_uuid: a68225cc-043a-44a1-85d4-71ed582a1a7d
 decision_slug: 2026-12-08-types-cross-between-engines-standards-through-the-lock
 title: "Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-08
 concerns: [standard-modules, repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, record_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
+  - {document_kind: decision, document_uuid: 37fc5597-ec67-441f-80a3-f0d70994d674, document_title: "Standard modules are declared by a manifest, pinned by a lock, and loaded from a cache"}
 ---
 
 # Types cross between engines' standards through two manifest fields and one rule of the selection check, never a hand-written dependency

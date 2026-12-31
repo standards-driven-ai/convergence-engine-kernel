@@ -2,13 +2,13 @@
 decision_uuid: 446435f8-0437-4134-a537-ff2619464daf
 decision_slug: 2026-11-25-trade-off-criteria-fall-in-three-tiers
 title: "Trade-off criteria fall in three tiers: Fixed Guarantees, Firm Qualities, Flexible Refinements"
-record_schema_version: 3
+document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [standard-modules, documentation]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 cites_decisions:
-  - {record_kind: decision, record_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, record_title: "Standard modules are selected and composed by each group"}
+  - {document_kind: decision, document_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, document_title: "Standard modules are selected and composed by each group"}
 ---
 
 # Trade-off criteria fall in three tiers: Fixed Guarantees, Firm Qualities, Flexible Refinements

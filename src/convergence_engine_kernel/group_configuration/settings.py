@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from convergence_engine_kernel.configuration_cascade import CascadingConfiguration, ReadConfiguration
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.group_configuration.options import (
     ENGINES_KEY,
     GROUP_CONFIGURATION_FILE,
@@ -180,7 +180,7 @@ class GroupConfiguration:
         raw = self._read(relative)
         problems = group_configuration_problems(raw, self.options, relative, at_root=relative == GROUP_CONFIGURATION_FILE)
         if problems:
-            raise MalformedRecord("; ".join(problem.message for problem in problems))
+            raise MalformedDocument("; ".join(problem.message for problem in problems))
         return raw
 
     def _settings_of(self, relative: str) -> Mapping[str, Any] | None:

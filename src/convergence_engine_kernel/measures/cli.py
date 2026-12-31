@@ -23,9 +23,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--root", default=".", help="the repository (default: the current directory)")
     parser.add_argument("--member-uuid", help="the member whose switches apply (default: the group's own settings)")
     commands = parser.add_subparsers(dest="command", required=True)
-    record = commands.add_parser("record", help="record one observed event")
-    record.add_argument("--session", help="the session's ID, when known, to count requests per session")
-    kinds = record.add_subparsers(dest="event", required=True)
+    document = commands.add_parser("record", help="record one observed event")
+    document.add_argument("--session", help="the session's ID, when known, to count requests per session")
+    kinds = document.add_subparsers(dest="event", required=True)
     intake = kinds.add_parser("intake", help="the session's intake attestation (measure 1)")
     intake.add_argument("--attested", required=True, choices=sorted(events.RECORDED_EVENTS["intake"]["attested"] or ()))
     intake.add_argument("--reminded-by", help="the guardrail that had to prompt the attestation, when one did")
@@ -43,7 +43,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _record(root: Path, arguments: argparse.Namespace) -> int:
+def _document(root: Path, arguments: argparse.Namespace) -> int:
     names = {
         "intake": ("attested", "reminded_by"),
         "request": ("outcome", "flagged_at"),
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     try:
         root = repository_root(Path(arguments.root))
-        return _record(root, arguments) if arguments.command == "record" else _report(root, arguments)
+        return _document(root, arguments) if arguments.command == "record" else _report(root, arguments)
     except KernelError as error:
         print(f"engine-measure: {error}", file=sys.stderr)
         return EXIT_ERROR

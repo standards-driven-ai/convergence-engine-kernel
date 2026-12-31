@@ -2,7 +2,7 @@
 guardrail_uuid: 308708dc-a816-4efe-95c2-7a16070cb644
 guardrail_slug: token-efficiency
 title: "Token Efficiency"
-record_schema_version: 2
+document_schema_version: 3
 standing: active
 review_pass: checklist
 ---
@@ -16,7 +16,7 @@ Is the content at the right altitude, in the right file, without bloat?
 - No preamble, recap or padding.
 - Content an agent rarely needs is not placed in files every session loads (the root `CLAUDE.md`, index registries).
 - Indexes stay thin: one line per entry.
-- **A changed Decision holds no passage it loses nothing without** (`guideline:writing-records` § Decisions, 7). Judge each passage by what it does, wherever it sits, under an option, in the Rationale or in the Decision section alike. Remove each passage in thought: if the Decision keeps its purpose, its clarity, its ruling, every reason for or against an option and the weighing between them, the passage is noise. Evidence a reason rests on, such as a trial result or a measurement, is never noise.
+- **A changed Decision holds no passage it loses nothing without** (`guideline:writing-documents` § Decisions, 7). Judge each passage by what it does, wherever it sits, under an option, in the Rationale or in the Decision section alike. Remove each passage in thought: if the Decision keeps its purpose, its clarity, its ruling, every reason for or against an option and the weighing between them, the passage is noise. Evidence a reason rests on, such as a trial result or a measurement, is never noise.
   - **History is cut**: a passage that records how a view was formed or an act already done, and bears on nothing in the ruling, and an instruction for a one-time act already done, even in the Decision section (a point ruling a name be changed once, before release, is spent once the rename is made); any standing rule the act left behind stays.
   - **Nothing is restated**: the same detail or explanation is not given again. Name the copy to cut by the section that owns the detail (an option's reasons under the option, the weighing in the Rationale, what changes in the Consequences), and keep the owner's. Context a reader needs first may come early; an earlier section, such as the Challenge Statement, may name a point it does not spell out, and spells out detail only where that is its role. A Rationale clause that repeats the Challenge Statement's context or the ruling without weighing options is restatement where it repeats their detail, and a permitted mention where it only names the point to anchor the reasons that follow. Never restatement: a brief mention a later section expands; a comparison or weighing of options in the Rationale; an option's description; a Consequences bullet saying what changes as a result, even where it names what was chosen. An option's advantages and disadvantages are never flagged as restatement, nor any clause inside one, whatever another section says. A Consequences bullet stating a fact does not own the reason that fact gives an option: a Rationale or option clause giving that reason is its only copy, and stays or moves under the option's advantages, never flagged as restating the bullet.
   - **An unsupported reason that carried no weight is cut**: a reason no reader can check that the Rationale sets aside or gives no weight. One that carried weight is cited, tested, or labelled and attributed (`guideline:sourcing-and-citation` § A Reason No Reader Can Check).
