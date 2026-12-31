@@ -30,6 +30,7 @@ KERNEL_RECIPE_SETS = {
     "change": "decided",
     "change-impact": "exploratory",
     "artifact": "exploratory",
+    "assumption": "exploratory",
 }
 
 
@@ -122,6 +123,8 @@ def run(root: Path, capsys: pytest.CaptureFixture[str], *arguments: str) -> tupl
 
 
 def items(out: str) -> dict[str, list[str]]:
+    if "## Items" not in out:
+        return {}
     rows = out.split("## Items", 1)[1].split("Coverage:", 1)[0].splitlines()
     return {
         cells[1].strip().strip("`"): [c.strip() for c in cells[2:-1]] for row in rows if row.startswith("| `") for cells in [row.split("|")]
@@ -224,14 +227,14 @@ def test_a_change_gives_what_it_covers_with_effect_and_version(repository: Path,
     found = items(out)
     assert found["guideline:rule"][0] == "guideline"
     assert found[f"record {MISSING_ASSUMPTION_UUID}"][0] == "not held here"
-    heading, lines = commit_lines(out)["change:change-one"]
-    assert heading.endswith("1 commit(s)") and len(lines) == 1 and "src/a.py" in lines[0]
+    assert not commit_lines(out) and "Commits are left out: --commits" in out
     assert "diff --git" not in out
 
 
 def test_diffs_come_only_when_asked(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _, out = run(repository, capsys, "gather", "change", "change:change-one", "--diffs")
     assert "diff --git a/src/a.py b/src/a.py" in out and "+A = 2" in out
+    assert commit_lines(out)["change:change-one"][1]  # a patch comes with its commit
 
 
 def test_edit_record_lists_the_changes_that_made_it(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -245,29 +248,29 @@ def test_edit_record_lists_the_changes_that_made_it(repository: Path, capsys: py
 
 
 def test_an_artifacts_commit_names_only_the_asked_paths_it_changed(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits")
     _, lines = commit_lines(out)["change:change-one"]
     assert len(lines) == 1 and "src/a.py" in lines[0] and f"1 of {MANY + 3} path(s)" in lines[0]
     assert "many/file_000.py" not in out and "guidelines/rule.md" not in lines[0]
     assert "names only the asked paths it changed" in out
 
 
-def test_a_change_asked_for_itself_names_every_path_of_its_commits(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _, out = run(repository, capsys, "gather", "change", "change:change-one")
+def test_a_change_asked_for_itself_counts_its_commits_paths_never_names_them(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "change", "change:change-one", "--commits")
     _, lines = commit_lines(out)["change:change-one"]
-    assert "many/file_000.py" in lines[0] and f"{MANY + 3} path(s):" in lines[0] and " of " not in lines[0]
-    assert "names only the asked paths it changed" not in out
+    assert lines[0].endswith(f"{MANY + 3} path(s))") and "many/file_000.py" not in out and "src/a.py" not in lines[0]
+    assert "gives the count of the paths it changed, never each one" in out
 
 
 def test_a_commit_that_changed_no_asked_path_is_counted_under_its_change(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits")
     heading, lines = commit_lines(out)["change:change-two"]
     assert heading == "`change:change-two`: 2 commit(s), 1 changing none of the asked paths"
     assert len(lines) == 1 and "Change two moves a" in lines[0] and "Change two alters the other rule" not in out
 
 
 def test_commits_fold_under_their_change_not_as_items_and_edges(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _, out = run(repository, capsys, "gather", "artifact", "src/")
+    _, out = run(repository, capsys, "gather", "artifact", "src/", "--commits")
     assert not [cells for cells in items(out).values() if cells[0] == "commit"]
     assert not [edge for edge in edges(out) if edge[1] == "commit"]
     folded = commit_lines(out)
@@ -277,29 +280,29 @@ def test_commits_fold_under_their_change_not_as_items_and_edges(repository: Path
 
 
 def test_known_leaves_out_manifest_rows_the_session_was_listed(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    _, first = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    _, first = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits", "--known", "s")
     assert items(first) and commit_lines(first) and "left out" not in first
-    _, second = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    _, second = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits", "--known", "s")
     assert not items(second) and not edges(second) and not commit_lines(second)
     commits_listed = sum(len(lines) for _, lines in commit_lines(first).values())
     assert f"left out: {len(items(first))} item(s), " in second and f"edge(s), {commits_listed} commit line(s);" in second
-    _, other = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "t")
+    _, other = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits", "--known", "t")
     assert items(other) == items(first)  # another session was listed nothing
 
 
 def test_known_lists_a_row_again_once_it_changed(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits", "--known", "s")
     write(repository, "src/moved.py", "A = 3\n")
     commit(repository, "Change two edits moved", CHANGE_TWO)
-    _, again = run(repository, capsys, "gather", "artifact", "src/moved.py", "--known", "s")
+    _, again = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits", "--known", "s")
     heading, lines = commit_lines(again)["change:change-two"]
     assert [line for line in lines if "Change two edits moved" in line] == lines  # only the new commit's line
     assert heading.endswith("1 listed before") and "change:change-one" not in commit_lines(again)
 
 
 def test_without_known_every_row_is_listed_and_none_is_logged(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    run(repository, capsys, "gather", "artifact", "src/moved.py")
-    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits")
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits")
     assert items(out) and commit_lines(out) and "left out" not in out
     assert call_log.listed_in_session(repository, "s") == set()
 
@@ -512,7 +515,7 @@ def test_new_commits_add_their_sections_and_a_rewritten_history_drops_them(repos
 def test_a_change_shows_the_sections_its_commits_altered(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _, out = run(repository, capsys, "show", "change:change-one")
     assert "Sections altered in guidelines/rule.md: § Rule" in out
-    _, gathered = run(repository, capsys, "gather", "change", "change:change-one")
+    _, gathered = run(repository, capsys, "gather", "artifact", "guidelines/rule.md", "--commits")
     assert "guidelines/rule.md (§ Rule)" in commit_lines(gathered)["change:change-one"][1][0]
 
 
@@ -610,3 +613,96 @@ def test_the_rows_a_session_was_listed_are_kept_by_session(tmp_path: Path) -> No
     assert call_log.listed_in_session(tmp_path, "s") == {"d1", "d2", "d3"}
     assert call_log.listed_in_session(tmp_path, "u") == set()
     assert call_log.delivered_in_session(tmp_path, "s") == {"k": "x"}
+
+
+# ---------- only what was asked: Changes and Assumptions by default, a budget on the manifest ----------
+
+
+def test_an_artifact_gives_only_its_changes_by_default(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    assert {edge[1] for edge in edges(out)} == {"made by", "made by (1 commit(s))"}
+    assert set(items(out)) == {"change:change-one", "change:change-two", "before Changes"}
+    assert not commit_lines(out) and "Commits are left out: --commits" in out
+    assert "--commits lists their hashes" in out and "`read <hash>` gives a patch" not in out
+
+
+def test_commits_asked_for_bring_the_hashes_of_commits_naming_no_change(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py", "--commits")
+    assert "`read <hash>` gives a patch" in out and "Commits are left out" not in out
+
+
+def test_nothing_returns_every_path_of_every_commit(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    for arguments in (["artifact", "src/moved.py"], ["change", "change:change-one"]):
+        _, out = run(repository, capsys, "gather", *arguments, "--commits")
+        assert "many/file_000.py" not in out
+
+
+def test_rows_past_the_budget_are_counted_in_order_and_not_logged() -> None:
+    bundle = _commit_bundle()
+    every = bundles.rows_shown(bundle)
+    assert every.over_budget == (0, 0, 0)
+    edge_only = len(bundles.render_manifest(bundle).split("## Edges")[1].splitlines()[4]) // bundles.CHARACTERS_PER_TOKEN + 1
+    cut = bundles.rows_shown(bundle, budget_tokens=edge_only)
+    assert len(cut.edges) == 1 and not cut.items and not cut.commit_lines
+    assert cut.over_budget == (0, 1, 2) and len(cut.listed) == 1
+    rendered = bundles.render_manifest(bundle, budget_tokens=edge_only, budget_named="a setting, its default")
+    assert f"Past the manifest budget of {edge_only:,} tokens (a setting, its default), 3 row(s) are left out" in rendered
+    assert "--all-rows lists them" in rendered and "can be changed in settings" in rendered and "## Items" not in rendered
+    assert bundles.listed_rows(bundle, budget_tokens=edge_only) == cut.listed
+
+
+def test_a_manifest_within_its_budget_says_nothing_of_it() -> None:
+    rendered = bundles.render_manifest(_commit_bundle(), budget_tokens=10_000, budget_named="x")
+    assert "manifest budget" not in rendered
+
+
+def test_gather_holds_the_manifest_to_the_groups_budget_unless_all_rows(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budget = text_budget.TextBudget(1, "the registry's default")
+    monkeypatch.setattr(text_budget, "read_manifest_budget", lambda root: budget)
+    _, out = run(repository, capsys, "gather", "artifact", "src/moved.py")
+    assert "Past the manifest budget of 1 tokens (advanced.context_manifest_budget_tokens, the registry's default)" in out
+    _, whole = run(repository, capsys, "gather", "artifact", "src/moved.py", "--all-rows")
+    assert "manifest budget" not in whole and items(whole)
+
+
+def test_the_manifest_budget_defaults_to_the_registrys_value(repository: Path) -> None:
+    found = text_budget.read_manifest_budget(repository)
+    assert found.tokens == 3000 and "default" in found.defined_in
+
+
+# ---------- what only migrated a file is left out of the Changes that made it ----------
+
+
+MIGRATION = "01a29000-0000-7000-8000-000000000009"
+
+
+def _migrated(repository: Path, covers: str) -> None:
+    write(repository, "changes/2026/12/31/migration.md", change("migration", MIGRATION, covers))
+    write(repository, "guidelines/other.md", guideline("other", OTHER_GUIDELINE_UUID, "The Other Rule", "Say why, migrated."))
+    write(repository, "src/b.py", "B = 3\n")
+    commit(repository, "Migrate", MIGRATION)
+
+
+def test_a_change_that_only_migrated_a_record_is_left_out_and_counted(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _migrated(repository, f"{{record_uuid: {OTHER_GUIDELINE_UUID}, effect: migrated}}, {{record_uuid: {GUIDELINE_UUID}, effect: altered}}")
+    _, out = run(repository, capsys, "gather", "artifact", "guidelines/other.md", "src/b.py")
+    made = {(edge[0], target) for edge in edges(out) if edge[1] == "made by" for target in names(edge[2])}
+    assert ("`guidelines/other.md`", "change:migration") not in {(s, t) for s, t in made}
+    assert any(target == "change:migration" for _, target in made)  # it changed src/b.py, which it did not migrate
+    assert "1 Change(s) that only migrated these files are left out" in out
+    _, asked = run(repository, capsys, "gather", "artifact", "guidelines/other.md", "--migrations")
+    assert "change:migration" in items(asked) and "only migrated" not in asked
+
+
+def test_a_migration_only_change_is_left_out_of_every_file_it_touched(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _migrated(repository, f"{{record_uuid: {OTHER_GUIDELINE_UUID}, effect: migrated}}")
+    _, out = run(repository, capsys, "gather", "artifact", "guidelines/other.md", "src/b.py")
+    assert "change:migration" not in items(out) and "1 Change(s) that only migrated" in out
+
+
+def test_a_change_that_altered_a_record_is_never_left_out(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _migrated(repository, f"{{record_uuid: {OTHER_GUIDELINE_UUID}, effect: altered}}")
+    _, out = run(repository, capsys, "gather", "artifact", "guidelines/other.md")
+    assert "change:migration" in items(out) and "only migrated" not in out

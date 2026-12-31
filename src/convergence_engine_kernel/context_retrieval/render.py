@@ -238,15 +238,20 @@ def _view_lines(view: CitedView, current: CurrentTexts) -> list[str]:
         return lines + current.lines(view, "Current text (no cited text to compare it with):")
     marks = [change.mark for change in view.changes]
     counted = ", ".join(f"{marks.count(mark)} {mark}" for mark in dict.fromkeys(marks))
-    lines.append(f"Cited at {view.cited_commit}. Changes since: {len(view.changes)}" + (f" ({counted})" if counted else "") + ".")
+    left_out = f"; {view.migrations_left_out} migration(s) left out (--migrations)" if view.migrations_left_out else ""
+    lines.append(
+        f"Cited at {view.cited_commit}. Changes since: {len(view.changes)}" + (f" ({counted})" if counted else "") + left_out + "."
+    )
     lines += [
         f"- {change.change_uuid} | {change.title or '(title not readable)'} | {change.mark} | reached the default branch at "
         f"{change.commit} on {change.committed_on.isoformat()}"
         for change in view.changes
     ]
+    hunks = f"{view.hunks_left_out} hunk(s) only migrations made left out (--migrations)" if view.hunks_left_out else ""
     if not view.diff:
-        return [*lines, "Diff, cited to current: none, the text is unchanged.", *current.lines(view, "Current text:")]
-    lines += _fenced("Diff, cited to current:", view.diff, "diff")
+        unchanged = f"none beyond what migrations did: {hunks}." if hunks else "none, the text is unchanged."
+        return [*lines, f"Diff, cited to current: {unchanged}", *current.lines(view, "Current text:")]
+    lines += _fenced(f"Diff, cited to current{'; ' + hunks if hunks else ''}:", view.diff, "diff")
     if target and target.record_id and citation.version:
         lines.append(f"The cited text whole: `read {target.record_id}@{citation.version}`.")
     return lines + current.lines(view, "Current text:")

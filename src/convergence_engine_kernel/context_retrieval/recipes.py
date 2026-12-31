@@ -34,6 +34,7 @@ RECIPES_FILE = "context-recipes.yaml"
 SUBJECT_STEP = "subject"
 MADE_BY_STEP = "made-by"
 COMMITTED_FILES_STEP = "committed-files"  # an Assumption subject's files: those committed under it, present, moved or gone
+HISTORY_STEPS = frozenset({MADE_BY_STEP, COMMITTED_FILES_STEP})  # steps read from history alone, never the subject's text
 ANSWERS: dict[str, Callable[[Reader, list[store.Document]], dict[int, Answer]]] = {
     "governs": governs_many,
     "cites": cites_many,
@@ -179,8 +180,9 @@ def select(
 class GatherOptions:
     text: bool = False  # include the text of every item a step takes whole or by section
     budget_tokens: int | None = None  # without `text`: include the texts of the first tiers that fit this many tokens
-    diffs: bool = False  # include each commit's patch
-    list_migrated: bool = False  # list each record a migration Change migrated, not only their count
+    commits: bool = False  # include each Change's commits, folded under it
+    diffs: bool = False  # include each commit's patch (and so its commits)
+    migrations: bool = False  # include what only migrated a record: Changes that only migrated a subject, migrated records
     known: Mapping[str, str] = field(default_factory=dict)  # items delivered earlier in the session: key -> text digest
     versions: made_by.CoveredVersions | None = None
 
@@ -212,7 +214,7 @@ def _made_by_step(
     covered: Mapping[str, list[store.Document]],
     options: GatherOptions,
 ) -> None:
-    found = made_by.made_by(reader, subject_paths, covered)
+    found = made_by.made_by(reader, subject_paths, covered, options.migrations)
     for subject, makings in found.makings.items():
         for making in makings:
             key = made_by.change_key(making.change_uuid, found.changes)
@@ -223,14 +225,35 @@ def _made_by_step(
             else:
                 bundle.add_item(Item(key, f"change, {made_by.NOT_HELD}", "(no record here)"))
             bundle.add_edge(BundleEdge(subject, made_by.MADE_BY, key))
-    made_by.add_before_changes(bundle, found)
+    made_by.add_before_changes(bundle, found, options.commits or options.diffs)
     made_by.add_committed_under(reader, bundle, found)
+    every = [making.change_uuid for makings in found.makings.values() for making in makings]
     if step.expand == "change":
-        every = [making.change_uuid for makings in found.makings.values() for making in makings]
-        made_by.add_change_bundles(
-            reader, root, bundle, every, found.changes, _versions(root, options), options.diffs, options.list_migrated, found.asked_paths
-        )
+        made_by.add_change_bundles(reader, root, bundle, every, found.changes, _versions(root, options), options.migrations)
+    _commits_on_request(reader, root, bundle, every, found.changes, options, found.asked_paths)
     bundle.add_coverage(made_by.history_coverage(reader, found))
+
+
+def _commits_on_request(
+    reader: Reader,
+    root: Path,
+    bundle: Bundle,
+    change_uuids: list[str],
+    changes: Mapping[str, store.Document],
+    options: GatherOptions,
+    asked_paths: Mapping[str, set[str]] | None = None,
+) -> None:
+    """The Changes' commits where the call asks for them (`--commits`, or `--diffs` for their patches); else a line saying
+    how to ask, where there are any."""
+    if not change_uuids:
+        return
+    if options.commits or options.diffs:
+        made_by.add_change_commits(reader, root, bundle, change_uuids, changes, options.diffs, asked_paths)
+    else:
+        bundle.add_coverage([COMMITS_ON_REQUEST])
+
+
+COMMITS_ON_REQUEST = "Commits are left out: --commits folds each Change's commits under it, --diffs adds their patches."
 
 
 def _left_out(path: str, document: store.Document | None) -> bool:
@@ -239,42 +262,26 @@ def _left_out(path: str, document: store.Document | None) -> bool:
 
 
 def _committed_files_step(reader: Reader, root: Path, bundle: Bundle, step: Step, documents: list[store.Document]) -> None:
-    """For each Assumption subject, the files committed under it, Change and Assumption records left out, each with its
-    first commit, that commit's Change, and whether it is present, moved or gone. Two queries for every subject."""
+    """For each Assumption subject, only the files committed under it, each by its path with its state (present, moved
+    or gone) and its first commit; Change and Assumption records left out. Files committed in one commit and sharing a
+    state are one row. Two queries for every subject."""
     assumptions = {str(d.record_uuid): d for d in documents if d.kind == made_by.ASSUMPTION_KIND and d.record_uuid}
     if not assumptions:
         return
     found = store.committed_files(reader.conn, root, assumptions)
     held = store.documents_by_paths(reader.conn, [row.current_path for row in found if row.state != store.GONE])
-    changes = store.documents_by_uuids(reader.conn, {row.change_uuid for row in found if row.change_uuid})
     kept = [row for row in found if not _left_out(row.path, held.get(row.current_path) if row.state != store.GONE else None)]
-    reader.prime([held[row.current_path] for row in kept if row.state != store.GONE and row.current_path in held])
     for row in kept:
-        document = held.get(row.current_path) if row.state != store.GONE else None
-        item = made_by.document_item(reader, document) if document is not None else Item(row.path, "file", row.path, row.path)
-        bundle.add_item(item)
-        change = changes.get(row.change_uuid or "")
         state = f"moved to {row.current_path}" if row.state == store.MOVED else row.state
-        made = f", {label(change[0])}" if change else ""
-        bundle.add_edge(
-            BundleEdge(
-                label(assumptions[row.assumption_uuid]),
-                step.why,
-                item.key,
-                None,
-                f"{state}; from {row.commit_id[: made_by.COMMIT_KEY_LENGTH]}{made}",
-            )
-        )
-    counted = {row.assumption_uuid for row in kept}
-    unnamed = len(set(assumptions) - counted)
+        note = f"{state}; since {row.commit_id[: made_by.COMMIT_KEY_LENGTH]}"
+        bundle.add_edge(BundleEdge(label(assumptions[row.assumption_uuid]), made_by.COMMITTED_UNDER_IT, row.path, None, note))
+    unnamed = len(set(assumptions) - {row.assumption_uuid for row in kept})
     bundle.add_coverage([COMMITTED_FILES_COVERAGE + (f" No commit names {unnamed} of them." if unnamed else "")])
 
 
 COMMITTED_FILES_COVERAGE = (
-    "An Assumption's files are the files committed under it, not every file that rests on it: the paths of the commits "
-    f"naming it in a {ASSUMPTION_TRAILER} trailer and, where squash merging is on, the paths a relying Change stores for "
-    "it, each from its first such commit and shown present, moved (renames followed) or gone; Change and Assumption "
-    "records are left out."
+    f"An Assumption's files are those committed under it ({ASSUMPTION_TRAILER} trailers; where squash merging is on, the "
+    "paths a relying Change stores), not every file resting on it; `read <path…>` gives their texts."
 )
 
 
@@ -348,12 +355,12 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
     ]
     if expanded:
         changes = {str(d.record_uuid): d for d in expanded}
-        made_by.add_change_bundles(
-            reader, root, bundle, list(changes), changes, _versions(root, options), options.diffs, options.list_migrated
-        )
-    coverage = subject_coverage_many(reader, documents)
-    for document in documents:
-        bundle.add_coverage(coverage[document.file_id] if len(documents) == 1 else coverage[document.file_id][1:])
+        made_by.add_change_bundles(reader, root, bundle, list(changes), changes, _versions(root, options), options.migrations)
+        _commits_on_request(reader, root, bundle, list(changes), changes, options)
+    if any(step.take not in HISTORY_STEPS for step in recipe.steps):
+        coverage = subject_coverage_many(reader, documents)
+        for document in documents:
+            bundle.add_coverage(coverage[document.file_id] if len(documents) == 1 else coverage[document.file_id][1:])
     if missing:
         bundle.add_coverage([f"Named nothing here ({len(missing)}): {', '.join(missing)}."])
     return Gathered(bundle, missing, documents, *_fill_texts(reader, root, bundle, options, tier_of))

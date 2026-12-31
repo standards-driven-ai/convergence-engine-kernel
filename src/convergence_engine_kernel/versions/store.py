@@ -259,6 +259,13 @@ def record_touches(conn: sqlite3.Connection, record_uuid: str) -> list[TouchRow]
     return [TouchRow(str(c), None if u is None else str(u), str(r), str(p)) for c, u, r, p in conn.execute(query, (record_uuid,))]
 
 
+def record_touches_many(conn: sqlite3.Connection, record_uuids: Iterable[str]) -> list[TouchRow]:
+    """Each commit that touched any of the records, with the Change it names and the path, oldest first: one query."""
+    query = f"SELECT commit_id, change_uuid, record_uuid, path FROM touches WHERE record_uuid {IN_SET} ORDER BY rowid"
+    rows = conn.execute(query, (_json_set(record_uuids),))
+    return [TouchRow(str(c), None if u is None else str(u), str(r), str(p)) for c, u, r, p in rows]
+
+
 def all_change_edits(conn: sqlite3.Connection) -> list[tuple[str, int, str]]:
     return [(str(c), int(s), str(p)) for c, s, p in conn.execute("SELECT change_uuid, seq, path FROM change_edits ORDER BY seq")]
 

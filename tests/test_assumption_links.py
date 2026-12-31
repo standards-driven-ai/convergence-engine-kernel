@@ -352,17 +352,45 @@ class TestTheContextTool:
         assert "moved to src/renamed.py" in edges
         assert "gone" in rows["src/c.py"][0]
         assert "changes/" not in edges and "assumptions/" not in edges
-        assert "not every file that rests on it" in out
+        assert "not every file resting on it" in out
 
     def test_a_record_that_is_no_assumption_lists_no_files(self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]) -> None:
         out = self.run(repository, capsys, "gather", "edit-record", C1)
-        assert "not every file that rests on it" not in out
+        assert "not every file resting on it" not in out
 
     def test_a_changes_commits_show_the_assumptions_they_name(
         self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        out = self.run(repository, capsys, "gather", "change", C1)
+        out = self.run(repository, capsys, "gather", "change", C1, "--commits")
         assert self.committed(out)
+
+    def test_an_assumption_lookup_gives_only_its_files_present_moved_or_gone(
+        self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        repository.git("mv", "src/b.py", "src/renamed.py")
+        repository.git("rm", "-q", "src/c.py")
+        repository.commit("move and remove", "--trailer", f"Change-UUID: {C1}")
+        out = self.run(repository, capsys, "gather", "assumption", ASSUMPTION)
+        rows = [line for line in out.splitlines() if line.startswith("| `assumption:")]
+        first = repository.git("rev-parse", "HEAD~2").stdout.strip()[:12]
+        assert any("(present; since" in row and first in row and "`src/a.py`" in row for row in rows)
+        assert any("moved to src/renamed.py" in row and "`src/b.py`" in row for row in rows)
+        assert any("(gone; since" in row and "`src/c.py`" in row for row in rows)
+        assert "## Items" not in out and "governs it" not in out and "change:" not in out
+        assert "Unresolved record citations" not in out
+
+    def test_an_assumption_lookup_with_known_lists_nothing_twice(
+        self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        first = self.run(repository, capsys, "gather", "assumption", ASSUMPTION, "--known", "s")
+        again = self.run(repository, capsys, "gather", "assumption", ASSUMPTION, "--known", "s")
+        assert "`src/a.py`" in first and "`src/a.py`" not in again and "every edge listed before" in again
+
+    def test_a_subject_that_is_no_assumption_has_no_committed_files(
+        self, repository: TrailerRepository, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        out = self.run(repository, capsys, "gather", "assumption", C1)
+        assert "committed under it" not in out and "0 edge(s)" in out
 
 
 class TestFollowingRenames:
@@ -386,6 +414,16 @@ class TestFollowingRenames:
     def test_a_rename_before_the_first_commit_is_not_followed(self, conn: sqlite3.Connection) -> None:
         store.insert_history(conn, [], [store.RenameRow("a.py", "b.py", 50)])
         assert store.paths_after_renames(conn, [("a.py", 100)]) == {("a.py", 100): "a.py"}
+
+    def test_the_one_reader_gives_each_file_from_its_first_commit_under_each_assumption(self, conn: sqlite3.Connection) -> None:
+        newer = store.CommitRow("c2", 200, "later", (), ("a.py", "b.py"), (), ((ASSUMPTION, "a.py"), (ASSUMPTION, "b.py")))
+        older = store.CommitRow("c1", 100, "first", (), ("a.py",), (), ((ASSUMPTION, "a.py"), (OTHER_ASSUMPTION, "a.py")))
+        store.insert_history(conn, [newer, older], [])
+        assert store.assumption_file_starts(conn, [ASSUMPTION]) == [
+            store.FileStart(ASSUMPTION, "a.py", "c1", 100),
+            store.FileStart(ASSUMPTION, "b.py", "c2", 200),
+        ]
+        assert store.assumption_file_starts(conn, [fixed_uuid(299, 4)]) == []
 
     def test_a_cycle_in_one_second_ends(self, conn: sqlite3.Connection) -> None:
         store.insert_history(conn, [], [store.RenameRow("a.py", "b.py", 100), store.RenameRow("b.py", "a.py", 100)])

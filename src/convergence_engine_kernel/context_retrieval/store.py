@@ -901,14 +901,35 @@ GONE = "gone"
 
 
 @dataclass(frozen=True)
-class CommittedFile:
-    """A path committed under an Assumption, with the first commit to hold it there, the Change that commit names, and
-    the file now: `present` at that path, `moved` to `current_path` by renames since, or `gone`."""
+class FileStart:
+    """A path committed under an Assumption, and the first commit to hold it there, with that commit's time."""
 
     assumption_uuid: str
     path: str
     commit_id: str
-    change_uuid: str | None
+    committed_at: int
+
+
+def assumption_file_starts(conn: sqlite3.Connection, assumption_uuids: Iterable[str]) -> list[FileStart]:
+    """The one reader of which files are committed under each Assumption, each from its first such commit, in Assumption
+    then path order: every path of a commit naming it in a trailer and, where squash merging is on, the paths a relying
+    Change stores for it (`index.refresh_history`). One query, however many Assumptions."""
+    query = f"""SELECT ca.assumption_uuid, ca.path, c.commit_id, min(c.history_order), c.committed_at
+        FROM main.commit_assumptions ca JOIN main.commits c ON c.commit_id = ca.commit_id
+        WHERE ca.assumption_uuid {IN_SET}
+        GROUP BY ca.assumption_uuid, ca.path ORDER BY ca.assumption_uuid, ca.path"""
+    rows = conn.execute(query, (json_set(assumption_uuids),))
+    return [FileStart(str(a), str(p), str(c), int(t)) for a, p, c, _, t in rows]
+
+
+@dataclass(frozen=True)
+class CommittedFile:
+    """A path committed under an Assumption, with the first commit to hold it there and the file now: `present` at that
+    path, `moved` to `current_path` by renames since, or `gone`."""
+
+    assumption_uuid: str
+    path: str
+    commit_id: str
     state: str
     current_path: str
 
@@ -916,28 +937,13 @@ class CommittedFile:
 def committed_files(conn: sqlite3.Connection, root: Path, assumption_uuids: Iterable[str]) -> list[CommittedFile]:
     """The files committed under each Assumption, each with its first commit and whether it is present, moved (renames
     followed) or gone from the working tree: two queries, however many Assumptions."""
-    query = f"""SELECT ca.assumption_uuid, ca.path, c.commit_id, min(c.history_order), c.committed_at
-        FROM main.commit_assumptions ca JOIN main.commits c ON c.commit_id = ca.commit_id
-        WHERE ca.assumption_uuid {IN_SET}
-        GROUP BY ca.assumption_uuid, ca.path ORDER BY ca.assumption_uuid, ca.path"""
-    rows = [(str(a), str(p), str(c), int(t)) for a, p, c, _, t in conn.execute(query, (json_set(assumption_uuids),))]
-    changes = changes_of_commits(conn, {commit for _, _, commit, _ in rows})
-    later = paths_after_renames(conn, {(path, at) for _, path, _, at in rows})
+    starts = assumption_file_starts(conn, assumption_uuids)
+    later = paths_after_renames(conn, {(start.path, start.committed_at) for start in starts})
     found = []
-    for assumption_uuid, path, commit, at in rows:
-        current = later[(path, at)]
-        state = (PRESENT if current == path else MOVED) if (root / current).is_file() else GONE
-        named = changes.get(commit, [])
-        found.append(CommittedFile(assumption_uuid, path, commit, named[0] if named else None, state, current))
-    return found
-
-
-def changes_of_commits(conn: sqlite3.Connection, commit_ids: Iterable[str]) -> dict[str, list[str]]:
-    """The Changes each commit names, by commit, in UUID order: one query."""
-    found: dict[str, list[str]] = {}
-    query = f"SELECT commit_id, change_uuid FROM main.commit_changes WHERE commit_id {IN_SET} ORDER BY change_uuid"
-    for commit_id, change_uuid in conn.execute(query, (json_set(commit_ids),)):
-        found.setdefault(str(commit_id), []).append(str(change_uuid))
+    for start in starts:
+        current = later[(start.path, start.committed_at)]
+        state = (PRESENT if current == start.path else MOVED) if (root / current).is_file() else GONE
+        found.append(CommittedFile(start.assumption_uuid, start.path, start.commit_id, state, current))
     return found
 
 

@@ -32,10 +32,10 @@ from convergence_engine_kernel.context_retrieval.extraction import CITES, CITES_
 from convergence_engine_kernel.context_retrieval.relations import Reader
 from convergence_engine_kernel.versions import history, queries
 from convergence_engine_kernel.versions import store as versions_store
-from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, front_matter_fields
+from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, MIGRATING_EFFECT, front_matter_fields
 from convergence_engine_kernel.versions.citations import Citation, citations_of
 from convergence_engine_kernel.versions.index import VersionIndex
-from convergence_engine_kernel.versions.text_diffs import unified_diff
+from convergence_engine_kernel.versions.text_diffs import changed_lines, unified_diff, without_hunks_made_by
 
 CORRECTING_EFFECT = "corrected"
 EFFECT_MARKS = {ALTERING_EFFECT: "altering", CORRECTING_EFFECT: "correcting"}
@@ -116,6 +116,8 @@ class CitedView:
     diff: str = ""
     changes: tuple[ChangeBetween, ...] = ()
     source: _Source | None = None  # the history the cited text and the Changes are read from
+    migrations_left_out: int = 0  # migrations between, left out of `changes` since they carry no meaning
+    hunks_left_out: int = 0  # diff hunks only those migrations made, left out of `diff`
 
 
 @dataclass(frozen=True)
@@ -324,8 +326,11 @@ def since_cited_many(
     open_index: Callable[[], VersionIndex],
     kernel: KernelHistory | None = None,
     kernel_prefix: str | None = None,
+    migrations: bool = False,
 ) -> SinceCitedMany:
-    """Each citation in each record's front matter, with the versioned view of every living record it cites.
+    """Each citation in each record's front matter, with the versioned view of every living record it cites. A migration
+    between carries no meaning for a reader, so it is left out of the Changes and the hunks only migrations made are left
+    out of the diff, both counted, unless `migrations`.
 
     `open_index` gives the version index, brought up to date; it is called only when a living record is cited, so
     records citing only sealed ones never need history. It raises `HistoryUnavailable` where history is missing. A record
@@ -388,11 +393,49 @@ def since_cited_many(
         file_id: [_completed(view, texts.get(view.source, {}) if view.source else {}) for view in views]
         for file_id, views in by_subject.items()
     }
+    if not migrations:
+        for source in (own, pinned):
+            if source is not None:
+                completed = _without_migrations(source, completed)
     index = own.open_index.opened
     kernel_index = pinned.open_index.opened if pinned else None
     return SinceCitedMany(
         completed, index.branch_ref if index else None, index.tip if index else None, kernel_index.tip if kernel_index else None
     )
+
+
+def _without_migrations(source: _Source, by_subject: dict[int, list[CitedView]]) -> dict[int, list[CitedView]]:
+    """Each view read from `source` without the migrations between and the diff hunks only they made, both counted. The
+    migrations' own edits are read from the version index's touches, in one query and one `git cat-file --batch`."""
+    mine = [view for views in by_subject.values() for view in views if view.source is source and view.status == VERSIONED]
+    migrating = {(view.citation.record_uuid, c.change_uuid) for view in mine for c in view.changes if c.effect == MIGRATING_EFFECT}
+    if not migrating:
+        return by_subject
+    touches = [
+        touch
+        for touch in versions_store.record_touches_many(source.open_index().conn, {record for record, _ in migrating})
+        if (touch.record_uuid, touch.change_uuid) in migrating
+    ]
+    specs = [(f"{touch.commit_id}^:{touch.path}", f"{touch.commit_id}:{touch.path}") for touch in touches]
+    texts = history.read_blobs(source.root, {spec for pair in specs for spec in pair})
+    edits: dict[str, tuple[set[str], set[str]]] = {}
+    for touch, (before, after) in zip(touches, specs, strict=True):
+        removed, added = changed_lines(texts.get(before), texts.get(after))
+        found = edits.setdefault(touch.record_uuid, (set(), set()))
+        found[0].update(removed)
+        found[1].update(added)
+
+    def lean(view: CitedView) -> CitedView:
+        if view.source is not source or view.status != VERSIONED:
+            return view
+        kept = tuple(change for change in view.changes if change.effect != MIGRATING_EFFECT)
+        if len(kept) == len(view.changes):
+            return view
+        removed, added = edits.get(view.citation.record_uuid, (set(), set()))
+        diff, dropped = without_hunks_made_by(view.diff, frozenset(removed), frozenset(added))
+        return replace(view, changes=kept, diff=diff, migrations_left_out=len(view.changes) - len(kept), hunks_left_out=dropped)
+
+    return {file_id: [lean(view) for view in views] for file_id, views in by_subject.items()}
 
 
 def since_cited(

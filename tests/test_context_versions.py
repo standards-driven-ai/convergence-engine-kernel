@@ -35,6 +35,8 @@ def run(root: Path, capsys: pytest.CaptureFixture[str], *arguments: str) -> tupl
 
 
 def items(out: str) -> dict[str, list[str]]:
+    if "## Items" not in out:
+        return {}
     rows = out.split("## Items", 1)[1].split("Coverage:", 1)[0].splitlines()
     return {
         cells[1].strip().strip("`"): [c.strip() for c in cells[2:-1]] for row in rows if row.startswith("| `") for cells in [row.split("|")]
@@ -237,9 +239,9 @@ def test_a_migration_change_counts_its_migrated_records_whatever_their_number(
     assert f"{migrated} migrated record(s) as a count" in out
 
 
-def test_list_migrated_lists_a_migration_changes_records(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_migrations_lists_a_migration_changes_records(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     root = migration_repository(tmp_path, 3)
-    _, out = run(root, capsys, "gather", "change", change_uuid(1), "--list-migrated")
+    _, out = run(root, capsys, "gather", "change", change_uuid(1), "--migrations")
     assert "a migration Change" not in out
     rows = [edge for edge in edges(out) if edge[1] == "covers (migrated)"]
     assert rows and all(f"guideline:m00{number}" in rows[0][2] for number in (1, 2, 3))

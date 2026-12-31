@@ -540,3 +540,68 @@ def test_a_backlog_item_cited_in_the_body_as_a_plain_id_is_unversioned(tmp_path:
     repository.commit("Cite in prose")
     statuses = {view.citation.record_uuid: view.status for view in answer(tmp_path).views}
     assert statuses == {standing_uuid(30): since_cited.UNVERSIONED, TARGET: since_cited.NO_VERSION_CITED}
+
+
+# ---------- a migration carries no meaning: left out of the view unless asked for ----------
+
+
+def migrated_then_altered(path: Path) -> Repository:
+    """TARGET altered once (a body line), then migrated (a front-matter line), cited at v1."""
+    repository = seeded(path)
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
+    change_target(repository, 2, "merge", "altered", "Line one.\n\nLine three.", "Alter the target")
+    migrated = guideline_text(TARGET, "target", "Line one.\n\nLine three.").replace("record_schema_version: 2", "record_schema_version: 3")
+    repository.request("migrate", "merge", change_uuid(3), [Covered(TARGET, "migrated", "guideline")], {TARGET_PATH: migrated}, "Migrate")
+    return repository
+
+
+def test_a_migration_between_is_left_out_of_the_changes_and_its_hunk_out_of_the_diff(tmp_path: Path) -> None:
+    migrated_then_altered(tmp_path)
+    view = only_view(tmp_path)
+    assert [c.change_uuid for c in view.changes] == [change_uuid(2)]
+    assert view.migrations_left_out == 1 and view.hunks_left_out == 1
+    assert "+Line three." in view.diff and "record_schema_version" not in view.diff
+
+
+def test_migrations_asked_for_are_listed_and_their_hunk_shown(tmp_path: Path) -> None:
+    migrated_then_altered(tmp_path)
+    index = open_current_index(tmp_path)
+    reader = relations.Reader(index.conn, index.catalog)
+    document = relations.require_subject(reader, CITING_PATH)
+    view = since_cited.since_cited_many(reader, tmp_path, [document], (), lambda: refresh(tmp_path), migrations=True).of(document).views[0]
+    assert [c.change_uuid for c in view.changes] == [change_uuid(2), change_uuid(3)]
+    assert view.migrations_left_out == 0 and "+record_schema_version: 3" in view.diff
+
+
+def test_a_view_changed_only_by_a_migration_says_so(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = seeded(tmp_path)
+    write_citing(repository, reference("guideline", TARGET, "target", at_version("v1")))
+    migrated = guideline_text(TARGET, "target", "Line one.\n\nLine two.").replace("record_schema_version: 2", "record_schema_version: 3")
+    repository.request("migrate", "merge", change_uuid(3), [Covered(TARGET, "migrated", "guideline")], {TARGET_PATH: migrated}, "Migrate")
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH]) == 0
+    out = capsys.readouterr().out
+    assert "Changes since: 0; 1 migration(s) left out (--migrations)." in out
+    assert "none beyond what migrations did: 1 hunk(s) only migrations made left out" in out
+    assert cli.main(["--root", str(tmp_path), "since-cited", CITING_PATH, "--migrations"]) == 0
+    assert "+record_schema_version: 3" in capsys.readouterr().out
+
+
+def test_a_hunk_mixing_a_migration_with_other_edits_is_kept_whole() -> None:
+    before, after = "a\nb\nc\n", "a\nB\nc\n"
+    diff = text_diffs.unified_diff("a\nb\nc\nd\n", "a\nB2\nc\nd\n", "x", "y")
+    removed, added = text_diffs.changed_lines(before, after)
+    assert removed == {"b"} and added == {"B"}
+    kept, dropped = text_diffs.without_hunks_made_by(diff, removed, added)
+    assert dropped == 0 and kept == diff
+
+
+def test_only_hunks_a_migration_made_alone_are_dropped() -> None:
+    earlier = "".join(f"line {n}\n" for n in range(20))
+    later = earlier.replace("line 1\n", "line one\n").replace("line 18\n", "line eighteen\n")
+    diff = text_diffs.unified_diff(earlier, later, "x", "y")
+    kept, dropped = text_diffs.without_hunks_made_by(diff, frozenset({"line 1"}), frozenset({"line one"}))
+    assert dropped == 1 and "line eighteen" in kept and "line one" not in kept and kept.startswith("--- x")
+    none_left, all_dropped = text_diffs.without_hunks_made_by(
+        diff, frozenset({"line 1", "line 18"}), frozenset({"line one", "line eighteen"})
+    )
+    assert (none_left, all_dropped) == ("", 2)

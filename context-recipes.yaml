@@ -1,25 +1,28 @@
 # Context recipes for `engine-context-retrieval gather <recipe> <subject…>`: what one kind of work needs, in one call,
 # for one subject or many. An engine's own `context-recipes.yaml` adds recipes under names the kernel does not use.
 #
-# Each step takes one answer about the subjects (`subject`, `governs`, `cites`, `cited-by`, `reach`, `made-by`),
-# optionally only some of its tiers, and marks each member's text as wanted (`whole`: the file, or the one section the
-# answer names) or listed (`listing`). A file one step includes is never repeated by a later step. `made-by` takes the
-# Changes that made the subject, from git history and commit trailers; `expand: change` adds each Change's bundle: what
-# it covers with each effect and version, the standards it conforms to at their versions, the Assumptions it relies on,
-# the objections it resolves, and its commits with their paths (a migration Change's migrated records as a count,
-# `--list-migrated` to list them). Its commits are folded under it, one line each; where `expand: change` follows a
-# `made-by` step, a commit's line names only the subjects' paths it changed, and commits that changed none are counted.
-# Commits that name no Change are one `before Changes` item, never a Change. A file, or a Change's commit, shows the
-# Assumptions it was committed under (`committed under`): those its commits name in `Relies-On-Assumption-UUID`
-# trailers, from the first such commit. A `committed-files` step takes, for an Assumption subject, the files committed
-# under it, not every file that rests on it: each with its first commit and whether it is present, moved (renames
-# followed) or gone, Change and Assumption records left out. A recipe
-# whose `subject_form` is `paths` takes paths, directories or globs, which need not be records, and only `made-by` steps.
+# Each step takes one answer about the subjects (`subject`, `governs`, `cites`, `cited-by`, `reach`, `made-by`,
+# `committed-files`), optionally only some of its tiers, and marks each member's text as wanted (`whole`: the file, or the
+# one section the answer names) or listed (`listing`). A file one step includes is never repeated by a later step.
+# `made-by` takes the Changes that made the subject, from git history and commit trailers, and the Assumptions its
+# commits name in `Relies-On-Assumption-UUID` trailers (`committed under`, from the first such commit); a Change that
+# only migrated the subject is left out and counted (`--migrations` includes it). `expand: change` adds each Change's
+# bundle: what it covers with each effect and version, the standards it conforms to at their versions, the Assumptions
+# it relies on and the objections it resolves (a Change's migrated records as a count, `--migrations` to list them).
+# Commits come only on request (`--commits`, `--diffs` with their patches), folded under their Change, one line each:
+# where the subjects are paths, a line names only the subjects' paths it changed, and commits that changed none are
+# counted; elsewhere a line gives the count of its paths, never each one. Commits that name no Change are one `before
+# Changes` item, never a Change. A `committed-files` step takes, for an Assumption subject, only the files committed
+# under it, not every file that rests on it: each by its path with its first commit and whether it is present, moved
+# (renames followed) or gone, Change and Assumption records left out. A recipe whose `subject_form` is `paths` takes
+# paths, directories or globs, which need not be records, and only `made-by` steps.
 #
 # Each recipe declares its `item_set`. `decided`: the work needs every text the steps take whole, so the answer gives
 # them in the same call, within the group's text budget (`advanced.context_text_budget_tokens`); over it, the texts of the
 # first steps that fit, whole steps in order, and the rest listed. `exploratory`: the work chooses from what the steps
-# list, so the answer is the manifest. `--text` gives every text and `--manifest` none, whatever the set. Each recipe has
+# list, so the answer is the manifest. `--text` gives every text and `--manifest` none, whatever the set. Every manifest
+# is held to the manifest budget (`advanced.context_manifest_budget_tokens`): past it, the rows left are counted, not
+# listed, and `--all-rows` lists them. Each recipe has
 # a fixture: a task with a known answer set, in
 # tests/test_context_retrieval.py, tests/test_context_changes.py and tests/test_context_versions.py; a recipe changes with
 # its fixture.
@@ -49,16 +52,23 @@ recipes:
       - {take: made-by, content: listing, why: "made it; `gather change <it>` gives its bundle"}
 
   change:
-    description: "A Change whole: its record, the records it covers with each effect and version, the standards it conforms to at their versions, the Assumptions it relies on, the objections it resolves, and its commits with their paths (patches with --diffs)"
+    description: "A Change whole: its record, the records it covers with each effect and version, the standards it conforms to at their versions, the Assumptions it relies on and the objections it resolves (its commits with --commits, patches with --diffs)"
     subject: a Change record's ID, UUID or path
     item_set: decided
     steps:
       - {take: subject, content: whole, expand: change, why: "the Change"}
 
   artifact:
-    description: "The Changes that made these files, newest first, each with its bundle as `change` gives it"
+    description: "The Changes that made these files, newest first, and the Assumptions their commits were made under; `gather change <change…>` gives each Change's bundle"
     subject: a path, a directory or a glob (`src/**/*.py`), present now or only in history
     subject_form: paths
     item_set: exploratory
     steps:
-      - {take: made-by, content: listing, expand: change, why: "made it"}
+      - {take: made-by, content: listing, why: "made it"}
+
+  assumption:
+    description: "Only the files committed under an Assumption, each present, moved or gone, with its first commit: what an overturn reads"
+    subject: an Assumption record's ID, UUID or path
+    item_set: exploratory
+    steps:
+      - {take: committed-files, content: listing, why: "committed under it"}

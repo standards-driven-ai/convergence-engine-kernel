@@ -364,8 +364,12 @@ For each reference object in the subject's front matter that cites a living reco
 - the current text, this checkout's file;
 - the Changes between, from the version index: each Change covering the record that reached the default branch after
   the cited version, with its UUID, title, the commit where it reached the branch, and its effect marked altering or
-  correcting (any other effect by its own name; a migration's touch is left out). An edit in this checkout not yet
-  merged shows in the diff with no Change listed.
+  correcting (any other effect by its own name). An edit in this checkout not yet merged shows in the diff with no
+  Change listed.
+
+A migration carries no meaning for a reader, so the migrations between are left out of the Changes and each diff hunk
+only they made (every line it removes a migration removed, every line it adds a migration added) is left out of the
+diff, both counted; --migrations gives them, and `engine-versions diff <record> <change>` one migration's own diff.
 
 The cited text is not repeated whole: the diff gives what changed, and `read <record>@<version>` gives it whole. Each
 record's current text is given once in the answer; with --known, one the session already holds unchanged is named, not
@@ -411,11 +415,16 @@ def _since_cited(
 
 
 def _since_cited_many(
-    index: OpenIndex, reader: relations.Reader, subjects: list[store.Document], fields: tuple[str, ...], clone: Path | None
+    index: OpenIndex,
+    reader: relations.Reader,
+    subjects: list[store.Document],
+    fields: tuple[str, ...],
+    clone: Path | None,
+    migrations: bool = False,
 ) -> since_cited.SinceCitedMany:
     kernel = kernel_history(index, clone, pinned_kernel_commit())
     return since_cited.since_cited_many(
-        reader, index.root, subjects, fields, lambda: refresh_version_index(index.root), kernel, _kernel_prefix(index)
+        reader, index.root, subjects, fields, lambda: refresh_version_index(index.root), kernel, _kernel_prefix(index), migrations
     )
 
 
@@ -441,7 +450,7 @@ def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
     if not documents:
         _report_missing(missing)
         return EXIT_NOT_FOUND
-    found = _since_cited_many(index, reader, documents, fields, args.kernel_clone)
+    found = _since_cited_many(index, reader, documents, fields, args.kernel_clone, args.migrations)
     known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
     current = render.CurrentTexts(known, args.known)
     text = _render_since_cited(reader, documents, found, fields, current)
@@ -459,19 +468,27 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
     listed_before = call_log.listed_in_session(index.root, args.known) if args.known else set()
     budget = text_budget.read_text_budget(index.root) if recipe.item_set == recipes.DECIDED and not (args.text or args.manifest) else None
     options = recipes.GatherOptions(
-        text=args.text, budget_tokens=budget.tokens if budget else None, diffs=args.diffs, known=known, list_migrated=args.list_migrated
+        text=args.text,
+        budget_tokens=budget.tokens if budget else None,
+        commits=args.commits,
+        diffs=args.diffs,
+        migrations=args.migrations,
+        known=known,
     )
+    rows_budget = None if args.all_rows else text_budget.read_manifest_budget(index.root)
+    rows_tokens = rows_budget.tokens if rows_budget else None
+    rows_named = text_budget.budget_named(rows_budget, text_budget.MANIFEST_BUDGET_KEY) if rows_budget else None
     gathered = recipes.gather(reader, index.root, recipe, list(args.subject), options)
     if not gathered.bundle.items and gathered.missing:
         print(f"recipe {recipe.name} expects {recipe.subject}; nothing matches `{' '.join(gathered.missing)}`", file=sys.stderr)
         return EXIT_NOT_FOUND
     if budget is not None and gathered.tiers is not None:
         gathered.bundle.notes.append(_budget_note(recipe, budget, gathered.tiers))
-    text = bundles.render_bundle(gathered.bundle, listed_before)
+    text = bundles.render_bundle(gathered.bundle, listed_before, rows_tokens, rows_named)
     paths = [item.path for item in gathered.bundle.items.values() if item.path]
     delivered = dict(gathered.delivered)
     if args.since_cited and gathered.subjects:
-        found = _since_cited_many(index, reader, gathered.subjects, (), args.kernel_clone)
+        found = _since_cited_many(index, reader, gathered.subjects, (), args.kernel_clone, args.migrations)
         current = render.CurrentTexts(known, args.known, dict(gathered.delivered))
         text += "\n" + _render_since_cited(reader, gathered.subjects, found, (), current)
         delivered |= current.delivered
@@ -479,7 +496,7 @@ def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
             view.target.path for views in found.by_subject.values() for view in views if view.target and view.target.path not in paths
         ]
     use = _budget_use(recipe, budget, gathered.tiers, gathered) if budget is not None and gathered.tiers is not None else None
-    listed = bundles.listed_rows(gathered.bundle) if args.known else None
+    listed = bundles.listed_rows(gathered.bundle, listed_before, rows_tokens) if args.known else None
     _deliver(index.root, "gather", f"{recipe.name} {' '.join(args.subject)}", text, paths, False, args.known, delivered, use, listed)
     _report_missing(gathered.missing)
     return EXIT_NOT_FOUND if gathered.missing else 0
@@ -608,6 +625,13 @@ KNOWN_HELP = (
 )
 
 
+MIGRATIONS_HELP = (
+    "include what only migrated a record, left out by default since it carries no meaning: Changes that only migrated a "
+    "subject, a Change's migrated records one by one, and in a since-cited view the migrations between and the diff hunks "
+    "only they made (`engine-versions diff <record> <change>` gives one migration's diff)"
+)
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="engine-context-retrieval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", help="the repository to answer over (default: the git repository holding the current directory)")
@@ -644,8 +668,14 @@ def parser() -> argparse.ArgumentParser:
     texts.add_argument(
         "--manifest", action="store_true", help="give the manifest alone, even for a recipe whose set is decided (see `recipes`)"
     )
-    gather.add_argument("--list-migrated", action="store_true", help="list each record a migration Change migrated, not only their count")
-    gather.add_argument("--diffs", action="store_true", help="include each commit's patch (off by default: it costs tokens)")
+    gather.add_argument("--commits", action="store_true", help="fold each Change's commits under it (off by default: it costs tokens)")
+    gather.add_argument("--diffs", action="store_true", help="include each commit's patch, and so the commits (off by default)")
+    gather.add_argument("--migrations", action="store_true", help=MIGRATIONS_HELP)
+    gather.add_argument(
+        "--all-rows",
+        action="store_true",
+        help="list every manifest row, past the manifest budget (advanced.context_manifest_budget_tokens) too",
+    )
     gather.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
     gather.add_argument(
         "--since-cited",
@@ -702,6 +732,7 @@ def parser() -> argparse.ArgumentParser:
     cited.add_argument("subject", nargs="+", help=subject_help)
     cited.add_argument("--field", action="append", default=[], metavar="FIELD", help="only the citations in this field (repeatable)")
     cited.add_argument("--known", metavar="SESSION", help=KNOWN_HELP)
+    cited.add_argument("--migrations", action="store_true", help=MIGRATIONS_HELP)
     cited.add_argument(
         "--kernel-clone",
         type=Path,
