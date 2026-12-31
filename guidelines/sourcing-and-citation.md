@@ -51,10 +51,10 @@ Where no documentation of a tool or vendor says how it behaves at the surface in
 
 ## A Reason No Reader Can Check
 
-A reason that rests on nothing a reader can check (no source, test, record or reasoning in the text) is one of two things (why: `decision:2026-12-31-a-reason-no-reader-can-check-is-cited-tested-or-labelled-as-a-claim`). The common case is recalled testing that no record holds: a member remembers trying something and how it turned out.
+A reason that rests on nothing a reader can check (no source, test, record or reasoning in the text) is one of two things (why: `decision:2026-12-31-a-reason-no-reader-can-check-is-cited-tested-or-labelled-as-a-claim`). The common case is recalled testing that no record holds: a member remembers trying something and how it turned out. Which of the two applies turns on whether the reason carried weight in the decision. One the decision set aside or gave no weight is neither: it is noise and is cut (`guideline:writing-records` § Decisions, 7).
 
 1. **Cited or tested.** Its owning source is found and cited, or the behaviour is tested and the test cited (§ Where No Documentation Says, Test).
-2. **A claim or a supposition, labelled and attributed**, where it influenced the decision. A claim states something as fact, such as a trial recalled; a supposition states a belief about what is or will be. The reason opens with its label, **Claim held by** or **Supposition held by**, and the member who holds it, named as `guideline:writing-records` § Decisions, 5, names an author. One that influenced nothing is cut (`guideline:writing-records` § Decisions, 7).
+2. **A claim or a supposition, labelled and attributed**, where it carried weight and is not cited or tested. A claim states something as fact, such as a trial recalled; a supposition states a belief about what is or will be. The reason opens with its label, **Claim held by** or **Supposition held by**, and the member who holds it, named as `guideline:writing-records` § Decisions, 5, names an author.
 
 Such reasons come from members. An agent never writes an unsupported reason: it cites, tests or leaves the reason out.
 

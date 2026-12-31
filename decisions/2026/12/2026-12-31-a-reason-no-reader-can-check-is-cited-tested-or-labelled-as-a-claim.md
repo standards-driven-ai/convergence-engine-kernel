@@ -19,13 +19,13 @@ A Decision is weighed again later by readers who were not there when it was made
 
 ## Decision
 
-1. **A reason that rests on nothing a reader can check is cited or tested**, the test under `guideline:sourcing-and-citation` § Where No Documentation Says, Test, **or, where it influenced the decision, kept as a claim or a supposition**, labelled as one and attributed to the member who holds it. One that influenced nothing is noise (`guideline:writing-records` § Decisions, 7). The rule and the label's form are stated in `guideline:sourcing-and-citation` § A Reason No Reader Can Check.
+1. **A reason that rests on nothing a reader can check is cited or tested**, the test under `guideline:sourcing-and-citation` § Where No Documentation Says, Test, **or, where it carried weight, kept as a claim or a supposition**, labelled as one and attributed to the member who holds it. One the Rationale sets aside or gives no weight is noise and is cut (`guideline:writing-records` § Decisions, 7). The rule and the label's form are stated in `guideline:sourcing-and-citation` § A Reason No Reader Can Check.
 2. **Such a reason comes from a member, never from an agent.** An agent cites, tests or leaves the reason out.
 3. **The label is the one inline attribution a Decision makes**, an exception written into `guideline:writing-records` § Decisions, 4.
 
 ## Rationale
 
-Checking is what lets a later reader trust a reason, so a reason is brought to a checkable form wherever it can be: a source or a test. Where it cannot, and the reason still moved the ruling, dropping it would misstate why the ruling was made, so it stays, marked for what it is; naming its holder tells the reader whose judgement it rests on and whom to ask. An agent holds no experience of its own that is not in a record or a test it can run, so an unsupported reason from an agent can only be invented. The general ban on inline attribution keeps a Decision's reasons its own prose; the label is narrow enough not to reopen it, because it marks a reason the record cannot vouch for.
+Checking is what lets a later reader trust a reason, so a reason is brought to a checkable form wherever it can be: a source or a test. Where it cannot, and the reason still moved the ruling, dropping it would misstate why the ruling was made, so it stays, marked for what it is. One that moved nothing misstates nothing when cut, and labelling it would keep an unchecked assertion for no purpose; naming its holder tells the reader whose judgement it rests on and whom to ask. An agent holds no experience of its own that is not in a record or a test it can run, so an unsupported reason from an agent can only be invented. The general ban on inline attribution keeps a Decision's reasons its own prose; the label is narrow enough not to reopen it, because it marks a reason the record cannot vouch for.
 
 **When to revisit:** if labelled claims are found standing in for tests that could have been run, which would call for requiring the test where one is possible; or once the source kind exists (`backlog:source-records`), which may give a recalled trial a home of its own.
 
