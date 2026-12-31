@@ -19,17 +19,17 @@ conforms_to:
 
 Adds the draft Decision `decision:2026-12-31-until-a-repositorys-first-release-tag-the-document-tools-carry-out-the-foundation-work-allowance`, which states the record tools' foundation-work rules apart from the retitling Decision, and builds its signal:
 
-- **The signal.** `convergence_engine_kernel.releases.before_first_release(root)` says a repository is before its first release while `git tag --list` gives nothing, and fails closed, as released, when git cannot list its tags. It replaces `kernel_data.before_first_release` and `is_pre_release`, which read the installed kernel's version for 0.x.x.
-- **The tool.** `engine-record retitle --foundation-work` asks it of the repository retitled, refuses once that repository holds a tag, saying the allowance ended at its first release tag, and its help names the new Decision.
+- **The signal.** `convergence_engine_kernel.releases.before_first_release(root)` says a repository is before its first release while `git tag --list` gives no tag in the release-tag form (`guideline:versioning` § Release Tags, built by its own Change), and fails closed, as released, when git cannot list its tags. It replaces `kernel_data.before_first_release` and `is_pre_release`, which read the installed kernel's version for 0.x.x.
+- **The tool.** `engine-record retitle --foundation-work` asks it of the repository retitled, refuses once that repository holds a release tag, saying the allowance ended at its first release tag, and its help names the new Decision.
 
-Tests: a repository with no tag is before its first release; any tag, a standard module's release tag included, ends it; a directory git cannot read fails closed; and the retitle tests' allowance on and off, through the repository's signal.
+Tests: the retitle tests' allowance on and off, through the repository's signal; the signal's own tests are the release-tag form's Change's.
 
 ## Rationale
 
-The request ruled that the before-first-release signal is the absence of any release tag, replacing the 0.x.x signal, and that the retitling Decision keep its title and leave the allowance to a Decision of its own. Tags are for releases only (`guideline:versioning` § Semver and Releases, 4), so a tag is the release, and it is read in the repository whose records are edited rather than from the kernel package. Writing Records § Decisions was applied: one ruling to a Decision, in the directive form, with its revisit.
+The request ruled that the before-first-release signal is the absence of any release tag, replacing the 0.x.x signal, and that the retitling Decision keep its title and leave the allowance to a Decision of its own. A release tag is the release, and it is read in the repository whose records are edited rather than from the kernel package. Writing Records § Decisions was applied: one ruling to a Decision, in the directive form, with its revisit.
 
 ## Consequences
 
-- The allowance ends separately in each repository, at its first tag; in the standards repository, a standard module's first release tag ends it.
+- The allowance ends separately in each repository, at its first release tag; in the standards repository, a standard module's first release tag ends it.
 - The retitling Decision is narrowed to its standing rule by its own Change.
 - Nothing reads the kernel's version to decide the allowance any longer.

@@ -19,7 +19,7 @@ The foundation-work allowance lets a session edit a merged Decision in place, to
 
 ## Decision
 
-1. **A repository is before its first release while it holds no release tag.** Tags are for releases only (`guideline:versioning` § Semver and Releases, 4), so any tag ends the allowance there. The tools fail closed: where git cannot list the tags, the allowance is refused.
+1. **A repository is before its first release while it holds no release tag**: no tag in the release-tag form, `{released_slug}-{MAJOR.MINOR.PATCH}` (`guideline:versioning` § Release Tags), so any release tag ends the allowance there, whatever it released. The tools fail closed: where git cannot list the tags, the allowance is refused.
 2. **Under the allowance, `engine-document retitle --foundation-work` retitles a sealed Decision that has merged in place**, rewriting the copies of a title that sealed Decisions hold with the rest; a sealed record of any other kind keeps its copies.
 3. **Under the allowance, `--foundation-work` reslugs a merged document**, a sealed Decision included, rewriting every citation of it the repository holds, sealed Decisions' among them. It refuses where a sealed record it may not edit, such as a merged Change, cites the slug, and says that other repositories citing the old slug change it at their own pin move.
 4. **Once the repository holds a release tag, `--foundation-work` is refused**, and the flag is removed when every repository has released.
@@ -28,7 +28,7 @@ The foundation-work allowance lets a session edit a merged Decision in place, to
 
 The allowance exists so the documents that ship carry one structure and the names that ship; the tool doing the edit a session may already make by hand keeps a renamed Decision's copies exact rather than leaving them to drift. Its rules are an exception that ends, so they live apart from the retitling rule that stands, which names this Decision for the exception. A release is something each repository does, marked by its own tag, so the tag answers the question for the repository whose documents are edited, where the kernel's version answered it for the kernel alone; and reading tags needs nothing installed.
 
-**When to revisit:** at each repository's first release tag, when the allowance ends there; or if tags come to mark something other than releases.
+**When to revisit:** at each repository's first release tag, when the allowance ends there; or if the release-tag form changes.
 
 ## Options Considered
 
@@ -38,7 +38,7 @@ No alternative was weighed: this Decision records a directive.
 
 - The retitling Decision states the standing rule only, and names this Decision for the exception.
 - `kernel_data.before_first_release` and `is_pre_release` give way to `releases.before_first_release`, which reads the repository's tags.
-- A repository's first tag, a standard module's release tag included, ends the allowance in that repository.
+- A repository's first release tag, a standard module's included, ends the allowance in that repository; a tag in another form does not.
 
 ## Authors and Contributors
 
