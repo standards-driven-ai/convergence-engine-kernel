@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel import clock
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.lint.checks import check_record
 from convergence_engine_kernel.lint.runner import kernel_vocabularies
@@ -139,16 +140,10 @@ class TestSignOff:
     ) -> None:
         config = yaml.safe_load((choice_engine / ".engine-review.yaml").read_text())
         (choice_engine / ".engine-review.yaml").write_text(yaml.safe_dump({**config, "signing_trial": TRIAL}))
-        monkeypatch.setattr(datetime, "date", FixedDate)
+        monkeypatch.setattr(clock, "now", lambda: datetime.datetime.combine(DURING, datetime.time(12), datetime.UTC))
         assert cli.main(["--root", str(choice_engine), "scope"]) == 0
         run = [line for line in capsys.readouterr().out.splitlines() if line.startswith("run\thidden-choice")]
         assert run and run[0].endswith("recorded, not blocking: beside a member's signature during the signing trial")
-
-
-class FixedDate(datetime.date):
-    @classmethod
-    def today(cls) -> FixedDate:
-        return cls(DURING.year, DURING.month, DURING.day)
 
 
 class TestSigningTrial:
