@@ -38,7 +38,7 @@ concerns: $concerns_yaml
 
 ## Rationale
 
-{The overall perspective that decided the ruling, then what connects, compares and contrasts the reasons listed under each option, so the detail below reads as one argument: why the chosen option wins against the challenge and against each alternative, and what it assumes. The reasoning of the members who made the ruling is written here and in the options as clear prose of the record's own, corrected where a statement was transcribed in error; never quoted, attributed or credited inline (Authors and Contributors names them).}
+{The overall perspective that decided the ruling, then what connects, compares and contrasts the reasons listed under each option, so the detail below reads as one argument: why the chosen option wins against the challenge and against each alternative, and what it assumes. The reasoning of the members who made the ruling is written here and in the options as clear prose of the record's own, corrected where a statement was transcribed in error; never quoted, attributed or credited inline (Authors and Contributors names them), save the label on a reason no reader can check (`guideline:sourcing-and-citation` § A Reason No Reader Can Check).}
 
 **When to revisit:** {The evidence or conditions that would justify reopening it.}
 
