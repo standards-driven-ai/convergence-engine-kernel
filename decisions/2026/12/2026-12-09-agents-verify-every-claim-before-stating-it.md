@@ -1,21 +1,22 @@
 ---
 decision_uuid: 3bc03dca-5a54-426f-ac12-1745e4bc9712
 decision_slug: 2026-12-09-agents-verify-every-claim-before-stating-it
-title: "Agents verify every claim before stating it, in everything they say, and mark what they cannot verify"
+title: "Agents verify every claim before stating it"
 record_schema_version: 1
 scope: repository
 decided_on: 2026-12-09
 concerns: [sourcing, guardrails]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-31, stated_at: "2026-12-31T23:11:01Z"}
 extends:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
+revises:
+  - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it", section: Decision}
 related_records:
   - {record_kind: guideline, record_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, record_title: "Sourcing and Citation"}
   - {record_kind: guardrail, record_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, record_title: "External Claims"}
   - {record_kind: guideline, record_uuid: d3eb6c0e-2609-44fc-aa6e-2f48a3ab4661, record_title: "Session Conduct"}
 ---
 
-# Agents verify every claim before stating it, in everything they say, and mark what they cannot verify
+# Agents verify every claim before stating it
 
 ## Challenge Statement
 
@@ -33,7 +34,7 @@ related_records:
 
 The ruling treats an unverified claim as a defect wherever it is stated, because the cost it causes does not depend on where it is written: a wrong fact in a hand-back is acted on as surely as one in a guideline, and sooner. The kernel already says what verification is (the owning source, the citation forms, the markers for unknowns), so the cheapest complete fix is to widen the scope of those rules rather than write a second standard with its own vocabulary that could drift from the first. Holding it in the kernel follows the reasoning of the Decision it extends: every engine reports and asks, so a rule an engine had to select would be missing exactly where it was forgotten.
 
-Verification first, and marking only as a fallback, keeps the marker from becoming the easy path: a claim whose owning source can be read is read. Saying what would verify an unverified point, and that nothing may rest on it, turns an unknown into an open item the receiver can close, instead of a guess the receiver cannot see. A guardrail can read a pull request description, so the description is checked when `guardrail:external-claims` runs as its agent (its hybrid form reads the diff only; see § Consequences); a hand-back or an answer in conversation is never reviewed, so for those the rule relies on the instructions every agent receives: the guideline, the working agreement in `CLAUDE.md`, and the reviewer templates.
+Verification first, and marking only as a fallback, keeps the marker from becoming the easy path: a claim whose owning source can be read is read. Saying what would verify an unverified point, and that nothing may rest on it, turns an unknown into an open item the receiver can close, instead of a guess the receiver cannot see. A guardrail can read a pull request description, so `guardrail:external-claims` checks the description's claims about the outside world (items 1 to 3), through its agent in every mode (see § Consequences). Claims about the repository (item 4) are never checked, in a description or anywhere else, and a hand-back or an answer in conversation is never reviewed at all; for those the rule relies on the instructions every agent receives: the guideline, the working agreement in `CLAUDE.md`, and the reviewer templates.
 
 **When to revisit:** when reports or hand-backs are found, over a quarter's work, to still carry unverified claims as fact (the instructions are not enough and a check on reports is needed), or when the verification cost visibly outweighs the rework it prevents.
 
@@ -52,7 +53,7 @@ Verification first, and marking only as a fallback, keeps the marker from becomi
 
 **Disadvantages**
 
-- A hand-back or a conversational answer has no check behind it; the rule there depends on the agent following its instructions.
+- A hand-back or a conversational answer has no check behind it, and neither has a claim about the repository (item 4) wherever it is stated; the rule there depends on the agent following its instructions.
 - Verifying before every outside claim costs reads and time in each session, most of all on vendor documentation.
 - The external-claims reviewer reads one more text on each run.
 
@@ -85,9 +86,9 @@ No new rule; the existing guideline governs records only.
 ## Consequences
 
 - `guideline:sourcing-and-citation` gains § Verify Before Stating, and its opening names reports, pull request descriptions and questions to a member.
-- `guardrail:external-claims` reviews the pull request description as well as the diff; the review-battery skill template gives its reviewer the description's path. Its hybrid form still reads the diff only.
+- `guardrail:external-claims` reviews the pull request description as well as the diff, changing what `decision:2026-12-08-statements-about-the-outside-world-are-cited-to-their-owner` § Decision, item 2, says it reviews. Its hybrid form still reads the diff only, so the review-battery skill template gives the guardrail's agent the description's path in every mode, a hybrid run included (`guideline:review-battery` § Battery Modes); a hybrid pass over the description is `backlog:hybrid-external-claims-reads-the-pull-request-description`.
 - `guideline:session-conduct`, the kernel's `CLAUDE.md`, the scaffold's `CLAUDE.md` template, the checklist-reviewer template and `guardrail:explain-back` § Reader Instructions each carry one line pointing to the rule; `engine-review write-reviewers` regenerates the reviewers.
-- An engine receives the template and guideline changes when it moves its kernel pin; its own `CLAUDE.md`, written by the scaffold before this change, gains the line by hand or at its next regeneration.
+- An engine receives the template and guideline changes when it moves its kernel pin. Its own `CLAUDE.md`, written by the scaffold before this change, gains the line only by hand, in that engine's own pull request: no tool rewrites a scaffold-written `CLAUDE.md` today, and the pin-update process `backlog:kernel-pin-update` intends would refuse to touch a file an engine has changed.
 
 ## Authors and Contributors
 

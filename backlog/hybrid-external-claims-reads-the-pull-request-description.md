@@ -11,7 +11,7 @@ discovered_by: "The review battery on the verify-before-stating change, 2026-12-
 trigger: "A repository sets hybrid as its default_mode, or the agent's review of the description is found to cost more than a hybrid pass would"
 concerns: [guardrails, sourcing]
 related_records:
-  - {record_kind: decision, record_uuid: 3bc03dca-5a54-426f-ac12-1745e4bc9712, record_title: "Agents verify every claim before stating it, in everything they say, and mark what they cannot verify"}
+  - {record_kind: decision, record_uuid: 3bc03dca-5a54-426f-ac12-1745e4bc9712, record_title: "Agents verify every claim before stating it"}
   - {record_kind: guardrail, record_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, record_title: "External Claims"}
 ---
 

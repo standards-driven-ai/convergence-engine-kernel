@@ -8,7 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
   - {record_kind: decision, record_uuid: e7416f22-a65e-4bb7-a5ae-59fb06aaf800, record_title: "A citation carries a date only when its source is outside the repository and may change"}
   - {record_kind: decision, record_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, record_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
-  - {record_kind: decision, record_uuid: 3bc03dca-5a54-426f-ac12-1745e4bc9712, record_title: "Agents verify every claim before stating it, in everything they say, and mark what they cannot verify"}
+  - {record_kind: decision, record_uuid: 3bc03dca-5a54-426f-ac12-1745e4bc9712, record_title: "Agents verify every claim before stating it"}
 ---
 
 # Sourcing and Citation
@@ -56,7 +56,7 @@ A claim that something does not exist, is not published or is not supported rest
 
 ## Verify Before Stating
 
-These rules cover everything an agent states, not only what it commits: a report, a hand-back to the agent or session that called it, a pull request description, a merge summary, and an answer or a question to a member. `guardrail:external-claims` checks the pull request description, through its agent in every mode; a report, a hand-back or an answer has no check and rests on these rules alone.
+These rules cover everything an agent states, not only what it commits: a report, a hand-back to the agent or session that called it, a pull request description, a merge summary, and an answer or a question to a member. `guardrail:external-claims` checks the pull request description's claims about the outside world (items 1 to 3), through its agent in every mode; a claim about the repository (item 4), and a report, a hand-back or an answer, have no check and rest on these rules alone.
 
 1. **Verify, then state.** Before stating a claim about the outside world, a vendor's claim included, check it against its owning source (§ The Owning Source) and cite that source in the form § Citation Form gives. Memory, another session's notes and a secondhand page find a claim; they never verify one.
 2. **Verify first; mark only what cannot be verified.** A claim that cannot be verified is never stated as fact: say that it is unverified, what would verify it (the source to read, the test to run, the owner to ask), and that nothing may rest on it until then. In a committed text the marker is `TODO(verify)` (§ Unknowns Are Marked, Never Filled).
