@@ -4,7 +4,7 @@ pattern_slug: exclusive-surface-lock
 title: "An Exclusive Surface Lock"
 record_schema_version: 2
 scope: repository
-standing: draft
+standing: active
 pattern_type: repeatable-procedure
 related_paths: [src/convergence_engine_kernel/surface_locks/cli.py, src/convergence_engine_kernel/surface_locks/locks.py]
 governed_by:
