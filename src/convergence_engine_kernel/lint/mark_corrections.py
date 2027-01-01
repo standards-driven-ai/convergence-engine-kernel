@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.document_kinds import RATIFIED_CORRECTIONS_FIELD
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.versions.change_records import CORRECTING_EFFECT, ChangeDeclaration, change_declaration, change_record_folder
 
@@ -94,12 +95,21 @@ def path_held_at(root: Path, commit: str, document_uuid: str, document_path: str
         return document_path
     candidates = [path for path in changed_paths if path.endswith(".md")]
     texts = git.read_objects(root, [f"{commit}:{path}" for path in candidates])
-    identity = re.compile(rf"^[a-z_]+_uuid: {re.escape(document_uuid)}$", re.MULTILINE)
     for path in candidates:
         text = texts.get(f"{commit}:{path}")
-        if text is not None and identity.search(text.partition("\n---\n")[0]):
+        if text is not None and identity_of(text) == document_uuid:
             return path
     return document_path
+
+
+def identity_of(text: str) -> str | None:
+    """A document's UUID: the value of its header's first field, which the header rules make its identity field. Pure."""
+    header = split_front_matter(text).front_matter_text
+    fields = None if header is None else parse_front_matter(header).fields
+    if not fields:
+        return None
+    value = next(iter(fields.values()))
+    return value if isinstance(value, str) else None
 
 
 def check_mark_corrections(root: Path, summaries: Iterable[DocumentSummary]) -> list[Finding]:

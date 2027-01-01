@@ -13,6 +13,7 @@ from convergence_engine_kernel.lint.mark_corrections import (
     check_mark_corrections,
     correction_problem,
     corrections_shape_problem,
+    identity_of,
 )
 from convergence_engine_kernel.versions.change_records import ChangeDeclaration, CoveredDocument, change_record_folder
 from convergence_engine_kernel.yaml_loading import load_yaml
@@ -243,3 +244,31 @@ class TestAResluggedDocument:
         commit(marked, "reslug the ruling", CORRECTING_CHANGE)
         with pytest.raises(InvalidArgument, match="did not change this document"):
             record_correction(marked, RESLUGGED_PATH, other)
+
+    def test_a_document_naming_it_in_another_header_field_is_not_taken_for_it(self, marked: Path) -> None:
+        citing = a_decision("Cites it.").replace(
+            f"decision_uuid: {DECISION_UUID}", f"decision_uuid: {OTHER_UUID}\nsupersedes_uuid: {DECISION_UUID}"
+        )
+        write(marked, "decisions/2026/12/2026-12-31-another.md", citing)
+        other = commit(marked, "a document naming the ruling", CORRECTING_CHANGE)
+        git(marked, "mv", DECISION_PATH, RESLUGGED_PATH)
+        commit(marked, "reslug the ruling", CORRECTING_CHANGE)
+        with pytest.raises(InvalidArgument, match="did not change this document"):
+            record_correction(marked, RESLUGGED_PATH, other)
+
+
+class TestIdentityOf:
+    def test_the_header_s_first_field_is_the_identity(self) -> None:
+        assert identity_of(a_decision("Body.")) == DECISION_UUID
+
+    def test_a_uuid_in_a_later_header_field_is_not_the_identity(self) -> None:
+        text = a_decision("Body.").replace(
+            f"decision_uuid: {DECISION_UUID}", f"decision_uuid: {OTHER_UUID}\nsupersedes_uuid: {DECISION_UUID}"
+        )
+        assert identity_of(text) == OTHER_UUID
+
+    def test_a_file_without_a_header_has_no_identity(self) -> None:
+        assert identity_of(f"# A ruling\n\ndecision_uuid: {DECISION_UUID}\n") is None
+
+    def test_a_header_whose_first_value_is_not_text_has_no_identity(self) -> None:
+        assert identity_of("---\ncount: 3\n---\n") is None
