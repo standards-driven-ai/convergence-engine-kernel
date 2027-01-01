@@ -1,0 +1,40 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25aa6-f4b7-77c7-a371-47fbcfd73167
+ran_at: 2026-12-09T11:53:00Z
+branch: kernel/record-kind-boundaries
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+    REF_RESOLVES: 2
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "the kind table's rows overlapped (checklist and guardrail, two procedure rows, guideline); conditions made exclusive"}
+  - {by: token-efficiency, class: advisory, note: "decision-table rules, procedure relation and combining clause each repeated; now stated once"}
+  - {by: privacy-and-forbidden-names, class: violation, note: "a specific engine named in the Decision and description; made generic"}
+  - {by: ratification-backing, class: advisory, note: "the Rationale now names the earlier ruling it departs from"}
+  - {by: versioning-semantics, class: violation, note: "the revision named one item of the earlier Decision; now items 2, 3 and 4"}
+  - {by: external-claims, class: violation, note: "facts about other repositories stated uncited; restated as the kernel's own assessment, with an in-repository example and the catalog search"}
+  - {by: intake-completeness, class: violation, note: "description lacked a state for each ask, the questions section and follow-on items; rewritten"}
+  - {by: reference-integrity, class: violation, note: "writing-records restated the pattern-types tests and the procedure relation; now cites them"}
+  - {by: decision-retrospective, class: advisory, note: "kind table lacked rows for tool-created kinds and any other case; added, with two backlog items"}
+  - {by: reference-semantics, class: violation, note: "catalog find cited for a registry search it cannot do; context topic only"}
+  - {by: ruling-conformance, class: violation, note: "the admitting Decision lacked home test, readers, retirement and sort test; added, sort test run"}
+  - {by: ruling-conformance, class: violation, note: "record-kind-standard rule 1 omitted checklist among standards; added"}

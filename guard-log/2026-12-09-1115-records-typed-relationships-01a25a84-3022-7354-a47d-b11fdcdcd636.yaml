@@ -1,0 +1,38 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25a84-3022-7354-a47d-b11fdcdcd636
+ran_at: 2026-12-09T11:15:00Z
+branch: records/typed-relationships
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: external-claims, class: violation, note: "the search behind an absence claim was not cited"}
+  - {by: reference-semantics, class: violation, note: "a new backlog item duplicated an open one and misstated field_extensions"}
+  - {by: ruling-conformance, class: violation, note: "a narrowing of field_extensions and an unconditional reference_kinds against rule 2"}
+  - {by: standards-conformance, class: violation, note: "followable fields left out slug fields the index reads as links"}
+  - {by: versioning-semantics, class: violation, note: "the Decision extends the declaration Decision, not merely cites it"}
+  - {by: reference-integrity, class: violation, note: "the kernel's field list copied from record-kinds.yaml; a rule pointed at a section that does not hold it"}
+  - {by: intake-completeness, class: violation, note: "the asks were not listed with their states"}
+  - {by: decision-retrospective, class: violation, note: "related_records narrowed against guideline backing; an unbacked naming form"}
+  - {by: ruling-conformance, class: violation, note: "a reason attributed inline to a person"}
+  - {by: privacy-and-forbidden-names, class: violation, note: "forbidden strings in the search paragraph, found by write-context"}
+  - {by: token-efficiency, class: advisory, note: "rule 11 and the record-kinds comment repeated their owners"}

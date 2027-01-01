@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.context_retrieval.index import declarations_in_force, load_catalog
-from convergence_engine_kernel.declarations import check_declaration
+from convergence_engine_kernel.declarations import check_declaration, template_problems
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.runner import lint_every_scope
 from convergence_engine_kernel.modules.loading import load_selected_modules
@@ -48,8 +48,14 @@ def posture_kind(**overrides: object) -> dict[str, Any]:
 
 
 def template_for(kind: dict[str, Any]) -> str:
-    """A template that matches the kind: every required field keyed, its sections as headings."""
+    """A template that matches the kind: every required field keyed, every optional reference field as a guidance line,
+    its sections as headings."""
     keys = "".join(f"{name}: ${name}\n" for name, spec in kind["fields"].items() if spec.get("required"))
+    keys += "".join(
+        f"# {name}: [{{record_kind: <kind>, record_uuid: <…>, record_title: <…>}}]\n"
+        for name, spec in kind["fields"].items()
+        if spec.get("type") in ("reference", "references") and not spec.get("required")
+    )
     keys += f"record_schema_version: {kind.get('record_schema_version')}\n"
     headings = "".join(f"## {section}\n\n{{…}}\n\n" for section in kind["sections"])
     return f"---\n{keys}---\n\n# $title\n\n{headings}"
@@ -151,6 +157,77 @@ def test_the_context_tool_indexes_the_engine_kinds(engine_with_postures: Path) -
     posture = catalog.by_cited_as("posture")
     assert posture is not None and posture.reference_fields == frozenset({"related_records"})
     assert catalog.by_cited_as("decision") is not None
+
+
+BOLD_UUID = fixed_uuid(702, 4)
+
+
+class TestRelationshipFields:
+    """A kind names each relationship its records state in a typed field of its own, limited to the kinds it may point to;
+    lint resolves every reference object and refuses one of another kind."""
+
+    def related_kind(self, **overrides: object) -> dict[str, Any]:
+        kind = posture_kind(**overrides)
+        kind["fields"] = {
+            **kind["fields"],
+            "tempers_postures": {"type": "references", "reference_kinds": ["posture"]},
+            "refines_posture": {"type": "reference", "reference_kinds": ["posture"]},
+        }
+        return kind
+
+    def careful_reference(self, title: str = "Careful", record_uuid: str = POSTURE_UUID, kind: str = "posture") -> str:
+        return f'{{record_kind: {kind}, record_uuid: {record_uuid}, record_title: "{title}"}}'
+
+    def write_bold(self, root: Path, relations: str, body: str = "## Posture\n\nShip boldly.\n") -> None:
+        (root / "postures" / "bold.md").write_text(
+            f'---\nposture_uuid: {BOLD_UUID}\nposture_slug: bold\ntitle: "Bold"\nrecord_schema_version: 1\nstanding: active\n'
+            f"{relations}---\n\n# Bold\n\n{body}"
+        )
+
+    def check_ids_for(self, root: Path, relations: str, body: str = "## Posture\n\nShip boldly.\n") -> list[str]:
+        declare(root, self.related_kind())
+        self.write_bold(root, relations, body)
+        return sorted(finding.check_id for finding in findings(root))
+
+    def test_typed_relationships_that_resolve_lint_clean(self, engine_with_postures: Path) -> None:
+        relations = f"tempers_postures:\n  - {self.careful_reference()}\nrefines_posture: {self.careful_reference()}\n"
+        assert self.check_ids_for(engine_with_postures, relations) == []
+
+    @pytest.mark.parametrize(
+        ("relations", "expected"),
+        [
+            (
+                f"tempers_postures:\n  - {{record_kind: decision, record_uuid: {fixed_uuid(703, 4)}, record_title: X}}\n",
+                ["REFERENCE_OBJECT"],
+            ),
+            (
+                f"tempers_postures:\n  - {{record_kind: posture, record_uuid: {fixed_uuid(704, 4)}, record_title: X}}\n",
+                ["REFERENCE_RESOLVES"],
+            ),
+            (f"tempers_postures:\n  - {{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Wrong}}\n", ["REFERENCE_TITLE"]),
+            (f"refines_posture: [{{record_kind: posture, record_uuid: {POSTURE_UUID}, record_title: Careful}}]\n", ["REFERENCE_OBJECT"]),
+            ("tempers_postures: []\n", ["REFERENCE_OBJECT"]),
+        ],
+        ids=["a kind it may not point to", "a record that is not there", "a stale title", "a list where one is declared", "an empty list"],
+    )
+    def test_each_broken_relationship_is_reported(self, engine_with_postures: Path, relations: str, expected: list[str]) -> None:
+        assert self.check_ids_for(engine_with_postures, relations) == expected
+
+    def test_a_template_stating_each_relationship_passes(self) -> None:
+        kind = self.related_kind()
+        assert template_problems(kind, template_for(kind)) == []
+
+    @pytest.mark.parametrize("left_out", ["tempers_postures", "refines_posture"])
+    def test_a_template_leaving_out_a_relationship_is_refused(self, left_out: str) -> None:
+        kind = self.related_kind()
+        template = "".join(line for line in template_for(kind).splitlines(keepends=True) if not line.startswith(f"# {left_out}:"))
+        (problem,) = template_problems(kind, template)
+        assert "does not state the reference fields" in problem and left_out in problem
+
+    def test_a_relationship_keyed_in_the_template_passes(self) -> None:
+        kind = self.related_kind()
+        template = template_for(kind).replace("# refines_posture:", "refines_posture:")
+        assert template_problems(kind, template) == []
 
 
 class TestStructureFields:

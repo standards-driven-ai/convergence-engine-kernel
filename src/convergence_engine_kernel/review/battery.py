@@ -25,10 +25,10 @@ from convergence_engine_kernel.kernel_data import (
 )
 from convergence_engine_kernel.lint.change_checks import CHANGE_KIND
 from convergence_engine_kernel.lint.checks import RatificationMark
-from convergence_engine_kernel.lint.config import read_config as read_lint_config
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.markdown import section_text
+from convergence_engine_kernel.modules.loading import kinds_in_force
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.config import (
     CONFIG_FILE,
@@ -48,12 +48,14 @@ from convergence_engine_kernel.review.fixtures import FixtureOutcome, GuardrailF
 from convergence_engine_kernel.review.forbidden import forbidden_string_matches
 from convergence_engine_kernel.review.git import (
     WORKING_TREE,
+    commit_of,
     default_branch,
     diff_text,
     file_at,
     full_diff_text,
     git,
     holds,
+    is_ancestor,
     main_checkout,
     merge_base,
     object_exists,
@@ -83,7 +85,13 @@ from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, S
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_requirement
 from convergence_engine_kernel.review.surfaces import matches_any
-from convergence_engine_kernel.statements.gate import Members, gate_request, members_before
+from convergence_engine_kernel.statements.gate import (
+    OFFICIAL_REPOSITORY_GOVERNANCE,
+    Members,
+    gate_request,
+    members_and_grants_govern_at,
+    members_before,
+)
 
 
 def _load_yaml(path: Path) -> object:
@@ -128,15 +136,15 @@ def target_branch(root: Path, base: str | None) -> str:
         raise MalformedRecord(f"{CONFIG_FILE} on the default branch {default} does not parse: {str(error).splitlines()[0]}") from None
 
 
-def load_change_set(root: Path, base: str, head: str, generated_files: tuple[str, ...]) -> ChangeSet:
-    """The change from its merge base with `base` to `head`; refused when `base` already holds `head`, as the diff would then be
-    empty or hide the change's own commits."""
-    if holds(root, base, head):
-        raise InvalidArgument(
-            f"{base} already holds the change's head, so a diff from their merge base would be empty or hide the change's commits; "
-            "review against the branch the change merges into, with the change committed on its own branch"
-        )
-    start = merge_base(root, base, head)
+@dataclass(frozen=True)
+class _ChangedFiles:
+    files: tuple[ChangedFile, ...]
+    generated: tuple[str, ...]
+    version_bump_only: tuple[str, ...]
+    touched: tuple[str, ...]
+
+
+def _changed_files(root: Path, start: str, head: str, generated_files: tuple[str, ...]) -> _ChangedFiles:
     changes = parse_diff(diff_text(root, start, head))
     generated = tuple(change.path for change in changes if matches_any(generated_files, change.path))
     authored = [change for change in changes if change.path not in generated]
@@ -150,9 +158,59 @@ def load_change_set(root: Path, base: str, head: str, generated_files: tuple[str
         if not change.is_version_bump_only
     )
     version_bump_only = tuple(change.path for change in authored if change.is_version_bump_only)
-    touched = [path for change in changes for path in (change.path, change.old_path) if path]
-    records, signed = change_records_signed(files)
-    return ChangeSet(base, start, head, files, generated, version_bump_only, committed_sign_off(root, start, touched), signed, records)
+    touched = tuple(path for change in changes for path in (change.path, change.old_path) if path)
+    return _ChangedFiles(files, generated, version_bump_only, touched)
+
+
+def reviewed_since(root: Path, since_reviewed_head: str, start: str, head: str) -> str:
+    """The commit a re-run's diff starts from: `since_reviewed_head`, the head the battery last reviewed, resolved. Refused unless it is an
+    ancestor of the head under review and holds the change's merge base, so the diff holds only the change's own later work."""
+    commit = commit_of(root, since_reviewed_head)
+    if commit is None:
+        raise InvalidArgument(f"--since-reviewed-head {since_reviewed_head} names no commit in this repository")
+    later = "HEAD" if head == WORKING_TREE else head
+    if not is_ancestor(root, commit, head):
+        raise InvalidArgument(
+            f"--since-reviewed-head {since_reviewed_head} ({commit[:12]}) is not an ancestor of {later}; "
+            "pass the head the battery last reviewed on this branch (`reviewed_head` in its run log)"
+        )
+    if not is_ancestor(root, start, commit):
+        raise InvalidArgument(
+            f"--since-reviewed-head {since_reviewed_head} ({commit[:12]}) does not hold the change's merge base {start[:12]}; "
+            "a re-run starts from a commit of the change"
+        )
+    return commit
+
+
+def load_change_set(
+    root: Path, base: str, head: str, generated_files: tuple[str, ...], since_reviewed_head: str | None = None
+) -> ChangeSet:
+    """The change from its merge base with `base` to `head`; refused when `base` already holds `head`, as the diff would then be
+    empty or hide the change's own commits. With `since_reviewed_head`, a re-run after fixes: the files reviewed are those changed from
+    `since_reviewed_head` to `head`, while the request's own facts (its Change records, the sign-off its paths require) still come from the
+    whole change."""
+    if holds(root, base, head):
+        raise InvalidArgument(
+            f"{base} already holds the change's head, so a diff from their merge base would be empty or hide the change's commits; "
+            "review against the branch the change merges into, with the change committed on its own branch"
+        )
+    start = merge_base(root, base, head)
+    request = _changed_files(root, start, head, generated_files)
+    since_commit = None if since_reviewed_head is None else reviewed_since(root, since_reviewed_head, start, head)
+    reviewed = request if since_commit is None else _changed_files(root, since_commit, head, generated_files)
+    records, signed = change_records_signed(request.files)
+    return ChangeSet(
+        base,
+        start,
+        head,
+        reviewed.files,
+        reviewed.generated,
+        reviewed.version_bump_only,
+        committed_sign_off(root, start, list(request.touched)),
+        signed,
+        records,
+        since_commit,
+    )
 
 
 def change_records_signed(files: tuple[ChangedFile, ...]) -> tuple[tuple[str, ...], bool]:
@@ -196,9 +254,12 @@ class Scope:
     selection: Selection
 
 
-def scope_change(root: Path, base: str | None, head: str = WORKING_TREE, today: datetime.date | None = None) -> Scope:
+def scope_change(
+    root: Path, base: str | None, head: str = WORKING_TREE, today: datetime.date | None = None, since_reviewed_head: str | None = None
+) -> Scope:
+    """What is reviewed and which guardrails it selects; with `since_reviewed_head`, only what changed after the head last reviewed."""
     config = read_review_config(root)
-    change_set = load_change_set(root, target_branch(root, base), head, config.generated_files)
+    change_set = load_change_set(root, target_branch(root, base), head, config.generated_files, since_reviewed_head)
     available = available_guardrails(root, kernel_data_root())
     selection = select_guardrails(change_set, config, available, today=today or datetime.date.today())
     return Scope(config, change_set, selection)
@@ -206,20 +267,31 @@ def scope_change(root: Path, base: str | None, head: str = WORKING_TREE, today: 
 
 def gate_merge(root: Path, base: str | None, head: str, read_workspace: WorkspaceReader | None = None) -> list[str]:
     """The pre-merge gate: every mark the request adds, changes or removes, and every record changed under a mark, is
-    covered by a statement its member signed with a key listed before the request (statements/gate.py)."""
+    covered by a statement its member signed with a key listed before the request (statements/gate.py). Where members
+    and grants do not govern, an official repository, nothing is checked and no workspace is read. The marks
+    are those of every kind in force at each path, the selected standard modules' included, read at `root` as lint reads them."""
     kinds = kernel_kinds()
     start = merge_base(root, target_branch(root, base), head)
-    config = read_lint_config(root, kinds)
-    members = members_before(root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), kinds)
-    return gate_request(root, start, head, kinds, members)
+    if not members_and_grants_govern_at(root, start):
+        return []
+    members = members_before(root, start, read_workspace or machine_workspace_reader(), kinds)
+    return gate_request(root, start, head, kinds_in_force(root), members)
+
+
+def members_and_grants_govern(root: Path, base: str | None, head: str) -> bool:
+    """Whether members and grants govern the request from the merge base with `base` to `head`; in an official repository
+    they do not, and GitHub permissions and signed commits govern there for now."""
+    return members_and_grants_govern_at(root, merge_base(root, target_branch(root, base), head))
 
 
 def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader | None = None) -> Members:
-    """The members as they stand before the working tree's request, for `engine-record sign-statement`."""
+    """The members as they stand before the working tree's request, for `engine-record sign-statement`; refused in an
+    official repository, which takes no signed statements."""
     kinds = kernel_kinds()
     start = merge_base(root, base, WORKING_TREE)
-    config = read_lint_config(root, kinds)
-    return members_before(root, start, config.members_and_grants_workspace_uuid, read_workspace or machine_workspace_reader(), kinds)
+    if not members_and_grants_govern_at(root, start):
+        raise InvalidArgument(OFFICIAL_REPOSITORY_GOVERNANCE)
+    return members_before(root, start, read_workspace or machine_workspace_reader(), kinds)
 
 
 def lint_lines(root: Path, since: str) -> list[str]:
@@ -336,7 +408,7 @@ def write_reviewer_files(root: Path) -> ReviewerFileDrift:
 
 
 def reviewed_diff(root: Path, change_set: ChangeSet) -> str:
-    return full_diff_text(root, change_set.start, change_set.head, change_set.generated + change_set.version_bump_only)
+    return full_diff_text(root, change_set.diff_start, change_set.head, change_set.generated + change_set.version_bump_only)
 
 
 @dataclass(frozen=True)
@@ -347,9 +419,9 @@ class BlindReading:
     reader_names: tuple[str, ...]
 
 
-def explain_back(root: Path, base: str | None, head: str, guardrail_slug: str) -> BlindReading:
+def explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since_reviewed_head: str | None = None) -> BlindReading:
     """A selected blind-reading guardrail's readers and the one task they share: only the reviewed diff."""
-    scope = scope_change(root, base, head)
+    scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     if guardrail_slug not in scope.selection.selected:
         raise MalformedRecord(f"guardrail:{guardrail_slug} is not selected or no changed path is on its surfaces")
     guardrail = scope.selection.selected[guardrail_slug][0]
@@ -479,9 +551,11 @@ def run_hybrid_review(
     wanted: frozenset[str] | None = None,
     guardrails: Mapping[str, HybridGuardrail] | None = None,
     client_factory: ClientFactory = closed_question_client,
+    since_reviewed_head: str | None = None,
 ) -> HybridReview:
-    """The hybrid guardrails of every selected, applicable guardrail that has one (or only those `wanted`)."""
-    scope = scope_change(root, base, head)
+    """The hybrid guardrails of every selected, applicable guardrail that has one (or only those `wanted`); on a re-run, over
+    what changed `since_reviewed_head` the head last reviewed."""
+    scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
     guardrails = guardrails if guardrails is not None else hybrid_guardrails_in_force(root, scope.config.engine_guardrails)
     gate = disclosure_gate(root, scope.change_set.start, scope.config, scope.change_set.head)
     closed_questions = _closed_question_settings(scope.config, gate)
@@ -548,9 +622,12 @@ def write_run_log(
     cost: dict[str, Any] | None,
     now: datetime.datetime,
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
+    head: str = WORKING_TREE,
+    since_reviewed_head: str | None = None,
 ) -> Path:
-    """A new run log for the battery just run over the files on disk; its guardrails come from the scope, not from memory."""
-    scope = scope_change(root, base, today=now.date())
+    """A new run log for the battery just run; its guardrails come from the scope, not from memory, and it records the head
+    reviewed, from which the next re-run's `--since-reviewed-head` starts."""
+    scope = scope_change(root, base, head, today=now.date(), since_reviewed_head=since_reviewed_head)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
@@ -564,6 +641,8 @@ def write_run_log(
         not_applicable=scope.selection.not_applicable,
         not_blocking=scope.selection.not_blocking,
         cost=cost,
+        reviewed_head=git(root, "rev-parse", "--verify", "HEAD" if head == WORKING_TREE else f"{head}^{{commit}}").strip(),
+        reviewed_since=scope.change_set.since_reviewed_head,
     )
     path = root / run_log_path(log)
     try:

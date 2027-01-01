@@ -7,16 +7,16 @@ UUID in exactly one place.
 
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from convergence_engine_kernel.front_matter import split_front_matter
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary
+from convergence_engine_kernel.lint.checks import STANDARD_KINDS, RecordReference, RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import table_references
 from convergence_engine_kernel.record_kinds import RELATIONSHIP_FIELDS
 
-_DECISION_CITATION = re.compile(r"`decision:[a-z0-9][a-z0-9.-]*`")
+_DECISION_SLUG = re.compile(r"`decision:([a-z0-9][a-z0-9.-]*)`")
 
 
 @dataclass(frozen=True)
@@ -147,25 +147,93 @@ def parse_index_registry(path: str, text: str) -> IndexRegistry:
     return IndexRegistry(path=path, listed=table_references(split_front_matter(text).body))
 
 
-# The kinds whose every record is a standard; a registry is one unless it is an index.
-STANDARD_KINDS = frozenset({"guideline", "pattern"})
+# The kinds whose every record is a standard; a registry is one unless it is an index. A checklist is a standard too,
+# though its header keeps the Decisions that back it in related_records, so the governed_by checks pass it by.
+STANDARD_RECORD_KINDS = STANDARD_KINDS | {"checklist"}
 
 
 def check_standards_backed(local: list[RecordSummary], texts: dict[str, str], index_registry_paths: Iterable[str]) -> list[Finding]:
-    """A standard (a guideline, a pattern, or a registry that is not an index) names a Decision that backs it.
+    """A standard (a guideline, a pattern, a checklist, or a registry that is not an index) names a Decision that backs it.
 
-    It names one in `related_records` or cites one in its text as `decision:slug`; whether the Decision exists is the
-    reference and citation checks' question.
+    It names one in any header field (`governed_by` by its kind's section, though any field counts) or cites one in its
+    text as `decision:slug`; whether the Decision exists is the reference and citation checks' question.
     """
     indexes = set(index_registry_paths)
     findings: list[Finding] = []
     for summary in local:
-        is_standard = summary.kind_name in STANDARD_KINDS or (summary.kind_name == "registry" and summary.path not in indexes)
+        is_standard = summary.kind_name in STANDARD_RECORD_KINDS or (summary.kind_name == "registry" and summary.path not in indexes)
         if not is_standard:
             continue
         names_decision = any(reference.record_kind == "decision" for reference in summary.references)
-        if not names_decision and not _DECISION_CITATION.search(texts.get(summary.path, "")):
+        if not names_decision and not _DECISION_SLUG.search(texts.get(summary.path, "")):
             findings.append(
                 Finding("STANDARD_BACKED", summary.path, f"a {summary.kind_name} is a standard, so it names the Decision that backs it")
+            )
+    return findings
+
+
+# The living standards whose stored standing follows the Decisions that back them; a registry is one unless it is an index.
+STANDING_FOLLOWS_DECISIONS_KINDS = frozenset({"guideline", "pattern", "principle"})
+DRAFT_STANDING = "draft"
+
+
+def _named_decisions(summary: RecordSummary, text: str, decisions: Mapping[str, RecordSummary]) -> list[RecordSummary | None]:
+    """Each Decision a record names, by reference or by `decision:slug` in its text; None for one not found here."""
+    by_uuid = {decision.record_uuid: decision for decision in decisions.values()}
+    named: list[RecordSummary | None] = [
+        by_uuid.get(reference.record_uuid) for reference in summary.references if reference.record_kind == "decision"
+    ]
+    named += [decisions.get(match.group(1)) for match in _DECISION_SLUG.finditer(text)]
+    return named
+
+
+def _all_ratified(named: Sequence[RecordSummary | None]) -> bool:
+    return bool(named) and all(decision is not None and decision.ratified for decision in named)
+
+
+def check_draft_after_ratification(
+    local: list[RecordSummary],
+    installed: Iterable[RecordSummary],
+    texts: Mapping[str, str],
+    index_registry_paths: Iterable[str],
+    held_modules: Iterable[tuple[str, str, str]] = (),
+) -> list[Finding]:
+    """A standard still stored as draft once every Decision it names is ratified (DRAFT_AFTER_RATIFICATION, a warning):
+    ratifying the Decision moves what it backs to active (decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records).
+
+    A guideline, a pattern, a principle or a registry that is not an index counts the Decisions it names in its references
+    or cites in its text; a standard module (`held_modules`: its directory, its manifest's path and its standing) counts the
+    Decisions held inside it. One it names but that is not found here keeps it quiet: what cannot be read is not judged.
+    """
+    decisions = {summary.slug: summary for summary in [*local, *installed] if summary.kind_name == "decision"}
+    indexes = set(index_registry_paths)
+    findings: list[Finding] = []
+    for summary in local:
+        is_standard = summary.kind_name in STANDING_FOLLOWS_DECISIONS_KINDS or (
+            summary.kind_name == "registry" and summary.path not in indexes
+        )
+        if not is_standard or summary.standing != DRAFT_STANDING:
+            continue
+        if _all_ratified(_named_decisions(summary, texts.get(summary.path, ""), decisions)):
+            findings.append(
+                Finding(
+                    "DRAFT_AFTER_RATIFICATION",
+                    summary.path,
+                    f"standing is draft, but every Decision this {summary.kind_name} names is ratified; set it to active",
+                )
+            )
+    for module_root, manifest_path, standing in held_modules:
+        if standing != DRAFT_STANDING:
+            continue
+        inside: list[RecordSummary | None] = [
+            summary for summary in local if summary.kind_name == "decision" and summary.path.startswith(module_root + "/")
+        ]
+        if _all_ratified(inside):
+            findings.append(
+                Finding(
+                    "DRAFT_AFTER_RATIFICATION",
+                    manifest_path,
+                    "standing is draft, but every Decision the standard module holds is ratified; set it to active",
+                )
             )
     return findings

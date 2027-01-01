@@ -58,6 +58,7 @@ from convergence_engine_kernel.lint.module_checks import (
     module_root_of,
     module_roots,
 )
+from convergence_engine_kernel.lint.owned_file_checks import check_owned_files_in_folder, owned_file_paths
 from convergence_engine_kernel.lint.principle_checks import (
     check_decision_principles,
     check_ended_principles,
@@ -72,6 +73,7 @@ from convergence_engine_kernel.lint.read_point_checks import (
 )
 from convergence_engine_kernel.lint.relationship_checks import check_relationships
 from convergence_engine_kernel.lint.repository_checks import (
+    check_draft_after_ratification,
     check_index_registry,
     check_references,
     check_standards_backed,
@@ -149,7 +151,8 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
 
 
 # Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
-UNDECLARED_VOCABULARIES = ("battery-modes", "capabilities", "grant-effects", "grant-scopes")
+CAPABILITIES_VOCABULARY = "capabilities"
+UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
 
 
 def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
@@ -205,17 +208,27 @@ def _own_vocabulary(slug: str, paths: list[Path]) -> frozenset[str]:
     return frozenset(values)
 
 
+def known_capabilities(modules: LoadedModules) -> frozenset[str]:
+    """The capabilities a grant may name bare where `modules` are selected: the kernel's (registry:capabilities) and those the
+    selected standard modules' kinds are signed by."""
+    return read_vocabulary(CAPABILITIES_VOCABULARY) | modules.signing_capabilities
+
+
 def vocabularies_for(modules: LoadedModules, own_roots: Sequence[Path] = ()) -> Vocabularies:
     """Every vocabulary the kinds name: the kernel's own, then a selected standard module's `registries/{slug}.md`, then the
     repository's own (`own_roots`, nearest first), so a repository's own kind can use a vocabulary it holds. A
     vocabulary has one declarer: the repository's own registry of a slug the kernel or a standard module declares stops lint.
     For an extensible vocabulary, the kernel's values and every selected standard module's together (the repository's own
-    additions are read by lint with its records)."""
+    additions are read by lint with its records). The capabilities are the kernel's and those the selected standard modules'
+    kinds are signed by (`signed_by`), so a grant here may name them bare (guideline:members-and-grants § Grants)."""
     slugs = {field.vocabulary for kind in modules.kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
     found: dict[str, frozenset[str]] = {}
     for slug in sorted(slugs):
         if slug in EXTENSIBLE_VOCABULARIES:
             found[slug] = _extended_by_modules(slug, modules)
+            continue
+        if slug == CAPABILITIES_VOCABULARY:
+            found[slug] = known_capabilities(modules)
             continue
         own = _own_vocabulary_paths(slug, own_roots)
         try:
@@ -318,7 +331,7 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Re
     """A kind declared for workspaces (`repository: workspace` or `group`) has records only in a workspace, a repository
     whose `.engine-lint.yaml` names its `workspace_identity_file`; anywhere else, wherever the file sits, it is refused
     (KIND_REPOSITORY), so a workspace's records, personal data among them, never pass in an engine or the kernel."""
-    if config.workspace_identity_file is not None:
+    if config.is_workspace:
         return []
     roots = module_roots(files.paths)
     findings = []
@@ -342,11 +355,11 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Re
     return findings
 
 
-def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds) -> list[Finding]:
+def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, owned_paths: frozenset[str]) -> list[Finding]:
     """Content is recorded in a registered record kind, from its template (CONTENT_OUTSIDE_KINDS). Every Markdown file
     outside the governed directories (where UNRECOGNIZED_RECORD applies) is a record at its kind's home, a navigation
     `README.md`, a template (`*.template.md`), part of a standard module, Claude Code's own, under a directory whose name starts
-    with a dot, or listed in `content_exempt_paths`; anything else is free-form content."""
+    with a dot, listed in `content_exempt_paths`, or a file a record owns (`owned_paths`); anything else is free-form content."""
     roots = module_roots(files.paths)
     findings = []
     for relative in sorted(path for path in files.paths if path.endswith(".md")):
@@ -360,6 +373,7 @@ def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: Reco
             or module_root_of(relative, roots) is not None
             or path.parts[0] == CONDITIONAL_PARTS_DIRECTORY
             or relative in config.content_exempt_paths
+            or relative in owned_paths
             or _in_dirs(relative, config.content_exempt_paths)
             or kinds.locate(path) is not None
         ):
@@ -489,6 +503,21 @@ def _extend_vocabularies(files: RepositoryFiles, values: dict[str, frozenset[str
         values[slug] = merged
         findings += [Finding("VOCABULARY_EXTENSION", problem.label, problem.message) for problem in problems]
     return findings
+
+
+def _held_module_standings(files: RepositoryFiles) -> list[tuple[str, str, str]]:
+    """Each standard module this repository holds: its directory, its manifest's path and the standing it states; a
+    manifest that does not parse or states no standing is left to MODULE_MANIFEST."""
+    found = []
+    for root in module_roots(files.paths):
+        manifest_path = f"{root}/{MANIFEST_FILE}"
+        try:
+            raw = load_yaml(files.text(manifest_path))
+        except YAMLError:
+            continue
+        if isinstance(raw, dict) and isinstance(raw.get("standing"), str):
+            found.append((root, manifest_path, raw["standing"]))
+    return found
 
 
 def _own_facet_instances(files: RepositoryFiles) -> tuple[frozenset[str], list[Finding]]:
@@ -736,9 +765,9 @@ def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> lis
 
 
 def _check_signing_capabilities(kinds: RecordKinds, vocabularies: Vocabularies) -> list[Finding]:
-    """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kinds name capabilities
-    its own declaration registers (registry:capabilities), which the kernel's registry does not list."""
-    capabilities = vocabularies.of("capabilities")
+    """Every kind the kernel declares is signed under a capability its registry holds. A standard module's kind names, in its
+    `signed_by`, the capability it registers, which the kernel's registry does not list."""
+    capabilities = vocabularies.of(CAPABILITIES_VOCABULARY)
     kernel_declared = {raw["name"] for raw in kernel_declared_kinds()}
     return [
         Finding(
@@ -1135,12 +1164,17 @@ def lint_scope(
     kinds, vocabularies, declaration_findings = _with_held_kinds(files, modules, vocabularies)
 
     findings, local = _check_records(files, texts, config, kinds, vocabularies, changed)
+    # Only a workspace reads the files a record lists in owned_files as the record's; elsewhere they are content as before.
+    owned_paths = owned_file_paths(local) if config.is_workspace else frozenset()
+    findings = [finding for finding in findings if not (finding.check_id == "UNRECOGNIZED_RECORD" and finding.path in owned_paths)]
+    if config.is_workspace:
+        findings.extend(check_owned_files_in_folder(local))
     findings.extend(declaration_findings)
     installed = [*_installed_records(root, modules, vocabularies), *known_records]
     by_uuid = records_by_uuid(local, installed)
     deleted = deleted_files(root)
     findings.extend(_check_kind_repository(files, config, kinds))
-    findings.extend(_check_content_kinds(files, config, kinds))
+    findings.extend(_check_content_kinds(files, config, kinds, owned_paths))
     findings.extend(_check_declaration(files, modules, frozenset(config.severities)))
     findings.extend(_check_modules_held(files, config))
     findings.extend(_check_own_conditional_parts(files, modules))
@@ -1155,6 +1189,7 @@ def lint_scope(
     findings.extend(check_ended_principles(local, by_uuid))
     findings.extend(_check_index_registries(files, config, kinds, local))
     findings.extend(check_standards_backed(local, texts, config.index_registries))
+    findings.extend(check_draft_after_ratification(local, installed, texts, config.index_registries, _held_module_standings(files)))
     findings.extend(_check_configuration_described(files))
     findings.extend(_check_group_configuration(files))
     findings.extend(_check_engine_identity(files, config))
@@ -1170,6 +1205,7 @@ def lint_scope(
             _engine_uuid(files, config),
             changed,
             read_workspace or machine_workspace_reader(),
+            modules.module_slug_by_signed_kind,
         )
     )
     findings.extend(

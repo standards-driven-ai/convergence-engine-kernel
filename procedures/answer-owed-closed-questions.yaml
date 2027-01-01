@@ -1,6 +1,8 @@
 procedure_uuid: 8231b9ec-b425-4c7f-96e1-212ea720733f
 procedure_slug: answer-owed-closed-questions
 title: "Answer the closed questions owed to a review agent"
+governed_by:
+  - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery", section: "Standard Module Closed-Question Guardrails"}
 step_states:
   answered: done
   withdrawn: skipped

@@ -42,8 +42,8 @@ Findings are a numbered list. Each carries its location (`file:line`, or file an
 
 #### Verdict Classes
 
-- **`violation`:** a breach of a rule, a ruling or a guideline. Fixed, or explicitly waived by the ratifier, before the pull request opens.
-- **`escalation`:** a question the reviewer cannot answer from the standards. It names the question, who must answer it, and the owners the reviewer checked and found silent. A question an existing owner answers is a `violation` for under-research, not an escalation. Resolved or waived before the pull request opens.
+- **`violation`:** a breach of a rule, a ruling or a guideline. Fixed, or explicitly waived by the ratifier, before the pull request merges.
+- **`escalation`:** a question the reviewer cannot answer from the standards. It names the question, who must answer it, and the owners the reviewer checked and found silent. A question an existing owner answers is a `violation` for under-research, not an escalation. Resolved or waived before the pull request merges.
 - **`pending-approval`:** content awaiting a ratification only a person can give. It does not block the pull request; it is listed there and keeps the item out of force until ratified.
 - **`advisory`:** worth addressing; never blocks.
 

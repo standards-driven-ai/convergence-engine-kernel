@@ -49,7 +49,6 @@ class EngineMessageHeader:
     message_uuid: str
     request: str | None  # None only in the outbox, where no steward named a request
     engine: str
-    sequence: int
     sent_at: datetime.datetime
     framing_answers: tuple[FramingAnswer, ...]
 
@@ -123,7 +122,6 @@ def engine_message_text(draft: MessageDraft, header: EngineMessageHeader) -> str
         "ask": draft.ask,
         "engine": header.engine,
         "direction": TO_STEWARD,
-        "sequence": header.sequence,
         "kind": draft.kind,
         "reply_to": draft.reply_to,
         "authentication": "",

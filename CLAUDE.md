@@ -23,7 +23,7 @@ The shared kernel every convergence engine is built on. Today it holds the recor
 - **uv's cache lives in the repository** (`.uv-cache/`, git-ignored), so git applies this tree's configuration to uv's own clones. Run uv through `task`, or from the repository root.
 - **Python checks.** ruff lints and formats; mypy (strict) is the type gate and ty runs beside it (`task check`).
 - **Commit as you go.** The pre-commit hook runs lint, the reviewer-file check, ruff, mypy and ty, and reports every failure; `task pre-commit` adds the tests, runs before a pull request, and runs in CI on every pull request.
-- **Review battery.** Once the requested work is done, run the `review-battery` skill before the pull request opens (`guideline:review-battery` § When the Battery Runs). After changing a guardrail, `.engine-review.yaml` or `templates/review-agents/`, run `task review -- write-reviewers`, then `task harness -- install` so the harness has the rendered agents.
+- **Review battery.** Run the `review-battery` skill once, when the work is ready to merge: committed, and ratified or signed off where that is required (`guideline:review-battery` § When the Battery Runs). After changing a guardrail, `.engine-review.yaml` or `templates/review-agents/`, run `task review -- write-reviewers`, then `task harness -- install` so the harness has the rendered agents.
 
 ## Navigation
 

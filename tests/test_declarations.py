@@ -118,6 +118,7 @@ class TestKernelDeclaration:
             "guardrail",
             "guideline",
             "pattern",
+            "checklist",
             "principle",
             "tension",
             "consideration",

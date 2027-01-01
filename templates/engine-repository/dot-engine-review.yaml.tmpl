@@ -8,7 +8,7 @@ base: main
 generated_files: [uv.lock, .agent-definitions/agents/guard-*.md, .agent-definitions/skills/review-battery.md]
 
 surfaces:
-  records: [backlog/**, decisions/**, "guardrails/*.md", registries/**, engine.yaml]
+  records: [backlog/**, decisions/**, "guardrails/*.md", patterns/**, registries/**, engine.yaml]
   templates: [templates/**]
   tooling:
     - .githooks/**
@@ -31,6 +31,7 @@ guardrails:
   reference-integrity: [records, templates, guidance]
   reference-semantics: [records, templates, guidance]
   ratification-backing: [records, guidance]
+  standard-form: [records, guidance]  # patterns are under records, guidelines under guidance
   ruling-conformance: [all]
   versioning-semantics: [records, tooling]
   explain-back: [all]

@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from functools import cache, cached_property
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Protocol
 
 from convergence_engine_kernel.declarations import check_declaration, home_field_names
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
@@ -162,6 +162,12 @@ def _folder_day(match: re.Match[str]) -> datetime.date | None:
         return datetime.date(int(match.group("year")), int(match.group("month")), int(match.group("day")))
     except ValueError:
         return None
+
+
+class RecordLocator(Protocol):
+    """What places a repository path in its kind: one set of kinds, or the kinds in force in each of a repository's projects."""
+
+    def locate(self, relative_path: PurePosixPath) -> LocatedRecord | None: ...
 
 
 class RecordKinds:

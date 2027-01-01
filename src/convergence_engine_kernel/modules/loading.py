@@ -7,9 +7,9 @@ type broken, a principle defined twice and a kind or check ID claimed twice each
 the fix.
 """
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.declarations import check_declaration, declared_template_problems
@@ -39,7 +39,7 @@ from convergence_engine_kernel.modules.manifest import (
     ClosedQuestionProviderDeclaration,
     ModuleManifest,
 )
-from convergence_engine_kernel.modules.projects import project_of
+from convergence_engine_kernel.modules.projects import project_directories, project_of
 from convergence_engine_kernel.modules.requirements import requirement_problems, requirement_rings
 from convergence_engine_kernel.modules.resolution import checked_manifest
 from convergence_engine_kernel.modules.selection import (
@@ -60,6 +60,7 @@ from convergence_engine_kernel.modules.types import type_check
 from convergence_engine_kernel.record_kinds import (
     DECLARATION_FILE,
     ExtensionDeclaration,
+    LocatedRecord,
     RecordKinds,
     accepted_declarations,
     kernel_kinds,
@@ -150,6 +151,26 @@ class LoadedModules:
         return {
             provider.provider_slug: (module, provider) for module in self.modules for provider in module.manifest.closed_question_providers
         }
+
+    @property
+    def module_slug_by_signed_kind(self) -> dict[str, str]:
+        """Each kind a selected standard module declares with a `signed_by`, mapped to that module's slug: a grant may name the
+        kind's capability qualified by it (guideline:members-and-grants § Grants)."""
+        return {kind["name"]: module.manifest.module_slug for module, kind in self._signed_module_kinds()}
+
+    @property
+    def signing_capabilities(self) -> frozenset[str]:
+        """The capabilities the selected standard modules' kinds are signed by: known capabilities wherever they are selected."""
+        return frozenset(kind["signed_by"] for _, kind in self._signed_module_kinds())
+
+    def _signed_module_kinds(self) -> list[tuple[LoadedModule, dict[str, Any]]]:
+        return [
+            (module, kind)
+            for module in self.modules
+            if module.declaration is not None
+            for kind in module.declaration["kinds"]
+            if kind.get("signed_by") is not None
+        ]
 
     @property
     def check_ids(self) -> frozenset[str]:
@@ -393,6 +414,30 @@ def with_own_kinds(loaded: LoadedModules, root: Path, project: str | None = None
     module_declarations = [declaration for declaration in loaded.declarations if declaration.path is None]
     kinds, taken = accepted_declarations(module_declarations, [declaration for declaration in own if declaration is not None])
     return LoadedModules(modules=loaded.modules, kinds=kinds, declarations=taken, facet_instances=loaded.facet_instances)
+
+
+@dataclass(frozen=True)
+class KindsInForce:
+    """The kinds in force at each path of a repository, as lint reads them: a project's own for a path inside that project,
+    read relative to it, and the root's everywhere else."""
+
+    root_kinds: RecordKinds
+    project_kinds: Mapping[str, RecordKinds]
+
+    def locate(self, relative_path: PurePosixPath) -> LocatedRecord | None:
+        project = project_of(relative_path.as_posix(), tuple(self.project_kinds))
+        if project is None:
+            return self.root_kinds.locate(relative_path)
+        return self.project_kinds[project].locate(relative_path.relative_to(project))
+
+
+def kinds_in_force(root: Path) -> KindsInForce:
+    """The kinds in force at `root` and in each of its projects, the selected standard modules' included. Standard modules that
+    cannot be loaded stop the tool, so no record of theirs goes unrecognised."""
+    return KindsInForce(
+        load_selected_modules(root).kinds,
+        {project: load_selected_modules(root, project).kinds for project in project_directories(root)},
+    )
 
 
 def load_selected_modules(root: Path, project: str | None = None) -> LoadedModules:

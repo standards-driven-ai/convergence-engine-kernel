@@ -3,7 +3,7 @@ guardrail_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9
 guardrail_slug: external-claims
 title: "External Claims"
 record_schema_version: 1
-standing: draft
+standing: active
 review_pass: checklist
 related_records:
   - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}

@@ -2,7 +2,7 @@
 guideline_uuid: caa73328-4f82-42eb-a609-68ee87951f18
 guideline_slug: repository-routing
 title: "Repository Routing"
-record_schema_version: 1
+record_schema_version: 2
 standing: active
 ---
 

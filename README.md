@@ -2,7 +2,7 @@
 
 The shared kernel every convergence engine is built on: the three layers, the five steps, ratification, records and the guardrail contract, pinned by each engine at one commit. A convergence engine directs AI agents with ratified standards and guardrails so that independent sessions given the same request reach the same result; each engine covers one discipline in its own repository.
 
-> **Status:** early. The record kinds and header, the shared terms, members, grants and ratification, the standard module manifest, selection and lock, the review battery, the stop guard and the engine repository scaffold are in place, with the tools below. What is still open is listed in `backlog/`.
+The record kinds and header, the shared terms, members, grants and ratification, the standard module manifest, selection and lock, the review battery, the stop guard and the engine repository scaffold are in place, with the tools below. What is still open is listed in `backlog/`.
 
 ## Documentation index
 

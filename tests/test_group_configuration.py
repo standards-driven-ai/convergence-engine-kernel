@@ -84,11 +84,11 @@ def commit_all(root: Path) -> None:
     git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "settings")
 
 
-def group_workspace(root: Path, configuration: Mapping[str, Any] | None) -> Path:
-    """A repository holding its own members and grants, with the configuration committed on main."""
+def group_workspace(root: Path, configuration: Mapping[str, Any] | None, workspace_uuid: str = WORKSPACE) -> Path:
+    """A workspace holding its own members and grants, with its identity and configuration committed on main."""
     root.mkdir(parents=True, exist_ok=True)
     git(root, "init", "-q", "-b", "main")
-    (root / "README.md").write_text("workspace\n")
+    (root / "workspace.yaml").write_text(f"workspace_uuid: {workspace_uuid}\nworkspace_slug: group\nworkspace_name: Group\n")
     if configuration is not None:
         (root / GROUP_CONFIGURATION_FILE).write_text(yaml.safe_dump(dict(configuration)))
     commit_all(root)
@@ -303,8 +303,6 @@ class TestReading:
 
     def test_a_named_workspace_is_found_through_the_machines_directory(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         workspace = tmp_path / "group"
-        workspace.mkdir()
-        (workspace / "workspace.yaml").write_text(f"workspace_uuid: {WORKSPACE}\nworkspace_slug: group\nworkspace_name: Group\n")
         group_workspace(workspace, {"members": {MEMBER: {"other": {"decision_citation": "name-and-member-uuid"}}}})
         engine = tmp_path / "engine"
         engine.mkdir()

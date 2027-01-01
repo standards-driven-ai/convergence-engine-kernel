@@ -1,0 +1,37 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b4c-78ea-70aa-b8ba-785d45ef81bc
+ran_at: 2026-12-09T14:54:00Z
+branch: kernel/review-battery-timing
+mode: agentic
+reviewed_head: d88883ffc1fe075fdd8e8f3765f27276e9d28753
+reviewed_since: bb72590562c26e77ccbf93bcd13a81287f18a737
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: ratification-backing, class: violation, note: "re-run Decision edited after its 12:09:12Z mark; body no longer claims no approval needed; put to the ratifier"}
+  - {by: ruling-conformance, class: violation, note: "run log version ruling held only by a backlog item; recorded in the Decision's Consequences"}
+  - {by: versioning-semantics, class: violation, note: "run_log shape change without a raised version unbacked; same Consequences bullet"}
+  - {by: reference-semantics, class: violation, note: "backlog cited the ruling by a conversation's time; now cites the Decision"}
+  - {by: standards-conformance, class: violation, note: "commit-valued since parameter and field renamed since_reviewed_head"}
+  - {by: intake-completeness, class: violation, note: "schema-version question listed no owners checked; added"}
+  - {by: reference-semantics, class: advisory, note: "backlog misstated the kind's migration step and § Changing a Shape 3"}
+  - {by: token-efficiency, class: advisory, note: "backlog Why It Matters narrated the ruling; moved to Context to Resume"}
+  - {by: intake-completeness, class: advisory, note: "tests list and pre-commit counts stale in the description"}

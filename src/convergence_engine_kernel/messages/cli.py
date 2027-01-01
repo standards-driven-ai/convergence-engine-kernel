@@ -103,7 +103,7 @@ def _draft(arguments: argparse.Namespace) -> MessageDraft:
 
 def _report(outcome: SendOutcome) -> int:
     if isinstance(outcome, Sent):
-        print(f"sent {outcome.message_uuid} (sequence {outcome.sequence}, framing_check: {outcome.framing_check})")
+        print(f"sent {outcome.message_uuid} (framing_check: {outcome.framing_check})")
         if outcome.kept_in_outbox:
             print(
                 f"No steward started this session, so the message is kept in {OUTBOX}/{OUTBOX_REQUEST}/ and nothing will "
@@ -153,10 +153,6 @@ def main(
                 print(f"rejected {message_uuid}: {why}")
             for stored in inbox.unread:
                 print(stored.text.rstrip() + "\n")
-            if inbox.gap_at is not None:
-                print(
-                    f"sequence {inbox.gap_at} has not arrived; later messages wait until it does. Tell the steward in a `blocked` message."
-                )
             if not inbox.unread:
                 print("no unread messages")
             return 0

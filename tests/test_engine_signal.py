@@ -79,6 +79,7 @@ from convergence_engine_kernel.messages.operations import (
 from convergence_engine_kernel.messages.transport import (
     AlreadyAcknowledged,
     DirectoryQueue,
+    StoredMessage,
     StreamAddress,
     require_address,
     transport_at,
@@ -90,6 +91,7 @@ from convergence_engine_kernel.review.hybrid.closed_questions import (
     RetryPolicy,
     YesNoAnswer,
 )
+from tests.conftest import fixed_uuid
 
 REQUEST = "0190b8a0-0000-7000-8000-000000000001"
 ENGINE_SLUG = "software-design"
@@ -150,22 +152,19 @@ def sent_headers(queue: Path) -> list[dict[str, Any]]:
     return [read_message(path.read_text(encoding="utf-8"))[0] for path in sorted(directory.iterdir())]
 
 
-def steward_writes(queue: Path, sequence: int, message_uuid: str, **header: object) -> None:
+def steward_writes(queue: Path, message_uuid: str, **header: object) -> None:
     fields: dict[str, object] = {
         "message_uuid": message_uuid,
         "request": REQUEST,
         "engine": ENGINE_SLUG,
         "direction": TO_ENGINE,
-        "sequence": sequence,
         "kind": "answer",
         "holder_epoch": 1,
         "authentication": "",
     } | header
     directory = queue / REQUEST / ENGINE_SLUG / TO_ENGINE / "messages"
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / f"{sequence:06d}-{message_uuid}.md").write_text(
-        f"---\n{yaml.safe_dump(fields)}---\n\nUse the blue mark.\n", encoding="utf-8"
-    )
+    (directory / f"{message_uuid}.md").write_text(f"---\n{yaml.safe_dump(fields)}---\n\nUse the blue mark.\n", encoding="utf-8")
 
 
 def steward_uuid(number: int) -> str:
@@ -286,12 +285,12 @@ def test_identifiers_that_are_not_identifiers_are_refused() -> None:
 
 def test_the_message_file_carries_the_header_in_utc_and_the_body() -> None:
     answers = (FramingAnswer(0, False, SERVICE, "m", 0.5), FramingAnswer(1, True, REVIEW_AGENT, "small", 3.0))
-    header = EngineMessageHeader(steward_uuid(1), REQUEST, ENGINE_SLUG, 4, NOW, answers)
+    header = EngineMessageHeader(steward_uuid(1), REQUEST, ENGINE_SLUG, NOW, answers)
     text = engine_message_text(a_need(), header)
     parsed, body = read_message(text)
     assert "sent_at: 2026-12-08T09:30:00Z" in text
     assert parsed["direction"] == TO_STEWARD
-    assert parsed["sequence"] == 4
+    assert "sequence" not in parsed
     assert parsed["framing_check"] == PASSED
     assert parsed["authentication"] == ""
     assert parsed["fields"] == dict(a_need().fields)
@@ -301,7 +300,7 @@ def test_the_message_file_carries_the_header_in_utc_and_the_body() -> None:
 
 
 def test_a_message_whose_last_answer_is_no_is_marked_failed() -> None:
-    header = EngineMessageHeader(steward_uuid(1), REQUEST, ENGINE_SLUG, 1, NOW, (FramingAnswer(2, False, SERVICE, "m", 0.5),))
+    header = EngineMessageHeader(steward_uuid(1), REQUEST, ENGINE_SLUG, NOW, (FramingAnswer(2, False, SERVICE, "m", 0.5),))
     assert header.framing_check == FAILED
 
 
@@ -401,25 +400,71 @@ def stream(direction: str = TO_STEWARD) -> StreamAddress:
     return StreamAddress(REQUEST, ENGINE_SLUG, direction)
 
 
-def test_the_sender_numbers_its_stream_from_one_with_no_gaps(queue: Path) -> None:
+def messages_directory(queue: Path, direction: str = TO_STEWARD) -> Path:
+    return queue / REQUEST / ENGINE_SLUG / direction / "messages"
+
+
+def acknowledgements_directory(queue: Path, direction: str = TO_ENGINE) -> Path:
+    return queue / REQUEST / ENGINE_SLUG / direction / "acknowledgements"
+
+
+def acknowledgement_of(queue: Path, message_uuid: str) -> dict[str, Any]:
+    [written] = acknowledgements_directory(queue).glob(f"{message_uuid}-*.yaml")
+    loaded: dict[str, Any] = yaml.safe_load(written.read_text())
+    return loaded
+
+
+def merged(*hosts: Path, into: Path) -> Path:
+    """The queues two hosts wrote, each on its own branch, merged: refused, as git would conflict, if a path is written twice."""
+    for host in hosts:
+        for written in sorted(path for path in host.rglob("*") if path.is_file()):
+            target = into / written.relative_to(host)
+            assert not target.exists(), f"{target.relative_to(into)} is written by two hosts"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(written.read_bytes())
+    return into
+
+
+def test_a_message_is_named_by_its_uuid_and_the_path_returned_is_the_file_written(queue: Path) -> None:
     transport = DirectoryQueue(queue)
-    for number in (1, 2, 3):
-        transport.append_message(stream(), steward_uuid(number), lambda sequence: f"message {sequence}\n")
-    assert [(stored.sequence, stored.text) for stored in transport.messages(stream())] == [
-        (1, "message 1\n"),
-        (2, "message 2\n"),
-        (3, "message 3\n"),
-    ]
-    names = sorted(path.name for path in (queue / REQUEST / ENGINE_SLUG / TO_STEWARD / "messages").iterdir())
-    assert names == [f"{number:06d}-{steward_uuid(number)}.md" for number in (1, 2, 3)]
+    path = transport.append_message(stream(), steward_uuid(1), "message 1\n")
+    assert path == messages_directory(queue) / f"{steward_uuid(1)}.md"
+    assert path.read_text(encoding="utf-8") == "message 1\n"
+    assert transport.messages(stream()) == [StoredMessage(steward_uuid(1), "message 1\n")]
 
 
-def test_concurrent_senders_never_share_or_skip_a_sequence(queue: Path) -> None:
+def test_messages_are_in_the_order_of_their_uuids_whatever_order_they_arrive_in(queue: Path) -> None:
+    transport = DirectoryQueue(queue)
+    for number in (3, 1, 2):
+        transport.append_message(stream(), steward_uuid(number), f"message {number}\n")
+    assert [stored.text for stored in transport.messages(stream())] == ["message 1\n", "message 2\n", "message 3\n"]
+
+
+def test_two_hosts_writing_one_stream_never_write_the_same_path_and_merge_in_order(tmp_path: Path) -> None:
+    first, second = DirectoryQueue(tmp_path / "first-host"), DirectoryQueue(tmp_path / "second-host")
+    for number in range(1, 7):  # minted in time order, alternating between the hosts
+        (first if number % 2 else second).append_message(stream(), steward_uuid(number), f"message {number}\n")
+    first.add_acknowledgement(stream(), steward_uuid(1), steward_uuid(101), "outcome: acted-on\n")
+    second.add_acknowledgement(stream(), steward_uuid(2), steward_uuid(102), "outcome: deferred\n")
+    queue = DirectoryQueue(merged(first.root, second.root, into=tmp_path / "merged"))
+    assert [stored.message_uuid for stored in queue.messages(stream())] == [steward_uuid(number) for number in range(1, 7)]
+    assert queue.acknowledged(stream()) == frozenset({steward_uuid(1), steward_uuid(2)})
+
+
+def test_two_hosts_acknowledging_one_message_merge_and_it_counts_once(tmp_path: Path) -> None:
+    first, second = DirectoryQueue(tmp_path / "first-host"), DirectoryQueue(tmp_path / "second-host")
+    first.add_acknowledgement(stream(TO_ENGINE), steward_uuid(1), steward_uuid(101), "outcome: acted-on\n")
+    second.add_acknowledgement(stream(TO_ENGINE), steward_uuid(1), steward_uuid(102), "outcome: acted-on\n")
+    queue = DirectoryQueue(merged(first.root, second.root, into=tmp_path / "merged"))
+    assert queue.acknowledged(stream(TO_ENGINE)) == frozenset({steward_uuid(1)})
+
+
+def test_concurrent_senders_on_one_host_each_keep_their_message(queue: Path) -> None:
     transport = DirectoryQueue(queue)
 
     def send_ten(writer: int) -> None:
         for number in range(10):
-            transport.append_message(stream(), steward_uuid(writer * 100 + number), lambda sequence: f"{sequence}\n")
+            transport.append_message(stream(), steward_uuid(writer * 100 + number), f"{writer * 100 + number}\n")
 
     threads = [threading.Thread(target=send_ten, args=(writer,)) for writer in range(8)]
     for thread in threads:
@@ -427,16 +472,57 @@ def test_concurrent_senders_never_share_or_skip_a_sequence(queue: Path) -> None:
     for thread in threads:
         thread.join()
     stored = transport.messages(stream())
-    assert [message.sequence for message in stored] == list(range(1, 81))
-    assert all(message.text == f"{message.sequence}\n" for message in stored)
+    expected = sorted(writer * 100 + number for writer in range(8) for number in range(10))
+    assert [message.message_uuid for message in stored] == [steward_uuid(number) for number in expected]
+    assert all(message.text == f"{int(message.message_uuid[-12:])}\n" for message in stored)
 
 
-def test_an_acknowledgement_is_added_once(queue: Path) -> None:
+def test_a_message_uuid_already_in_the_stream_is_refused_and_the_first_kept(queue: Path) -> None:
     transport = DirectoryQueue(queue)
-    transport.add_acknowledgement(stream(TO_ENGINE), steward_uuid(1), "outcome: acted-on\n")
+    transport.append_message(stream(), steward_uuid(1), "first\n")
+    with pytest.raises(InvalidArgument, match="already holds a message"):
+        transport.append_message(stream(), steward_uuid(1), "second\n")
+    assert transport.messages(stream()) == [StoredMessage(steward_uuid(1), "first\n")]
+
+
+@pytest.mark.parametrize("identifier", [fixed_uuid(1, 4), "01", f"{steward_uuid(1)}/x"])
+def test_a_queue_file_is_named_only_by_a_time_ordered_uuid(queue: Path, identifier: str) -> None:
+    transport = DirectoryQueue(queue)
+    with pytest.raises(InvalidArgument, match="time-ordered"):
+        transport.append_message(stream(), identifier, "text\n")
+    with pytest.raises(InvalidArgument, match="time-ordered"):
+        transport.add_acknowledgement(stream(), steward_uuid(1), identifier, "outcome: acted-on\n")
+    with pytest.raises(InvalidArgument, match="time-ordered"):
+        transport.add_acknowledgement(stream(), identifier, steward_uuid(2), "outcome: acted-on\n")
+    assert not (queue / REQUEST).exists()
+
+
+def test_an_acknowledgement_is_named_by_its_own_uuid_and_added_once(queue: Path) -> None:
+    transport = DirectoryQueue(queue)
+    path = transport.add_acknowledgement(stream(TO_ENGINE), steward_uuid(1), steward_uuid(101), "outcome: acted-on\n")
+    assert path == acknowledgements_directory(queue) / f"{steward_uuid(1)}-{steward_uuid(101)}.yaml"
+    assert path.read_text(encoding="utf-8") == "outcome: acted-on\n"
     assert transport.acknowledged(stream(TO_ENGINE)) == frozenset({steward_uuid(1)})
     with pytest.raises(AlreadyAcknowledged):
-        transport.add_acknowledgement(stream(TO_ENGINE), steward_uuid(1), "outcome: acted-on\n")
+        transport.add_acknowledgement(stream(TO_ENGINE), steward_uuid(1), steward_uuid(102), "outcome: acted-on\n")
+    assert [written.name for written in acknowledgements_directory(queue).iterdir()] == [path.name]
+
+
+@pytest.mark.parametrize(
+    ("directory", "name", "read"),
+    [
+        ("messages", f"000001-{steward_uuid(1)}.md", DirectoryQueue.messages),
+        ("acknowledgements", f"{steward_uuid(1)}.yaml", DirectoryQueue.acknowledged),
+    ],
+)
+def test_a_file_in_the_earlier_layout_is_refused_not_skipped(
+    queue: Path, directory: str, name: str, read: Callable[[DirectoryQueue, StreamAddress], object]
+) -> None:
+    written = queue / REQUEST / ENGINE_SLUG / TO_STEWARD / directory / name
+    written.parent.mkdir(parents=True)
+    written.write_text("outcome: acted-on\n")
+    with pytest.raises(MalformedRecord, match="earlier layout"):
+        read(DirectoryQueue(queue), stream())
 
 
 def test_an_empty_stream_has_no_messages_and_no_acknowledgements(queue: Path) -> None:
@@ -491,7 +577,7 @@ def test_outside_an_engine_checkout_the_tool_refuses(tmp_path: Path) -> None:
 def test_a_message_that_passes_is_sent_once_and_its_draft_removed(engine_root: Path, queue: Path) -> None:
     service, asked = answering(True)
     outcome = send_message(steward_session(engine_root, queue), a_need(), KINDS, PATTERN, service)
-    assert isinstance(outcome, Sent) and outcome.sequence == 1 and outcome.framing_check == PASSED and not outcome.kept_in_outbox
+    assert isinstance(outcome, Sent) and outcome.framing_check == PASSED and not outcome.kept_in_outbox
     assert asked == [0]
     [header] = sent_headers(queue)
     assert header["framing_check"] == PASSED and header["request"] == REQUEST and header["engine"] == ENGINE_SLUG
@@ -602,31 +688,29 @@ def test_with_no_steward_a_checked_message_is_kept_in_the_outbox(engine_root: Pa
 
 def test_the_inbox_takes_a_question_from_the_steward(engine_root: Path, queue: Path) -> None:
     session = steward_session(engine_root, queue)
-    steward_writes(queue, 1, steward_uuid(1), kind="question")
+    steward_writes(queue, steward_uuid(1), kind="question")
     inbox = read_inbox(session, KINDS)
     assert [stored.message_uuid for stored in inbox.unread] == [steward_uuid(1)] and inbox.rejected == []
 
 
 def test_the_inbox_lists_unread_mail_in_order_and_an_acknowledged_message_is_not_offered_again(engine_root: Path, queue: Path) -> None:
     session = steward_session(engine_root, queue)
-    steward_writes(queue, 1, steward_uuid(1))
-    steward_writes(queue, 2, steward_uuid(2), kind="cancel")
+    steward_writes(queue, steward_uuid(1))
+    steward_writes(queue, steward_uuid(2), kind="cancel")
     assert [stored.message_uuid for stored in read_inbox(session, KINDS).unread] == [steward_uuid(1), steward_uuid(2)]
     acknowledge(session, steward_uuid(1), ACTED_ON, "used the blue mark")
     acknowledge(session, steward_uuid(2), DEFERRED, "finishing the current commit first")
     inbox = read_inbox(session, KINDS)
-    assert inbox.unread == [] and inbox.rejected == [] and inbox.gap_at is None
+    assert inbox.unread == [] and inbox.rejected == []
     with pytest.raises(AlreadyAcknowledged):
         acknowledge(session, steward_uuid(1), ACTED_ON, "again")
-    acknowledgement = yaml.safe_load(
-        (queue / REQUEST / ENGINE_SLUG / TO_ENGINE / "acknowledgements" / f"{steward_uuid(2)}.yaml").read_text()
-    )
+    acknowledgement = acknowledgement_of(queue, steward_uuid(2))
     assert acknowledgement["outcome"] == DEFERRED and acknowledgement["note"] == "finishing the current commit first"
 
 
 def test_acknowledging_needs_a_note_and_a_message_that_exists(engine_root: Path, queue: Path) -> None:
     session = steward_session(engine_root, queue)
-    steward_writes(queue, 1, steward_uuid(1))
+    steward_writes(queue, steward_uuid(1))
     with pytest.raises(InvalidArgument, match="--reason"):
         acknowledge(session, steward_uuid(1), DEFERRED, " ")
     with pytest.raises(InvalidArgument, match="no message"):
@@ -635,11 +719,11 @@ def test_acknowledging_needs_a_note_and_a_message_that_exists(engine_root: Path,
 
 def test_unreadable_mail_is_rejected_where_the_steward_sees_it(engine_root: Path, queue: Path) -> None:
     session = steward_session(engine_root, queue)
-    steward_writes(queue, 1, steward_uuid(1), kind="need")  # an engine's kind
-    steward_writes(queue, 2, steward_uuid(2), engine="another-engine")
-    steward_writes(queue, 3, steward_uuid(3), holder_epoch="one")
+    steward_writes(queue, steward_uuid(1), kind="need")  # an engine's kind
+    steward_writes(queue, steward_uuid(2), engine="another-engine")
+    steward_writes(queue, steward_uuid(3), holder_epoch="one")
     directory = queue / REQUEST / ENGINE_SLUG / TO_ENGINE / "messages"
-    (directory / f"000004-{steward_uuid(4)}.md").write_text("no header\n", encoding="utf-8")
+    (directory / f"{steward_uuid(4)}.md").write_text("no header\n", encoding="utf-8")
     inbox = read_inbox(session, KINDS)
     assert inbox.unread == []
     reasons = dict(inbox.rejected)
@@ -648,14 +732,13 @@ def test_unreadable_mail_is_rejected_where_the_steward_sees_it(engine_root: Path
     assert "holder_epoch" in reasons[steward_uuid(3)]
     assert "no header" in reasons[steward_uuid(4)]
     for number in (1, 2, 3, 4):
-        acknowledgement = (queue / REQUEST / ENGINE_SLUG / TO_ENGINE / "acknowledgements" / f"{steward_uuid(number)}.yaml").read_text()
-        assert yaml.safe_load(acknowledgement)["outcome"] == REJECTED
+        assert acknowledgement_of(queue, steward_uuid(number))["outcome"] == REJECTED
 
 
 def test_a_message_from_a_replaced_holder_is_refused(engine_root: Path, queue: Path) -> None:
     session = steward_session(engine_root, queue)
-    steward_writes(queue, 1, steward_uuid(1), holder_epoch=2)
-    steward_writes(queue, 2, steward_uuid(2), holder_epoch=1)
+    steward_writes(queue, steward_uuid(1), holder_epoch=2)
+    steward_writes(queue, steward_uuid(2), holder_epoch=1)
     inbox = read_inbox(session, KINDS)
     assert [stored.message_uuid for stored in inbox.unread] == [steward_uuid(1)]
     assert inbox.rejected == [
@@ -663,15 +746,13 @@ def test_a_message_from_a_replaced_holder_is_refused(engine_root: Path, queue: P
     ]
 
 
-def test_a_gap_in_the_stream_is_reported_and_later_mail_waits(engine_root: Path, queue: Path) -> None:
+def test_a_message_merged_late_is_listed_in_its_place_and_nothing_waits_for_it(engine_root: Path, queue: Path) -> None:
     session = steward_session(engine_root, queue)
-    steward_writes(queue, 1, steward_uuid(1))
-    steward_writes(queue, 3, steward_uuid(3))
-    inbox = read_inbox(session, KINDS)
-    assert inbox.gap_at == 2
-    assert [stored.message_uuid for stored in inbox.unread] == [steward_uuid(1)]
-    steward_writes(queue, 2, steward_uuid(2))
-    assert [stored.sequence for stored in read_inbox(session, KINDS).unread] == [1, 2, 3]
+    steward_writes(queue, steward_uuid(1))
+    steward_writes(queue, steward_uuid(3))
+    assert [stored.message_uuid for stored in read_inbox(session, KINDS).unread] == [steward_uuid(1), steward_uuid(3)]
+    steward_writes(queue, steward_uuid(2))
+    assert [stored.message_uuid for stored in read_inbox(session, KINDS).unread] == [steward_uuid(number) for number in (1, 2, 3)]
 
 
 def test_with_no_steward_there_is_no_inbox_and_no_wait(engine_root: Path) -> None:
@@ -689,7 +770,7 @@ def test_a_wait_returns_when_mail_arrives_and_not_before(engine_root: Path, queu
     def sleep(seconds: float) -> None:
         naps.append(seconds)
         if len(naps) == 3:
-            steward_writes(queue, 1, steward_uuid(1))
+            steward_writes(queue, steward_uuid(1))
 
     assert wait_for_mail(session, sleep, 0.5, None)
     assert naps == [0.5, 0.5, 0.5]
@@ -740,7 +821,7 @@ def test_the_command_line_tells_the_person_when_there_is_no_steward(engine_root:
 
 def test_the_command_line_reads_acknowledges_and_waits(engine_root: Path, queue: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert run_cli(engine_root, queue, "wait", "--timeout-seconds", "0") == cli.EXIT_REVISE
-    steward_writes(queue, 1, steward_uuid(1))
+    steward_writes(queue, steward_uuid(1))
     assert run_cli(engine_root, queue, "wait") == 0
     assert capsys.readouterr().out.strip().endswith(wake_sentence(REQUEST))
     assert run_cli(engine_root, queue, "inbox") == 0
@@ -769,7 +850,7 @@ def test_send_answer_inbox_ack_and_wait_across_two_processes(engine_root: Path, 
     answered = engine_signal(engine_root, queue, "answer", draft_uuid, "yes", "--model", "small-model", "--seconds", "2.5")
     assert answered.returncode == 0, answered.stderr
     [header] = sent_headers(queue)
-    assert header["framing_check"] == PASSED and header["sequence"] == 1
+    assert header["framing_check"] == PASSED and "sequence" not in header
 
     waiting = subprocess.Popen(
         [
@@ -788,7 +869,7 @@ def test_send_answer_inbox_ack_and_wait_across_two_processes(engine_root: Path, 
         text=True,
         env={**os.environ, QUEUE_VARIABLE: queue.as_uri(), REQUEST_VARIABLE: REQUEST},
     )
-    steward_writes(queue, 1, steward_uuid(1), reply_to=str(header["message_uuid"]))
+    steward_writes(queue, steward_uuid(1), reply_to=str(header["message_uuid"]))
     output, _ = waiting.communicate(timeout=30)
     assert waiting.returncode == 0
     assert output.strip() == wake_sentence(REQUEST)

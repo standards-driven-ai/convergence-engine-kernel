@@ -1,0 +1,46 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b3c-4630-703e-82db-a143db58e2ec
+ran_at: 2026-12-09T14:36:00Z
+branch: kernel/module-signing
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+    REF_RESOLVES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "a signer's deny matched delegation by exact name only; now under either name"}
+  - {by: intake-completeness, class: violation, note: "ratify, sign-statement and gate read only the root's kinds; now each record's project"}
+  - {by: intake-completeness, class: violation, note: "selection and lock files were not root-signed; added to the governing files"}
+  - {by: ruling-conformance, class: violation, note: "a qualified grant read the declaring module from the record's place; now covered_as.module_slug"}
+  - {by: decision-retrospective, class: violation, note: "ratify-result narrowed by result_kinds was not weighed; added with two other options"}
+  - {by: decision-retrospective, class: violation, note: "bare-name widening unrecorded; in the Decision and a backlog item"}
+  - {by: versioning-semantics, class: violation, note: "the earlier Decision was related, not extended; now extends"}
+  - {by: reference-semantics, class: violation, note: "a guideline cited a section for a rule it did not state; stated there"}
+  - {by: reference-semantics, class: violation, note: "a backlog line claimed the Decision left open gaps it does not name; narrowed"}
+  - {by: reference-integrity, class: violation, note: "tool behaviour restated without its owner; cites artifact-types § Standard Module Selection and Lock"}
+  - {by: reference-integrity, class: violation, note: "the Decision's closing bullet omitted owners of three rules; all named"}
+  - {by: standards-conformance, class: violation, note: "gate, sign-statement and project lint config untested; tests added"}
+  - {by: standards-conformance, class: violation, note: "ratify fallback misdescribed and untested; ratify now stops, with a test"}
+  - {by: standards-conformance, class: violation, note: "stale --capability help and misleading names; renamed and reworded"}
+  - {by: ruling-conformance, class: violation, note: "Decision and guidelines disagreed with code on project reading and deny in delegation; aligned"}
+  - {by: intake-completeness, class: violation, note: "no Requested section and questions without owners checked; added and retitled"}
+  - {by: privacy-and-forbidden-names, class: violation, note: "a general sentence named a specific engine; made generic"}
+  - {by: explain-back, class: advisory, note: "duplicate --capability had no test; added"}

@@ -1,0 +1,32 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b8d-93ff-7699-ae07-5dfed5ce26f6
+ran_at: 2026-12-09T16:05:00Z
+branch: records/standing-active
+mode: agentic
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: intake-completeness, class: violation, note: "ledger entries 2 and 3 lacked a state; marked done and ratification listed as its own ask"}
+  - {by: external-claims, class: advisory, note: "example attributed a surface reading to a real member; example now illustrative with a placeholder attester"}
+  - {by: reference-semantics, class: advisory, note: "same example attestation; fixed by the same change"}
+  - {by: reference-integrity, class: advisory, note: "web-source form now cites artifact-types/registry.md § Citing Sources; Applies To points at the guideline instead of copying its list of surfaces"}
+  - {by: standards-conformance, class: advisory, note: "Decision's Challenge Statement narrated the review; restated as the lasting conflict; option reasons the Rationale weighed now listed under their options"}
+  - {by: ruling-conformance, class: advisory, note: "same Decision form fixes; guideline no longer repeats the pattern's date-alone rule"}

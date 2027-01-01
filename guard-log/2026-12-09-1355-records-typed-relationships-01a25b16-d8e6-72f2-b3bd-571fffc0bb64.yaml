@@ -1,0 +1,38 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a25b16-d8e6-72f2-b3bd-571fffc0bb64
+ran_at: 2026-12-09T13:55:00Z
+branch: records/typed-relationships
+mode: agentic
+lint:
+  findings:
+    DECISION_PRINCIPLES: 1
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: ruling-conformance, class: violation, note: "a kind-level Decision kept in a standard's related_records restated the kind's relation; the step now drops it"}
+  - {by: reference-integrity, class: violation, note: "the same restatement; the templates and Pattern fields restated rule 5 without naming it"}
+  - {by: ratification-backing, class: violation, note: "the Decision kept its mark after text was added past the ratifier's answers; the mark is withdrawn pending approval"}
+  - {by: intake-completeness, class: violation, note: "two lint gaps were deferred without the ratifier or a backlog item; now asked and recorded"}
+  - {by: standards-conformance, class: violation, note: "the gaps had no backlog item"}
+  - {by: external-claims, class: violation, note: "the Rationale claimed what every repository reads, uncited"}
+  - {by: explain-back, class: advisory, note: "a string YAML reads as another type was written bare; the non-scalar refusal was untested"}
+  - {by: standards-conformance, class: advisory, note: "the per-kind Decision lookup and the boolean refusal were untested"}
+  - {by: reference-semantics, class: advisory, note: "the Decision overstated rule 5; the Guideline and Pattern fields named a narrower rule than STANDARD_BACKED runs"}
+  - {by: decision-retrospective, class: advisory, note: "the frozen copy of the kinds' Decisions named neither its source nor why"}
+  - {by: token-efficiency, class: advisory, note: "the Consequences bullet repeated a disadvantage"}

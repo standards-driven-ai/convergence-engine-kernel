@@ -6,7 +6,8 @@ Pure. Each requirement names a changed path and the members any one of whom may 
 - a changed member record, its keys added or retired among it: that member; a new member record, or one whose every key
   is replaced (re-founding lost keys): the root. A member record is retired, never removed;
 - the files that decide how records are read and checked (the review and lint configuration, wherever they sit, the
-  kinds' declaration, `.gitattributes`): the root.
+  kinds' declaration, `.gitattributes`, and the selection of standard modules and its lock, at the root or in a project,
+  which decide the kinds in force): the root.
 """
 
 from collections.abc import Callable, Iterable, Mapping
@@ -15,11 +16,12 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.record_kinds import MEMBER_KIND, RecordKinds
+from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE
+from convergence_engine_kernel.record_kinds import MEMBER_KIND, RecordLocator
 
 ReadBytes = Callable[[str], bytes | None]
 UNNAMED_SIGNER = "(a mark naming no member)"
-GOVERNING_FILE_NAMES = (".engine-lint.yaml", ".engine-review.yaml", ".gitattributes", "record-kinds.yaml")
+GOVERNING_FILE_NAMES = (".engine-lint.yaml", ".engine-review.yaml", ".gitattributes", "record-kinds.yaml", SELECTION_FILE, LOCK_FILE)
 PUBLIC_KEY_TYPES = (
     "ssh-ed25519",
     "sk-ssh-ed25519@openssh.com",
@@ -103,7 +105,7 @@ def is_governing_file(path: str) -> bool:
 
 
 def requirements(
-    paths: Iterable[str], before: ReadBytes, after: ReadBytes, kinds: RecordKinds, roots: frozenset[str]
+    paths: Iterable[str], before: ReadBytes, after: ReadBytes, kinds: RecordLocator, roots: frozenset[str]
 ) -> tuple[list[Requirement], list[Refusal]]:
     """Every statement the changed `paths` need, and every change no statement can make acceptable."""
     needed: list[Requirement] = []

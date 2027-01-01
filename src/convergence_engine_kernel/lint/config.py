@@ -61,6 +61,11 @@ class LintConfig:
         None  # where the classified standard modules sit; checks their values and places (MODULE_CLASSIFICATION)
     )
 
+    @property
+    def is_workspace(self) -> bool:
+        """A workspace names its identity file; the kernel, the standards repository, an engine and the steward do not."""
+        return self.workspace_identity_file is not None
+
 
 def _string_list(raw: dict[str, Any], key: str) -> tuple[str, ...]:
     value = raw.get(key, [])
@@ -176,6 +181,23 @@ def _grant_settings(raw: dict[str, Any]) -> dict[str, Any]:
         "grant_expiry_required": expiry_required,
         "workspace_identity_file": identity_file,
     }
+
+
+def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str | None:
+    """The members_and_grants_workspace_uuid a `.engine-lint.yaml`'s text names; None when the file is absent or names
+    none. MalformedRecord, naming `source`, when it does not parse or the value is not a workspace's UUID."""
+    if text is None:
+        return None
+    try:
+        raw = load_yaml(text)
+    except YAMLError as error:
+        raise MalformedRecord(f"{CONFIG_FILE} {source} does not parse: {str(error).splitlines()[0]}") from error
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise MalformedRecord(f"{CONFIG_FILE} {source} must be a mapping")
+    workspace_uuid: str | None = _grant_settings(raw)["members_and_grants_workspace_uuid"]
+    return workspace_uuid
 
 
 def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[str] = frozenset()) -> LintConfig:
