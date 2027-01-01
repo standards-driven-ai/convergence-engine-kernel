@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [vocabulary, guardrails]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 1a37cb35-0951-4b92-ad35-0e31bcabe26e, document_title: "A waiver lets one lint or guardrail finding pass, signed, with an optional expiry", section: Decision}
 cites_decisions:
