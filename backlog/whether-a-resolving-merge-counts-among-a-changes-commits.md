@@ -23,7 +23,7 @@ A rule for `CHANGE_DOCUMENTS_IN_COMMITS`: whether the paths a resolving merge ch
 
 ## Why It Matters
 
-A Change whose documents changed only where a resolving merge took the other side's text cannot list them without the check finding a document its commits never touch, and a reader of the Change is not told the merge changed them. The merge of origin/main into kernel #17 met this: its Change lists only what its own commits change.
+A Change whose documents changed only where a resolving merge took the other side's text cannot list them without the check finding a document its commits never touch, and a reader of the Change is not told the merge changed them. The merge `change:main-merges-into-change-support` records met this: its Change lists only what its own commits change.
 
 ## Context to Resume
 

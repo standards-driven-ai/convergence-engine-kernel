@@ -17,7 +17,7 @@ cites_decisions:
 
 ## Challenge Statement
 
-A commit names one Change, and a commit naming one Change may not change another open Change's own record (`decision:2026-12-15-each-commit-names-its-one-change-by-trailer`). A shape change that reaches every document therefore reaches the records of the other open Changes too. Those reshapes had to be committed one record a commit, each under its own Change, and every commit before the last held records in the old shape and failed lint on its own tree. In the kernel's pull request #17 such runs made 56 of the 72 commits that failed. A pull request in which every commit passes the hook is wanted, so a fault can be found along the pull request's own commits.
+A commit names one Change, and a commit naming one Change may not change another open Change's own record (`decision:2026-12-15-each-commit-names-its-one-change-by-trailer`). A shape change that reaches every document therefore reaches the records of the other open Changes too. Those reshapes had to be committed one record a commit, each under its own Change, and every commit before the last held records in the old shape and failed lint on its own tree. On a kernel branch, such runs made 56 of the 72 commits that failed. A pull request in which every commit passes the hook is wanted, so a fault can be found along the pull request's own commits.
 
 ## Decision
 

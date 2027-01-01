@@ -26,7 +26,7 @@ A member away from their machine can direct work from a phone but cannot sign it
 
 ## Context to Resume
 
-Found during: the request for full Change support (request 01a27cc1), when the maintainer's rulings asked for this as a backlog item.
+Found during: the request for full Change support, when the maintainer's rulings asked for this as a backlog item.
 
 - Remote Control connects claude.ai/code or the Claude mobile app to a Claude Code session running on the member's machine; the session runs locally, and the phone sends messages into it (Claude Code docs, "Continue local sessions from any device with Remote Control", introduction and § Limitations, https://code.claude.com/docs/en/remote-control, read 2026-12-29). It relays a conversation with the agent; it does not give the phone a terminal outside the harness.
 - A signature must stay the member's own act: whatever carries it from the phone must not let an agent write the member form, and must keep the forgery guard (`attested_by_named_member`) meaningful.

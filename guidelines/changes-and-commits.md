@@ -143,7 +143,7 @@ Document lint (`engine-lint .`) keeps checking each Change on its own: `CHANGE_C
 
 ## Commits That Fail Lint on Their Own Tree
 
-Only a pull request's final commit must pass lint. The `pre-commit` hook lints the working directory, which holds more than the commit being made, so a commit can pass the hook while its own tree fails. In the kernel's pull request #17, 72 of 296 commits failed lint on their own tree, from three causes:
+Only a pull request's final commit must pass lint. The `pre-commit` hook lints the working directory, which holds more than the commit being made, so a commit can pass the hook while its own tree fails. On a kernel branch of 296 commits, 72 failed lint on their own tree, from three causes:
 
 1. **A shape change committed one record a commit.** Each other open Change record stayed in the old shape until its own commit named its Change (56 of the 72). A migrating commit now reshapes those records itself (§ Which Change a Commit Belongs To), so this cause is gone.
 2. **A citation of a document a later commit, under another Change, adds** (9).

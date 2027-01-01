@@ -26,7 +26,7 @@ Questions belong to the session that raised them and interfaces bridge sessions 
 
 ## Context to Resume
 
-- Ruled for request `01a27cc1-6a21-72aa-b14b-cdf3a0253245`, carried by `decision:2026-12-28-questions-belong-to-the-session-and-interfaces-bridge-sessions`.
+- Ruled in `decision:2026-12-28-questions-belong-to-the-session-and-interfaces-bridge-sessions`.
 - The steward's member interface, a view over all efforts with messages as answerable cards, is the first interface expected to read it (`steward-convergence-engine`, `backlog/member-interface-for-efforts-and-messages.md`, at commit `cac2af2de6711a1585eae168bb38c2695bdf3b3f`). That backlog item is the steward's to build; this one is the kernel's part every interface shares.
 - Engine messages already carry what one engine sends another (`guideline:engine-messages`); whether session outputs are a kind of engine message, a record kind, or a log beside both is open.
 - Open: what an output names so an interface can route it to the right member; how an answered question is marked; how outputs of sessions in different repositories are found without naming any workspace.

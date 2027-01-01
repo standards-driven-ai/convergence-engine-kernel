@@ -26,7 +26,7 @@ Closed questions carry checks that code alone cannot settle, and their answers d
 
 ## Context to Resume
 
-Found during: the request for full Change support (request 01a27cc1), when the maintainer's rulings asked for this as a backlog item.
+Found during: the request for full Change support, when the maintainer's rulings asked for this as a backlog item.
 
 - Closed questions today: hybrid guardrails (`guideline:engine-guardrails`, `guideline:review-battery` § Battery Modes); standard module closed-question providers (`artifact-types/registry.md` § Standard Module Manifest); the engine messages' fastest closed-question model (`guideline:engine-messages`); a checklist of closed questions asked together (`guideline:writing-documents`); the experiment with a local closed-question model (`backlog:local-closed-question-model`).
 - Open: whether the guideline is a kernel guideline or a standard module, and how a question's consistency is measured (repeat runs, two models, a person).

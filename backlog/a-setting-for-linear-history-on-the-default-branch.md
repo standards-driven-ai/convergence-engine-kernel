@@ -29,7 +29,7 @@ Today only a merge commit lands a pull request, and the landing check refuses a 
 Found during: building the version count of `decision:2026-12-31-a-documents-version-is-each-state-that-reaches-the-default-branch-and-only-merge-commits-land`.
 
 - Under a linear landing every commit of a pull request reaches the first-parent line, so each makes a version of each document it changes, and a version can hold part of a Change's work. The count stays true, a state per commit; what changes is how many versions a merged pull request makes.
-- In the kernel's pull request #17, 72 of 296 commits failed lint on their own tree; each would sit on the line, so a fault searched along it meets failing trees (`guideline:changes-and-commits` § Commits That Fail Lint on Their Own Tree).
+- On a kernel branch of 296 commits, 72 failed lint on their own tree; each would sit on the line, so a fault searched along it meets failing trees (`guideline:changes-and-commits` § Commits That Fail Lint on Their Own Tree).
 
 ## Intended Shape
 

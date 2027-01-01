@@ -26,7 +26,7 @@ Two engines that each build the same capability drift apart, double the maintena
 
 ## Context to Resume
 
-Found during: the request for full Change support (request 01a27cc1), when the maintainer's rulings asked for this as a backlog item.
+Found during: the request for full Change support, when the maintainer's rulings asked for this as a backlog item.
 
 - Related: engines state their bounds and a check catches two engines that overlap (`backlog:engine-bounds-and-overlap-check`, cited); overlap of bounds is about what engines are for, this backlog item is about what they have built.
 - Open: where an engine declares the capabilities it holds (its manifest is the likely home), how a session learns another engine already holds one before building it, and who decides where a shared capability moves.
