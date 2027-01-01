@@ -21,7 +21,14 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.git_repository import WORKING_TREE, git
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
 from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, members_and_grants_govern, records_at
+from convergence_engine_kernel.grants.workspaces import (
+    WORKSPACE_IDENTITY_FILE,
+    WorkspaceRecords,
+    is_official_repository,
+    members_and_grants_govern,
+    official_identity_at,
+    records_at,
+)
 from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, members_and_grants_workspace_uuid_in, workspace_settings_in
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds, RecordLocator
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
@@ -41,8 +48,12 @@ SYMBOLIC_LINK_MODE, SUBMODULE_MODE = "120000", "160000"
 CHANGE_KIND, RUN_LOG_DIRECTORY = "change", "guard-log"
 CHANGE_GOVERNING_SETTINGS = "change-governing-settings"
 OFFICIAL_REPOSITORY_GOVERNANCE = (
-    "the members-and-grants gate does not apply in an official repository (one that is no workspace and names none): "
-    "GitHub permissions and signed commits govern it for now"
+    "the members-and-grants gate does not apply in an official repository (the kernel, an engine or a standards repository,"
+    " which is no workspace and names none): GitHub permissions and signed commits govern it for now"
+)
+NO_GOVERNANCE = (
+    "members and grants do not govern this repository, and it is no official repository (it declares itself neither the"
+    " kernel, an engine nor a standards repository), so no mark can be checked and nothing passes"
 )
 
 
@@ -130,17 +141,48 @@ def members_and_grants_workspace_named(root: Path, start: str) -> str | None:
     return members_and_grants_workspace_uuid_in(data.decode("utf-8", errors="replace") if data is not None else None, "at the merge base")
 
 
-def members_and_grants_govern_at(root: Path, revision: str, where: str = "at the merge base") -> bool:
-    """Whether members and grants govern the repository at `revision` (the working tree included), by its identity file
-    and its lint settings there; `where` names the revision in a refusal. The members-and-grants gate decides it at the
-    merge base, so a request cannot change it. An official repository is neither a workspace nor names one, and the gate
-    does not apply there (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
+@dataclass(frozen=True)
+class GovernanceFacts:
+    """What the tests of governance read from a repository at a revision: its identity files and its lint settings."""
+
+    holds_workspace_identity: bool
+    workspace_identity_file: str | None
+    members_and_grants_workspace_uuid: str | None
+
+
+def governance_facts_at(root: Path, revision: str, where: str) -> GovernanceFacts:
     data = bytes_at(root, revision, ENGINE_LINT_SETTINGS)
     named = workspace_settings_in(data.decode("utf-8", errors="replace") if data is not None else None, where)
-    return members_and_grants_govern(
+    return GovernanceFacts(
         holds_workspace_identity=bytes_at(root, revision, WORKSPACE_IDENTITY_FILE) is not None,
         workspace_identity_file=named.workspace_identity_file,
         members_and_grants_workspace_uuid=named.members_and_grants_workspace_uuid,
+    )
+
+
+def members_and_grants_govern_at(root: Path, revision: str, where: str = "at the merge base") -> bool:
+    """Whether members and grants govern the repository at `revision` (the working tree included), by its identity file
+    and its lint settings there; `where` names the revision in a refusal. The members-and-grants gate decides it at the
+    merge base, so a request cannot change it (`guideline:members-and-grants` § Where Members and Grants Are Read, 5)."""
+    facts = governance_facts_at(root, revision, where)
+    return members_and_grants_govern(
+        holds_workspace_identity=facts.holds_workspace_identity,
+        workspace_identity_file=facts.workspace_identity_file,
+        members_and_grants_workspace_uuid=facts.members_and_grants_workspace_uuid,
+    )
+
+
+def is_official_repository_at(root: Path, revision: str, where: str = "at the merge base") -> bool:
+    """Whether the repository is an official one at `revision` (the working tree included), by the one test of an
+    official repository (`is_official_repository`): it declares itself the kernel, an engine or a standards repository
+    there, and members and grants do not govern it there. The gate does not apply in one
+    (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
+    facts = governance_facts_at(root, revision, where)
+    return is_official_repository(
+        holds_official_identity=official_identity_at(root, revision),
+        holds_workspace_identity=facts.holds_workspace_identity,
+        workspace_identity_file=facts.workspace_identity_file,
+        members_and_grants_workspace_uuid=facts.members_and_grants_workspace_uuid,
     )
 
 

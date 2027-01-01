@@ -95,6 +95,7 @@ class SettingsSources:
     local: tuple[tuple[str, ReadFile], ...] = ()  # the main checkout's local files, then a linked worktree's
     machine: Mapping[str, Any] | None = None
     members_and_grants_govern: bool = False  # a workspace, or naming one; an official repository is neither
+    is_official_repository: bool = False  # declares itself the kernel, an engine or a standards repository, and is not governed
     check_mark: CheckMark | None = None
 
 
@@ -394,8 +395,9 @@ class Settings:
             if layer == MEMBER and setting.member_values == TURN_ON_ONLY and value is False and layered.value is True:
                 layered.notes.append(f"{where}: passed over; a member turns this on for themselves, never off for the group")
                 continue
-            if layer == LOCAL and setting.local_counts_only_in_official_repositories and self.sources.members_and_grants_govern:
-                layered.notes.append(f"{where}: passed over; where members and grants govern, the group's root decides this")
+            if layer == LOCAL and setting.local_counts_only_in_official_repositories and not self.sources.is_official_repository:
+                reason = "the group's root decides this" if self.sources.members_and_grants_govern else "the repository's own value holds"
+                layered.notes.append(f"{where}: passed over; a checkout's own value counts only in an official repository, and {reason}")
                 continue
             if overrides_an_engine(setting, layer):
                 layered.warnings.append(override_warning(setting, where))

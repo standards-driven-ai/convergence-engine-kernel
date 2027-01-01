@@ -7,7 +7,7 @@ allowed, in order of preference, and the grade that is standard for that discipl
 A repository replaces any list, and any discipline's standard grade, in its `engine-managed/harness.yaml`; a person lists
 the models their plan or provider lacks in the git-ignored `local/harness.yaml`. A grade offers every pinned model
 not listed unavailable, the first being the default and the lead free to choose another; a grade with none falls to
-each more capable grade in turn, then each less capable one (or the reverse, as the group's `models.grade_fallback_order`
+each more capable grade in turn, then each less capable one (or the reverse, as the group's `harness.grade_fallback_order`
 sets), and every step of that is reported, so it is recorded wherever the model is used (`guideline:model-pinning`).
 """
 
@@ -26,8 +26,8 @@ UNAVAILABLE_MODELS_KEY = "unavailable_models"
 DEFAULT_DISCIPLINE = "default"
 STANDARD = "standard"  # names whichever grade is standard for the discipline
 # The group's option naming the direction a grade with nothing available falls first, and its values
-# (registry:configuration-keys § models).
-GRADE_FALLBACK_ORDER_KEY = "models.grade_fallback_order"
+# (registry:configuration-keys § harness).
+GRADE_FALLBACK_ORDER_KEY = "harness.grade_fallback_order"
 MORE_CAPABLE_FIRST = "more-capable-first"
 LESS_CAPABLE_FIRST = "less-capable-first"
 GRADE_FALLBACK_ORDERS = (MORE_CAPABLE_FIRST, LESS_CAPABLE_FIRST)
@@ -180,7 +180,7 @@ class GradeModels:
     standard_grades: dict[str, str]
     unavailable: dict[str, frozenset[str]]
     grades: tuple[str, ...]  # registry:capability-grades, most capable first
-    fallback_order: str = MORE_CAPABLE_FIRST  # the group's models.grade_fallback_order
+    fallback_order: str = MORE_CAPABLE_FIRST  # the group's harness.grade_fallback_order
 
     def standard_grade(self, discipline: str) -> str:
         grade = self.standard_grades.get(discipline, self.standard_grades.get(DEFAULT_DISCIPLINE))

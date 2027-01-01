@@ -6,7 +6,7 @@ import pytest
 
 from convergence_engine_kernel.lint.checks import ForbiddenTerm, RecordSummary
 from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS
-from convergence_engine_kernel.lint.runner import STRUCTURE_KEYS
+from convergence_engine_kernel.lint.runner import STRUCTURE_KEYS, RepositoryFiles, ordinary_words
 from convergence_engine_kernel.lint.text_checks import (
     build_citation_index,
     build_slug_index,
@@ -18,6 +18,8 @@ from convergence_engine_kernel.lint.text_checks import (
     check_secrets,
     check_stale_pending,
 )
+from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 from convergence_engine_kernel.yaml_loading import C_LOADER, PURE_PYTHON_LOADER, SAFE_LOADER, load_yaml
 from tests.conftest import add_settings, check_ids, fixed_uuid, lint
 
@@ -212,6 +214,19 @@ class TestInARepository:
         (engine_repository / "notes").mkdir()
         (engine_repository / "notes" / "README.md").write_text("The `guidelines` key.\n")
         assert "BARE_SLUG" not in check_ids(lint(engine_repository))
+
+    def test_only_the_lint_and_review_settings_keys_are_ordinary_words(self, engine_repository: Path) -> None:
+        (engine_repository / "notes").mkdir()
+        (engine_repository / "notes" / "README.md").write_text("The `guidelines` key.\n")
+        add_settings(engine_repository, "stop-guard", {"guidelines": True})
+        assert "BARE_SLUG" in check_ids(lint(engine_repository)), "a key of another section is still a bare slug"
+        add_settings(engine_repository, "review", {"guidelines": True})
+        assert "BARE_SLUG" not in check_ids(lint(engine_repository))
+
+    def test_the_kernels_keys_of_other_sections_are_not_ordinary_words(self, engine_repository: Path) -> None:
+        words = ordinary_words(RepositoryFiles(engine_repository, frozenset()), kernel_kinds(), kernel_vocabularies(kernel_kinds()))
+        assert "default_mode" in words and "governed_dirs" in words
+        assert "battery_costs" not in words, "a measurement key is no lint or review key"
 
     def test_a_record_slug_that_is_a_skill_name_is_not_a_bare_slug(self, engine_repository: Path) -> None:
         (engine_repository / "notes").mkdir(exist_ok=True)

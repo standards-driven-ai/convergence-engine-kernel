@@ -88,7 +88,7 @@ def capability_grades() -> tuple[str, ...]:
 
 def read_grade_models(root: Path) -> GradeModels:
     """The kernel's grade pins and standard grades with the repository's changes over them, the models the person's local
-    files list unavailable, and the direction the group has a grade with nothing available fall (`models.grade_fallback_order`)."""
+    files list unavailable, and the direction the group has a grade with nothing available fall (`harness.grade_fallback_order`)."""
     grades = capability_grades()
     settings = read_settings(root)
     pins = settings.get(f"harness.{MODEL_GRADES_KEY}")

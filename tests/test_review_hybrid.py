@@ -827,9 +827,20 @@ class TestHybridReview:
         settings_path(hybrid_engine, "lint").write_text("members_and_grants_workspace_uuid: [unclosed\n")
         assert not battery.is_framework_content_at(hybrid_engine, "WORKTREE"), "fails closed"
 
-    def test_a_repository_without_the_settings_directory_is_no_framework_content(self, tmp_path: Path) -> None:
+    def test_a_repository_declaring_no_official_identity_is_no_framework_content(self, tmp_path: Path) -> None:
         git(tmp_path, "init", "-q", "-b", "main")
         assert not battery.is_framework_content_at(tmp_path, "WORKTREE")
+        (tmp_path / ".engine-settings" / "engine-managed").mkdir(parents=True)
+        assert not battery.is_framework_content_at(tmp_path, "WORKTREE"), "the settings directory marks nothing"
+
+    def test_a_change_removing_the_engine_identity_closes_the_gate(self, hybrid_engine: Path) -> None:
+        (hybrid_engine / "engine.yaml").unlink()
+        assert not battery.is_framework_content_at(hybrid_engine, "WORKTREE")
+        assert battery.is_framework_content_at(hybrid_engine, "main"), "the base is still an official repository's"
+        client = FakeClient()
+        with pytest.raises(DisclosureRefused, match="no official repository"):
+            battery.run_hybrid_review(hybrid_engine, None, "WORKTREE", None, None, CHECKS, fake_factory(client))
+        assert client.requests == []
 
     def test_a_change_withdrawing_the_permission_closes_the_gate(self, hybrid_engine: Path) -> None:
         workspace_at_base(hybrid_engine, permitted=True, records=OWNER_RECORDS)

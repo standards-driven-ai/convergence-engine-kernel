@@ -2,7 +2,7 @@
 # (guideline:model-pinning): for each discipline (`default` stands for every discipline not named), each harness's models
 # at each capability grade (registry:capability-grades), most preferred first. A grade may hold several models; the first
 # available is the default and the lead may choose any of them. A grade with none available falls to each more capable
-# grade, then each less capable one (models.grade_fallback_order may reverse it). `standard_grade` names, per discipline,
+# grade, then each less capable one (grade_fallback_order, below, may reverse it). `standard_grade` names, per discipline,
 # the grade that is standard for that work. A repository changes any list or standard grade in its
 # .engine-settings/engine-managed/harness.yaml, each list replacing the kernel's for its discipline, harness and grade; a
 # person lists the models their plan or provider lacks under unavailable_models in .engine-settings/local/harness.yaml.
@@ -22,3 +22,5 @@ model_grades:
       advanced: [moonshotai/kimi-k3.1-pro]
 models: {}
 unavailable_models: {}
+# Where an agent runs when its grade has nothing available; the group sets it (registry:configuration-keys § harness).
+grade_fallback_order: more-capable-first

@@ -15,7 +15,7 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.kernel_data import read_vocabulary, read_vocabulary_in_order
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.findings import FAIL_CLOSED_CHECK_IDS
-from convergence_engine_kernel.lint.workspace_pointer_checks import check_workspace_pointers
+from convergence_engine_kernel.lint.workspace_path_checks import check_workspace_paths
 from convergence_engine_kernel.migrations.cli import main as migrate_main
 from convergence_engine_kernel.review.cli import _battery_costs_measured
 from convergence_engine_kernel.review.cli import main as review_main
@@ -74,6 +74,7 @@ def settings(
     presets: tuple[str, ...] = (),
     group_presets: tuple[str, ...] = (),
     governed: bool = False,
+    official: bool = False,
     check_mark: Any = None,
     keys: Any = None,
 ) -> Settings:
@@ -86,6 +87,7 @@ def settings(
         group_found_through_machine=through_machine,
         local=(("local", reader(local)),) if local is not None else (),
         members_and_grants_govern=governed,
+        is_official_repository=official,
         check_mark=check_mark,
     )
     return Settings(sources, keys or kernel_settings_keys(), member_uuid)
@@ -468,7 +470,13 @@ class TestResolution:
             is False
         )
         off_here = {local_file("measurement"): {"battery_costs": False}}
-        assert settings(own, group, through_machine=True, local=off_here).get("measurement.battery_costs").value is False
+        assert settings(own, group, through_machine=True, local=off_here, official=True).get("measurement.battery_costs").value is False
+
+    def test_in_a_repository_neither_official_nor_governed_a_checkout_cannot_turn_a_measure_off(self) -> None:
+        own = {group_managed("measurement"): {"battery_costs": True}}
+        off_here = {local_file("measurement"): {"battery_costs": False}}
+        resolved = settings(own, local=off_here).get("measurement.battery_costs")
+        assert resolved.value is True and any("the repository's own value holds" in note for note in resolved.notes)
 
     def test_where_members_and_grants_govern_a_checkout_cannot_turn_a_measure_off(self) -> None:
         group = {group_managed("measurement"): {"battery_costs": True}}
@@ -1057,7 +1065,7 @@ class TestSettingAtAMembersRequest:
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         root = group_workspace(tmp_path / "group")
-        assert config_main(["--root", str(root), "set", "models.grade_fallback_order=less-capable-first", "--member-uuid", MEMBER]) == 2
+        assert config_main(["--root", str(root), "set", "harness.grade_fallback_order=less-capable-first", "--member-uuid", MEMBER]) == 2
         assert "--for-group" in capsys.readouterr().err
 
     def test_a_change_is_made_only_at_a_named_members_request(self, tmp_path: Path) -> None:
@@ -1123,17 +1131,17 @@ class TestNoWorkspacePointerIsCommitted:
     def test_a_local_file_is_never_committed_anywhere(self) -> None:
         for path in (".engine-settings/local/local.yaml", ".engine-review.local.yaml", "nested/.engine-workspace.local.yaml"):
             for is_workspace in (False, True):
-                assert check_ids(check_workspace_pointers([path], is_workspace, lambda _path: "", None)) == ["WORKSPACE_PATH_TRACKED"]
+                assert check_ids(check_workspace_paths([path], is_workspace, lambda _path: "", None)) == ["WORKSPACE_PATH_TRACKED"]
 
     def test_outside_a_workspace_no_workspace_and_no_workspace_directory_is_committed(self) -> None:
         texts = {"notes/workspaces.yaml": "workspaces: [{workspace_uuid: x, path: /somewhere}]\n", "other/workspaces.yaml": "a: 1\n"}
         paths = ["career/workspace.yaml", "notes/workspaces.yaml", "other/workspaces.yaml", "README.md"]
-        found = check_workspace_pointers(paths, False, texts.__getitem__, None)
+        found = check_workspace_paths(paths, False, texts.__getitem__, None)
         assert [finding.path for finding in found] == ["career/workspace.yaml", "notes/workspaces.yaml"]
-        assert check_workspace_pointers(["workspace.yaml"], True, texts.__getitem__, None) == []
+        assert check_workspace_paths(["workspace.yaml"], True, texts.__getitem__, None) == []
 
     def test_an_engine_names_no_workspace(self) -> None:
-        found = check_workspace_pointers([], False, lambda _path: "", ".engine-settings/engine-managed/lint.yaml")
+        found = check_workspace_paths([], False, lambda _path: "", ".engine-settings/engine-managed/lint.yaml")
         assert [finding.path for finding in found] == [".engine-settings/engine-managed/lint.yaml"]
 
     def test_lint_finds_a_committed_local_file_but_not_an_ignored_one(self, tmp_path: Path) -> None:

@@ -64,7 +64,7 @@ from convergence_engine_kernel.review.forbidden import forbidden_string_matches
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.review.hybrid.closed_questions import ClosedQuestionClient, DisclosureRefused
 from convergence_engine_kernel.review.hybrid.compare import Place
-from convergence_engine_kernel.review.hybrid.disclosure import FRAMEWORK_MARKER, DisclosureGate, sending_refusal
+from convergence_engine_kernel.review.hybrid.disclosure import DisclosureGate, sending_refusal
 from convergence_engine_kernel.review.hybrid.engine_guardrails import hybrid_guardrails_in_force
 from convergence_engine_kernel.review.hybrid.evaluation import Reference, Score, score
 from convergence_engine_kernel.review.hybrid.guardrails import HybridGuardrail
@@ -88,11 +88,14 @@ from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, SignOffRequ
 from convergence_engine_kernel.review.surfaces import matches_any
 from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.settings.merging import merged
+from convergence_engine_kernel.settings.resolution import SETTINGS_DIRECTORY
 from convergence_engine_kernel.settings.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.statements.gate import (
+    NO_GOVERNANCE,
     OFFICIAL_REPOSITORY_GOVERNANCE,
     Members,
     gate_request,
+    is_official_repository_at,
     members_and_grants_govern_at,
     members_before,
 )
@@ -245,30 +248,36 @@ def scope_change(
 
 def gate_merge(root: Path, base: str | None, head: str, read_workspace: WorkspaceReader | None = None) -> list[str]:
     """The pre-merge gate: every mark the request adds, changes or removes, and every record changed under a mark, is
-    covered by a statement its member signed with a key listed before the request (statements/gate.py). Where members
-    and grants do not govern, an official repository, nothing is checked and no workspace is read. The marks
-    are those of every kind in force at each path, the selected standard modules' included, read at `root` as lint reads them."""
+    covered by a statement its member signed with a key listed before the request (statements/gate.py). In an official
+    repository nothing is checked and no workspace is read; a repository members and grants do not govern that is no
+    official one is refused, since nothing there could be checked. The marks are those of every kind in force at each
+    path, the selected standard modules' included, read at `root` as lint reads them."""
     kinds = kernel_kinds()
     start = merge_base(root, target_branch(root, base), head)
     if not members_and_grants_govern_at(root, start):
-        return []
+        return [] if is_official_repository_at(root, start) else [NO_GOVERNANCE]
     members = members_before(root, start, read_workspace or machine_workspace_reader(root), kinds)
     return gate_request(root, start, head, kinds_in_force(root), members)
 
 
 def members_and_grants_govern(root: Path, base: str | None, head: str) -> bool:
-    """Whether members and grants govern the request from the merge base with `base` to `head`; in an official repository
-    they do not, and GitHub permissions and signed commits govern there for now."""
+    """Whether members and grants govern the request from the merge base with `base` to `head`."""
     return members_and_grants_govern_at(root, merge_base(root, target_branch(root, base), head))
 
 
+def is_official_repository(root: Path, base: str | None, head: str) -> bool:
+    """Whether the request from the merge base with `base` to `head` is to an official repository, where members and
+    grants do not govern, and GitHub permissions and signed commits govern for now."""
+    return is_official_repository_at(root, merge_base(root, target_branch(root, base), head))
+
+
 def members_for_signing(root: Path, base: str, read_workspace: WorkspaceReader | None = None) -> Members:
-    """The members as they stand before the working tree's request, for `engine-record sign-statement`; refused in an
-    official repository, which takes no signed statements."""
+    """The members as they stand before the working tree's request, for `engine-record sign-statement`; refused where
+    members and grants do not govern: an official repository takes no signed statements, and no other has members."""
     kinds = kernel_kinds()
     start = merge_base(root, base, WORKING_TREE)
     if not members_and_grants_govern_at(root, start):
-        raise InvalidArgument(OFFICIAL_REPOSITORY_GOVERNANCE)
+        raise InvalidArgument(OFFICIAL_REPOSITORY_GOVERNANCE if is_official_repository_at(root, start) else NO_GOVERNANCE)
     return members_before(root, start, read_workspace or machine_workspace_reader(root), kinds)
 
 
@@ -437,18 +446,12 @@ def base_commit(root: Path, base: str) -> str:
 
 
 def is_framework_content_at(root: Path, revision: str) -> bool:
-    """Whether the repository is an official one at `revision` (the working tree included): it holds the settings
-    directory and members and grants do not govern it, by the one test of an official repository
-    (`members_and_grants_govern_at`). Settings that do not parse there make it no official repository, so the gate fails
-    closed."""
-    holds = (root / FRAMEWORK_MARKER).is_dir() if revision == WORKING_TREE else object_exists(root, f"{revision}:{FRAMEWORK_MARKER}")
-    if not holds:
-        return False
+    """Whether the repository's content is framework content at `revision` (the working tree included): it is an
+    official repository there, by the one test of one (`is_official_repository_at`). Settings or files that cannot be
+    read there make it none, so the gate fails closed."""
     try:
-        return not members_and_grants_govern_at(
-            root, revision, "in the working tree" if revision == WORKING_TREE else f"at {revision[:12]}"
-        )
-    except MalformedRecord:
+        return is_official_repository_at(root, revision, "in the working tree" if revision == WORKING_TREE else f"at {revision[:12]}")
+    except MalformedRecord, InvalidArgument:
         return False
 
 
@@ -457,7 +460,7 @@ def base_disclosure_settings(root: Path, commit: str) -> CommittedDisclosureSett
     A commit before the settings directory holds no permission and no strings of its own."""
     if not object_exists(root, f"{commit}^{{commit}}"):
         raise DisclosureRefused(f"the base commit {commit[:12]} is not in this checkout (a shallow clone?), so nothing is sent")
-    if not object_exists(root, f"{commit}:{FRAMEWORK_MARKER}"):
+    if not object_exists(root, f"{commit}:{SETTINGS_DIRECTORY}"):
         return committed_disclosure_settings(None)
     try:
         raw, _local = review_mappings(read_settings(root, commit))
@@ -478,9 +481,9 @@ def forbidden_strings_in_force(base: CommittedDisclosureSettings, config: Review
 def disclosure_gate(
     root: Path, commit: str, config: ReviewConfig, head: str = WORKING_TREE, read_workspace: WorkspaceReader | None = None
 ) -> DisclosureGate:
-    """The gates' inputs from the base `commit`, so the change under review (`head`, read as `config`) can close them but never
-    open them: the marker and the permission count only when both sides hold them, and the forbidden strings of both count.
-    Refused when the base cannot be read."""
+    """The gates' inputs from the base `commit`, so the change under review (`head`, read as `config`) can close them but
+    never open them: being an official repository and the permission count only when both sides hold them, and the
+    forbidden strings of both count. Refused when the base cannot be read."""
     settings = base_disclosure_settings(root, commit)
     still_permitted = config.closed_questions is not None and config.closed_questions.workspace_content_permitted_by is not None
     permission = settings.workspace_content_permitted_by if still_permitted else None

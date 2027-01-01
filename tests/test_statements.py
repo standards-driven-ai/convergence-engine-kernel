@@ -17,7 +17,13 @@ from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, regist
 from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, members_and_grants_workspace_uuid_in
 from convergence_engine_kernel.machine_settings import set_group_workspace
 from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.review.battery import change_records_signed, gate_merge, members_and_grants_govern, members_for_signing
+from convergence_engine_kernel.review.battery import (
+    change_records_signed,
+    gate_merge,
+    is_official_repository,
+    members_and_grants_govern,
+    members_for_signing,
+)
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.selection import ChangedFile
@@ -25,6 +31,7 @@ from convergence_engine_kernel.settings.keys import kernel_settings_keys
 from convergence_engine_kernel.settings.old_layout import new_layout
 from convergence_engine_kernel.settings.sources import kernel_defaults_by_section, workspace_directory_file
 from convergence_engine_kernel.statements.coverage import public_keys, signing_key_problems
+from convergence_engine_kernel.statements.gate import NO_GOVERNANCE
 from convergence_engine_kernel.statements.model import (
     CoveredRecord,
     Statement,
@@ -94,9 +101,10 @@ def decision(signed_by: str | None, body: str = "The ruling.") -> str:
 
 
 class Repository:
-    """A workspace holding its own members and grants, or, with `holds_members` false, an official repository holding none."""
+    """A workspace holding its own members and grants, or, with `holds_members` false, an official repository holding none:
+    an engine, by its identity file, unless `declares_an_engine` is false too."""
 
-    def __init__(self, root: Path, keys: Path, holds_members: bool = True) -> None:
+    def __init__(self, root: Path, keys: Path, holds_members: bool = True, declares_an_engine: bool = True) -> None:
         self.root, self.keys = root, keys
         self.founder_key, founder_public = make_key(keys, "founder")
         self.editor_key, editor_public = make_key(keys, "editor")
@@ -107,6 +115,8 @@ class Repository:
             self.write("members/founder.md", member(FOUNDER, "founder", [founder_public]))
             self.write("members/editor.md", member(EDITOR, "editor", [editor_public]))
             self.write(f"grants/{ROOT_SLUG}.md", ROOT_GRANT_TEXT)
+        elif declares_an_engine:
+            self.write("engine.yaml", "engine_slug: an-engine\n")
         self.write(DECISION, decision(None))
         self.founder_public, self.editor_public = founder_public, editor_public
         run_git(root, "init", "-q", "-b", "main")
@@ -158,6 +168,14 @@ def official(tmp_path: Path) -> Iterator[Repository]:
     (tmp_path / "official").mkdir()
     (tmp_path / "keys").mkdir()
     yield Repository(tmp_path / "official", tmp_path / "keys", holds_members=False)
+
+
+@pytest.fixture
+def undeclared(tmp_path: Path) -> Iterator[Repository]:
+    """A repository members and grants do not govern that declares itself no kernel, engine or standards repository."""
+    (tmp_path / "undeclared").mkdir()
+    (tmp_path / "keys").mkdir()
+    yield Repository(tmp_path / "undeclared", tmp_path / "keys", holds_members=False, declares_an_engine=False)
 
 
 def group_workspace(root: Path, founder_keys: list[str]) -> Path:
@@ -485,8 +503,8 @@ def never_reach_for_a_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class TestAnOfficialRepository:
-    """An official repository is no workspace and names none: the members-and-grants gate does not apply there, and GitHub
-    permissions and signed commits govern it for now."""
+    """An official repository declares itself one and is no workspace and names none: the members-and-grants gate does not
+    apply there, and GitHub permissions and signed commits govern it for now."""
 
     def test_the_gate_does_not_apply_and_reaches_for_no_workspace(self, official: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
         official.write(DECISION, decision(FOUNDER))
@@ -495,6 +513,7 @@ class TestAnOfficialRepository:
         never_reach_for_a_workspace(monkeypatch)
         assert gate_merge(official.root, "main", "HEAD") == []
         assert not members_and_grants_govern(official.root, "main", "HEAD")
+        assert is_official_repository(official.root, "main", "HEAD")
 
     def test_the_gate_ignores_a_group_workspace_this_machine_acts_for(self, official: Repository, tmp_path: Path) -> None:
         group_workspace(tmp_path / "group", [official.stranger_public])
@@ -528,6 +547,34 @@ class TestAnOfficialRepository:
         problems = repository.gate()
         assert members_and_grants_govern(repository.root, "main", "HEAD")
         assert any(problem.startswith(f"{DECISION}:") for problem in problems)
+
+
+class TestARepositoryNeitherOfficialNorGoverned:
+    """Members and grants do not govern it and it declares itself no official repository: nothing there can be checked, so
+    the gate refuses and no statement is signed."""
+
+    def test_the_gate_refuses_and_reaches_for_no_workspace(self, undeclared: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+        undeclared.write(DECISION, decision(FOUNDER))
+        undeclared.commit("the request")
+        never_reach_for_a_workspace(monkeypatch)
+        assert gate_merge(undeclared.root, "main", "HEAD") == [NO_GOVERNANCE]
+        assert not is_official_repository(undeclared.root, "main", "HEAD")
+
+    def test_the_command_refuses(self, undeclared: Repository, capsys: pytest.CaptureFixture[str]) -> None:
+        undeclared.write(DECISION, decision(FOUNDER))
+        undeclared.commit("the request")
+        assert review_main(["--root", str(undeclared.root), "gate", "--base", "main", "--head", "HEAD"]) == 1
+        assert "it is no official repository" in capsys.readouterr().out
+
+    def test_a_statement_is_not_signed_there(self, undeclared: Repository) -> None:
+        undeclared.write(DECISION, decision(FOUNDER))
+        with pytest.raises(InvalidArgument, match="it is no official repository"):
+            undeclared.sign(FOUNDER, undeclared.founder_key)
+
+    def test_a_request_adding_an_engine_identity_does_not_open_the_gate(self, undeclared: Repository) -> None:
+        undeclared.write("engine.yaml", "engine_slug: an-engine\n")
+        undeclared.commit("the request")
+        assert gate_merge(undeclared.root, "main", "HEAD") == [NO_GOVERNANCE], "decided at the merge base"
 
 
 class TestWhereTheMembersAreRead:

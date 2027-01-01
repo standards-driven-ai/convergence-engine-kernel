@@ -72,9 +72,10 @@ def listed(
 
 
 def engine(tmp_path: Path) -> Path:
-    """An official repository: no workspace identity and no workspace named."""
+    """An official repository: an engine by its identity file, with no workspace identity and no workspace named."""
     root = tmp_path / "engine"
     root.mkdir()
+    (root / "engine.yaml").write_text("engine_slug: an-engine\n", encoding="utf-8")
     return root
 
 

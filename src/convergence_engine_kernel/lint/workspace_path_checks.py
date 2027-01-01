@@ -43,7 +43,7 @@ def _lists_workspaces(text: str) -> bool:
     return isinstance(parsed, dict) and isinstance(parsed.get("workspaces"), list)
 
 
-def check_workspace_pointers(
+def check_workspace_paths(
     committed: Iterable[str], is_workspace: bool, read_text: Callable[[str], str], engine_names_workspace: str | None
 ) -> list[Finding]:
     """Every committed path that finds or holds a workspace. `committed` is what git tracks or would commit; in a workspace,

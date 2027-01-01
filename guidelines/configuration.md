@@ -102,7 +102,7 @@ How a session acting in a workspace comes by the settings that govern its work.
 
 ## Configuration in an Official Repository
 
-The kernel, the standards repository and the engines hold their own settings, and how they are worked on never depends on anyone's workspace.
+The kernel, the standards repository and the engines hold their own settings, and how they are worked on never depends on anyone's workspace. Which repository is an official one is read from the identity or manifest file each carries, with members and grants not governing it (`guideline:members-and-grants` § Where Members and Grants Are Read, 1).
 
 1. **Only the repository's own settings apply**, with the kernel's defaults, its standard modules', its local files and the machine's. The group workspace this machine acts for is read for a key that follows the member (`follows_member`) and nothing else: a choice that changes no engine's safety, trust or function and loosens nothing. Which keys follow the member is among their facts (`engine-config describe`); `records.decision_citation`, how a member chooses to be cited, is one, still capped by the repository's own limit (§ Layers, 5).
 2. **Every contribution is measured.** An official repository turns every `measurement.*` switch on in its own root `group-managed/measurement.yaml`: the kernel's does, and the standards repository, each engine and the steward do as they move to the kernel commit that carries this. A member trying one out, or a fork, may turn a measure off in the checkout's git-ignored `.engine-settings/local/measurement.yaml`, which counts only where no members and grants govern. Refusing a contribution made with a measure off is a backlog item (`backlog:official-repositories-refuse-unmeasured-contributions`).

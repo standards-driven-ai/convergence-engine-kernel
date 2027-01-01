@@ -36,8 +36,11 @@ from convergence_engine_kernel.grants.model import (
 from convergence_engine_kernel.grants.workspaces import (
     WorkspaceRecords,
     is_group_workspace,
+    is_official_repository,
     is_workspace,
     members_and_grants_govern,
+    official_identity_at,
+    official_identity_in,
     parse_workspace_directory,
     read_workspace_directory,
     read_workspace_records,
@@ -1197,7 +1200,8 @@ class TestRatifyWithoutLintSettings:
 
 
 class TestWhetherMembersAndGrantsGovern:
-    """The one test of an official repository (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
+    """Whether members and grants govern a repository, the half of the one test of an official repository that a
+    workspace fails (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
 
     @pytest.mark.parametrize(
         ("holds_identity", "identity_file", "named", "workspace", "govern", "group"),
@@ -1220,3 +1224,55 @@ class TestWhetherMembersAndGrantsGovern:
             holds_workspace_identity=holds_identity, workspace_identity_file=identity_file, members_and_grants_workspace_uuid=named
         )
         assert (governs, group_workspace) == (govern, group)
+        official = is_official_repository(
+            holds_official_identity=True,
+            holds_workspace_identity=holds_identity,
+            workspace_identity_file=identity_file,
+            members_and_grants_workspace_uuid=named,
+        )
+        assert official is not govern, "declaring an official identity never lifts members and grants"
+
+
+KERNEL_PROJECT = '[project]\nname = "convergence-engine-kernel"\n'
+
+
+class TestTheOneTestOfAnOfficialRepository:
+    """An official repository declares itself the kernel, an engine or a standards repository, by the file each carries,
+    and members and grants do not govern it (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
+
+    @pytest.mark.parametrize(
+        ("paths", "project", "declared"),
+        [
+            (["engine.yaml"], None, True),
+            (["standard-modules/general/core/module.yaml"], None, True),
+            ([], KERNEL_PROJECT, True),
+            ([], '[project]\nname = "an-engine"\n', False),
+            ([], "[project\n", False),
+            ([], None, False),
+            (["docs/engine.yaml", "modules/core/module.yaml"], None, False),
+        ],
+    )
+    def test_the_identity_each_carries_declares_it(self, paths: list[str], project: str | None, declared: bool) -> None:
+        assert official_identity_in(paths, project) is declared
+
+    def test_a_repository_declaring_nothing_is_no_official_one_though_nothing_governs_it(self) -> None:
+        assert not is_official_repository(
+            holds_official_identity=False,
+            holds_workspace_identity=False,
+            workspace_identity_file=None,
+            members_and_grants_workspace_uuid=None,
+        )
+
+    def test_it_is_read_at_a_revision_and_in_the_working_tree(self, tmp_path: Path) -> None:
+        git(tmp_path, "init", "-q", "-b", "main")
+        (tmp_path / "standard-modules" / "general" / "core").mkdir(parents=True)
+        (tmp_path / "standard-modules" / "general" / "core" / "module.yaml").write_text("module_slug: core\n")
+        assert official_identity_at(tmp_path, "WORKTREE")
+        (tmp_path / "README.md").write_text("A repository.\n")
+        git(tmp_path, "add", "README.md")
+        git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "start")
+        assert not official_identity_at(tmp_path, "HEAD"), "the manifest is not committed"
+        (tmp_path / "pyproject.toml").write_text(KERNEL_PROJECT)
+        git(tmp_path, "add", "pyproject.toml")
+        git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "the kernel")
+        assert official_identity_at(tmp_path, "HEAD")

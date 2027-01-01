@@ -20,7 +20,7 @@ from convergence_engine_kernel.review.battery import (
     explain_back,
     fixture_reviewer,
     gate_merge,
-    members_and_grants_govern,
+    is_official_repository,
     reviewer_file_drift,
     run_fixtures_hybrid,
     run_hybrid_review,
@@ -96,7 +96,7 @@ def _print_scope(root: Path, base: str | None, head: str, since_reviewed_head: s
 
 
 def _gate(root: Path, base: str | None, head: str) -> int:
-    if not members_and_grants_govern(root, base, head):
+    if is_official_repository(root, base, head):
         print(f"The gate does not apply: {OFFICIAL_REPOSITORY_GOVERNANCE}.")
         return 0
     problems = gate_merge(root, base, head)

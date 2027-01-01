@@ -334,10 +334,20 @@ set_in: [engine]
 
 ### `unavailable_models`
 
-Models one person's plan or provider cannot run. A grade whose models are all unavailable falls to another grade, in the order `models.grade_fallback_order` sets. Values: Mapping of a harness to a list of model names.
+Models one person's plan or provider cannot run. A grade whose models are all unavailable falls to another grade, in the order `harness.grade_fallback_order` sets. Values: Mapping of a harness to a list of model names.
 
 ```yaml
 set_in: [local]
+```
+
+### `grade_fallback_order`
+
+Where an agent runs when no model of the capability grade it asks for is available, in the group's harnesses. `more-capable-first`: on the next more capable grade, then each above it, and only then on less capable grades, so work never runs on a weaker model while a stronger one is offered. `less-capable-first`: on the next less capable grade first, then each below it, then the more capable ones, which spends less. `engine-harness install` reads it and names every fallback it makes (ruled by `decision:2026-12-06-the-consideration-process-is-a-kernel-procedure-and-models-are-pinned-by-discipline-and-grade`).
+
+```yaml
+set_in: [module, group-preset, group]
+values: [more-capable-first, less-capable-first]
+renamed_from: [advanced.grade_fallback_order]
 ```
 
 ## repository
@@ -419,18 +429,6 @@ member_values: when-group-allows
 follows_member: true
 tier: other
 renamed_from: [other.decision_citation]
-```
-
-## models
-
-### `grade_fallback_order`
-
-Where an agent runs when no model of the capability grade it asks for is available, in the group's harnesses. `more-capable-first`: on the next more capable grade, then each above it, and only then on less capable grades, so work never runs on a weaker model while a stronger one is offered. `less-capable-first`: on the next less capable grade first, then each below it, then the more capable ones, which spends less. `engine-harness install` reads it and names every fallback it makes (ruled by `decision:2026-12-06-the-consideration-process-is-a-kernel-procedure-and-models-are-pinned-by-discipline-and-grade`).
-
-```yaml
-set_in: [module, group-preset, group]
-values: [more-capable-first, less-capable-first]
-renamed_from: [advanced.grade_fallback_order]
 ```
 
 ## measurement

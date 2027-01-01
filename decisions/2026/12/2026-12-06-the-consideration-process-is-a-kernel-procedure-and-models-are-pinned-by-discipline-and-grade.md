@@ -128,7 +128,7 @@ The critic takes the top grade, the same as the lead whose research it criticize
 - The model-classes registry and `model-classes.yaml` give way to `registry:capability-grades` and the grades' models (`harness.models`); agent definitions name `model_grade` instead of `model_class`, and the harness settings set `harness.model_grades` and `harness.standard_grade`.
 - The consideration's agent definitions move to the kernel's `.kernel-agent-definitions/`, which the wheel carries.
 - The review settings gain `review.agent_models.by_harness` and `review.agent_models.by_agent_in_harness`, which the kernel's defaults set for OpenCode.
-- The group's settings gain `models.grade_fallback_order`, `more-capable-first` by default.
+- The group's settings gain `harness.grade_fallback_order`, `more-capable-first` by default.
 - Both OpenCode reviewer names, `zhipuai/glm-5.4` and `moonshotai/kimi-k3.1-pro`, are in the catalog OpenCode reads; neither has been run by a session (`guideline:model-pinning` § Guardrail Reviewers, which cites the catalog).
 
 ## Authors and Contributors

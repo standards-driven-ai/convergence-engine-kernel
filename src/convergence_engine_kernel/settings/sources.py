@@ -20,9 +20,11 @@ from convergence_engine_kernel.grants.workspaces import (
     WORKSPACE_IDENTITY_FILE,
     WorkspaceRecords,
     is_group_workspace,
+    is_official_repository,
     is_workspace,
     locate_workspace,
     members_and_grants_govern,
+    official_identity_at,
     read_workspace_directory,
     read_workspace_records,
 )
@@ -312,6 +314,12 @@ def settings_sources(
         machine=_machine_values(machine) if machine is not None else None,
         members_and_grants_govern=members_and_grants_govern(
             holds_workspace_identity=holds_identity, workspace_identity_file=identity_file, members_and_grants_workspace_uuid=named
+        ),
+        is_official_repository=is_official_repository(
+            holds_official_identity=official_identity_at(root, revision),
+            holds_workspace_identity=holds_identity,
+            workspace_identity_file=identity_file,
+            members_and_grants_workspace_uuid=named,
         ),
         check_mark=check_mark,
     )

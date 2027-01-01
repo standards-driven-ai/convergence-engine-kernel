@@ -1542,20 +1542,20 @@ class TestModuleSettings:
         return held
 
     def test_a_selected_modules_settings_are_read_in_their_layer(self, selected: Path) -> None:
-        assert read_settings(selected).get("models.grade_fallback_order").value == "more-capable-first"
-        (self.declare_settings(selected) / "models.yaml").write_text("grade_fallback_order: less-capable-first\n")
-        found = read_settings(selected).get("models.grade_fallback_order")
+        assert read_settings(selected).get("harness.grade_fallback_order").value == "more-capable-first"
+        (self.declare_settings(selected) / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        found = read_settings(selected).get("harness.grade_fallback_order")
         assert found.value == "less-capable-first" and found.sources[-1].layer == "module"
 
     def test_the_declared_folder_is_the_one_read(self, selected: Path) -> None:
-        (self.declare_settings(selected, "defaults") / "models.yaml").write_text("grade_fallback_order: less-capable-first\n")
-        assert read_settings(selected).get("models.grade_fallback_order").value == "less-capable-first"
+        (self.declare_settings(selected, "defaults") / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        assert read_settings(selected).get("harness.grade_fallback_order").value == "less-capable-first"
 
     def test_settings_a_module_does_not_declare_are_not_read(self, selected: Path) -> None:
         held = self.locked_directory(selected) / "settings"
         held.mkdir(parents=True)
-        (held / "models.yaml").write_text("grade_fallback_order: less-capable-first\n")
-        assert read_settings(selected).get("models.grade_fallback_order").value == "more-capable-first"
+        (held / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        assert read_settings(selected).get("harness.grade_fallback_order").value == "more-capable-first"
 
     def test_a_key_a_module_may_not_set_is_refused(self, selected: Path) -> None:
         (self.declare_settings(selected) / "review.yaml").write_text("base: elsewhere\n")

@@ -21,7 +21,7 @@ from convergence_engine_kernel.grants.workspaces import (
     workspace_identity_problems,
 )
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
-from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
+from convergence_engine_kernel.kernel_data import KERNEL_DISTRIBUTION, kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.change_checks import check_change_coverage, check_change_sign_offs
 from convergence_engine_kernel.lint.changes import (
     DeletedFile,
@@ -97,7 +97,7 @@ from convergence_engine_kernel.lint.text_checks import (
     check_secrets,
     check_stale_pending,
 )
-from convergence_engine_kernel.lint.workspace_pointer_checks import check_workspace_pointers
+from convergence_engine_kernel.lint.workspace_path_checks import check_workspace_paths
 from convergence_engine_kernel.markdown import all_headings, table_values
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, migrated_paths, pending_steps
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
@@ -775,7 +775,7 @@ def _engine_uuid(files: RepositoryFiles, config: LintConfig) -> str | None:
     return engine_uuid if isinstance(engine_uuid, str) else None
 
 
-def _check_workspace_pointers(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
+def _check_workspace_paths(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
     """WORKSPACE_PATH_TRACKED over what git tracks or would commit; nothing outside a git repository."""
     tracked = tracked_paths(files.root)
     if tracked is None:
@@ -789,7 +789,7 @@ def _check_workspace_pointers(files: RepositoryFiles, config: LintConfig) -> lis
         holds_workspace_identity=WORKSPACE_IDENTITY_FILE in committed and not is_engine,
         workspace_identity_file=config.workspace_identity_file,
     )
-    return check_workspace_pointers(committed, workspace, files.text, engine_names_workspace)
+    return check_workspace_paths(committed, workspace, files.text, engine_names_workspace)
 
 
 def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
@@ -922,7 +922,8 @@ def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: fr
 # The repository's tool configurations, whose keys may be written in backticks in prose and equal a record's slug: every
 # settings file, and the context recipes.
 CONTEXT_RECIPES = "context-recipes.yaml"
-KERNEL_DISTRIBUTION = "convergence-engine-kernel"
+# The settings sections whose keys are ordinary words; another section's key that equals a slug is still a bare slug.
+ORDINARY_WORD_SECTIONS = ("lint", "review")
 
 
 def tool_names(files: RepositoryFiles) -> set[str]:
@@ -963,17 +964,19 @@ def _keys(value: object) -> set[str]:
 
 def ordinary_words(files: RepositoryFiles, kinds: RecordKinds, vocabularies: Vocabularies) -> frozenset[str]:
     """Backticked words that are not citations even when they equal a slug: vocabulary values, field names and the keys
-    inside structured fields, configuration keys, and tool and skill names."""
+    inside structured fields, the keys of the `lint` and `review` settings and of the context recipes, and tool and skill
+    names (decision:2026-12-07-a-bare-slug-in-prose-is-flagged-unless-it-is-an-ordinary-word § Decision, 2)."""
     words = {value for values in vocabularies.values.values() for value in values}
     words |= {field.name for kind in kinds.kinds for field in kind.fields}
     words |= {name for kind in kinds.kinds for name in (kind.name, kind.cited_as)}  # a kind is named in backticks, as `decision`
     words |= tool_names(files) | skill_names(files.root) | STRUCTURE_KEYS
-    keys = kernel_settings_keys()
-    words |= {setting.key for setting in keys.keys.values()} | set(keys.sections())
-    words |= {child for setting in keys.keys.values() for child in setting.children}
+    in_sections = [setting for setting in kernel_settings_keys().keys.values() if setting.section in ORDINARY_WORD_SECTIONS]
+    words |= {setting.key for setting in in_sections} | {child for setting in in_sections for child in setting.children}
     defaults = kernel_defaults_by_section()
-    words |= {key for section in keys.sections() for key in _keys(defaults(section))}  # the defaults every repository lies over
-    for configuration in [CONTEXT_RECIPES, *(path for path in files.paths if f"/{SETTINGS_DIRECTORY}/" in f"/{path}")]:
+    words |= {key for section in ORDINARY_WORD_SECTIONS for key in _keys(defaults(section))}  # the defaults every repository lies over
+    section_files = {f"{section}.yaml" for section in ORDINARY_WORD_SECTIONS}
+    own = [path for path in files.paths if f"/{SETTINGS_DIRECTORY}/" in f"/{path}" and PurePosixPath(path).name in section_files]
+    for configuration in [CONTEXT_RECIPES, *own]:
         if configuration in files.paths:
             try:
                 words |= _keys(load_yaml(files.text(configuration)))
@@ -1214,7 +1217,7 @@ def lint_scope(
     findings.extend(_check_settings_files(files, config))
     findings.extend(_check_engine_identity(files, config))
     findings.extend(_check_workspace_identity(files, config))
-    findings.extend(_check_workspace_pointers(files, config))
+    findings.extend(_check_workspace_paths(files, config))
     findings.extend(_check_signing_capabilities(kinds, vocabularies))
     findings.extend(
         check_members_and_grants(

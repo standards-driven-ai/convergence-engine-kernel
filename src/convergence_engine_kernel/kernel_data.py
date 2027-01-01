@@ -9,6 +9,8 @@ from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.markdown import table_cells, table_values
 
 _PACKAGED_DIRECTORY = "kernel_data"
+# The kernel's distribution, as its `pyproject.toml` names the project: the kernel's own repository declares itself by it.
+KERNEL_DISTRIBUTION = "convergence-engine-kernel"
 # Relative to the kernel data root; an engine repository keeps its copies of the record templates at the same path.
 RECORD_TEMPLATES = "templates/records"
 ENGINE_REPOSITORY_TEMPLATES = "templates/engine-repository"
