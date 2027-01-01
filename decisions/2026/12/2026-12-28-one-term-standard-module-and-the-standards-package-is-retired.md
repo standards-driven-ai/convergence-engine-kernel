@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [standard-modules, vocabulary]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 379b978a-8a94-490d-ad0b-8c942db859e8, document_title: "Standard modules are selected and composed by each group", part: "what a group selects, composes and adjusts, which this Decision names the standard module"}
   - {document_kind: decision, document_uuid: 0acacf96-bf71-426a-ad1c-008902dc3601, document_title: "A standard is an item of the standards layer, governed by ratified Decisions", part: "the interchangeable unit of the standards layer and its manifest, which this Decision names the standard module and `module.yaml`"}
