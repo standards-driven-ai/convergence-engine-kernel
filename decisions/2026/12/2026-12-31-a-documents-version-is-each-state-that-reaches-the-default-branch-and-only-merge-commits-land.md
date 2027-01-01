@@ -18,9 +18,9 @@ revises:
 
 A document's number was 1 plus the Changes that altered it, and a pull request could hold only one Change altering a given document: two folded into one (`decision:2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages` § Decision). The fold kept a number counted from Change records alone equal to the count of merges, and kept two numbers from naming one state. Neither reason holds now. Every number is read from the default branch's first-parent line, and a document added by one Change and altered by another in one pull request got a `v1` that named no state.
 
-The fold widened Changes. On a kernel branch of 30 Changes, 14 took part in a fold, and one Change held 44 commits on about a dozen subjects because it was first to alter two central documents. Since migrations make versions, 104 documents of that pull request had two version-making Changes, which the fold cannot allow. Which Change made which part of a document was already read from the commits, by section.
+The fold widened Changes. On a kernel branch of 30 Changes, 14 took part in a fold, and one Change held 44 commits on about a dozen subjects because it was first to alter two central documents. Since migrations make versions, 104 documents of that branch had two version-making Changes, which the fold cannot allow. Which Change made which part of a document was already read from the commits, by section.
 
-Three more facts bear on the same rules. Under a rebase merge, a version held part of its Change: the first commit's edit only. 72 of the pull request's 296 commits failed lint on their own tree. Where squash merging is on, the default branch keeps no commit that says which Change made which part.
+Three more facts bear on the same rules. Under a rebase merge, a version held part of its Change: the first commit's edit only. 72 of that branch's 296 commits failed lint on their own tree. Where squash merging is on, the default branch keeps no commit that says which Change made which part.
 
 ## Decision
 
