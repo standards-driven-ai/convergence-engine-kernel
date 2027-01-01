@@ -12,6 +12,7 @@ request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
   - {document_kind: guideline, document_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, document_title: "Versioning", section: "A Document's Number", version: v2+ab181f}
   - {document_kind: guideline, document_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, document_title: "Sourcing and Citation", section: "Where No Documentation Says, Test", version: v3+3184f5}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # A record's version is each state on the default branch, pull requests land only by merge commit, and only a pull request's head must pass lint
