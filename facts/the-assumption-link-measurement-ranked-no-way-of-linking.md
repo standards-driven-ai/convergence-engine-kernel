@@ -2,7 +2,7 @@
 fact_uuid: 5b3a75c5-eb22-45d0-8be8-6637c4dc96fe
 fact_slug: the-assumption-link-measurement-ranked-no-way-of-linking
 title: "A measurement of ways to link an Assumption to its files ranked none above the others"
-document_schema_version: 4
+document_schema_version: 5
 scope: {scope_kind: repository-wide}
 standing: active
 concluded_on: 2027-01-01
