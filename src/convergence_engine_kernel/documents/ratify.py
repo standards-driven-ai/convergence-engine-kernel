@@ -231,13 +231,13 @@ def ratify_record(
             raise InvalidArgument("a root grant's mark names no grant")
         workspace_uuid = ratification.grant_workspace_uuid
         if workspace_uuid is None:
-            documents = _local_documents(root, kinds, grant_vocabularies)
+            held = _local_documents(root, kinds, grant_vocabularies)
         else:
             found = read_workspace(workspace_uuid)
             if found.unresolved is not None:
                 raise InvalidArgument(f"the grant cannot be checked: {found.unresolved}")
-            documents = grants_and_members(*read_members_and_grants(found.texts, kinds, grant_vocabularies))
-        grant = documents.grants.get(ratification.grant_uuid)
+            held = grants_and_members(*read_members_and_grants(found.texts, kinds, grant_vocabularies))
+        grant = held.grants.get(ratification.grant_uuid)
         if grant is None:
             raise InvalidArgument(f"grant {ratification.grant_uuid} is not a grant where members and grants are held")
         grant_title = grant.title
@@ -251,7 +251,7 @@ def ratify_record(
         )
         if kind.name == GRANT_KIND:
             coverage = UNNARROWED_COVERAGE
-            problems = _signing_a_grant_problems(document_path, fields, replace(mark, covered_as=coverage), documents, grant_vocabularies)
+            problems = _signing_a_grant_problems(document_path, fields, replace(mark, covered_as=coverage), held, grant_vocabularies)
         else:
             computed = document_coverage(
                 kind.name, fields, _engine_uuid(root, config), kind.signed_by, module_slug_by_signed_kind.get(kind.name)
@@ -259,7 +259,7 @@ def ratify_record(
             if isinstance(computed, str):
                 raise InvalidArgument(f"the grant cannot be checked: {computed}")
             coverage = computed
-            problems = chain_problems(replace(mark, covered_as=coverage), documents)
+            problems = chain_problems(replace(mark, covered_as=coverage), held)
         if problems:
             raise InvalidArgument("the grant does not entitle this mark: " + "; ".join(problems))
 
@@ -273,7 +273,7 @@ def ratify_record(
 
 
 def _signing_a_grant_problems(
-    document_path: str, fields: dict[str, Any], mark: Mark, documents: GrantsAndMembers, vocabularies: GrantVocabularies
+    document_path: str, fields: dict[str, Any], mark: Mark, held: GrantsAndMembers, vocabularies: GrantVocabularies
 ) -> list[str]:
     """A grant being signed is checked as the newest link of its chain: its holder is a member, and the signer gives only
     what the signer's own grant holds."""
@@ -281,7 +281,7 @@ def _signing_a_grant_problems(
     if granted is None:
         return ["the grant being signed cannot be read; lint names what is wrong with it"]
     signed = replace(granted, mark=mark)
-    return grant_problems(signed, grants_and_members([*documents.grants.values(), signed], documents.members.values()))
+    return grant_problems(signed, grants_and_members([*held.grants.values(), signed], held.members.values()))
 
 
 def record_correction(root: Path, document_path: str, commit: str) -> Path:
