@@ -8,9 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, record_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
   - {record_kind: decision, record_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, record_title: "Every engine acts on confirmed intent, which may be settled before the engine is called"}
   - {record_kind: decision, record_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, record_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
-  - {record_kind: decision, record_uuid: da097983-fd37-4d60-9be3-18ca5ee9012d, record_title: "An agent that merges a pull request deletes its branch in the same command, in every engine"}
   - {record_kind: decision, record_uuid: 784ebe60-98d3-47a9-aadb-5cba8b0af0c5, record_title: "Every new name gets a naming pass before it is committed"}
-  - {record_kind: decision, record_uuid: 4d8d9934-2c72-4f5a-a6c9-20214fd34478, record_title: "Never merge covers the default branch only"}
 ---
 
 # Session Conduct
@@ -27,10 +25,6 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 ## Naming
 
 Every new command, tool, option, field, record kind, registry and standard type gets a naming pass before it is committed. The pass checks that the name describes itself, so a reader needs neither its author nor a glossary; that it is precise, naming exactly that thing and what it is rather than what should happen; that it is concise, with no word that adds nothing; and that it carries no vendor, product or transport name, outside a field that records provenance. A name that fails is renamed before the commit, not explained around. Why: `decision:2026-12-15-every-new-name-gets-a-naming-pass-before-it-is-committed`.
-
-## Merging
-
-The maintainer merges into the default branch, or directs an agent to; an agent may merge into an integration branch (`guideline:repository-routing` § When and Where to Push). An agent that merges a pull request deletes its branch in the same command: `gh pr merge N --merge --delete-branch`, with `--squash` or `--rebase` in place of `--merge` where the repository uses that method. Why: `decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-command`.
 
 ## Running Work
 

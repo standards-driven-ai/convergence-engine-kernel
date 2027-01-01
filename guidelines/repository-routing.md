@@ -6,6 +6,7 @@ record_schema_version: 2
 standing: active
 governed_by:
   - {record_kind: decision, record_uuid: 4d8d9934-2c72-4f5a-a6c9-20214fd34478, record_title: "Never merge covers the default branch only"}
+  - {record_kind: decision, record_uuid: da097983-fd37-4d60-9be3-18ca5ee9012d, record_title: "An agent that merges a pull request deletes its branch in the same step, in every engine"}
 ---
 
 # Repository Routing
@@ -75,7 +76,8 @@ A record cites, or relates to, a record in its own repository, or one of the pin
 
 - Commit each coherent step once it passes its checks, on a branch in a worktree; never in the main checkout.
 - Push the branch to the owning repository's own `origin`, never to another repository's, and open a pull request (a draft while work continues) into the branch that repository's open work targets. Keep pushing as commits land.
-- Never merge into the default branch: the maintainer merges there, or directs an agent to, for each merge. An agent may merge into an integration branch, one that gathers work for a later pull request into the default branch. Every merge an agent makes deletes the branch in the same command (`guideline:session-conduct` § Merging). Why: `decision:2026-12-15-never-merge-covers-the-default-branch-only`.
+- Never merge into the default branch: the maintainer merges there, or directs an agent to, for each merge. An agent may merge into an integration branch, one that gathers work for a later pull request into the default branch. Why: `decision:2026-12-15-never-merge-covers-the-default-branch-only`.
+- An agent that merges a pull request deletes its branch in the same step, whether it works through the steward or directly with an engine: `gh pr merge N --merge --delete-branch`, with `--squash` or `--rebase` in place of `--merge` where the repository uses that method. Where a worktree holds the branch, git does not delete the local branch, so the agent deletes the remote branch with `git push origin --delete <branch>` if the merge left it; the local branch goes with the worktree. Where open pull requests are based on the branch, the agent first moves each to the merging pull request's base (`gh pr edit M --base <base>`), since `--delete-branch` closes them, and merges only once every move has succeeded. Why: `decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-step`.
 - Create every new repository with a README, so its first push has a base.
 
 ## Licence
