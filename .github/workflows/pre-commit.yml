@@ -30,6 +30,8 @@ jobs:
         with:
           version: "3.54.0"  # published 2026-10-01: https://github.com/go-task/task/releases/tag/v3.54.0
       # The checkout leaves no origin/HEAD and no local default branch, and the version tools count from the default branch.
+      # Tested 2027-01-01 with actions/checkout v7.0.1 on ubuntu-latest: without this step, lint reported "the default branch
+      # refs/heads/main has no commit here" (https://github.com/standards-driven-ai/convergence-engine-kernel/actions/runs/53098387890).
       - name: Name the default branch
         run: git remote set-head origin "$DEFAULT_BRANCH"
         env:
