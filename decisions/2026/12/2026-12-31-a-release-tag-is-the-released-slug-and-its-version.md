@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [change-control]
 decision_form: weighed
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 cites_decisions:
   - {document_kind: decision, document_uuid: b11ead33-0643-4957-91a0-a56eea34905f, document_title: "Until a repository's first release tag, the document tools carry out the foundation-work allowance"}
 ---
