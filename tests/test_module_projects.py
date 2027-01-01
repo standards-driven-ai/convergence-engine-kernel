@@ -62,10 +62,10 @@ def pristine_toolchains(tmp_path_factory: pytest.TempPathFactory) -> Path:
         source.write(f"{directory}/standard.md", "# A standard\n")
     source.commit("Toolchains")
     for slug in ("python-toolchain", "rust-toolchain", "layered-functions", "function-inventory", "use-case"):
-        source.git("tag", f"{slug}-0.1.0")
+        source.git("tag", f"{slug}-v0.1.0")
     source.write("standard-modules/technology/python/python-toolchain/standard.md", "# A standard, revised\n")
     source.commit("Python toolchain 0.2.0")
-    source.git("tag", "python-toolchain-0.2.0")
+    source.git("tag", "python-toolchain-v0.2.0")
     return path
 
 
@@ -116,13 +116,13 @@ def write_selection(path: Path, raw: dict[str, object]) -> None:
 
 
 def selected(slug: str, module_uuid: str, rev: str | None = None) -> dict[str, str]:
-    return {"module_slug": slug, "module_uuid": module_uuid, "source_slug": "standards", "rev": rev or f"{slug}-0.1.0"}
+    return {"module_slug": slug, "module_uuid": module_uuid, "source_slug": "standards", "rev": rev or f"{slug}-v0.1.0"}
 
 
 class TestPerProjectSelection:
     def test_a_project_adds_to_the_root(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", toolchains.url)
-        add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", project="platform-a")
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", toolchains.url)
+        add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", project="platform-a")
         assert project_directories(workspace) == ("platform-a",)
         assert in_force_slugs(workspace) == ["layered-functions"]
         assert in_force_slugs(workspace, "platform-a") == ["layered-functions", "python-toolchain"]
@@ -130,32 +130,32 @@ class TestPerProjectSelection:
         assert "sources" in (workspace / "platform-a" / SELECTION_FILE).read_text(encoding="utf-8")
 
     def test_three_platforms_on_three_toolchains(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", toolchains.url)
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", project="platform-b")
-        add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.2.0", project="platform-a")
+        add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", toolchains.url)
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", project="platform-b")
+        add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.2.0", project="platform-a")
         assert in_force_slugs(workspace) == ["python-toolchain"]
         assert in_force_slugs(workspace, "platform-b") == ["rust-toolchain"]
         python = load_selected_modules(workspace, "platform-a").modules[0]
         assert python.locked.version == "0.2.0"
 
     def test_two_modules_for_one_slot_in_one_selection_are_refused(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", toolchains.url)
+        add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", toolchains.url)
         before = (workspace / SELECTION_FILE).read_text(encoding="utf-8")
         with pytest.raises(
             ModuleResolutionFailed, match="the slot language-toolchain takes one, and python-toolchain and rust-toolchain fill it"
         ):
-            add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0")
+            add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0")
         assert (workspace / SELECTION_FILE).read_text(encoding="utf-8") == before
 
     def test_two_modules_for_one_slot_in_one_project_are_refused(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", toolchains.url, project="platform-a")
+        add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", toolchains.url, project="platform-a")
         with pytest.raises(ModuleResolutionFailed, match="in the project platform-a: the slot language-toolchain"):
-            add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", project="platform-a")
+            add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", project="platform-a")
         assert in_force_slugs(workspace, "platform-a") == ["python-toolchain"]
 
     def test_a_project_leaves_a_root_module_out(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", toolchains.url)
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0")
+        add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", toolchains.url)
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0")
         write_selection(
             workspace / "platform-a",
             {
@@ -169,7 +169,7 @@ class TestPerProjectSelection:
         assert in_force_slugs(workspace) == ["layered-functions", "python-toolchain"]
 
     def test_without_names_only_root_modules(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", toolchains.url)
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", toolchains.url)
         write_selection(
             workspace / "platform-a",
             {"sources": [], "modules": [], "without": [{"module_uuid": RUST_UUID, "module_slug": "rust-toolchain"}]},
@@ -178,12 +178,12 @@ class TestPerProjectSelection:
             lock_modules(workspace)
 
     def test_a_requirement_may_be_met_by_a_root_module(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", toolchains.url)
-        add_module(workspace, "function-inventory", "standards", "function-inventory-0.1.0", project="platform-a")
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", toolchains.url)
+        add_module(workspace, "function-inventory", "standards", "function-inventory-v0.1.0", project="platform-a")
         assert in_force_slugs(workspace, "platform-a") == ["function-inventory", "layered-functions"]
 
     def test_a_requirement_the_project_left_out_is_refused(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", toolchains.url)
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", toolchains.url)
         write_selection(
             workspace / "platform-a",
             {
@@ -196,10 +196,10 @@ class TestPerProjectSelection:
             lock_modules(workspace)
 
     def test_a_change_at_the_root_makes_every_project_lock_stale(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", toolchains.url)
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", project="platform-a")
+        add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", toolchains.url)
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", project="platform-a")
         raw = yaml.safe_load((workspace / SELECTION_FILE).read_text(encoding="utf-8"))
-        raw["modules"][0].update(rev="python-toolchain-0.2.0")
+        raw["modules"][0].update(rev="python-toolchain-v0.2.0")
         write_selection(workspace, raw)
         with pytest.raises(ModuleResolutionFailed, match=re.escape("platform-a/selected-modules.lock does not match the selections")):
             load_selected_modules(workspace, "platform-a")
@@ -207,38 +207,38 @@ class TestPerProjectSelection:
         assert load_selected_modules(workspace, "platform-a").modules[1].locked.version == "0.2.0"
 
     def test_a_project_source_keeps_the_root_url(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", toolchains.url)
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", toolchains.url)
         with pytest.raises(InvalidArgument, match="a source has one URL"):
-            add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", "file:///elsewhere", project="platform-a")
+            add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", "file:///elsewhere", project="platform-a")
 
     def test_sync_fetches_every_project_module(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", toolchains.url)
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", project="platform-b")
+        add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", toolchains.url)
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", project="platform-b")
         shutil.rmtree(workspace / CACHE_DIRECTORY / "modules")
         fetched = sorted(entry.module_slug for entry, was_fetched in sync_modules(workspace) if was_fetched)
         assert fetched == ["layered-functions", "rust-toolchain"]
 
     def test_listing_a_project(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", toolchains.url, project="platform-b")
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", toolchains.url, project="platform-b")
         assert [listing.locked.module_slug for listing in list_modules(workspace, "platform-b")] == ["rust-toolchain"]
         assert list_modules(workspace) == []
 
     @pytest.mark.parametrize("project", ["../outside", "/tmp", ".hidden", "missing"])
     def test_a_project_is_a_directory_below_the_root(self, workspace: Path, toolchains: SourceRepository, project: str) -> None:
         with pytest.raises(InvalidArgument, match="--project"):
-            add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", toolchains.url, project=project)
+            add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", toolchains.url, project=project)
 
     def test_a_project_never_sits_inside_another(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", toolchains.url, project="platform-b")
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", toolchains.url, project="platform-b")
         (workspace / "platform-b" / "web").mkdir()
         with pytest.raises(InvalidArgument, match="sits inside the project platform-b"):
-            add_module(workspace, "python-toolchain", "standards", "python-toolchain-0.1.0", project="platform-b/web")
+            add_module(workspace, "python-toolchain", "standards", "python-toolchain-v0.1.0", project="platform-b/web")
         write_selection(workspace / "platform-b" / "web", {"sources": [], "modules": []})
         with pytest.raises(MalformedDocument, match="a project never sits inside another"):
             project_directories(workspace)
 
     def test_the_lock_that_governs_a_path(self, workspace: Path, toolchains: SourceRepository) -> None:
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", toolchains.url, project="platform-b")
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", toolchains.url, project="platform-b")
         assert governing_lock(workspace, Path("platform-b/src/main.rs")) == workspace / "platform-b" / LOCK_FILE
         assert governing_lock(workspace, Path("platform-a/app.py")) == workspace / LOCK_FILE
         with pytest.raises(InvalidArgument, match="is not inside"):
@@ -249,7 +249,7 @@ class TestLintPerProject:
     def test_a_project_document_is_linted_with_the_project_modules(
         self, workspace: Path, toolchains: SourceRepository, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        add_module(workspace, "use-case", "standards", "use-case-0.1.0", toolchains.url, project="platform-a")
+        add_module(workspace, "use-case", "standards", "use-case-v0.1.0", toolchains.url, project="platform-a")
         (workspace / "platform-a" / "use-cases").mkdir()
         (workspace / "platform-a" / "use-cases" / "renew-a-library-loan.md").write_text(example("conforming"), encoding="utf-8")
         assert lint_main([str(workspace), "--all-titles"]) == 0
@@ -263,7 +263,7 @@ class TestLintPerProject:
     def test_a_project_finding_names_the_project_path(
         self, workspace: Path, toolchains: SourceRepository, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", toolchains.url, project="platform-b")
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", toolchains.url, project="platform-b")
         (workspace / "platform-b" / "use-cases").mkdir()
         (workspace / "platform-b" / "use-cases" / "a.md").write_text("# Not a document\n", encoding="utf-8")
         assert lint_main([str(workspace), "--all-titles"]) == 1
@@ -286,10 +286,10 @@ def engine_file(tmp_path: Path, url: str, **default_changes: str) -> Path:
         "module_uuid": LAYERED_UUID,
         "source_slug": "standards",
         "url": url,
-        "rev": "layered-functions-0.1.0",
+        "rev": "layered-functions-v0.1.0",
     }
     default.update(default_changes)
-    python = {**default, "module_slug": "python-toolchain", "module_uuid": PYTHON_UUID, "rev": "python-toolchain-0.1.0"}
+    python = {**default, "module_slug": "python-toolchain", "module_uuid": PYTHON_UUID, "rev": "python-toolchain-v0.1.0"}
     raw = {
         **ENGINE_IDENTITY,
         "standards_slots": [
@@ -314,14 +314,14 @@ class TestEngineDefaults:
         assert in_force_slugs(workspace) == ["layered-functions", "python-toolchain"]
 
     def test_a_workspace_choice_overrides_the_default(self, workspace: Path, toolchains: SourceRepository, tmp_path: Path) -> None:
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", toolchains.url)
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", toolchains.url)
         applied = apply_engine_defaults(workspace, engine_file(tmp_path, toolchains.url))
         assert applied.kept == ("language-toolchain",)
         assert in_force_slugs(workspace) == ["layered-functions", "rust-toolchain"]
 
     def test_a_project_choice_overrides_the_default(self, workspace: Path, toolchains: SourceRepository, tmp_path: Path) -> None:
         apply_engine_defaults(workspace, engine_file(tmp_path, toolchains.url))
-        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-0.1.0", project="platform-b")
+        add_module(workspace, "rust-toolchain", "standards", "rust-toolchain-v0.1.0", project="platform-b")
         applied = apply_engine_defaults(workspace, engine_file(tmp_path, toolchains.url), project="platform-b")
         assert applied.added == ()
         assert in_force_slugs(workspace, "platform-b") == ["layered-functions", "rust-toolchain"]
@@ -334,7 +334,7 @@ class TestEngineDefaults:
 
     def test_a_default_that_does_not_fill_its_slot_is_refused(self, workspace: Path, toolchains: SourceRepository, tmp_path: Path) -> None:
         wrong = engine_file(
-            tmp_path, toolchains.url, module_slug="function-inventory", module_uuid=INVENTORY_UUID, rev="function-inventory-0.1.0"
+            tmp_path, toolchains.url, module_slug="function-inventory", module_uuid=INVENTORY_UUID, rev="function-inventory-v0.1.0"
         )
         with pytest.raises(ModuleResolutionFailed):
             apply_engine_defaults(workspace, wrong)
@@ -387,11 +387,11 @@ class TestEngineIdentityWithSlots:
         assert len(messages) == 5
 
     def test_a_default_is_pinned_by_its_own_release_tag_or_a_commit(self) -> None:
-        default = {"module_slug": "x", "module_uuid": LAYERED_UUID, "source_slug": "s", "url": "file:///s", "rev": "y-0.1.0"}
+        default = {"module_slug": "x", "module_uuid": LAYERED_UUID, "source_slug": "s", "url": "file:///s", "rev": "y-v0.1.0"}
         identity = {**ENGINE_IDENTITY, "standards_slots": [{"slot_slug": "a", "default_module": default}]}
         messages = [finding.message for finding in check_engine_identity("engine.yaml", identity)]
         assert any("the standard module's own release tag" in message for message in messages)
-        default["rev"] = "x-0.1.0"
+        default["rev"] = "x-v0.1.0"
         assert check_engine_identity("engine.yaml", identity) == []
 
 

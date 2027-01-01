@@ -314,7 +314,7 @@ def _close(
             if rev is None:
                 raise ModuleResolutionFailed(
                     f"{requirer.locked.module_slug} requires {required.label()}, which nothing selects and which has no release "
-                    f"({required.module_slug}-MAJOR.MINOR.PATCH) at {url}; select it at a commit"
+                    f"({required.module_slug}-vMAJOR.MINOR.PATCH) at {url}; select it at a commit"
                 )
             wanted.append(SelectedModule(required.module_slug, required.module_uuid, requirer.locked.source_slug, rev))
         level = _resolve_selected(
@@ -565,9 +565,9 @@ def add_modules(
     for module_slug, rev in wanted:
         pin = rev if rev is not None else source.newest_release(module_slug)
         if pin is None:
-            raise InvalidArgument(f"{module_slug} has no release ({module_slug}-MAJOR.MINOR.PATCH) at {source_url}; give its rev")
+            raise InvalidArgument(f"{module_slug} has no release ({module_slug}-vMAJOR.MINOR.PATCH) at {source_url}; give its rev")
         if not is_module_rev(module_slug, pin):
-            raise InvalidArgument(f"{pin} is neither a full commit nor {module_slug}'s own release tag ({module_slug}-MAJOR.MINOR.PATCH)")
+            raise InvalidArgument(f"{pin} is neither a full commit nor {module_slug}'s own release tag ({module_slug}-vMAJOR.MINOR.PATCH)")
         pinned.append((module_slug, pin, source.resolve_rev(pin)))
     by_commit: dict[str, list[str]] = {}
     for module_slug, _, commit in pinned:

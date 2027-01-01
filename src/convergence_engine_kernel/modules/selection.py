@@ -226,7 +226,7 @@ def is_rev(value: Any) -> bool:
 
 
 def is_module_rev(module_slug: str, rev: Any) -> bool:
-    """A standard module is pinned by a full commit, or by its own release tag `{module_slug}-{MAJOR.MINOR.PATCH}`; another
+    """A standard module is pinned by a full commit, or by its own release tag `{module_slug}-v{MAJOR.MINOR.PATCH}`; another
     standard module's tag, or any other tag, never pins it."""
     return isinstance(rev, str) and (bool(COMMIT_PATTERN.match(rev)) or release_version(module_slug, rev) is not None)
 
@@ -266,7 +266,8 @@ def _selected_problems(entry: Any, position: int, source_slugs: set[Any] | None)
     if source_slugs is not None and entry["source_slug"] not in source_slugs:
         problems.append(f"{where}: source_slug names none of sources")
     if not is_module_rev(str(entry["module_slug"]), entry["rev"]):
-        problems.append(f"{where}: rev is a full commit or the standard module's own release tag, {entry['module_slug']}-MAJOR.MINOR.PATCH")
+        slug = entry["module_slug"]
+        problems.append(f"{where}: rev is a full commit or the standard module's own release tag, {slug}-vMAJOR.MINOR.PATCH")
     return problems
 
 

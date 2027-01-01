@@ -158,7 +158,7 @@ The standard modules a repository selects, at its root or in a project (`artifac
 | Key | Values | Default | Description |
 | --- | --- | --- | --- |
 | `sources` | List of `{source_slug, url}` | Required | Where standard modules are fetched from: each source's slug and its repository URL (`https://`, `ssh://`, `user@host:path` or `file:///`). A project may name the root's sources instead |
-| `modules` | List of `{module_slug, module_uuid, source_slug, rev}` | Required | The standard modules selected here, each pinned by its own release tag (`{module_slug}-{MAJOR.MINOR.PATCH}`) or a full commit, never a branch |
+| `modules` | List of `{module_slug, module_uuid, source_slug, rev}` | Required | The standard modules selected here, each pinned by its own release tag (`{module_slug}-v{MAJOR.MINOR.PATCH}`) or a full commit, never a branch |
 | `bundles` | List of `{bundle_slug, bundle_uuid, source_slug, rev}` | Not set | Published selections whose standard modules join this one, each pinned by a tag or a full commit |
 | `facet_instances` | List of `{facet_instance_slug}` | Not set | The facet instances in force here beside those the standard modules in force assert (`artifact-types/registry.md` § Facets and Conditional Parts). A project adds to the root's |
 | `without` | List of `{module_uuid, module_slug}` | Not set | Standard modules left out: a bundle's member, or, in a project, a standard module the root selects |

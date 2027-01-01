@@ -83,7 +83,7 @@ class GitSource:
         raise ModuleResolutionFailed(f"no tag {rev} at {self.url}")
 
     def newest_release(self, module_slug: str) -> str | None:
-        """The standard module's newest release tag (`{module_slug}-{MAJOR.MINOR.PATCH}`) at the source."""
+        """The standard module's newest release tag (`{module_slug}-v{MAJOR.MINOR.PATCH}`) at the source."""
         tags = [ref.removeprefix("refs/tags/") for ref in self._remote_refs() if ref.startswith("refs/tags/") and not ref.endswith("^{}")]
         releases = [
             (tuple(int(part) for part in version.split(".")), tag) for tag in tags if (version := release_version(module_slug, tag))

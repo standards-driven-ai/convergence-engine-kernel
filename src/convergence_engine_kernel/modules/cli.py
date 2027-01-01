@@ -19,11 +19,12 @@ from convergence_engine_kernel.modules.operations import (
     type_report,
 )
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE, LockedModule
+from convergence_engine_kernel.releases import displayed_version
 
 
 def _pin(entry: LockedModule) -> str:
     """How a pin is shown: the release its tag names, else the commit's start."""
-    return entry.version or f"commit {entry.commit[:12]}"
+    return displayed_version(entry.version) if entry.version else f"commit {entry.commit[:12]}"
 
 
 def _wanted(values: list[str], default_rev: str | None) -> list[tuple[str, str | None]]:

@@ -96,7 +96,7 @@ class TestStatements:
         assert read_statements("layers", {"x.md": text}).defined_twice == ("a",)
 
     def locked(self, slug: str, text: str, retired: frozenset[str] = frozenset()) -> LockedStatements:
-        return LockedStatements(read_statements(slug, {"s.md": text}), retired, f"{slug}-0.1.0")
+        return LockedStatements(read_statements(slug, {"s.md": text}), retired, f"{slug}-v0.1.0")
 
     def test_every_citation_resolves_inside_the_lock(self) -> None:
         cited = self.locked("naming-rules", "- `naming-rules#self-description` A name says what it names.\n")
@@ -104,17 +104,17 @@ class TestStatements:
 
     def test_a_citation_into_a_module_not_in_the_lock(self) -> None:
         assert citation_problems([self.locked("layers", self.TEXT)]) == [
-            "layers at layers-0.1.0 cites naming-rules#self-description (s.md), but no standard module naming-rules is in the lock"
+            "layers at layers-v0.1.0 cites naming-rules#self-description (s.md), but no standard module naming-rules is in the lock"
         ]
 
     def test_a_citation_of_an_undefined_or_retired_statement_names_both_states(self) -> None:
         empty = self.locked("naming-rules", "# Nothing\n")
         assert citation_problems([self.locked("layers", self.TEXT), empty]) == [
-            "layers at layers-0.1.0 cites naming-rules#self-description, which naming-rules at naming-rules-0.1.0 does not define"
+            "layers at layers-v0.1.0 cites naming-rules#self-description, which naming-rules at naming-rules-v0.1.0 does not define"
         ]
         retired = self.locked("naming-rules", "# Nothing\n", frozenset({"self-description"}))
         assert citation_problems([self.locked("layers", self.TEXT), retired]) == [
-            "layers at layers-0.1.0 cites naming-rules#self-description, which naming-rules at naming-rules-0.1.0 has retired"
+            "layers at layers-v0.1.0 cites naming-rules#self-description, which naming-rules at naming-rules-v0.1.0 has retired"
         ]
 
     def test_what_a_release_altered(self) -> None:
@@ -182,9 +182,9 @@ class TestClosedLock:
 
     def test_one_pass_finds_rings_citations_principles_and_types(self) -> None:
         modules = [
-            InForce(a_module("a", "b"), "a-0.1.0", {"s.md": "- uses `c#x`\n", "principles/p.md": ""}),
-            InForce(a_module("b", "a"), "b-0.1.0", {"principles/p.md": ""}),
-            InForce(a_module("d", fulfils_types=(TypeFulfilment("form", "design"),)), "d-0.1.0", {}),
+            InForce(a_module("a", "b"), "a-v0.1.0", {"s.md": "- uses `c#x`\n", "principles/p.md": ""}),
+            InForce(a_module("b", "a"), "b-v0.1.0", {"principles/p.md": ""}),
+            InForce(a_module("d", fulfils_types=(TypeFulfilment("form", "design"),)), "d-v0.1.0", {}),
         ]
         checked = closed_lock_check(modules, ["design"])
         assert len(checked.problems) == 3

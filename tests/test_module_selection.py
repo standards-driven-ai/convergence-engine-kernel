@@ -31,7 +31,7 @@ def a_selection(**module_changes: Any) -> dict[str, Any]:
         "module_slug": "use-case",
         "module_uuid": USE_CASE_UUID,
         "source_slug": "standards",
-        "rev": "use-case-0.1.0",
+        "rev": "use-case-v0.1.0",
     }
     module.update(module_changes)
     return {"sources": [{"source_slug": "standards", "url": URL}], "modules": [module]}
@@ -43,7 +43,7 @@ def a_lock_entry(**changes: Any) -> LockedModule:
         "module_uuid": USE_CASE_UUID,
         "source_slug": "standards",
         "url": URL,
-        "rev": "use-case-0.1.0",
+        "rev": "use-case-v0.1.0",
         "commit": COMMIT,
         "path": "standard-modules/result-kind/use-case",
         "tree": "89abcdef0123456789abcdef0123456789abcdef",
@@ -77,7 +77,7 @@ class TestSelection:
         raw["sources"][0]["url"] = url
         assert any("url must be" in problem for problem in selection_problems(raw))
 
-    @pytest.mark.parametrize("rev", ["use-case-0.1.0", "v1", COMMIT, "release/0.1.0"])
+    @pytest.mark.parametrize("rev", ["use-case-v0.1.0", "v1", COMMIT, "release/0.1.0"])
     def test_revs(self, rev: str) -> None:
         assert is_rev(rev)
 
@@ -86,12 +86,12 @@ class TestSelection:
         assert not is_rev(rev)
         assert any("rev is" in problem for problem in selection_problems(a_selection(rev=rev)))
 
-    @pytest.mark.parametrize("rev", ["use-case-0.1.0", "use-case-10.2.3", COMMIT])
+    @pytest.mark.parametrize("rev", ["use-case-v0.1.0", "use-case-v10.2.3", COMMIT])
     def test_a_module_is_pinned_by_its_own_release_tag_or_a_commit(self, rev: str) -> None:
         assert is_module_rev("use-case", rev)
         assert selection_problems(a_selection(rev=rev)) == []
 
-    @pytest.mark.parametrize("rev", ["v1", "naming-rules-0.1.0", "use-case-0.1", "release/0.1.0", COMMIT[:12]])
+    @pytest.mark.parametrize("rev", ["v1", "naming-rules-v0.1.0", "use-case-0.1", "release/0.1.0", COMMIT[:12]])
     def test_another_modules_tag_or_any_other_tag_never_pins_it(self, rev: str) -> None:
         assert not is_module_rev("use-case", rev)
         assert any(
@@ -159,7 +159,7 @@ class TestLock:
         assert parse_lock(load_yaml(rendered)) == lock
 
     def test_renders_in_slug_order(self) -> None:
-        later = a_lock_entry(module_slug="z-module", module_uuid="9cc429e9-882f-4792-b73c-06b4232fbf3f", rev="z-module-0.1.0")
+        later = a_lock_entry(module_slug="z-module", module_uuid="9cc429e9-882f-4792-b73c-06b4232fbf3f", rev="z-module-v0.1.0")
         parsed = parse_lock(load_yaml(render_lock(a_lock(later, a_lock_entry()))))
         assert [entry.module_slug for entry in parsed.modules] == ["use-case", "z-module"]
 
@@ -184,7 +184,7 @@ class TestLock:
             parse_lock({"selection_sha256": DIGEST, "bundles": [], "facet_instances": [], "modules": {}})
 
     def test_an_entry_says_which_module_required_it(self) -> None:
-        required = a_lock_entry(module_slug="layered-functions", rev="layered-functions-0.1.0", required_by=USE_CASE_UUID)
+        required = a_lock_entry(module_slug="layered-functions", rev="layered-functions-v0.1.0", required_by=USE_CASE_UUID)
         parsed = parse_lock(load_yaml(render_lock(a_lock(a_lock_entry(), required))))
         assert parsed.modules[0].required_by == USE_CASE_UUID
         assert not parsed.modules[0].is_selected and parsed.modules[1].is_selected
@@ -207,7 +207,7 @@ class TestLock:
         required = a_lock_entry(
             module_slug="layered-functions",
             module_uuid="9cc429e9-882f-4792-b73c-06b4232fbf3f",
-            rev="layered-functions-0.1.0",
+            rev="layered-functions-v0.1.0",
             required_by=USE_CASE_UUID,
         )
         assert lock_staleness(parse_selection(a_selection()), a_lock(a_lock_entry(), required), DIGEST) == []
@@ -233,7 +233,7 @@ class TestLock:
 
     @pytest.mark.parametrize(
         "changes",
-        [{"rev": "use-case-0.2.0"}, {"rev": COMMIT}, {"module_slug": "use-cases", "rev": "use-cases-0.1.0"}],
+        [{"rev": "use-case-v0.2.0"}, {"rev": COMMIT}, {"module_slug": "use-cases", "rev": "use-cases-v0.1.0"}],
     )
     def test_selection_changed_since_the_lock(self, changes: dict[str, Any]) -> None:
         stale = lock_staleness(parse_selection(a_selection(**changes)), a_lock(a_lock_entry()), DIGEST)

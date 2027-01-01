@@ -62,7 +62,7 @@ def _default_problems(value: Any, where: str) -> list[str]:
         (is_allowed_url(value["url"]), "url is an https://, ssh://, user@host:path or file:/// git URL"),
         (
             is_module_rev(str(value["module_slug"]), value["rev"]),
-            "rev is a full commit or the standard module's own release tag, {module_slug}-MAJOR.MINOR.PATCH",
+            "rev is a full commit or the standard module's own release tag, {module_slug}-vMAJOR.MINOR.PATCH",
         ),
     )
     return [f"{where}.default_module: {message}" for passes, message in checks if not passes]

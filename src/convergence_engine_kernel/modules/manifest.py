@@ -47,7 +47,7 @@ DOMAIN_KEY = "domain"
 _PROVIDED_TYPE_KEYS = frozenset({"type_slug", "acting_engine_slugs"})
 _FULFILMENT_KEYS = frozenset({"type_slug", "engine_slug"})
 _OPTIONAL_FULFILMENT_KEYS = frozenset({"variant_slug"})
-# A standard module is released at the tag `{module_slug}-{MAJOR.MINOR.PATCH}`; the version is read from the tag, never a file.
+# A standard module is released at the tag `{module_slug}-v{MAJOR.MINOR.PATCH}`; the version is read from the tag, never a file.
 _REFERENCE_KEYS = frozenset({"module_uuid", "module_slug"})
 _CONDITIONAL_PART_KEYS = frozenset({"facet_instance_slug"})
 _OPTIONAL_CONDITIONAL_PART_KEYS = frozenset({"cites_modules"})

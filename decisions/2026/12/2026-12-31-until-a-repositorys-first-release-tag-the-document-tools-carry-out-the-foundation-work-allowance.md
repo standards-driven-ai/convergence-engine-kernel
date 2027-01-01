@@ -19,7 +19,7 @@ The foundation-work allowance lets a session edit a merged Decision in place, to
 
 ## Decision
 
-1. **A repository is before its first release while it holds no release tag**: no tag in the release-tag form, `{released_slug}-{MAJOR.MINOR.PATCH}` (`guideline:versioning` § Release Tags), so any release tag ends the allowance there, whatever it released. The tools fail closed: where git cannot list the tags, the allowance is refused.
+1. **A repository is before its first release while it holds no release tag**: no tag in the release-tag form, `{released_slug}-v{MAJOR.MINOR.PATCH}` (`guideline:versioning` § Release Tags), so any release tag ends the allowance there, whatever it released. The tools fail closed: where git cannot list the tags, the allowance is refused.
 2. **Under the allowance, `engine-document retitle --foundation-work` retitles a sealed Decision that has merged in place**, rewriting the copies of a title that sealed Decisions hold with the rest; a sealed record of any other kind keeps its copies.
 3. **Under the allowance, `--foundation-work` reslugs a merged document**, a sealed Decision included, rewriting every citation of it the repository holds, sealed Decisions' among them. It refuses where a sealed record it may not edit, such as a merged Change, cites the slug, and says that other repositories citing the old slug change it at their own pin move.
 4. **Once the repository holds a release tag, `--foundation-work` is refused**, and the flag is removed when every repository has released.

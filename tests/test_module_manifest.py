@@ -225,10 +225,10 @@ class TestProvides:
 
 class TestReleaseTags:
     def test_the_version_is_read_from_the_modules_own_tag(self) -> None:
-        assert release_version("use-case", "use-case-0.1.0") == "0.1.0"
-        assert release_version("naming-rules", "naming-rules-12.0.3") == "12.0.3"
+        assert release_version("use-case", "use-case-v0.1.0") == "0.1.0"
+        assert release_version("naming-rules", "naming-rules-v12.0.3") == "12.0.3"
 
-    @pytest.mark.parametrize("rev", ["v1", "naming-rules-0.1.0", "use-case-0.1", "use-case-01.0.0", "use-case-0.1.0-rc1", "a" * 40])
+    @pytest.mark.parametrize("rev", ["v1", "naming-rules-v0.1.0", "use-case-0.1", "use-case-v01.0.0", "use-case-v0.1.0-rc1", "a" * 40])
     def test_anything_else_carries_no_version(self, rev: str) -> None:
         assert release_version("use-case", rev) is None
 

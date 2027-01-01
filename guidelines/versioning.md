@@ -86,11 +86,13 @@ Several live versions of one thing at once (an A/B test) are variants, not versi
 
 Why: `decision:2026-12-31-a-release-tag-is-the-released-slug-and-its-version`.
 
-1. **A release tag is `{released_slug}-{MAJOR.MINOR.PATCH}`**: the slug of what is released, lowercase words joined by hyphens, a hyphen, and its version as a normal version of Semantic Versioning 2.0.0 (§ 2: three non-negative integers, no leading zeros). What is released is the repository's own engine or package (`convergence-engine-kernel-0.1.0`) or a standard module it publishes, whose tag `{module_slug}-{MAJOR.MINOR.PATCH}` is this form (`guideline:standard-modules`).
-2. **No `v` prefix, pre-release suffix or build metadata.** Semver's FAQ says `v1.2.3` is not a semantic version; every 0.x.x is already a pre-release (§ Semver and Releases, 3); the tagged commit carries what build metadata would.
-3. **Annotate it** (`git tag -a`): git means annotated tags for releases and lightweight ones for private or temporary labels, and `git describe` skips lightweight tags by default (git-tag, https://git-scm.com/docs/git-tag, read 2026-12-31).
-4. **A release tag never moves.** A release found wrong is released again under the next version, since git does not change a tag others have already fetched (git-tag § On Re-tagging).
-5. **A repository is before its first release while it holds no tag in this form**, whatever it released: in the standards repository, a standard module's first release tag ends it. `releases.before_first_release` reads it, and fails closed, as released, when git cannot list the tags.
+1. **A release tag is `{released_slug}-v{MAJOR.MINOR.PATCH}`**: the slug of what is released, lowercase words joined by hyphens, a hyphen, a `v`, and its version as a normal version of Semantic Versioning 2.0.0 (§ 2: three non-negative integers, no leading zeros). What is released is the repository's own engine or package (`convergence-engine-kernel-v0.1.0`) or a standard module it publishes, whose tag `{module_slug}-v{MAJOR.MINOR.PATCH}` is this form (`guideline:standard-modules`).
+2. **The `v` marks the version; the semantic version is the part after it.** Semver's FAQ calls a `v` prefix "a common way (in English) to indicate it is a version number", and for `git tag v1.2.3` says "“v1.2.3” is a tag name and the semantic version is “1.2.3”" (https://semver.org/spec/v2.0.0.html#is-v123-a-semantic-version, read 2027-01-01).
+3. **No pre-release suffix or build metadata.** Every 0.x.x is already a pre-release (§ Semver and Releases, 3); the tagged commit carries what build metadata would.
+4. **Annotate it** (`git tag -a`): git means annotated tags for releases and lightweight ones for private or temporary labels, and `git describe` skips lightweight tags by default (git-tag, https://git-scm.com/docs/git-tag, read 2026-12-31).
+5. **A release tag never moves.** A release found wrong is released again under the next version, since git does not change a tag others have already fetched (git-tag § On Re-tagging).
+6. **A repository is before its first release while it holds no tag in this form**, whatever it released: in the standards repository, a standard module's first release tag ends it. `releases.before_first_release` reads it, and fails closed, as released, when git cannot list the tags.
+7. **A release version is displayed as `v{MAJOR.MINOR.PATCH}`** (`v1.2.3`) wherever a reader sees it, in a tool's output, a message or a document; where it is stored or compared, it is the bare semantic version.
 
 ## Old Release Lines
 

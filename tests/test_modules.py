@@ -146,8 +146,8 @@ def build_standards(path: Path) -> Path:
     source.write("standard-modules/general/function-inventory/standard.md", "# Function inventory\n")
     source.commit("The fixture standards")
     for slug in ("use-case", "layered-functions", "function-inventory"):
-        source.git("tag", f"{slug}-0.1.0")
-    source.git("tag", "-a", "use-case-0.1.1", "-m", "an annotated tag")
+        source.git("tag", f"{slug}-v0.1.0")
+    source.git("tag", "-a", "use-case-v0.1.1", "-m", "an annotated tag")
     return path
 
 
@@ -173,7 +173,7 @@ def pristine_selected(tmp_path_factory: pytest.TempPathFactory, pristine_standar
     path = tmp_path_factory.mktemp("selected") / "workspace"
     (path / "use-cases").mkdir(parents=True)
     (path / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
-    add_module(path, "use-case", "standards", "use-case-0.1.0", SourceRepository(pristine_standards).url)
+    add_module(path, "use-case", "standards", "use-case-v0.1.0", SourceRepository(pristine_standards).url)
     return path
 
 
@@ -186,12 +186,12 @@ def selected(tmp_path: Path, pristine_selected: Path) -> Path:
 
 
 def select(workspace: Path, standards: SourceRepository, slug: str = "use-case", rev: str | None = None) -> None:
-    add_module(workspace, slug, "standards", rev or f"{slug}-0.1.0", standards.url)
+    add_module(workspace, slug, "standards", rev or f"{slug}-v0.1.0", standards.url)
 
 
 def release(standards: SourceRepository, slug: str, version: str = "0.2.0") -> str:
     """Tag the source's head as the standard module's release, and return the tag."""
-    tag = f"{slug}-{version}"
+    tag = f"{slug}-v{version}"
     standards.git("tag", tag)
     return tag
 
@@ -210,13 +210,13 @@ def example(name: str) -> str:
 
 class TestAdd:
     def test_fills_uuid_and_version_from_the_manifest_and_locks(self, workspace: Path, standards: SourceRepository) -> None:
-        locked = add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url)
+        locked = add_module(workspace, "use-case", "standards", "use-case-v0.1.0", standards.url)
         assert (locked.module_uuid, locked.version, locked.path) == (USE_CASE_UUID, "0.1.0", USE_CASE)
-        assert locked.commit == standards.git("rev-parse", "use-case-0.1.0")
-        assert locked.tree == standards.git("rev-parse", f"use-case-0.1.0:{USE_CASE}")
+        assert locked.commit == standards.git("rev-parse", "use-case-v0.1.0")
+        assert locked.tree == standards.git("rev-parse", f"use-case-v0.1.0:{USE_CASE}")
         selection = yaml.safe_load((workspace / SELECTION_FILE).read_text(encoding="utf-8"))
         assert selection["modules"] == [
-            {"module_slug": "use-case", "module_uuid": USE_CASE_UUID, "source_slug": "standards", "rev": "use-case-0.1.0"}
+            {"module_slug": "use-case", "module_uuid": USE_CASE_UUID, "source_slug": "standards", "rev": "use-case-v0.1.0"}
         ]
         assert (workspace / LOCK_FILE).is_file()
         assert (module_directory(workspace, USE_CASE_UUID, locked.commit) / "document-kinds.yaml").is_file()
@@ -224,66 +224,66 @@ class TestAdd:
     def test_fetches_only_the_selected_module(self, workspace: Path, standards: SourceRepository) -> None:
         select(workspace, standards)
         cache_repository = GitSource(workspace / CACHE_DIRECTORY, standards.url).repository
-        assert standards.has_object(cache_repository, f"use-case-0.1.0:{USE_CASE}/definition.md")
-        assert not standards.has_object(cache_repository, "use-case-0.1.0:standard-modules/general/layered-functions/standard.md")
+        assert standards.has_object(cache_repository, f"use-case-v0.1.0:{USE_CASE}/definition.md")
+        assert not standards.has_object(cache_repository, "use-case-v0.1.0:standard-modules/general/layered-functions/standard.md")
         assert standards.has_object(
-            cache_repository, "use-case-0.1.0:standard-modules/general/layered-functions"
+            cache_repository, "use-case-v0.1.0:standard-modules/general/layered-functions"
         )  # its directory entry only
 
     def test_an_annotated_tag_resolves_to_its_commit(self, workspace: Path, standards: SourceRepository) -> None:
-        locked = add_module(workspace, "use-case", "standards", "use-case-0.1.1", standards.url)
-        assert locked.commit == standards.git("rev-parse", "use-case-0.1.0^{commit}")
+        locked = add_module(workspace, "use-case", "standards", "use-case-v0.1.1", standards.url)
+        assert locked.commit == standards.git("rev-parse", "use-case-v0.1.0^{commit}")
 
     def test_a_full_commit_is_a_pin(self, workspace: Path, standards: SourceRepository) -> None:
-        commit = standards.git("rev-parse", "use-case-0.1.0")
+        commit = standards.git("rev-parse", "use-case-v0.1.0")
         assert add_module(workspace, "use-case", "standards", commit, standards.url).commit == commit
 
     def test_a_branch_is_refused(self, workspace: Path, standards: SourceRepository) -> None:
-        standards.git("branch", "use-case-0.9.0")
+        standards.git("branch", "use-case-v0.9.0")
         with pytest.raises(ModuleResolutionFailed, match="a branch"):
-            add_module(workspace, "use-case", "standards", "use-case-0.9.0", standards.url)
+            add_module(workspace, "use-case", "standards", "use-case-v0.9.0", standards.url)
         assert not (workspace / SELECTION_FILE).exists()
 
     def test_an_unknown_tag(self, workspace: Path, standards: SourceRepository) -> None:
-        with pytest.raises(ModuleResolutionFailed, match=r"no tag use-case-9\.0\.0"):
-            add_module(workspace, "use-case", "standards", "use-case-9.0.0", standards.url)
+        with pytest.raises(ModuleResolutionFailed, match=r"no tag use-case-v9\.0\.0"):
+            add_module(workspace, "use-case", "standards", "use-case-v9.0.0", standards.url)
 
     def test_an_unknown_slug(self, workspace: Path, standards: SourceRepository) -> None:
-        commit = standards.git("rev-parse", "use-case-0.1.0")
+        commit = standards.git("rev-parse", "use-case-v0.1.0")
         with pytest.raises(ModuleResolutionFailed, match="no standard module use-cases"):
             add_module(workspace, "use-cases", "standards", commit, standards.url)
 
     def test_a_new_source_needs_its_url(self, workspace: Path, standards: SourceRepository) -> None:
         with pytest.raises(InvalidArgument, match="give its --url"):
-            add_module(workspace, "use-case", "standards", "use-case-0.1.0")
+            add_module(workspace, "use-case", "standards", "use-case-v0.1.0")
 
     def test_a_source_keeps_one_url(self, workspace: Path, standards: SourceRepository) -> None:
         select(workspace, standards)
         with pytest.raises(InvalidArgument, match="has one URL"):
-            add_module(workspace, "layered-functions", "standards", "layered-functions-0.1.0", "file:///elsewhere")
+            add_module(workspace, "layered-functions", "standards", "layered-functions-v0.1.0", "file:///elsewhere")
 
     def test_a_refused_url(self, workspace: Path) -> None:
         with pytest.raises(InvalidArgument, match="must be an https"):
-            add_module(workspace, "use-case", "standards", "use-case-0.1.0", "ext::sh -c id")
+            add_module(workspace, "use-case", "standards", "use-case-v0.1.0", "ext::sh -c id")
 
     def test_a_module_is_added_once(self, workspace: Path, standards: SourceRepository) -> None:
         select(workspace, standards)
         with pytest.raises(InvalidArgument, match="already selected"):
-            add_module(workspace, "use-case", "standards", "use-case-0.1.0")
+            add_module(workspace, "use-case", "standards", "use-case-v0.1.0")
 
     def test_what_a_module_requires_comes_with_it_at_its_newest_release(self, workspace: Path, standards: SourceRepository) -> None:
-        standards.git("tag", "layered-functions-0.0.9")
+        standards.git("tag", "layered-functions-v0.0.9")
         select(workspace, standards, "function-inventory")
         selection = yaml.safe_load((workspace / SELECTION_FILE).read_text(encoding="utf-8"))
         assert [module["module_slug"] for module in selection["modules"]] == ["function-inventory"]
         by_slug = {entry.module_slug: entry for entry in lock_modules(workspace)[None].modules}
-        assert by_slug["layered-functions"].rev == "layered-functions-0.1.0"
+        assert by_slug["layered-functions"].rev == "layered-functions-v0.1.0"
         assert by_slug["layered-functions"].required_by == INVENTORY_UUID
         assert by_slug["function-inventory"].is_selected
         assert load_selected_modules(workspace).modules[1].manifest.module_slug == "layered-functions"
 
     def test_a_required_module_with_no_release_fails_and_writes_nothing(self, workspace: Path, standards: SourceRepository) -> None:
-        standards.git("tag", "-d", "layered-functions-0.1.0")
+        standards.git("tag", "-d", "layered-functions-v0.1.0")
         with pytest.raises(
             ModuleResolutionFailed, match=f"function-inventory requires layered-functions \\({LAYERED_UUID}\\), which nothing selects"
         ):
@@ -291,10 +291,10 @@ class TestAdd:
         assert not (workspace / SELECTION_FILE).exists()
 
     def test_several_modules_are_added_and_locked_once(self, workspace: Path, standards: SourceRepository) -> None:
-        added = add_modules(workspace, [("function-inventory", None), ("use-case", "use-case-0.1.1")], "standards", standards.url)
+        added = add_modules(workspace, [("function-inventory", None), ("use-case", "use-case-v0.1.1")], "standards", standards.url)
         assert [(entry.module_slug, entry.rev) for entry in added] == [
-            ("function-inventory", "function-inventory-0.1.0"),
-            ("use-case", "use-case-0.1.1"),
+            ("function-inventory", "function-inventory-v0.1.0"),
+            ("use-case", "use-case-v0.1.1"),
         ]
         assert {entry.module_slug for entry in lock_modules(workspace)[None].modules} == {
             "function-inventory",
@@ -312,7 +312,7 @@ class TestAdd:
 
     def test_a_met_requirement(self, workspace: Path, standards: SourceRepository) -> None:
         select(workspace, standards, "layered-functions")
-        add_module(workspace, "function-inventory", "standards", "function-inventory-0.1.0")
+        add_module(workspace, "function-inventory", "standards", "function-inventory-v0.1.0")
         assert [listing.locked.module_slug for listing in list_modules(workspace)] == ["function-inventory", "layered-functions"]
 
 
@@ -369,11 +369,11 @@ class TestLock:
         standards.commit("0.2.0")
         set_rev(workspace, "layered-functions", release(standards, "layered-functions"))
         (locked,) = lock_modules(workspace)[None].modules
-        assert (locked.rev, locked.version) == ("layered-functions-0.2.0", "0.2.0")
+        assert (locked.rev, locked.version) == ("layered-functions-v0.2.0", "0.2.0")
 
     def test_another_modules_tag_is_never_a_pin(self, workspace: Path, standards: SourceRepository) -> None:
         with pytest.raises(InvalidArgument, match="neither a full commit nor layered-functions's own release tag"):
-            add_module(workspace, "layered-functions", "standards", "use-case-0.1.0", standards.url)
+            add_module(workspace, "layered-functions", "standards", "use-case-v0.1.0", standards.url)
         assert not (workspace / SELECTION_FILE).exists()
 
     def test_a_superseded_module_names_its_successor(self, workspace: Path, standards: SourceRepository) -> None:
@@ -425,11 +425,11 @@ class TestLock:
             lock_modules(workspace)
 
     def test_a_moved_tag_is_refused_unless_updated(self, workspace: Path, standards: SourceRepository) -> None:
-        first = add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url).commit
+        first = add_module(workspace, "use-case", "standards", "use-case-v0.1.0", standards.url).commit
         standards.write(f"{USE_CASE}/definition.md", "# Changed\n")
         second = standards.commit("Change the definition")
-        standards.git("tag", "-f", "use-case-0.1.0")
-        with pytest.raises(ModuleResolutionFailed, match=f"use-case-0.1.0 named {first} when use-case was locked and names {second} now"):
+        standards.git("tag", "-f", "use-case-v0.1.0")
+        with pytest.raises(ModuleResolutionFailed, match=f"use-case-v0.1.0 named {first} when use-case was locked and names {second} now"):
             lock_modules(workspace)
         assert lock_modules(workspace, frozenset({"use-case"}))[None].modules[0].commit == second
 
@@ -444,7 +444,7 @@ class TestLock:
 
     def test_an_unreachable_source(self, workspace: Path, tmp_path: Path) -> None:
         with pytest.raises(Exception, match="failed"):
-            add_module(workspace, "use-case", "standards", "use-case-0.1.0", f"file://{tmp_path}/nowhere")
+            add_module(workspace, "use-case", "standards", "use-case-v0.1.0", f"file://{tmp_path}/nowhere")
 
 
 def set_rev(workspace: Path, slug: str, rev: str) -> None:
@@ -485,7 +485,7 @@ class TestSyncAndLoad:
             load_selected_modules(workspace)
 
     def test_a_changed_cached_file_fails_and_sync_repairs_it(self, workspace: Path, standards: SourceRepository) -> None:
-        locked = add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url)
+        locked = add_module(workspace, "use-case", "standards", "use-case-v0.1.0", standards.url)
         cached = module_directory(workspace, USE_CASE_UUID, locked.commit) / "document-kinds.yaml"
         cached.write_text(cached.read_text(encoding="utf-8").replace("Goal", "Aim"), encoding="utf-8")
         with pytest.raises(ModulesNotSynced, match="differ from the lock"):
@@ -495,7 +495,7 @@ class TestSyncAndLoad:
 
     def test_a_selection_ahead_of_its_lock_fails(self, selected: Path) -> None:
         workspace = selected
-        set_rev(workspace, "use-case", "use-case-0.1.1")
+        set_rev(workspace, "use-case", "use-case-v0.1.1")
         with pytest.raises(ModuleResolutionFailed, match="run `engine-module lock`"):
             load_selected_modules(workspace)
         with pytest.raises(ModuleResolutionFailed, match="run `engine-module lock`"):
@@ -529,7 +529,7 @@ class TestSyncAndLoad:
 
     def test_an_unmet_requirement_in_the_cache_fails_to_load(self, workspace: Path, standards: SourceRepository) -> None:
         select(workspace, standards, "layered-functions")
-        add_module(workspace, "function-inventory", "standards", "function-inventory-0.1.0")
+        add_module(workspace, "function-inventory", "standards", "function-inventory-v0.1.0")
         raw = yaml.safe_load((workspace / SELECTION_FILE).read_text(encoding="utf-8"))
         raw["modules"] = [module for module in raw["modules"] if module["module_slug"] != "layered-functions"]
         (workspace / SELECTION_FILE).write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
@@ -595,7 +595,7 @@ def principle_modules(standards: SourceRepository, count: int) -> list[str]:
         if index in (count // 2 - 1, count - 1):
             standards.commit(f"principles up to {slug}")
             for released in slugs[: index + 1]:
-                if not standards.git("tag", "--list", f"{released}-0.1.0"):
+                if not standards.git("tag", "--list", f"{released}-v0.1.0"):
                     release(standards, released, "0.1.0")
     return slugs
 
@@ -653,7 +653,7 @@ class TestOneFetchPerSource:
         assert (network.count("ls-remote"), network.count("fetch")) == (1, 3)  # the commit, then each level's files
 
     def test_a_commit_pin_lists_no_tags(self, workspace: Path, standards: SourceRepository, network: NetworkCalls) -> None:
-        add_module(workspace, "use-case", "standards", standards.git("rev-parse", "use-case-0.1.0"), standards.url)
+        add_module(workspace, "use-case", "standards", standards.git("rev-parse", "use-case-v0.1.0"), standards.url)
         assert (network.count("ls-remote"), network.count("fetch")) == (0, 2)
 
     def test_a_commit_the_source_lacks_is_named(self, workspace: Path, standards: SourceRepository) -> None:
@@ -661,7 +661,7 @@ class TestOneFetchPerSource:
         with pytest.raises(ModuleResolutionFailed, match=r"could not be fetched"):
             source.fetch(["0" * 40])
         with pytest.raises(ModuleResolutionFailed, match=r"is not a full commit"):
-            source.fetch(["use-case-0.1.0"])
+            source.fetch(["use-case-v0.1.0"])
 
 
 class TestLintWithTheUseCaseModule:
@@ -758,7 +758,7 @@ def provider_module(standards: SourceRepository, program: str, check_ids: list[s
         manifest("layered-functions", LAYERED_UUID, provides={"check_providers": [provider]}),
     )
     standards.commit("A provider")
-    standards.git("tag", "-f", "layered-functions-0.2.0")
+    standards.git("tag", "-f", "layered-functions-v0.2.0")
 
 
 class TestProviderContract:
@@ -766,7 +766,7 @@ class TestProviderContract:
     def with_provider(self, workspace: Path, standards: SourceRepository) -> Any:
         def install(program: str, check_ids: list[str] | None = None) -> Path:
             provider_module(standards, program, check_ids)
-            select(workspace, standards, "layered-functions", "layered-functions-0.2.0")
+            select(workspace, standards, "layered-functions", "layered-functions-v0.2.0")
             (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [layered]\n", encoding="utf-8")
             return workspace
 
@@ -958,7 +958,7 @@ class TestAProviderTheRepositoryHolds:
 
     def test_one_slug_offered_twice_is_refused(self, workspace: Path, standards: SourceRepository) -> None:
         provider_module(standards, "def check_documents(root, module_root, document_paths):\n    return []\n")
-        select(workspace, standards, "layered-functions", "layered-functions-0.2.0")
+        select(workspace, standards, "layered-functions", "layered-functions-v0.2.0")
         self.hold(workspace, provider_slug="layered")
         (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [layered]\n", encoding="utf-8")
         with pytest.raises(MalformedDocument, match="offered by more than one standard module"):
@@ -1085,8 +1085,8 @@ class TestCitesModuleDocuments:
 class TestCommandLine:
     def test_add_lock_sync_list(self, workspace: Path, standards: SourceRepository, capsys: pytest.CaptureFixture[str]) -> None:
         root = ["--root", str(workspace)]
-        assert module_main([*root, "add", "use-case", "--source", "standards", "--rev", "use-case-0.1.0", "--url", standards.url]) == 0
-        assert "selected use-case 0.1.0" in capsys.readouterr().out
+        assert module_main([*root, "add", "use-case", "--source", "standards", "--rev", "use-case-v0.1.0", "--url", standards.url]) == 0
+        assert "selected use-case v0.1.0" in capsys.readouterr().out
         assert module_main([*root, "lock"]) == 0
         assert "wrote 1 selected-modules.lock" in capsys.readouterr().out
         shutil.rmtree(workspace / CACHE_DIRECTORY / "modules")
@@ -1251,11 +1251,11 @@ class TestPackageProcedures:
         for path, raw in zip(paths, raws, strict=True):
             standards.write(f"{directory}/{path}", yaml.safe_dump(raw, sort_keys=False))
         standards.commit("Shared procedures")
-        standards.git("tag", f"{self.SLUG}-1.0.0")
+        standards.git("tag", f"{self.SLUG}-v1.0.0")
 
     def test_a_repository_extends_a_module_procedure(self, workspace: Path, standards: SourceRepository) -> None:
         self.publish(standards, RELEASE)
-        select(workspace, standards, self.SLUG, f"{self.SLUG}-1.0.0")
+        select(workspace, standards, self.SLUG, f"{self.SLUG}-v1.0.0")
         with_procedures(workspace, ARTICLE_RELEASE)
         procedure_set = load_procedure_set(workspace)
         origins = {slug: procedure_set.origins[slug] for slug in ("release", "article-release")}
@@ -1268,7 +1268,7 @@ class TestPackageProcedures:
 
     def test_a_repository_never_redeclares_a_module_procedure(self, workspace: Path, standards: SourceRepository) -> None:
         self.publish(standards, RELEASE)
-        select(workspace, standards, self.SLUG, f"{self.SLUG}-1.0.0")
+        select(workspace, standards, self.SLUG, f"{self.SLUG}-v1.0.0")
         with_procedures(workspace, RELEASE)
         assert [(problem.path, problem.message) for problem in load_procedure_set(workspace).problems] == [
             ("procedures/release.yaml", f"standard module {self.SLUG} already declares `release`; extend it instead")
@@ -1281,7 +1281,7 @@ class TestPackageProcedures:
 
     def test_a_broken_module_procedure_is_reported(self, workspace: Path, standards: SourceRepository) -> None:
         self.publish(standards, RELEASE | {"title": ""})
-        select(workspace, standards, self.SLUG, f"{self.SLUG}-1.0.0")
+        select(workspace, standards, self.SLUG, f"{self.SLUG}-v1.0.0")
         found = [finding for finding in lint_with_modules(workspace) if finding.check_id == "PROCEDURE"]
         assert [finding.path for finding in found] == [f"standard module {self.SLUG}:procedures/release.yaml"]
 
@@ -1503,7 +1503,7 @@ class TestSigningAModuleKind:
     ) -> None:
         """Ratify reads the kinds in force where the document sits, as lint does: a project's own selection inside the project."""
         (workspace / "products").mkdir()
-        add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url, project="products")
+        add_module(workspace, "use-case", "standards", "use-case-v0.1.0", standards.url, project="products")
         root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
         (root / self.USE_CASE_PATH).unlink()
         document = f"products/{self.USE_CASE_PATH}"
@@ -1526,7 +1526,7 @@ class TestSigningAModuleKind:
     ) -> None:
         """Only the project's own .engine-lint.yaml names where its grants are held here, so ratify finds the grant through it."""
         (workspace / "products").mkdir()
-        add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url, project="products")
+        add_module(workspace, "use-case", "standards", "use-case-v0.1.0", standards.url, project="products")
         root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
         (root / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
         if project_names_the_group:
@@ -1647,7 +1647,7 @@ class TestFacets:
         )
         standards.commit("Facets and conditional parts")
         for slug in ("technology-facets", "http-apis"):
-            standards.git("tag", f"{slug}-0.1.0")
+            standards.git("tag", f"{slug}-v0.1.0")
         return standards
 
     def select_facet_instances(self, workspace: Path, *instances: str) -> None:
@@ -1701,7 +1701,7 @@ class TestFacets:
         facet_standards.write("standard-modules/general/handlers/module.yaml", manifest("handlers", fixed_uuid(623, 4), requires=requires))
         facet_standards.write("standard-modules/general/handlers/standard.md", "# Handlers\n\nSee `http-apis#lambda-timeout`.\n")
         facet_standards.commit("A core that cites a part")
-        facet_standards.git("tag", "handlers-0.1.0")
+        facet_standards.git("tag", "handlers-v0.1.0")
         with pytest.raises(ModuleResolutionFailed, match="handlers's core cites http-apis#lambda-timeout"):
             select(workspace, facet_standards, "handlers")
 

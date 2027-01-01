@@ -23,7 +23,7 @@ How a standard module (a released, versioned set of standards an engine or works
 
 ## Releases
 
-- A standard module's version lives only in its release tag, `{module_slug}-{MAJOR.MINOR.PATCH}`; no file carries it. A selection pins a standard module by that tag or by a full commit (`MODULE_MANIFEST`, and `engine-module` refuses any other `rev`, another standard module's tag included).
+- A standard module's version lives only in its release tag, `{module_slug}-v{MAJOR.MINOR.PATCH}`; no file carries it. A selection pins a standard module by that tag or by a full commit (`MODULE_MANIFEST`, and `engine-module` refuses any other `rev`, another standard module's tag included).
 - When a pin moves, `engine-module lock` lists each statement whose text changed, appeared or went. Treat every listed statement as altered unless the publisher's release says it is a correction; re-check what cites it.
 
 ## Statements and Citations

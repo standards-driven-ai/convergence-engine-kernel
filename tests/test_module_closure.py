@@ -91,7 +91,7 @@ class TestRingsAndCitations:
         with pytest.raises(
             ModuleResolutionFailed, match="a ring of requirements: function-inventory -> layered-functions -> function-inventory"
         ):
-            select(workspace, standards, "function-inventory", "function-inventory-0.2.0")
+            select(workspace, standards, "function-inventory", "function-inventory-v0.2.0")
         assert not (workspace / SELECTION_FILE).exists()
 
     def test_cited_statements_resolve_inside_the_lock(self, workspace: Path, standards: SourceRepository) -> None:
@@ -118,8 +118,8 @@ class TestRingsAndCitations:
         with pytest.raises(
             ModuleResolutionFailed,
             match=re.escape(
-                "function-inventory at function-inventory-0.2.0 cites layered-functions#edges-point-down, which "
-                "layered-functions at layered-functions-0.1.0 does not define"
+                "function-inventory at function-inventory-v0.2.0 cites layered-functions#edges-point-down, which "
+                "layered-functions at layered-functions-v0.1.0 does not define"
             ),
         ):
             select(workspace, standards, "function-inventory", release(standards, "function-inventory"))
@@ -214,7 +214,7 @@ class TestTypes:
 
     def test_every_engine_that_acts_on_a_provided_type_has_a_fulfilment(self, workspace: Path, standards: SourceRepository) -> None:
         self.publish_types(standards, ["software-design", "software-implementation"])
-        select(workspace, standards, "react-forms", "react-forms-0.2.0")
+        select(workspace, standards, "react-forms", "react-forms-v0.2.0")
         with_engines(workspace, "software-design", "software-implementation")
         lock_report(workspace)
         report = type_report(workspace, uses=["form"])
@@ -223,7 +223,7 @@ class TestTypes:
 
     def test_a_missing_fulfilment_stops_the_lock(self, workspace: Path, standards: SourceRepository) -> None:
         self.publish_types(standards, ["software-design"])
-        select(workspace, standards, "react-forms", "react-forms-0.2.0")
+        select(workspace, standards, "react-forms", "react-forms-v0.2.0")
         with_engines(workspace, "software-design", "software-implementation")
         with pytest.raises(ModuleResolutionFailed, match="software-implementation must act on the type form"):
             lock_report(workspace)
@@ -232,7 +232,7 @@ class TestTypes:
         self, workspace: Path, standards: SourceRepository, capsys: pytest.CaptureFixture[str]
     ) -> None:
         self.publish_types(standards, ["software-design"])
-        select(workspace, standards, "react-forms", "react-forms-0.2.0")
+        select(workspace, standards, "react-forms", "react-forms-v0.2.0")
         assert type_report(workspace, uses=["form", "table"]).unprovided == ("table",)
         assert module_main(["--root", str(workspace), "types", "--uses", "form", "table"]) == 1
         assert "uses the type table, which no standard module in force provides" in capsys.readouterr().out
@@ -262,7 +262,7 @@ class TestTheCommandLine:
                     str(workspace),
                     "add",
                     "function-inventory",
-                    "use-case@use-case-0.1.1",
+                    "use-case@use-case-v0.1.1",
                     "--source",
                     "standards",
                     "--url",
@@ -272,7 +272,7 @@ class TestTheCommandLine:
             == 0
         )
         out = capsys.readouterr().out
-        assert "selected function-inventory 0.1.0" in out and "selected use-case 0.1.1" in out
+        assert "selected function-inventory v0.1.0" in out and "selected use-case v0.1.1" in out
         assert module_main(["--root", str(workspace), "lock"]) == 0
         assert "required by function-inventory" in capsys.readouterr().out
 

@@ -1,6 +1,7 @@
 """Release tags and whether a repository is before its first release (`guideline:versioning` § Release Tags;
 `decision:2026-12-31-a-release-tag-is-the-released-slug-and-its-version`). A release tag is
-`{released_slug}-{MAJOR.MINOR.PATCH}`; a repository holding none is before its first release
+`{released_slug}-v{MAJOR.MINOR.PATCH}`, whose semantic version is the part after the `v`; a repository holding none is
+before its first release
 (`decision:2026-12-31-until-a-repositorys-first-release-tag-the-document-tools-carry-out-the-foundation-work-allowance`).
 Effect: `before_first_release` reads the repository's tags with git.
 """
@@ -10,8 +11,13 @@ import subprocess
 from pathlib import Path
 
 RELEASE_TAG_PATTERN = re.compile(
-    r"^(?P<released_slug>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<version>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$"
+    r"^(?P<released_slug>[a-z0-9]+(?:-[a-z0-9]+)*)-v(?P<version>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$"
 )
+
+
+def displayed_version(version: str) -> str:
+    """How a release version is shown to a reader: `v` and the semantic version (`guideline:versioning` § Release Tags, 7)."""
+    return f"v{version}"
 
 
 def before_first_release(root: Path) -> bool:
