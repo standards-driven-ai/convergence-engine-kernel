@@ -110,7 +110,7 @@ Two types belong in the kernel's list although they name no discipline, because 
 ## Consequences
 
 - `engine-signal` reads each kind's fixed fields and the framing question from `pattern:engine-message`; `engine-review write-reviewers` copies `pattern:review-findings` § Shape into every reviewer.
-- Every repository may hold `patterns/`, listed in `patterns/registry.md`; lint governs it where `.engine-lint.yaml` lists it.
+- Every repository may hold `patterns/`, listed in `patterns/registry.md`; lint governs it where `lint.governed_dirs` lists it.
 - `guardrail:standard-form` runs over changed guidelines and patterns.
 - `pattern` is a kernel kind, and its types, not the kind, are what standard modules declare.
 - The engine catalog still lists only guidelines as an engine's standards (`backlog:catalog-lists-patterns`).

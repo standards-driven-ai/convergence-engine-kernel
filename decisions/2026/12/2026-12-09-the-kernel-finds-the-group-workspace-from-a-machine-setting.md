@@ -19,20 +19,20 @@ related_records:
 
 ## Challenge Statement
 
-An engine acting for a group, such as the steward, needs that group's `group-configuration.yaml`, and may need the group workspace itself. The configuration reader found the group workspace only through a repository's own `.engine-lint.yaml`, and an official repository names no workspace (`guideline:members-and-grants` § Where Members and Grants Are Read), so the reader read the official repository itself. An engine acting for a group needed a lookup of its own to find the group workspace, each engine would repeat it, and a group's files could end up written into an engine's repository. The kernel also offered no identifier for the host that wrote a record.
+An engine acting for a group, such as the steward, needs that group's `group-configuration.yaml` (now the group workspace's `.engine-settings/group-managed/`), and may need the group workspace itself. The configuration reader found the group workspace only through a repository's own `.engine-lint.yaml` (now `lint.members_and_grants_workspace_uuid`, in `.engine-settings/engine-managed/lint.yaml`), and an official repository names no workspace (`guideline:members-and-grants` § Where Members and Grants Are Read), so the reader read the official repository itself. An engine acting for a group needed a lookup of its own to find the group workspace, each engine would repeat it, and a group's files could end up written into an engine's repository. The kernel also offered no identifier for the host that wrote a record.
 
 ## Decision
 
 - **The kernel owns finding the group workspace, and group files are never written into engine repositories.**
 - **Which group workspace a machine acts for is a kernel machine setting**, in the kernel's machine configuration directory, the same place as the workspace directory `workspaces.yaml`. It names the workspace by `workspace_uuid`, resolved through the workspace directory, and is written by a kernel tool command extending the existing configuration command.
-- **The kernel's configuration reader resolves the group workspace from that setting**, so an engine acting for a group reads that group's `group-configuration.yaml` with no lookup of its own.
-- **No environment variable is used**, and an engine's `.engine-lint.yaml` never names a workspace.
+- **The kernel's configuration reader resolves the group workspace from that setting**, so an engine acting for a group reads that group's `group-configuration.yaml` (now the group workspace's `.engine-settings/group-managed/`) with no lookup of its own.
+- **No environment variable is used**, and an engine's `.engine-lint.yaml` (now `.engine-settings/engine-managed/lint.yaml`) never names a workspace.
 - **The same machine setting keeps a `host_uuid`**, minted once per machine by a kernel tool as a random version 4 UUID, so that records an engine writes can name the host that wrote them. A public reader returns it.
 - **Every key is described** in the registry `guideline:configuration` § Every Key Is Described requires.
 - **The kernel setting is the one place a machine names its group workspace**, under a kernel-owned name; an engine keeps no setting of its own for it.
 - **Official repositories never depend on a workspace.** The kernel, the standards repository, the engines and the steward work with no workspace present and never point to one; the setting is for engines and the steward to find the group workspace they act for. Members and grants govern the work done in workspaces. In an official repository the members-and-grants gate does not apply, and GitHub permissions and signed commits govern for now; lint, ratify and the gate there never read members or grants from any workspace. How a tool tells an official repository: `guideline:members-and-grants` § Where Members and Grants Are Read, 1 and 5.
 
-The rules in full: `guideline:configuration` § This Machine's Settings and § Group Configuration.
+The rules in full: `guideline:configuration` § This Machine's Settings and § Reading a Setting.
 
 ## Rationale
 
@@ -77,7 +77,7 @@ Finding the group workspace is work every engine acting for a group needs unchan
 - Every engine repeats the same lookup, and two engines on one machine can disagree on which group they act for.
 - An engine with its own lookup can end up writing a group's files into its own repository.
 
-### The repository's `.engine-lint.yaml` naming the group workspace
+### The repository's `.engine-lint.yaml` (now `.engine-settings/engine-managed/lint.yaml`) naming the group workspace
 
 **Advantages**
 
@@ -89,7 +89,7 @@ Finding the group workspace is work every engine acting for a group needs unchan
 
 ## Consequences
 
-- The configuration reader finds the group workspace in order: the one a workspace's `.engine-lint.yaml` names; the repository itself, when it is a workspace naming no other; else the one this machine acts for. Setup writes `group-configuration.yaml` only in a workspace.
+- The configuration reader finds the group workspace in order: the one a workspace's `.engine-lint.yaml` (now `lint.members_and_grants_workspace_uuid`) names; the repository itself, when it is a workspace naming no other; else the one this machine acts for. Setup writes `group-configuration.yaml` (now `.engine-settings/group-managed/`) only in a workspace.
 - An engine acting for a group drops any lookup of its own and reads the group workspace and the host UUID through the kernel.
 - `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant` § Decision, "a mark counts only when a statement its member signed covers it", now holds where members and grants govern; in an official repository `engine-review gate` says it does not apply and passes (`guideline:members-and-grants` § Where Members and Grants Are Read, 1 and 5).
 

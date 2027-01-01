@@ -273,7 +273,7 @@ The kernel's own rule for selected standard modules, with an exception left for 
 
 ## Consequences
 
-- New: `engine-module` (`add`, `defaults`, `lock`, `sync`, `list`, `which`); the `MODULE_MANIFEST` check; `extensions:` in `.engine-lint.yaml`; `scope` accepts a standard module's slug for a record inside that standard module; `fills_slots` in a manifest; `standards_slots` in `engine.yaml`. The engine repository templates ignore `.engine-modules/`, and an engine's `task lint` syncs its standard modules first.
+- New: `engine-module` (`add`, `defaults`, `lock`, `sync`, `list`, `which`); the `MODULE_MANIFEST` check; `lint.extensions` in `.engine-settings/engine-managed/lint.yaml`; `scope` accepts a standard module's slug for a record inside that standard module; `fills_slots` in a manifest; `standards_slots` in `engine.yaml`. The engine repository templates ignore `.engine-modules/`, and an engine's `task lint` syncs its standard modules first.
 - The use-case standard module is the worked example in the kernel's tests, as a fixture copy with its manifest in this shape and a provider for its `use-case-check` tool.
 - An engine with checks of its own moves them into a standard module in its own repository.
 - The agreed proposals on organizing standards are followed: a standard module is wherever its manifest is; references by UUID and slug; no committed generated lists (the lock is a pin, not a list of contents); retired, never deleted; download only what is selected; a standard module that requires another names it by UUID and slug and carries no version of it.

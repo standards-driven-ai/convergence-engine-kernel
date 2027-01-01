@@ -23,17 +23,17 @@ Several settings had been ruled configurable without anywhere to set them: a mem
 
 ## Decision
 
-- **One file, `group-configuration.yaml`, at the root of the group workspace** (the workspace that holds the group's members and grants) holds the group's settings under one section per tier (`set_at_initialization`, `other`, `advanced`; `registry:configuration-option-tiers`), each member's own under `members.{member_uuid}`, and each engine's own under `engines.{engine_slug}`.
-- **The registry is the options' one home.** `registry:configuration-keys` § group-configuration.yaml gives each option's key, values, default, the record that rules it and a description; the reader takes the values and defaults from it, so no default is written twice. An engine registers its own options the same way, in its own registry.
-- **A setting resolves in one order, lowest first:** the registry's default; the group's setting; the member's own; then, for an option that cascades, the deepest `group-configuration.yaml` in a subdirectory of the group workspace that sets it for the path. An engine never redefines a kernel option's default.
-- **A repository that holds no personal data limits what it applies**: there, a member is cited by `member_uuid` alone, whatever they chose. A repository declares that it may hold personal data with `personal_data_permitted` in `.engine-lint.yaml`; unset, it may not.
+- **One file, `group-configuration.yaml` (now the group workspace's `.engine-settings/group-managed/`, a member's own values in `members/{member_uuid}/`), at the root of the group workspace** (the workspace that holds the group's members and grants) holds the group's settings under one section per tier (`set_at_initialization`, `other`, `advanced`; `registry:configuration-option-tiers`), each member's own under `members.{member_uuid}`, and each engine's own under `engines.{engine_slug}`.
+- **The registry is the options' one home.** `registry:configuration-keys` § group-configuration.yaml (now a section per setting's section, such as `records`) gives each option's key, values, default, the record that rules it and a description; the reader takes the values and defaults from it, so no default is written twice. An engine registers its own options the same way, in its own registry.
+- **A setting resolves in one order, lowest first:** the registry's default; the group's setting; the member's own; then, for an option that cascades, the deepest `group-configuration.yaml` (now a folder's `.engine-settings/group-managed/`) in a subdirectory of the group workspace that sets it for the path. An engine never redefines a kernel option's default.
+- **A repository that holds no personal data limits what it applies**: there, a member is cited by `member_uuid` alone, whatever they chose. A repository declares that it may hold personal data with `personal_data_permitted` in `.engine-lint.yaml` (now `repository.personal_data_permitted`, in `.engine-settings/group-managed/repository.yaml`); unset, it may not.
 - **One reader** serves every engine. It reads the group workspace as merged on its default branch, found, for a workspace that names another, through its `members_and_grants_workspace_uuid` and this machine's workspace directory, and otherwise the repository itself; an official repository names no workspace, so it reads its own. A workspace it cannot find is reported, and every setting takes its default.
 - **Readers are strict.** A key no option describes is refused, naming the migrate command, and a value outside an option's values is refused, naming them; lint reports both (`CONFIGURATION_DESCRIBED`, `GROUP_CONFIGURATION`).
 - **Setup asks the first tier only**, writing the answers for the group or for one member, and points to the rest.
 - **Acting in a workspace, the configuration is found, and read where it is needed.** A session acting in a workspace finds the configuration in force there through the reader, never by assumption; each tool reads the values it needs itself; an agent pulls a setting the first time its work needs it, not at the start of a session.
 - **A workspace is linted by the session that changes it**: a session that creates, changes or deletes files in a workspace lints that workspace before committing there.
 
-The rules in full: `guideline:configuration` § Group Configuration and § Configuration in a Workspace.
+The rules in full: `guideline:configuration` § A Member's Own Value and § Configuration in a Workspace.
 
 ## Rationale
 
@@ -137,10 +137,10 @@ Work in a workspace needs the same guarantees as work in the repository a sessio
 
 ## Consequences
 
-- `group-configuration.yaml` is described in `registry:configuration-keys`, checked by lint wherever it sits, and read by `engine-config` (`get`, `list`, `setup`).
-- `engine-review report-costs` reports only when the member running the battery has opted in to `advanced.measurement.battery_costs`.
+- `group-configuration.yaml` (now the group workspace's `.engine-settings/group-managed/`) is described in `registry:configuration-keys`, checked by lint wherever it sits, and read by `engine-config` (`get`, `list`, `setup`).
+- `engine-review report-costs` reports only when the member running the battery has opted in to `advanced.measurement.battery_costs` (now `measurement.battery_costs`).
 - The steward registers its own options, its first-tier review preferences among them, in its own registry under `engines.steward`; its draft tiers registry gives way to the kernel's `registry:configuration-option-tiers`.
-- A repository that may hold personal data sets `personal_data_permitted: true`.
+- A repository that may hold personal data sets `personal_data_permitted: true` (now `repository.personal_data_permitted`).
 - A session that changes files in a workspace runs `engine-lint` there before committing, and reads settings through `engine-config` as its work needs them.
 
 ## Authors and Contributors

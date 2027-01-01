@@ -21,7 +21,7 @@ A repository's configuration speaks for every path in it. Groups organise a work
 ## Decision
 
 - **A configuration file in a subdirectory applies to that subdirectory and everything beneath it**, unless a deeper subdirectory has its own, which applies to its own subtree. The file at the repository root applies everywhere else.
-- **Only keys that cascade may be set below the root**, each declared by the tool that reads it and described under its file's subdirectory heading in `registry:configuration-keys`. Today those are `change_signer` in `.engine-review.yaml` and `other.decision_citation` in the group's `group-configuration.yaml`.
+- **Only keys that cascade may be set below the root**, each declared by the tool that reads it and described under its file's subdirectory heading in `registry:configuration-keys`. Today those are `change_signer` in `.engine-review.yaml` (now `review.change_signer`, in a folder's `.engine-settings/group-managed/review.yaml`) and `other.decision_citation` in the group's `group-configuration.yaml` (now `records.decision_citation`, in a folder's `.engine-settings/group-managed/records.yaml`).
 - **For each path the deepest file that sets a key decides**, its value replacing the one above whole.
 - **Each file takes its own setting; no setting overrides another across directories.** A strict top level does not override a subdirectory that allows unsigned Changes. A Change needs a member's signature only for the files whose own resolved setting requires one; its files in a subdirectory that allows unsigned Changes need none.
 - **A setting that governs a change is read as committed at the change's merge base**, never from the change itself.
@@ -128,8 +128,8 @@ A Change may not span subtrees with different requirements.
 ## Consequences
 
 - `src/convergence_engine_kernel/configuration_cascade.py` resolves any cascading key; `review/sign_off.py` resolves `change_signer` for a Change's paths, its old paths included, from the merge base, and `engine-review scope` and the review context name the requirement and the file that set it.
-- `registry:configuration-keys` gains the heading `.engine-review.yaml in a subdirectory`; lint checks every such file against it (`CONFIGURATION_DESCRIBED`), and the reader refuses any other key.
-- The group's configuration cascades through the same resolver, under `group-configuration.yaml in a subdirectory`; where its cascade sits among the group's and a member's own settings is ruled in `decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`.
+- `registry:configuration-keys` gains the heading `.engine-review.yaml in a subdirectory` (now `cascades: true` among the facts of `review.change_signer`); lint checks every such file against it (`CONFIGURATION_DESCRIBED`), and the reader refuses any other key.
+- The group's configuration cascades through the same resolver, under `group-configuration.yaml in a subdirectory` (now `cascades: true` among the facts of `records.decision_citation`); where its cascade sits among the group's and a member's own settings is ruled in `decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`.
 
 ## Authors and Contributors
 

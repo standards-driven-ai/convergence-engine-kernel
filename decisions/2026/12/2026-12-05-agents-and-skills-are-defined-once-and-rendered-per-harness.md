@@ -23,7 +23,7 @@ The review battery runs on agent definitions and a skill, and until now the kern
 
 - **One neutral source.** Every agent and skill a repository needs is a Markdown file under `.agent-definitions/` (`agents/{name}.md`, `skills/{name}.md`): plain data in YAML front matter from a small closed set of fields, instructions in the body. An unknown field is refused.
 - **Rendered per harness, just in time.** `engine-harness install` renders every source for each harness it installs for, through one renderer per harness, into that harness's project directory, or the person's own only under `install_scope: global`. It runs at every session start through each harness's bootstrap, and the rendered files are git-ignored.
-- **Models map per harness**, by a default per harness or a repository's own map in `.engine-harness.yaml`; a model a harness has no name for stops the install.
+- **Models map per harness**, by a default per harness or a repository's own map in `harness.models` (`.engine-settings/engine-managed/harness.yaml`); a model a harness has no name for stops the install.
 - **Gaps are reported, never dropped.** A field a harness cannot carry is named in the rendered file, in the install's output and in `guideline:harness-support`.
 - **Install owns only what it rendered**, and stops rather than overwrite any other file.
 - **The battery's definitions are converted**: `engine-review write-reviewers` writes the reviewers and the skill to `.agent-definitions/`, and the battery's readers read their model and instructions from there.

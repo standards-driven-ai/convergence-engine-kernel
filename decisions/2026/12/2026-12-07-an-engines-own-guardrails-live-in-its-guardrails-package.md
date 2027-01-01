@@ -21,7 +21,7 @@ Every engine runs the kernel's guardrails through its kernel pin, but an engine 
 ## Decision
 
 1. **One home, named for what it holds.** The scaffold gives every engine `guardrails/{engine package}/`, a package named for the engine (`{engine}_guardrails`), beside the engine's guardrail records in `guardrails/`, holding `hybrid.py` with `hybrid_guardrails()`, empty at first.
-2. **Declared, then imported from the repository.** `engine_guardrails` in `.engine-review.yaml` names the directory and the function (`package.module:function`). `engine-review` imports it from the files being reviewed, in the kernel's environment, never from an installed distribution, and forgets the Python modules after loading.
+2. **Declared, then imported from the repository.** `review.engine_guardrails` in `.engine-settings/engine-managed/review.yaml` names the directory and the function (`package.module:function`). `engine-review` imports it from the files being reviewed, in the kernel's environment, never from an installed distribution, and forgets the Python modules after loading.
 3. **Beside the kernel's, never over them.** Every hybrid command (`run-hybrid`, `evaluate`, `run-fixtures --mode hybrid`) runs the kernel's guardrails and the engine's together. A slug both claim, a package that fails, or a return outside the contract stops the run with a message naming the engine's guardrails.
 4. **Rule-based lint checks share the home.** An engine's own rule-based lint checks go in the same package once `engine-lint` runs check providers from a standard module an engine holds; the scaffold then declares them there.
 

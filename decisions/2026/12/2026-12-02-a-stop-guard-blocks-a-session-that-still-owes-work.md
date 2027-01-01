@@ -21,7 +21,7 @@ A session that starts work in steps can end before the steps are done, and nothi
 ## Decision
 
 - **`engine-stop-guard`** asks every registered condition what a session still owes and, when anything is owed, blocks the session's stop and names all of it, the next actionable item first, each with how to close it.
-- **A condition** reads local files only and returns obligations. The kernel's one condition, `procedure-runs`, holds a session to what the procedure runs it started still owe, and to every run file that cannot be read, in the checkout and every worktree. An engine declares more in `.engine-stop-guard.yaml`.
+- **A condition** reads local files only and returns obligations. The kernel's one condition, `procedure-runs`, holds a session to what the procedure runs it started still owe, and to every run file that cannot be read, in the checkout and every worktree. An engine declares more in `stop-guard.conditions`, in `.engine-settings/engine-managed/stop-guard.yaml`.
 - **Every obligation has a legitimate way to end**: recording a state, or a skip with one of the procedure's skip reasons. Context, budget or a wish to stop is never one.
 - **The guard never traps a session.** Per turn, it blocks at most six times in all and at most twice in a row over unchanged obligations; past either bound the session may stop and the person is told what is still owed, a run file that cannot be read named first with its repair. A condition that fails blocks once per session, then is passed over; a guard that fails as a whole never blocks.
 - **A subagent is held only to the work it started itself**, under its own identity, with the same bounds.
@@ -244,7 +244,7 @@ A Claude Code SessionStart hook and the OpenCode plugin's load each run `engine-
 ## Consequences
 
 - A new engine has both bootstraps and every adapter from the scaffold (`.claude/settings.json`, written by the installer's own merge, and `.opencode/plugins/engine-stop-guard.js`); every other repository, the kernel's own, workspaces and the standards repository included, commits the same two files once (`guideline:stop-guard` § Installing).
-- `.engine-harness.yaml` has no install scope.
+- The `harness` settings (`.engine-settings/engine-managed/harness.yaml`) have no install scope.
 - OpenCode's adapter rests on an experimental hook, and a released session's notice reaches only the server log there (`guideline:harness-support`).
 - `engine-procedure`'s open runs now carry their resolved procedure, so the guard names each step's states and skip reasons.
 - A subagent in Claude Code that should be held to its work starts its runs with the identity SubagentStart gives it.
