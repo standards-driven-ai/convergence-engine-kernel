@@ -7,7 +7,6 @@ scope: repository
 decided_on: 2026-12-16
 concerns: [change-control, repository-structure]
 decision_form: weighed
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 related_records:
   - {record_kind: backlog_item, record_uuid: 3da42025-4b58-4100-b6a5-3540106c5562, record_title: "Moving an engine to a newer kernel commit"}
   - {record_kind: guideline, record_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, record_title: "Shapes and Migrations"}
@@ -19,7 +18,7 @@ related_records:
 
 ## Challenge Statement
 
-An engine receives kernel changes only when it moves its kernel pin (`decision:2026-11-25-engines-are-generated-from-one-scaffold`). The scaffold writes an engine's hooks, workflow, Taskfile, agent guide, configuration and record template copies once, when the engine is created, and nothing brought them forward afterwards. Each engine moved its pin by hand: it edited the pin, relocked, ran `engine-migrate`, and copied by hand whichever scaffold files it noticed had changed (`backlog:kernel-pin-update`). Kernel changes that live in scaffold files, such as a new hook, never arrived unless someone copied them, and a copy made by hand could overwrite what the engine had changed in the same file. Two things were undecided: how a tool can tell which scaffold files the engine changed, and what a pin move does with an update that has no clear path forward, such as a file both sides changed, or a template section a record's content no longer fits.
+An engine receives kernel changes only when it moves its kernel pin (`decision:2026-11-25-engines-are-generated-from-one-scaffold`). The scaffold writes an engine's hooks, workflow, Taskfile, agent guide, configuration and record template copies once, when the engine is created, and nothing brought them forward afterwards. Each engine moved its pin by hand: it edited the pin, relocked, ran `engine-migrate`, and copied by hand whichever scaffold files it noticed had changed. Kernel changes that live in scaffold files, such as a new hook, never arrived unless someone copied them, and a copy made by hand could overwrite what the engine had changed in the same file. Two things were undecided: how a tool can tell which scaffold files the engine changed, and what a pin move does with an update that has no clear path forward, such as a file both sides changed, or a template section a record's content no longer fits.
 
 ## Decision
 

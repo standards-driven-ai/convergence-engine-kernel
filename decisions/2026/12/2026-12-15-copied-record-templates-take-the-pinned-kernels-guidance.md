@@ -6,7 +6,6 @@ record_schema_version: 1
 scope: repository
 decided_on: 2026-12-15
 concerns: [change-control, documentation]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 extends:
   - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
 related_records:
@@ -18,7 +17,7 @@ related_records:
 
 ## Challenge Statement
 
-The scaffold copies the kernel's record templates into each engine's `templates/records/`, where people and agents read them; `engine-record` renders from the pinned kernel's own (`backlog:kernel-pin-update` § Context to Resume). A template's guidance, its front-matter lines starting `#`, tells a writer which optional fields exist and what each holds, and the kernel changes it as fields are added. The migration chain treated a copied template as a record: its steps raised the copy's `record_schema_version` line, but nothing ever re-copied its guidance, so engines' copies drifted. On 2026-12-15 the copies of `templates/records/decision.template.md` in two engine repositories, read 2026-12-15, lacked guidance lines the kernel's template carries (`decision_form`, `resolves_objections`, `principles`, `principles_set_aside`), so a reader of an engine's template did not learn of fields it could use. A step could not fix it: each step is a pure function of a file's text with a before and an after fixture (`guideline:shapes-and-migrations` § Migrating, 1; `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations`), so a step cannot read the pinned kernel's current templates, and the kernel keeps a released step's output unchanged (the note on `_KIND_GOVERNING_DECISIONS` in `src/convergence_engine_kernel/migrations/steps.py`).
+The scaffold copies the kernel's record templates into each engine's `templates/records/`, where people and agents read them; `engine-record` renders from the pinned kernel's own (`read_template` in `src/convergence_engine_kernel/kernel_data.py`). A template's guidance, its front-matter lines starting `#`, tells a writer which optional fields exist and what each holds, and the kernel changes it as fields are added. The migration chain treated a copied template as a record: its steps raised the copy's `record_schema_version` line, but nothing ever re-copied its guidance, so engines' copies drifted. On 2026-12-15 the copies of `templates/records/decision.template.md` in two engine repositories, read 2026-12-15, lacked guidance lines the kernel's template carries (`decision_form`, `resolves_objections`, `principles`, `principles_set_aside`), so a reader of an engine's template did not learn of fields it could use. A step could not fix it: each step is a pure function of a file's text with a before and an after fixture (`guideline:shapes-and-migrations` § Migrating, 1; `decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations`), so a step cannot read the pinned kernel's current templates, and the kernel keeps a released step's output unchanged (the note on `_KIND_GOVERNING_DECISIONS` in `src/convergence_engine_kernel/migrations/steps.py`).
 
 ## Decision
 
@@ -35,7 +34,7 @@ The perspective that decided it is that a copy exists to be read, so it is usefu
 
 Bringing every record to an updated template at once is sometimes worth its cost: a group that wants its records uniform, or one about to publish them, would rather spend a session on the pin move than leave records to drift until each is edited. Leaving it to each repository keeps the cheaper default for everyone else. Splitting the work between the shape steps and a listed work list follows the line the steps already draw: what code can do without judgement is a step, frozen and tested; whether a record needs a new section, and what it would hold, is a writer's call. The list is printed, and the run fails, so it cannot be skipped silently.
 
-**When to revisit:** when the template bodies also need to follow the kernel (`backlog:kernel-pin-update`, whose intended shape refreshes the whole copy and refuses one an engine has changed); or if a kernel template's guidance ever stops being the last lines of its front matter (a test guards this).
+**When to revisit:** when the template bodies also need to follow the kernel (`guideline:shapes-and-migrations` § Moving the Kernel Pin, which rewrites a copy only where the engine left it unchanged and stops at one it changed); or if a kernel template's guidance ever stops being the last lines of its front matter (a test guards this).
 
 ## Options Considered
 
@@ -51,7 +50,7 @@ After the shape steps, `engine-migrate` replaces a copy's `#` front-matter lines
 
 **Disadvantages**
 
-- The template bodies (placeholder sections) can still drift until `backlog:kernel-pin-update` is built. Every standardized kernel update to a template then reaches an engine as a whole copy. Bringing existing records to a new template stays agents' work, done just in time, when a record is next edited, unless the pin move's run passes `--existing-records-follow-templates`, which lists that work for the session to apply then.
+- The template bodies (placeholder sections) are brought forward by a pin move's refresh (`guideline:shapes-and-migrations` § Moving the Kernel Pin), where the engine left its copy unchanged. Every standardized kernel update to a template then reaches an engine as a whole copy. Bringing existing records to a new template stays agents' work, done just in time, when a record is next edited, unless the pin move's run passes `--existing-records-follow-templates`, which lists that work for the session to apply then.
 - A second mechanism beside the steps, with its own rule that it is not frozen.
 
 ### A migration step per guidance change
@@ -79,11 +78,11 @@ Each change to a kernel template's guidance ships as a new migration step, with 
 
 **Disadvantages**
 
-- Overwrites anything an engine added to its copy, with no way yet to tell an intended change from drift; the pin-update item plans that refusal.
+- Overwrites anything an engine added to its copy, with no way yet to tell an intended change from drift; a pin move's refresh stops at a copy the engine changed (`decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear`).
 
 ## Consequences
 
-- With `--existing-records-follow-templates`, a pin move that updates a template is not done until its `work` lines are applied. The list is computed from the copy as `engine-migrate` finds it, so a process that overwrites the copies whole (`backlog:kernel-pin-update`) must take the list before it does. A plain run refreshes the copies' guidance, after which the fields that guidance offers no longer differ, so the session keeps the list the first run printed, or runs `--check` first.
+- With `--existing-records-follow-templates`, a pin move that updates a template is not done until its `work` lines are applied. The list is computed from the copy as `engine-migrate` finds it, so a process that overwrites the copies whole (`engine-scaffold refresh`, `guideline:shapes-and-migrations` § Moving the Kernel Pin) must take the list before it does. A plain run refreshes the copies' guidance, after which the fields that guidance offers no longer differ, so the session keeps the list the first run printed, or runs `--check` first.
 - `engine-migrate` has a third phase after moves and steps; `--check` names each stale copy as needing `template-guidance-refresh`.
 - An engine whose pin moves sees a `SHAPE_CURRENT` finding on each stale copy until it runs the migrate command.
 - A guidance line an engine changed on purpose in its copy is overwritten: guidance is the kernel's, and an engine's own guidance belongs in its own templates, under names the kernel does not use.

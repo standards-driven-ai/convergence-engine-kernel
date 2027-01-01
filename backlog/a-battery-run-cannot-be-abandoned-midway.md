@@ -8,7 +8,7 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
 discovered_by: "The maintainer, answering questions on the pull request that drafted the battery's budget rule"
-trigger: "A session is found ending or leaving guardrails out partway through a battery run, or the battery's tooling is next changed"
+trigger: "A session is found ending or leaving guardrails out partway through a battery run, or the battery's tooling is next changed after this item merges"
 concerns: [guardrails, session-conduct]
 related_records:
   - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}

@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-A harness gives each session its own ID: Claude Code's `$CLAUDE_CODE_SESSION_ID` (Environment variables, Anthropic, https://code.claude.com/docs/en/env-vars, read 2026-12-05, as `guideline:stop-guard` § Compaction records), and OpenCode's `$OPENCODE_SESSION_ID` (OpenCode v2.4.4 source, `packages/core/src/tool/plugin/shell.ts`, read 2026-12-05, as `guideline:harness-support` note 15 records), and the steward engine mints its own steward session UUID, never the harness's ID, and starts engine sessions under it (`{record_kind: pattern, record_uuid: 58dfa313-3e40-4e9b-b912-82c62f92f1da, record_title: "The steward-route Commands"}` in `steward-convergence-engine`, § Global Flags, as changed on a branch not yet merged, so cited by identity alone). Nothing in the kernel records which engine sessions a harness session runs, so after compaction a session can find its harness ID but not the sessions it was running.
+A harness gives each session its own ID: Claude Code's `$CLAUDE_CODE_SESSION_ID` (Environment variables, Anthropic, https://code.claude.com/docs/en/env-vars, read 2026-12-05, as `guideline:stop-guard` § Compaction records), and OpenCode's `$OPENCODE_SESSION_ID` (OpenCode's source at v2.4.4, anomalyco/opencode, https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/tool/plugin/shell.ts, read 2026-12-05, as `guideline:harness-support` note 15 records), and the steward engine mints its own steward session UUID, never the harness's ID, and starts engine sessions under it (`{record_kind: pattern, record_uuid: 58dfa313-3e40-4e9b-b912-82c62f92f1da, record_title: "The steward-route Commands"}` in `steward-convergence-engine`, § Global Flags, as changed on a branch not yet merged, so cited by identity alone). Nothing in the kernel records which engine sessions a harness session runs, so after compaction a session can find its harness ID but not the sessions it was running.
 
 ## Why It Matters
 
@@ -28,7 +28,7 @@ The known gap meanwhile: the steward's threads restore a session's steward sessi
 ## Context to Resume
 
 - Routed by the steward on request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, as a need of the steward's threads ledger.
-- The stop guard already keys per-session files by a hash of the harness session ID, git-ignored (`guideline:stop-guard` § What the Guard Remembers), and compaction keeps the harness ID in both harnesses: Claude Code names `/clear` and resuming, not compaction, as what changes it (https://code.claude.com/docs/en/env-vars, read 2026-12-05), and OpenCode compacts a session in place under the same ID (OpenCode v2.4.4 source, read 2026-12-05; TODO(verify): the file is not named in `guideline:stop-guard` § Compaction, which records it). A link keyed the same way would survive compaction.
+- The stop guard already keys per-session files by a hash of the harness session ID, git-ignored (`guideline:stop-guard` § What the Guard Remembers), and compaction keeps the harness ID in both harnesses: Claude Code names `/clear` and resuming, not compaction, as what changes it (https://code.claude.com/docs/en/env-vars, read 2026-12-05), and OpenCode compacts a session in place under the same ID (`guideline:harness-support` note 2: OpenCode v2.4.4, `packages/core/src/session/compaction.ts`, read 2026-12-05). A link keyed the same way would survive compaction.
 - Open: whether the link is committed or local only; and whether it belongs in the stop guard's store or a store of its own.
 
 ## Intended Shape

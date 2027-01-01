@@ -39,7 +39,7 @@ from convergence_engine_kernel.review.fixtures import (
     scored_answers,
     task_file_name,
 )
-from convergence_engine_kernel.review.forbidden_hook import check_lines, check_pushed, check_staged
+from convergence_engine_kernel.review.forbidden_hook import check_pushed, check_staged, forbidden_string_report
 from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkout, repository_root
 from convergence_engine_kernel.review.hybrid import compare, evaluation
 from convergence_engine_kernel.review.hybrid.report import run_json, run_markdown
@@ -372,7 +372,7 @@ def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
 
 def _check_forbidden_strings(root: Path, pushed: bool) -> int:
     check = check_pushed(root, sys.stdin.read()) if pushed else check_staged(root)
-    lines = check_lines(check, "what this push adds" if pushed else "what this commit adds")
+    lines = forbidden_string_report(check, "what this push adds" if pushed else "what this commit adds")
     print("\n".join(lines), file=sys.stderr if check.found else sys.stdout)
     return 1 if check.found else 0
 

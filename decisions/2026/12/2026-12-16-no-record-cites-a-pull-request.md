@@ -7,7 +7,8 @@ scope: repository
 decided_on: 2026-12-16
 concerns: [sourcing, decision-records]
 decision_form: directive
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
+revises:
+  - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release", section: Decision}
 related_records:
   - {record_kind: pattern, record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, record_title: "A Citation"}
   - {record_kind: guideline, record_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, record_title: "Versioning"}

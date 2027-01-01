@@ -36,7 +36,7 @@ What names a state and what names a thing, how a record's number is worked out, 
 5. **A citation is out of date** when a Change that altered the record reached the default branch after its read point. A correction never makes it out of date (`task versions -- stale PATH…`). A citation of a variant's arm is also out of date once the variant is concluded against that arm (§ Variants).
 6. **Standards are cited through the lock**, which already holds each standard module's commit; the form is the same.
 7. **A citation into implementation code** names that repository, the path and the commit.
-8. **A record not yet merged is cited by identity alone**, for now: its reference object, with no read-at commit and no version, since its branch commits may never reach the default branch. A record changed in the same request is cited as item 4 says. The form for citing an unmerged version is not yet decided. A pull request is never cited in its place (`pattern:citation-form` § Shape; `PULL_REQUEST_CITATION`). Why: `decision:2026-12-16-no-record-cites-a-pull-request`.
+8. **A record not yet merged is cited by identity alone**, for now: its reference object, with no read-at commit and no version, since its branch commits may never reach the default branch. A record changed in the same request is cited as item 4 says. The form for citing an unmerged version is not yet decided. A pull request is never cited in its place (`pattern:citation-form` § Shape): cite the records it changes. `engine-lint` refuses a pull request cited in a record the change adds or edits, except a ratified sealed record, which can no longer be edited (`PULL_REQUEST_CITATION`). Why: `decision:2026-12-16-no-record-cites-a-pull-request`.
 
 ## The Index
 

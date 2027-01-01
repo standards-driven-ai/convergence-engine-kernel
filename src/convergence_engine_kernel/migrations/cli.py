@@ -27,7 +27,7 @@ from convergence_engine_kernel.migrations.template_guidance import (
 )
 from convergence_engine_kernel.record_kinds import kernel_kinds
 
-WORK_OWED = 3  # the run left records to bring up to an updated template; never reported as done
+EXIT_WORK_OWED = 3  # the run left records to bring up to an updated template; never reported as done
 
 # Never the repository's own: git's data, environments, caches, Claude Code's files, and standard modules fetched into the cache.
 SKIPPED_DIRECTORIES = frozenset({".git", ".venv", ".uv-cache", ".claude", "__pycache__", ".engine-modules"})
@@ -152,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     if arguments.check:
         return 1 if outstanding or work else 0
     print(f"engine-migrate: {outstanding} file(s) migrated")
-    return WORK_OWED if work else 0
+    return EXIT_WORK_OWED if work else 0
 
 
 if __name__ == "__main__":

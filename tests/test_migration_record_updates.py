@@ -98,7 +98,7 @@ class TestEngineMigrate:
         write(tmp_path, COPY, older_copy(read_template(BACKLOG_TEMPLATE)))
         write(tmp_path, "backlog/an-item.md", RECORD)
 
-        assert cli.main([str(tmp_path), FOLLOW]) == cli.WORK_OWED
+        assert cli.main([str(tmp_path), FOLLOW]) == cli.EXIT_WORK_OWED
 
         out = capsys.readouterr().out
         assert "work\tbacklog/an-item.md\tadd § Intended Shape where it applies: the template now has it" in out

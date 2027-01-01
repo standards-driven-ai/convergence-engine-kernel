@@ -7,7 +7,6 @@ scope: repository
 decided_on: 2026-12-15
 concerns: [change-control]
 decision_form: directive
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 related_records:
   - {record_kind: guideline, record_uuid: caa73328-4f82-42eb-a609-68ee87951f18, record_title: "Repository Routing"}
 ---
@@ -24,7 +23,7 @@ related_records:
 2. **An agent may merge into an integration branch:** a branch that gathers work for one later pull request into the default branch. That pull request still waits for the maintainer.
 3. **Every merge an agent makes deletes the merged branch in the same step** (`decision:2026-12-15-an-agent-that-merges-a-pull-request-deletes-its-branch-in-the-same-step`).
 
-Configurable auto-merge into the default branch is left to the steward engine to build: `{record_kind: backlog_item, record_uuid: e68d6b76-43a4-4bf2-b6ba-a310686d805e, record_title: "Auto-merge to a default branch as a configurable option"}` in `steward-convergence-engine`, not yet merged, so cited by identity alone.
+Configurable auto-merge into the default branch is left to the steward engine to build, as an item in its own backlog.
 
 The rule: `guideline:repository-routing` § When and Where to Push. The scaffold's `CLAUDE.md` carries it to new engines.
 

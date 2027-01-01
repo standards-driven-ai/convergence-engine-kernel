@@ -7,10 +7,11 @@ scope: repository
 decided_on: 2026-12-15
 concerns: [guardrails, efficiency, session-conduct]
 decision_form: directive
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
+revises:
+  - {record_kind: decision, record_uuid: 1713ae1b-36f2-4818-a690-679ececbab22, record_title: "A re-run of the review battery after fixes reviews only what the fixes changed", section: Decision}
+  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails", section: Decision}
 related_records:
   - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}
-  - {record_kind: decision, record_uuid: 1713ae1b-36f2-4818-a690-679ececbab22, record_title: "A re-run of the review battery after fixes reviews only what the fixes changed"}
   - {record_kind: guardrail, record_uuid: 3fae9897-5ac4-409c-a1c1-710365cf7e24, record_title: "Privacy and Forbidden Names"}
   - {record_kind: guardrail, record_uuid: 0189afda-56fe-4d34-86bd-2bd880878ca9, record_title: "External Claims"}
 ---
@@ -34,7 +35,7 @@ A change that only adds, edits or retires backlog items is the cheapest kind of 
 5. **Three runs is the norm, not a cap the maintainer cannot lift.** The maintainer may direct more runs, a change of approach, or a waiver.
 6. **A backlog-only change runs lint and only the privacy and external-claims guardrails** (`guardrail:privacy-and-forbidden-names`, `guardrail:external-claims`). A change is backlog-only when every path the whole request changes is a backlog item at its kind's home, the battery's own run logs aside, and the request's Change records aside when each covers only backlog items. Any other path, the backlog's `README.md` and generated files included, makes it a change like any other, and a re-run takes the whole request's answer.
 
-How to run it: `guideline:review-battery` § When the Battery Runs; the `review-battery` skill's Gate step.
+How to run it: `guideline:review-battery` § When the Battery Runs and, for a backlog-only change, § Selecting Guardrails; the `review-battery` skill's Gate step.
 
 ## Rationale
 
@@ -52,7 +53,7 @@ No alternative was weighed: this Decision records a directive.
 
 ## Consequences
 
-- `guideline:review-battery` § When the Battery Runs states both rules.
+- `guideline:review-battery` § When the Battery Runs states the budget and three-run rules, and § Selecting Guardrails the backlog-only rule.
 - The `review-battery` skill's Gate step says a run is never skipped or cut short to save budget, that a clean run ends the battery, and that a third run still finding a violation warns the maintainer and waits.
 - `engine-review new-run-log` links each run log to the branch's previous run log of the change (`follows_run_log_uuid`), and a whole re-run records why (`whole_rerun_reason`), as `guideline:review-battery` § Run Log says. A session counts the runs from those fields. No tool prints the count yet (`backlog:battery-reports-its-run-number`).
 - `engine-review scope` marks a request backlog-only from every path it changes and holds every selected guardrail but `privacy-and-forbidden-names` and `external-claims`, listing each as `not applicable` with the reason; the review context names them too, and the run log lists only the guardrails that ran. Reading a Change record's covered paths comes with the Change kind, which defines them. `guideline:review-battery` § Selecting Guardrails states the rule.

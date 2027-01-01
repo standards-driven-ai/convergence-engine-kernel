@@ -16,7 +16,7 @@ from convergence_engine_kernel.scaffold.create import (
     workspace_only_templates,
 )
 from convergence_engine_kernel.scaffold.plan import KERNEL_GIT_URL, exclude_newer_for
-from convergence_engine_kernel.scaffold.refresh import UNRESOLVED_EXIT, RefreshAction, moved_pin, refresh_scaffold
+from convergence_engine_kernel.scaffold.refresh import EXIT_UNRESOLVED, RefreshAction, moved_pin, refresh_scaffold
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -90,7 +90,7 @@ def _refresh(arguments: argparse.Namespace) -> int:
             "(guideline:shapes-and-migrations § Moving the Kernel Pin)",
             file=sys.stderr,
         )
-        return UNRESOLVED_EXIT
+        return EXIT_UNRESOLVED
     return 1 if arguments.check and steps else 0
 
 

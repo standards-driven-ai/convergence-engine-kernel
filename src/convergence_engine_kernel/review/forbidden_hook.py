@@ -108,7 +108,7 @@ def check_pushed(root: Path, standard_input: str) -> ForbiddenStringCheck:
     return ForbiddenStringCheck(len(strings), found)
 
 
-def check_lines(check: ForbiddenStringCheck, what: str) -> list[str]:
+def forbidden_string_report(check: ForbiddenStringCheck, what: str) -> list[str]:
     """The check's report: each match by number and location, never the string's text."""
     if not check.found:
         return [f"check-forbidden-strings: {check.strings_in_force} forbidden string(s) in force; none in {what}."]

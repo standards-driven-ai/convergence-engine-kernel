@@ -1,6 +1,6 @@
 ---
 name: migrate-to-kernel-version
-description: Migrate this repository onto a newer kernel version in one pull request. Move the kernel pin and relock, refresh the scaffold files, migrate every file and record, and apply the template work list. Settle each file both sides changed yourself, checking that every change still goes through. Commit it all under one Change and open the pull request. Anything you cannot settle is listed in the draft pull request by ID and asked, one question each, of whoever asked for the migration in your report. The pin is held until they answer. Takes the new kernel commit's full hash.
+description: Migrate this repository onto a newer kernel commit in one pull request, under one Change. Takes the new kernel commit's full hash.
 ---
 
 # Migrate to a Kernel Version
@@ -13,7 +13,7 @@ Migrates the repository onto the kernel commit you are given, following `guideli
    - Run `git worktree add .claude/worktrees/kernel-version-{first 12 characters} -b chore/kernel-version-{first 12 characters}`.
    - Create the migration's one Change: `task record -- new change --slug kernel-version-{first 12 characters} --title "Migrate to kernel {first 12 characters}" --concern change-control --changed-path pyproject.toml --changed-path uv.lock`. Every commit of this pull request belongs to it.
    - As later steps change paths, add each one to `changed_paths`.
-   - Add each record they change to `covers_records` with `effect: corrected`: a migration is a correction (`guideline:versioning` § A Record's Number).
+   - Add each record they change to `covers_records` with `effect: corrected`: a migration is a correction (`guideline:shapes-and-migrations` § Migrating, 3; what `corrected` means: `guideline:versioning` § A Record's Number).
 2. **Move the pin.** Run `uv run --frozen engine-scaffold move-pin --kernel-rev {the commit}`, and note the commit it prints after `from`.
    - A kernel older than the one that adds `move-pin` has no such command. Then, under `[tool.uv.sources]` in `pyproject.toml`, note the `rev` of the `convergence-engine-kernel` line, set it to the new commit, and run `uv lock`.
    - Then run `task install`, so the environment holds the new kernel.

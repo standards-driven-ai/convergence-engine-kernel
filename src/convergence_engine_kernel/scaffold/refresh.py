@@ -30,7 +30,7 @@ _KERNEL_REV = re.compile(r"^[0-9a-f]{40}$")
 # Both renderings take this in place of a minted registry UUID, so they differ only where the templates do; a file written
 # from a rendering gets a newly minted UUID in its place.
 _UNMINTED = "00000000-0000-0000-0000-000000000000"
-UNRESOLVED_EXIT = 4  # a file has no clear path forward; the pin move is not done
+EXIT_UNRESOLVED = 4  # a file has no clear path forward; the pin move is not done
 
 
 class RefreshAction(StrEnum):
@@ -56,7 +56,7 @@ class MergeProposal:
     conflicts: int  # git merge-file's count; 0 is a clean merge
 
 
-Same = Callable[[str, str], bool]
+FilesMatch = Callable[[str, str], bool]
 
 
 def _equal(engine_text: str, kernel_text: str) -> bool:
@@ -69,7 +69,7 @@ def _same_apart_from_guidance(engine_text: str, kernel_text: str) -> bool:
 
 
 def refresh_step(
-    path: PurePosixPath, engine_text: str | None, old_text: str | None, new_text: str | None, same: Same = _equal
+    path: PurePosixPath, engine_text: str | None, old_text: str | None, new_text: str | None, same: FilesMatch = _equal
 ) -> RefreshStep | None:
     """What a pin move does to one file; None when nothing is to be done. Pure."""
     if old_text == new_text:
