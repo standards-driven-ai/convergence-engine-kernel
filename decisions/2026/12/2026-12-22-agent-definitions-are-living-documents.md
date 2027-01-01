@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [repository-structure, vocabulary]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 extends:
   - {document_kind: decision, document_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, document_title: "Agents and skills are defined once and rendered for each harness"}
 ---
