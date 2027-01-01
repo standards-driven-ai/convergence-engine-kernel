@@ -159,7 +159,7 @@ def _engine_uuid(root: Path, config: LintConfig) -> str | None:
     return engine_uuid
 
 
-def _local_documents(root: Path, kinds: DocumentKinds, vocabularies: GrantVocabularies) -> GrantsAndMembers:
+def _local_grants_and_members(root: Path, kinds: DocumentKinds, vocabularies: GrantVocabularies) -> GrantsAndMembers:
     texts = [
         (path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
         for directory in ("members", "grants")
@@ -231,7 +231,7 @@ def ratify_record(
             raise InvalidArgument("a root grant's mark names no grant")
         workspace_uuid = ratification.grant_workspace_uuid
         if workspace_uuid is None:
-            held = _local_documents(root, kinds, grant_vocabularies)
+            held = _local_grants_and_members(root, kinds, grant_vocabularies)
         else:
             found = read_workspace(workspace_uuid)
             if found.unresolved is not None:
