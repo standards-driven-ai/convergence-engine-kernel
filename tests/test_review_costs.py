@@ -14,7 +14,9 @@ import yaml
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.review import cost_trends, costs
 from convergence_engine_kernel.review.cli import main as review_main
+from convergence_engine_kernel.review.cli import run_start_path
 from convergence_engine_kernel.review.config import config_from_mappings
+from convergence_engine_kernel.review.run_start import record_run_start
 from tests.conftest import lint
 from tests.test_review import OPUS, base_config, begin_change, git
 
@@ -196,6 +198,7 @@ def measured_engine(engine_repository: Path, tmp_path: Path, monkeypatch: pytest
         [json.dumps(line), json.dumps(answer)],
     )
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(harness))
+    record_run_start(run_start_path(engine_repository), START)  # as `start-run` does, before the reviewers start
     return engine_repository
 
 
@@ -247,6 +250,16 @@ class TestMeasuredRunLog:
             os.sep + "Users",
         ):
             assert private not in text, private
+
+    def test_only_reviewers_started_since_the_run_began_are_counted(
+        self, measured_engine: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        run_start_path(measured_engine).unlink()
+        record_run_start(run_start_path(measured_engine), START + timedelta(minutes=1))  # after the one reviewer started
+        arguments = ["--root", str(measured_engine), "new-run-log", "--findings", "standards-conformance=", "--session", SESSION_ID]
+        assert review_main(arguments) == 2
+        assert "no cache reads, so its reviewers were not found" in capsys.readouterr().err
+        assert review_main([*arguments, "--since", at(0)]) == 0
 
     def test_reviewers_launched_untagged_are_refused_rather_than_logged_as_free(
         self, measured_engine: Path, capsys: pytest.CaptureFixture[str]

@@ -13,7 +13,7 @@ related_paths: [src/convergence_engine_kernel/review/run_log.py, src/convergence
 
 ## Applies To
 
-The record of one review-battery run, the `run_log` kind, and the backfill that adds a measured cost to a run logged before schema version 2, the `run_log_backfill` kind (`artifact-types/registry.md` § Run Log and § Run Log Backfill). Both are YAML events written only by `engine-review new-run-log` and `engine-review backfill-run-log`, never by hand and never edited once committed, and read by `engine-lint` (`RUN_LOG`), `engine-review cost-trends` and whoever weighs a guardrail's value against its cost. When and how to write one: `guideline:review-battery` § Run Log. Why it holds what it holds: `decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost`.
+The record of one review-battery run, the `run_log` kind, and the backfill that adds a measured cost to a run logged before schema version 2, the `run_log_backfill` kind (`artifact-types/registry.md` § Run Log and § Run Log Backfill). Both are YAML events written only by `engine-review new-run-log` and `engine-review backfill-run-log`, never by hand and never edited once committed, one run log per run, and read by `engine-lint` (`RUN_LOG`), `engine-review cost-trends` and whoever weighs a guardrail's value against its cost. When and how to write one: `guideline:review-battery` § Run Log. Why it holds what it holds: `decision:2026-12-16-every-review-run-records-its-scope-size-and-full-cost`.
 
 ## Shape
 
@@ -25,7 +25,7 @@ The fields in this order. A log states `record_schema_version` second, right aft
 | --- | --- | --- |
 | `run_log_uuid` | A version 7 UUID, minted by the tool | always |
 | `record_schema_version` | `2` | from version 2 |
-| `ran_at` | When the run was logged, in UTC to the minute; with the UUID it names the file | always |
+| `ran_at` | When the run began, in UTC to the minute, as `engine-review start-run` recorded it and `new-run-log` read it, never given by hand (at version 1, when the run was logged); with the UUID it names the file | always |
 | `branch` | The branch reviewed | always |
 | `mode` | A value from `registry:battery-modes` | always |
 | `reviewed_since` | The full, lowercase hash of the commit the reviewed diff started from: the merge base on a first pass, the head last reviewed on a re-run | from version 2 |

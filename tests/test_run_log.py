@@ -13,7 +13,7 @@ import yaml
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.checks import Vocabularies, check_run_log
 from convergence_engine_kernel.review.battery import write_run_log
-from convergence_engine_kernel.review.cli import guardrail_findings
+from convergence_engine_kernel.review.cli import guardrail_findings, run_start_path
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.costs import NOT_MEASURED
 from convergence_engine_kernel.review.run_log import (
@@ -25,6 +25,7 @@ from convergence_engine_kernel.review.run_log import (
     render_run_log,
     run_log_path,
 )
+from convergence_engine_kernel.review.run_start import record_run_start
 from tests.conftest import fixed_uuid, lint
 from tests.test_review import OPUS, base_config, begin_change, git
 
@@ -373,6 +374,7 @@ def logged_engine(engine_repository: Path) -> Path:
     git(engine_repository, "commit", "-q", "-m", "start")
     begin_change(engine_repository)
     (engine_repository / "README.md").write_text("changed\nand more\n")
+    assert review_main(["--root", str(engine_repository), "start-run"]) == 0
     return engine_repository
 
 
@@ -518,6 +520,8 @@ class TestNewRunLog:
         reviewed_head = git(logged_engine, "rev-parse", "HEAD").strip()
         assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 0
         capsys.readouterr()
+        assert review_main(["--root", str(logged_engine), "start-run"]) == 0
+        capsys.readouterr()
         assert review_main(["--root", str(logged_engine), "new-run-log", "--since-reviewed-head", reviewed_head]) == 0
         log = written(logged_engine / capsys.readouterr().out.strip())
         assert log["reviewed_since"] == reviewed_head
@@ -525,6 +529,7 @@ class TestNewRunLog:
         git(logged_engine, "commit", "-q", "--allow-empty", "-m", "beside")
         elsewhere = git(logged_engine, "rev-parse", "HEAD").strip()
         git(logged_engine, "checkout", "-q", "change")
+        assert review_main(["--root", str(logged_engine), "start-run"]) == 0
         assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS, "--since-reviewed-head", elsewhere]) == 2
         assert f"({elsewhere[:12]}) is not an ancestor of HEAD" in capsys.readouterr().err
 
@@ -562,3 +567,64 @@ class TestNewRunLog:
     def test_a_malformed_count_is_refused(self, logged_engine: Path) -> None:
         with pytest.raises(SystemExit):
             review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS, "--lint-finding", "RUN_LOG=0"])
+
+
+class TestRunStart:
+    """A run log's `ran_at` is when its run began, as `start-run` recorded it, and each run has one log."""
+
+    def restarted(self, root: Path, started_at: datetime.datetime) -> None:
+        run_start_path(root).unlink()
+        record_run_start(run_start_path(root), started_at)
+
+    def test_ran_at_is_the_recorded_start_not_the_time_of_logging(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        for started_at, minute in ((RAN_AT + datetime.timedelta(seconds=30), "1740"), (RAN_AT + datetime.timedelta(hours=2), "1940")):
+            self.restarted(logged_engine, started_at)
+            assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 0
+            path = logged_engine / capsys.readouterr().out.strip()
+            assert written(path)["ran_at"] == minute_in_utc(started_at)
+            assert path.name.startswith(f"2026-11-27-{minute}-change-")
+            assert review_main(["--root", str(logged_engine), "start-run"]) == 0
+            capsys.readouterr()
+        assert lint(logged_engine) == []
+
+    def test_start_run_records_the_time_it_ran(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        git(engine_repository, "init", "-q", "-b", "a/b")
+        git(engine_repository, "commit", "-q", "--allow-empty", "-m", "start")
+        before = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+        assert review_main(["--root", str(engine_repository), "start-run"]) == 0
+        path = engine_repository / ".claude" / "guard-reports" / "a-b.run-start"
+        recorded = datetime.datetime.fromisoformat(path.read_text(encoding="utf-8").strip())
+        assert before <= recorded <= datetime.datetime.now(datetime.UTC)
+        assert capsys.readouterr().out.strip() == f"run started at {path.read_text(encoding='utf-8').strip()}"
+
+    def test_a_run_is_logged_once(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 0
+        capsys.readouterr()
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 2
+        assert "no run was started on this branch: run `start-run`" in capsys.readouterr().err
+        assert len(list((logged_engine / "guard-log").glob("*.yaml"))) == 1
+        assert not run_start_path(logged_engine).exists()
+
+    def test_a_run_never_started_is_not_logged(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        run_start_path(logged_engine).unlink()
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 2
+        assert "no run was started" in capsys.readouterr().err
+        assert not (logged_engine / "guard-log").exists()
+
+    def test_a_new_run_is_refused_while_the_last_is_unlogged(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        recorded = run_start_path(logged_engine).read_text(encoding="utf-8")
+        assert review_main(["--root", str(logged_engine), "start-run"]) == 2
+        error = capsys.readouterr().err
+        assert f"a run started at {recorded.strip()} has no run log yet" in error and str(run_start_path(logged_engine)) in error
+        assert run_start_path(logged_engine).read_text(encoding="utf-8") == recorded
+
+    def test_a_refused_log_keeps_the_run_open(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS, *FINDINGS]) == 2
+        assert run_start_path(logged_engine).exists()
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 0
+
+    def test_a_start_that_is_no_time_is_refused(self, logged_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        run_start_path(logged_engine).write_text("yesterday\n", encoding="utf-8")
+        assert review_main(["--root", str(logged_engine), "new-run-log", *FINDINGS]) == 2
+        assert "holds no time in UTC" in capsys.readouterr().err
+        assert not (logged_engine / "guard-log").exists()

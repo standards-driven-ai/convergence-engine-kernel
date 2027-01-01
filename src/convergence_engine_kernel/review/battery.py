@@ -673,7 +673,7 @@ def write_run_log(
     mode: str | None,
     lint_findings: dict[str, int],
     cost: dict[str, Any],
-    now: datetime.datetime,
+    started_at: datetime.datetime,
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
     head: str = WORKING_TREE,
     since_reviewed_head: str | None = None,
@@ -684,8 +684,8 @@ def write_run_log(
     """A new run log for the battery just run; its guardrails, their reasons and the change's size come from the scope, not
     from memory, and it records the head reviewed, from which the next re-run's `--since-reviewed-head` starts. A re-run
     names the run log whose head it started from, and is refused when none here records that head. Each guardrail that ran
-    is given its findings by verdict class, and only those."""
-    scope = scope_change(root, base, head, today=now.date(), since_reviewed_head=since_reviewed_head)
+    is given its findings by verdict class, and only those. It ran at `started_at`, the run's start, and is scoped as of that day."""
+    scope = scope_change(root, base, head, today=started_at.date(), since_reviewed_head=since_reviewed_head)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
@@ -711,7 +711,7 @@ def write_run_log(
         )
     log = RunLog(
         run_log_uuid=mint_uuid(),
-        ran_at=minute_in_utc(now),
+        ran_at=minute_in_utc(started_at),
         branch=git(root, "rev-parse", "--abbrev-ref", "HEAD").strip(),
         mode=chosen,
         lint_findings=lint_findings,
