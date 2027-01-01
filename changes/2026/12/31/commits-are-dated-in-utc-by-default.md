@@ -33,5 +33,5 @@ The request ruled UTC commits the engines' default: rendered harness settings se
 ## Consequences
 
 - An agent in Claude Code commits in the zone without being told; elsewhere, the hook refuses and names the fix.
-- OpenCode has no project setting for its shell's environment, so there the hook alone holds the rule.
-- A rebase runs no hook, so a session rebasing sets `TZ` and `--reset-author-date` itself.
+- OpenCode's configuration page names no key that sets its shell's environment (opencode.ai, "Config", https://opencode.ai/docs/config/, read 2026-12-31), so there the hook alone holds the rule.
+- A rebase runs none of the kernel's hooks (githooks, Git project, https://git-scm.com/docs/githooks, § pre-commit, git 2.98.0, read 2027-01-01), so a session rebasing sets `TZ` and `--reset-author-date` itself.
