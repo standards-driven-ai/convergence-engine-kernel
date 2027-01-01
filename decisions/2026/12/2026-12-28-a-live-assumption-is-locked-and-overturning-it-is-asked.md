@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, change-control, session-conduct]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91, document_title: "An Assumption records a gap filled without its owner, and its standing is computed", section: Decision}
   - {document_kind: decision, document_uuid: 63848919-76e6-4434-a8d0-80ab2f5d920d, document_title: "Spend is chosen by the group, fast mode passes only reversible contained assumptions, and a stalled step pauses", section: Decision}

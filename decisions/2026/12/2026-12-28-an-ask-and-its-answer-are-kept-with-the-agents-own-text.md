@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, session-conduct]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 extends:
   - {document_kind: decision, document_uuid: ba321dd1-142b-4a07-a463-95ee4c07a9ab, document_title: "An Assumption's overturn is kept as a mark naming the member, the agreement, its time and the Change that applies it"}
 cites_decisions:
