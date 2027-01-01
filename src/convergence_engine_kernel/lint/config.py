@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.resolution import ENGINE_MANAGED, configuration_file
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, is_workspace, members_and_grants_govern
 from convergence_engine_kernel.identity import uuid_version
@@ -13,12 +15,10 @@ from convergence_engine_kernel.lint.checks import ForbiddenTerm
 from convergence_engine_kernel.lint.findings import CHECK_IDS, DEFAULT_SEVERITIES, FAIL_CLOSED_CHECK_IDS, NOTICE_CHECK_IDS, SEVERITIES
 from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN
 from convergence_engine_kernel.record_kinds import RecordKinds
-from convergence_engine_kernel.settings import read_settings
-from convergence_engine_kernel.settings.resolution import ENGINE_MANAGED, settings_file
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 LINT_SECTION = "lint"  # how messages name the section
-ENGINE_LINT_SETTINGS = settings_file(ENGINE_MANAGED, LINT_SECTION)  # where a repository changes the lint section
+ENGINE_LINT_SETTINGS = configuration_file(ENGINE_MANAGED, LINT_SECTION)  # where a repository changes the lint section
 _REPOSITORY_KEYS = ("personal_data_permitted", "grants_required_from_on", "grant_expiry_required")
 _KEYS = (
     "governed_dirs",
@@ -202,7 +202,7 @@ def _grant_settings(raw: dict[str, Any]) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class WorkspaceSettings:
-    """What a lint settings file says of the repository's workspace: its identity file, and the workspace holding its
+    """What a lint configuration file says of the repository's workspace: its identity file, and the workspace holding its
     members and grants."""
 
     workspace_identity_file: str | None = None
@@ -210,7 +210,7 @@ class WorkspaceSettings:
 
 
 def workspace_settings_in(text: str | None, source: str) -> WorkspaceSettings:
-    """What a lint settings file's text says of the repository's workspace; nothing when the file is absent or empty.
+    """What a lint configuration file's text says of the repository's workspace; nothing when the file is absent or empty.
     MalformedRecord, naming `source`, when it does not parse or a value is not of its kind."""
     if text is None:
         return WorkspaceSettings()
@@ -227,7 +227,7 @@ def workspace_settings_in(text: str | None, source: str) -> WorkspaceSettings:
 
 
 def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str | None:
-    """The members_and_grants_workspace_uuid a lint settings file's text names; None when the file is absent or names
+    """The members_and_grants_workspace_uuid a lint configuration file's text names; None when the file is absent or names
     none. MalformedRecord, naming `source`, when it does not parse or the value is not a workspace's UUID."""
     return workspace_settings_in(text, source).members_and_grants_workspace_uuid
 
@@ -236,7 +236,7 @@ def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[st
     """The lint configuration through the settings' layers: the kernel's defaults, the repository's `engine-managed/`
     and, for a project, the project's own over them (`guideline:configuration` § Layers)."""
 
-    settings = read_settings(root, project=project)
+    settings = read_configuration(root, project=project)
     raw = settings.section("lint")
     for key in _REPOSITORY_KEYS:
         value = settings.get(f"repository.{key}").value

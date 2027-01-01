@@ -10,6 +10,7 @@ from typing import Any, ClassVar
 
 import pytest
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.review import costs
 from convergence_engine_kernel.review.battery import explain_back, write_reviewer_files
@@ -24,8 +25,7 @@ from convergence_engine_kernel.review.session_agents import (
     opencode_headless_line,
     require_agent_definitions,
 )
-from convergence_engine_kernel.settings import read_settings
-from tests.conftest import add_settings, fixed_uuid, write_as_old_file, write_settings
+from tests.conftest import add_configuration, fixed_uuid, write_as_old_file, write_configuration
 from tests.test_review import HAIKU, OPUS, base_config, begin_change, git, write_review_settings
 
 MODES = frozenset({"agentic", "hybrid", "shadow"})
@@ -111,14 +111,14 @@ class TestChangeSigner:
 
     def test_each_allowed_value_is_read(self, tmp_path: Path) -> None:
         for signer in ("none", "person"):
-            write_settings(tmp_path, "review", {"change_signer": signer}, directory="group-managed")
-            assert read_settings(tmp_path).get("review.change_signer").value == signer
+            write_configuration(tmp_path, "review", {"change_signer": signer}, directory="group-managed")
+            assert read_configuration(tmp_path).get("review.change_signer").value == signer
 
     @pytest.mark.parametrize("under", ["", "notes"])
     def test_any_other_value_is_refused(self, tmp_path: Path, under: str) -> None:
-        write_settings(tmp_path, "review", {"change_signer": "robot"}, directory="group-managed", under=under)
+        write_configuration(tmp_path, "review", {"change_signer": "robot"}, directory="group-managed", under=under)
         with pytest.raises(MalformedRecord, match="change_signer"):
-            read_settings(tmp_path).get("review.change_signer", "notes/a.md")
+            read_configuration(tmp_path).get("review.change_signer", "notes/a.md")
 
 
 def transcript_line(kind: str, at: str, request: str | None = None, usage: dict[str, Any] | None = None) -> str:
@@ -310,7 +310,7 @@ class TestExplainBack:
         assert opencode_headless_line(blind_engine, AgentTask("guard-explain-back-reader-b", task.task_path, task.answer_path)) is None
 
     def test_review_settings_still_naming_headless_are_refused(self, blind_engine: Path) -> None:
-        add_settings(blind_engine, "review", {"headless": {"command": ["claude", "-p"]}})
+        add_configuration(blind_engine, "review", {"headless": {"command": ["claude", "-p"]}})
         assert review_main(["--root", str(blind_engine), "explain-back"]) == 2
 
 

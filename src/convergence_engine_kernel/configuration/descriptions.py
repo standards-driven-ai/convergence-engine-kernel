@@ -2,7 +2,7 @@
 description, and, for a setting, the facts the resolver reads in one fenced YAML block. Pure, apart from reading the
 kernel's registry.
 
-The registry is the one home of a key's description and its facts; the kernel's defaults are `settings-defaults/`.
+The registry is the one home of a key's description and its facts; the kernel's defaults are `configuration-defaults/`.
 """
 
 import re

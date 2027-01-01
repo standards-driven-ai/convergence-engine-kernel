@@ -104,7 +104,7 @@ def repository_config() -> dict[str, Any]:
 
 @pytest.fixture
 def repository(tmp_path: Path) -> Path:
-    """Framework content (it has a settings directory and no workspace identity), holding the standard module, with the
+    """Framework content (it has a configuration directory and no workspace identity), holding the standard module, with the
     service configured."""
     write_review_settings(tmp_path, repository_config())
     write_as_old_file(tmp_path, ".engine-lint.yaml", {"governed_dirs": ["records"]})

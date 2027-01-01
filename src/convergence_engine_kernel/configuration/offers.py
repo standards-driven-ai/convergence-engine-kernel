@@ -1,5 +1,5 @@
 """Offers a tool makes a member once, each with three answers: on, off, or remind me later (`guideline:configuration`
-§ Measurement Settings). Making an offer puts it off for `REMIND_LATER_DAYS`, so a member who neither answers nor asks
+§ Measurement Configuration). Making an offer puts it off for `REMIND_LATER_DAYS`, so a member who neither answers nor asks
 to be reminded hears it once more after that; `remind me later` puts it off the same way, or for the days they choose.
 When an offer is next made is a checkout's own git-ignored `local.offers_postponed_until`, which every worktree of the
 checkout shares; it is never committed."""
@@ -11,9 +11,9 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.atomic_files import replace_atomically
+from convergence_engine_kernel.configuration.resolution import LOCAL_DIRECTORY, configuration_file
 from convergence_engine_kernel.errors import KernelError, MalformedRecord
 from convergence_engine_kernel.git_repository import main_checkout
-from convergence_engine_kernel.settings.resolution import LOCAL_DIRECTORY, settings_file
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 REMIND_LATER_DAYS = 7
@@ -26,7 +26,7 @@ def _local_file(root: Path) -> Path:
         checkout = main_checkout(root)
     except KernelError:
         checkout = root
-    return checkout / settings_file(LOCAL_DIRECTORY, "local")
+    return checkout / configuration_file(LOCAL_DIRECTORY, "local")
 
 
 def _local_values(path: Path) -> dict[str, Any]:

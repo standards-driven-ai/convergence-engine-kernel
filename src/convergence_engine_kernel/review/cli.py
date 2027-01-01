@@ -12,6 +12,9 @@ from typing import Any
 
 import yaml
 
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.offers import POSTPONED_KEY, REMIND_LATER_DAYS, offer_is_due, postpone_offer
+from convergence_engine_kernel.configuration.resolution import KERNEL_DEFAULTS
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.git_repository import WORKING_TREE, git, main_checkout, repository_root
 from convergence_engine_kernel.review import cost_phases, cost_trends, costs
@@ -49,9 +52,6 @@ from convergence_engine_kernel.review.module_checks import (
 )
 from convergence_engine_kernel.review.session_agents import AgentTask, launch_line, opencode_headless_line
 from convergence_engine_kernel.review.sign_off import sign_off_line
-from convergence_engine_kernel.settings import read_settings
-from convergence_engine_kernel.settings.offers import POSTPONED_KEY, REMIND_LATER_DAYS, offer_is_due, postpone_offer
-from convergence_engine_kernel.settings.resolution import KERNEL_DEFAULTS
 from convergence_engine_kernel.statements.gate import OFFICIAL_REPOSITORY_GOVERNANCE
 from convergence_engine_kernel.tool_commands import runnable
 
@@ -161,10 +161,10 @@ def offset_time(text: str) -> datetime.datetime:
 
 BATTERY_COSTS = "measurement.battery_costs"
 # Offered while the group has made no choice, so it stops once the group records one either way (guideline:configuration
-# § Measurement Settings): what changes, who changes it, and what turning it on costs.
+# § Measurement Configuration): what changes, who changes it, and what turning it on costs.
 MEASUREMENT_OFFER = """engine-review: nobody has chosen yet, so it is off by default. Choose one of three answers:
   on:  engine-config set {key}=true --member-uuid {member}
-       for yourself; the group's root, or a member it delegated change-governing-settings to, may add --for-group
+       for yourself; the group's root, or a member it delegated change-governing-configuration to, may add --for-group
        to turn it on for everyone
   off: engine-config set {key}=false --member-uuid {member}
   remind me later: engine-config remind-later {key}
@@ -175,9 +175,9 @@ MEASUREMENT_OFFER = """engine-review: nobody has chosen yet, so it is off by def
 
 
 def _battery_costs_measured(root: Path, member_uuid: str | None, today: datetime.date | None = None) -> bool:
-    """Whether the battery's cost report is on (`guideline:configuration` § Measurement Settings); while nobody has
+    """Whether the battery's cost report is on (`guideline:configuration` § Measurement Configuration); while nobody has
     chosen, it offers the member the change once, and again after the offer is put off."""
-    settings = read_settings(root, member_uuid=member_uuid)
+    settings = read_configuration(root, member_uuid=member_uuid)
     if settings.unresolved:
         print(f"engine-review: the group's settings were not read, so defaults apply: {settings.unresolved}", file=sys.stderr)
     resolved = settings.get(BATTERY_COSTS)

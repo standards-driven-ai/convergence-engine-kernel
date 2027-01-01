@@ -12,6 +12,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration.keys import kernel_configuration_keys
+from convergence_engine_kernel.configuration.old_layout import new_layout
+from convergence_engine_kernel.configuration.sources import kernel_defaults_by_section, workspace_directory_file
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, register_workspace
 from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, members_and_grants_workspace_uuid_in
@@ -27,9 +30,6 @@ from convergence_engine_kernel.review.battery import (
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.selection import ChangedFile
-from convergence_engine_kernel.settings.keys import kernel_settings_keys
-from convergence_engine_kernel.settings.old_layout import new_layout
-from convergence_engine_kernel.settings.sources import kernel_defaults_by_section, workspace_directory_file
 from convergence_engine_kernel.statements.coverage import public_keys, signing_key_problems
 from convergence_engine_kernel.statements.gate import NO_GOVERNANCE
 from convergence_engine_kernel.statements.model import (
@@ -56,7 +56,7 @@ LINT_MAPPING = {
 }
 # The lint settings that resolve to exactly LINT_MAPPING, as `engine-migrate` writes them.
 LINT = yaml.safe_dump(
-    new_layout({".engine-lint.yaml": LINT_MAPPING}, kernel_settings_keys(), kernel_defaults_by_section())[ENGINE_LINT_SETTINGS]
+    new_layout({".engine-lint.yaml": LINT_MAPPING}, kernel_configuration_keys(), kernel_defaults_by_section())[ENGINE_LINT_SETTINGS]
 )
 DECISION = "decisions/2026/12/2026-12-08-a-ruling.md"
 ROOT_SLUG = "2026-12-07-the-root"
@@ -437,9 +437,9 @@ class TestGoverningFiles:
     @pytest.mark.parametrize(
         ("path", "needs"),
         [
-            (ENGINE_LINT_SETTINGS, "a governing settings file"),
-            (".engine-settings/group-managed/repository.yaml", "a governing settings file"),
-            ("notes/.engine-settings/group-managed/review.yaml", "a governing settings file"),
+            (ENGINE_LINT_SETTINGS, "a governing configuration file"),
+            (".engine-configuration/group-managed/repository.yaml", "a governing configuration file"),
+            ("notes/.engine-configuration/group-managed/review.yaml", "a governing configuration file"),
             ("record-kinds.yaml", "a file that decides how records are read"),
             (".gitattributes", "a file that decides how records are read"),
         ],
@@ -451,7 +451,7 @@ class TestGoverningFiles:
         assert repository.gate() == []
 
     def test_a_change_to_the_harnesss_model_names_needs_no_statement(self, repository: Repository) -> None:
-        repository.write(".engine-settings/engine-managed/harness.yaml", "models: {}\n")
+        repository.write(".engine-configuration/engine-managed/harness.yaml", "models: {}\n")
         assert repository.gate() == []
 
     def test_another_member_cannot_sign_for_the_root(self, repository: Repository) -> None:
@@ -495,8 +495,8 @@ def never_reach_for_a_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail("an official repository's gate reached for a workspace")
 
     for target in (
-        "convergence_engine_kernel.settings.sources.read_workspace_directory",
-        "convergence_engine_kernel.settings.sources.read_workspace_records",
+        "convergence_engine_kernel.configuration.sources.read_workspace_directory",
+        "convergence_engine_kernel.configuration.sources.read_workspace_records",
         "convergence_engine_kernel.statements.gate.records_at",
     ):
         monkeypatch.setattr(target, refuse)

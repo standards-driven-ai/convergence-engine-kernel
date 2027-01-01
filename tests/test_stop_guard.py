@@ -69,7 +69,7 @@ from convergence_engine_kernel.stop_guard.obligations import (
     released_notice,
 )
 from convergence_engine_kernel.stop_guard.state_store import STATE_DIRECTORY, read_state, state_path, write_state
-from tests.conftest import fixed_uuid, settings_path
+from tests.conftest import configuration_path, fixed_uuid
 
 FIXTURES = Path(__file__).parent / "fixtures" / "stop_guard"
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
@@ -89,8 +89,8 @@ RELEASE: dict[str, Any] = {
 
 
 def stop_guard_settings(root: Path) -> Path:
-    """The engine-managed stop-guard settings file in `root`, its directory made."""
-    path = settings_path(root, "stop-guard")
+    """The engine-managed stop-guard configuration file in `root`, its directory made."""
+    path = configuration_path(root, "stop-guard")
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 

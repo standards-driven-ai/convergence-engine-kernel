@@ -10,7 +10,7 @@ governed_by:
 
 # Configuration Option Tiers
 
-The tier of every setting, which decides how setup presents it: a setting's tier is its `tier` among its facts in `registry:configuration-keys`, with the value a key that gives none takes in `pattern:settings-directory` § A key's facts (`guideline:configuration` § Presented or Advanced; `decision:2026-11-24-most-configuration-options-are-advanced`).
+The tier of every setting, which decides how setup presents it: a setting's tier is its `tier` among its facts in `registry:configuration-keys`, with the value a key that gives none takes in `pattern:configuration-directory` § A key's facts (`guideline:configuration` § Presented or Advanced; `decision:2026-11-24-most-configuration-options-are-advanced`).
 
 | Value | Meaning |
 | --- | --- |

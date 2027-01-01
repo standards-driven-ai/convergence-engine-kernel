@@ -9,15 +9,15 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration.keys import kernel_configuration_keys
+from convergence_engine_kernel.configuration.merging import merged
+from convergence_engine_kernel.configuration.old_layout import new_layout
+from convergence_engine_kernel.configuration.sources import kernel_defaults_by_section
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.runner import lint_repository
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.scaffold.create import create_engine_repository
-from convergence_engine_kernel.settings.keys import kernel_settings_keys
-from convergence_engine_kernel.settings.merging import merged
-from convergence_engine_kernel.settings.old_layout import new_layout
-from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
 from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 KERNEL_REV = "0123456789abcdef0123456789abcdef01234567"
@@ -43,22 +43,22 @@ def workspace_directory(isolated_machine_configuration: Path) -> Path:
     return isolated_machine_configuration / "workspaces.yaml"
 
 
-def settings_path(root: Path, section: str, directory: str = "engine-managed", under: str = "") -> Path:
-    """`{under}/.engine-settings/{directory}/{section}.yaml` in `root`."""
-    return (root / under if under else root) / ".engine-settings" / directory / f"{section}.yaml"
+def configuration_path(root: Path, section: str, directory: str = "engine-managed", under: str = "") -> Path:
+    """`{under}/.engine-configuration/{directory}/{section}.yaml` in `root`."""
+    return (root / under if under else root) / ".engine-configuration" / directory / f"{section}.yaml"
 
 
-def write_settings(root: Path, section: str, values: Mapping[str, Any], directory: str = "engine-managed", under: str = "") -> Path:
-    """Write one settings file whole, replacing any there."""
-    path = settings_path(root, section, directory, under)
+def write_configuration(root: Path, section: str, values: Mapping[str, Any], directory: str = "engine-managed", under: str = "") -> Path:
+    """Write one configuration file whole, replacing any there."""
+    path = configuration_path(root, section, directory, under)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(dict(values), sort_keys=False), encoding="utf-8")
     return path
 
 
-def add_settings(root: Path, section: str, values: Mapping[str, Any], directory: str = "engine-managed", under: str = "") -> Path:
-    """Merge `values` into one settings file, keeping what it already sets; a null removes a key."""
-    path = settings_path(root, section, directory, under)
+def add_configuration(root: Path, section: str, values: Mapping[str, Any], directory: str = "engine-managed", under: str = "") -> Path:
+    """Merge `values` into one configuration file, keeping what it already sets; a null removes a key."""
+    path = configuration_path(root, section, directory, under)
     current = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
     combined = dict(current or {})
     for key, value in values.items():
@@ -66,14 +66,14 @@ def add_settings(root: Path, section: str, values: Mapping[str, Any], directory:
             combined.pop(key, None)
         else:
             combined[key] = value
-    return write_settings(root, section, combined, directory, under)
+    return write_configuration(root, section, combined, directory, under)
 
 
 def write_as_old_file(root: Path, old_file: str, mapping: Mapping[str, Any] | None) -> list[Path]:
     """Write what an old-layout file (`.engine-review.yaml`, `.engine-lint.yaml`, `group-configuration.yaml`, …, a path
-    relative to `root`) held, as the settings directory holds it, so the settings resolve to exactly `mapping`: the move
+    relative to `root`) held, as the configuration directory holds it, so the settings resolve to exactly `mapping`: the move
     `engine-migrate` makes. Each file it writes replaces any there; the paths written."""
-    files = new_layout({old_file: dict(mapping or {})}, kernel_settings_keys(), kernel_defaults_by_section())
+    files = new_layout({old_file: dict(mapping or {})}, kernel_configuration_keys(), kernel_defaults_by_section())
     written = []
     for relative, values in files.items():
         path = root / relative

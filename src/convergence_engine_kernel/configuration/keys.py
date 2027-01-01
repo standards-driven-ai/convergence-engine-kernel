@@ -1,7 +1,7 @@
 """What the resolver knows about each setting: its layers, how layers combine, whether it governs a change, the grant
 that turns it on and whether a member may hold an own value. Pure, apart from reading the kernel's registries.
 
-A setting is named `{section}.{key}`; its section is the file that holds it (`guideline:configuration` § The Settings
+A setting is named `{section}.{key}`; its section is the file that holds it (`guideline:configuration` § The Configuration
 Directory). Each key's facts sit under its heading in `registry:configuration-keys`, beside what it means.
 """
 
@@ -9,9 +9,13 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from convergence_engine_kernel.configuration.descriptions import (
+    CONFIGURATION_KEYS_REGISTRY,
+    facts_problems_and_sections,
+    kernel_descriptions,
+)
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.kernel_data import read_vocabulary, read_vocabulary_in_order
-from convergence_engine_kernel.settings.descriptions import CONFIGURATION_KEYS_REGISTRY, facts_problems_and_sections, kernel_descriptions
 
 # The names the resolver's behaviour turns on. Each vocabulary is its registry's; the registries are read once, here, and
 # a name missing from its registry stops the kernel loading rather than leaving a rule that can never apply.
@@ -44,7 +48,7 @@ def _vocabulary_holding(registry_slug: str, named: tuple[str, ...]) -> tuple[str
     values = read_vocabulary_in_order(registry_slug)
     missing = [name for name in named if name not in values]
     if missing:
-        raise MalformedRecord(f"registry:{registry_slug} lists no {', '.join(missing)}, which the settings resolver names")
+        raise MalformedRecord(f"registry:{registry_slug} lists no {', '.join(missing)}, which the configuration resolver names")
     return values
 
 
@@ -76,7 +80,7 @@ _FACT_NAMES = frozenset(
 
 
 @dataclass(frozen=True)
-class SettingKey:
+class ConfigurationKey:
     name: str  # `{section}.{key}`
     section: str
     key: str
@@ -107,18 +111,18 @@ class SettingKey:
 
 
 @dataclass(frozen=True)
-class SettingsKeys:
-    keys: Mapping[str, SettingKey]
+class ConfigurationKeys:
+    keys: Mapping[str, ConfigurationKey]
     renamed: Mapping[str, str] = field(default_factory=dict)  # an old name -> its name now
 
     def sections(self) -> tuple[str, ...]:
         return tuple(dict.fromkeys(setting.section for setting in self.keys.values()))
 
-    def in_section(self, section: str) -> dict[str, SettingKey]:
+    def in_section(self, section: str) -> dict[str, ConfigurationKey]:
         return {setting.key: setting for setting in self.keys.values() if setting.section == section}
 
-    def named(self, name: str) -> SettingKey:
-        """The setting called `name`; refused, naming the new name, for a name it had before the settings directory."""
+    def named(self, name: str) -> ConfigurationKey:
+        """The setting called `name`; refused, naming the new name, for a name it had before the configuration directory."""
         found = self.keys.get(name)
         if found is not None:
             return found
@@ -126,13 +130,13 @@ class SettingsKeys:
             raise InvalidArgument(f"`{name}` is now `{self.renamed[name]}` (registry:configuration-keys)")
         raise InvalidArgument(f"`{name}` is not a setting; `engine-config list` names every one")
 
-    def with_keys(self, extra: Iterable[SettingKey]) -> SettingsKeys:
+    def with_keys(self, extra: Iterable[ConfigurationKey]) -> ConfigurationKeys:
         """These keys and an engine's own, which may not reuse a kernel section."""
         added = {setting.name: setting for setting in extra}
         taken = sorted({setting.section for setting in added.values()} & set(self.sections()))
         if taken:
             raise MalformedRecord(f"an engine's settings reuse the kernel's sections {', '.join(taken)}")
-        return SettingsKeys({**self.keys, **added}, self.renamed)
+        return ConfigurationKeys({**self.keys, **added}, self.renamed)
 
 
 def _key_problems(name: str, facts: Any, vocabularies: Mapping[str, frozenset[str]]) -> list[str]:
@@ -173,13 +177,13 @@ def _key_problems(name: str, facts: Any, vocabularies: Mapping[str, frozenset[st
     return problems
 
 
-def parse_settings_keys(raw: Any, vocabularies: Mapping[str, frozenset[str]]) -> SettingsKeys:
+def parse_configuration_keys(raw: Any, vocabularies: Mapping[str, frozenset[str]]) -> ConfigurationKeys:
     """The facts `registry:configuration-keys` holds, as `{sections, renamed}`, checked as the resolver's facts;
     MalformedRecord naming every problem."""
     if not isinstance(raw, dict) or not isinstance(raw.get("sections"), dict):
         raise MalformedRecord(f"{CONFIGURATION_KEYS_REGISTRY}: the facts are read as `sections` and `renamed`")
     problems: list[str] = []
-    keys: dict[str, SettingKey] = {}
+    keys: dict[str, ConfigurationKey] = {}
     for section, entries in raw["sections"].items():
         if not isinstance(entries, dict):
             problems.append(f"{section}: maps each key to its facts")
@@ -191,7 +195,7 @@ def parse_settings_keys(raw: Any, vocabularies: Mapping[str, frozenset[str]]) ->
             if found:
                 continue
             values = tuple(facts.get("values", ())) or tuple(sorted(vocabularies.get(facts.get("values_from", ""), ())))
-            keys[name] = SettingKey(
+            keys[name] = ConfigurationKey(
                 name=name,
                 section=section,
                 key=key,
@@ -212,7 +216,7 @@ def parse_settings_keys(raw: Any, vocabularies: Mapping[str, frozenset[str]]) ->
     problems += [f"renamed: `{old}` becomes `{new}`, which is no setting" for old, new in renamed.items() if new not in keys]
     if problems:
         raise MalformedRecord(f"{CONFIGURATION_KEYS_REGISTRY}: " + "; ".join(problems))
-    return SettingsKeys(keys, dict(renamed))
+    return ConfigurationKeys(keys, dict(renamed))
 
 
 def kernel_fact_vocabularies() -> dict[str, frozenset[str]]:
@@ -220,15 +224,15 @@ def kernel_fact_vocabularies() -> dict[str, frozenset[str]]:
     return {"battery-modes": read_vocabulary("battery-modes"), TIERS_VOCABULARY: read_vocabulary(TIERS_VOCABULARY)}
 
 
-_KERNEL_KEYS: SettingsKeys | None = None
+_KERNEL_KEYS: ConfigurationKeys | None = None
 
 
-def kernel_settings_keys() -> SettingsKeys:
+def kernel_configuration_keys() -> ConfigurationKeys:
     """The kernel's settings, read once from the facts in its `registry:configuration-keys`."""
     global _KERNEL_KEYS
     if _KERNEL_KEYS is None:
         problems, raw = facts_problems_and_sections(kernel_descriptions())
         if problems:
             raise MalformedRecord(f"{CONFIGURATION_KEYS_REGISTRY}: " + "; ".join(problems))
-        _KERNEL_KEYS = parse_settings_keys(raw, kernel_fact_vocabularies())
+        _KERNEL_KEYS = parse_configuration_keys(raw, kernel_fact_vocabularies())
     return _KERNEL_KEYS

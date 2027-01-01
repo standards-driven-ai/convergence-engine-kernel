@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.errors import CheckProviderFailed, MalformedRecord
 from convergence_engine_kernel.review.config import EngineGuardrails, config_from_mappings, config_from_settings
 from convergence_engine_kernel.review.hybrid.engine_guardrails import hybrid_guardrails_in_force, load_engine_guardrails
 from convergence_engine_kernel.review.hybrid.guardrails import GuardrailContext, GuardrailOutput, kernel_hybrid_guardrails
-from convergence_engine_kernel.settings import read_settings
 from tests.test_review import base_config, change_set
 
 OWN_CHECK = """
@@ -58,7 +58,7 @@ class TestConfiguration:
 
 
 def declared_in(engine: Path) -> EngineGuardrails | None:
-    return config_from_settings(read_settings(engine)).engine_guardrails
+    return config_from_settings(read_configuration(engine)).engine_guardrails
 
 
 class TestTheScaffoldedHome:

@@ -11,10 +11,10 @@ import yaml
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.review import battery
 from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, SignOffRequirement, sign_off_line, sign_off_requirement
+from tests.test_configuration import settings
 from tests.test_review import begin_change, git
-from tests.test_settings import settings
 
-OWNERS = ".engine-settings/group-managed/review.yaml"
+OWNERS = ".engine-configuration/group-managed/review.yaml"
 
 
 def folder(path: str) -> str:
@@ -26,7 +26,7 @@ def requirement(files: Mapping[str, Mapping[str, Any]], *paths: str) -> SignOffR
     return sign_off_requirement(paths, lambda path: resolved.get(CHANGE_SIGNER, path))
 
 
-def write_settings(root: Path, files: Mapping[str, Mapping[str, Any]]) -> None:
+def write_configuration(root: Path, files: Mapping[str, Mapping[str, Any]]) -> None:
     for relative, values in files.items():
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).write_text(yaml.safe_dump(dict(values)))
@@ -81,7 +81,9 @@ class TestSignOffRequirement:
         assert requirement(files, "notes/a.md", "logs/b.md", "src/c.py").required
 
     def test_an_unknown_value_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match=r"notes/\.engine-settings/group-managed/review\.yaml: `review\.change_signer` is one of"):
+        with pytest.raises(
+            MalformedRecord, match=r"notes/\.engine-configuration/group-managed/review\.yaml: `review\.change_signer` is one of"
+        ):
             requirement({folder("notes"): {"change_signer": "robot"}}, "notes/a.md")
 
     def test_a_folder_setting_a_key_that_does_not_cascade_is_refused(self) -> None:
@@ -90,7 +92,7 @@ class TestSignOffRequirement:
 
     def test_the_line_names_the_file_that_decided(self) -> None:
         line = sign_off_line(SignOffRequirement("person", "policies/a.md", folder("policies")))
-        assert line == "Sign-off: person (set by policies/.engine-settings/group-managed/review.yaml for policies/a.md)"
+        assert line == "Sign-off: person (set by policies/.engine-configuration/group-managed/review.yaml for policies/a.md)"
         mixed = SignOffRequirement("person", "policies/a.md", folder("policies"), ("policies/a.md",), ("notes/b.md",))
         assert sign_off_line(mixed).endswith("for policies/a.md; 1 of 2 paths need a signature, each by its own setting)")
         assert "the default" in sign_off_line(SignOffRequirement("person", "", ""))
@@ -101,7 +103,7 @@ class TestCommittedSignOff:
 
     @pytest.fixture
     def engine(self, engine_repository: Path) -> Path:
-        write_settings(engine_repository, {OWNERS: {"change_signer": "none"}, folder("policies"): {"change_signer": "person"}})
+        write_configuration(engine_repository, {OWNERS: {"change_signer": "none"}, folder("policies"): {"change_signer": "person"}})
         (engine_repository / "policies" / "retention.md").write_text("Keep it.\n")
         git(engine_repository, "init", "-q", "-b", "main")
         git(engine_repository, "add", "-A")
@@ -123,7 +125,7 @@ class TestCommittedSignOff:
         assert self.requirement_of(engine) == SignOffRequirement("person", "policies/retention.md", folder("policies"))
 
     def test_a_change_cannot_opt_itself_out(self, engine: Path) -> None:
-        write_settings(engine, {folder("policies"): {"change_signer": "none"}})
+        write_configuration(engine, {folder("policies"): {"change_signer": "none"}})
         (engine / "policies" / "retention.md").write_text("Keep it a day.\n")
         assert self.requirement_of(engine).required
 

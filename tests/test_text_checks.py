@@ -21,7 +21,7 @@ from convergence_engine_kernel.lint.text_checks import (
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.vocabularies import kernel_vocabularies
 from convergence_engine_kernel.yaml_loading import C_LOADER, PURE_PYTHON_LOADER, SAFE_LOADER, load_yaml
-from tests.conftest import add_settings, check_ids, fixed_uuid, lint
+from tests.conftest import add_configuration, check_ids, fixed_uuid, lint
 
 RECORDS = [
     RecordSummary("d.md", "decision", "decision", "2026-11-25-a", fixed_uuid(1, 4)),
@@ -188,7 +188,7 @@ class TestInARepository:
         assert sorted(check_ids(lint(engine_repository))) == ["DATE_BESIDE_REFERENCE", "LINK_RESOLVES", "REF_RESOLVES", "SECRET_SHAPE"]
 
     def test_exempt_directories_skip_citations_and_links_only(self, engine_repository: Path) -> None:
-        add_settings(engine_repository, "lint", {"prose_citation_exempt_dirs": ["papers"], "content_exempt_paths": ["papers"]})
+        add_configuration(engine_repository, "lint", {"prose_citation_exempt_dirs": ["papers"], "content_exempt_paths": ["papers"]})
         (engine_repository / "papers").mkdir()
         (engine_repository / "papers" / "old.md").write_text(
             "`decision:framework-2026-11-20-gone` (2026-11-20) [x](gone.md) sk-" + "c" * 32 + "\n"
@@ -199,7 +199,7 @@ class TestInARepository:
         (engine_repository / "notes").mkdir()
         (engine_repository / "notes" / "README.md").write_text("`registry:pending-vocabulary`\n")
         assert check_ids(lint(engine_repository)) == ["REF_RESOLVES"]
-        add_settings(engine_repository, "lint", {"pending_citations": ["registry:pending-vocabulary", "registry:registries"]})
+        add_configuration(engine_repository, "lint", {"pending_citations": ["registry:pending-vocabulary", "registry:registries"]})
         assert [finding.path for finding in lint(engine_repository)] == [ENGINE_LINT_SETTINGS]
 
     def test_a_bare_slug_is_found_in_prose_but_not_where_it_is_a_configuration_key_or_tool(self, engine_repository: Path) -> None:
@@ -218,9 +218,9 @@ class TestInARepository:
     def test_only_the_lint_and_review_settings_keys_are_ordinary_words(self, engine_repository: Path) -> None:
         (engine_repository / "notes").mkdir()
         (engine_repository / "notes" / "README.md").write_text("The `guidelines` key.\n")
-        add_settings(engine_repository, "stop-guard", {"guidelines": True})
+        add_configuration(engine_repository, "stop-guard", {"guidelines": True})
         assert "BARE_SLUG" in check_ids(lint(engine_repository)), "a key of another section is still a bare slug"
-        add_settings(engine_repository, "review", {"guidelines": True})
+        add_configuration(engine_repository, "review", {"guidelines": True})
         assert "BARE_SLUG" not in check_ids(lint(engine_repository))
 
     def test_the_kernels_keys_of_other_sections_are_not_ordinary_words(self, engine_repository: Path) -> None:

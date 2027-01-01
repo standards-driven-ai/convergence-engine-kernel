@@ -1,27 +1,27 @@
 ---
 pattern_uuid: 7e0bb864-f9fa-4daa-818c-6fa35ff4bd93
-pattern_slug: settings-directory
-title: "The Settings Directory and Its Values"
+pattern_slug: configuration-directory
+title: "The Configuration Directory and Its Values"
 record_schema_version: 2
 scope: repository
 standing: active
 pattern_type: data-shape
-related_paths: [registries/configuration-keys.md, src/convergence_engine_kernel/settings/descriptions.py, src/convergence_engine_kernel/settings/keys.py, src/convergence_engine_kernel/settings/resolution.py]
+related_paths: [registries/configuration-keys.md, src/convergence_engine_kernel/configuration/descriptions.py, src/convergence_engine_kernel/configuration/keys.py, src/convergence_engine_kernel/configuration/resolution.py]
 governed_by:
-  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
+  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every configuration key is read through one layered resolver, from one configuration directory per repository"}
 ---
 
-# The Settings Directory and Its Values
+# The Configuration Directory and Its Values
 
 ## Applies To
 
-A repository's settings files, the kernel's facts about each key, and the forms a value takes in them. A repository's owners, its engine and `engine-config` write the files; the settings resolver reads them, and `engine-lint` checks them (`SETTINGS_FILE`). Who manages each folder, the order the layers apply in, and who may change a file: `guideline:configuration`. What each key means, its values and its default: `registry:configuration-keys`.
+A repository's configuration files, the kernel's facts about each key, and the forms a value takes in them. A repository's owners, its engine and `engine-config` write the files; the configuration resolver reads them, and `engine-lint` checks them (`SETTINGS_FILE`). Who manages each folder, the order the layers apply in, and who may change a file: `guideline:configuration`. What each key means, its values and its default: `registry:configuration-keys`.
 
 ## Shape
 
 ### The directory
 
-`.engine-settings/` at a repository's root, and in a folder for the keys that cascade. Each file is one section, `{section}.yaml`, a mapping of that section's keys.
+`.engine-configuration/` at a repository's root, and in a folder for the keys that cascade. Each file is one section, `{section}.yaml`, a mapping of that section's keys.
 
 | Path | Holds |
 | --- | --- |
@@ -32,7 +32,7 @@ A repository's settings files, the kernel's facts about each key, and the forms 
 | `local/{section}.yaml` | This checkout's own values; git-ignored, never committed |
 | `group-managed/{engine_slug}.yaml` | An engine's own settings, described in the engine's own registry |
 
-The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a file for every section but `machine`, whose values only this machine's settings hold. A standard module's settings are `{section}.yaml` files in the folder its manifest declares as `provides.settings` (`artifact-types/registry.md` § Standard Module Manifest), `settings/` by convention; a module that declares none sets nothing. Nothing else belongs in `.engine-settings/`.
+The kernel's defaults are `configuration-defaults/{section}.yaml` in the kernel, a file for every section but `machine`, whose values only this machine's settings hold. A standard module's settings are `{section}.yaml` files in the folder its manifest declares as `provides.configuration` (`artifact-types/registry.md` § Standard Module Manifest), `settings/` by convention; a module that declares none sets nothing. Nothing else belongs in `.engine-configuration/`.
 
 ### A key's facts
 
@@ -63,13 +63,13 @@ Under each setting's heading in `registry:configuration-keys` (`### \`{key}\``, 
 
 ## Example
 
-The group workspace's `.engine-settings/group-managed/records.yaml`:
+The group workspace's `.engine-configuration/group-managed/records.yaml`:
 
 ```yaml
 decision_citation: {value: member-uuid-only, member_settings_take_precedence: true}
 ```
 
-A member's `.engine-settings/members/{member_uuid}/records.yaml` beside it:
+A member's `.engine-configuration/members/{member_uuid}/records.yaml` beside it:
 
 ```yaml
 decision_citation: name-and-member-uuid
@@ -77,4 +77,4 @@ decision_citation: name-and-member-uuid
 
 ## Conformance Question
 
-> Is every file of this settings directory at one of the paths in § The directory, and is every value in it in one of the forms in § A value's forms, used only where that form's row allows?
+> Is every file of this configuration directory at one of the paths in § The directory, and is every value in it in one of the forms in § A value's forms, used only where that form's row allows?

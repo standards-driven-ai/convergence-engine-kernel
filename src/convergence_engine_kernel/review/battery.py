@@ -9,6 +9,10 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.atomic_files import create_atomically
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.merging import merged
+from convergence_engine_kernel.configuration.resolution import CONFIGURATION_DIRECTORY
+from convergence_engine_kernel.configuration.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.context_retrieval.review_context import ChangedPath, reviewer_context_lines
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.git_repository import (
@@ -86,10 +90,6 @@ from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, S
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
 from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, SignOffRequirement, sign_off_requirement
 from convergence_engine_kernel.review.surfaces import matches_any
-from convergence_engine_kernel.settings import read_settings
-from convergence_engine_kernel.settings.merging import merged
-from convergence_engine_kernel.settings.resolution import SETTINGS_DIRECTORY
-from convergence_engine_kernel.settings.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.statements.gate import (
     NO_GOVERNANCE,
     OFFICIAL_REPOSITORY_GOVERNANCE,
@@ -105,7 +105,7 @@ from convergence_engine_kernel.vocabularies import kernel_vocabularies
 def read_review_config(root: Path) -> ReviewConfig:
     """The review battery's configuration, through the settings' layers: the kernel's defaults, the repository's
     `engine-managed/` and `group-managed/` files and the git-ignored local ones (`guideline:configuration` § Layers)."""
-    return config_from_settings(read_settings(root), read_vocabulary("battery-modes"))
+    return config_from_settings(read_configuration(root), read_vocabulary("battery-modes"))
 
 
 def target_branch(root: Path, base: str | None) -> str:
@@ -119,7 +119,7 @@ def target_branch(root: Path, base: str | None) -> str:
             raise InvalidArgument(
                 "the repository's default branch cannot be resolved (no origin/HEAD, no local default branch); pass --base"
             )
-        base = committed_base({"base": read_settings(root, default).get("review.base").value})
+        base = committed_base({"base": read_configuration(root, default).get("review.base").value})
     ahead = remote_branch_ahead_of(root, base)
     if ahead is not None:
         raise InvalidArgument(
@@ -224,7 +224,7 @@ def change_records_signed(files: tuple[ChangedFile, ...]) -> tuple[tuple[str, ..
 def committed_sign_off(root: Path, commit: str, paths: list[str]) -> SignOffRequirement:
     """The sign-off the Change's paths require, read from the settings as committed at `commit`, the merge base, so a change
     never loosens its own requirement. A path a file moved from counts as much as the one it moved to."""
-    settings = read_settings(root, commit)
+    settings = read_configuration(root, commit)
     return sign_off_requirement(paths, lambda path: settings.get(CHANGE_SIGNER, path))
 
 
@@ -447,7 +447,7 @@ def base_commit(root: Path, base: str) -> str:
 
 def is_framework_content_at(root: Path, revision: str) -> bool:
     """Whether the repository's content is framework content at `revision` (the working tree included): it is an
-    official repository there, by the one test of one (`is_official_repository_at`). Settings or files that cannot be
+    official repository there, by the one test of one (`is_official_repository_at`). Configuration or files that cannot be
     read there make it none, so the gate fails closed."""
     try:
         return is_official_repository_at(root, revision, "in the working tree" if revision == WORKING_TREE else f"at {revision[:12]}")
@@ -457,13 +457,13 @@ def is_framework_content_at(root: Path, revision: str) -> bool:
 
 def base_disclosure_settings(root: Path, commit: str) -> CommittedDisclosureSettings:
     """The disclosure settings the base `commit` holds; refused when the commit is missing or its settings do not resolve.
-    A commit before the settings directory holds no permission and no strings of its own."""
+    A commit before the configuration directory holds no permission and no strings of its own."""
     if not object_exists(root, f"{commit}^{{commit}}"):
         raise DisclosureRefused(f"the base commit {commit[:12]} is not in this checkout (a shallow clone?), so nothing is sent")
-    if not object_exists(root, f"{commit}:{SETTINGS_DIRECTORY}"):
+    if not object_exists(root, f"{commit}:{CONFIGURATION_DIRECTORY}"):
         return committed_disclosure_settings(None)
     try:
-        raw, _local = review_mappings(read_settings(root, commit))
+        raw, _local = review_mappings(read_configuration(root, commit))
         settings = committed_disclosure_settings(raw)
     except (yaml.YAMLError, MalformedRecord, InvalidArgument) as error:
         first_line = str(error).splitlines()[0]

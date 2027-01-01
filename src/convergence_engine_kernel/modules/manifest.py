@@ -52,7 +52,7 @@ _REFERENCE_KEYS = frozenset({"module_uuid", "module_slug"})
 _CONDITIONAL_PART_KEYS = frozenset({"facet_instance_slug"})
 _OPTIONAL_CONDITIONAL_PART_KEYS = frozenset({"cites_modules"})
 _PROVIDES_KEYS = frozenset(
-    {"record_kinds", "templates", "check_providers", "closed_question_providers", "guardrails", "procedures", "settings"}
+    {"record_kinds", "templates", "check_providers", "closed_question_providers", "guardrails", "procedures", "configuration"}
 )
 _PROVIDER_KEYS = frozenset({"provider_slug", "provider_api_version", "python_path", "entry_point", "check_ids"})
 _CLOSED_QUESTION_PROVIDER_KEYS = frozenset(
@@ -166,7 +166,7 @@ class ModuleManifest:
     retired_statements: tuple[str, ...] = ()  # statement identifiers' words, retired and never reused
     closed_question_providers: tuple[ClosedQuestionProviderDeclaration, ...] = ()
     procedures: tuple[str, ...] = ()  # module-relative paths of the procedures it ships, each `{procedure_slug}.yaml`
-    settings: str | None = None  # the module-relative folder of its settings, a `{section}.yaml` per section
+    configuration: str | None = None  # the module-relative folder of its configuration, a `{section}.yaml` per section
     asserts_facet_instances: tuple[str, ...] = ()  # facet instances that selecting it puts in force
     requires_facet_instances: tuple[str, ...] = ()  # facet instances that must be in force wherever it is
     conditional_parts: tuple[ConditionalParts, ...] = ()
@@ -285,8 +285,10 @@ def _provides_problems(value: Any) -> list[str]:
     problems = []
     if "record_kinds" in value and not is_module_relative_path(value["record_kinds"]):
         problems.append("provides.record_kinds is the path of the standard module's record-kinds declaration")
-    if "settings" in value and not is_module_relative_path(value["settings"]):
-        problems.append("provides.settings is the path of the standard module's settings folder, holding a `{section}.yaml` per section")
+    if "configuration" in value and not is_module_relative_path(value["configuration"]):
+        problems.append(
+            "provides.configuration is the path of the standard module's configuration folder, holding a `{section}.yaml` per section"
+        )
     for key in ("templates", "guardrails", "procedures"):
         if key in value:
             problems.extend(_path_list_problems(value[key], f"provides.{key}"))
@@ -551,7 +553,7 @@ def parse_manifest(raw: dict[str, Any]) -> ModuleManifest:
         ),
         retired_statements=tuple(raw.get("retired_statements", [])),
         procedures=tuple(provides.get("procedures", [])),
-        settings=provides.get("settings"),
+        configuration=provides.get("configuration"),
         asserts_facet_instances=tuple(raw.get("asserts_facet_instances", [])),
         requires_facet_instances=tuple(raw.get("requires_facet_instances", [])),
         conditional_parts=tuple(

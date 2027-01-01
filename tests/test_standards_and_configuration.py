@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.configuration.keys import kernel_configuration_keys
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint import config as lint_config
 from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, check_record
@@ -19,7 +20,6 @@ from convergence_engine_kernel.machine_settings import MACHINE_SETTINGS_KEYS
 from convergence_engine_kernel.modules import selection
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, referenceable_uuid_versions
 from convergence_engine_kernel.review import config as review_config
-from convergence_engine_kernel.settings.keys import kernel_settings_keys
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
 from convergence_engine_kernel.vocabularies import Vocabularies
 from tests.conftest import check_ids, fixed_uuid
@@ -276,7 +276,7 @@ class TestConfigurationDescribed:
         assert [finding.check_id for finding in findings] == ["CONFIGURATION_DESCRIBED"]
 
     def test_a_file_sitting_elsewhere_is_named_by_its_path(self) -> None:
-        path = ".engine-settings/engine-managed/review.yaml"
+        path = ".engine-configuration/engine-managed/review.yaml"
         findings = check_configuration_described("review", {"extra": 1}, self.described, path)
         assert [(finding.path, finding.message) for finding in findings] == [
             (path, "`extra` is not described in `registry:configuration-keys` under review")
@@ -287,7 +287,7 @@ def described_under_its_name_now(reader_keys: tuple[tuple[str, str], ...]) -> li
     """The keys a reader accepts, each `(heading, key)` as the reader names it, that the kernel's registry does not
     describe under the name the key has now (its `renamed_from` fact, for a key the reader still takes under its
     old name and the settings carry to it)."""
-    renamed = kernel_settings_keys().renamed
+    renamed = kernel_configuration_keys().renamed
     missing = []
     for heading, key in reader_keys:
         now = renamed.get(f"{heading}.{key}")
@@ -333,13 +333,13 @@ class TestTheKernelRegistry:
         assert described_under_its_name_now((("review", "signing_trial"), ("lint", "personal_data_permitted"))) == []
 
     def test_every_child_of_a_mapping_is_described(self) -> None:
-        settings = kernel_settings_keys().keys.values()
+        settings = kernel_configuration_keys().keys.values()
         children = [(setting.section, f"{setting.key}.{child}") for setting in settings for child in setting.children]
         assert children
         assert described_under_its_name_now(tuple(children)) == []
 
     def test_the_registry_says_a_key_cascades_exactly_when_it_does(self) -> None:
-        cascading = {name for name, setting in kernel_settings_keys().keys.items() if setting.cascades}
+        cascading = {name for name, setting in kernel_configuration_keys().keys.items() if setting.cascades}
         said_to_cascade = {
             f"{section}.{key}"
             for section, rows in self.described.items()
@@ -356,7 +356,7 @@ class TestTheKernelRegistry:
         from convergence_engine_kernel.yaml_loading import load_yaml
 
         root = Path(__file__).resolve().parents[1]
-        files = sorted((root / ".engine-settings").rglob("*.yaml"))
+        files = sorted((root / ".engine-configuration").rglob("*.yaml"))
         assert files
         for path in files:
             configuration = load_yaml(path.read_text(encoding="utf-8"))

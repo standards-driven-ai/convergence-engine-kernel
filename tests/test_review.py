@@ -9,6 +9,7 @@ from typing import Any, ClassVar
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration.sources import OldConfigurationLayout
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.review.battery import (
     read_review_config,
@@ -27,8 +28,7 @@ from convergence_engine_kernel.review.guardrails import Guardrail, available_gua
 from convergence_engine_kernel.review.reviewers import ReviewerTemplates, agent_names, plan_reviewer_files
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, select_guardrails
 from convergence_engine_kernel.review.surfaces import covered_paths, glob_matches, path_surfaces
-from convergence_engine_kernel.settings.sources import OldSettingsLayout
-from tests.conftest import settings_path, write_as_old_file, write_settings
+from tests.conftest import configuration_path, write_as_old_file, write_configuration
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 OPUS = "claude-opus-5-5"
@@ -57,7 +57,7 @@ def write_review_settings(root: Path, config: dict[str, Any]) -> None:
 
 
 def write_local_forbidden_strings(checkout: Path, strings: list[str]) -> None:
-    write_settings(checkout, "review", {"forbidden_strings": strings}, directory="local")
+    write_configuration(checkout, "review", {"forbidden_strings": strings}, directory="local")
 
 
 def guardrail(slug: str, review_pass: str = "checklist", body: str = "Q?\n\n## Checklist\n\n- c\n\n## Findings\n\nF.") -> Guardrail:
@@ -458,13 +458,13 @@ class TestBattery:
         assert "standards-conformance" in scope.selection.selected
 
     def test_a_repository_without_review_settings_of_its_own_reads_the_kernels_defaults(self, engine_repository: Path) -> None:
-        settings_path(engine_repository, "review").unlink()
+        configuration_path(engine_repository, "review").unlink()
         config = read_review_config(engine_repository)
         assert config.base == "main" and "explain-back" in config.selected_guardrails
 
     def test_a_repository_still_holding_the_old_review_file_is_refused(self, engine_repository: Path) -> None:
         (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(base_config()))
-        with pytest.raises(OldSettingsLayout, match="engine-migrate"):
+        with pytest.raises(OldConfigurationLayout, match="engine-migrate"):
             read_review_config(engine_repository)
 
     def test_reviewer_files_are_written_checked_and_pruned(self, reviewed_engine: Path) -> None:
@@ -661,7 +661,7 @@ class TestTrustedBase:
     def test_a_default_branch_without_review_settings_takes_the_kernels_base_not_the_changes(self, reviewed_engine: Path) -> None:
         git(reviewed_engine, "commit", "-q", "-am", "the change")
         git(reviewed_engine, "checkout", "-q", "main")
-        git(reviewed_engine, "rm", "-q", str(settings_path(reviewed_engine, "review").relative_to(reviewed_engine)))
+        git(reviewed_engine, "rm", "-q", str(configuration_path(reviewed_engine, "review").relative_to(reviewed_engine)))
         git(reviewed_engine, "commit", "-q", "-m", "no review settings")
         git(reviewed_engine, "checkout", "-q", "change")
         git(reviewed_engine, "rebase", "-q", "main")

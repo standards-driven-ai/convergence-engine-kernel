@@ -1,5 +1,5 @@
 # How engine-lint works in the kernel's own repository: only what differs from the kernel's defaults
-# (settings-defaults/lint.yaml). Every key: registry:configuration-keys § lint. Check IDs:
+# (configuration-defaults/lint.yaml). Every key: registry:configuration-keys § lint. Check IDs:
 # src/convergence_engine_kernel/lint/findings.py.
 
 governed_dirs:
@@ -21,7 +21,7 @@ index_registries:
 
 scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py", ".tmpl"]
 # The kernel's lint defaults name the forbidden terms themselves.
-forbidden_term_exempt_files: [settings-defaults/lint.yaml]
+forbidden_term_exempt_files: [configuration-defaults/lint.yaml]
 
 # Standard module fixtures are copies of another repository; their citations and links are not checked.
 prose_citation_exempt_dirs: ["tests/fixtures/standard-modules"]

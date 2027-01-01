@@ -10,6 +10,19 @@ from importlib import metadata
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.keys import kernel_configuration_keys
+from convergence_engine_kernel.configuration.old_layout import holds_old_layout
+from convergence_engine_kernel.configuration.resolution import (
+    CONFIGURATION_DIRECTORY,
+    Configuration,
+    ResolvedSetting,
+    configuration_file_place,
+    file_problems,
+    group_override_warnings,
+    value_problems,
+)
+from convergence_engine_kernel.configuration.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, check_declaration, declared_template_problems, structure_fields
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
@@ -132,19 +145,6 @@ from convergence_engine_kernel.record_kinds import (
 )
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
 from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER
-from convergence_engine_kernel.settings import read_settings
-from convergence_engine_kernel.settings.keys import kernel_settings_keys
-from convergence_engine_kernel.settings.old_layout import holds_old_layout
-from convergence_engine_kernel.settings.resolution import (
-    SETTINGS_DIRECTORY,
-    ResolvedSetting,
-    Settings,
-    file_problems,
-    group_override_warnings,
-    settings_file_place,
-    value_problems,
-)
-from convergence_engine_kernel.settings.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.versions import store as version_store
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
 from convergence_engine_kernel.versions.history import HistoryUnavailable
@@ -694,7 +694,7 @@ def _check_engine_identity(files: RepositoryFiles, config: LintConfig) -> list[F
 def _check_configuration_described(files: RepositoryFiles) -> list[Finding]:
     """Every row of the kernel's registry of settings carries a description (in the kernel's own repository), and every key
     a configuration file named by a heading of its own, such as `selected-modules.yaml`, sets is described there. The
-    settings files are checked against the settings' facts (`_check_settings_files`)."""
+    configuration files are checked against the settings' facts (`_check_settings_files`)."""
     kernel_root = kernel_data_root().resolve()
     registry = kernel_root / CONFIGURATION_KEYS_REGISTRY
     if not registry.is_file():
@@ -714,34 +714,34 @@ def _check_configuration_described(files: RepositoryFiles) -> list[Finding]:
 
 def _change_signer(root: Path) -> Callable[[str], ResolvedSetting]:
     """Each path's `review.change_signer`, read through the settings once they are asked for."""
-    settings: list[Settings] = []
+    settings: list[Configuration] = []
 
     def resolve(path: str) -> ResolvedSetting:
         if not settings:
-            settings.append(read_settings(root))
+            settings.append(read_configuration(root))
         return settings[0].get(CHANGE_SIGNER, path)
 
     return resolve
 
 
 def _check_settings_files(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
-    """Every file of every `.engine-settings/` against the settings the kernel knows: a key it does not describe
+    """Every file of every `.engine-configuration/` against the settings the kernel knows: a key it does not describe
     (CONFIGURATION_DESCRIBED); a file out of place, a key set where its layer may not set it, or a value outside its
     values (SETTINGS_FILE); the group's own choice of a key the engines set, or an entry it takes out of a guard list,
-    which could break an engine (GROUP_ENGINE_OVERRIDE, a warning). A file of the layout before the settings directory is
+    which could break an engine (GROUP_ENGINE_OVERRIDE, a warning). A file of the layout before the configuration directory is
     reported with the command that moves it."""
-    keys = kernel_settings_keys()
+    keys = kernel_configuration_keys()
     is_group = is_group_workspace(
         holds_workspace_identity=(files.root / WORKSPACE_IDENTITY_FILE).is_file(),
         workspace_identity_file=config.workspace_identity_file,
         members_and_grants_workspace_uuid=config.members_and_grants_workspace_uuid,
     )
     findings = [
-        Finding("SETTINGS_FILE", path, f"holds settings in the layout before .engine-settings/; move them with `{MIGRATE_COMMAND}`")
+        Finding("SETTINGS_FILE", path, f"holds settings in the layout before .engine-configuration/; move them with `{MIGRATE_COMMAND}`")
         for path in holds_old_layout(sorted(files.paths))
     ]
     for path in sorted(files.paths):
-        placed = settings_file_place(path, is_group)
+        placed = configuration_file_place(path, is_group)
         if placed is None:
             continue
         if isinstance(placed, str):
@@ -920,7 +920,7 @@ def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: fr
 
 
 # The repository's tool configurations, whose keys may be written in backticks in prose and equal a record's slug: every
-# settings file, and the context recipes.
+# configuration file, and the context recipes.
 CONTEXT_RECIPES = "context-recipes.yaml"
 # The settings sections whose keys are ordinary words; another section's key that equals a slug is still a bare slug.
 ORDINARY_WORD_SECTIONS = ("lint", "review")
@@ -970,12 +970,12 @@ def ordinary_words(files: RepositoryFiles, kinds: RecordKinds, vocabularies: Voc
     words |= {field.name for kind in kinds.kinds for field in kind.fields}
     words |= {name for kind in kinds.kinds for name in (kind.name, kind.cited_as)}  # a kind is named in backticks, as `decision`
     words |= tool_names(files) | skill_names(files.root) | STRUCTURE_KEYS
-    in_sections = [setting for setting in kernel_settings_keys().keys.values() if setting.section in ORDINARY_WORD_SECTIONS]
+    in_sections = [setting for setting in kernel_configuration_keys().keys.values() if setting.section in ORDINARY_WORD_SECTIONS]
     words |= {setting.key for setting in in_sections} | {child for setting in in_sections for child in setting.children}
     defaults = kernel_defaults_by_section()
     words |= {key for section in ORDINARY_WORD_SECTIONS for key in _keys(defaults(section))}  # the defaults every repository lies over
     section_files = {f"{section}.yaml" for section in ORDINARY_WORD_SECTIONS}
-    own = [path for path in files.paths if f"/{SETTINGS_DIRECTORY}/" in f"/{path}" and PurePosixPath(path).name in section_files]
+    own = [path for path in files.paths if f"/{CONFIGURATION_DIRECTORY}/" in f"/{path}" and PurePosixPath(path).name in section_files]
     for configuration in [CONTEXT_RECIPES, *own]:
         if configuration in files.paths:
             try:

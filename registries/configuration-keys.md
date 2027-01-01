@@ -11,7 +11,7 @@ governed_by:
 
 # Configuration Keys
 
-Every setting the kernel reads, by section, each under a heading of its own: a description a reader without context can act on, then, for a setting, the facts the settings resolver reads, in one fenced YAML block (`pattern:settings-directory` § A key's facts), so `engine-config list --descriptions` and `engine-config describe` can show both beside the key (`guideline:configuration`; why: `decision:2026-12-06-every-configuration-key-carries-a-description`). A setting is named `{section}.{key}` and set in `.engine-settings/{layer directory}/{section}.yaml`. A key headed `parent.child` sits inside `parent`'s mapping and carries no facts of its own; a parent with such keys takes only those, and a parent without them takes the keys its own description names. A setting's default is the kernel's own value, in `settings-defaults/`, which `engine-config describe {section}.{key}` prints beside its facts (`guideline:configuration` § Layers); the description says what an unset key means where the kernel sets none.
+Every setting the kernel reads, by section, each under a heading of its own: a description a reader without context can act on, then, for a setting, the facts the configuration resolver reads, in one fenced YAML block (`pattern:configuration-directory` § A key's facts), so `engine-config list --descriptions` and `engine-config describe` can show both beside the key (`guideline:configuration`; why: `decision:2026-12-06-every-configuration-key-carries-a-description`). A setting is named `{section}.{key}` and set in `.engine-configuration/{layer directory}/{section}.yaml`. A key headed `parent.child` sits inside `parent`'s mapping and carries no facts of its own; a parent with such keys takes only those, and a parent without them takes the keys its own description names. A setting's default is the kernel's own value, in `configuration-defaults/`, which `engine-config describe {section}.{key}` prints beside its facts (`guideline:configuration` § Layers); the description says what an unset key means where the kernel sets none.
 
 The last two sections name files that are not settings, so their keys carry no facts: a repository's selection of standard modules, and this machine's list of workspaces.
 
@@ -150,7 +150,7 @@ values_from: battery-modes
 
 ### `change_signer`
 
-Who must sign a Change before it merges: `person`, a member; `none`, nobody, so every guardrail marked `unsigned_changes_only` gates the Change and its pass is recorded on the Change record (`guardrail_passed`) in place of a signature. It cascades: a folder's `.engine-settings/group-managed/review.yaml` sets it for that subtree, over the value above it, and a Change needs a signature only for the files whose setting requires one.
+Who must sign a Change before it merges: `person`, a member; `none`, nobody, so every guardrail marked `unsigned_changes_only` gates the Change and its pass is recorded on the Change record (`guardrail_passed`) in place of a signature. It cascades: a folder's `.engine-configuration/group-managed/review.yaml` sets it for that subtree, over the value above it, and a Change needs a signature only for the files whose setting requires one.
 
 ```yaml
 set_in: [preset, repository, folder]
@@ -306,7 +306,7 @@ set_in: [engine]
 
 ## harness
 
-Which model each capability grade runs on in each harness (`guideline:model-pinning`). The kernel's defaults are `settings-defaults/harness.yaml`; a repository replaces any list or standard grade under the same keys.
+Which model each capability grade runs on in each harness (`guideline:model-pinning`). The kernel's defaults are `configuration-defaults/harness.yaml`; a repository replaces any list or standard grade under the same keys.
 
 ### `model_grades`
 
@@ -560,7 +560,7 @@ renamed_from: [set_at_initialization.posture]
 
 ## local
 
-This checkout's own settings, in the git-ignored `.engine-settings/local/`; never committed.
+This checkout's own settings, in the git-ignored `.engine-configuration/local/`; never committed.
 
 ### `workspace_directory`
 

@@ -1,5 +1,5 @@
 # The kernel's defaults for the lint section (registry:configuration-keys § lint). A repository's own
-# .engine-settings/engine-managed/lint.yaml names only what it changes (guideline:configuration § Layers).
+# .engine-configuration/engine-managed/lint.yaml names only what it changes (guideline:configuration § Layers).
 
 governed_dirs:
   - assumptions

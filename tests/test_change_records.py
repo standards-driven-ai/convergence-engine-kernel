@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration import ResolvedSetting, read_configuration
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
 from convergence_engine_kernel.identity import minted_on
@@ -25,9 +26,8 @@ from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
 from convergence_engine_kernel.records.create import create_change
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, OWNERS_REVIEW_SETTINGS, SignOffRequirement
-from convergence_engine_kernel.settings import ResolvedSetting, read_settings
 from convergence_engine_kernel.vocabularies import kernel_vocabularies
-from tests.conftest import write_as_old_file, write_settings
+from tests.conftest import write_as_old_file, write_configuration
 from tests.test_grants import (
     DELEGATE,
     DELEGATED_GRANT,
@@ -116,8 +116,8 @@ def change_signer_in(root: Path, by_folder: Mapping[str, str]) -> Callable[[str]
     """Each path's `review.change_signer` as the settings resolve it, the owners' review settings of each folder of
     `by_folder` ("" for the root) setting it."""
     for folder, signer in by_folder.items():
-        write_settings(root, "review", {"change_signer": signer}, directory="group-managed", under=folder)
-    settings = read_settings(root)
+        write_configuration(root, "review", {"change_signer": signer}, directory="group-managed", under=folder)
+    settings = read_configuration(root)
     return lambda path: settings.get(CHANGE_SIGNER, path)
 
 
@@ -197,8 +197,8 @@ excluded_dirs: [".git"]
 def workspace(tmp_path: Path) -> Path:
     root = tmp_path / "workspace"
     write_as_old_file(root, ".engine-lint.yaml", yaml.safe_load(WORKSPACE_LINT))
-    write_settings(root, "review", {"change_signer": "person"}, directory="group-managed")
-    write_settings(root, "review", {"change_signer": "none"}, directory="group-managed", under="notes")
+    write_configuration(root, "review", {"change_signer": "person"}, directory="group-managed")
+    write_configuration(root, "review", {"change_signer": "none"}, directory="group-managed", under="notes")
     write(root, "workspace.yaml", WORKSPACE_IDENTITY)
     write(root, "members/founder.md", member_text(ROOT_HOLDER, "founder"))
     write(root, "members/editor.md", member_text(DELEGATE, "editor"))

@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.sources import workspace_directory_file
 from convergence_engine_kernel.context_retrieval import relations
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.index import declarations_in_force, load_catalog, open_current_index
@@ -37,8 +39,6 @@ from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.review.battery import gate_merge
 from convergence_engine_kernel.review.guardrails import available_guardrails
-from convergence_engine_kernel.settings import read_settings
-from convergence_engine_kernel.settings.sources import workspace_directory_file
 from convergence_engine_kernel.statements.coverage import requirements
 from tests.conftest import fixed_uuid
 from tests.test_grants import (
@@ -1525,44 +1525,44 @@ class TestFacets:
         assert ("FACET_MANIFEST", "conditional_parts names no entry for the facet instance edge-network-cdn") in found
 
 
-class TestModuleSettings:
+class TestModuleConfiguration:
     def locked_directory(self, root: Path) -> Path:
         lock = yaml.safe_load((root / LOCK_FILE).read_text())
         entry = lock["modules"][0]
         return module_directory(root, entry["module_uuid"], entry["commit"])
 
-    def declare_settings(self, root: Path, folder: str = "settings") -> Path:
-        """Declare the cached module's settings folder in its manifest (`provides.settings`) and return the folder."""
+    def declare_configuration(self, root: Path, folder: str = "configuration") -> Path:
+        """Declare the cached module's configuration folder in its manifest (`provides.configuration`) and return the folder."""
         manifest_path = self.locked_directory(root) / "module.yaml"
         manifest = yaml.safe_load(manifest_path.read_text())
-        manifest.setdefault("provides", {})["settings"] = folder
+        manifest.setdefault("provides", {})["configuration"] = folder
         manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=False))
         held = self.locked_directory(root) / folder
         held.mkdir(parents=True, exist_ok=True)
         return held
 
-    def test_a_selected_modules_settings_are_read_in_their_layer(self, selected: Path) -> None:
-        assert read_settings(selected).get("harness.grade_fallback_order").value == "more-capable-first"
-        (self.declare_settings(selected) / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
-        found = read_settings(selected).get("harness.grade_fallback_order")
+    def test_a_selected_modules_configuration_is_read_in_its_layer(self, selected: Path) -> None:
+        assert read_configuration(selected).get("harness.grade_fallback_order").value == "more-capable-first"
+        (self.declare_configuration(selected) / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        found = read_configuration(selected).get("harness.grade_fallback_order")
         assert found.value == "less-capable-first" and found.sources[-1].layer == "module"
 
     def test_the_declared_folder_is_the_one_read(self, selected: Path) -> None:
-        (self.declare_settings(selected, "defaults") / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
-        assert read_settings(selected).get("harness.grade_fallback_order").value == "less-capable-first"
+        (self.declare_configuration(selected, "defaults") / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        assert read_configuration(selected).get("harness.grade_fallback_order").value == "less-capable-first"
 
-    def test_settings_a_module_does_not_declare_are_not_read(self, selected: Path) -> None:
-        held = self.locked_directory(selected) / "settings"
+    def test_configuration_a_module_does_not_declare_is_not_read(self, selected: Path) -> None:
+        held = self.locked_directory(selected) / "configuration"
         held.mkdir(parents=True)
         (held / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
-        assert read_settings(selected).get("harness.grade_fallback_order").value == "more-capable-first"
+        assert read_configuration(selected).get("harness.grade_fallback_order").value == "more-capable-first"
 
     def test_a_key_a_module_may_not_set_is_refused(self, selected: Path) -> None:
-        (self.declare_settings(selected) / "review.yaml").write_text("base: elsewhere\n")
+        (self.declare_configuration(selected) / "review.yaml").write_text("base: elsewhere\n")
         with pytest.raises(MalformedRecord, match="is not set here"):
-            read_settings(selected).get("review.base")
+            read_configuration(selected).get("review.base")
 
     def test_a_locked_module_missing_from_the_cache_stops_the_read(self, selected: Path) -> None:
         shutil.rmtree(self.locked_directory(selected))
         with pytest.raises(ModulesNotSynced, match="engine-module sync"):
-            read_settings(selected)
+            read_configuration(selected)

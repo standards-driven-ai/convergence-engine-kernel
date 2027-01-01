@@ -1,7 +1,7 @@
 ---
 decision_uuid: 8a5608f6-980c-4278-941b-43c0af264442
 decision_slug: 2026-12-19-a-members-own-value-counts-by-the-keys-class
-title: "A member's own value counts by the setting's class: never, always, when the group allows, or only to turn it on"
+title: "A member's own value counts by the key's class: never, always, when the group allows, or only to turn it on"
 record_schema_version: 1
 scope: repository
 decided_on: 2026-12-19
@@ -11,15 +11,15 @@ revises:
   - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order", section: Decision}
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in", section: Decision}
 related_records:
-  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
+  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every configuration key is read through one layered resolver, from one configuration directory per repository"}
   - {record_kind: guideline, record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, record_title: "Configuration"}
 ---
 
-# A member's own value counts by the setting's class: never, always, when the group allows, or only to turn it on
+# A member's own value counts by the key's class: never, always, when the group allows, or only to turn it on
 
 ## Challenge Statement
 
-The group's configuration let a member's own value replace the group's for every option. So one member could change for everyone how records are written (how members are cited in a Decision), turn off a measurement the group relies on, and nothing told a member which settings were theirs to choose. The rulings recorded in the backlog item that asked for this, which this change retires (`backlog/group-and-personal-settings.md` at commit `184ad710877b5c56922c647a2f73ecdc5559a019`), settled the personal, group and delegable classes, and made every measurement switch the group's alone. `turn-on-only` for the measurement switches departs from that and is ruled here; this record brings the classes into force with the settings directory.
+The group's configuration let a member's own value replace the group's for every option. So one member could change for everyone how records are written (how members are cited in a Decision), turn off a measurement the group relies on, and nothing told a member which settings were theirs to choose. The rulings recorded in the backlog item that asked for this, which this change retires (`backlog/group-and-personal-settings.md` at commit `184ad710877b5c56922c647a2f73ecdc5559a019`), settled the personal, group and delegable classes, and made every measurement switch the group's alone. `turn-on-only` for the measurement switches departs from that and is ruled here; this record brings the classes into force with the configuration directory.
 
 ## Decision
 

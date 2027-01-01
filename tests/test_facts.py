@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.create import create_fact
-from convergence_engine_kernel.settings import read_settings
-from tests.conftest import add_settings, check_ids, lint
+from tests.conftest import add_configuration, check_ids, lint
 
 # A kernel record the fact cites: the Decision on sources, found in the pinned kernel.
 CITED_RECORD_UUID = "0bfa7e9a-f571-4c60-8047-3cd5032f21c6"
@@ -17,8 +17,8 @@ CONCLUDED_ON = datetime.date(2026, 12, 8)
 
 
 def governing(root: Path) -> None:
-    governed_dirs = read_settings(root).get("lint.governed_dirs").value
-    add_settings(root, "lint", {"governed_dirs": ["facts", *governed_dirs]})
+    governed_dirs = read_configuration(root).get("lint.governed_dirs").value
+    add_configuration(root, "lint", {"governed_dirs": ["facts", *governed_dirs]})
 
 
 class TestFactKind:

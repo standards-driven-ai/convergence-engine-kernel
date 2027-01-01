@@ -34,7 +34,7 @@ from convergence_engine_kernel.procedures.definitions import DONE, SKIPPED, reso
 from convergence_engine_kernel.procedures.store import load_procedures
 from convergence_engine_kernel.review.config import AgentModels
 from convergence_engine_kernel.review.reviewers import plan_reviewer_files
-from tests.conftest import settings_path
+from tests.conftest import configuration_path
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 GRADES = ("frontier", "advanced", "proficient", "light")
@@ -64,15 +64,15 @@ Lead.
 
 
 def engine_harness_settings(root: Path) -> Path:
-    """The engine-managed harness settings file in `root`, its directory made."""
-    path = settings_path(root, "harness")
+    """The engine-managed harness configuration file in `root`, its directory made."""
+    path = configuration_path(root, "harness")
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
 def local_harness_settings(root: Path) -> Path:
-    """The person's git-ignored harness settings file in `root`, its directory made."""
-    path = settings_path(root, "harness", "local")
+    """The person's git-ignored harness configuration file in `root`, its directory made."""
+    path = configuration_path(root, "harness", "local")
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -211,10 +211,10 @@ class TestResolve:
             fallback_grades(GRADES, "advanced", "sideways")
 
     def test_the_fallback_orders_are_the_registry_options_values_and_its_default_is_more_capable_first(self) -> None:
-        from convergence_engine_kernel.settings.keys import kernel_settings_keys
-        from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
+        from convergence_engine_kernel.configuration.keys import kernel_configuration_keys
+        from convergence_engine_kernel.configuration.sources import kernel_defaults_by_section
 
-        setting = kernel_settings_keys().named(GRADE_FALLBACK_ORDER_KEY)
+        setting = kernel_configuration_keys().named(GRADE_FALLBACK_ORDER_KEY)
         assert set(setting.values) == set(GRADE_FALLBACK_ORDERS)
         assert kernel_defaults_by_section()(setting.section)[setting.key] == MORE_CAPABLE_FIRST
 

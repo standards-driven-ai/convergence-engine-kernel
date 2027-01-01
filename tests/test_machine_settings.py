@@ -7,6 +7,10 @@ from pathlib import Path
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.cli import main as config_main
+from convergence_engine_kernel.configuration.resolution import KERNEL_DEFAULTS
+from convergence_engine_kernel.configuration.sources import workspace_directory_file
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import read_workspace_directory, register_workspace, workspace_uuid_at
 from convergence_engine_kernel.identity import uuid_version
@@ -22,10 +26,6 @@ from convergence_engine_kernel.machine_settings import (
     read_machine_settings_at,
     set_group_workspace,
 )
-from convergence_engine_kernel.settings import read_settings
-from convergence_engine_kernel.settings.cli import main as config_main
-from convergence_engine_kernel.settings.resolution import KERNEL_DEFAULTS
-from convergence_engine_kernel.settings.sources import workspace_directory_file
 from tests.conftest import fixed_uuid
 
 GROUP = fixed_uuid(51, 4)
@@ -54,9 +54,9 @@ def workspace(root: Path, workspace_uuid: str, citation: str | None = None, batt
     git(root, "init", "-q", "-b", "main")
     (root / "workspace.yaml").write_text(f"workspace_uuid: {workspace_uuid}\nworkspace_slug: group\nworkspace_name: Group\n")
     if citation is not None:
-        write(root / ".engine-settings" / "members" / MEMBER / "records.yaml", {"decision_citation": citation})
+        write(root / ".engine-configuration" / "members" / MEMBER / "records.yaml", {"decision_citation": citation})
     if battery_costs is not None:
-        write(root / ".engine-settings" / "group-managed" / "measurement.yaml", {"battery_costs": battery_costs})
+        write(root / ".engine-configuration" / "group-managed" / "measurement.yaml", {"battery_costs": battery_costs})
     git(root, "add", "-A")
     git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "workspace")
     return root
@@ -169,11 +169,11 @@ class TestTheHostUuid:
         assert read_machine_settings_at(directory()) == MachineSettings(GROUP, minted)
 
 
-class TestTheSettingsReader:
+class TestTheConfigurationReader:
     def test_an_official_repository_reads_the_group_this_machine_acts_for(self, tmp_path: Path) -> None:
         listed(tmp_path, GROUP, citation="name-and-member-uuid", battery_costs=True)
         set_group_workspace(GROUP, directory())
-        settings = read_settings(engine(tmp_path), member_uuid=MEMBER)
+        settings = read_configuration(engine(tmp_path), member_uuid=MEMBER)
         # What it measures is its own setting: the group's measurement does not reach it.
         assert settings.get("measurement.battery_costs").defined_in == KERNEL_DEFAULTS
         # A member's own citation counts only where the group lets it, and the official repository, which holds no personal
@@ -182,22 +182,22 @@ class TestTheSettingsReader:
         assert citation.value == "member-uuid-only" and any("passed over" in note for note in citation.notes)
 
     def test_with_no_setting_the_defaults_apply_and_it_says_what_to_run(self, tmp_path: Path) -> None:
-        settings = read_settings(engine(tmp_path), member_uuid=MEMBER)
+        settings = read_configuration(engine(tmp_path), member_uuid=MEMBER)
         assert settings.unresolved is not None and "engine-config machine set-group-workspace" in settings.unresolved
         assert settings.get("measurement.battery_costs").defined_in == KERNEL_DEFAULTS
 
     def test_a_malformed_machine_setting_is_refused(self, tmp_path: Path) -> None:
         machine_settings_file(directory()).write_text("group_workspace_uuid: 1\n")
         with pytest.raises(MalformedRecord):
-            read_settings(engine(tmp_path))
+            read_configuration(engine(tmp_path))
 
     def test_a_workspace_reads_itself_whatever_the_machine_names(self, tmp_path: Path) -> None:
         listed(tmp_path, GROUP, battery_costs=True)
         set_group_workspace(GROUP, directory())
         own = workspace(tmp_path / "own", OTHER_GROUP, battery_costs=False)
-        settings = read_settings(own)
+        settings = read_configuration(own)
         assert settings.sources.is_group_workspace
-        assert settings.get("measurement.battery_costs").defined_in == ".engine-settings/group-managed/measurement.yaml"
+        assert settings.get("measurement.battery_costs").defined_in == ".engine-configuration/group-managed/measurement.yaml"
         assert settings.get("measurement.battery_costs").value is False
 
     def test_a_workspace_naming_another_reads_that_one_whatever_the_machine_names(self, tmp_path: Path) -> None:
@@ -205,21 +205,21 @@ class TestTheSettingsReader:
         listed(tmp_path, GROUP)
         set_group_workspace(GROUP, directory())
         delegating = workspace(tmp_path / "delegating", fixed_uuid(54, 4))
-        write(delegating / ".engine-settings" / "engine-managed" / "lint.yaml", {"members_and_grants_workspace_uuid": OTHER_GROUP})
-        settings = read_settings(delegating)
+        write(delegating / ".engine-configuration" / "engine-managed" / "lint.yaml", {"members_and_grants_workspace_uuid": OTHER_GROUP})
+        settings = read_configuration(delegating)
         assert not settings.sources.is_group_workspace
         assert not settings.sources.group_found_through_machine
         assert settings.get("measurement.battery_costs").value is True
 
     def test_an_official_repository_is_not_its_own_group_workspace(self, tmp_path: Path) -> None:
-        settings = read_settings(engine(tmp_path))
+        settings = read_configuration(engine(tmp_path))
         assert not settings.sources.is_group_workspace
         assert not settings.sources.members_and_grants_govern
 
     def test_a_local_setting_names_another_workspace_directory(self, tmp_path: Path) -> None:
         elsewhere = tmp_path / "elsewhere" / "workspaces.yaml"
         root = engine(tmp_path)
-        write(root / ".engine-settings" / "local" / "local.yaml", {"workspace_directory": str(elsewhere)})
+        write(root / ".engine-configuration" / "local" / "local.yaml", {"workspace_directory": str(elsewhere)})
         assert workspace_directory_file(root) == elsewhere
         (tmp_path / "plain").mkdir()
         assert workspace_directory_file(engine(tmp_path / "plain")) == directory()
@@ -291,14 +291,14 @@ class TestTheCommands:
         listed(tmp_path, GROUP, battery_costs=False)
         set_group_workspace(GROUP, directory())
         official = engine(tmp_path)
-        write(official / ".engine-settings" / "group-managed" / "measurement.yaml", {"battery_costs": True})
+        write(official / ".engine-configuration" / "group-managed" / "measurement.yaml", {"battery_costs": True})
         assert config_main(["--root", str(official), "get", "measurement.battery_costs"]) == 0
-        assert capsys.readouterr().out == "measurement.battery_costs\ttrue\t.engine-settings/group-managed/measurement.yaml\n"
-        write(official / ".engine-settings" / "local" / "measurement.yaml", {"battery_costs": False})
+        assert capsys.readouterr().out == "measurement.battery_costs\ttrue\t.engine-configuration/group-managed/measurement.yaml\n"
+        write(official / ".engine-configuration" / "local" / "measurement.yaml", {"battery_costs": False})
         assert config_main(["--root", str(official), "get", "measurement.battery_costs"]) == 0
-        assert capsys.readouterr().out == "measurement.battery_costs\tfalse\t.engine-settings/local/measurement.yaml\n"
+        assert capsys.readouterr().out == "measurement.battery_costs\tfalse\t.engine-configuration/local/measurement.yaml\n"
 
     def test_setup_refuses_in_an_official_repository(self, tmp_path: Path) -> None:
         official = engine(tmp_path)
         assert config_main(["--root", str(official), "setup", "--set", "initialization.ratification=read-the-record"]) == 2
-        assert not (official / ".engine-settings").exists()
+        assert not (official / ".engine-configuration").exists()

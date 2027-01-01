@@ -11,18 +11,18 @@ discovered_by: "Replacing the workspace-directory environment variable with a lo
 trigger: "When a session's first turns are spent finding which repository, workspace and group it is acting in"
 concerns: [session-conduct, efficiency]
 related_records:
-  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
+  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every configuration key is read through one layered resolver, from one configuration directory per repository"}
 ---
 
 # A hook before the first turn gives the agent its starting data
 
 ## What
 
-A hook the harness runs before a session's first turn prints the few facts every session starts by finding: which repository it is in and whether it is an engine, a workspace or an official repository; the group workspace this machine acts for; the member, when known; and where the workspace directory is. Each comes from the settings' resolver, never from an environment variable.
+A hook the harness runs before a session's first turn prints the few facts every session starts by finding: which repository it is in and whether it is an engine, a workspace or an official repository; the group workspace this machine acts for; the member, when known; and where the workspace directory is. Each comes from the configuration's resolver, never from an environment variable.
 
 ## Why It Matters
 
-Today a session spends its first turns finding these facts, or relies on what it remembers of them. Settings are no longer named by environment variables (`decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`), so a hook is how a session receives them without asking.
+Today a session spends its first turns finding these facts, or relies on what it remembers of them. Settings are no longer named by environment variables (`decision:2026-12-19-every-configuration-key-is-read-through-one-layered-resolver-from-one-configuration-directory`), so a hook is how a session receives them without asking.
 
 ## Context to Resume
 

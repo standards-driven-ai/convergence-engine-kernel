@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.context_retrieval.index import declarations_in_force, load_catalog
 from convergence_engine_kernel.declarations import check_declaration, template_problems
 from convergence_engine_kernel.lint.findings import Finding
@@ -16,8 +17,7 @@ from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.record_kinds import kernel_declared_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.review.battery import lint_lines
-from convergence_engine_kernel.settings import read_settings
-from tests.conftest import add_settings, fixed_uuid
+from tests.conftest import add_configuration, fixed_uuid
 
 POSTURE_UUID = fixed_uuid(701, 4)
 
@@ -72,8 +72,8 @@ def declare(root: Path, *kinds: dict[str, Any]) -> None:
 
 
 def govern(root: Path, directory: str) -> None:
-    governed_dirs = read_settings(root).get("lint.governed_dirs").value
-    add_settings(root, "lint", {"governed_dirs": [directory, *governed_dirs]})
+    governed_dirs = read_configuration(root).get("lint.governed_dirs").value
+    add_configuration(root, "lint", {"governed_dirs": [directory, *governed_dirs]})
 
 
 def write_posture(

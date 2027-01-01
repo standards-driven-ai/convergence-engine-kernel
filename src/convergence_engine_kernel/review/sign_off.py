@@ -9,11 +9,11 @@ member's signature for the paths whose own setting requires one, and for no othe
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from convergence_engine_kernel.settings.resolution import GROUP_MANAGED, KERNEL_DEFAULTS, ResolvedSetting, settings_file
+from convergence_engine_kernel.configuration.resolution import GROUP_MANAGED, KERNEL_DEFAULTS, ResolvedSetting, configuration_file
 
 CHANGE_SIGNER = "review.change_signer"
 # The owners' review settings, at the repository's root and in each folder (guideline:configuration § Layers).
-OWNERS_REVIEW_SETTINGS = settings_file(GROUP_MANAGED, "review")
+OWNERS_REVIEW_SETTINGS = configuration_file(GROUP_MANAGED, "review")
 DEFAULT_CHANGE_SIGNER = "person"  # `person` means a member signs, `none` that nobody must
 
 

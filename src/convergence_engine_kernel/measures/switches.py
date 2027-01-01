@@ -1,12 +1,12 @@
 """Which measures are on: each measure's switch in the measurement section, off by default; the group turns one on for
 everyone, a member for themselves, an official repository for every contribution (`guideline:configuration`
-§ Measurement Settings; `registry:measures`)."""
+§ Measurement Configuration; `registry:measures`)."""
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from convergence_engine_kernel.settings import read_settings
+from convergence_engine_kernel.configuration import read_configuration
 
 SWITCH_SECTION = "measurement"
 # The measure each recorded event feeds.
@@ -36,6 +36,6 @@ def switches_on(measure_slugs: Iterable[str], setting: Callable[[str], object]) 
 
 def read_switches(root: Path, measure_slugs: Iterable[str], member_uuid: str | None) -> MeasureSwitches:
     """The switches, read through the settings; a member's own value turns one on for them, never off."""
-    settings = read_settings(root, member_uuid=member_uuid)
+    settings = read_configuration(root, member_uuid=member_uuid)
     on = switches_on(measure_slugs, lambda key: settings.get(key).value)
     return MeasureSwitches(on, settings.unresolved or None)

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.git_repository import git
 from convergence_engine_kernel.procedures.cli import unreadable_run_problems, unreadable_run_repair
@@ -20,7 +21,6 @@ from convergence_engine_kernel.procedures.definitions import DONE, SKIPPED
 from convergence_engine_kernel.procedures.operations import OpenRun, UnreadableRun, open_runs
 from convergence_engine_kernel.procedures.runs import OWES_BRANCH, OWES_ITEMS, OWES_REPETITION, PATH_SEPARATOR
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
-from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.stop_guard.obligations import ConditionOutcome, Obligation
 from convergence_engine_kernel.tool_commands import runnable
 
@@ -161,7 +161,7 @@ def declarations_from(raw: Any) -> list[ConditionDeclaration]:
 
 def read_declarations(root: Path) -> list[ConditionDeclaration]:
     """The conditions the stop-guard section declares, through the settings' layers."""
-    return declarations_from(read_settings(root).section("stop-guard"))
+    return declarations_from(read_configuration(root).section("stop-guard"))
 
 
 def import_condition(declaration: ConditionDeclaration) -> Condition:

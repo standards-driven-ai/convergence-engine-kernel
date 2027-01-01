@@ -5,6 +5,7 @@ import datetime
 import sys
 from pathlib import Path
 
+from convergence_engine_kernel.configuration.sources import machine_workspace_reader
 from convergence_engine_kernel.errors import InvalidArgument, KernelDataMissing, KernelError
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
@@ -38,7 +39,6 @@ from convergence_engine_kernel.records.create import (
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.tables import sort_union_tables
 from convergence_engine_kernel.review.battery import members_for_signing
-from convergence_engine_kernel.settings.sources import machine_workspace_reader
 from convergence_engine_kernel.statements.sign import sign_statement
 
 

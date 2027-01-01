@@ -1,15 +1,15 @@
 """What a session is told as work starts in an official repository: where the group workspace's own settings are laxer
 than the repository's, which apply (`guideline:configuration` § Configuration in an Official Repository). Pure: it reads
-through the `Settings` it is given.
+through the `Configuration` it is given.
 """
 
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
+from convergence_engine_kernel.configuration.keys import ADDS, ConfigurationKey
+from convergence_engine_kernel.configuration.resolution import Configuration, ConfigurationSources
 from convergence_engine_kernel.errors import MalformedRecord
-from convergence_engine_kernel.settings.keys import ADDS, SettingKey
-from convergence_engine_kernel.settings.resolution import Settings, SettingsSources
 
 
 def _shown(value: Any) -> str:
@@ -26,7 +26,7 @@ def _left_out(here: Any, there: Any) -> list[str]:
     return []
 
 
-def laxer(setting: SettingKey, here: Any, there: Any) -> str | None:
+def laxer(setting: ConfigurationKey, here: Any, there: Any) -> str | None:
     """How `there` is laxer than `here` for `setting`, or None: looser by the key's order, or leaving out a guard."""
     if setting.strictest_last:
         if here != there and setting.stricter(here, there) == here:
@@ -36,28 +36,28 @@ def laxer(setting: SettingKey, here: Any, there: Any) -> str | None:
     return f"the group workspace leaves out {', '.join(left_out)}" if left_out else None
 
 
-def _group_workspace_settings(official: Settings) -> Settings | None:
+def _group_workspace_settings(official: Configuration) -> Configuration | None:
     sources = official.sources
     if not sources.group_found_through_machine or sources.group is None:
         return None
-    own = SettingsSources(
+    own = ConfigurationSources(
         kernel=sources.kernel,
         repository=sources.group,
         is_group_workspace=True,
         members_and_grants_govern=True,
         check_mark=lambda _setting, _mark: [],  # compared, never enforced: a value turned on there is laxer either way
     )
-    return Settings(own, official.keys)
+    return Configuration(own, official.keys)
 
 
-def laxer_in_the_group_workspace(official: Settings) -> list[str]:
+def laxer_in_the_group_workspace(official: Configuration) -> list[str]:
     """Each governing key or guard list the group workspace this machine acts for sets more loosely than this official
     repository; empty anywhere else."""
     group = _group_workspace_settings(official)
     if group is None:
         return []
     # The repository's committed settings only: this checkout's local files hold private guard entries, never printed.
-    committed = Settings(replace(official.sources, local=(), machine=None), official.keys)
+    committed = Configuration(replace(official.sources, local=(), machine=None), official.keys)
     found = []
     for name, setting in official.keys.keys.items():
         if not (setting.governing or setting.combines == ADDS):
@@ -72,7 +72,7 @@ def laxer_in_the_group_workspace(official: Settings) -> list[str]:
     return found
 
 
-def starting_notices(official: Settings) -> list[str]:
+def starting_notices(official: Configuration) -> list[str]:
     """The lines a session starts with; none when there is nothing to say."""
     differences = laxer_in_the_group_workspace(official)
     if not differences:

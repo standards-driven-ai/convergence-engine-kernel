@@ -46,7 +46,7 @@ from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 ReadBytes = Callable[[str], bytes | None]
 SYMBOLIC_LINK_MODE, SUBMODULE_MODE = "120000", "160000"
 CHANGE_KIND, RUN_LOG_DIRECTORY = "change", "guard-log"
-CHANGE_GOVERNING_SETTINGS = "change-governing-settings"
+CHANGE_GOVERNING_SETTINGS = "change-governing-configuration"
 OFFICIAL_REPOSITORY_GOVERNANCE = (
     "the members-and-grants gate does not apply in an official repository (the kernel, an engine or a standards repository,"
     " which is no workspace and names none): GitHub permissions and signed commits govern it for now"
@@ -67,7 +67,7 @@ class ChangedPath:
 @dataclass(frozen=True)
 class Members:
     """The members as they stood before the request: their keys, the holders of the root grant, and the members the root
-    delegated governing settings files to."""
+    delegated governing configuration files to."""
 
     keys: Mapping[str, tuple[str, ...]]
     roots: frozenset[str]
@@ -117,7 +117,7 @@ def members_from(records: WorkspaceRecords, kinds: RecordKinds) -> Members:
 
 def settings_delegates(records: WorkspaceRecords, kinds: RecordKinds, on: datetime.date | None = None) -> frozenset[str]:
     """The members holding, in force on `on` (today by default), a grant whose chain holds and which allows
-    `change-governing-settings` and denies it nowhere."""
+    `change-governing-configuration` and denies it nowhere."""
     from convergence_engine_kernel.grants.chain import grant_problems, grant_records, validity_problem
     from convergence_engine_kernel.grants.records import GrantVocabularies, read_members_and_grants
     from convergence_engine_kernel.vocabularies import kernel_vocabularies

@@ -1,5 +1,5 @@
 """Resolving a setting through its layers, lowest first (`guideline:configuration` § Layers). Pure: every file is read
-through the callables a `SettingsSources` holds, so the same rules apply to the working tree, a commit, the group
+through the callables a `ConfigurationSources` holds, so the same rules apply to the working tree, a commit, the group
 workspace's default branch and a test's dictionary.
 
 The layers, lowest first, are `registry:configuration-layers`: the repository's presets and its `group-managed/` are
@@ -15,9 +15,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.settings.keys import (
+from convergence_engine_kernel.configuration.keys import (
     ADDS,
     ALWAYS,
     ENGINE,
@@ -34,12 +32,14 @@ from convergence_engine_kernel.settings.keys import (
     REPOSITORY,
     TURN_ON_ONLY,
     WHEN_GROUP_ALLOWS,
-    SettingKey,
-    SettingsKeys,
+    ConfigurationKey,
+    ConfigurationKeys,
 )
-from convergence_engine_kernel.settings.merging import combined
+from convergence_engine_kernel.configuration.merging import combined
+from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.identity import uuid_version
 
-SETTINGS_DIRECTORY = ".engine-settings"
+CONFIGURATION_DIRECTORY = ".engine-configuration"
 ENGINE_MANAGED = "engine-managed"
 GROUP_MANAGED = "group-managed"
 MEMBERS = "members"
@@ -60,13 +60,13 @@ DECISION_CITATION, PERSONAL_DATA_PERMITTED, MEMBER_UUID_ONLY = (
 # A file's parsed mapping by its path, or None when it does not exist.
 ReadFile = Callable[[str], Mapping[str, Any] | None]
 # What is wrong with the mark that turns a key on, read against the grants where the setting sits; empty when it entitles it.
-CheckMark = Callable[[SettingKey, Any], list[str]]
+CheckMark = Callable[[ConfigurationKey, Any], list[str]]
 
 
-def settings_file(directory: str, section: str, under: str = "") -> str:
-    """`{under}/.engine-settings/{directory}/{section}.yaml`, relative to the repository's root."""
+def configuration_file(directory: str, section: str, under: str = "") -> str:
+    """`{under}/.engine-configuration/{directory}/{section}.yaml`, relative to the repository's root."""
     prefix = f"{under.strip('/')}/" if under.strip("/") else ""
-    return f"{prefix}{SETTINGS_DIRECTORY}/{directory}/{section}.yaml"
+    return f"{prefix}{CONFIGURATION_DIRECTORY}/{directory}/{section}.yaml"
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ class Place:
 
 
 @dataclass(frozen=True)
-class SettingsSources:
+class ConfigurationSources:
     """Everything a resolution reads; built by `settings.sources`, or by hand in a test."""
 
     kernel: ReadFile  # the kernel's defaults, by section: `{section}.yaml`
@@ -131,19 +131,19 @@ class ResolvedSetting:
 _ALSO_SET_AT_THE_GROUP_WORKSPACES_ROOT = {GROUP: REPOSITORY, GROUP_PRESET: PRESET}
 
 
-def sets_here(setting: SettingKey, layer: str) -> bool:
+def sets_here(setting: ConfigurationKey, layer: str) -> bool:
     """Whether a file of `layer` may hold `setting` by its facts."""
     return layer in setting.set_in or _ALSO_SET_AT_THE_GROUP_WORKSPACES_ROOT.get(layer) in setting.set_in
 
 
-def overrides_an_engine(setting: SettingKey, layer: str) -> bool:
+def overrides_an_engine(setting: ConfigurationKey, layer: str) -> bool:
     """Whether a value of `setting` in a file of `layer` is the group's own choice for its workspaces of a key its facts
     leave to the engines: allowed, and always warned of (`guideline:configuration` § A Group's Own Choices)."""
     return layer in (GROUP, GROUP_PRESET) and not sets_here(setting, layer) and setting.group_may_override
 
 
-def group_override_warnings(keys: SettingsKeys, raw: Any, section: str, layer: str, where: str) -> list[str]:
-    """Each value in one settings file that could break an engine: the group's own choice of a key the engines set, and an
+def group_override_warnings(keys: ConfigurationKeys, raw: Any, section: str, layer: str, where: str) -> list[str]:
+    """Each value in one configuration file that could break an engine: the group's own choice of a key the engines set, and an
     entry it takes out of a guard list."""
     if layer not in (GROUP, GROUP_PRESET) or not isinstance(raw, Mapping):
         return []
@@ -160,7 +160,7 @@ def group_override_warnings(keys: SettingsKeys, raw: Any, section: str, layer: s
     return warnings
 
 
-def override_warning(setting: SettingKey, where: str) -> str:
+def override_warning(setting: ConfigurationKey, where: str) -> str:
     return (
         f"{where}: the group sets `{setting.name}`, which the engines set; it changes how their tools work in the group's "
         "workspaces and could break an engine"
@@ -169,14 +169,14 @@ def override_warning(setting: SettingKey, where: str) -> str:
 
 @dataclass(frozen=True)
 class FileProblem:
-    """One thing wrong with a settings file; `undescribed_key` when it names a key the section does not describe."""
+    """One thing wrong with a configuration file; `undescribed_key` when it names a key the section does not describe."""
 
     message: str
     undescribed_key: bool = False
 
 
-def file_problems(keys: SettingsKeys, raw: Any, section: str, layer: str) -> list[FileProblem]:
-    """What is wrong with one settings file of `section` read in `layer`: a key the section lacks (naming its new name when
+def file_problems(keys: ConfigurationKeys, raw: Any, section: str, layer: str) -> list[FileProblem]:
+    """What is wrong with one configuration file of `section` read in `layer`: a key the section lacks (naming its new name when
     it was renamed), a key that layer may not set, or a key a folder sets that does not cascade."""
     if not isinstance(raw, Mapping):
         return [FileProblem(f"is a mapping of the {section} section's keys")]
@@ -195,7 +195,7 @@ def file_problems(keys: SettingsKeys, raw: Any, section: str, layer: str) -> lis
     return problems
 
 
-def fixed_value_problem(setting: SettingKey, value: Any) -> str | None:
+def fixed_value_problem(setting: ConfigurationKey, value: Any) -> str | None:
     """Why `value` is not one of a key's fixed values (`true` is never `1`), or None when it is or the key fixes none."""
     if value is None or not setting.values:
         return None
@@ -239,10 +239,10 @@ def _folders(path: str | None) -> list[str]:
     return ["/".join(parts[: depth + 1]) for depth in range(len(parts))]
 
 
-class Settings:
+class Configuration:
     """Every setting for one repository, one member and one path, resolved on request; each file is read and checked once."""
 
-    def __init__(self, sources: SettingsSources, keys: SettingsKeys, member_uuid: str | None = None) -> None:
+    def __init__(self, sources: ConfigurationSources, keys: ConfigurationKeys, member_uuid: str | None = None) -> None:
         if member_uuid is not None and uuid_version(member_uuid) != 4:
             raise InvalidArgument("a member is named by their lowercase version 4 member_uuid")
         self.sources = sources
@@ -282,30 +282,32 @@ class Settings:
         sources = self.sources
         repository = sources.repository
         files: list[tuple[str, str, ReadFile, str]] = [(KERNEL, "the kernel", sources.kernel, f"{section}.yaml")]
-        files.append((ENGINE, repository.label, repository.read, settings_file(ENGINE_MANAGED, section)))
+        files.append((ENGINE, repository.label, repository.read, configuration_file(ENGINE_MANAGED, section)))
         if sources.project:
-            files.append((ENGINE, repository.label, repository.read, settings_file(ENGINE_MANAGED, section, sources.project)))
+            files.append((ENGINE, repository.label, repository.read, configuration_file(ENGINE_MANAGED, section, sources.project)))
         files += [(MODULE, label, read, f"{section}.yaml") for label, read in sources.modules]
         group = sources.group if sources.group is not None or not sources.is_group_workspace else repository
         if sources.group_found_through_machine and not any(setting.follows_member for setting in self.keys.in_section(section).values()):
             group = None  # an official repository reads the group workspace only for a key that follows the member
         if group is not None:
-            files += [(GROUP_PRESET, group.label, group.read, settings_file(f"{PRESETS}/{slug}", section)) for slug in group.presets]
-            files.append((GROUP, group.label, group.read, settings_file(GROUP_MANAGED, section)))
+            files += [(GROUP_PRESET, group.label, group.read, configuration_file(f"{PRESETS}/{slug}", section)) for slug in group.presets]
+            files.append((GROUP, group.label, group.read, configuration_file(GROUP_MANAGED, section)))
             if self.member_uuid is not None:
-                files.append((MEMBER, group.label, group.read, settings_file(f"{MEMBERS}/{self.member_uuid}", section)))
+                files.append((MEMBER, group.label, group.read, configuration_file(f"{MEMBERS}/{self.member_uuid}", section)))
         if not sources.is_group_workspace:
             files += [
-                (PRESET, repository.label, repository.read, settings_file(f"{PRESETS}/{slug}", section)) for slug in repository.presets
+                (PRESET, repository.label, repository.read, configuration_file(f"{PRESETS}/{slug}", section)) for slug in repository.presets
             ]
-            files.append((REPOSITORY, repository.label, repository.read, settings_file(GROUP_MANAGED, section)))
-        files += [(FOLDER, repository.label, repository.read, settings_file(GROUP_MANAGED, section, folder)) for folder in _folders(path)]
-        files += [(LOCAL, label, read, settings_file(LOCAL_DIRECTORY, section)) for label, read in sources.local]
+            files.append((REPOSITORY, repository.label, repository.read, configuration_file(GROUP_MANAGED, section)))
+        files += [
+            (FOLDER, repository.label, repository.read, configuration_file(GROUP_MANAGED, section, folder)) for folder in _folders(path)
+        ]
+        files += [(LOCAL, label, read, configuration_file(LOCAL_DIRECTORY, section)) for label, read in sources.local]
         return files
 
     # Resolving one key
 
-    def _raw_values(self, setting: SettingKey, path: str | None) -> list[tuple[str, str, Any]]:
+    def _raw_values(self, setting: ConfigurationKey, path: str | None) -> list[tuple[str, str, Any]]:
         found: list[tuple[str, str, Any]] = []
         presets_holding: dict[str, list[str]] = {}
         for layer, label, read, relative in self._layer_files(setting.section, path):
@@ -320,7 +322,7 @@ class Settings:
                 if not self.sources.is_group_workspace:
                     continue  # the group workspace's own choices, which bind only the group workspace itself
                 layer = _ALSO_SET_AT_THE_GROUP_WORKSPACES_ROOT[layer]
-            found.append((layer, relative if layer != KERNEL else f"settings-defaults/{relative}", values[setting.key]))
+            found.append((layer, relative if layer != KERNEL else f"configuration-defaults/{relative}", values[setting.key]))
         for holders in presets_holding.values():
             if len(holders) > 1:
                 raise MalformedRecord(f"two presets hold the {setting.section} section: {', '.join(holders)}; keep one")
@@ -328,7 +330,7 @@ class Settings:
             found.append((MACHINE, "machine.yaml", self.sources.machine[setting.key]))
         return found
 
-    def _unwrapped(self, setting: SettingKey, layer: str, where: str, raw: Any, layered: _Layered) -> _LayerValue:
+    def _unwrapped(self, setting: ConfigurationKey, layer: str, where: str, raw: Any, layered: _Layered) -> _LayerValue:
         """A layer's value with its sub-properties read."""
         group_removes = setting.combines == ADDS and layer in (GROUP, GROUP_PRESET)
         if not isinstance(raw, Mapping) or not (VALUE in raw or (group_removes and REMOVES in raw)):
@@ -361,7 +363,7 @@ class Settings:
             raise MalformedRecord(f"{where}: `{setting.name}.{REMOVES}` lists the entries the group takes out")
         return _LayerValue(value, precedence, tuple(removes))
 
-    def _check_enabled(self, setting: SettingKey, where: str, mark: Any, layered: _Layered) -> None:
+    def _check_enabled(self, setting: ConfigurationKey, where: str, mark: Any, layered: _Layered) -> None:
         if not self.sources.members_and_grants_govern:
             raise MalformedRecord(f"{where}: `{setting.name}` cannot be turned on here: no members or grants govern this repository")
         if self.sources.check_mark is None:
@@ -371,7 +373,7 @@ class Settings:
             raise MalformedRecord(f"{where}: `{setting.name}`'s mark does not entitle it: " + "; ".join(problems))
         layered.notes.append(f"{where}: turned on by a mark checked against its grant")
 
-    def _checked_value(self, setting: SettingKey, where: str, value: Any) -> None:
+    def _checked_value(self, setting: ConfigurationKey, where: str, value: Any) -> None:
         if (problem := fixed_value_problem(setting, value)) is not None:
             raise MalformedRecord(f"{where}: {problem}")
 
@@ -461,22 +463,22 @@ def within_repository_limits(citation: ResolvedSetting, personal_data_permitted:
     )
 
 
-def stricter_of(before: ResolvedSetting, within: ResolvedSetting, setting: SettingKey) -> ResolvedSetting:
+def stricter_of(before: ResolvedSetting, within: ResolvedSetting, setting: ConfigurationKey) -> ResolvedSetting:
     """For a governing key, the stricter of its value before a change and its value within it, so a change never loosens
     the rules that apply to it (`guideline:configuration` § A Change Cannot Loosen Its Own Rules)."""
     return before if setting.stricter(before.value, within.value) == before.value else within
 
 
-def settings_file_place(path: str, is_group_workspace: bool) -> tuple[str, str] | str | None:
-    """The layer and section a repository's file under `.engine-settings/` is read in; a problem, when it sits where no
-    layer reads; None for a file outside every settings directory."""
+def configuration_file_place(path: str, is_group_workspace: bool) -> tuple[str, str] | str | None:
+    """The layer and section a repository's file under `.engine-configuration/` is read in; a problem, when it sits where no
+    layer reads; None for a file outside every configuration directory."""
     parts = path.split("/")
-    if SETTINGS_DIRECTORY not in parts:
+    if CONFIGURATION_DIRECTORY not in parts:
         return None
-    index = parts.index(SETTINGS_DIRECTORY)
+    index = parts.index(CONFIGURATION_DIRECTORY)
     under, inside = parts[:index], parts[index + 1 :]
     if not inside[-1].endswith(".yaml"):
-        return f"a settings file is `{{section}}.yaml`, not {inside[-1]}"
+        return f"a configuration file is `{{section}}.yaml`, not {inside[-1]}"
     section = inside[-1][: -len(".yaml")]
     where = "/".join(inside[:-1])
     if where == ENGINE_MANAGED:
@@ -494,12 +496,13 @@ def settings_file_place(path: str, is_group_workspace: bool) -> tuple[str, str] 
             return f"`{inside[1]}` is not a member's version 4 UUID"
         return MEMBER, section
     return (
-        f"no layer reads {SETTINGS_DIRECTORY}/{where}/: settings sit in {ENGINE_MANAGED}/, {GROUP_MANAGED}/, {MEMBERS}/{{member_uuid}}/, "
+        f"no layer reads {CONFIGURATION_DIRECTORY}/{where}/: configuration sits in {ENGINE_MANAGED}/, {GROUP_MANAGED}/, "
+        f"{MEMBERS}/{{member_uuid}}/, "
         f"{PRESETS}/{{preset_slug}}/ or {LOCAL_DIRECTORY}/"
     )
 
 
-def value_problems(keys: SettingsKeys, raw: Any, section: str) -> list[str]:
+def value_problems(keys: ConfigurationKeys, raw: Any, section: str) -> list[str]:
     """A value outside a key's fixed values, read through its sub-properties; marks are checked where the key is read."""
     if not isinstance(raw, Mapping):
         return []

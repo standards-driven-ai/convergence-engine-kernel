@@ -14,7 +14,7 @@ from convergence_engine_kernel.lint.config import config_from_mapping
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.create import create_decision, create_principle, create_tension
-from tests.conftest import add_settings, lint
+from tests.conftest import add_configuration, lint
 
 TODAY = datetime.date(2026, 12, 8)
 
@@ -170,7 +170,7 @@ class TestDecisionsNameTheirPrinciples:
         assert found(engine_repository, "DECISION_PRINCIPLES", "REFERENCE_OBJECT", "REFERENCE_RESOLVES") == []
 
     def test_required_where_configured(self, engine_repository: Path, principled: dict[str, Path]) -> None:
-        add_settings(engine_repository, "lint", {"decisions_require_principles": True})
+        add_configuration(engine_repository, "lint", {"decisions_require_principles": True})
         assert [finding.path for finding in found(engine_repository, "DECISION_PRINCIPLES")] == [
             "decisions/2026/12/2026-12-08-rest-on-principles.md"
         ]

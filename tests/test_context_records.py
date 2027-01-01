@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.context_retrieval import relations
 from convergence_engine_kernel.context_retrieval.considerations import StatedConsideration, considerations
 from convergence_engine_kernel.context_retrieval.index import open_current_index
@@ -19,7 +20,6 @@ from convergence_engine_kernel.lint.citation_graph_checks import RelationContext
 from convergence_engine_kernel.lint.text_checks import build_citation_index
 from convergence_engine_kernel.record_kinds import DECLARATION_FILE, folder_record_kind, kernel_kinds
 from convergence_engine_kernel.records.create import create_consideration, create_decision, create_guardrail, create_guideline
-from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.yaml_loading import load_yaml
 from tests.conftest import check_ids, fixed_uuid, lint
 
@@ -141,7 +141,7 @@ def test_governs_reads_a_guardrails_enforces_and_a_records_own_governed_by(tmp_p
 
 
 def test_a_mechanism_path_must_exist(engine_repository: Path, record_minter: Callable[[], str]) -> None:
-    assert "guardrails" in read_settings(engine_repository).get("lint.governed_dirs").value
+    assert "guardrails" in read_configuration(engine_repository).get("lint.governed_dirs").value
     guardrail = create_guardrail(engine_repository, "checks-rule", "Checks Rule", "checklist", record_minter)
     text = guardrail.read_text(encoding="utf-8")
     guardrail.write_text(

@@ -32,7 +32,7 @@ A declaration may also add fields to kernel kinds (`field_extensions`, for examp
 
 **One `engine-lint`, and one rule for every check provider.** A check provider is code in a standard module, a folder pinned to a commit, named by the standard module's manifest. It is never an installed distribution or an entry point, whoever writes it: a standard module's provider and an engine's own checks follow the same rule, and an engine holds its own checks as a standard module in its own repository.
 
-- Only providers listed under `lint.extensions` in `.engine-settings/engine-managed/lint.yaml` run. A selected standard module's provider runs from the standard module cache, bound to the commit and digest its lock records; a standard module the repository holds runs from the commit being linted. A listed provider that no selected or held standard module offers, or a provider slug or check ID claimed twice, is an error.
+- Only providers listed under `lint.extensions` in `.engine-configuration/engine-managed/lint.yaml` run. A selected standard module's provider runs from the standard module cache, bound to the commit and digest its lock records; a standard module the repository holds runs from the commit being linted. A listed provider that no selected or held standard module offers, or a provider slug or check ID claimed twice, is an error.
 - The provider API is versioned. Findings are sorted, and no lint result depends on today's date.
 - A provider may add command-line options, hooks that run after a check, and its own section of the configuration.
 - The baseline covers identity, fields, references, links, sections, registry sync, concerns, ratification, secrets and forbidden terms.
@@ -160,7 +160,7 @@ Requiring `defined_in` and `checked_by` on every structure field, the kernel's i
 **Advantages**
 
 - An override that is not allowed fails closed, and a leftover phrase is reported without blocking.
-- A repository can still raise or lower either severity under `lint.checks` in its `.engine-settings/engine-managed/lint.yaml`.
+- A repository can still raise or lower either severity under `lint.checks` in its `.engine-configuration/engine-managed/lint.yaml`.
 
 **Disadvantages**
 

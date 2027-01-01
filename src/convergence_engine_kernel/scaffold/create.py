@@ -5,6 +5,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
+from convergence_engine_kernel.configuration.resolution import ENGINE_MANAGED, configuration_file
 from convergence_engine_kernel.errors import InvalidArgument, KernelError, TargetCollision
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE_SETTINGS, merged_claude_code_settings, settings_text
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, IdentityClass, mint_standing_uuid
@@ -19,12 +20,11 @@ from convergence_engine_kernel.scaffold.plan import (
     plan_engine_files,
     require_engine_inputs,
 )
-from convergence_engine_kernel.settings.resolution import ENGINE_MANAGED, settings_file
 
 Locker = Callable[[Path], None]
 
 
-ENGINE_REVIEW_SETTINGS = settings_file(ENGINE_MANAGED, "review")
+ENGINE_REVIEW_SETTINGS = configuration_file(ENGINE_MANAGED, "review")
 
 
 def read_engine_repository_templates() -> dict[PurePosixPath, str]:

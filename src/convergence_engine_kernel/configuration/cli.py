@@ -3,7 +3,7 @@ member's own setting, or the group's, at the member's request; say what a sessio
 this machine's own settings.
 
 `get` answers every key it is given in one call, so an agent asks once for all it needs; `--json` is for tools. Code
-that needs a setting calls `convergence_engine_kernel.settings.read_settings` directly, with no agent involved
+that needs a setting calls `convergence_engine_kernel.configuration.read_configuration` directly, with no agent involved
 (`guideline:configuration` § Reading a Setting). `setup` writes the group's (or one member's) first choices in the
 group workspace; `set` writes one member's own value, or the group's, there, within what the member's grants allow;
 `remind-later` puts off an offer a tool made the member, in this checkout's own local settings; `notices` prints, only
@@ -22,6 +22,35 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.atomic_files import replace_atomically
+from convergence_engine_kernel.configuration.descriptions import kernel_descriptions
+from convergence_engine_kernel.configuration.keys import (
+    GROUP,
+    MEMBER,
+    NEVER,
+    TURN_ON_ONLY,
+    WHEN_GROUP_ALLOWS,
+    ConfigurationKey,
+    kernel_configuration_keys,
+)
+from convergence_engine_kernel.configuration.notices import starting_notices
+from convergence_engine_kernel.configuration.offers import REMIND_LATER_DAYS, postpone_offer
+from convergence_engine_kernel.configuration.resolution import (
+    GROUP_MANAGED,
+    MEMBERS,
+    VALUE,
+    ResolvedSetting,
+    configuration_file,
+    file_problems,
+    override_warning,
+    overrides_an_engine,
+    value_problems,
+)
+from convergence_engine_kernel.configuration.sources import (
+    group_workspace_checkout,
+    kernel_defaults_by_section,
+    read_configuration,
+    workspace_directory_file,
+)
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.grants.workspaces import register_workspace, workspace_uuid_at
 from convergence_engine_kernel.identity import uuid_version
@@ -31,27 +60,6 @@ from convergence_engine_kernel.machine_settings import (
     mint_host_uuid,
     read_machine_settings_at,
     set_group_workspace,
-)
-from convergence_engine_kernel.settings.descriptions import kernel_descriptions
-from convergence_engine_kernel.settings.keys import GROUP, MEMBER, NEVER, TURN_ON_ONLY, WHEN_GROUP_ALLOWS, SettingKey, kernel_settings_keys
-from convergence_engine_kernel.settings.notices import starting_notices
-from convergence_engine_kernel.settings.offers import REMIND_LATER_DAYS, postpone_offer
-from convergence_engine_kernel.settings.resolution import (
-    GROUP_MANAGED,
-    MEMBERS,
-    VALUE,
-    ResolvedSetting,
-    file_problems,
-    override_warning,
-    overrides_an_engine,
-    settings_file,
-    value_problems,
-)
-from convergence_engine_kernel.settings.sources import (
-    group_workspace_checkout,
-    kernel_defaults_by_section,
-    read_settings,
-    workspace_directory_file,
 )
 from convergence_engine_kernel.yaml_loading import load_yaml
 
@@ -98,7 +106,7 @@ def _print_resolved(resolved: dict[str, ResolvedSetting], as_json: bool, explain
 
 
 def _get(arguments: argparse.Namespace) -> int:
-    settings = read_settings(arguments.root, member_uuid=arguments.member_uuid)
+    settings = read_configuration(arguments.root, member_uuid=arguments.member_uuid)
     names = list(arguments.keys)
     for section in arguments.section:
         names += [name for name in settings.every([section]) if name not in names]
@@ -109,7 +117,7 @@ def _get(arguments: argparse.Namespace) -> int:
 
 
 def _list(arguments: argparse.Namespace) -> int:
-    settings = read_settings(arguments.root, member_uuid=arguments.member_uuid)
+    settings = read_configuration(arguments.root, member_uuid=arguments.member_uuid)
     every = settings.every(arguments.section)
     if not arguments.descriptions:
         _print_resolved(every, arguments.json, False, settings.unresolved)
@@ -127,7 +135,7 @@ def _list(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _description(setting: SettingKey, descriptions: Any) -> str:
+def _description(setting: ConfigurationKey, descriptions: Any) -> str:
     row = descriptions.get(setting.section, {}).get(setting.key)
     return row.description if row is not None else ""
 
@@ -135,7 +143,7 @@ def _description(setting: SettingKey, descriptions: Any) -> str:
 _NOT_SET = object()
 
 
-def _facts(setting: SettingKey) -> dict[str, Any]:
+def _facts(setting: ConfigurationKey) -> dict[str, Any]:
     descriptions = kernel_descriptions()
     row = descriptions.get(setting.section, {}).get(setting.key)
     facts: dict[str, Any] = {
@@ -168,7 +176,7 @@ def _facts(setting: SettingKey) -> dict[str, Any]:
 
 
 def _describe(arguments: argparse.Namespace) -> int:
-    keys = kernel_settings_keys()
+    keys = kernel_configuration_keys()
     described = [_facts(keys.named(name)) for name in arguments.keys]
     if arguments.json:
         print(json.dumps({"settings": described}, indent=2))
@@ -181,13 +189,13 @@ def _describe(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _question(setting: SettingKey) -> str:
+def _question(setting: ConfigurationKey) -> str:
     row = kernel_descriptions().get(setting.section, {}).get(setting.key)
     choices = ", ".join(_shown(value) for value in setting.values)
     return f"{setting.name}: {row.description if row else ''}\n  Choose one of: {choices}"
 
 
-def _answer(setting: SettingKey, text: str) -> Any:
+def _answer(setting: ConfigurationKey, text: str) -> Any:
     for value in setting.values:
         if _shown(value) == text.strip():
             return value
@@ -196,12 +204,12 @@ def _answer(setting: SettingKey, text: str) -> Any:
 
 def _setup(arguments: argparse.Namespace) -> int:
     root: Path = arguments.root
-    settings = read_settings(root)
+    settings = read_configuration(root)
     if not settings.sources.is_group_workspace:
         raise InvalidArgument(
             f"{root} is not the group workspace (a workspace holding workspace.yaml and naming no other); run setup there"
         )
-    keys = kernel_settings_keys()
+    keys = kernel_configuration_keys()
     asked = [
         setting
         for setting in keys.keys.values()
@@ -225,7 +233,7 @@ def _setup(arguments: argparse.Namespace) -> int:
         answers[setting.name] = _answer(setting, reply) if reply.strip() else settings.get(setting.name).value
     directory = GROUP_MANAGED if arguments.member_uuid is None else f"{MEMBERS}/{arguments.member_uuid}"
     for section in sorted({name.split(".", 1)[0] for name in answers}):
-        path = root / settings_file(directory, section)
+        path = root / configuration_file(directory, section)
         current = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
         values = dict(current or {})
         values.update({name.split(".", 1)[1]: value for name, value in answers.items() if name.startswith(f"{section}.")})
@@ -237,12 +245,12 @@ def _setup(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _value(setting: SettingKey, text: str) -> Any:
+def _value(setting: ConfigurationKey, text: str) -> Any:
     return _answer(setting, text) if setting.values else load_yaml(text)
 
 
 def _may_change_root_signed(checkout: Path, member_uuid: str) -> bool:
-    """Whether the member is the root, or holds a grant delegating governing settings files, on the group workspace's
+    """Whether the member is the root, or holds a grant delegating governing configuration files, on the group workspace's
     default branch."""
     from convergence_engine_kernel.git_repository import default_branch
     from convergence_engine_kernel.grants.workspaces import records_at
@@ -257,14 +265,14 @@ def _may_change_root_signed(checkout: Path, member_uuid: str) -> bool:
 
 
 def _set(arguments: argparse.Namespace) -> int:
-    from convergence_engine_kernel.statements.coverage import is_governing_settings_file
+    from convergence_engine_kernel.statements.coverage import is_governing_configuration_file
 
-    keys = kernel_settings_keys()
+    keys = kernel_configuration_keys()
     member_uuid: str | None = arguments.member_uuid
     if member_uuid is None:
         raise InvalidArgument("--member-uuid names the member asking; a setting is changed only at a member's request")
     layer = GROUP if arguments.for_group else MEMBER
-    assignments: dict[SettingKey, Any] = {}
+    assignments: dict[ConfigurationKey, Any] = {}
     for assignment in arguments.assignments:
         name, separator, text = assignment.partition("=")
         if not separator:
@@ -279,10 +287,10 @@ def _set(arguments: argparse.Namespace) -> int:
     checkout = group_workspace_checkout(arguments.root)
     directory = GROUP_MANAGED if layer == GROUP else f"{MEMBERS}/{member_uuid}"
     for section in sorted({setting.section for setting in assignments}):
-        relative = settings_file(directory, section)
-        if is_governing_settings_file(relative) and not _may_change_root_signed(checkout, member_uuid):
+        relative = configuration_file(directory, section)
+        if is_governing_configuration_file(relative) and not _may_change_root_signed(checkout, member_uuid):
             raise InvalidArgument(
-                f"{relative} is root-signed: only the group's root, or a member it delegated `change-governing-settings` to, "
+                f"{relative} is root-signed: only the group's root, or a member it delegated `change-governing-configuration` to, "
                 "changes it; ask them"
             )
         path = checkout / relative
@@ -301,7 +309,7 @@ def _set(arguments: argparse.Namespace) -> int:
         print(path)
     for setting in assignments:
         if overrides_an_engine(setting, layer):
-            print(f"engine-config: warning: {override_warning(setting, settings_file(directory, setting.section))}", file=sys.stderr)
+            print(f"engine-config: warning: {override_warning(setting, configuration_file(directory, setting.section))}", file=sys.stderr)
         if layer == MEMBER and setting.member_values == WHEN_GROUP_ALLOWS:
             print(f"engine-config: `{setting.name}` counts once the group's value lets members' own values take precedence")
         if layer == MEMBER and setting.member_values == TURN_ON_ONLY and value is False:
@@ -311,7 +319,7 @@ def _set(arguments: argparse.Namespace) -> int:
 
 
 def _remind_later(arguments: argparse.Namespace) -> int:
-    setting = kernel_settings_keys().named(arguments.setting)
+    setting = kernel_configuration_keys().named(arguments.setting)
     if arguments.days < 1:
         raise InvalidArgument("--days is a whole number of days, at least 1")
     until = datetime.date.today() + datetime.timedelta(days=arguments.days)
@@ -321,7 +329,7 @@ def _remind_later(arguments: argparse.Namespace) -> int:
 
 
 def _notices(arguments: argparse.Namespace) -> int:
-    for line in starting_notices(read_settings(arguments.root)):
+    for line in starting_notices(read_configuration(arguments.root)):
         print(line)
     return 0
 

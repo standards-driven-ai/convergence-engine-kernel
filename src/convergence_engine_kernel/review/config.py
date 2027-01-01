@@ -14,7 +14,7 @@ from convergence_engine_kernel.ratification_marks import RatificationMark, mark_
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 
 if TYPE_CHECKING:
-    from convergence_engine_kernel.settings import Settings
+    from convergence_engine_kernel.configuration import Configuration
 
 REVIEW_SETTINGS = "review"  # how messages name the section
 LOCAL_REVIEW_SETTINGS = "local review"
@@ -390,7 +390,7 @@ def config_from_mappings(raw: Any, local_raws: tuple[Any, ...], battery_modes: f
     )
 
 
-def review_mappings(settings: Settings) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
+def review_mappings(settings: Configuration) -> tuple[dict[str, Any], tuple[dict[str, Any], ...]]:
     """The review section, as resolved through the settings' layers, in the shape `config_from_mappings` reads: the
     repository's own values (the permission and the signing trial from the repository section among them), and the
     git-ignored local files' forbidden strings apart, so a private string is never shown as a committed one."""
@@ -407,7 +407,7 @@ def review_mappings(settings: Settings) -> tuple[dict[str, Any], tuple[dict[str,
     return review, ({"forbidden_strings": local_entries},) if local_entries else ()
 
 
-def config_from_settings(settings: Settings, battery_modes: frozenset[str] = frozenset({"agentic"})) -> ReviewConfig:
+def config_from_settings(settings: Configuration, battery_modes: frozenset[str] = frozenset({"agentic"})) -> ReviewConfig:
     """The review battery's configuration, read through the settings' layers (`guideline:configuration` § Layers)."""
     raw, local_raws = review_mappings(settings)
     return config_from_mappings(raw, local_raws, battery_modes)

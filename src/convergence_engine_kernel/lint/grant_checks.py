@@ -7,6 +7,7 @@ on the default branch of the workspace that holds them, found through this machi
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
+from convergence_engine_kernel.configuration.sources import WorkspaceReader
 from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems, grant_problems, grant_records, root_problems
 from convergence_engine_kernel.grants.coverage import record_coverage
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, LEFT_STATUS
@@ -15,7 +16,6 @@ from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.config import LintConfig
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds
-from convergence_engine_kernel.settings.sources import WorkspaceReader
 from convergence_engine_kernel.statements.coverage import signing_key_problems
 from convergence_engine_kernel.vocabularies import Vocabularies
 

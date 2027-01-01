@@ -11,8 +11,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.errors import KernelError
-from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.versions import history, queries
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 from convergence_engine_kernel.versions.citations import citations_of
@@ -33,7 +33,7 @@ def _index_registries(root: Path) -> frozenset[str]:
     """The index registries the lint settings name: their rows follow the records they list. None when the settings do not
     resolve, which lint reports."""
     try:
-        registries = read_settings(root).get("lint.index_registries").value
+        registries = read_configuration(root).get("lint.index_registries").value
     except KernelError:
         return frozenset()
     return frozenset(registries) if isinstance(registries, dict) else frozenset()

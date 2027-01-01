@@ -137,7 +137,7 @@ class TestSignOff:
         self, choice_engine: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         write_review_settings(choice_engine, {**choice_config(), "signing_trial": TRIAL})
-        git(choice_engine, "add", "-A")  # the trial's new settings file is the change under review
+        git(choice_engine, "add", "-A")  # the trial's new configuration file is the change under review
         monkeypatch.setattr(datetime, "date", FixedDate)
         assert cli.main(["--root", str(choice_engine), "scope"]) == 0
         run = [line for line in capsys.readouterr().out.splitlines() if line.startswith("run\thidden-choice")]

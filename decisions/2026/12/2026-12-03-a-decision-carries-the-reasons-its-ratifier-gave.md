@@ -133,7 +133,7 @@ Save what members say in sessions, so reasons can be found and written into Deci
 - The Decision template drops nothing and gains the Authors and Contributors section; its guidance asks for full advantages and disadvantages and a Rationale that bridges them.
 - Every kernel Decision is held to this standard: no quotations, the reasoning in its options and Rationale, its authors named, and the context a reader needs without historical trivia.
 - No lint check or review question looks for a reasons line. Lint instead flags any standard that names no Decision behind it (`STANDARD_BACKED`).
-- The group's configuration holds each member's choice of being cited by UUID alone or by name and UUID (`records.decision_citation`, in the group workspace's `.engine-settings/group-managed/records.yaml` and a member's `members/{member_uuid}/records.yaml`, `member-uuid-only` by default), applied by name only in a repository that may hold personal data (`guideline:configuration` § A Member's Own Value).
+- The group's configuration holds each member's choice of being cited by UUID alone or by name and UUID (`records.decision_citation`, in the group workspace's `.engine-configuration/group-managed/records.yaml` and a member's `members/{member_uuid}/records.yaml`, `member-uuid-only` by default), applied by name only in a repository that may hold personal data (`guideline:configuration` § A Member's Own Value).
 
 ## Authors and Contributors
 

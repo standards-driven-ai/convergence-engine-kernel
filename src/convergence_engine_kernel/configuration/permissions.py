@@ -9,6 +9,9 @@ workspace the grant names, through this machine's workspace directory.
 from pathlib import Path
 from typing import Any
 
+from convergence_engine_kernel.configuration.keys import ConfigurationKey
+from convergence_engine_kernel.configuration.resolution import CheckMark
+from convergence_engine_kernel.configuration.sources import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.git_repository import WORKING_TREE
 from convergence_engine_kernel.grants.chain import chain_problems, grant_records
 from convergence_engine_kernel.grants.model import mark_from_fields
@@ -16,9 +19,6 @@ from convergence_engine_kernel.grants.records import GrantVocabularies, read_mem
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, records_at
 from convergence_engine_kernel.ratification_marks import RatificationMark, mark_problems, ratification_mark
 from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.settings.keys import SettingKey
-from convergence_engine_kernel.settings.resolution import CheckMark
-from convergence_engine_kernel.settings.sources import WorkspaceReader, machine_workspace_reader
 from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 
@@ -57,7 +57,7 @@ def records_for(root: Path, revision: str, mark: RatificationMark, read_workspac
 def grant_mark_checker(root: Path, revision: str, read_workspace: WorkspaceReader | None = None) -> CheckMark:
     """Checks a setting's `enabled_by` mark against the grants, at `revision` for this repository's own."""
 
-    def check(setting: SettingKey, raw: Any) -> list[str]:
+    def check(setting: ConfigurationKey, raw: Any) -> list[str]:
         if setting.capability is None:
             return [f"`{setting.name}` is not turned on by a grant"]
         mark, problems = parsed_mark(raw, setting.capability)

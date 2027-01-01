@@ -14,6 +14,20 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.configuration.keys import ConfigurationKeys, kernel_configuration_keys
+from convergence_engine_kernel.configuration.old_layout import OLD_FILE_NAMES, OLD_GROUP, OLD_LOCAL_FILE_NAMES, new_layout
+from convergence_engine_kernel.configuration.resolution import (
+    CONFIGURATION_DIRECTORY,
+    ENGINE_MANAGED,
+    LOCAL_DIRECTORY,
+    PRESETS,
+    CheckMark,
+    Configuration,
+    ConfigurationSources,
+    Place,
+    ReadFile,
+    configuration_file,
+)
 from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord, ModulesNotSynced
 from convergence_engine_kernel.git_repository import WORKING_TREE, file_at, main_checkout
 from convergence_engine_kernel.grants.workspaces import (
@@ -34,29 +48,15 @@ from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
 from convergence_engine_kernel.modules.cache import module_directory
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE, is_module_relative_path
 from convergence_engine_kernel.modules.selection import LOCK_FILE, parse_lock
-from convergence_engine_kernel.settings.keys import SettingsKeys, kernel_settings_keys
-from convergence_engine_kernel.settings.old_layout import OLD_FILE_NAMES, OLD_GROUP, OLD_LOCAL_FILE_NAMES, new_layout
-from convergence_engine_kernel.settings.resolution import (
-    ENGINE_MANAGED,
-    LOCAL_DIRECTORY,
-    PRESETS,
-    SETTINGS_DIRECTORY,
-    CheckMark,
-    Place,
-    ReadFile,
-    Settings,
-    SettingsSources,
-    settings_file,
-)
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
-KERNEL_DEFAULTS_DIRECTORY = "settings-defaults"
+KERNEL_DEFAULTS_DIRECTORY = "configuration-defaults"
 GROUP_WORKSPACE_KEY = "members_and_grants_workspace_uuid"
 WORKSPACE_IDENTITY_FILE_KEY = "workspace_identity_file"
 
 
-class OldSettingsLayout(MalformedRecord):
-    """The repository still holds settings files of the layout before `.engine-settings/`; `engine-migrate` moves them."""
+class OldConfigurationLayout(MalformedRecord):
+    """The repository still holds configuration files of the layout before `.engine-configuration/`; `engine-migrate` moves them."""
 
 
 def _parsed(text: str | None, where: str) -> Mapping[str, Any] | None:
@@ -108,12 +108,12 @@ def _paths_at(root: Path, revision: str, under: str) -> list[str]:
 
 
 def _presets(paths: Sequence[str]) -> tuple[str, ...]:
-    prefix = f"{SETTINGS_DIRECTORY}/{PRESETS}/"
+    prefix = f"{CONFIGURATION_DIRECTORY}/{PRESETS}/"
     return tuple(sorted({path[len(prefix) :].split("/", 1)[0] for path in paths if path.startswith(prefix) and path.count("/") >= 3}))
 
 
 def place_at(root: Path, revision: str, label: str) -> Place:
-    return Place(label, reader_at(root, revision), _presets(_paths_at(root, revision, SETTINGS_DIRECTORY)))
+    return Place(label, reader_at(root, revision), _presets(_paths_at(root, revision, CONFIGURATION_DIRECTORY)))
 
 
 def old_layout_files_at(root: Path) -> list[str]:
@@ -125,14 +125,15 @@ def refuse_old_layout(root: Path) -> None:
     """Fail loud, never read defaults silently, while the repository holds the old layout's files."""
     found = old_layout_files_at(root)
     if found:
-        raise OldSettingsLayout(
-            f"{root} holds settings in the layout before {SETTINGS_DIRECTORY}/ ({', '.join(found)}); move them with `{MIGRATE_COMMAND}`"
+        raise OldConfigurationLayout(
+            f"{root} holds its configuration in the layout before {CONFIGURATION_DIRECTORY}/ ({', '.join(found)}); "
+            f"move it with `{MIGRATE_COMMAND}`"
         )
 
 
-def _old_group_place(root: Path, revision: str, label: str, keys: SettingsKeys) -> Place | None:
+def _old_group_place(root: Path, revision: str, label: str, keys: ConfigurationKeys) -> Place | None:
     """A group workspace still in the old layout, read through the move (`guideline:configuration` § Moving to the
-    Settings Directory); None when it holds no old group file either."""
+    Configuration Directory); None when it holds no old group file either."""
     old_files: dict[str, Any] = {}
     for path in _paths_at(root, revision, "."):
         if PurePosixPath(path).name == OLD_GROUP:
@@ -143,10 +144,10 @@ def _old_group_place(root: Path, revision: str, label: str, keys: SettingsKeys) 
     return Place(f"{label}, in the old layout", lambda relative: files.get(relative))
 
 
-def _local_reader(directory: Path, keys: SettingsKeys) -> ReadFile:
+def _local_reader(directory: Path, keys: ConfigurationKeys) -> ReadFile:
     """One checkout's local files. Its git-ignored files of the old layout are read as the new layout says them until it
     moves them: a pull request carries no git-ignored file, so the move cannot reach another checkout's
-    (`guideline:configuration` § Moving to the Settings Directory)."""
+    (`guideline:configuration` § Moving to the Configuration Directory)."""
     read = directory_reader(directory)
     old = {
         name: _parsed((directory / name).read_text(encoding="utf-8"), str(directory / name))
@@ -158,24 +159,24 @@ def _local_reader(directory: Path, keys: SettingsKeys) -> ReadFile:
     translated = new_layout(old, keys, kernel_defaults_by_section())
     clashing = sorted(relative for relative in translated if (directory / relative).is_file())
     if clashing:
-        raise OldSettingsLayout(
+        raise OldConfigurationLayout(
             f"{directory} holds both {', '.join(sorted(old))} and {', '.join(clashing)}; move them with `{MIGRATE_COMMAND}`"
         )
     return lambda relative: translated[relative] if relative in translated else read(relative)
 
 
-def local_readers(root: Path, keys: SettingsKeys | None = None) -> tuple[tuple[str, ReadFile], ...]:
+def local_readers(root: Path, keys: ConfigurationKeys | None = None) -> tuple[tuple[str, ReadFile], ...]:
     """The git-ignored local files: the main checkout's, which every worktree shares, then a linked worktree's own."""
     try:
         checkout = main_checkout(root)
     except KernelError:
         checkout = root
     directories = dict.fromkeys(directory.resolve() for directory in (checkout, root))
-    return tuple((str(directory), _local_reader(directory, keys or kernel_settings_keys())) for directory in directories)
+    return tuple((str(directory), _local_reader(directory, keys or kernel_configuration_keys())) for directory in directories)
 
 
 def _engine_value(read: ReadFile, section: str, key: str) -> Any:
-    found = read(settings_file(ENGINE_MANAGED, section)) or {}
+    found = read(configuration_file(ENGINE_MANAGED, section)) or {}
     return found.get(key)
 
 
@@ -184,7 +185,7 @@ def workspace_directory_file(root: Path | None) -> Path:
     default (`registry:configuration-keys` § local)."""
     named: Any = None
     for _label, read in local_readers(root) if root is not None else ():
-        named = (read(settings_file(LOCAL_DIRECTORY, "local")) or {}).get("workspace_directory", named)
+        named = (read(configuration_file(LOCAL_DIRECTORY, "local")) or {}).get("workspace_directory", named)
     if named is None:
         named = (kernel_defaults()("local.yaml") or {}).get("workspace_directory")
     if not isinstance(named, str) or not named:
@@ -193,7 +194,7 @@ def workspace_directory_file(root: Path | None) -> Path:
 
 
 def locked_modules(root: Path, revision: str = WORKING_TREE, project: str | None = None) -> tuple[tuple[str, ReadFile], ...]:
-    """The settings folder of each standard module the lock in force names that declares one (`provides.settings`), by
+    """The configuration folder of each standard module the lock in force names that declares one (`provides.configuration`), by
     module slug, read from the cache: a project's lock when it has one, else the root's. A locked module missing from the
     cache stops the read, naming `engine-module sync`."""
     for relative in ([f"{project}/{LOCK_FILE}"] if project else []) + [LOCK_FILE]:
@@ -206,25 +207,25 @@ def locked_modules(root: Path, revision: str = WORKING_TREE, project: str | None
             directory = module_directory(root, entry.module_uuid, entry.commit)
             if not directory.is_dir():
                 raise ModulesNotSynced(f"{entry.module_slug} is locked but not in the cache; run `engine-module sync`")
-            settings = _declared_settings(directory, entry.module_slug)
-            if settings is not None:
-                found.append((f"standard module {entry.module_slug}", directory_reader(directory / settings)))
+            folder = _declared_configuration(directory, entry.module_slug)
+            if folder is not None:
+                found.append((f"standard module {entry.module_slug}", directory_reader(directory / folder)))
         return tuple(found)
     return ()
 
 
-def _declared_settings(directory: Path, module_slug: str) -> str | None:
-    """The settings folder a cached standard module's manifest declares; MalformedRecord when the manifest is unreadable."""
+def _declared_configuration(directory: Path, module_slug: str) -> str | None:
+    """The configuration folder a cached standard module's manifest declares; MalformedRecord when the manifest is unreadable."""
     manifest = directory / MANIFEST_FILE
     try:
         raw = load_yaml(manifest.read_text(encoding="utf-8"))
     except (OSError, YAMLError) as error:
         raise MalformedRecord(f"standard module {module_slug}: {MANIFEST_FILE} cannot be read: {str(error).splitlines()[0]}") from error
     provides = raw.get("provides") if isinstance(raw, dict) else None
-    settings = provides.get("settings") if isinstance(provides, dict) else None
-    if settings is not None and not is_module_relative_path(settings):
-        raise MalformedRecord(f"standard module {module_slug}: provides.settings is the path of its settings folder")
-    return settings
+    folder = provides.get("configuration") if isinstance(provides, dict) else None
+    if folder is not None and not is_module_relative_path(folder):
+        raise MalformedRecord(f"standard module {module_slug}: provides.configuration is the path of its configuration folder")
+    return folder
 
 
 @dataclass(frozen=True)
@@ -234,7 +235,7 @@ class GroupWorkspace:
     unresolved: str | None
 
 
-def _group_workspace(root: Path, repository: ReadFile, workspace: bool, directory: Path, keys: SettingsKeys) -> GroupWorkspace:
+def _group_workspace(root: Path, repository: ReadFile, workspace: bool, directory: Path, keys: ConfigurationKeys) -> GroupWorkspace:
 
     named = _engine_value(repository, "lint", GROUP_WORKSPACE_KEY)
     if named is None and workspace:
@@ -245,7 +246,7 @@ def _group_workspace(root: Path, repository: ReadFile, workspace: bool, director
     if located.root is None or located.branch is None:
         return GroupWorkspace(None, named is None, located.unresolved)
     place = place_at(located.root, located.branch, "the group workspace")
-    if not place.presets and not _paths_at(located.root, located.branch, SETTINGS_DIRECTORY):
+    if not place.presets and not _paths_at(located.root, located.branch, CONFIGURATION_DIRECTORY):
         place = _old_group_place(located.root, located.branch, "the group workspace", keys) or place
     return GroupWorkspace(place, named is None and not workspace, None)
 
@@ -273,19 +274,19 @@ def _machine_values(machine: Any) -> dict[str, Any]:
     return {key: value for key, value in values.items() if value is not None}
 
 
-def settings_sources(
+def configuration_sources(
     root: Path,
     revision: str = WORKING_TREE,
     *,
     project: str | None = None,
     modules: Sequence[tuple[str, Path]] | None = None,
-    keys: SettingsKeys | None = None,
+    keys: ConfigurationKeys | None = None,
     check_mark: CheckMark | None = None,
-) -> SettingsSources:
+) -> ConfigurationSources:
     """What a repository's settings are read from. The working tree refuses the old layout; a revision in it holds no
     settings of its own, so its strictest defaults apply. Local files and the machine count only for the working tree.
-    `modules`, given, stands in for the settings folders of the standard modules the lock names."""
-    keys = keys or kernel_settings_keys()
+    `modules`, given, stands in for the configuration folders of the standard modules the lock names."""
+    keys = keys or kernel_configuration_keys()
     working = revision == WORKING_TREE
     if working:
         refuse_old_layout(root)
@@ -297,7 +298,7 @@ def settings_sources(
     directory = workspace_directory_file(root if working else None)
     group = _group_workspace(root, repository.read, workspace, directory, keys)
     machine = read_machine_settings_at(directory) if working else None
-    return SettingsSources(
+    return ConfigurationSources(
         kernel=kernel_defaults(),
         repository=repository,
         is_group_workspace=is_group_workspace(
@@ -325,27 +326,27 @@ def settings_sources(
     )
 
 
-def read_settings(
+def read_configuration(
     root: Path,
     revision: str = WORKING_TREE,
     *,
     member_uuid: str | None = None,
     project: str | None = None,
     modules: Sequence[tuple[str, Path]] | None = None,
-    keys: SettingsKeys | None = None,
+    keys: ConfigurationKeys | None = None,
     check_mark: CheckMark | None = None,
-) -> Settings:
+) -> Configuration:
     """A repository's settings, for a member when one is named: the Python front every tool reads through
     (`guideline:configuration` § Reading a Setting)."""
     if member_uuid is not None and not isinstance(member_uuid, str):
         raise InvalidArgument("member_uuid is a string")
-    keys = keys or kernel_settings_keys()
+    keys = keys or kernel_configuration_keys()
     if check_mark is None:
-        from convergence_engine_kernel.settings.permissions import grant_mark_checker
+        from convergence_engine_kernel.configuration.permissions import grant_mark_checker
 
         check_mark = grant_mark_checker(root, revision)
-    sources = settings_sources(root, revision, project=project, modules=modules, keys=keys, check_mark=check_mark)
-    return Settings(sources, keys, member_uuid)
+    sources = configuration_sources(root, revision, project=project, modules=modules, keys=keys, check_mark=check_mark)
+    return Configuration(sources, keys, member_uuid)
 
 
 WorkspaceReader = Callable[[str], WorkspaceRecords]

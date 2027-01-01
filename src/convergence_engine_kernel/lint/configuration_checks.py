@@ -8,9 +8,9 @@ takes only those children.
 from collections.abc import Mapping
 from typing import Any
 
+from convergence_engine_kernel.configuration.descriptions import CONFIGURATION_KEYS_REGISTRY as CONFIGURATION_KEYS_REGISTRY
+from convergence_engine_kernel.configuration.descriptions import parse_descriptions
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.settings.descriptions import CONFIGURATION_KEYS_REGISTRY as CONFIGURATION_KEYS_REGISTRY
-from convergence_engine_kernel.settings.descriptions import parse_descriptions
 
 KeyDescriptions = Mapping[str, Mapping[str, str]]  # configuration file -> key -> description
 

@@ -25,4 +25,4 @@ The capabilities a member may be granted, each a verb on an object, named in a m
 | `waive-check` | Waive one finding, from lint or from a guardrail, with a reason |
 | `relocate-members-and-grants` | Name a different workspace to hold the group's members and grants |
 | `permit-workspace-content` | Permit a workspace's content to be sent to the closed-question service, by the mark that turns on `repository.workspace_content_permitted` |
-| `change-governing-settings` | Sign a change to a settings file that sets the rules a change is reviewed under, as the root's delegate (`guideline:configuration` § Permissions) |
+| `change-governing-configuration` | Sign a change to a configuration file that sets the rules a change is reviewed under, as the root's delegate (`guideline:configuration` § Permissions) |

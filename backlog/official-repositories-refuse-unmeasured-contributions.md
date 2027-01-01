@@ -11,7 +11,7 @@ discovered_by: "Turning measurement on in each official repository's own setting
 trigger: "When a contribution reaches an official repository from a checkout that turned a measure off, or before the first contribution from outside the group's root"
 concerns: [change-control, guardrails]
 related_records:
-  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
+  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every configuration key is read through one layered resolver, from one configuration directory per repository"}
   - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
 ---
 
@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-An official repository (the kernel, the standards repository, each engine and the steward) turns every measure on in its own settings, so every contribution to it is measured. A member trying one out locally, or working in a fork, may turn a measure off in the checkout's git-ignored `.engine-settings/local/measurement.yaml` (`guideline:configuration` § Configuration in an Official Repository). Nothing yet refuses a contribution made that way: this backlog item is the check that does.
+An official repository (the kernel, the standards repository, each engine and the steward) turns every measure on in its own settings, so every contribution to it is measured. A member trying one out locally, or working in a fork, may turn a measure off in the checkout's git-ignored `.engine-configuration/local/measurement.yaml` (`guideline:configuration` § Configuration in an Official Repository). Nothing yet refuses a contribution made that way: this backlog item is the check that does.
 
 ## Why It Matters
 

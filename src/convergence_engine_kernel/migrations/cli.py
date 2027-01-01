@@ -1,7 +1,7 @@
 """engine-migrate: bring a repository's machine-read files to the shape the pinned kernel reads.
 
-Run when the kernel pin moves, as one Change marked as a correction. First it moves the settings files of the layout
-before `.engine-settings/` into it (settings/old_layout.py), so a repository's settings and the kernel that reads them
+Run when the kernel pin moves, as one Change marked as a correction. First it moves the configuration files of the layout
+before `.engine-configuration/` into it (settings/old_layout.py), so a repository's settings and the kernel that reads them
 move in the same pull request; then it moves records whose kind's home changed, rewriting every reference to them
 (migrations/moves.py); then it brings each file to its kind's current shape (migrations/steps.py). `--check` changes
 nothing and exits 1 when a file is still in an older shape or home. Running it twice changes nothing.
@@ -15,13 +15,13 @@ from pathlib import Path
 import yaml
 
 from convergence_engine_kernel.atomic_files import replace_atomically
+from convergence_engine_kernel.configuration.keys import kernel_configuration_keys
+from convergence_engine_kernel.configuration.old_layout import holds_old_layout, new_layout
+from convergence_engine_kernel.configuration.resolution import CONFIGURATION_DIRECTORY, LOCAL_DIRECTORY
+from convergence_engine_kernel.configuration.sources import kernel_defaults_by_section
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.migrations.moves import DECISION_MONTH_FOLDERS, decision_moves, text_after_moves
 from convergence_engine_kernel.migrations.steps import migrated, migrated_paths, pending_steps
-from convergence_engine_kernel.settings.keys import kernel_settings_keys
-from convergence_engine_kernel.settings.old_layout import holds_old_layout, new_layout
-from convergence_engine_kernel.settings.resolution import LOCAL_DIRECTORY, SETTINGS_DIRECTORY
-from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
 from convergence_engine_kernel.yaml_loading import load_yaml
 
 # Never the repository's own: git's data, environments, caches, Claude Code's files, and standard modules fetched into the cache.
@@ -69,25 +69,25 @@ def _move_records(root: Path, paths: list[str], check: bool) -> int:
 
 
 SETTINGS_INTO_ONE_DIRECTORY = "settings-into-one-directory"
-LOCAL_IGNORE_LINE = f"{SETTINGS_DIRECTORY}/{LOCAL_DIRECTORY}/"
+LOCAL_IGNORE_LINE = f"{CONFIGURATION_DIRECTORY}/{LOCAL_DIRECTORY}/"
 _SETTINGS_HEADER = "# Moved by engine-migrate ({step}); this layer names only what it changes. Every key: registry:configuration-keys.\n"
 
 
 def _ignored_local_settings(text: str) -> str:
-    """`.gitignore` with the local settings directory ignored. The old local files' lines stay: another checkout of the
-    repository keeps its own until it runs this move (backlog:remove-the-old-settings-layout-reader)."""
+    """`.gitignore` with the local configuration directory ignored. The old local files' lines stay: another checkout of the
+    repository keeps its own until it runs this move (backlog:remove-the-old-configuration-layout-reader)."""
     lines = text.splitlines()
     if LOCAL_IGNORE_LINE not in (line.strip() for line in lines):
         lines += ["# This checkout's own settings: private strings, paths on this machine; never committed", LOCAL_IGNORE_LINE]
     return "\n".join(lines) + "\n"
 
 
-class SettingsMoveBlocked(Exception):
+class ConfigurationMoveBlocked(Exception):
     """The settings move would overwrite a file of the new layout."""
 
 
-def _move_settings(root: Path, paths: list[str], check: bool) -> int:
-    """Move the old layout's settings files into `.engine-settings/`; the number of files still to move. A new file that
+def _move_configuration(root: Path, paths: list[str], check: bool) -> int:
+    """Move the old layout's configuration files into `.engine-configuration/`; the number of files still to move. A new file that
     exists already is never overwritten: it is reported, and that move left to the repository's owner."""
     old = holds_old_layout([path for path in paths if not path.startswith("tests/fixtures/")])
     if not old:
@@ -98,12 +98,14 @@ def _move_settings(root: Path, paths: list[str], check: bool) -> int:
         return len(old)
     parsed = {path: load_yaml((root / path).read_text(encoding="utf-8")) for path in old}
     try:
-        files = new_layout(parsed, kernel_settings_keys(), kernel_defaults_by_section())
+        files = new_layout(parsed, kernel_configuration_keys(), kernel_defaults_by_section())
     except MalformedRecord as error:
-        raise SettingsMoveBlocked(str(error)) from error
+        raise ConfigurationMoveBlocked(str(error)) from error
     existing = sorted(relative for relative in files if (root / relative).exists())
     if existing:
-        raise SettingsMoveBlocked(f"{', '.join(existing)} exist already beside {', '.join(old)}; merge the old files into them by hand")
+        raise ConfigurationMoveBlocked(
+            f"{', '.join(existing)} exist already beside {', '.join(old)}; merge the old files into them by hand"
+        )
     for relative, values in sorted(files.items()):
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         text = yaml.safe_dump(values, sort_keys=False, allow_unicode=True, width=120)
@@ -112,7 +114,7 @@ def _move_settings(root: Path, paths: list[str], check: bool) -> int:
         (root / path).unlink()
     ignore = root / ".gitignore"
     replace_atomically(ignore, _ignored_local_settings(ignore.read_text(encoding="utf-8") if ignore.is_file() else ""))
-    print(f"engine-migrate: {len(old)} settings file(s) moved by {SETTINGS_INTO_ONE_DIRECTORY} into {len(files)}")
+    print(f"engine-migrate: {len(old)} configuration file(s) moved by {SETTINGS_INTO_ONE_DIRECTORY} into {len(files)}")
     return len(old)
 
 
@@ -123,8 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     root = Path(arguments.root).resolve()
     try:
-        outstanding = _move_settings(root, _all_files(root), arguments.check)
-    except SettingsMoveBlocked as blocked:
+        outstanding = _move_configuration(root, _all_files(root), arguments.check)
+    except ConfigurationMoveBlocked as blocked:
         print(f"engine-migrate: not moved: {blocked}", file=sys.stderr)
         return 1
     outstanding += _move_records(root, _all_files(root), arguments.check)

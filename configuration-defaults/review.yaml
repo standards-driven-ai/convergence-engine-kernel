@@ -1,5 +1,5 @@
 # The kernel's defaults for the review section (registry:configuration-keys § review). A repository's own
-# .engine-settings/ names only what it changes; each value combines with the one beneath as its key's facts say
+# .engine-configuration/ names only what it changes; each value combines with the one beneath as its key's facts say
 # (registry:configuration-combining-rules). A kernel advance changes these, and every repository that left a key unset follows.
 
 base: main
@@ -16,7 +16,7 @@ surfaces:
     - .github/**
     - pyproject.toml
     - Taskfile.yml
-    - .engine-settings/**
+    - .engine-configuration/**
     - .opencode/**
     - .gitignore
     - .python-version

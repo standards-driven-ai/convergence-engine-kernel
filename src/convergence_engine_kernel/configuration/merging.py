@@ -8,7 +8,7 @@ layer's entries and loses none (`guideline:configuration` § Layers).
 from collections.abc import Mapping
 from typing import Any
 
-from convergence_engine_kernel.settings.keys import ADDS, SettingKey
+from convergence_engine_kernel.configuration.keys import ADDS, ConfigurationKey
 
 
 class _Nothing:
@@ -46,14 +46,14 @@ def _added(lower: Any, upper: Any) -> list[Any]:
     return combined
 
 
-def combined(setting: SettingKey, lower: Any, upper: Any) -> Any:
+def combined(setting: ConfigurationKey, lower: Any, upper: Any) -> Any:
     """One layer's value for `setting` over the value of the layers beneath it."""
     if setting.combines == ADDS:
         return _added(lower, upper)
     return merged(lower, upper)
 
 
-def least_overlay(setting: SettingKey, beneath: Any, wanted: Any) -> Any:
+def least_overlay(setting: ConfigurationKey, beneath: Any, wanted: Any) -> Any:
     """What a layer writes so that `setting` comes out as `wanted` over `beneath`; NOTHING when it already does. A key
     that adds cannot drop an entry beneath it, so only the entries `wanted` adds are written."""
     if setting.combines == ADDS:

@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration.sources import WorkspaceReader, workspace_directory_file
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.chain import (
     GrantRecords,
@@ -55,9 +56,8 @@ from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_grant, create_member, grant_capabilities
 from convergence_engine_kernel.records.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
-from convergence_engine_kernel.settings.sources import WorkspaceReader, workspace_directory_file
 from convergence_engine_kernel.vocabularies import kernel_vocabularies
-from tests.conftest import add_settings, fixed_uuid, settings_path, write_as_old_file
+from tests.conftest import add_configuration, configuration_path, fixed_uuid, write_as_old_file
 
 DAY = datetime.date(2026, 12, 7)
 ROOT_HOLDER, DELEGATE, OUTSIDER = fixed_uuid(501, 4), fixed_uuid(502, 4), fixed_uuid(503, 4)
@@ -581,9 +581,9 @@ def write(root: Path, relative: str, text: str) -> None:
 def write_lint(root: Path, text: str) -> None:
     """Set the lint settings, and the owners' choices the old lint file held, to exactly what `text` states in that
     file's form, as `engine-migrate` would write them."""
-    owners_choices = settings_path(root, "repository", "group-managed")
+    owners_choices = configuration_path(root, "repository", "group-managed")
     if owners_choices.is_file():
-        add_settings(root, "repository", dict.fromkeys(OWNERS_LINT_KEYS), "group-managed")
+        add_configuration(root, "repository", dict.fromkeys(OWNERS_LINT_KEYS), "group-managed")
     write_as_old_file(root, ".engine-lint.yaml", yaml.safe_load(text))
 
 
@@ -746,7 +746,7 @@ class TestLintInAWorkspace:
     def test_a_malformed_grant_setting_is_refused(self, workspace: Path, setting: str) -> None:
         key, value = setting.split(": ", 1)
         section, directory = ("repository", "group-managed") if key in OWNERS_LINT_KEYS else ("lint", "engine-managed")
-        add_settings(workspace, section, {key: yaml.safe_load(value)}, directory)
+        add_configuration(workspace, section, {key: yaml.safe_load(value)}, directory)
         with pytest.raises(MalformedRecord):
             read_config(workspace, kernel_kinds())
 
@@ -779,8 +779,8 @@ class TestAnOfficialRepository:
         def refuse(*_arguments: object) -> None:
             pytest.fail("lint in an official repository reached for a workspace")
 
-        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_directory", refuse)
-        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_records", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.configuration.sources.read_workspace_directory", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.configuration.sources.read_workspace_records", refuse)
         assert lint_main([str(root)]) == 0
         out = capsys.readouterr().out
         assert "GRANT" not in out and "FAIL" not in out
@@ -803,8 +803,8 @@ class TestAnOfficialRepository:
         def refuse(*_arguments: object) -> None:
             pytest.fail("lint in an official repository reached for a workspace")
 
-        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_directory", refuse)
-        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_records", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.configuration.sources.read_workspace_directory", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.configuration.sources.read_workspace_records", refuse)
         assert lint_main([str(root)]) == 1
         out = capsys.readouterr().out
         assert "FAIL GRANT_IN_OFFICIAL_REPOSITORY decisions/2026/12/2026-12-08-a-ruling.md" in out
@@ -877,8 +877,8 @@ class TestAnotherWorkspace:
     def test_the_directory_file(self, tmp_path: Path, workspace_directory: Path) -> None:
         assert workspace_directory_file(None) == workspace_directory
         directory = tmp_path / "workspaces.yaml"
-        (tmp_path / ".engine-settings" / "local").mkdir(parents=True)
-        (tmp_path / ".engine-settings" / "local" / "local.yaml").write_text(f"workspace_directory: {directory}\n")
+        (tmp_path / ".engine-configuration" / "local").mkdir(parents=True)
+        (tmp_path / ".engine-configuration" / "local" / "local.yaml").write_text(f"workspace_directory: {directory}\n")
         assert workspace_directory_file(tmp_path) == directory
         assert read_workspace_directory(directory) == {}
         directory.write_text(f"workspaces:\n  - {{workspace_uuid: {WORKSPACE}, path: {tmp_path}}}\n")
@@ -942,7 +942,7 @@ class TestRatify:
         assert run_lint(workspace, frozenset({path})) == []
 
     def test_an_official_repositorys_mark_names_no_grant_so_one_given_is_refused(self, workspace: Path) -> None:
-        settings_path(workspace, "lint").unlink()
+        configuration_path(workspace, "lint").unlink()
         (workspace / "workspace.yaml").unlink()  # neither a workspace nor naming one: an official repository
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
@@ -1191,7 +1191,7 @@ class TestRetiredReferences:
 
 class TestRatifyWithoutLintSettings:
     def test_a_workspace_the_kernel_does_not_lint_yet_signs_its_root(self, workspace: Path) -> None:
-        settings_path(workspace, "lint").unlink()
+        configuration_path(workspace, "lint").unlink()
         path = "grants/2026-12-09-a-new-root.md"
         write(workspace, path, grant_text(THIRD_GRANT, "2026-12-09-a-new-root", ROOT_HOLDER, "bootstrap", ALL_STATEMENT, None))
         arguments = ["ratify", path, "--root", str(workspace), "--member-uuid", ROOT_HOLDER, "--source", SOURCE, "--date", "2026-12-09"]

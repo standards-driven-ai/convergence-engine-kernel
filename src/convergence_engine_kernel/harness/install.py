@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.harness.definitions import (
@@ -51,7 +52,6 @@ from convergence_engine_kernel.harness.renderers import (
 )
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_kernel_file
 from convergence_engine_kernel.markdown import table_values
-from convergence_engine_kernel.settings import read_settings
 
 CREATED = "created"
 UPDATED = "updated"
@@ -77,7 +77,7 @@ class Installation:
 
 def read_harness_config(root: Path) -> HarnessConfig:
     """The harness section's model names, through the settings' layers."""
-    harness = read_settings(root).section("harness")
+    harness = read_configuration(root).section("harness")
     return harness_config_from({key: value for key, value in harness.items() if key == "models"})
 
 
@@ -90,7 +90,7 @@ def read_grade_models(root: Path) -> GradeModels:
     """The kernel's grade pins and standard grades with the repository's changes over them, the models the person's local
     files list unavailable, and the direction the group has a grade with nothing available fall (`harness.grade_fallback_order`)."""
     grades = capability_grades()
-    settings = read_settings(root)
+    settings = read_configuration(root)
     pins = settings.get(f"harness.{MODEL_GRADES_KEY}")
     standards = settings.get(f"harness.{STANDARD_GRADE_KEY}")
     unavailable: dict[str, frozenset[str]] = {}

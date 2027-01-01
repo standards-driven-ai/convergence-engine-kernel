@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration import read_configuration
 from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord, TargetCollision
 from convergence_engine_kernel.harness.install import UNCHANGED, install
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE, merged_claude_code_settings
@@ -18,8 +19,7 @@ from convergence_engine_kernel.review.battery import ReviewerFileDrift, read_rev
 from convergence_engine_kernel.scaffold.cli import main as scaffold_main
 from convergence_engine_kernel.scaffold.create import Locker, create_engine_repository, lock_environment, workspace_only_templates
 from convergence_engine_kernel.scaffold.plan import exclude_newer_for, output_path
-from convergence_engine_kernel.settings import read_settings
-from tests.conftest import KERNEL_REV, settings_path
+from tests.conftest import KERNEL_REV, configuration_path
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 REVIEWER_FILES = [
@@ -44,8 +44,8 @@ EXPECTED_FILES = sorted(
     [
         *REVIEWER_FILES,
         ".claude/settings.json",
-        ".engine-settings/engine-managed/lint.yaml",
-        ".engine-settings/engine-managed/review.yaml",
+        ".engine-configuration/engine-managed/lint.yaml",
+        ".engine-configuration/engine-managed/review.yaml",
         ".gitattributes",
         ".githooks/pre-commit",
         ".github/workflows/pre-commit.yml",
@@ -188,13 +188,13 @@ class TestGeneratedRepository:
 
     def test_patterns_are_records_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
         create(tmp_path)
-        raw = read_settings(tmp_path).section("review")
+        raw = read_configuration(tmp_path).section("review")
         assert "patterns/**" in raw["surfaces"]["records"] and "guidelines/**" in raw["surfaces"]["guidance"]
         assert raw["guardrails"]["standard-form"] == ["records", "guidance"]
 
     def test_guardrails_are_governed_and_indexed_like_every_record_home(self, tmp_path: Path) -> None:
         create(tmp_path)
-        config = read_settings(tmp_path).section("lint")
+        config = read_configuration(tmp_path).section("lint")
         assert "guardrails" in config["governed_dirs"]
         assert config["index_registries"]["guardrails/registry.md"] == "guardrail"
         index = (tmp_path / "guardrails" / "registry.md").read_text(encoding="utf-8")
@@ -207,14 +207,14 @@ class TestGeneratedRepository:
         assert reviewer_file_drift(tmp_path) == ReviewerFileDrift([], [])
         config = read_review_config(tmp_path)
         # The scaffold's review settings name only what differs from the kernel's defaults: the engine's own guardrails.
-        overlay = yaml.safe_load(settings_path(tmp_path, "review").read_text(encoding="utf-8"))
+        overlay = yaml.safe_load(configuration_path(tmp_path, "review").read_text(encoding="utf-8"))
         assert config.base == "main" and list(overlay) == ["engine_guardrails"]
-        assert read_settings(tmp_path).get("review.change_signer").value == "person"
+        assert read_configuration(tmp_path).get("review.change_signer").value == "person"
         assert config.agent_models.model_of("guard-explain-back-reader-b") != config.agent_models.model_of("guard-explain-back-reader-a")
         assert "run uv run --frozen engine-review write-reviewers --check" in (tmp_path / ".githooks" / "pre-commit").read_text()
         assert "engine-review {{.CLI_ARGS}}" in (tmp_path / "Taskfile.yml").read_text()
         ignored = (tmp_path / ".gitignore").read_text().splitlines()
-        assert ".engine-settings/local/" in ignored and ".claude/guard-reports/" in ignored
+        assert ".engine-configuration/local/" in ignored and ".claude/guard-reports/" in ignored
 
     def test_the_workflow_is_the_kernels_with_the_same_pinned_actions(self, tmp_path: Path) -> None:
         create(tmp_path)
@@ -401,10 +401,10 @@ class TestNoWorkspaceLink:
 
     def test_the_scaffold_names_no_workspace_and_no_grant_cutoff(self, tmp_path: Path) -> None:
         create(tmp_path)
-        text = "".join(path.read_text() for path in sorted((tmp_path / ".engine-settings").rglob("*.yaml")))
+        text = "".join(path.read_text() for path in sorted((tmp_path / ".engine-configuration").rglob("*.yaml")))
         assert not any(key in text for key in self.LINK_KEYS)
         assert "workspace" not in text.lower()
-        settings = read_settings(tmp_path)
+        settings = read_configuration(tmp_path)
         assert [settings.get(name).value for name in self.LINK_SETTINGS] == [None, None]
 
     def test_the_cli_takes_no_workspace(self, tmp_path: Path) -> None:
@@ -413,7 +413,7 @@ class TestNoWorkspaceLink:
             scaffold_main([*args, "--engine-purpose", "W.", "--kernel-rev", KERNEL_REV, "--members-and-grants-workspace-uuid", "x"])
 
     def test_the_kernels_own_settings_name_no_workspace(self) -> None:
-        settings = read_settings(KERNEL_ROOT)
+        settings = read_configuration(KERNEL_ROOT)
         assert [settings.get(name).value for name in self.LINK_SETTINGS] == [None, None]
 
     def test_a_new_engine_lints_with_no_grant_notices(self, tmp_path: Path) -> None:

@@ -22,7 +22,7 @@ from convergence_engine_kernel.lint.repository_checks import (
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, parse_kind, referenceable_uuid_versions
 from convergence_engine_kernel.records.create import create_decision
 from convergence_engine_kernel.vocabularies import Vocabularies
-from tests.conftest import add_settings, check_ids, fixed_uuid, lint, settings_path
+from tests.conftest import add_configuration, check_ids, configuration_path, fixed_uuid, lint
 
 KINDS = kernel_kinds()
 DECISION, BACKLOG, REGISTRY, GUARDRAIL = KINDS["decision"], KINDS["backlog_item"], KINDS["registry"], KINDS["guardrail"]
@@ -618,8 +618,8 @@ class TestConfig:
         assert config.engine_identity_file is None
 
     def test_lint_settings_that_do_not_parse_are_refused(self, tmp_path: Path) -> None:
-        settings_path(tmp_path, "lint").parent.mkdir(parents=True)
-        settings_path(tmp_path, "lint").write_text("governed_dirs: [unclosed\n", encoding="utf-8")
+        configuration_path(tmp_path, "lint").parent.mkdir(parents=True)
+        configuration_path(tmp_path, "lint").write_text("governed_dirs: [unclosed\n", encoding="utf-8")
         with pytest.raises(MalformedRecord):
             read_config(tmp_path, KINDS)
 
@@ -653,12 +653,12 @@ class TestContentOutsideKinds:
     def test_an_exempt_path(self, engine_repository: Path) -> None:
         self.write(engine_repository, "docs/guide.md")
         self.write(engine_repository, "fixtures/case/description.md")
-        add_settings(engine_repository, "lint", {"content_exempt_paths": ["docs/guide.md", "fixtures"]})
+        add_configuration(engine_repository, "lint", {"content_exempt_paths": ["docs/guide.md", "fixtures"]})
         assert self.ids(engine_repository) == []
 
     def test_an_exempt_directory_is_not_a_prefix_match(self, engine_repository: Path) -> None:
         self.write(engine_repository, "fixtures-old/case.md")
-        add_settings(engine_repository, "lint", {"content_exempt_paths": ["fixtures"]})
+        add_configuration(engine_repository, "lint", {"content_exempt_paths": ["fixtures"]})
         assert self.ids(engine_repository) == [("CONTENT_OUTSIDE_KINDS", "fixtures-old/case.md")]
 
 
@@ -721,15 +721,15 @@ class TestRepository:
 
     def test_a_check_set_to_off_reports_nothing(self, engine_repository: Path) -> None:
         (engine_repository / "engine.yaml").unlink()
-        add_settings(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "ENGINE_IDENTITY": "off"}})
+        add_configuration(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "ENGINE_IDENTITY": "off"}})
         assert lint(engine_repository) == []
 
     def test_cli_exit_codes(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert lint_main([str(engine_repository)]) == 0
-        add_settings(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "ENGINE_IDENTITY": "warning"}})
+        add_configuration(engine_repository, "lint", {"checks": {"BARE_SLUG": "warning", "ENGINE_IDENTITY": "warning"}})
         (engine_repository / "engine.yaml").unlink()
         assert lint_main([str(engine_repository)]) == 0
         assert lint_main([str(engine_repository), "--strict"]) == 1
-        settings_path(engine_repository, "lint").write_text("governed_dirs: [unclosed\n", encoding="utf-8")
+        configuration_path(engine_repository, "lint").write_text("governed_dirs: [unclosed\n", encoding="utf-8")
         assert lint_main([str(engine_repository)]) == 2
         assert "WARN ENGINE_IDENTITY" in capsys.readouterr().out

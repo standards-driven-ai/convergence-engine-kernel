@@ -18,7 +18,7 @@ engine-standard-module = "convergence_engine_kernel.modules.cli:main"
 engine-context-retrieval = "convergence_engine_kernel.context_retrieval.cli:main"
 engine-versions = "convergence_engine_kernel.versions.cli:main"
 engine-migrate = "convergence_engine_kernel.migrations.cli:main"
-engine-config = "convergence_engine_kernel.settings.cli:main"
+engine-config = "convergence_engine_kernel.configuration.cli:main"
 engine-signal = "convergence_engine_kernel.messages.cli:main"
 engine-catalog = "convergence_engine_kernel.discovery.cli:main"
 engine-measure = "convergence_engine_kernel.measures.cli:main"
@@ -51,7 +51,7 @@ packages = ["src/convergence_engine_kernel"]
 "record-kinds.yaml" = "convergence_engine_kernel/kernel_data/record-kinds.yaml"
 # The kernel's settings defaults (the model pins among them) and the agent definitions every repository runs; what the
 # resolver knows of each key is in registries/configuration-keys.md.
-"settings-defaults" = "convergence_engine_kernel/kernel_data/settings-defaults"
+"configuration-defaults" = "convergence_engine_kernel/kernel_data/configuration-defaults"
 ".kernel-agent-definitions" = "convergence_engine_kernel/kernel_data/.kernel-agent-definitions"
 "decisions" = "convergence_engine_kernel/kernel_data/decisions"
 "backlog" = "convergence_engine_kernel/kernel_data/backlog"

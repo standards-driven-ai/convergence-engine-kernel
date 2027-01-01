@@ -3,7 +3,7 @@ is not available. Pure.
 
 A role names a capability grade (`registry:capability-grades`) or `standard`, never a model. The kernel ships, for
 each discipline (`default` stands for every discipline not named), each harness's models at each grade, several
-allowed, in order of preference, and the grade that is standard for that discipline (`settings-defaults/harness.yaml`).
+allowed, in order of preference, and the grade that is standard for that discipline (`configuration-defaults/harness.yaml`).
 A repository replaces any list, and any discipline's standard grade, in its `engine-managed/harness.yaml`; a person lists
 the models their plan or provider lacks in the git-ignored `local/harness.yaml`. A grade offers every pinned model
 not listed unavailable, the first being the default and the lead free to choose another; a grade with none falls to

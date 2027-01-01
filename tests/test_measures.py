@@ -12,7 +12,7 @@ from convergence_engine_kernel.measures import events, report, sources, switches
 from convergence_engine_kernel.measures.cli import main as measure_main
 from convergence_engine_kernel.measures.events import MeasureEvent, validated_fields
 from convergence_engine_kernel.measures.report import AddedDecision, RunLogSummary, StandardUse
-from tests.conftest import settings_path, write_settings
+from tests.conftest import configuration_path, write_configuration
 
 NOW = datetime.datetime(2026, 12, 7, 12, 0, tzinfo=datetime.UTC)
 
@@ -207,11 +207,11 @@ def repository(tmp_path: Path) -> Path:
     (root / ".engine-context-retrieval" / "calls.jsonl").write_text(json.dumps({"paths": ["registries/terms.md"]}) + "\nbad\n")
     git(root.parent, "init", "-q", "-b", "main", str(root))
     every_measure = {slug.replace("-", "_"): True for slug in report.MEASURE_TITLES}
-    write_settings(root, "measurement", every_measure, "group-managed")
+    write_configuration(root, "measurement", every_measure, "group-managed")
     (root / "workspace.yaml").write_text(
         "workspace_uuid: 00000000-0000-4000-8000-000000000077\nworkspace_slug: group\nworkspace_name: Group\n"
     )
-    commit(root, "guidelines", "registries", "decisions", "guard-log", "notes.md", ".engine-settings", "workspace.yaml")
+    commit(root, "guidelines", "registries", "decisions", "guard-log", "notes.md", ".engine-configuration", "workspace.yaml")
     return root
 
 
@@ -222,8 +222,8 @@ def commit(root: Path, *paths: str) -> None:
 
 
 def turn_off_the_groups_switches(root: Path) -> None:
-    settings_path(root, "measurement", "group-managed").unlink()
-    commit(root, ".engine-settings")
+    configuration_path(root, "measurement", "group-managed").unlink()
+    commit(root, ".engine-configuration")
 
 
 class TestSources:
@@ -280,8 +280,8 @@ class TestCommand:
 
     def test_a_member_turns_a_measure_on_for_themselves_only(self, repository: Path) -> None:
         turn_off_the_groups_switches(repository)
-        write_settings(repository, "measurement", {"blind_reader_agreement": True}, f"members/{MEMBER}")
-        commit(repository, ".engine-settings")
+        write_configuration(repository, "measurement", {"blind_reader_agreement": True}, f"members/{MEMBER}")
+        commit(repository, ".engine-configuration")
         assert measure_main(["--root", str(repository), "--member-uuid", OTHER_MEMBER, "record", "blind-readers", "--agreed", "no"]) == 0
         assert not (repository / ".engine-measures" / "events.jsonl").exists()
         assert measure_main(["--root", str(repository), "--member-uuid", MEMBER, "record", "blind-readers", "--agreed", "no"]) == 0

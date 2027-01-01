@@ -5,12 +5,12 @@ title: "Configuration Combining Rules"
 record_schema_version: 1
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every setting is read through one layered resolver, from one settings directory per repository"}
+  - {record_kind: decision, record_uuid: 1fe82790-5d8b-428a-87c6-ce87e1b63feb, record_title: "Every configuration key is read through one layered resolver, from one configuration directory per repository"}
 ---
 
 # Configuration Combining Rules
 
-How a layer's value for a setting combines with the value beneath it: a key's `combines` among its facts in `registry:configuration-keys`, with the value a key that gives none takes in `pattern:settings-directory` § A key's facts (why: `decision:2026-12-19-every-setting-is-read-through-one-layered-resolver-from-one-settings-directory`).
+How a layer's value for a setting combines with the value beneath it: a key's `combines` among its facts in `registry:configuration-keys`, with the value a key that gives none takes in `pattern:configuration-directory` § A key's facts (why: `decision:2026-12-19-every-configuration-key-is-read-through-one-layered-resolver-from-one-configuration-directory`).
 
 | Value | Meaning |
 | --- | --- |
