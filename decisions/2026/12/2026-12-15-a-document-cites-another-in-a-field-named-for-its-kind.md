@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-15
 concerns: [vocabulary, decision-records]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 9cd67ee4-b9e5-4616-8160-1bb713aa11de, document_title: "Each relationship a document states is a typed header field of its own", section: Decision}
   - {document_kind: decision, document_uuid: f380b5b6-3310-4dea-a305-a71944883c33, document_title: "The kernel's document kinds and their fields", section: Decision}
