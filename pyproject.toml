@@ -24,6 +24,7 @@ engine-catalog = "convergence_engine_kernel.discovery.cli:main"
 engine-measure = "convergence_engine_kernel.measures.cli:main"
 engine-stop-guard = "convergence_engine_kernel.stop_guard.cli:main"
 engine-harness = "convergence_engine_kernel.harness.cli:main"
+engine-surface-lock = "convergence_engine_kernel.surface_locks.cli:main"
 
 [dependency-groups]
 dev = [

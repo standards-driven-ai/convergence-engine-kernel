@@ -77,6 +77,11 @@ tasks:
     cmds:
       - uv run --frozen engine-harness {{.CLI_ARGS}}
 
+  surface-lock:
+    desc: "Take, release or list the locks on the surfaces a record states in `locks:` (task surface-lock -- take|release|list …; pattern:exclusive-surface-lock)"
+    cmds:
+      - uv run --frozen engine-surface-lock {{.CLI_ARGS}}
+
   stop-guard:
     desc: "What a session still owes, and whether it may stop (task stop-guard -- check|decide --session-id …; task stop-guard -- --help)"
     cmds:
