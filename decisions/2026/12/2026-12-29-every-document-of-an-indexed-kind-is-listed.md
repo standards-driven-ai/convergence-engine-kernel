@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-29
 concerns: [repository-structure]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 ---
 
 # Every document of an indexed kind is listed: its index is created where missing, and a standard module's documents sit in a section of their own
