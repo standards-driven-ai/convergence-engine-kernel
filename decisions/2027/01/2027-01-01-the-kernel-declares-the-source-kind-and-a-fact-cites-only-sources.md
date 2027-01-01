@@ -25,7 +25,7 @@ cites_decisions:
 3. **A source is never edited once saved.** Its text after the header must equal the text of the commit that first added it (`SOURCE_UNEDITED`); what was received later is a new source.
 4. **A fact cites only sources**, in `cited_sources`, and a source cites no fact: no source field may name one.
 5. **The rest of the design stays open** in `backlog:source-documents`: the standing and fading from usual context, the privacy gate, a template per form, the form for a test result, and the topics a workspace owns.
-6. **Evidence a Change gathered is a source**, with what it shows in a fact citing it; the measurement held in `change:an-assumptions-files-come-from-its-commits-and-it-names-its-gap` is moved so.
+6. **The measurement held in `change:an-assumptions-files-come-from-its-commits-and-it-names-its-gap` becomes a source**, with what it shows in a fact citing it, and the Decision that rested on it cites the fact.
 
 ## Rationale
 
