@@ -15,6 +15,7 @@ conforms_to:
   - {document_kind: registry, document_uuid: 19bc8e43-66df-4e1a-b870-5a64572d3074, document_title: "Configuration Keys", version: v1+0291ef}
   - {document_kind: guideline, document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, document_title: "Changes and Commits", section: "Merge Policy", version: v1+957424}
   - {document_kind: guideline, document_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, document_title: "Shapes and Migrations", version: v1+136a42}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # A Change names the records it covers, what asked for it and the engine that recorded it
