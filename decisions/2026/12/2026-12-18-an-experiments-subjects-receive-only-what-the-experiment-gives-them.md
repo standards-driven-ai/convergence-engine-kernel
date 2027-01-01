@@ -6,7 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-18
 concerns: [session-conduct]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-19, stated_at: "2026-12-19T00:30:00Z", corrected_in: [01770c75e6b289ba3d560b32844909c84befd561]}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-19, stated_at: "2026-12-19T00:30:00Z", corrected_in: [01770c75e6b289ba3d560b32844909c84befd561, 8b8040d2f53e8cf511b3798a821f70828e229216]}
 revises:
   - {document_kind: decision, document_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, document_title: "A stop guard blocks a session that still owes work", section: Decision}
   - {document_kind: decision, document_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, document_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade", section: Decision}
