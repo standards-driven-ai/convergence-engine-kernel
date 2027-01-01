@@ -15,11 +15,11 @@ cites_decisions:
 
 ## Challenge Statement
 
-Acting on a member's confirmed intent was a Software Product rule, and whether it belongs to Product alone was open; an answer held only in Product's backlog would reach no other engine. Engines also run in chains, where one engine's result is the next engine's input; a rule that each engine confirms intent for itself would have every engine in a chain ask the member the same question.
+Acting on a member's confirmed intent was one engine's rule, and whether it belongs to Product alone was open; an answer held only in Product's backlog would reach no other engine. Engines also run in chains, where one engine's result is the next engine's input; a rule that each engine confirms intent for itself would have every engine in a chain ask the member the same question.
 
 ## Decision
 
-- Every engine acts on the member's confirmed intent, not only Software Product.
+- Every engine acts on the member's confirmed intent, not only the engine that first held the rule.
 - In a chain, the intent may already be settled before an engine is called; the engine then acts on the intent it receives rather than confirming it again.
 - Before a result passes to another engine or is committed, it is fully settled and every applicable check has run.
 
@@ -54,7 +54,7 @@ Every engine acts on confirmed intent; in a chain the intent may arrive settled;
 
 ### Product's rule only
 
-Keep acting on confirmed intent as a Software Product standard.
+Keep acting on confirmed intent as one engine's standard.
 
 **Advantages**
 

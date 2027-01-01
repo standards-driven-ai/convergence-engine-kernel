@@ -25,7 +25,7 @@ The names in use for the framework's checks did not say how a check runs: "typed
 - **Names.** `rule-based checks` are programs, each one lint check. `closed-question guardrails` ask a model closed questions with fixed answers; "closed question" names one such question. `model-run guardrails` covers every other guardrail a model runs, and the wider framing. More precise names for kinds of model-run guardrails may come later.
 - **Rule-based checks everywhere.** The kernel's rule-based checks are Python and ship with the kernel, so they are available in every engine.
 - **Posture.** `posture` replaces `stance` everywhere.
-- **Postures are a kernel concept for every engine.** Any engine may ship postures, not only one for software products. Every posture has one shape, held in the kernel: a value, a name, a goal, a rationale, what it does and what it does not do, advantages and disadvantages, where it excels and where it falls short. A workspace may override a shipped posture whole or add its own, never loosening a rule an engine holds in every posture. What a posture applies to, and how one is selected, are each engine's own standards (`guideline:postures`).
+- **Postures are a kernel concept for every engine.** Any engine may ship postures, not only one. Every posture has one shape, held in the kernel: a value, a name, a goal, a rationale, what it does and what it does not do, advantages and disadvantages, where it excels and where it falls short. A workspace may override a shipped posture whole or add its own, never loosening a rule an engine holds in every posture. What a posture applies to, and how one is selected, are each engine's own standards (`guideline:postures`).
 
 ## Rationale
 
@@ -35,7 +35,7 @@ Rule-based checks are only independent evidence where they can run, so they ship
 
 The same test of fit decided between posture and stance. The cost of renaming is not a reason to keep a name, and renaming across the repositories is work agents can do in one pass; a name is kept only if it is the better one. Posture is: it fits a product's or a request's default way of working as well as a person's, and lets someone hold a default approach (building scalable, reliable products, say) while varying it for a quick experimental app. Stance fits a person's position better than a product's, and a stance is itself a kind of posture.
 
-A default way of working is not particular to one discipline: a group may want an experiment's content released quickly or a lasting product designed with care, whichever engine does the work. Holding the posture shape in the kernel lets every engine ship postures in one form that every session reads the same way, and lets a workspace override any engine's postures by one rule, instead of each engine defining its own shape that then drifts from the others.
+A default way of working is not particular to one discipline: a group may want an experiment's results published quickly or a lasting product designed with care, whichever engine does the work. Holding the posture shape in the kernel lets every engine ship postures in one form that every session reads the same way, and lets a workspace override any engine's postures by one rule, instead of each engine defining its own shape that then drifts from the others.
 
 **When to revisit:** when the kinds of model-run guardrails are named more precisely (`backlog:precise-names-for-model-run-guardrails`).
 
@@ -93,7 +93,7 @@ The kernel's `guideline:postures` holds the shape and the override rule; each en
 **Advantages**
 
 - One shape and one override rule for every engine's postures, so a session reads any of them the same way.
-- An engine that is not about software products can ship postures without inventing a form.
+- An engine in any discipline can ship postures without inventing a form.
 
 **Disadvantages**
 
