@@ -7,16 +7,18 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.errors import MalformedRecord
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, is_workspace, members_and_grants_govern
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import ForbiddenTerm
 from convergence_engine_kernel.lint.findings import CHECK_IDS, DEFAULT_SEVERITIES, FAIL_CLOSED_CHECK_IDS, NOTICE_CHECK_IDS, SEVERITIES
 from convergence_engine_kernel.lint.text_checks import CITATION_TOKEN
 from convergence_engine_kernel.record_kinds import RecordKinds
+from convergence_engine_kernel.settings import read_settings
+from convergence_engine_kernel.settings.resolution import ENGINE_MANAGED, settings_file
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 LINT_SECTION = "lint"  # how messages name the section
-ENGINE_LINT_SETTINGS = ".engine-settings/engine-managed/lint.yaml"  # where a repository changes the lint section
+ENGINE_LINT_SETTINGS = settings_file(ENGINE_MANAGED, LINT_SECTION)  # where a repository changes the lint section
 _REPOSITORY_KEYS = ("personal_data_permitted", "grants_required_from_on", "grant_expiry_required")
 _KEYS = (
     "governed_dirs",
@@ -67,14 +69,19 @@ class LintConfig:
 
     @property
     def is_workspace(self) -> bool:
-        """A workspace names its identity file; the kernel, the standards repository, an engine and the steward do not."""
-        return self.workspace_identity_file is not None
+        """A workspace by its settings alone, naming its identity file, whatever files it holds: the checks that keep a
+        workspace's records out of an engine or the kernel read this, so a committed `workspace.yaml` never opens them."""
+        return is_workspace(holds_workspace_identity=False, workspace_identity_file=self.workspace_identity_file)
 
     def members_and_grants_govern(self, root: Path) -> bool:
         """Whether members and grants govern the repository at `root`: it is a workspace, by its settings or its identity
         file, or names the workspace that holds them. In an official repository they do not, so its marks name no grant
         (guideline:members-and-grants § Where Members and Grants Are Read, 1)."""
-        return self.is_workspace or self.members_and_grants_workspace_uuid is not None or (root / WORKSPACE_IDENTITY_FILE).is_file()
+        return members_and_grants_govern(
+            holds_workspace_identity=(root / WORKSPACE_IDENTITY_FILE).is_file(),
+            workspace_identity_file=self.workspace_identity_file,
+            members_and_grants_workspace_uuid=self.members_and_grants_workspace_uuid,
+        )
 
 
 def _string_list(raw: dict[str, Any], key: str) -> tuple[str, ...]:
@@ -193,27 +200,41 @@ def _grant_settings(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str | None:
-    """The members_and_grants_workspace_uuid a lint settings file's text names; None when the file is absent or names
-    none. MalformedRecord, naming `source`, when it does not parse or the value is not a workspace's UUID."""
+@dataclass(frozen=True)
+class WorkspaceSettings:
+    """What a lint settings file says of the repository's workspace: its identity file, and the workspace holding its
+    members and grants."""
+
+    workspace_identity_file: str | None = None
+    members_and_grants_workspace_uuid: str | None = None
+
+
+def workspace_settings_in(text: str | None, source: str) -> WorkspaceSettings:
+    """What a lint settings file's text says of the repository's workspace; nothing when the file is absent or empty.
+    MalformedRecord, naming `source`, when it does not parse or a value is not of its kind."""
     if text is None:
-        return None
+        return WorkspaceSettings()
     try:
         raw = load_yaml(text)
     except YAMLError as error:
         raise MalformedRecord(f"{LINT_SECTION} {source} does not parse: {str(error).splitlines()[0]}") from error
     if raw is None:
-        return None
+        return WorkspaceSettings()
     if not isinstance(raw, dict):
         raise MalformedRecord(f"{LINT_SECTION} {source} must be a mapping")
-    workspace_uuid: str | None = _grant_settings(raw)["members_and_grants_workspace_uuid"]
-    return workspace_uuid
+    settings = _grant_settings(raw)
+    return WorkspaceSettings(settings["workspace_identity_file"], settings["members_and_grants_workspace_uuid"])
+
+
+def members_and_grants_workspace_uuid_in(text: str | None, source: str) -> str | None:
+    """The members_and_grants_workspace_uuid a lint settings file's text names; None when the file is absent or names
+    none. MalformedRecord, naming `source`, when it does not parse or the value is not a workspace's UUID."""
+    return workspace_settings_in(text, source).members_and_grants_workspace_uuid
 
 
 def read_config(root: Path, kinds: RecordKinds, provider_check_ids: frozenset[str] = frozenset(), project: str | None = None) -> LintConfig:
     """The lint configuration through the settings' layers: the kernel's defaults, the repository's `engine-managed/`
     and, for a project, the project's own over them (`guideline:configuration` § Layers)."""
-    from convergence_engine_kernel.settings import read_settings  # the settings read members and grants, which lint checks
 
     settings = read_settings(root, project=project)
     raw = settings.section("lint")

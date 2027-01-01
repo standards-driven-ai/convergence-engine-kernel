@@ -928,7 +928,7 @@ class TestLint:
         write(engine_repository / ".engine-settings/wiring/review.yaml", {})
         findings = [finding for finding in lint(engine_repository) if finding.check_id in {"SETTINGS_FILE", "CONFIGURATION_DESCRIBED"}]
         messages = " ".join(finding.message for finding in findings)
-        assert "`colour` is not a key" in messages and "`default_mode` is one of" in messages and "no layer reads" in messages
+        assert "`colour` is not a key" in messages and "`review.default_mode` is one of" in messages and "no layer reads" in messages
 
     def test_an_old_layout_file_is_found_naming_the_move(self, engine_repository: Path) -> None:
         (engine_repository / "policies").mkdir()

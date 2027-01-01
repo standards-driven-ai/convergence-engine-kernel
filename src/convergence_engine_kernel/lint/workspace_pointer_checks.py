@@ -9,15 +9,16 @@ from collections.abc import Callable, Iterable
 from fnmatch import fnmatch
 from pathlib import PurePosixPath
 
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.settings.resolution import LOCAL_DIRECTORY, SETTINGS_DIRECTORY
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 CHECK_ID = "WORKSPACE_PATH_TRACKED"
-LOCAL_SETTINGS_DIRECTORY = ".engine-settings/local/"
+LOCAL_SETTINGS_DIRECTORY = f"{SETTINGS_DIRECTORY}/{LOCAL_DIRECTORY}/"
 # The layout before the settings directory named a checkout's local files so, and an engine may still keep one so
 # (`.engine-workspace.local.yaml`).
 LOCAL_FILE_PATTERN = ".engine-*.local.yaml"
-WORKSPACE_IDENTITY_FILE = "workspace.yaml"
 WORKSPACE_DIRECTORY_FILE = "workspaces.yaml"
 
 LOCAL_FILE = (

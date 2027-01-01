@@ -8,33 +8,24 @@ from typing import Any
 
 from convergence_engine_kernel.declarations import RECORD_SCHEMA_VERSION_FIELD, is_schema_version
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
-from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import headings, lines_outside_fences
-from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, OLDER_SHAPE_HINT
+from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
 from convergence_engine_kernel.modules.engine_slots import (
     STANDARDS_DEFAULT_BUNDLE_FIELD,
     STANDARDS_SLOTS_FIELD,
     default_bundle_problems,
     standards_slot_problems,
 )
+from convergence_engine_kernel.ratification_marks import mark_problems
+from convergence_engine_kernel.record_fields import as_date, is_repository_path, is_text, is_time, reference_object_problem
 from convergence_engine_kernel.record_kinds import (
     ENGINE_FIELDS,
     ENGINE_UUID_VERSION,
-    GRANT_KIND,
-    GRANT_UUID_VERSION,
-    RATIFIED_COVERAGE_FIELD,
-    RATIFIED_FIELDS,
-    RATIFIED_GRANT_FIELD,
-    RATIFIED_SOURCE_FIELD,
-    RATIFIED_STATEMENT_FIELD,
     READ_AT_COMMIT_FIELD,
-    REFERENCE_OBJECT_FIELDS,
-    REFERENCE_OBJECT_OPTIONAL_FIELDS,
     RELATIONSHIP_FIELDS,
     REPOSITORY_SCOPE,
-    RETIRED_MARK_FIELDS,
     RUN_LOG_FILE_NAME,
     RUN_LOG_OPTIONAL_FIELDS,
     RUN_LOG_REQUIRED_FIELDS,
@@ -48,25 +39,10 @@ from convergence_engine_kernel.record_kinds import (
 )
 from convergence_engine_kernel.standings import Relationships
 from convergence_engine_kernel.utc_times import UTC_TIME_EXAMPLE, as_aware_time, not_in_utc_message, times_not_in_utc
-from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION
-from convergence_engine_kernel.versions.citations import is_full_commit, read_point_problem
+from convergence_engine_kernel.versions.citations import is_full_commit
+from convergence_engine_kernel.vocabularies import Vocabularies
 
-CAPABILITY_PATTERN = SLUG_PATTERN
-CITATION_PATTERN = re.compile(r"^`?(?P<prefix>[a-z][a-z0-9-]*):(?P<slug>[a-z0-9][a-z0-9.-]*)`?$")
-_URL = re.compile(r"^https?://\S+$")
-# A session's ID or address: never part of a mark, which holds the time, the member and the words.
-SESSION_REFERENCE = re.compile(r"(?i)\bsession_[0-9a-z]{6,}|/sessions?/|[?&]session(?:_?id)?=")
 _KIND_PREFIX = re.compile(r"^[a-z][a-z0-9-]*:")
-
-
-@dataclass(frozen=True)
-class Vocabularies:
-    """The values of each vocabulary registry, by its slug."""
-
-    values: Mapping[str, frozenset[str]]
-
-    def of(self, registry_slug: str) -> frozenset[str]:
-        return self.values.get(registry_slug, frozenset())
 
 
 # Paths fields that may name a file no longer present: a Change names the files it deleted.
@@ -124,48 +100,6 @@ class ForbiddenTerm:
     say_instead: str
 
 
-def as_date(value: Any) -> datetime.date | None:
-    if isinstance(value, datetime.date) and not isinstance(value, datetime.datetime):
-        return value
-    if isinstance(value, str) and len(value) == 10:
-        try:
-            return datetime.date.fromisoformat(value)
-        except ValueError:
-            return None
-    return None
-
-
-def _is_time(value: Any) -> bool:
-    if isinstance(value, datetime.datetime):
-        return True
-    if isinstance(value, str):
-        try:
-            datetime.datetime.fromisoformat(value)
-        except ValueError:
-            return False
-        return "T" in value
-    return False
-
-
-def is_text(value: Any) -> bool:
-    return isinstance(value, str) and value.strip() != "" and "\n" not in value.strip()
-
-
-def _is_repository_path(value: Any) -> bool:
-    return is_text(value) and not value.startswith("/") and ".." not in value.split("/") and not _URL.match(value)
-
-
-def source_problem(value: Any) -> str | None:
-    """A mark's `source` names where it was signed: a URL, a repository path, or a cited record; never a session."""
-    if not is_text(value):
-        return "must name, on one line, where the member signed"
-    if SESSION_REFERENCE.search(value):
-        return "never names a session's ID or address: a mark holds the time, the member and the words"
-    if _URL.match(value) or CITATION_PATTERN.match(value) or ("/" in value and _is_repository_path(value)):
-        return None
-    return "must be a URL, a repository path, or a cited record (`kind:slug`), so it resolves"
-
-
 def _vocabulary_list_problem(value: Any, allowed: frozenset[str]) -> str | None:
     if not isinstance(value, list) or not value:
         return "must be a non-empty list"
@@ -173,30 +107,6 @@ def _vocabulary_list_problem(value: Any, allowed: frozenset[str]) -> str | None:
         return "lists a value more than once"
     unknown = [str(item) for item in value if item not in allowed]
     return f"holds values not in its registry: {', '.join(unknown)}" if unknown else None
-
-
-def _reference_object_problem(entry: Any, versions: Mapping[str, int], allowed_extra: tuple[str, ...]) -> str | None:
-    allowed_keys = set(REFERENCE_OBJECT_FIELDS + REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra)
-    if not isinstance(entry, dict) or not set(REFERENCE_OBJECT_FIELDS) <= set(entry) or not set(entry) <= allowed_keys:
-        optional = REFERENCE_OBJECT_OPTIONAL_FIELDS + allowed_extra
-        return f"holds exactly {', '.join(REFERENCE_OBJECT_FIELDS)}, and optionally {', '.join(optional)}"
-    record_kind, record_uuid = entry["record_kind"], entry["record_uuid"]
-    if record_kind not in versions:
-        return f"record_kind `{record_kind}` is not a known kind ({', '.join(versions)})"
-    if uuid_version(record_uuid) != versions[record_kind]:
-        return f"record_uuid must be the {record_kind}'s own lowercase version {versions[record_kind]} UUID"
-    if not is_text(entry["record_title"]):
-        return "record_title must be the referenced record's title, on one line"
-    if "section" in entry and "part" in entry:
-        return "names at most one of section and part"
-    for key in ("section", "part"):
-        if key in entry and not is_text(entry[key]):
-            return f"{key} must be one line of text"
-    if "workspace_uuid" in entry and uuid_version(entry["workspace_uuid"]) != 4:
-        return "workspace_uuid must be the workspace's lowercase version 4 UUID"
-    if "read_after_change_uuid" in entry and uuid_version(entry["read_after_change_uuid"]) != CHANGE_UUID_VERSION:
-        return "read_after_change_uuid must be the Change's lowercase version 7 UUID"
-    return read_point_problem(entry)
 
 
 def _as_reference(field_name: str, entry: dict[str, Any]) -> RecordReference:
@@ -227,93 +137,6 @@ class _RecordContext:
         self.findings.append(Finding(check_id, self.path, message))
 
 
-@dataclass(frozen=True)
-class RatificationMark:
-    """A member's approval: of a record (`ratified`) or of a permission (such as a review configuration's)."""
-
-    member_uuid: str
-    capability: str
-    grant: Mapping[str, Any] | None
-    ratified_on: datetime.date
-    source: str | None
-    stated_at: datetime.datetime | None = None
-    covered_as: Mapping[str, Any] | None = None
-
-
-def mark_problems(mark: Any, capability: str | None) -> list[str]:
-    """What is wrong with a mark, each as a phrase; empty when it is well formed.
-
-    `{member_uuid, capability, ratified_on, source}`; in a workspace also `grant` and `covered_as`, together. A mark made by the
-    member stating the approval to an agent holds `stated_at` (the statement's time, in UTC) in place of `source`; signing
-    later proves it. No mark names a session or keeps the member's words.
-    """
-    allowed = {*RATIFIED_FIELDS, RATIFIED_GRANT_FIELD, RATIFIED_SOURCE_FIELD, RATIFIED_STATEMENT_FIELD, RATIFIED_COVERAGE_FIELD}
-    if isinstance(mark, dict) and (retired := [name for name in RETIRED_MARK_FIELDS if name in mark]):
-        return [f"{', '.join(retired)} is no longer recorded: a mark keeps no words of the approval;{OLDER_SHAPE_HINT}"]
-    if not isinstance(mark, dict) or not set(RATIFIED_FIELDS) <= set(mark) or not set(mark) <= allowed:
-        return [
-            f"holds exactly {', '.join(RATIFIED_FIELDS)}; in a workspace, {RATIFIED_GRANT_FIELD} with {RATIFIED_COVERAGE_FIELD}; "
-            f"and {RATIFIED_SOURCE_FIELD}, "
-            f"or for a stated approval {RATIFIED_STATEMENT_FIELD}"
-        ]
-    problems = []
-    if uuid_version(mark["member_uuid"]) != 4:
-        problems.append("member_uuid must be the member's lowercase version 4 UUID")
-    if not isinstance(mark["capability"], str) or not CAPABILITY_PATTERN.match(mark["capability"]):
-        problems.append("capability names one capability (lowercase words joined by hyphens)")
-    elif capability is not None and mark["capability"] != capability:
-        problems.append(f"capability must be `{capability}`, not `{mark['capability']}`")
-    has_grant = RATIFIED_GRANT_FIELD in mark
-    grant = mark.get(RATIFIED_GRANT_FIELD)
-    if has_grant and grant is None:
-        problems.append(f"grant is left out when the mark names none, never null;{OLDER_SHAPE_HINT}")
-    elif has_grant and (grant_problem := _reference_object_problem(grant, {GRANT_KIND: GRANT_UUID_VERSION}, ())):
-        problems.append(f"grant is a reference object to a grant that {grant_problem}")
-    elif has_grant != (RATIFIED_COVERAGE_FIELD in mark):
-        problems.append(f"{RATIFIED_COVERAGE_FIELD} is recorded exactly when the mark names a grant")
-    elif grant is not None:
-        problems.extend(covered_as_problems(mark[RATIFIED_COVERAGE_FIELD]))
-    ratified_on = as_date(mark["ratified_on"])
-    if ratified_on is None:
-        problems.append("ratified_on must be a date (YYYY-MM-DD)")
-    stated = RATIFIED_STATEMENT_FIELD in mark
-    if stated and RATIFIED_SOURCE_FIELD in mark:
-        problems.append(f"a stated approval records {RATIFIED_STATEMENT_FIELD}, not {RATIFIED_SOURCE_FIELD}")
-    elif not stated and RATIFIED_SOURCE_FIELD not in mark:
-        problems.append(f"{RATIFIED_SOURCE_FIELD} names where the member signed, unless the approval was stated")
-    elif RATIFIED_SOURCE_FIELD in mark and (problem := source_problem(mark[RATIFIED_SOURCE_FIELD])):
-        problems.append(f"{RATIFIED_SOURCE_FIELD} {problem}")
-    if stated:
-        problems.extend(_statement_problems(mark[RATIFIED_STATEMENT_FIELD], ratified_on))
-    return problems
-
-
-def _statement_problems(raw_stated_at: Any, ratified_on: datetime.date | None) -> list[str]:
-    stated_at = as_aware_time(raw_stated_at)
-    if stated_at is None:
-        return [f"stated_at must be a date and time in UTC (ISO 8601, {UTC_TIME_EXAMPLE})"]
-    if ratified_on is not None and stated_at.astimezone(datetime.UTC).date() != ratified_on:
-        return ["stated_at falls on ratified_on, both in UTC"]
-    return []
-
-
-def ratification_mark(mark: dict[str, Any]) -> RatificationMark:
-    """The mark as a value; call only on a mark `mark_problems` found nothing wrong with."""
-    stated_at = as_aware_time(mark.get("stated_at"))
-    ratified_on = as_date(mark["ratified_on"])
-    if ratified_on is None:
-        raise ValueError("ratification_mark needs a mark mark_problems accepted")
-    return RatificationMark(
-        mark["member_uuid"],
-        mark["capability"],
-        mark.get(RATIFIED_GRANT_FIELD),
-        ratified_on,
-        mark.get(RATIFIED_SOURCE_FIELD),
-        stated_at,
-        mark.get(RATIFIED_COVERAGE_FIELD),
-    )
-
-
 def _check_mark(context: _RecordContext, mark: Any) -> None:
     for problem in mark_problems(mark, context.kind.signed_by):
         context.report("RATIFICATION_MARK", f"ratified: {problem}")
@@ -325,7 +148,7 @@ def _check_references(context: _RecordContext, declared: FieldDeclaration, value
         return
     entries = [value] if declared.field_type == "reference" else value
     for position, entry in enumerate(entries, start=1):
-        problem = _reference_object_problem(entry, context.reference_versions, context.kind.reference_keys)
+        problem = reference_object_problem(entry, context.reference_versions, context.kind.reference_keys)
         label = declared.name if declared.field_type == "reference" else f"{declared.name} entry {position}"
         if problem:
             context.report("REFERENCE_OBJECT", f"{label}: a reference object {problem}")
@@ -351,7 +174,7 @@ def _value_problem(context: _RecordContext, declared: FieldDeclaration, value: A
     if field_type == "date":
         return None if as_date(value) is not None else "must be a date (YYYY-MM-DD)"
     if field_type == "time":
-        return None if _is_time(value) else "must be a date and time (ISO 8601)"
+        return None if is_time(value) else "must be a date and time (ISO 8601)"
     if field_type == "scope":
         if value == context.expected_scope:
             return None
@@ -369,7 +192,7 @@ def _value_problem(context: _RecordContext, declared: FieldDeclaration, value: A
         found = _vocabulary_list_problem(value, context.vocabularies.of(declared.vocabulary or ""))
         return f"{found} (registry:{declared.vocabulary})" if found else None
     if field_type == "paths":
-        return None if isinstance(value, list) and value and all(map(_is_repository_path, value)) else "must list repository paths"
+        return None if isinstance(value, list) and value and all(map(is_repository_path, value)) else "must list repository paths"
     if field_type == "commit":
         return None if is_full_commit(value) else "must be a full, lowercase commit hash"
     return None

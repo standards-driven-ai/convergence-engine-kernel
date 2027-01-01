@@ -32,7 +32,7 @@ A repository's settings files, the kernel's facts about each key, and the forms 
 | `local/{section}.yaml` | This checkout's own values; git-ignored, never committed |
 | `group-managed/{engine_slug}.yaml` | An engine's own settings, described in the engine's own registry |
 
-The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a file for every section but `machine`, whose values only this machine's settings hold. Nothing else belongs in `.engine-settings/`.
+The kernel's defaults are `settings-defaults/{section}.yaml` in the kernel, a file for every section but `machine`, whose values only this machine's settings hold. A standard module's settings are `{section}.yaml` files in the folder its manifest declares as `provides.settings` (`artifact-types/registry.md` § Standard Module Manifest), `settings/` by convention; a module that declares none sets nothing. Nothing else belongs in `.engine-settings/`.
 
 ### A key's facts
 

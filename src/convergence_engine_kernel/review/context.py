@@ -4,8 +4,8 @@ import re
 import shlex
 from collections.abc import Mapping
 
+from convergence_engine_kernel.git_repository import WORKING_TREE
 from convergence_engine_kernel.review.forbidden import ForbiddenStringMatch
-from convergence_engine_kernel.review.git import WORKING_TREE
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection
 from convergence_engine_kernel.review.sign_off import sign_off_line
 from convergence_engine_kernel.review.surfaces import path_surfaces

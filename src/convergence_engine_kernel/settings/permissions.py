@@ -9,17 +9,17 @@ workspace the grant names, through this machine's workspace directory.
 from pathlib import Path
 from typing import Any
 
+from convergence_engine_kernel.git_repository import WORKING_TREE
 from convergence_engine_kernel.grants.chain import chain_problems, grant_records
 from convergence_engine_kernel.grants.model import mark_from_fields
 from convergence_engine_kernel.grants.records import GrantVocabularies, read_members_and_grants
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, records_at
-from convergence_engine_kernel.lint.checks import RatificationMark, mark_problems, ratification_mark
-from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
-from convergence_engine_kernel.lint.runner import kernel_vocabularies
+from convergence_engine_kernel.ratification_marks import RatificationMark, mark_problems, ratification_mark
 from convergence_engine_kernel.record_kinds import kernel_kinds
-from convergence_engine_kernel.review.git import WORKING_TREE
 from convergence_engine_kernel.settings.keys import SettingKey
 from convergence_engine_kernel.settings.resolution import CheckMark
+from convergence_engine_kernel.settings.sources import WorkspaceReader, machine_workspace_reader
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 
 def parsed_mark(raw: Any, capability: str) -> tuple[RatificationMark | None, list[str]]:

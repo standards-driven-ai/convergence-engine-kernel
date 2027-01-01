@@ -11,13 +11,14 @@ import yaml
 
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
+from convergence_engine_kernel.lint.runner import lint_repository
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.scaffold.create import create_engine_repository
 from convergence_engine_kernel.settings.keys import kernel_settings_keys
 from convergence_engine_kernel.settings.merging import merged
 from convergence_engine_kernel.settings.old_layout import new_layout
 from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 KERNEL_REV = "0123456789abcdef0123456789abcdef01234567"
 

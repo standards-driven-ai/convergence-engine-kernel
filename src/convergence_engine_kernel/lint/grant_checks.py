@@ -6,35 +6,18 @@ on the default branch of the workspace that holds them, found through this machi
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems, grant_problems, grant_records, root_problems
 from convergence_engine_kernel.grants.coverage import record_coverage
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, LEFT_STATUS
 from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, read_mark, read_members_and_grants
-from convergence_engine_kernel.grants.workspaces import WorkspaceRecords, read_workspace_directory, read_workspace_records
-from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies
+from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.config import LintConfig
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds
-from convergence_engine_kernel.settings.sources import workspace_directory_file
+from convergence_engine_kernel.settings.sources import WorkspaceReader
 from convergence_engine_kernel.statements.coverage import signing_key_problems
-
-WorkspaceReader = Callable[[str], WorkspaceRecords]
-
-
-def machine_workspace_reader(root: Path) -> WorkspaceReader:
-    """Reads a workspace named in this machine's workspace directory, as `root`'s local settings name it; the directory
-    is read once, on first use."""
-    directory: dict[str, Path] | None = None
-
-    def read(workspace_uuid: str) -> WorkspaceRecords:
-        nonlocal directory
-        if directory is None:
-            directory = read_workspace_directory(workspace_directory_file(root))
-        return read_workspace_records(workspace_uuid, directory)
-
-    return read
+from convergence_engine_kernel.vocabularies import Vocabularies
 
 
 @dataclass

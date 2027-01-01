@@ -7,7 +7,7 @@ import pytest
 
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint import config as lint_config
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_record
+from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, check_record
 from convergence_engine_kernel.lint.configuration_checks import (
     CONFIGURATION_KEYS_REGISTRY,
     check_configuration_described,
@@ -21,6 +21,7 @@ from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, 
 from convergence_engine_kernel.review import config as review_config
 from convergence_engine_kernel.settings.keys import kernel_settings_keys
 from convergence_engine_kernel.stop_guard import conditions as stop_guard_conditions
+from convergence_engine_kernel.vocabularies import Vocabularies
 from tests.conftest import check_ids, fixed_uuid
 
 DECISION_REFERENCE = RecordReference("related_records", "decision", "00000000-0000-4000-8000-000000000001", "A ruling")

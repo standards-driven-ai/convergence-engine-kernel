@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.git_repository import git, main_checkout, repository_root
 from convergence_engine_kernel.measures import events, report, sources, switches
-from convergence_engine_kernel.review.git import git, main_checkout, repository_root
 
 EXIT_ERROR = 2
 

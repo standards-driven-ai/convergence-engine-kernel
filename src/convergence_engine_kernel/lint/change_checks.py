@@ -15,8 +15,9 @@ from yaml import YAMLError
 from convergence_engine_kernel.errors import MalformedRecord
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.lint.checks import RecordSummary, source_problem
+from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.findings import Finding
+from convergence_engine_kernel.record_fields import source_problem
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_line, sign_off_requirement
 from convergence_engine_kernel.settings.resolution import ResolvedSetting

@@ -1531,18 +1531,34 @@ class TestModuleSettings:
         entry = lock["modules"][0]
         return module_directory(root, entry["module_uuid"], entry["commit"])
 
+    def declare_settings(self, root: Path, folder: str = "settings") -> Path:
+        """Declare the cached module's settings folder in its manifest (`provides.settings`) and return the folder."""
+        manifest_path = self.locked_directory(root) / "module.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text())
+        manifest.setdefault("provides", {})["settings"] = folder
+        manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=False))
+        held = self.locked_directory(root) / folder
+        held.mkdir(parents=True, exist_ok=True)
+        return held
+
     def test_a_selected_modules_settings_are_read_in_their_layer(self, selected: Path) -> None:
         assert read_settings(selected).get("models.grade_fallback_order").value == "more-capable-first"
-        held = self.locked_directory(selected) / "settings/group-managed/models.yaml"
-        held.parent.mkdir(parents=True)
-        held.write_text("grade_fallback_order: less-capable-first\n")
+        (self.declare_settings(selected) / "models.yaml").write_text("grade_fallback_order: less-capable-first\n")
         found = read_settings(selected).get("models.grade_fallback_order")
         assert found.value == "less-capable-first" and found.sources[-1].layer == "module"
 
+    def test_the_declared_folder_is_the_one_read(self, selected: Path) -> None:
+        (self.declare_settings(selected, "defaults") / "models.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        assert read_settings(selected).get("models.grade_fallback_order").value == "less-capable-first"
+
+    def test_settings_a_module_does_not_declare_are_not_read(self, selected: Path) -> None:
+        held = self.locked_directory(selected) / "settings"
+        held.mkdir(parents=True)
+        (held / "models.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        assert read_settings(selected).get("models.grade_fallback_order").value == "more-capable-first"
+
     def test_a_key_a_module_may_not_set_is_refused(self, selected: Path) -> None:
-        held = self.locked_directory(selected) / "settings/group-managed/review.yaml"
-        held.parent.mkdir(parents=True)
-        held.write_text("base: elsewhere\n")
+        (self.declare_settings(selected) / "review.yaml").write_text("base: elsewhere\n")
         with pytest.raises(MalformedRecord, match="is not set here"):
             read_settings(selected).get("review.base")
 

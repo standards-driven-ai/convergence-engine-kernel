@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.git_repository import WORKING_TREE, git, main_checkout, repository_root
 from convergence_engine_kernel.review import cost_phases, cost_trends, costs
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
@@ -38,7 +39,6 @@ from convergence_engine_kernel.review.fixtures import (
     scored_answers,
     task_file_name,
 )
-from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkout, repository_root
 from convergence_engine_kernel.review.hybrid import compare, evaluation
 from convergence_engine_kernel.review.hybrid.report import run_json, run_markdown
 from convergence_engine_kernel.review.module_checks import (

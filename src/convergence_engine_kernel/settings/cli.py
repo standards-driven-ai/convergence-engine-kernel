@@ -244,9 +244,9 @@ def _value(setting: SettingKey, text: str) -> Any:
 def _may_change_root_signed(checkout: Path, member_uuid: str) -> bool:
     """Whether the member is the root, or holds a grant delegating governing settings files, on the group workspace's
     default branch."""
+    from convergence_engine_kernel.git_repository import default_branch
     from convergence_engine_kernel.grants.workspaces import records_at
     from convergence_engine_kernel.record_kinds import kernel_kinds
-    from convergence_engine_kernel.review.git import default_branch
     from convergence_engine_kernel.statements.gate import members_from
 
     branch = default_branch(checkout)
@@ -292,7 +292,7 @@ def _set(arguments: argparse.Namespace) -> int:
             if setting.section == section:
                 held = values.get(setting.key)  # a value's sub-properties, such as the group's precedence for members, are kept
                 values[setting.key] = {**held, VALUE: value} if isinstance(held, dict) and VALUE in held else value
-        problems = file_problems(keys, values, section, layer) + value_problems(keys, values, section)
+        problems = [problem.message for problem in file_problems(keys, values, section, layer)] + value_problems(keys, values, section)
         if problems:
             raise InvalidArgument(f"{relative}: " + "; ".join(problems))
         path.parent.mkdir(parents=True, exist_ok=True)

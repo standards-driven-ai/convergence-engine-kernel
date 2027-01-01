@@ -10,7 +10,6 @@ from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, UUID_VERSION_OF_CLASS, IdentityClass
 from convergence_engine_kernel.kernel_data import kernel_data_root
 from convergence_engine_kernel.lint.config import read_config
-from convergence_engine_kernel.lint.grant_checks import machine_workspace_reader
 from convergence_engine_kernel.lint.runner import known_capabilities, vocabularies_for
 from convergence_engine_kernel.markdown import table_values
 from convergence_engine_kernel.modules.held import held_check_ids
@@ -39,6 +38,7 @@ from convergence_engine_kernel.records.create import (
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.records.tables import sort_union_tables
 from convergence_engine_kernel.review.battery import members_for_signing
+from convergence_engine_kernel.settings.sources import machine_workspace_reader
 from convergence_engine_kernel.statements.sign import sign_statement
 
 

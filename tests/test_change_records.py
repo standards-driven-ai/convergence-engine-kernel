@@ -21,12 +21,12 @@ from convergence_engine_kernel.lint.change_checks import (
 )
 from convergence_engine_kernel.lint.checks import RecordSummary
 from convergence_engine_kernel.lint.config import read_config
-from convergence_engine_kernel.lint.runner import kernel_vocabularies
 from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
 from convergence_engine_kernel.records.create import create_change
 from convergence_engine_kernel.records.ratify import Ratification, ratify_record
 from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, OWNERS_REVIEW_SETTINGS, SignOffRequirement
 from convergence_engine_kernel.settings import ResolvedSetting, read_settings
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 from tests.conftest import write_as_old_file, write_settings
 from tests.test_grants import (
     DELEGATE,

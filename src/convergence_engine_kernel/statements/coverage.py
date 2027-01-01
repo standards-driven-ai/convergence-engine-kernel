@@ -19,12 +19,12 @@ from typing import Any
 from convergence_engine_kernel.grants.records import fields_of
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE
 from convergence_engine_kernel.record_kinds import MEMBER_KIND, RecordLocator
+from convergence_engine_kernel.settings.resolution import SETTINGS_DIRECTORY
 
 ReadBytes = Callable[[str], bytes | None]
 UNNAMED_SIGNER = "(a mark naming no member)"
 # `.engine-lint.yaml` and `.engine-review.yaml` are the settings files before `.engine-settings/`; removing one is governed too.
 GOVERNING_FILE_NAMES = (".engine-lint.yaml", ".engine-review.yaml", ".gitattributes", "record-kinds.yaml", SELECTION_FILE, LOCK_FILE)
-SETTINGS_DIRECTORY = ".engine-settings"
 # The settings files the root, or a member it delegated to, must sign: every engine-managed file but the harness's model
 # names, the group-managed files that set rules for a change, measure the group or change how the engines' tools work
 # (the group's own choice of a key the engines set), and every preset.

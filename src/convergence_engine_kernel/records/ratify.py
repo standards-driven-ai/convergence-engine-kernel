@@ -16,17 +16,18 @@ from typing import Any
 from convergence_engine_kernel.discovery.manifest import STANDARD_MODULES_DIRECTORY
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import split_front_matter, yaml_quoted
+from convergence_engine_kernel.git_repository import default_branch, file_at
 from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems, grant_problems, grant_records
 from convergence_engine_kernel.grants.coverage import record_coverage
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABILITY, UNNARROWED_COVERAGE, Coverage, Mark
 from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, grant_from_fields, read_members_and_grants
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
-from convergence_engine_kernel.lint.checks import Vocabularies, mark_problems
 from convergence_engine_kernel.lint.config import LintConfig
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
+from convergence_engine_kernel.ratification_marks import mark_problems
 from convergence_engine_kernel.record_kinds import GRANT_KIND, RELATIONSHIP_FIELDS, LocatedRecord, RecordKinds
-from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.utc_times import as_aware_time, utc_text
+from convergence_engine_kernel.vocabularies import Vocabularies
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 # Slugs, kinds and UUIDs are written bare, as hand-written marks keep them; any other text is quoted.

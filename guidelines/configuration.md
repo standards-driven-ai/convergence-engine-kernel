@@ -46,7 +46,7 @@ How the settings the kernel's tools read are kept, layered, read and changed: wh
 1. **A setting resolves through its layers, lowest first** (`registry:configuration-layers`), each layer that sets it changing the value beneath:
    1. the kernel's default;
    2. `engine-managed/`, the repository's, then a project's;
-   3. the selected standard modules' `settings/group-managed/`;
+   3. each selected standard module's settings, in the folder its manifest declares (`provides.settings`; `pattern:settings-directory` § The directory);
    4. the group's presets, the group's `group-managed/`, and the member's own;
    5. the repository's presets and its root `group-managed/` (in the group workspace, that is the group's, step 4);
    6. each folder's `group-managed/` from the root down to the path, for a key that cascades;

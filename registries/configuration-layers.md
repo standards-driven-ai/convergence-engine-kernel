@@ -16,7 +16,7 @@ The layers the settings resolver reads, lowest first: a higher layer's value rep
 | --- | --- |
 | `kernel` | The kernel's defaults, `settings-defaults/` in the kernel |
 | `engine` | `.engine-settings/engine-managed/` at the repository's root, then at a project's root: how the engines' tools work here |
-| `module` | `settings/group-managed/` in a selected standard module |
+| `module` | The folder a selected standard module's manifest declares as `provides.settings` |
 | `group-preset` | `.engine-settings/presets/{preset_slug}/` in the group workspace |
 | `group` | `.engine-settings/group-managed/` in the group workspace |
 | `member` | `.engine-settings/members/{member_uuid}/` in the group workspace |

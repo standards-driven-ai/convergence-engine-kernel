@@ -10,7 +10,6 @@ import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.lint.checks import check_record
-from convergence_engine_kernel.lint.runner import kernel_vocabularies
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds
 from convergence_engine_kernel.review import battery, cli
 from convergence_engine_kernel.review.config import config_from_mappings
@@ -38,6 +37,7 @@ from convergence_engine_kernel.review.reviewers import AGENTS_DIRECTORY
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection, select_guardrails
 from convergence_engine_kernel.review.session_agents import launch_prompt
 from convergence_engine_kernel.review.sign_off import OWNERS_REVIEW_SETTINGS, SignOffRequirement
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 from tests.test_lint import VERSIONS
 from tests.test_review import KERNEL_ROOT, OPUS, base_config, begin_change, git, write_review_settings
 

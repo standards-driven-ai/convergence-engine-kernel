@@ -10,10 +10,11 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.lint.checks import Vocabularies, check_run_log
+from convergence_engine_kernel.lint.checks import check_run_log
 from convergence_engine_kernel.review.battery import write_run_log
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.run_log import RunLog, branch_slug, minute_in_utc, render_run_log, run_log_path
+from convergence_engine_kernel.vocabularies import Vocabularies
 from tests.conftest import fixed_uuid, lint
 from tests.test_review import OPUS, base_config, begin_change, git, write_review_settings
 

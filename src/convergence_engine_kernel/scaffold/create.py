@@ -19,11 +19,12 @@ from convergence_engine_kernel.scaffold.plan import (
     plan_engine_files,
     require_engine_inputs,
 )
+from convergence_engine_kernel.settings.resolution import ENGINE_MANAGED, settings_file
 
 Locker = Callable[[Path], None]
 
 
-ENGINE_REVIEW_SETTINGS = ".engine-settings/engine-managed/review.yaml"
+ENGINE_REVIEW_SETTINGS = settings_file(ENGINE_MANAGED, "review")
 
 
 def read_engine_repository_templates() -> dict[PurePosixPath, str]:

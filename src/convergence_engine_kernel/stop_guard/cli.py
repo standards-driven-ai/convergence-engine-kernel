@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelError
-from convergence_engine_kernel.lint.checks import is_text
+from convergence_engine_kernel.record_fields import is_text
 from convergence_engine_kernel.stop_guard.adapters import (
     claude_code_stop_input,
     claude_code_stop_output,

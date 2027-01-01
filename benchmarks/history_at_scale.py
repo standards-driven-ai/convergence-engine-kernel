@@ -18,8 +18,9 @@ import uuid
 from pathlib import Path
 
 from convergence_engine_kernel.lint.changes import deleted_files
-from convergence_engine_kernel.lint.runner import RepositoryFiles, _retired_summaries, kernel_vocabularies
+from convergence_engine_kernel.lint.runner import RepositoryFiles, _retired_summaries
 from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 ITEM = """---
 backlog_item_uuid: {item_uuid}

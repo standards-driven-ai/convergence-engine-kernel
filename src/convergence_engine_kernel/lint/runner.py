@@ -14,7 +14,12 @@ from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, check
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KEYS, STATEMENT_KEYS, WITHIN_KEYS
-from convergence_engine_kernel.grants.workspaces import workspace_identity_problems
+from convergence_engine_kernel.grants.workspaces import (
+    WORKSPACE_IDENTITY_FILE,
+    is_group_workspace,
+    is_workspace,
+    workspace_identity_problems,
+)
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.change_checks import check_change_coverage, check_change_sign_offs
@@ -27,7 +32,7 @@ from convergence_engine_kernel.lint.changes import (
     union_merged_paths,
     untracked_paths,
 )
-from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_engine_identity, check_record, check_run_log
+from convergence_engine_kernel.lint.checks import RecordSummary, check_engine_identity, check_record, check_run_log
 from convergence_engine_kernel.lint.citation_graph_checks import RelationContext, check_former_names, check_relations_in_prose
 from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, LINT_SECTION, LintConfig, read_config
 from convergence_engine_kernel.lint.configuration_checks import (
@@ -39,7 +44,7 @@ from convergence_engine_kernel.lint.configuration_checks import (
 from convergence_engine_kernel.lint.conflict_markers import check_conflict_markers
 from convergence_engine_kernel.lint.exception_checks import apply_waivers, check_assumption_gates, read_waivers
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, check_members_and_grants, machine_workspace_reader
+from convergence_engine_kernel.lint.grant_checks import check_members_and_grants
 from convergence_engine_kernel.lint.module_checks import (
     check_bundles,
     check_classifications,
@@ -92,7 +97,7 @@ from convergence_engine_kernel.lint.text_checks import (
     check_secrets,
     check_stale_pending,
 )
-from convergence_engine_kernel.lint.workspace_pointer_checks import WORKSPACE_IDENTITY_FILE, check_workspace_pointers
+from convergence_engine_kernel.lint.workspace_pointer_checks import check_workspace_pointers
 from convergence_engine_kernel.markdown import all_headings, table_values
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, migrated_paths, pending_steps
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
@@ -139,11 +144,12 @@ from convergence_engine_kernel.settings.resolution import (
     settings_file_place,
     value_problems,
 )
-from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
+from convergence_engine_kernel.settings.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.versions import store as version_store
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh as refresh_version_index
+from convergence_engine_kernel.vocabularies import CAPABILITIES_VOCABULARY, UNDECLARED_VOCABULARIES, Vocabularies, kernel_vocabularies
 from convergence_engine_kernel.vocabulary_extensions import EXTENSIBLE_VOCABULARIES, VocabularyAddition, merged_vocabulary
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -159,15 +165,6 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
 
 
 # Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
-CAPABILITIES_VOCABULARY = "capabilities"
-UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
-
-
-def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
-    """Every vocabulary the kinds name, the run log's battery modes, and the vocabularies a grant's statements use."""
-    kinds = kinds or kernel_kinds()
-    slugs = {field.vocabulary for kind in kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
-    return Vocabularies({slug: read_vocabulary(slug) for slug in sorted(slugs)})
 
 
 def _module_vocabulary(slug: str, modules: LoadedModules) -> frozenset[str] | None:
@@ -734,13 +731,17 @@ def _check_settings_files(files: RepositoryFiles, config: LintConfig) -> list[Fi
     which could break an engine (GROUP_ENGINE_OVERRIDE, a warning). A file of the layout before the settings directory is
     reported with the command that moves it."""
     keys = kernel_settings_keys()
-    is_group_workspace = config.is_workspace and config.members_and_grants_workspace_uuid is None
+    is_group = is_group_workspace(
+        holds_workspace_identity=(files.root / WORKSPACE_IDENTITY_FILE).is_file(),
+        workspace_identity_file=config.workspace_identity_file,
+        members_and_grants_workspace_uuid=config.members_and_grants_workspace_uuid,
+    )
     findings = [
         Finding("SETTINGS_FILE", path, f"holds settings in the layout before .engine-settings/; move them with `{MIGRATE_COMMAND}`")
         for path in holds_old_layout(sorted(files.paths))
     ]
     for path in sorted(files.paths):
-        placed = settings_file_place(path, is_group_workspace)
+        placed = settings_file_place(path, is_group)
         if placed is None:
             continue
         if isinstance(placed, str):
@@ -755,8 +756,7 @@ def _check_settings_files(files: RepositoryFiles, config: LintConfig) -> list[Fi
             findings.append(Finding("SETTINGS_FILE", path, f"does not parse: {str(error).splitlines()[0]}"))
             continue
         for problem in file_problems(keys, raw, section, layer):
-            check_id = "CONFIGURATION_DESCRIBED" if "is not a key of" in problem else "SETTINGS_FILE"
-            findings.append(Finding(check_id, path, problem))
+            findings.append(Finding("CONFIGURATION_DESCRIBED" if problem.undescribed_key else "SETTINGS_FILE", path, problem.message))
         findings.extend(Finding("SETTINGS_FILE", path, problem) for problem in value_problems(keys, raw, section))
         overrides = group_override_warnings(keys, raw, section, layer, path)
         findings.extend(Finding("GROUP_ENGINE_OVERRIDE", path, warning) for warning in overrides)
@@ -783,10 +783,13 @@ def _check_workspace_pointers(files: RepositoryFiles, config: LintConfig) -> lis
     committed = {path for path in [*tracked, *(untracked_paths(files.root) or [])] if (files.root / path).is_file()}
     is_engine = config.engine_identity_file is not None
     engine_names_workspace = ENGINE_LINT_SETTINGS if is_engine and config.members_and_grants_workspace_uuid is not None else None
-    # A repository holding the identity file at its root is a workspace (as the settings' resolver reads it), unless it is
-    # an engine, whose lint settings say what it is.
-    is_workspace = config.is_workspace or (WORKSPACE_IDENTITY_FILE in committed and not is_engine)
-    return check_workspace_pointers(committed, is_workspace, files.text, engine_names_workspace)
+    # An engine's committed identity file does not make it a workspace: its lint settings say what it is, and the file is
+    # reported as tracked where it should not be.
+    workspace = is_workspace(
+        holds_workspace_identity=WORKSPACE_IDENTITY_FILE in committed and not is_engine,
+        workspace_identity_file=config.workspace_identity_file,
+    )
+    return check_workspace_pointers(committed, workspace, files.text, engine_names_workspace)
 
 
 def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> list[Finding]:

@@ -18,12 +18,12 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.git_repository import WORKING_TREE, git
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS
 from convergence_engine_kernel.grants.records import fields_of
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, records_at
-from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, members_and_grants_workspace_uuid_in
+from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, WorkspaceRecords, members_and_grants_govern, records_at
+from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, members_and_grants_workspace_uuid_in, workspace_settings_in
 from convergence_engine_kernel.record_kinds import GRANT_KIND, MEMBER_KIND, RecordKinds, RecordLocator
-from convergence_engine_kernel.review.git import WORKING_TREE, git, object_exists
 from convergence_engine_kernel.statements.coverage import public_keys, requirements
 from convergence_engine_kernel.statements.model import (
     SIGNATURE_SUFFIX,
@@ -109,7 +109,7 @@ def settings_delegates(records: WorkspaceRecords, kinds: RecordKinds, on: dateti
     `change-governing-settings` and denies it nowhere."""
     from convergence_engine_kernel.grants.chain import grant_problems, grant_records, validity_problem
     from convergence_engine_kernel.grants.records import GrantVocabularies, read_members_and_grants
-    from convergence_engine_kernel.lint.runner import kernel_vocabularies
+    from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
     day = on or datetime.datetime.now(datetime.UTC).date()
     grants, members = read_members_and_grants(records.texts, kinds, GrantVocabularies.of(kernel_vocabularies(kinds)))
@@ -123,12 +123,6 @@ def settings_delegates(records: WorkspaceRecords, kinds: RecordKinds, on: dateti
     return frozenset(delegates)
 
 
-def was_a_workspace_at(root: Path, start: str) -> bool:
-    """Whether the repository was a workspace at the merge base (it held `workspace.yaml`), read where the request cannot
-    change it; naming no other, it then holds its own members and grants."""
-    return object_exists(root, f"{start}:{WORKSPACE_IDENTITY_FILE}")
-
-
 def members_and_grants_workspace_named(root: Path, start: str) -> str | None:
     """The members-and-grants workspace `lint.members_and_grants_workspace_uuid` named at the merge base, so a request that
     changes it cannot move where its own signatures are checked."""
@@ -136,11 +130,18 @@ def members_and_grants_workspace_named(root: Path, start: str) -> str | None:
     return members_and_grants_workspace_uuid_in(data.decode("utf-8", errors="replace") if data is not None else None, "at the merge base")
 
 
-def members_and_grants_govern_at(root: Path, start: str) -> bool:
-    """Whether members and grants govern the repository, decided at the merge base so a request cannot change it: they do
-    in a workspace, or a repository naming the workspace that holds them. An official repository is neither, and the
-    members-and-grants gate does not apply there (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
-    return members_and_grants_workspace_named(root, start) is not None or was_a_workspace_at(root, start)
+def members_and_grants_govern_at(root: Path, revision: str, where: str = "at the merge base") -> bool:
+    """Whether members and grants govern the repository at `revision` (the working tree included), by its identity file
+    and its lint settings there; `where` names the revision in a refusal. The members-and-grants gate decides it at the
+    merge base, so a request cannot change it. An official repository is neither a workspace nor names one, and the gate
+    does not apply there (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
+    data = bytes_at(root, revision, ENGINE_LINT_SETTINGS)
+    named = workspace_settings_in(data.decode("utf-8", errors="replace") if data is not None else None, where)
+    return members_and_grants_govern(
+        holds_workspace_identity=bytes_at(root, revision, WORKSPACE_IDENTITY_FILE) is not None,
+        workspace_identity_file=named.workspace_identity_file,
+        members_and_grants_workspace_uuid=named.members_and_grants_workspace_uuid,
+    )
 
 
 def members_before(root: Path, start: str, read_workspace: Callable[[str], WorkspaceRecords], kinds: RecordKinds) -> Members:

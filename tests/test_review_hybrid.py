@@ -14,7 +14,7 @@ import pytest
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
-from convergence_engine_kernel.lint.checks import RatificationMark
+from convergence_engine_kernel.ratification_marks import RatificationMark
 from convergence_engine_kernel.review import battery, cli
 from convergence_engine_kernel.review.config import ClosedQuestionSettings, committed_disclosure_settings
 from convergence_engine_kernel.review.diff import FileChange
@@ -803,6 +803,33 @@ class TestHybridReview:
         with pytest.raises(DisclosureRefused, match="workspace"):
             battery.run_hybrid_review(hybrid_engine, "main", "HEAD", None, None, CHECKS, fake_factory(client))
         assert client.requests == []
+
+    def test_a_change_naming_a_members_and_grants_workspace_closes_the_gate(self, hybrid_engine: Path) -> None:
+        # One test of an official repository (`guideline:members-and-grants` § Where Members and Grants Are Read, 1): a
+        # repository naming the workspace that holds its members and grants is governed by them, so it is no framework content.
+        add_settings(hybrid_engine, "lint", {"members_and_grants_workspace_uuid": fixed_uuid(73, 4)})
+        assert not battery.is_framework_content_at(hybrid_engine, "WORKTREE")
+        assert battery.is_framework_content_at(hybrid_engine, "main"), "the base is still an official repository's"
+
+    def test_a_base_naming_a_members_and_grants_workspace_is_no_framework_content(self, hybrid_engine: Path) -> None:
+        git(hybrid_engine, "checkout", "-q", "--", "README.md")
+        git(hybrid_engine, "checkout", "-q", "main")
+        add_settings(hybrid_engine, "lint", {"members_and_grants_workspace_uuid": fixed_uuid(73, 4)})
+        git(hybrid_engine, "commit", "-q", "-am", "names a workspace")
+        assert not battery.is_framework_content_at(hybrid_engine, "HEAD")
+        assert battery.is_framework_content_at(hybrid_engine, "HEAD~1")
+
+    def test_settings_naming_a_workspace_identity_file_make_it_no_framework_content(self, hybrid_engine: Path) -> None:
+        add_settings(hybrid_engine, "lint", {"workspace_identity_file": "workspace.yaml"})
+        assert not battery.is_framework_content_at(hybrid_engine, "WORKTREE")
+
+    def test_lint_settings_that_do_not_parse_make_it_no_framework_content(self, hybrid_engine: Path) -> None:
+        settings_path(hybrid_engine, "lint").write_text("members_and_grants_workspace_uuid: [unclosed\n")
+        assert not battery.is_framework_content_at(hybrid_engine, "WORKTREE"), "fails closed"
+
+    def test_a_repository_without_the_settings_directory_is_no_framework_content(self, tmp_path: Path) -> None:
+        git(tmp_path, "init", "-q", "-b", "main")
+        assert not battery.is_framework_content_at(tmp_path, "WORKTREE")
 
     def test_a_change_withdrawing_the_permission_closes_the_gate(self, hybrid_engine: Path) -> None:
         workspace_at_base(hybrid_engine, permitted=True, records=OWNER_RECORDS)

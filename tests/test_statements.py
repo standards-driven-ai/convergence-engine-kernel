@@ -477,8 +477,8 @@ def never_reach_for_a_workspace(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail("an official repository's gate reached for a workspace")
 
     for target in (
-        "convergence_engine_kernel.lint.grant_checks.read_workspace_directory",
-        "convergence_engine_kernel.lint.grant_checks.read_workspace_records",
+        "convergence_engine_kernel.settings.sources.read_workspace_directory",
+        "convergence_engine_kernel.settings.sources.read_workspace_records",
         "convergence_engine_kernel.statements.gate.records_at",
     ):
         monkeypatch.setattr(target, refuse)

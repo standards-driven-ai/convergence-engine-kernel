@@ -2,8 +2,10 @@
 
 Two gates, both fail-closed:
 
-1. **Whose content it is.** A repository holding `.engine-settings/` and no `workspace.yaml` (the kernel, an engine, a
-   standards repository) is framework content, which never holds personal data, and may be sent. Any other repository
+1. **Whose content it is.** An official repository (the kernel, an engine, the standards repository): one holding
+   `.engine-settings/` that members and grants do not govern, so neither a workspace nor naming one
+   (`guideline:members-and-grants` § Where Members and Grants Are Read, 1). Its content is framework content, which
+   never holds personal data, and may be sent. Any other repository
    is treated as a workspace, a person's or group's own content, and is sent only when its owner has turned on
    `repository.workspace_content_permitted`, set as `{value: true, enabled_by: mark}` with the mark of a member whose
    grant holds `permit-workspace-content`.
@@ -22,10 +24,11 @@ import unicodedata
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 
-from convergence_engine_kernel.lint.checks import RatificationMark
+from convergence_engine_kernel.ratification_marks import RatificationMark
 from convergence_engine_kernel.review.hybrid.closed_questions import ChoiceQuestion, ClosedQuestionRequest, YesNoQuestion
+from convergence_engine_kernel.settings.resolution import SETTINGS_DIRECTORY
 
-FRAMEWORK_MARKER = ".engine-settings"  # with no workspace.yaml beside it: an official repository's content
+FRAMEWORK_MARKER = SETTINGS_DIRECTORY  # held by an official repository, which members and grants do not govern
 
 
 @dataclass(frozen=True)
@@ -43,10 +46,10 @@ def sending_refusal(gate: DisclosureGate) -> str | None:
     if gate.is_framework_repository or gate.workspace_content_permitted_by is not None:
         return None
     return (
-        f"at the base commit {gate.base_commit[:12]} this repository is not framework content (it has no {FRAMEWORK_MARKER}/, or it "
-        "holds workspace.yaml), so it is treated as a workspace, and its owner has not permitted sending it: "
-        "`repository.workspace_content_permitted` is not turned on there. A change that turns it on is honored once merged, never by "
-        "the run reviewing it"
+        f"at the base commit {gate.base_commit[:12]} this repository is not framework content (it has no {FRAMEWORK_MARKER}/, "
+        "or members and grants govern it: it is a workspace or names one), so it is treated as a workspace, and its owner has "
+        "not permitted sending it: `repository.workspace_content_permitted` is not turned on there. A change that turns it on "
+        "is honored once merged, never by the run reviewing it"
     )
 
 

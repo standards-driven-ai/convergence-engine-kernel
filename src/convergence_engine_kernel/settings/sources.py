@@ -15,9 +15,23 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord, ModulesNotSynced
+from convergence_engine_kernel.git_repository import WORKING_TREE, file_at, main_checkout
+from convergence_engine_kernel.grants.workspaces import (
+    WORKSPACE_IDENTITY_FILE,
+    WorkspaceRecords,
+    is_group_workspace,
+    is_workspace,
+    locate_workspace,
+    members_and_grants_govern,
+    read_workspace_directory,
+    read_workspace_records,
+)
 from convergence_engine_kernel.kernel_data import kernel_data_root
+from convergence_engine_kernel.machine_settings import locate_machine_group_workspace, read_machine_settings_at
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND
-from convergence_engine_kernel.review.git import WORKING_TREE, file_at, main_checkout
+from convergence_engine_kernel.modules.cache import module_directory
+from convergence_engine_kernel.modules.manifest import MANIFEST_FILE, is_module_relative_path
+from convergence_engine_kernel.modules.selection import LOCK_FILE, parse_lock
 from convergence_engine_kernel.settings.keys import SettingsKeys, kernel_settings_keys
 from convergence_engine_kernel.settings.old_layout import OLD_FILE_NAMES, OLD_GROUP, OLD_LOCAL_FILE_NAMES, new_layout
 from convergence_engine_kernel.settings.resolution import (
@@ -35,8 +49,8 @@ from convergence_engine_kernel.settings.resolution import (
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 KERNEL_DEFAULTS_DIRECTORY = "settings-defaults"
-WORKSPACE_IDENTITY_FILE = "workspace.yaml"
 GROUP_WORKSPACE_KEY = "members_and_grants_workspace_uuid"
+WORKSPACE_IDENTITY_FILE_KEY = "workspace_identity_file"
 
 
 class OldSettingsLayout(MalformedRecord):
@@ -177,11 +191,9 @@ def workspace_directory_file(root: Path | None) -> Path:
 
 
 def locked_modules(root: Path, revision: str = WORKING_TREE, project: str | None = None) -> tuple[tuple[str, ReadFile], ...]:
-    """Each standard module the lock in force names, by module slug, read from the cache: a project's lock when it has
-    one, else the root's. A locked module missing from the cache stops the read, naming `engine-module sync`."""
-    from convergence_engine_kernel.modules.cache import module_directory
-    from convergence_engine_kernel.modules.selection import LOCK_FILE, parse_lock
-
+    """The settings folder of each standard module the lock in force names that declares one (`provides.settings`), by
+    module slug, read from the cache: a project's lock when it has one, else the root's. A locked module missing from the
+    cache stops the read, naming `engine-module sync`."""
     for relative in ([f"{project}/{LOCK_FILE}"] if project else []) + [LOCK_FILE]:
         text = file_at(root, revision, relative)
         if text is None:
@@ -192,9 +204,25 @@ def locked_modules(root: Path, revision: str = WORKING_TREE, project: str | None
             directory = module_directory(root, entry.module_uuid, entry.commit)
             if not directory.is_dir():
                 raise ModulesNotSynced(f"{entry.module_slug} is locked but not in the cache; run `engine-module sync`")
-            found.append((f"standard module {entry.module_slug}", directory_reader(directory)))
+            settings = _declared_settings(directory, entry.module_slug)
+            if settings is not None:
+                found.append((f"standard module {entry.module_slug}", directory_reader(directory / settings)))
         return tuple(found)
     return ()
+
+
+def _declared_settings(directory: Path, module_slug: str) -> str | None:
+    """The settings folder a cached standard module's manifest declares; MalformedRecord when the manifest is unreadable."""
+    manifest = directory / MANIFEST_FILE
+    try:
+        raw = load_yaml(manifest.read_text(encoding="utf-8"))
+    except (OSError, YAMLError) as error:
+        raise MalformedRecord(f"standard module {module_slug}: {MANIFEST_FILE} cannot be read: {str(error).splitlines()[0]}") from error
+    provides = raw.get("provides") if isinstance(raw, dict) else None
+    settings = provides.get("settings") if isinstance(provides, dict) else None
+    if settings is not None and not is_module_relative_path(settings):
+        raise MalformedRecord(f"standard module {module_slug}: provides.settings is the path of its settings folder")
+    return settings
 
 
 @dataclass(frozen=True)
@@ -204,13 +232,10 @@ class GroupWorkspace:
     unresolved: str | None
 
 
-def _group_workspace(root: Path, repository: ReadFile, is_workspace: bool, directory: Path, keys: SettingsKeys) -> GroupWorkspace:
-    # Imported here: machine settings read the workspace directory, which this module resolves.
-    from convergence_engine_kernel.grants.workspaces import locate_workspace, read_workspace_directory
-    from convergence_engine_kernel.machine_settings import locate_machine_group_workspace
+def _group_workspace(root: Path, repository: ReadFile, workspace: bool, directory: Path, keys: SettingsKeys) -> GroupWorkspace:
 
     named = _engine_value(repository, "lint", GROUP_WORKSPACE_KEY)
-    if named is None and is_workspace:
+    if named is None and workspace:
         # Its own group workspace: its group-managed/ is read where the repository is read, as any repository's own files
         # are, so a change's own settings count; a governing key still takes the stricter of the base and the change.
         return GroupWorkspace(None, False, None)
@@ -220,17 +245,19 @@ def _group_workspace(root: Path, repository: ReadFile, is_workspace: bool, direc
     place = place_at(located.root, located.branch, "the group workspace")
     if not place.presets and not _paths_at(located.root, located.branch, SETTINGS_DIRECTORY):
         place = _old_group_place(located.root, located.branch, "the group workspace", keys) or place
-    return GroupWorkspace(place, named is None and not is_workspace, None)
+    return GroupWorkspace(place, named is None and not workspace, None)
 
 
 def group_workspace_checkout(root: Path) -> Path:
     """The checkout of the group workspace whose settings apply at `root`: the repository itself when it is a workspace
     naming no other, else the one it names, else the one this machine acts for. Refused, saying why, when none is found."""
-    from convergence_engine_kernel.grants.workspaces import locate_workspace, read_workspace_directory
-    from convergence_engine_kernel.machine_settings import locate_machine_group_workspace
-
-    named = _engine_value(reader_at(root), "lint", GROUP_WORKSPACE_KEY)
-    if named is None and (root / WORKSPACE_IDENTITY_FILE).is_file():
+    read = reader_at(root)
+    named = _engine_value(read, "lint", GROUP_WORKSPACE_KEY)
+    if is_group_workspace(
+        holds_workspace_identity=(root / WORKSPACE_IDENTITY_FILE).is_file(),
+        workspace_identity_file=_engine_value(read, "lint", WORKSPACE_IDENTITY_FILE_KEY),
+        members_and_grants_workspace_uuid=named,
+    ):
         return root
     directory = workspace_directory_file(root)
     located = locate_workspace(str(named), read_workspace_directory(directory)) if named else locate_machine_group_workspace(directory)
@@ -255,24 +282,25 @@ def settings_sources(
 ) -> SettingsSources:
     """What a repository's settings are read from. The working tree refuses the old layout; a revision in it holds no
     settings of its own, so its strictest defaults apply. Local files and the machine count only for the working tree.
-    `modules`, given, stands in for the standard modules the lock names."""
-    # Imported here: machine settings read the workspace directory, which this module resolves.
-    from convergence_engine_kernel.machine_settings import read_machine_settings_at
-
+    `modules`, given, stands in for the settings folders of the standard modules the lock names."""
     keys = keys or kernel_settings_keys()
     working = revision == WORKING_TREE
     if working:
         refuse_old_layout(root)
     repository = place_at(root, revision, "this repository")
-    is_workspace = (root / WORKSPACE_IDENTITY_FILE).is_file() if working else file_at(root, revision, WORKSPACE_IDENTITY_FILE) is not None
-    directory = workspace_directory_file(root if working else None)
-    group = _group_workspace(root, repository.read, is_workspace, directory, keys)
+    holds_identity = (root / WORKSPACE_IDENTITY_FILE).is_file() if working else file_at(root, revision, WORKSPACE_IDENTITY_FILE) is not None
+    identity_file = _engine_value(repository.read, "lint", WORKSPACE_IDENTITY_FILE_KEY)
     named = _engine_value(repository.read, "lint", GROUP_WORKSPACE_KEY)
+    workspace = is_workspace(holds_workspace_identity=holds_identity, workspace_identity_file=identity_file)
+    directory = workspace_directory_file(root if working else None)
+    group = _group_workspace(root, repository.read, workspace, directory, keys)
     machine = read_machine_settings_at(directory) if working else None
     return SettingsSources(
         kernel=kernel_defaults(),
         repository=repository,
-        is_group_workspace=is_workspace and named is None,
+        is_group_workspace=is_group_workspace(
+            holds_workspace_identity=holds_identity, workspace_identity_file=identity_file, members_and_grants_workspace_uuid=named
+        ),
         group=group.place,
         group_found_through_machine=group.through_machine,
         unresolved=group.unresolved,
@@ -282,7 +310,9 @@ def settings_sources(
         else tuple((label, directory_reader(path)) for label, path in modules),
         local=local_readers(root, keys) if working else (),
         machine=_machine_values(machine) if machine is not None else None,
-        members_and_grants_govern=is_workspace or named is not None,
+        members_and_grants_govern=members_and_grants_govern(
+            holds_workspace_identity=holds_identity, workspace_identity_file=identity_file, members_and_grants_workspace_uuid=named
+        ),
         check_mark=check_mark,
     )
 
@@ -308,3 +338,20 @@ def read_settings(
         check_mark = grant_mark_checker(root, revision)
     sources = settings_sources(root, revision, project=project, modules=modules, keys=keys, check_mark=check_mark)
     return Settings(sources, keys, member_uuid)
+
+
+WorkspaceReader = Callable[[str], WorkspaceRecords]
+
+
+def machine_workspace_reader(root: Path) -> WorkspaceReader:
+    """Reads a workspace named in this machine's workspace directory, as `root`'s local settings name it; the directory
+    is read once, on first use."""
+    directory: dict[str, Path] | None = None
+
+    def read(workspace_uuid: str) -> WorkspaceRecords:
+        nonlocal directory
+        if directory is None:
+            directory = read_workspace_directory(workspace_directory_file(root))
+        return read_workspace_records(workspace_uuid, directory)
+
+    return read

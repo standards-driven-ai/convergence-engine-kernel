@@ -9,9 +9,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument
+from convergence_engine_kernel.git_repository import WORKING_TREE, merge_base
 from convergence_engine_kernel.identity import mint_standing_uuid
 from convergence_engine_kernel.record_kinds import RecordLocator
-from convergence_engine_kernel.review.git import WORKING_TREE, merge_base
 from convergence_engine_kernel.statements.coverage import requirements
 from convergence_engine_kernel.statements.gate import Members, bytes_at, changed_paths, last_statements, merged_statements
 from convergence_engine_kernel.statements.model import (

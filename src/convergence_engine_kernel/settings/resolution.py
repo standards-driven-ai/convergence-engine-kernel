@@ -45,7 +45,6 @@ GROUP_MANAGED = "group-managed"
 MEMBERS = "members"
 PRESETS = "presets"
 LOCAL_DIRECTORY = "local"
-MODULE_SETTINGS = "settings/group-managed"
 KERNEL_DEFAULTS = "the kernel's default"
 VALUE = "value"
 ENABLED_BY = "enabled_by"
@@ -167,23 +166,44 @@ def override_warning(setting: SettingKey, where: str) -> str:
     )
 
 
-def file_problems(keys: SettingsKeys, raw: Any, section: str, layer: str) -> list[str]:
+@dataclass(frozen=True)
+class FileProblem:
+    """One thing wrong with a settings file; `undescribed_key` when it names a key the section does not describe."""
+
+    message: str
+    undescribed_key: bool = False
+
+
+def file_problems(keys: SettingsKeys, raw: Any, section: str, layer: str) -> list[FileProblem]:
     """What is wrong with one settings file of `section` read in `layer`: a key the section lacks (naming its new name when
     it was renamed), a key that layer may not set, or a key a folder sets that does not cascade."""
     if not isinstance(raw, Mapping):
-        return [f"is a mapping of the {section} section's keys"]
+        return [FileProblem(f"is a mapping of the {section} section's keys")]
     known = keys.in_section(section)
     problems = []
     for name in raw:
         setting = known.get(str(name))
         if setting is None:
             renamed = keys.renamed.get(f"{section}.{name}")
-            problems.append(f"`{name}` is not a key of the {section} section" + (f"; it is now `{renamed}`" if renamed else ""))
+            message = f"`{name}` is not a key of the {section} section" + (f"; it is now `{renamed}`" if renamed else "")
+            problems.append(FileProblem(message, undescribed_key=True))
         elif layer != KERNEL and not sets_here(setting, layer) and not overrides_an_engine(setting, layer):
-            problems.append(f"`{name}` is not set here; it is set in: {', '.join(setting.set_in)}")
+            problems.append(FileProblem(f"`{name}` is not set here; it is set in: {', '.join(setting.set_in)}"))
         elif layer == FOLDER and not setting.cascades:
-            problems.append(f"`{name}` does not cascade, so a folder does not set it")
+            problems.append(FileProblem(f"`{name}` does not cascade, so a folder does not set it"))
     return problems
+
+
+def fixed_value_problem(setting: SettingKey, value: Any) -> str | None:
+    """Why `value` is not one of a key's fixed values (`true` is never `1`), or None when it is or the key fixes none."""
+    if value is None or not setting.values:
+        return None
+    if value in setting.values and not any(
+        isinstance(value, bool) != isinstance(choice, bool) for choice in setting.values if choice == value
+    ):
+        return None
+    choices = ", ".join(f"`{str(choice).lower() if isinstance(choice, bool) else choice}`" for choice in setting.values)
+    return f"`{setting.name}` is one of {choices}, not `{value}`"
 
 
 @dataclass
@@ -250,7 +270,7 @@ class Settings:
             return kernel
         problems = file_problems(self.keys, raw, section, layer)
         if problems:
-            raise MalformedRecord(f"{where}: " + "; ".join(problems) + " (registry:configuration-keys)")
+            raise MalformedRecord(f"{where}: " + "; ".join(problem.message for problem in problems) + " (registry:configuration-keys)")
         checked: Mapping[str, Any] = raw
         return checked
 
@@ -264,7 +284,7 @@ class Settings:
         files.append((ENGINE, repository.label, repository.read, settings_file(ENGINE_MANAGED, section)))
         if sources.project:
             files.append((ENGINE, repository.label, repository.read, settings_file(ENGINE_MANAGED, section, sources.project)))
-        files += [(MODULE, label, read, f"{MODULE_SETTINGS}/{section}.yaml") for label, read in sources.modules]
+        files += [(MODULE, label, read, f"{section}.yaml") for label, read in sources.modules]
         group = sources.group if sources.group is not None or not sources.is_group_workspace else repository
         if sources.group_found_through_machine and not any(setting.follows_member for setting in self.keys.in_section(section).values()):
             group = None  # an official repository reads the group workspace only for a key that follows the member
@@ -351,13 +371,8 @@ class Settings:
         layered.notes.append(f"{where}: turned on by a mark checked against its grant")
 
     def _checked_value(self, setting: SettingKey, where: str, value: Any) -> None:
-        if value is None or not setting.values:
-            return
-        if value not in setting.values or any(
-            isinstance(value, bool) != isinstance(choice, bool) for choice in setting.values if choice == value
-        ):
-            choices = ", ".join(f"`{str(choice).lower() if isinstance(choice, bool) else choice}`" for choice in setting.values)
-            raise MalformedRecord(f"{where}: `{setting.name}` is one of {choices}, not `{value}`")
+        if (problem := fixed_value_problem(setting, value)) is not None:
+            raise MalformedRecord(f"{where}: {problem}")
 
     def get(self, name: str, path: str | None = None) -> ResolvedSetting:
         """One setting for this member and, for a key that cascades, for `path`."""
@@ -490,12 +505,9 @@ def value_problems(keys: SettingsKeys, raw: Any, section: str) -> list[str]:
     problems = []
     for name, value in raw.items():
         setting = known.get(str(name))
-        if setting is None or not setting.values or value is None:
+        if setting is None:
             continue
         plain = value.get(VALUE) if isinstance(value, Mapping) else value
-        if plain not in setting.values or any(
-            isinstance(plain, bool) != isinstance(choice, bool) for choice in setting.values if choice == plain
-        ):
-            choices = ", ".join(f"`{str(choice).lower() if isinstance(choice, bool) else choice}`" for choice in setting.values)
-            problems.append(f"`{name}` is one of {choices}, not `{plain}`")
+        if (problem := fixed_value_problem(setting, plain)) is not None:
+            problems.append(problem)
     return problems

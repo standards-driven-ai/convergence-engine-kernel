@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from convergence_engine_kernel.errors import MalformedRecord
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_engine_identity, check_record
+from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, check_engine_identity, check_record
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, config_from_mapping, read_config
 from convergence_engine_kernel.lint.repository_checks import (
@@ -21,6 +21,7 @@ from convergence_engine_kernel.lint.repository_checks import (
 )
 from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, parse_kind, referenceable_uuid_versions
 from convergence_engine_kernel.records.create import create_decision
+from convergence_engine_kernel.vocabularies import Vocabularies
 from tests.conftest import add_settings, check_ids, fixed_uuid, lint, settings_path
 
 KINDS = kernel_kinds()

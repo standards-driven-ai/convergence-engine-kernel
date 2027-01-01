@@ -14,8 +14,9 @@ from pathlib import Path
 
 from convergence_engine_kernel import yaml_loading
 from convergence_engine_kernel.lint.config import read_config
-from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
+from convergence_engine_kernel.lint.runner import lint_repository
 from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 SECTIONS = (
     "\n## Challenge Statement\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Rationale\n\nBecause.\n\n**When to revisit:** never.\n\n"

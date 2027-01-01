@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING, Any
 
 from convergence_engine_kernel.errors import MalformedRecord
-from convergence_engine_kernel.lint.checks import RatificationMark, mark_problems, ratification_mark
+from convergence_engine_kernel.ratification_marks import RatificationMark, mark_problems, ratification_mark
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 
 if TYPE_CHECKING:

@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.git_repository import main_checkout
 from convergence_engine_kernel.messages.compose import FramingAnswer
 from convergence_engine_kernel.messages.framing_check import QUESTION_KEY, SERVICE, service_verdict
 from convergence_engine_kernel.review.battery import disclosure_gate, read_review_config
-from convergence_engine_kernel.review.git import main_checkout
 from convergence_engine_kernel.review.hybrid.closed_questions import (
     ClosedQuestionClient,
     ClosedQuestionError,

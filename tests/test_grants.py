@@ -35,6 +35,9 @@ from convergence_engine_kernel.grants.model import (
 )
 from convergence_engine_kernel.grants.workspaces import (
     WorkspaceRecords,
+    is_group_workspace,
+    is_workspace,
+    members_and_grants_govern,
     parse_workspace_directory,
     read_workspace_directory,
     read_workspace_records,
@@ -44,13 +47,13 @@ from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.lint.grant_checks import WorkspaceReader
-from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
+from convergence_engine_kernel.lint.runner import lint_repository
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_grant, create_member, grant_capabilities
 from convergence_engine_kernel.records.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
-from convergence_engine_kernel.settings.sources import workspace_directory_file
+from convergence_engine_kernel.settings.sources import WorkspaceReader, workspace_directory_file
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 from tests.conftest import add_settings, fixed_uuid, settings_path, write_as_old_file
 
 DAY = datetime.date(2026, 12, 7)
@@ -773,8 +776,8 @@ class TestAnOfficialRepository:
         def refuse(*_arguments: object) -> None:
             pytest.fail("lint in an official repository reached for a workspace")
 
-        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_directory", refuse)
-        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_records", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_directory", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_records", refuse)
         assert lint_main([str(root)]) == 0
         out = capsys.readouterr().out
         assert "GRANT" not in out and "FAIL" not in out
@@ -797,8 +800,8 @@ class TestAnOfficialRepository:
         def refuse(*_arguments: object) -> None:
             pytest.fail("lint in an official repository reached for a workspace")
 
-        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_directory", refuse)
-        monkeypatch.setattr("convergence_engine_kernel.lint.grant_checks.read_workspace_records", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_directory", refuse)
+        monkeypatch.setattr("convergence_engine_kernel.settings.sources.read_workspace_records", refuse)
         assert lint_main([str(root)]) == 1
         out = capsys.readouterr().out
         assert "FAIL GRANT_IN_OFFICIAL_REPOSITORY decisions/2026/12/2026-12-08-a-ruling.md" in out
@@ -1191,3 +1194,29 @@ class TestRatifyWithoutLintSettings:
         arguments = ["ratify", path, "--root", str(workspace), "--member-uuid", ROOT_HOLDER, "--source", SOURCE, "--date", "2026-12-09"]
         assert record_main(arguments) == 0
         assert "capability: grant-capability, ratified_on: 2026-12-09" in (workspace / path).read_text()
+
+
+class TestWhetherMembersAndGrantsGovern:
+    """The one test of an official repository (`guideline:members-and-grants` § Where Members and Grants Are Read, 1)."""
+
+    @pytest.mark.parametrize(
+        ("holds_identity", "identity_file", "named", "workspace", "govern", "group"),
+        [
+            (False, None, None, False, False, False),
+            (True, None, None, True, True, True),
+            (False, "workspace.yaml", None, True, True, True),
+            (False, None, fixed_uuid(90, 4), False, True, False),
+            (True, None, fixed_uuid(90, 4), True, True, False),
+        ],
+    )
+    def test_each_input_decides(
+        self, holds_identity: bool, identity_file: str | None, named: str | None, workspace: bool, govern: bool, group: bool
+    ) -> None:
+        assert is_workspace(holds_workspace_identity=holds_identity, workspace_identity_file=identity_file) is workspace
+        governs = members_and_grants_govern(
+            holds_workspace_identity=holds_identity, workspace_identity_file=identity_file, members_and_grants_workspace_uuid=named
+        )
+        group_workspace = is_group_workspace(
+            holds_workspace_identity=holds_identity, workspace_identity_file=identity_file, members_and_grants_workspace_uuid=named
+        )
+        assert (governs, group_workspace) == (govern, group)

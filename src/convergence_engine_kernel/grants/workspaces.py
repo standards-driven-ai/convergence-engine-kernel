@@ -14,15 +14,40 @@ import yaml
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.git_repository import default_branch, file_at
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.lint.checks import is_text
+from convergence_engine_kernel.record_fields import is_text
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
-from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 WORKSPACE_IDENTITY_FILE = "workspace.yaml"
 WORKSPACE_FIELDS = ("workspace_uuid", "workspace_slug", "workspace_name")
 MEMBERS_AND_GRANTS_DIRECTORIES = ("members", "grants")
+
+
+def is_workspace(*, holds_workspace_identity: bool, workspace_identity_file: str | None) -> bool:
+    """Whether a repository is a workspace: it holds `workspace.yaml` at its root, or its lint settings name its identity
+    file (`lint.workspace_identity_file`). The kernel, the standards repository, an engine and the steward are not."""
+    return holds_workspace_identity or workspace_identity_file is not None
+
+
+def members_and_grants_govern(
+    *, holds_workspace_identity: bool, workspace_identity_file: str | None, members_and_grants_workspace_uuid: str | None
+) -> bool:
+    """Whether members and grants govern a repository: it is a workspace, or names the workspace that holds them
+    (`lint.members_and_grants_workspace_uuid`). Where they do not, it is an official repository: its marks name no grant,
+    a group's removal of a guard is passed over, and its content is framework content
+    (guideline:members-and-grants § Where Members and Grants Are Read, 1)."""
+    workspace = is_workspace(holds_workspace_identity=holds_workspace_identity, workspace_identity_file=workspace_identity_file)
+    return workspace or members_and_grants_workspace_uuid is not None
+
+
+def is_group_workspace(
+    *, holds_workspace_identity: bool, workspace_identity_file: str | None, members_and_grants_workspace_uuid: str | None
+) -> bool:
+    """Whether a repository is a group workspace: a workspace naming no other as the one holding its members and grants."""
+    workspace = is_workspace(holds_workspace_identity=holds_workspace_identity, workspace_identity_file=workspace_identity_file)
+    return workspace and members_and_grants_workspace_uuid is None
 
 
 def parse_workspace_directory(raw: Any, source: str) -> dict[str, Path]:

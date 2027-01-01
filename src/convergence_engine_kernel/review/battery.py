@@ -11,10 +11,25 @@ import yaml
 from convergence_engine_kernel.atomic_files import create_atomically
 from convergence_engine_kernel.context_retrieval.review_context import ChangedPath, reviewer_context_lines
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.git_repository import (
+    WORKING_TREE,
+    commit_of,
+    default_branch,
+    diff_text,
+    file_at,
+    full_diff_text,
+    git,
+    holds,
+    is_ancestor,
+    main_checkout,
+    merge_base,
+    object_exists,
+    remote_branch_ahead_of,
+)
 from convergence_engine_kernel.grants.chain import chain_problems, grant_records
 from convergence_engine_kernel.grants.model import mark_from_fields
 from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, read_members_and_grants
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_IDENTITY_FILE, records_at
+from convergence_engine_kernel.grants.workspaces import records_at
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
 from convergence_engine_kernel.kernel_data import (
     REVIEW_FINDINGS_PATTERN,
@@ -24,11 +39,10 @@ from convergence_engine_kernel.kernel_data import (
     read_vocabulary,
 )
 from convergence_engine_kernel.lint.change_checks import CHANGE_KIND
-from convergence_engine_kernel.lint.checks import RatificationMark
-from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine_workspace_reader
-from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
+from convergence_engine_kernel.lint.runner import lint_every_scope
 from convergence_engine_kernel.markdown import section_text
 from convergence_engine_kernel.modules.loading import kinds_in_force
+from convergence_engine_kernel.ratification_marks import RatificationMark
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.config import (
     REVIEW_SETTINGS,
@@ -47,21 +61,6 @@ from convergence_engine_kernel.review.diff import parse_diff
 from convergence_engine_kernel.review.explain_back import reader_task
 from convergence_engine_kernel.review.fixtures import FixtureOutcome, GuardrailFixture
 from convergence_engine_kernel.review.forbidden import forbidden_string_matches
-from convergence_engine_kernel.review.git import (
-    WORKING_TREE,
-    commit_of,
-    default_branch,
-    diff_text,
-    file_at,
-    full_diff_text,
-    git,
-    holds,
-    is_ancestor,
-    main_checkout,
-    merge_base,
-    object_exists,
-    remote_branch_ahead_of,
-)
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.review.hybrid.closed_questions import ClosedQuestionClient, DisclosureRefused
 from convergence_engine_kernel.review.hybrid.compare import Place
@@ -89,7 +88,7 @@ from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, SignOffRequ
 from convergence_engine_kernel.review.surfaces import matches_any
 from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.settings.merging import merged
-from convergence_engine_kernel.settings.sources import kernel_defaults_by_section
+from convergence_engine_kernel.settings.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.statements.gate import (
     OFFICIAL_REPOSITORY_GOVERNANCE,
     Members,
@@ -97,6 +96,7 @@ from convergence_engine_kernel.statements.gate import (
     members_and_grants_govern_at,
     members_before,
 )
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 
 def read_review_config(root: Path) -> ReviewConfig:
@@ -436,11 +436,20 @@ def base_commit(root: Path, base: str) -> str:
         raise DisclosureRefused(f"the base commit (the merge base with {base}) cannot be resolved, so nothing is sent: {error}") from None
 
 
-def _framework_marker_in(root: Path, head: str) -> bool:
-    """Whether the repository is an official one at `head`: it holds the settings directory and is no workspace."""
-    if head == WORKING_TREE:
-        return (root / FRAMEWORK_MARKER).is_dir() and not (root / WORKSPACE_IDENTITY_FILE).is_file()
-    return object_exists(root, f"{head}:{FRAMEWORK_MARKER}") and not object_exists(root, f"{head}:{WORKSPACE_IDENTITY_FILE}")
+def is_framework_content_at(root: Path, revision: str) -> bool:
+    """Whether the repository is an official one at `revision` (the working tree included): it holds the settings
+    directory and members and grants do not govern it, by the one test of an official repository
+    (`members_and_grants_govern_at`). Settings that do not parse there make it no official repository, so the gate fails
+    closed."""
+    holds = (root / FRAMEWORK_MARKER).is_dir() if revision == WORKING_TREE else object_exists(root, f"{revision}:{FRAMEWORK_MARKER}")
+    if not holds:
+        return False
+    try:
+        return not members_and_grants_govern_at(
+            root, revision, "in the working tree" if revision == WORKING_TREE else f"at {revision[:12]}"
+        )
+    except MalformedRecord:
+        return False
 
 
 def base_disclosure_settings(root: Path, commit: str) -> CommittedDisclosureSettings:
@@ -480,7 +489,7 @@ def disclosure_gate(
     listed = [forbidden.text for forbidden in forbidden_strings_in_force(settings, config)]
     return DisclosureGate(
         commit,
-        _framework_marker_in(root, commit) and _framework_marker_in(root, head),
+        is_framework_content_at(root, commit) and is_framework_content_at(root, head),
         permission,
         tuple(dict.fromkeys(listed)),
     )

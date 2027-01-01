@@ -14,12 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.git_repository import git
 from convergence_engine_kernel.procedures.cli import unreadable_run_problems, unreadable_run_repair
 from convergence_engine_kernel.procedures.definitions import DONE, SKIPPED
 from convergence_engine_kernel.procedures.operations import OpenRun, UnreadableRun, open_runs
 from convergence_engine_kernel.procedures.runs import OWES_BRANCH, OWES_ITEMS, OWES_REPETITION, PATH_SEPARATOR
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN
-from convergence_engine_kernel.review.git import git
 from convergence_engine_kernel.settings import read_settings
 from convergence_engine_kernel.stop_guard.obligations import ConditionOutcome, Obligation
 from convergence_engine_kernel.tool_commands import runnable

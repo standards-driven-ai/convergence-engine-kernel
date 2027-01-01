@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
+from convergence_engine_kernel.git_repository import main_checkout
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.modules.closed_question_providers import (
     ClosedQuestionPlan,
@@ -26,7 +27,6 @@ from convergence_engine_kernel.modules.manifest import MANIFEST_FILE, ClosedQues
 from convergence_engine_kernel.procedures.operations import record_items, start_run
 from convergence_engine_kernel.review.battery import base_commit, disclosure_gate, read_review_config
 from convergence_engine_kernel.review.config import ReviewConfig
-from convergence_engine_kernel.review.git import main_checkout
 from convergence_engine_kernel.review.hybrid.closed_questions import ClosedQuestionClient, RetryPolicy
 from convergence_engine_kernel.review.hybrid.disclosure import sending_refusal
 from convergence_engine_kernel.review.hybrid.module_questions import (
