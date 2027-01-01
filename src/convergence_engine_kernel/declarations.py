@@ -440,25 +440,37 @@ def _collision_problems(kinds: Iterable[dict[str, Any]]) -> list[DeclarationProb
     return problems
 
 
+def is_compound_name(name: str) -> bool:
+    """A name joined by `_` or `-` cannot be an ordinary word, so prose that holds it names it."""
+    return "_" in name or "-" in name
+
+
 def _retired_name_problems(retired_names: Any, kinds: Iterable[dict[str, Any]]) -> list[DeclarationProblem]:
-    """Each retired name is a name, mapped to a different replacement, listed once, and no kind still declares it as a field."""
+    """Each retired name is a name, mapped to a different replacement, listed once, and no kind still declares it as a field;
+    `prose: true` is for a single word, since a compound name is always checked in prose."""
     if not isinstance(retired_names, list) or not retired_names:
-        return [_problem("retired_names is a non-empty list of {retired, replacement, retired_on}")]
+        return [_problem("retired_names is a non-empty list of {retired, replacement, retired_on, optionally prose}")]
     problems: list[DeclarationProblem] = []
     seen: set[str] = set()
     declared = {str(field_name) for kind in kinds for field_name in kind.get("fields", {})}
     for entry in retired_names:
         if (
             not isinstance(entry, dict)
-            or set(entry) != {"retired", "replacement", "retired_on"}
+            or not {"retired", "replacement", "retired_on"} <= set(entry) <= {"retired", "replacement", "retired_on", "prose"}
             or not all(isinstance(entry[key], str) and RETIRED_NAME_PATTERN.match(entry[key]) for key in ("retired", "replacement"))
             or entry["retired"] == entry["replacement"]
             or type(entry["retired_on"]) is not datetime.date
+            or ("prose" in entry and not isinstance(entry["prose"], bool))
         ):
             problems.append(
-                _problem(f"a retired name holds exactly the name, a different replacement and the date it was retired, not {entry!r}")
+                _problem(
+                    "a retired name holds exactly the name, a different replacement, the date it was retired and optionally "
+                    f"whether a single word is checked in prose, not {entry!r}"
+                )
             )
             continue
+        if "prose" in entry and is_compound_name(entry["retired"]):
+            problems.append(_problem(f"retired name `{entry['retired']}` is compound, so it is always checked in prose: drop `prose`"))
         if entry["retired"] in seen:
             problems.append(_problem(f"retired name `{entry['retired']}` is listed more than once"))
         if entry["retired"] in declared:
@@ -469,14 +481,15 @@ def _retired_name_problems(retired_names: Any, kinds: Iterable[dict[str, Any]]) 
 
 def check_declaration(raw: Any, existing_kinds: Iterable[dict[str, Any]] = (), specialized: bool = False) -> list[DeclarationProblem]:
     """Every problem with a declaration. `existing_kinds` are kinds already declared (the kernel's), raw, for collisions;
-    `specialized` holds a standard module's or an engine's declaration to the standard for a specialized kind. Only the
-    kernel's declaration lists retired names."""
-    allowed = {"kinds"} if specialized else {"kinds", "retired_names"}
-    if not isinstance(raw, dict) or "kinds" not in raw or not set(raw) <= allowed:
+    `specialized` holds a standard module's or an engine's declaration to the standard for a specialized kind. Any
+    declaration may list the names it retired."""
+    if not isinstance(raw, dict) or "kinds" not in raw or not set(raw) <= {"kinds", "retired_names"}:
         found = ", ".join(sorted(map(str, raw))) if isinstance(raw, dict) else "no mapping"
-        holds = "exactly kinds" if specialized else "kinds, and optionally retired_names"
         return [
-            _problem(f"a declaration holds {holds}, not {found}; a file in an older shape is brought up to date by `{MIGRATE_COMMAND}`")
+            _problem(
+                f"a declaration holds kinds, and optionally retired_names, not {found}; a file in an older shape is brought up "
+                f"to date by `{MIGRATE_COMMAND}`"
+            )
         ]
     kinds = raw["kinds"]
     if not isinstance(kinds, list) or not kinds:

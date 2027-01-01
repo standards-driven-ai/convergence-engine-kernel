@@ -124,12 +124,14 @@ from convergence_engine_kernel.record_kinds import (
     DECLARATION_FILE,
     RUN_LOG_DIRECTORY,
     RecordKinds,
+    RetiredName,
     kernel_declared_kinds,
     kernel_kinds,
     kernel_retired_names,
     kinds_with_extensions,
     read_declaration,
     referenceable_uuid_versions,
+    retired_names_declared,
 )
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
 from convergence_engine_kernel.versions import store as version_store
@@ -454,13 +456,15 @@ def _held_declarations(files: RepositoryFiles) -> list[tuple[str, str, Any]]:
 
 def _with_held_kinds(
     files: RepositoryFiles, modules: LoadedModules, vocabularies: Vocabularies
-) -> tuple[RecordKinds, Vocabularies, list[Finding]]:
+) -> tuple[RecordKinds, Vocabularies, list[Finding], list[Any]]:
     """The kinds lint reads records of: the kernel's and the selected standard modules', then those the repository's own standard modules
     declare, so a standard module's parts are linted where they are written. A held standard module's kind that collides with one already
-    read is reported (EXTENSION_DECLARATION) and left out; its vocabularies come from that standard module's `registries/`."""
+    read is reported (EXTENSION_DECLARATION) and left out; its vocabularies come from that standard module's `registries/`. Last,
+    the held standard modules' declarations taken, parsed."""
     kinds = modules.kinds
     selected = [(module.declaration_label, module.declaration) for module in modules.modules if module.declaration is not None]
     findings: list[Finding] = []
+    held: list[Any] = []
     values = dict(vocabularies.values)
     kernel_declared = kernel_declared_kinds()
     for module_root, path, declaration in _held_declarations(files):
@@ -472,6 +476,7 @@ def _with_held_kinds(
             findings.append(Finding("EXTENSION_DECLARATION", path, f"its kinds cannot be read beside those already in force: {error}"))
             continue
         selected.append((path, declaration))
+        held.append(declaration)
         kinds = extended
         for kind in declaration.get("kinds", []):
             for spec in kind.get("fields", {}).values():
@@ -480,7 +485,7 @@ def _with_held_kinds(
                 if isinstance(slug, str) and slug not in values and registry in files.paths:
                     values[slug] = frozenset(table_values(split_front_matter(files.text(registry)).body))
     findings += _extend_vocabularies(files, values)
-    return kinds, Vocabularies(values), findings
+    return kinds, Vocabularies(values), findings, held
 
 
 def _extend_vocabularies(files: RepositoryFiles, values: dict[str, frozenset[str]]) -> list[Finding]:
@@ -1045,10 +1050,20 @@ def _check_citation_graph(
     return findings
 
 
-def _check_retired_names(texts: dict[str, str], local: list[RecordSummary], today: datetime.date) -> list[Finding]:
-    """No record uses a name the kernel retired within the last 30 days (RETIRED_NAME); a ratified sealed record is
-    history and is not checked."""
-    retired_names = retired_names_in_force(kernel_retired_names(), today)
+def _retired_names_here(modules: LoadedModules, held_declarations: list[Any]) -> list[RetiredName]:
+    """The names retired by the kernel, then by each declaration in force here: each selected standard module's, the
+    repository's own (and a project's root's), and each standard module the repository holds, so an extension's retired
+    names apply wherever its kinds do."""
+    declared = [*(declaration.raw for declaration in modules.declarations), *held_declarations]
+    return [*kernel_retired_names(), *(name for raw in declared for name in retired_names_declared(raw))]
+
+
+def _check_retired_names(
+    texts: dict[str, str], local: list[RecordSummary], today: datetime.date, retired: Sequence[RetiredName]
+) -> list[Finding]:
+    """No record uses a name retired within the last 30 days (RETIRED_NAME); a ratified sealed record is history and is
+    not checked."""
+    retired_names = retired_names_in_force(retired, today)
     return [
         finding
         for summary in local
@@ -1161,7 +1176,7 @@ def lint_scope(
     paths = frozenset(path for path in _walk(root, config.excluded_dirs) if project_of(path, excluded_subtrees) is None)
     files = RepositoryFiles(root=root, paths=paths)
     texts = {path: files.text(path) for path in files.paths if PurePosixPath(path).suffix in config.scanned_suffixes}
-    kinds, vocabularies, declaration_findings = _with_held_kinds(files, modules, vocabularies)
+    kinds, vocabularies, declaration_findings, held_declarations = _with_held_kinds(files, modules, vocabularies)
 
     findings, local = _check_records(files, texts, config, kinds, vocabularies, changed)
     # Only a workspace reads the files a record lists in owned_files as the record's; elsewhere they are content as before.
@@ -1216,7 +1231,11 @@ def lint_scope(
     findings.extend(_check_procedures(files, modules))
     findings.extend(_check_conflict_markers(files, excluded_subtrees))
     findings.extend(_check_text(files, texts, config, kinds, vocabularies, local, installed, deleted))
-    findings.extend(_check_retired_names(texts, local, today or datetime.datetime.now(datetime.UTC).date()))
+    findings.extend(
+        _check_retired_names(
+            texts, local, today or datetime.datetime.now(datetime.UTC).date(), _retired_names_here(modules, held_declarations)
+        )
+    )
     findings.extend(_check_terms(files, texts, config))
     findings.extend(_run_providers(root, config, modules, files, local))
     findings.extend(_check_read_points(files, local))
