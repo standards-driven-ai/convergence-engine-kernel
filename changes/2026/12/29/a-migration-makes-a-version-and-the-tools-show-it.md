@@ -12,6 +12,7 @@ request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 conforms_to:
   - {document_kind: guideline, document_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, document_title: "Versioning", section: "A Document's Number", version: v1+0291ef}
   - {document_kind: guideline, document_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, document_title: "Finding Context", section: "Reading a Document at Several Versions", version: v1+720e4b}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # A migration makes a version, the version tool shows what a Change did to a record, and the context tool a part's last ratified text
