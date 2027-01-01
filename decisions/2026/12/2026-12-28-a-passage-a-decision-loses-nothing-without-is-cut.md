@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, efficiency, guardrails]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, document_title: "A Decision carries its reasons in its options and Rationale, and documents hold only what serves them", section: Decision}
 cites_guardrails:
