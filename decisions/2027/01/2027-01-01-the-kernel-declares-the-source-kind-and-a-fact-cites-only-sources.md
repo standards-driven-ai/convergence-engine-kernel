@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2027-01-01
 concerns: [sourcing, repository-structure]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:42:37Z"}
 cites_decisions:
   - {document_kind: decision, document_uuid: 0bfa7e9a-f571-4c60-8047-3cd5032f21c6, document_title: "A source records its form, where its information came from, and a standing that lets it fade"}
   - {document_kind: decision, document_uuid: 5e81eaa2-4426-47e3-ad72-618b3b76317f, document_title: "A fact is concluded from sources, kept apart from them, and rechecked"}
