@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [vocabulary, guardrails]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608, document_title: "Guardrails are rule-based, closed-question or model-run, never the drafter's own; posture replaces stance", section: Decision}
 ---
