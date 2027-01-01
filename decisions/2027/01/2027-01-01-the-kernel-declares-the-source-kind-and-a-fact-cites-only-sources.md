@@ -39,7 +39,7 @@ No alternative was weighed: this Decision records a directive.
 
 ## Consequences
 
-- `source` is a kernel kind, with its template, `registry:source-forms`, `engine-document new source` and `SOURCE_UNEDITED`; `facts` and `sources` are governed directories here and in a new engine's lint configuration.
+- `source` is a kernel kind, with its template, `registry:source-forms`, `engine-document new source` and `SOURCE_UNEDITED`; `facts/` and `sources/` are governed directories here and in a new engine's lint configuration.
 - `cited_sources` names sources only; `engine-document new fact` refuses any other document.
 - The Decision that cited the measurement as a section of that Change cites the fact instead, as a correction.
 
