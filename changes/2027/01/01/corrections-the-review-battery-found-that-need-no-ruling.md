@@ -1,7 +1,7 @@
 ---
 change_uuid: 01a2cf5d-19d3-76f8-ac2f-0d6a939597b6
-change_slug: review-battery-corrections-for-kernel-17
-title: "Corrections the review battery found in kernel #17"
+change_slug: corrections-the-review-battery-found-that-need-no-ruling
+title: "Corrections the review battery found that need no ruling"
 document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [change-control]
@@ -11,7 +11,7 @@ requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 ---
 
-# Corrections the review battery found in kernel #17
+# Corrections the review battery found that need no ruling
 
 ## Change
 
