@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.grants.chain import chain_problems, grant_records
+from convergence_engine_kernel.grants.chain import chain_problems, grants_and_members
 from convergence_engine_kernel.grants.documents import GrantVocabularies, read_members_and_grants
 from convergence_engine_kernel.grants.model import mark_from_fields
 from convergence_engine_kernel.grants.workspaces import documents_at
@@ -41,5 +41,5 @@ def setting_mark_problems(workspace_root: Path, branch: str, raw: Mapping[str, A
     vocabularies = GrantVocabularies.of(kernel_vocabularies(kinds))
     fields = {"member_uuid": mark.member_uuid, "capability": mark.capability, "grant": mark.grant, "covered_as": mark.covered_as}
     return chain_problems(
-        mark_from_fields(fields, mark.ratified_on), grant_records(*read_members_and_grants(found.texts, kinds, vocabularies))
+        mark_from_fields(fields, mark.ratified_on), grants_and_members(*read_members_and_grants(found.texts, kinds, vocabularies))
     )

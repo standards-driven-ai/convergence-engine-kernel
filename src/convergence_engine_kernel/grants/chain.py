@@ -1,6 +1,6 @@
 """The grant chain behind a mark: each link valid on the day it is relied on, ending at a root, never in a cycle.
 
-Pure. `GrantRecords` holds every member and grant of the location that holds them; the checks read nothing else.
+Pure. `GrantsAndMembers` holds every member and grant of the location that holds them; the checks read nothing else.
 """
 
 import datetime
@@ -12,7 +12,7 @@ from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABI
 
 
 @dataclass(frozen=True)
-class GrantRecords:
+class GrantsAndMembers:
     grants: Mapping[str, Grant]
     members: Mapping[str, Member]
     ended_on: Mapping[str, datetime.date]
@@ -23,8 +23,8 @@ def _effective_on(grant: Grant) -> datetime.date | None:
     return max(grant.starts_on, grant.mark.ratified_on) if grant.mark is not None else None
 
 
-def grant_records(grants: Iterable[Grant], members: Iterable[Member]) -> GrantRecords:
-    """The records, with the day each grant was ended by a signed grant that supersedes or retires it."""
+def grants_and_members(grants: Iterable[Grant], members: Iterable[Member]) -> GrantsAndMembers:
+    """The grants and members, with the day each grant was ended by a signed grant that supersedes or retires it."""
     by_uuid = {grant.grant_uuid: grant for grant in grants}
     ended_on: dict[str, datetime.date] = {}
     for grant in by_uuid.values():
@@ -33,10 +33,10 @@ def grant_records(grants: Iterable[Grant], members: Iterable[Member]) -> GrantRe
             continue
         for target in grant.ends:
             ended_on[target] = min(ended_on.get(target, effective), effective)
-    return GrantRecords(grants=by_uuid, members={member.member_uuid: member for member in members}, ended_on=ended_on)
+    return GrantsAndMembers(grants=by_uuid, members={member.member_uuid: member for member in members}, ended_on=ended_on)
 
 
-def validity_problem(grant: Grant, on: datetime.date, documents: GrantRecords) -> str | None:
+def validity_problem(grant: Grant, on: datetime.date, held: GrantsAndMembers) -> str | None:
     """Why the grant does not hold on that day, or None when it does."""
     label = f"grant:{grant.slug}"
     if grant.mark is None:
@@ -45,10 +45,10 @@ def validity_problem(grant: Grant, on: datetime.date, documents: GrantRecords) -
         return f"{label} is not yet in force on {on}"
     if grant.expires_on is not None and on > grant.expires_on:
         return f"{label} expired on {grant.expires_on}"
-    ended = documents.ended_on.get(grant.grant_uuid)
+    ended = held.ended_on.get(grant.grant_uuid)
     if ended is not None and ended <= on:
         return f"{label} was ended on {ended}"
-    member = documents.members.get(grant.member_uuid)
+    member = held.members.get(grant.member_uuid)
     if member is None:
         return f"{label} is held by {grant.member_uuid}, which is not a member"
     if member.status == LEFT_STATUS and member.left_on is not None and member.left_on <= on:
@@ -71,7 +71,7 @@ def _delegation_problems(grant: Grant, issuer: Grant) -> list[str]:
     return problems
 
 
-def _issuance_problems(grant: Grant, relied_on: datetime.date, documents: GrantRecords, visited: set[str]) -> list[str]:
+def _issuance_problems(grant: Grant, relied_on: datetime.date, held: GrantsAndMembers, visited: set[str]) -> list[str]:
     """The links from this grant to its root, each valid when it signed the next and on the day the chain is relied on."""
     if grant.grant_uuid in visited:
         return [f"grant:{grant.slug} is on a cycle of grants"]
@@ -90,32 +90,30 @@ def _issuance_problems(grant: Grant, relied_on: datetime.date, documents: GrantR
         return [f"grant:{grant.slug} is signed by its own holder: nobody grants themselves a capability"]
     if issued.grant_uuid is None:
         return [f"grant:{grant.slug} names no grant behind its mark, so its chain reaches no root"]
-    issuer = documents.grants.get(issued.grant_uuid)
+    issuer = held.grants.get(issued.grant_uuid)
     if issuer is None:
         return [f"grant:{grant.slug} is signed under {issued.grant_uuid}, which is not a grant here"]
     if issuer.member_uuid != issued.member_uuid:
         return [f"grant:{grant.slug} is signed under grant:{issuer.slug}, which another member holds"]
     problems = [
-        problem
-        for day in dict.fromkeys((issued.ratified_on, relied_on))
-        if (problem := validity_problem(issuer, day, documents)) is not None
+        problem for day in dict.fromkeys((issued.ratified_on, relied_on)) if (problem := validity_problem(issuer, day, held)) is not None
     ]
     problems.extend(_delegation_problems(grant, issuer))
-    return problems + _issuance_problems(issuer, relied_on, documents, visited)
+    return problems + _issuance_problems(issuer, relied_on, held, visited)
 
 
-def chain_problems(mark: Mark, documents: GrantRecords) -> list[str]:
+def chain_problems(mark: Mark, held: GrantsAndMembers) -> list[str]:
     """Everything wrong with the grant a mark names and the chain behind it (GRANT_CHAIN). A mark whose coverage records the
     standard module that declares the document's kind may be entitled by a grant naming the capability qualified by its slug."""
     if mark.grant_uuid is None:
         return []
-    grant = documents.grants.get(mark.grant_uuid)
+    grant = held.grants.get(mark.grant_uuid)
     if grant is None:
         return [f"grant {mark.grant_uuid} is not a grant in the location that holds members and grants"]
     problems = []
     if grant.member_uuid != mark.member_uuid:
         problems.append(f"grant:{grant.slug} is held by another member")
-    validity = validity_problem(grant, mark.ratified_on, documents)
+    validity = validity_problem(grant, mark.ratified_on, held)
     if validity is not None:
         problems.append(validity)
     if mark.covered_as is None:
@@ -126,25 +124,23 @@ def chain_problems(mark: Mark, documents: GrantRecords) -> list[str]:
             problems.append(f"grant:{grant.slug} denies {mark.capability} for this document")
         elif outcome is Outcome.NOT_ALLOWED:
             problems.append(f"grant:{grant.slug} does not allow {mark.capability} for this document")
-    return problems + _issuance_problems(grant, mark.ratified_on, documents, set())
+    return problems + _issuance_problems(grant, mark.ratified_on, held, set())
 
 
-def grant_problems(grant: Grant, documents: GrantRecords) -> list[str]:
+def grant_problems(grant: Grant, held: GrantsAndMembers) -> list[str]:
     """A signed grant's own chain: its holder is a member, and the links above it hold (GRANT_CHAIN)."""
-    problems = (
-        [] if grant.member_uuid in documents.members else [f"grant:{grant.slug} is held by {grant.member_uuid}, which is not a member"]
-    )
+    problems = [] if grant.member_uuid in held.members else [f"grant:{grant.slug} is held by {grant.member_uuid}, which is not a member"]
     if grant.mark is None:
         return problems
-    return problems + _issuance_problems(grant, grant.mark.ratified_on, documents, set())
+    return problems + _issuance_problems(grant, grant.mark.ratified_on, held, set())
 
 
-def root_problems(documents: GrantRecords) -> list[tuple[str, str]]:
+def root_problems(held: GrantsAndMembers) -> list[tuple[str, str]]:
     """One root is in force per authority domain (GRANT_ROOT): each extra root's path, with the problem."""
     roots = sorted(
         (grant.path, grant.slug)
-        for grant in documents.grants.values()
-        if grant.basis == BOOTSTRAP_BASIS and grant.mark is not None and grant.grant_uuid not in documents.ended_on
+        for grant in held.grants.values()
+        if grant.basis == BOOTSTRAP_BASIS and grant.mark is not None and grant.grant_uuid not in held.ended_on
     )
     names = ", ".join(f"grant:{slug}" for _, slug in roots)
     return [(path, f"more than one root grant is in force ({names}); a later root supersedes the earlier") for path, _ in roots[1:]]

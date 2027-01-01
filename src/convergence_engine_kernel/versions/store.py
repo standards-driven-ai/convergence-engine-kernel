@@ -25,21 +25,21 @@ TABLES = (
     "CREATE TABLE changes (change_uuid TEXT PRIMARY KEY, seq INTEGER NOT NULL, path TEXT NOT NULL)",
     """CREATE TABLE covered (
         change_uuid TEXT NOT NULL, document_uuid TEXT NOT NULL, effect TEXT NOT NULL, seq INTEGER NOT NULL, counted INTEGER NOT NULL)""",
-    "CREATE INDEX covered_by_record ON covered (document_uuid, seq)",
+    "CREATE INDEX covered_by_document ON covered (document_uuid, seq)",
     "CREATE INDEX covered_by_change ON covered (change_uuid)",
     "CREATE TABLE change_edits (change_uuid TEXT NOT NULL, seq INTEGER NOT NULL, path TEXT NOT NULL)",
     """CREATE TABLE touches (
         commit_id TEXT NOT NULL, change_uuid TEXT, document_uuid TEXT NOT NULL, path TEXT NOT NULL)""",
     "CREATE INDEX touches_by_change ON touches (change_uuid)",
-    "CREATE INDEX touches_by_record ON touches (document_uuid)",
+    "CREATE INDEX touches_by_document ON touches (document_uuid)",
     # A merge that resolved conflicts: each document it resolved, each Change it names that touched it, and the version it made.
     """CREATE TABLE resolutions (
         seq INTEGER NOT NULL, commit_id TEXT NOT NULL, change_uuid TEXT NOT NULL, document_uuid TEXT NOT NULL, path TEXT NOT NULL)""",
-    "CREATE INDEX resolutions_by_record ON resolutions (document_uuid, seq)",
+    "CREATE INDEX resolutions_by_document ON resolutions (document_uuid, seq)",
     # A version: a commit on the line that changed a document's text, and the Changes whose commits made that text.
     "CREATE TABLE landings (seq INTEGER NOT NULL, document_uuid TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (document_uuid, seq))",
     "CREATE TABLE landing_changes (seq INTEGER NOT NULL, document_uuid TEXT NOT NULL, change_uuid TEXT NOT NULL)",
-    "CREATE INDEX landing_changes_by_record ON landing_changes (document_uuid, seq)",
+    "CREATE INDEX landing_changes_by_document ON landing_changes (document_uuid, seq)",
 )
 DATA_TABLES = ("line_commits", "changes", "covered", "change_edits", "touches", "resolutions", "landings", "landing_changes")
 

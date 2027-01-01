@@ -73,7 +73,13 @@ from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.review.sign_off import sign_off_line, sign_off_requirement
 from convergence_engine_kernel.statements.gate import RUN_LOG_DIRECTORY, shown_by_run_log
 from convergence_engine_kernel.versions import history, queries
-from convergence_engine_kernel.versions.change_records import CHANGE_UUID_VERSION, COVERS_FIELD, MIGRATING_EFFECT, front_matter_fields
+from convergence_engine_kernel.versions.change_records import (
+    ALTERING_EFFECT,
+    CHANGE_UUID_VERSION,
+    COVERS_FIELD,
+    MIGRATING_EFFECT,
+    front_matter_fields,
+)
 from convergence_engine_kernel.versions.index import pull_request_index, range_index
 from convergence_engine_kernel.yaml_loading import load_yaml
 
@@ -499,7 +505,7 @@ def _lock_findings(root: Path, commit_range: CommitRange, state: _RangeState) ->
     altered: dict[str, list[str]] = {}
     for change_uuid in state.opened:
         for document_uuid, effect in _change_effects(state)[change_uuid].items():
-            if effect == "altered":
+            if effect == ALTERING_EFFECT:
                 altered.setdefault(document_uuid, []).append(change_uuid)
     relying: dict[str, list[str]] = {}
     for change_uuid, document in state.head_changes.items():

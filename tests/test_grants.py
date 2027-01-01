@@ -14,10 +14,10 @@ from convergence_engine_kernel.documents.create import create_grant, create_memb
 from convergence_engine_kernel.documents.ratify import Ratification, mark_line, ratify_record, with_mark, without_mark
 from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.grants.chain import (
-    GrantRecords,
+    GrantsAndMembers,
     chain_problems,
     grant_problems,
-    grant_records,
+    grants_and_members,
     root_problems,
     validity_problem,
 )
@@ -330,9 +330,9 @@ class TestModuleCapabilities:
         known = CAPABILITIES | {"confirm-use-case"}
         assert statement_problems([{"effect": "allow", "capabilities": ["confirm-use-case"]}], known, EFFECTS, SCOPES) == []
 
-    def documents(self, *statements: Statement) -> GrantRecords:
+    def documents(self, *statements: Statement) -> GrantsAndMembers:
         root = grant(ROOT_GRANT, ROOT_HOLDER, statements, mark(ROOT_HOLDER, "grant-capability", None), basis="bootstrap")
-        return grant_records([root], MEMBERS)
+        return grants_and_members([root], MEMBERS)
 
     def confirmation(self, module_slug: str | None = "use-case") -> Mark:
         """A mark confirming a use case, its coverage recording the standard module that declares the kind."""
@@ -376,26 +376,26 @@ class TestModuleCapabilities:
     def test_a_signers_deny_under_either_name_stops_giving_the_other(self, denied: str, given: str) -> None:
         signer = self.documents(allow("confirm-use-case", self.QUALIFIED, "grant-capability"), deny(denied))
         granted = delegated(allow(given))
-        problems = grant_problems(granted, grant_records([*signer.grants.values(), granted], MEMBERS))
+        problems = grant_problems(granted, grants_and_members([*signer.grants.values(), granted], MEMBERS))
         assert any("beyond what" in problem for problem in problems)
 
     def test_a_deny_of_another_modules_capability_leaves_this_modules(self) -> None:
         signer = self.documents(allow(self.QUALIFIED, "grant-capability"), deny("other-module/confirm-use-case"))
         granted = delegated(allow(self.QUALIFIED))
-        assert grant_problems(granted, grant_records([*signer.grants.values(), granted], MEMBERS)) == []
+        assert grant_problems(granted, grants_and_members([*signer.grants.values(), granted], MEMBERS)) == []
 
     def test_a_qualified_capability_is_given_only_by_a_member_who_holds_it(self) -> None:
         holding = self.documents(allow(self.QUALIFIED, "grant-capability"))
         given = delegated(allow(self.QUALIFIED))
-        assert grant_problems(given, grant_records([*holding.grants.values(), given], MEMBERS)) == []
+        assert grant_problems(given, grants_and_members([*holding.grants.values(), given], MEMBERS)) == []
         lacking = self.documents(allow("confirm-use-case", "grant-capability"))
-        problems = grant_problems(given, grant_records([*lacking.grants.values(), given], MEMBERS))
+        problems = grant_problems(given, grants_and_members([*lacking.grants.values(), given], MEMBERS))
         assert any("beyond what" in problem for problem in problems)
 
 
 class TestChain:
-    def documents(self, *grants: Grant, members: list[Member] | None = None) -> GrantRecords:
-        return grant_records([ROOT, *grants], MEMBERS if members is None else members)
+    def documents(self, *grants: Grant, members: list[Member] | None = None) -> GrantsAndMembers:
+        return grants_and_members([ROOT, *grants], MEMBERS if members is None else members)
 
     def test_a_root_entitles_its_holder(self) -> None:
         assert chain_problems(mark(ROOT_HOLDER, "ratify-decision", ROOT_GRANT, covered=KERNEL_DOCUMENT), self.documents()) == []
@@ -496,10 +496,10 @@ class TestChain:
             ROOT_GRANT, ROOT_HOLDER, (allow("ratify-decision", "grant-capability", concerns=("vocabulary",)),), ROOT.mark, basis="bootstrap"
         )
         wider = delegated(allow("ratify-decision"))
-        problems = grant_problems(wider, grant_records([narrow_root, wider], MEMBERS))
+        problems = grant_problems(wider, grants_and_members([narrow_root, wider], MEMBERS))
         assert any("beyond what" in problem for problem in problems)
         inside = delegated(allow("ratify-decision", concerns=("vocabulary",)))
-        assert grant_problems(inside, grant_records([narrow_root, inside], MEMBERS)) == []
+        assert grant_problems(inside, grants_and_members([narrow_root, inside], MEMBERS)) == []
 
     def test_giving_needs_grant_capability_where_it_is_given(self) -> None:
         root = grant(
@@ -510,12 +510,12 @@ class TestChain:
             basis="bootstrap",
         )
         given = delegated(allow("ratify-decision", engine_uuids=(ENGINE_B,)))
-        assert any("holds no grant-capability" in problem for problem in grant_problems(given, grant_records([root, given], MEMBERS)))
+        assert any("holds no grant-capability" in problem for problem in grant_problems(given, grants_and_members([root, given], MEMBERS)))
 
     def test_a_cycle_of_grants_is_found(self) -> None:
         first = grant(DELEGATED_GRANT, DELEGATE, (EVERYTHING,), mark(OUTSIDER, "grant-capability", THIRD_GRANT))
         second = grant(THIRD_GRANT, OUTSIDER, (EVERYTHING,), mark(DELEGATE, "grant-capability", DELEGATED_GRANT))
-        assert any("cycle" in problem for problem in grant_problems(first, grant_records([first, second], MEMBERS)))
+        assert any("cycle" in problem for problem in grant_problems(first, grants_and_members([first, second], MEMBERS)))
 
     @pytest.mark.parametrize(
         "signed, expected",
@@ -526,13 +526,13 @@ class TestChain:
     )
     def test_a_root_is_signed_by_its_holder_under_no_grant(self, signed: Mark, expected: str) -> None:
         root = grant(ROOT_GRANT, ROOT_HOLDER, (EVERYTHING,), signed, basis="bootstrap")
-        assert any(expected in problem for problem in grant_problems(root, grant_records([root], MEMBERS)))
+        assert any(expected in problem for problem in grant_problems(root, grants_and_members([root], MEMBERS)))
 
     def test_one_root_is_in_force_per_domain(self) -> None:
         second = grant(THIRD_GRANT, ROOT_HOLDER, (EVERYTHING,), mark(ROOT_HOLDER, "grant-capability", None), basis="bootstrap")
-        assert len(root_problems(grant_records([ROOT, second], MEMBERS))) == 1
+        assert len(root_problems(grants_and_members([ROOT, second], MEMBERS))) == 1
         replacing = grant(THIRD_GRANT, ROOT_HOLDER, (EVERYTHING,), ROOT.mark, basis="bootstrap", ends=(ROOT_GRANT,))
-        assert root_problems(grant_records([ROOT, replacing], MEMBERS)) == []
+        assert root_problems(grants_and_members([ROOT, replacing], MEMBERS)) == []
 
     def test_validity_needs_a_mark(self) -> None:
         assert validity_problem(grant(ROOT_GRANT, ROOT_HOLDER, (EVERYTHING,), None), DAY, self.documents()) is not None

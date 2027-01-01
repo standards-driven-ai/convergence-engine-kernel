@@ -1424,7 +1424,7 @@ def lint_scope(
     read_workspace: WorkspaceReader | None = None,
 ) -> tuple[list[Finding], list[DocumentSummary]]:
     """Every check over the files under `root` but outside `excluded_subtrees` (the projects below it, each linted with
-    the standard modules in force there), and the documents found. `known_records` are documents elsewhere in the repository that
+    the standard modules in force there), and the documents found. `known_documents` are documents elsewhere in the repository that
     these may cite. `read_workspace` reads another workspace's members and grants (default: through this
     machine's directory)."""
     modules = modules or no_modules()

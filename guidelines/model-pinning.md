@@ -66,7 +66,7 @@ Every model a pin, an agent definition or a document names is a known model (`de
 - **A run for evaluation** tests an untested known model: the branch that holds the run's documents gives the model `tested_since` in the kernel's `known-models.yaml`, the day of its first document there, so the creator and lint accept those documents on that branch, and the date lands with the documents that show the run or not at all. Until a formal process for evaluating a model exists (`backlog:a-formal-model-evaluation-process`), adding a model this way is ad hoc.
 - **Which models agents use** is, for now, the maintainer's direction, within the pins and the tested models.
 - **Where it matters.** A document made in an official repository names a tested model (`WRITTEN_BY`); in its own workspaces a group may use any known model. A document valid when it was made stays valid, since neither its model's entry nor its date ever goes.
-- **Today** `claude-opus-5-5` is tested by a recorded run, from 2026-12-28, and Claude Fable 5.2, Claude Sonnet 5.5 and Claude Haiku 5.5 on the maintainer's statement, from 2026-12-29. Kimi K3.1 Pro and GLM-5.4 are pinned or named but untested, so an agent on one of them makes no document of these kinds in an official repository outside a run for evaluation.
+- **Today** `claude-opus-5-5` is tested by a recorded run, from 2026-12-28, and Claude Fable 5.2, Claude Sonnet 5.5 and Claude Haiku 5.5 on the maintainer's statement, from 2026-12-29, which `decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model` records. Kimi K3.1 Pro and GLM-5.4 are pinned or named but untested, so an agent on one of them makes no document of these kinds in an official repository outside a run for evaluation.
 
 ## Agent Definitions
 

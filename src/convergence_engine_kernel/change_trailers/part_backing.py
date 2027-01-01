@@ -34,10 +34,9 @@ from convergence_engine_kernel.section_alterations import (
     section_label,
     sections_altered,
 )
-from convergence_engine_kernel.versions.change_records import front_matter_fields, is_change_record_path
+from convergence_engine_kernel.versions.change_records import CORRECTING_EFFECT, front_matter_fields, is_change_record_path
 
 CHECK_ID = "CHANGED_PART_BACKED"
-CORRECTED_EFFECT = "corrected"
 OPENING = ""  # the top-level part an alteration of the text under the title belongs to
 DECISION_KIND = "decision"
 REGISTRY_KIND = "registry"  # a standard unless it is an index, as STANDARD_BACKED reads it
@@ -134,7 +133,7 @@ def corrected_parts(commit_alterations: Iterable[tuple[bool, FileAlteration]]) -
 def only_corrects(change_uuids: Iterable[str], document_uuid: str, change_effects: Mapping[str, Mapping[str, str]]) -> bool:
     """Whether a commit's Changes all record the standard as `corrected`; a commit naming none does not. Pure."""
     named = list(change_uuids)
-    return bool(named) and all(change_effects.get(change_uuid, {}).get(document_uuid) == CORRECTED_EFFECT for change_uuid in named)
+    return bool(named) and all(change_effects.get(change_uuid, {}).get(document_uuid) == CORRECTING_EFFECT for change_uuid in named)
 
 
 def _alteration_against(root: Path, parent: str, commit: str, path: str) -> FileAlteration | None:

@@ -37,7 +37,7 @@ No alternative was weighed: this Decision records a directive.
 
 - `registry:configuration-keys` gains `other.commit_timezone`, `UTC` or any IANA time zone name, with its friction and risk; the group configuration reader accepts an option whose values are a named open kind.
 - `engine-harness install` writes `env.TZ` in `.claude/settings.json`; OpenCode's configuration has no key that sets its shell's environment (opencode.ai, "Config", https://opencode.ai/docs/config/, read 2026-12-31), so there the hook alone holds the rule.
-- Every repository's pre-commit hook runs `engine-lint commit-timezone`; a rebase, which runs no hook, is made with `TZ` set and `--reset-author-date`.
+- Every repository's pre-commit hook runs `engine-lint commit-timezone`; a rebase, which runs none of the kernel's hooks (githooks, Git project, https://git-scm.com/docs/githooks, § pre-commit, git 2.98.0, read 2027-01-01), is made with `TZ` set and `--reset-author-date`.
 
 ## Authors and Contributors
 

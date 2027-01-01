@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from convergence_engine_kernel.document_kinds import GRANT_KIND, MEMBER_KIND, DocumentKinds
-from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems, grant_problems, grant_records, root_problems
+from convergence_engine_kernel.grants.chain import GrantsAndMembers, chain_problems, grant_problems, grants_and_members, root_problems
 from convergence_engine_kernel.grants.coverage import document_coverage
 from convergence_engine_kernel.grants.documents import GrantVocabularies, fields_of, read_mark, read_members_and_grants
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, LEFT_STATUS
@@ -44,13 +44,13 @@ def machine_workspace_reader() -> WorkspaceReader:
 class _Locations:
     """The members and grants of each location a mark may rely on, each read once."""
 
-    local: GrantRecords
+    local: GrantsAndMembers
     kinds: DocumentKinds
     vocabularies: GrantVocabularies
     read_workspace: WorkspaceReader
-    read: dict[str, GrantRecords | str] = field(default_factory=dict)
+    read: dict[str, GrantsAndMembers | str] = field(default_factory=dict)
 
-    def of(self, workspace_uuid: str | None) -> GrantRecords | str:
+    def of(self, workspace_uuid: str | None) -> GrantsAndMembers | str:
         if workspace_uuid is None:
             return self.local
         if workspace_uuid not in self.read:
@@ -59,7 +59,7 @@ class _Locations:
                 self.read[workspace_uuid] = found.unresolved
             else:
                 grants, members = read_members_and_grants(found.texts, self.kinds, self.vocabularies)
-                self.read[workspace_uuid] = grant_records(grants, members)
+                self.read[workspace_uuid] = grants_and_members(grants, members)
         return self.read[workspace_uuid]
 
 
@@ -147,7 +147,7 @@ def check_members_and_grants(
     grant_vocabularies = GrantVocabularies.of(vocabularies)
     held = [summary for summary in local if summary.kind_name in (GRANT_KIND, MEMBER_KIND)]
     grants, members = read_members_and_grants(((summary.path, texts(summary.path)) for summary in held), kinds, grant_vocabularies)
-    locations = _Locations(grant_records(grants, members), kinds, grant_vocabularies, read_workspace)
+    locations = _Locations(grants_and_members(grants, members), kinds, grant_vocabularies, read_workspace)
     findings = _shape_findings(held, texts, config, grant_vocabularies)
     findings += [Finding("GRANT_ROOT", path, problem) for path, problem in root_problems(locations.local)]
     for grant in grants:

@@ -7,7 +7,7 @@
 # a model does not test it. An entry is never removed, since the documents naming it would then fail. A model run for
 # evaluation gets `tested_since` on the same branch as the run's documents.
 known_models:
-  # Used by sessions before a document here named them; the maintainer counted them tested on that day.
+  # Used by sessions before a document here named them; the maintainer counted them tested on that day (decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model).
   claude-fable-5-2: {tested_since: 2026-12-29, tested_basis: member-statement}
   claude-opus-5-5: {tested_since: 2026-12-28}
   claude-sonnet-5-5: {tested_since: 2026-12-29, tested_basis: member-statement}

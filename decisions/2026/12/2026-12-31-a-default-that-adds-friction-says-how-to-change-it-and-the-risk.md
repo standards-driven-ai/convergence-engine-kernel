@@ -19,12 +19,14 @@ Several of the kernel's defaults add a step to someone's work so that something 
 ## Decision
 
 1. **A default that adds friction gives the friction-disclosure notice when the friction is first met.** The notice says what the step is, that it is a default a named setting changes, and the risk of turning it off.
-2. **The tool that imposes the step gives the notice in the message that imposes it**, since a tool cannot know whether this is the first time; an agent passes it to the member the first time the friction arises in its session, and not again.
+2. **The tool that imposes the step gives the notice in the message that imposes it**; an agent passes it to the member the first time the friction arises in its session, and not again.
 3. **Every friction-adding row of a configuration registry states the friction and the risk**, from which the notice is written. The form, the row's wording and the one function tools build it with are `guideline:configuration` § Defaults That Add Friction.
 
 ## Rationale
 
 The step is there because the default protects something; the member who meets it should learn both halves at once, so the choice to keep or change it is made knowingly and once. Giving the notice where the friction is first met puts it beside the step it explains, when it is relevant, rather than at setup, where most settings are deliberately not presented (`decision:2026-11-24-most-configuration-options-are-advanced`). One form, built by one function from the registry row, keeps the notice the same wherever it appears and keeps the friction and risk in the row that already describes the setting.
+
+The tool gives the notice every time it imposes the step, since it cannot know whether this is the first time; the agent, which can, passes it on once.
 
 **When to revisit:** if members report the notice repeated often enough to be noise, which would call for the tool to remember it was given.
 

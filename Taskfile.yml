@@ -124,7 +124,7 @@ tasks:
       - uv run --frozen engine-context-retrieval {{.CLI_ARGS}}
 
   versions:
-    desc: "A document's versions, worked out from history (task versions -- prepare|refresh|number|list|stale|read-at|at-date|agreement|check-changes …; task versions -- --help)"
+    desc: "A document's versions, worked out from history (task versions -- prepare|refresh|number|list|parts|diff|stale|at-date|agreement|cite|number-citations|check-changes …; task versions -- --help)"
     cmds:
       - uv run --frozen engine-versions {{.CLI_ARGS}}
 

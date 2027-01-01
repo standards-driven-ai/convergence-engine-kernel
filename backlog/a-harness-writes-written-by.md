@@ -26,7 +26,7 @@ The harness, not the session, writes the agent definition and model into `writte
 
 ## Context to Resume
 
-Deferred by `decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model`. Rewriting the command in a `PreToolUse` hook is ruled out, since permission rules are evaluated against the rewritten command; a SessionStart hook knows only the session's starting model. Writing the field after the command, into the document, avoids both.
+Deferred by `decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model`. Rewriting the command in a `PreToolUse` hook is ruled out, since permission rules are evaluated against the rewritten command; a SessionStart hook knows only the session's starting model (both from Claude Code's hooks reference, as `guideline:harness-support` § What Made a Document cites it). Writing the field after the command, into the document, avoids both.
 
 ## Intended Shape
 

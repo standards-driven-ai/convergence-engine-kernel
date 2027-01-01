@@ -13,7 +13,7 @@ from convergence_engine_kernel.clock import today as utc_today
 from convergence_engine_kernel.context_retrieval.review_context import ChangedPath, reviewer_context_lines
 from convergence_engine_kernel.document_kinds import kernel_kinds
 from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
-from convergence_engine_kernel.grants.chain import chain_problems, grant_records
+from convergence_engine_kernel.grants.chain import chain_problems, grants_and_members
 from convergence_engine_kernel.grants.documents import GrantVocabularies, fields_of, read_members_and_grants
 from convergence_engine_kernel.grants.model import mark_from_fields
 from convergence_engine_kernel.grants.workspaces import documents_at
@@ -539,7 +539,7 @@ def _require_entitled(root: Path, commit: str, permission: RatificationMark, rea
         },
         permission.ratified_on,
     )
-    problems = chain_problems(mark, grant_records(*read_members_and_grants(found.texts, kinds, vocabularies)))
+    problems = chain_problems(mark, grants_and_members(*read_members_and_grants(found.texts, kinds, vocabularies)))
     if problems:
         raise DisclosureRefused("the permission's grant does not entitle it, so nothing is sent: " + "; ".join(problems))
 

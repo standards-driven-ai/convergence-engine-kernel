@@ -228,7 +228,7 @@ def read_waivers(
     guardrails: GuardrailsBySlug,
 ) -> tuple[list[Waiver], list[Finding]]:
     """The waivers in force here (well formed, marked, and over an unchanged file), and what is wrong with the others.
-    `known_records` is every document a reference may resolve to, by UUID; `guardrails` are the guardrails in force here, by
+    `known_documents` is every document a reference may resolve to, by UUID; `guardrails` are the guardrails in force here, by
     slug (`records.guardrails_in_force`), the ones a waiver may name."""
     waivers: list[Waiver] = []
     findings: list[Finding] = []

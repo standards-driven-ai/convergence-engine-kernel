@@ -8,7 +8,7 @@ concerns: $concerns_yaml
 written_by: $written_by
 $change_link_lines
 # Template guidance, never copied into a document: engine-document drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the document uses it.
-# covers_documents: [{document_uuid: <…>, effect: altered}]   each document its commits add, alter, correct, supersede or retire, with that effect (added, altered, corrected, superseded, retired); the version index counts `altered` (CHANGE_COVERS, CHANGE_DOCUMENTS_IN_COMMITS)
+# covers_documents: [{document_uuid: <…>, effect: altered}]   each document its commits add, alter, correct, supersede or retire, with that effect, a value of `registry:change-effects`; the version index counts `altered` (CHANGE_COVERS, CHANGE_DOCUMENTS_IN_COMMITS)
 # changed_paths: [src/some_file.py, changes/YYYY/MM/DD/<slug>.md]   only where squash merging is allowed (squash_merge_allowed in .engine-lint.yaml): every path its commits change, written by `task document -- write-changed-paths --base …` before it merges; forbidden elsewhere, where git gives the paths (CHANGE_PATHS_POLICY)
 # branch_commits: [<full commit hash>, …]   beside changed_paths, written by the same command: the commits naming it, oldest first, the commit recording the list left out
 # assumption_paths: {<Assumption UUID>: [src/some_file.py, …]}   beside changed_paths, written by the same command: for each Assumption its commits name in a Relies-On-Assumption-UUID trailer, the paths those commits change, Change and Assumption records left out, since a squash keeps no trailer

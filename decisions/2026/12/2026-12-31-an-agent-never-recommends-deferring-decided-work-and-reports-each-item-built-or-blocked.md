@@ -23,11 +23,13 @@ extends:
 1. **An agent never recommends deferring decided work.** Where something blocks an item, the agent names the blocker and the smallest step that clears it, takes that step where it is in its own area, and builds everything else.
 2. **An agent's report marks each item of its brief as built, or as blocked**, naming for a blocked item the blocker and the smallest step that clears it.
 
-Both are stated in `guideline:session-conduct`, § Finishing the Work and § Memory and Reporting. A delegate takes them from the repository's instructions, as an identity definition adds none of its own, so the kernel's and the engine template's `CLAUDE.md` point to them.
+Both are stated in `guideline:session-conduct`, § Finishing the Work and § Memory and Reporting. The kernel's and the engine template's `CLAUDE.md` point to them.
 
 ## Rationale
 
 A decision already made is not reopened by the agent carrying it out: recommending deferral turns a ruling back into a question nobody asked. Naming the blocker and the smallest step that clears it keeps a real obstacle visible and actionable without dropping the item. A report item by item, built or blocked, lets the member see at a glance what the work delivered against what was asked, with no rereading.
+
+A delegate takes these rules from the repository's instructions, as an identity definition adds none of its own, so `CLAUDE.md` is where they reach it.
 
 **When to revisit:** if reports item by item grow long enough that members stop reading them, which would call for a shorter form for built items.
 

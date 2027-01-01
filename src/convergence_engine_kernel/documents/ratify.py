@@ -25,7 +25,7 @@ from convergence_engine_kernel.document_kinds import (
 from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import split_front_matter, yaml_quoted
-from convergence_engine_kernel.grants.chain import GrantRecords, chain_problems, grant_problems, grant_records
+from convergence_engine_kernel.grants.chain import GrantsAndMembers, chain_problems, grant_problems, grants_and_members
 from convergence_engine_kernel.grants.coverage import document_coverage
 from convergence_engine_kernel.grants.documents import GrantVocabularies, fields_of, grant_from_fields, read_members_and_grants
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABILITY, UNNARROWED_COVERAGE, Coverage, Mark
@@ -159,13 +159,13 @@ def _engine_uuid(root: Path, config: LintConfig) -> str | None:
     return engine_uuid
 
 
-def _local_documents(root: Path, kinds: DocumentKinds, vocabularies: GrantVocabularies) -> GrantRecords:
+def _local_documents(root: Path, kinds: DocumentKinds, vocabularies: GrantVocabularies) -> GrantsAndMembers:
     texts = [
         (path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
         for directory in ("members", "grants")
         for path in sorted((root / directory).glob("*.md"))
     ]
-    return grant_records(*read_members_and_grants(texts, kinds, vocabularies))
+    return grants_and_members(*read_members_and_grants(texts, kinds, vocabularies))
 
 
 def _locate_document(root: Path, document_path: PurePosixPath, kinds: DocumentKinds, project: str | None) -> LocatedDocument | None:
@@ -236,7 +236,7 @@ def ratify_record(
             found = read_workspace(workspace_uuid)
             if found.unresolved is not None:
                 raise InvalidArgument(f"the grant cannot be checked: {found.unresolved}")
-            documents = grant_records(*read_members_and_grants(found.texts, kinds, grant_vocabularies))
+            documents = grants_and_members(*read_members_and_grants(found.texts, kinds, grant_vocabularies))
         grant = documents.grants.get(ratification.grant_uuid)
         if grant is None:
             raise InvalidArgument(f"grant {ratification.grant_uuid} is not a grant where members and grants are held")
@@ -273,7 +273,7 @@ def ratify_record(
 
 
 def _signing_a_grant_problems(
-    document_path: str, fields: dict[str, Any], mark: Mark, documents: GrantRecords, vocabularies: GrantVocabularies
+    document_path: str, fields: dict[str, Any], mark: Mark, documents: GrantsAndMembers, vocabularies: GrantVocabularies
 ) -> list[str]:
     """A grant being signed is checked as the newest link of its chain: its holder is a member, and the signer gives only
     what the signer's own grant holds."""
@@ -281,7 +281,7 @@ def _signing_a_grant_problems(
     if granted is None:
         return ["the grant being signed cannot be read; lint names what is wrong with it"]
     signed = replace(granted, mark=mark)
-    return grant_problems(signed, grant_records([*documents.grants.values(), signed], documents.members.values()))
+    return grant_problems(signed, grants_and_members([*documents.grants.values(), signed], documents.members.values()))
 
 
 def record_correction(root: Path, document_path: str, commit: str) -> Path:

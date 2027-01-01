@@ -12,7 +12,7 @@ governed_by:
 
 # Change Effects
 
-What a Change did to each document it covers, the `effect` of each `covers_documents` entry (`artifact-types/registry.md` § Change). Every state of a document that reaches the default branch is a version, whatever the effect, and lists its Changes with these effects; only `altered` makes a citation of it out of date (`guideline:versioning` § A Document's Number); why: `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-wrote-it`, `decision:2026-12-31-a-documents-version-is-each-state-that-reaches-the-default-branch-and-only-merge-commits-land`.
+What a Change did to each document it covers, the `effect` of each `covers_documents` entry (`artifact-types/registry.md` § Change). Every state of a document that reaches the default branch is a version, whatever the effect, and lists its Changes with these effects; only `altered` makes a citation of it out of date (`guideline:versioning` § Citations); why: `decision:2026-12-15-a-change-names-what-asked-for-it-and-who-wrote-it`, `decision:2026-12-31-a-documents-version-is-each-state-that-reaches-the-default-branch-and-only-merge-commits-land`.
 
 | Value | Meaning |
 | --- | --- |

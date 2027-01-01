@@ -22,7 +22,7 @@ An agent definition can state that the agent it defines loads no repository inst
 
 ## Why It Matters
 
-Every subagent loads the project's instructions in Claude Code, so a blind reader is built by hand in each session, outside any definition.
+In Claude Code a subagent whose definition does not set `omitClaudeMd` loads the person's, the project's and the local instruction files (`guideline:harness-support` note 20), so a blind reader is built by hand in each session, outside any definition.
 
 ## Context to Resume
 

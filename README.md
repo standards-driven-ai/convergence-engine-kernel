@@ -31,6 +31,7 @@ The document kinds and header, the shared terms, members, grants and ratificatio
 | --- | --- |
 | `engine-lint [ROOT] [--since REV] [--all-titles]` | Checks a repository's documents, index registries, engine identity and forbidden terms; titles only in documents changed since `REV` (default `HEAD`) |
 | `engine-lint commits --base REF [--head REV] [--default-branch]`, `engine-lint commits --pre-push` | Checks the commits in a range against their Changes: trailers, merges, squashes, declared documents and sign-off |
+| `engine-lint commit-timezone` | Refuses, from the pre-commit hook, a commit whose author or committer date is not in the zone commits here are dated in |
 | `engine-document new decision\|backlog\|registry\|guardrail …` | Creates a document from its template with a minted UUID and lists it in its index; `engine-document new {cited-as} --slug … --title … --field name=value` does the same for any kind a selected standard module or the repository declares |
 | `engine-document mint-uuid standing\|time-ordered` | Prints one UUID (version 4 for a standing identity, version 7 for a time-ordered record) |
 | `engine-document add-change-trailer\|add-missing-change-trailers\|select-change\|write-changed-paths …` | Names each commit's Change in its `Change-UUID` trailer, repairs unpushed commits without one, selects this worktree's Change, and stores a Change's paths and commits where squash merging is allowed (`guideline:changes-and-commits`) |

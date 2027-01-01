@@ -21,7 +21,7 @@ A citation of a living document names the version it read (`guideline:versioning
 
 Work in several repositories now cites documents whose Changes have not merged yet: a Change in one pull request cites another pull request's version, in its own repository or another one. A number cannot name such a version, because the number a Change gives a document is fixed only when it merges, and two open pull requests against the same version would both predict the same number. `read_after_change_uuid` named only a Change of the same request, so a citation across requests had no form. No document used it.
 
-Three forms were weighed, from a survey of how other systems cite versions that are not final yet (RFC 7322 and the IETF's publication process, Changesets, Gerrit Change-Ids, Jujutsu, Alembic, Wikipedia's permanent links, all read 2026-12-16). None solves exactly this, and the IETF prevents a dangling citation by blocking publication, which is the dependency chain this work avoids.
+Three forms were weighed, from a survey of how other systems cite versions that are not final yet (RFC 7322 and the IETF's publication process, Changesets, Gerrit Change-Ids, Jujutsu, Alembic, Wikipedia's permanent links, all read 2026-12-16). None solves exactly this, and the IETF prevents a dangling citation by blocking publication (the RFC Editor Queue holds a document under "Reference Not Received" while a normative reference it cites is not yet in the queue: RFC Editor Queue, RFC Editor, https://queue.rfc-editor.org/about/, read 2027-01-01), which is the dependency chain this work avoids.
 
 ## Decision
 

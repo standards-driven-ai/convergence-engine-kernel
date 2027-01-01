@@ -9,7 +9,7 @@ starts_on: $starts_on
 statements:
 $statements_yaml
 # Template guidance, never copied into a document: engine-document drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the document uses it.
-# A statement narrows where it holds with `within` (engine_uuids, standard_module_uuids, scope_kinds, concerns, result_kinds, written_by_engine_uuids); `["*"]` stands for any value of engine_uuids, concerns or result_kinds:
+# A statement narrows where it holds with `within` (engine_uuids, standard_module_uuids, scope_kinds, concerns, result_kinds, written_by_engine_uuids); where `["*"]` stands for any value: `guideline:members-and-grants` § Grants, rule 3:
 #   - {effect: allow, capabilities: [ratify-decision], within: {scope_kinds: [repository-wide], concerns: [vocabulary]}}
 #   - {effect: deny, capabilities: [ratify-decision], within: {concerns: [privacy]}}   checked before every allow statement
 #   - {effect: allow, capabilities: [ratify-result], within: {result_kinds: ["*"]}, conditions: [{attribute: <…>, operator: <…>, values: [<…>]}]}   covers nothing until conditions are evaluated

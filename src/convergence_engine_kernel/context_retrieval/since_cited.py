@@ -32,12 +32,11 @@ from convergence_engine_kernel.context_retrieval.extraction import CITES, CITES_
 from convergence_engine_kernel.context_retrieval.relations import Reader
 from convergence_engine_kernel.versions import history, queries
 from convergence_engine_kernel.versions import store as versions_store
-from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, MIGRATING_EFFECT, front_matter_fields
+from convergence_engine_kernel.versions.change_records import ALTERING_EFFECT, CORRECTING_EFFECT, MIGRATING_EFFECT, front_matter_fields
 from convergence_engine_kernel.versions.citations import Citation, citations_of
 from convergence_engine_kernel.versions.index import VersionIndex
 from convergence_engine_kernel.versions.text_diffs import changed_lines, unified_diff, without_hunks_made_by
 
-CORRECTING_EFFECT = "corrected"
 EFFECT_MARKS = {ALTERING_EFFECT: "altering", CORRECTING_EFFECT: "correcting"}
 
 VERSIONED = "versioned"
@@ -182,7 +181,7 @@ def _view_before_history(
 
 def _views_from_history(source: _Source, needs: list[_NeedsHistory]) -> list[CitedView]:
     """Each citation's view from its source's version index: its version resolved, or why it has none. Every document is
-    read in a fixed number of queries, however many are cited (`queries.record_histories`, `queries.cited_commits`)."""
+    read in a fixed number of queries, however many are cited (`queries.document_histories`, `queries.cited_commits`)."""
     index = source.open_index()
     uuids = {need.citation.document_uuid for need in needs}
     histories = queries.document_histories(index, uuids)

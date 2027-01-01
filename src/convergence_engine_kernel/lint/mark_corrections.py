@@ -16,13 +16,12 @@ from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.document_kinds import RATIFIED_CORRECTIONS_FIELD
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.versions.change_records import ChangeDeclaration, change_declaration, change_record_folder
+from convergence_engine_kernel.versions.change_records import CORRECTING_EFFECT, ChangeDeclaration, change_declaration, change_record_folder
 
 if TYPE_CHECKING:
     from convergence_engine_kernel.lint.checks import DocumentSummary
 
 CORRECTIONS_FIELD = RATIFIED_CORRECTIONS_FIELD
-CORRECTING_EFFECT = "corrected"
 FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$")
 
 

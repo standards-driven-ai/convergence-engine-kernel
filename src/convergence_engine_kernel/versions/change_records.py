@@ -19,6 +19,7 @@ CHANGE_RECORDS_DIRECTORY = "changes"
 CHANGE_UUID_FIELD = "change_uuid"
 COVERS_FIELD = "covers_documents"
 ALTERING_EFFECT = "altered"
+CORRECTING_EFFECT = "corrected"  # a fix that changes no ruling: a new version, never a citation out of date
 MIGRATING_EFFECT = "migrated"  # a mechanical rewrite by a migration: a new version, never a citation out of date
 EFFECTS_VOCABULARY = "change-effects"  # registry:change-effects holds every effect; `altered` and `migrated` are read for their meaning
 MEMBER_REQUEST = "member-request"  # registry:change-origins: the one origin a request_uuid goes with

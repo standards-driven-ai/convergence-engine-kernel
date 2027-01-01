@@ -127,7 +127,7 @@ class VersionState:
 @dataclass(frozen=True)
 class DocumentHistory:
     """One document's versions and the Changes listed against it on the line, oldest first: what each version question about
-    the document is answered from, read for many documents at once (`record_histories`)."""
+    the document is answered from, read for many documents at once (`document_histories`)."""
 
     document_uuid: str
     rows: tuple[store.ChangeSinceRow, ...]

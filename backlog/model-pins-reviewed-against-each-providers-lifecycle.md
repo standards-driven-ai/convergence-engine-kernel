@@ -30,7 +30,7 @@ Found during: the request for full Change support (request 01a27cc1), when the m
 
 - Anthropic describes four lifecycle states (active, legacy, deprecated, retired), lists each model's state and tentative retirement date, gives at least 60 days' notice before retiring a publicly released model, and returns a 404 for a retired model on the Claude API; partner-operated platforms set their own schedules (Claude Platform docs, "Model deprecations", § Overview, § Notifications and § Model status, https://platform.claude.com/docs/en/about-claude/model-deprecations, read 2026-12-29).
 - OpenAI calls a model deprecated once its retirement is announced and shut down after its shutdown date, with at least six months' notice for generally available models, three for specialised variants, and as little as two weeks for preview models (OpenAI API docs, "Deprecations", https://developers.openai.com/api/docs/deprecations, read 2026-12-29).
-- Other providers a harness can reach (OpenCode's defaults, OpenRouter) publish their own schedules; which pages to read is part of the work.
+- Whether the other providers a harness can reach (OpenCode's defaults, OpenRouter) publish lifecycle schedules, and which pages to read, is part of the work.
 - Related: the formal model evaluation process the maintainer asked for (round 9, RB-1), which a replacement model would go through.
 
 ## Intended Shape
