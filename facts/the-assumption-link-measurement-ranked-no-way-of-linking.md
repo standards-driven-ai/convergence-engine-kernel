@@ -7,7 +7,7 @@ scope: {scope_kind: repository-wide}
 standing: active
 concluded_on: 2027-01-01
 cited_sources:
-  - {document_kind: source, document_uuid: 01a2d31c-18a9-75b2-a312-d9bab7f18e92, document_title: "A measurement of four ways to link an Assumption to the files that rest on it"}
+  - {document_kind: source, document_uuid: 01a2d349-3846-70f3-a110-febe1958cce8, document_title: "The measurement of four ways to link an Assumption to the files that rest on it, as signed"}
 recheck_when: "a new measurement of the ways to link an Assumption to the files that rest on it is made"
 cites_decisions:
   - {document_kind: decision, document_uuid: 42d5f997-4cb1-4a85-9312-a90b3d055634, document_title: "An Assumption's files come from the commits that name it by trailer, and the Assumption names where its gap is"}
@@ -26,4 +26,4 @@ As measured on 2026-12-29 on a small seeded repository, four ways to link an Ass
 
 ## Basis
 
-The source's § Runs gives the files fixed and wrong edits in each overturn and the authors' counts and tokens; § Findings states that the repository was small and searchable enough that no link could show a benefit, and lists the cases a trailer gets wrong; § The Case Against states the last point. The measurement covered two planted cases in one small repository, with two overturn runs and one author run each; it says nothing of large repositories, where a link may matter.
+The source's table gives the files fixed and wrong edits in each overturn and the authors' counts and tokens; the paragraph after it states that the repository was small and searchable enough that no link could show a benefit, and lists the cases a trailer gets wrong; its last paragraph states the case against the trailer. The measurement covered two planted cases in one small repository, with two overturn runs and one author run each; it says nothing of large repositories, where a link may matter.
