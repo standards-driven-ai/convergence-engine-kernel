@@ -42,6 +42,8 @@ def test_every_kernel_kind_states_a_schema_version() -> None:
     # A source, declared after these rises, starts at 1
     for name in {kind["name"] for kind in kernel_declared_kinds()} - {"assumption", "change", "procedure_run", "run_log", "source"}:
         raised[name] = raised.get(name, 1) + 1
+    # then a fact's cited_sources admits only sources
+    raised["fact"] += 1
     assert all(kind["document_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
     kinds = kernel_kinds().kinds
     assert {kind.name: kind.document_schema_version for kind in kinds if kind.document_schema_version != 1} == {

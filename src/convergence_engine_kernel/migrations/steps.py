@@ -1677,6 +1677,61 @@ KIND_DECLARATIONS_STATE_THEIR_SIDE = MigrationStep(
     migrate=_refuse_kinds_without_a_side,
 )
 
+# A fact cites only sources (decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources): the
+# kind's `cited_sources` admits only `source` references, and fact rises from 4 to 5. A fact citing only sources rises as
+# it is; one citing a document of any other kind is refused, since only its author can save what it rests on as a source.
+_FACT_BEFORE_SOURCES_ONLY = 4
+_SOURCE_REFERENCE_KIND = "source"
+
+
+def _fact_header_before_sources_only(text: str) -> dict[str, object] | None:
+    """A fact's header fields while it states the version before `cited_sources` admitted only sources."""
+    header = _RECORD_HEADER.match(text)
+    if header is None or _identity_key(header["header"]) != "fact_uuid":
+        return None
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(header["header"])
+    if version is None or int(version["version"]) != _FACT_BEFORE_SOURCES_ONLY:
+        return None
+    try:
+        fields = load_yaml(header["header"])
+    except YAMLError:
+        return None
+    return fields if isinstance(fields, dict) else None
+
+
+def _cited_documents_not_sources(fields: Mapping[str, object]) -> list[str]:
+    cited = fields.get("cited_sources")
+    return [
+        str(reference.get("document_uuid", "?"))
+        for reference in (cited if isinstance(cited, list) else [])
+        if isinstance(reference, dict) and reference.get("document_kind") != _SOURCE_REFERENCE_KIND
+    ]
+
+
+def _fact_citing_only_sources(text: str) -> str:
+    fields = _fact_header_before_sources_only(text)
+    if fields is None:
+        return text
+    not_sources = _cited_documents_not_sources(fields)
+    if not_sources:
+        raise MalformedDocument(
+            f"its cited_sources names {', '.join(not_sources)}, which are not sources: a fact cites only sources; save what "
+            "it rests on as a source (`engine-document new source`) and cite that, then migrate again"
+        )
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(text)
+    assert version is not None  # found in the header above
+    return text[: version.start()] + f"document_schema_version: {_FACT_BEFORE_SOURCES_ONLY + 1}" + text[version.end() :]
+
+
+FACTS_CITE_ONLY_SOURCES = MigrationStep(
+    step_slug="facts-cite-only-sources",
+    file_names=(),
+    in_old_shape=lambda text: _fact_header_before_sources_only(text) is not None,
+    migrate=_fact_citing_only_sources,
+    file_suffixes=(".md",),
+    applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
+)
+
 _STEPS_BEFORE_DOCUMENT_KEYS = (
     replace(
         dropping_top_level_key("record-kinds-without-declaration-version", "record-kinds.yaml", "declaration_version"),
@@ -1755,7 +1810,7 @@ def _before_document_keys(step: MigrationStep) -> MigrationStep:
     )
 
 
-STEPS = tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS) + _DOCUMENT_KEY_STEPS
+STEPS = tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS) + _DOCUMENT_KEY_STEPS + (FACTS_CITE_ONLY_SOURCES,)
 
 
 def steps_resolving_repository(

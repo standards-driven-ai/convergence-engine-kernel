@@ -639,7 +639,7 @@ kinds:
   # recheck is computed from `recheck_on` when it is read, never stored, so no lint result depends on today's date.
   - name: fact
     cited_as: fact
-    document_schema_version: 4
+    document_schema_version: 5
     identity_class: standing
     shape: living
     is_record: false

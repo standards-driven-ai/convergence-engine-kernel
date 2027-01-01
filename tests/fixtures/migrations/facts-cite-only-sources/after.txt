@@ -1,0 +1,18 @@
+---
+fact_uuid: 00000000-0000-4000-8000-000000000001
+fact_slug: f
+title: "F"
+document_schema_version: 5
+scope: {scope_kind: repository-wide}
+standing: active
+concluded_on: 2027-01-01
+cited_sources:
+  - {document_kind: source, document_uuid: 00000000-0000-4000-8000-000000000002, document_title: "S"}
+recheck_when: "a new reading"
+---
+
+# F
+
+## Fact
+
+The text stays as it is, document_schema_version: 4 included.

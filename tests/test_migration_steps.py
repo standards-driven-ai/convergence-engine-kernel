@@ -1061,3 +1061,37 @@ class TestKindDeclarationsStateTheirSide:
         assert cli.main([str(tmp_path), "--check"]) == 1
         assert cli.main([str(tmp_path)]) == 2
         assert declaration.read_text(encoding="utf-8") == "kinds:\n  - name: posture\n    document_schema_version: 1\n"
+
+
+class TestFactsCiteOnlySources:
+    step = STEP_BY_SLUG["facts-cite-only-sources"]
+
+    @staticmethod
+    def fact(version: int, *cited_kinds: str) -> str:
+        cited = "".join(
+            f'  - {{document_kind: {kind}, document_uuid: 00000000-0000-4000-8000-00000000000{n}, document_title: "C"}}\n'
+            for n, kind in enumerate(cited_kinds, 2)
+        )
+        return (
+            f'---\nfact_uuid: 00000000-0000-4000-8000-000000000001\nfact_slug: f\ntitle: "F"\ndocument_schema_version: {version}\n'
+            f"cited_sources:\n{cited}---\n\n# F\n"
+        )
+
+    def test_a_fact_citing_only_sources_rises_to_five(self) -> None:
+        assert self.step.in_old_shape(self.fact(4, "source", "source"))
+        assert self.step.migrate(self.fact(4, "source", "source")) == self.fact(5, "source", "source")
+
+    def test_a_fact_citing_another_kind_is_refused_naming_each_document(self) -> None:
+        text = self.fact(4, "source", "decision", "guideline")
+        not_sources = "00000000-0000-4000-8000-000000000003, 00000000-0000-4000-8000-000000000004"
+        with pytest.raises(MalformedDocument, match=f"names {not_sources}, which are not sources"):
+            self.step.migrate(text)
+        assert pending_steps("facts/f.md", text) == ["facts-cite-only-sources"]
+
+    def test_a_fact_at_another_version_and_a_document_of_another_kind_are_left_alone(self) -> None:
+        for text in (self.fact(5, "decision"), self.fact(3, "decision"), self.fact(4, "source").replace("fact_uuid", "source_uuid")):
+            assert not self.step.in_old_shape(text) and self.step.migrate(text) == text
+
+    def test_an_unreadable_header_is_left_alone(self) -> None:
+        text = self.fact(4, "source").replace('title: "F"', "title: [unclosed")
+        assert not self.step.in_old_shape(text)
