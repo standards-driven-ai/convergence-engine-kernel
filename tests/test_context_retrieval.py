@@ -376,6 +376,7 @@ def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
         "decisions/2026/12/2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them.md",
         "decisions/2026/12/2026-12-29-a-migration-makes-a-version-and-the-tools-show-a-changes-diff-and-a-parts-ratified-text.md",
         "decisions/2026/12/2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap.md",
+        "decisions/2027/01/2027-01-01-merge-commits-count-toward-no-change.md",
     }
     conn.close()
 
