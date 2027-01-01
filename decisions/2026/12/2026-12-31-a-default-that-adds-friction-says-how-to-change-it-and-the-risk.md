@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [repository-structure, session-conduct]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-31, stated_at: "2026-12-31T23:11:01Z"}
 ---
 
 # A default that adds friction says, when it is first met, that settings can change it and what turning it off risks
