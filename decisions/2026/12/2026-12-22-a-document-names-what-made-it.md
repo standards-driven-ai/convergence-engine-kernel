@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [vocabulary, sourcing]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 234bd9d4-7beb-4f52-9fde-dd41eeb15579, document_title: "A Change names the documents it covers, what asked for it and the engine that wrote it, and its sign-off is read from the tree that merged it", section: "Decision"}
   - {document_kind: decision, document_uuid: d47f9844-f1c1-4ef7-9ad7-41132eab3a91, document_title: "An Assumption records a gap filled without its owner, and its standing is computed", section: "Decision"}

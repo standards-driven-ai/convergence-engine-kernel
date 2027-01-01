@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [vocabulary, sourcing]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 761cbdd8-aad2-412d-8ef5-abecec1c423a, document_title: "A document names what made it: an agent definition at a version and the model, or a member", section: "Decision"}
 cites_decisions:
