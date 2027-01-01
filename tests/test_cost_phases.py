@@ -13,7 +13,7 @@ from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.cost_phases import PhaseMarkers, TimedRequest, default_markers, parse_main_transcript, phase_costs
 from convergence_engine_kernel.review.cost_trends import RunPhases, headline, render_svg, render_text, run_phases, trends
 from convergence_engine_kernel.review.costs import AgentRun, Usage, project_directory
-from tests.test_review_session_agents import opted_in
+from tests.test_review_session_agents import opted_in, reviewed_change
 
 START = datetime(2026, 12, 7, 10, 0, tzinfo=UTC)
 
@@ -167,6 +167,7 @@ class TestCommands:
         root = tmp_path / "repo"
         root.mkdir()
         opted_in(root)
+        reviewed_change(root)
         project = project_directory(config, root)
         session = project / "s1"
         (session / "subagents").mkdir(parents=True)

@@ -7,20 +7,23 @@ import argparse
 import datetime
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
-from convergence_engine_kernel.review import cost_phases, cost_trends, costs
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, VERDICT_CLASSES
+from convergence_engine_kernel.review import backfill, cost_phases, cost_trends, costs, turn_classes, turn_trends
 from convergence_engine_kernel.review.battery import (
     evaluate_reference,
     explain_back,
     fixture_reviewer,
     gate_merge,
     members_and_grants_govern,
+    pause_threshold_minutes,
     reviewer_file_drift,
     run_fixtures_hybrid,
     run_hybrid_review,
@@ -39,7 +42,7 @@ from convergence_engine_kernel.review.fixtures import (
     scored_answers,
     task_file_name,
 )
-from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkout, repository_root
+from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkout, repository_root, running_kernel_commit
 from convergence_engine_kernel.review.hybrid import compare, evaluation
 from convergence_engine_kernel.review.hybrid.report import run_json, run_markdown
 from convergence_engine_kernel.review.module_checks import (
@@ -48,6 +51,7 @@ from convergence_engine_kernel.review.module_checks import (
     module_check_lines,
     owed_brief,
 )
+from convergence_engine_kernel.review.run_start import end_run, record_run_start, recorded_run_start
 from convergence_engine_kernel.review.session_agents import AgentTask, launch_line, opencode_headless_line
 from convergence_engine_kernel.review.sign_off import sign_off_line
 from convergence_engine_kernel.statements.gate import OFFICIAL_REPOSITORY_GOVERNANCE
@@ -66,6 +70,19 @@ def report_path(root: Path, today: datetime.date, kind: str) -> Path:
 
 def context_path(root: Path, today: datetime.date) -> Path:
     return report_path(root, today, "context.md")
+
+
+def run_start_path(root: Path) -> Path:
+    """`.claude/guard-reports/{branch}.run-start`: undated, since a run may cross midnight."""
+    branch = git(root, "rev-parse", "--abbrev-ref", "HEAD").strip().replace("/", "-")
+    return root / REPORTS_DIRECTORY / f"{branch}.run-start"
+
+
+def _start_run(root: Path) -> int:
+    path = run_start_path(root)
+    record_run_start(path, datetime.datetime.now(datetime.UTC))
+    print(f"run started at {path.read_text(encoding='utf-8').strip()}")
+    return 0
 
 
 def _print_scope(root: Path, base: str | None, head: str, since_reviewed_head: str | None) -> int:
@@ -160,36 +177,76 @@ def offset_time(text: str) -> datetime.datetime:
 BATTERY_COSTS = "advanced.measurement.battery_costs"
 
 
-def _battery_costs_measured(root: Path, member_uuid: str | None) -> bool:
+def _battery_costs_measured(root: Path, member_uuid: str | None, unmeasured: str = "the run log records `cost: {measured: false}`") -> bool:
     """Whether the member running the battery opted in to its cost report (`guideline:configuration` § Measurement Settings)."""
     settings = read_group_settings(root)
     if settings.unresolved:
         print(f"engine-review: the group's settings were not read, so defaults apply: {settings.unresolved}", file=sys.stderr)
     resolved = settings.configuration.setting(BATTERY_COSTS, member_uuid)
     if resolved.value is not True:
-        print(f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); the run log carries no cost block")
+        print(
+            f"engine-review: not measured: {BATTERY_COSTS} is off ({resolved.defined_in}); {unmeasured}",
+            file=sys.stderr,
+        )
     return resolved.value is True
 
 
-def _report_costs(root: Path, arguments: argparse.Namespace) -> int:
+@dataclass(frozen=True)
+class Measurement:
+    runs: list[costs.AgentRun]
+    cost: dict[str, Any]
+    time: dict[str, int]
+
+
+def _measure(root: Path, arguments: argparse.Namespace, reviewers_only: bool = True) -> Measurement | None:
+    """The run's reviewers, cost and time from the harness's transcripts; None when the member has not opted in. Only
+    reviewers whose transcript names this repository's root count, so batteries over other repositories in the same session
+    are left out."""
     if not _battery_costs_measured(root, arguments.member_uuid):
-        return 0
-    project = costs.project_directory(costs.config_directory(), main_checkout(root))
-    session = arguments.session or costs.latest_session(project)
-    if session is None and not arguments.hybrid_report:
-        print(f"engine-review: no sessions under {project}, and no report to add", file=sys.stderr)
-        return 1
-    runs = [] if session is None else costs.agent_runs(project / session, arguments.since, guards_only=not arguments.all_agents)
+        return None
+    session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
+    if session_dir is None and not arguments.hybrid_report:
+        raise InvalidArgument("no session transcript was found for this repository, and no hybrid report to add")
+    runs = (
+        []
+        if session_dir is None
+        else costs.agent_runs(
+            session_dir, arguments.since, guards_only=reviewers_only, root=str(root), changed_paths=_changed_paths(root, arguments)
+        )
+    )
     closed_questions = json.loads(Path(arguments.hybrid_report).read_text(encoding="utf-8")) if arguments.hybrid_report else None
     cost = costs.run_log_cost(runs, closed_questions)
     if arguments.phases:
-        if session is None:
-            print("engine-review: --phases reads a session's transcript; none was found", file=sys.stderr)
-            return 1
-        cost |= _phases(root, project / session, arguments)
-    print(costs.render_table(runs))
+        if session_dir is None:
+            raise InvalidArgument("--phases reads a session's transcript; none was found")
+        cost |= _phases(root, session_dir, arguments)
+    time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
+    return Measurement(runs, cost, time)
+
+
+def _changed_paths(root: Path, arguments: argparse.Namespace) -> frozenset[str]:
+    """The reviewed change's paths, which the reading-scope measurement counts as the change."""
+    scope = scope_change(root, arguments.base, arguments.head, since_reviewed_head=arguments.since_reviewed_head)
+    return frozenset(scope.change_set.paths)
+
+
+def _classify_turns(root: Path, arguments: argparse.Namespace) -> int:
+    """What each reviewer turn of the session was spent on, by class, overall and per guardrail."""
+    measurement = _measure(root, arguments)
+    if measurement is None:
+        return 0
+    reviewers = [turn_classes.ReviewerTurns(run.guardrail or run.agent, run.model, run.turns or ()) for run in measurement.runs]
+    print(turn_classes.render_turns(reviewers, arguments.inside or (turn_classes.OTHER,)), end="")
+    return 0
+
+
+def _report_costs(root: Path, arguments: argparse.Namespace) -> int:
+    measurement = _measure(root, arguments, reviewers_only=not arguments.all_agents)
+    if measurement is None:
+        return 0
+    print(costs.render_table(measurement.runs))
     print()
-    print(yaml.safe_dump({"cost": cost}, sort_keys=False), end="")
+    print(yaml.safe_dump({"cost": measurement.cost, "time": measurement.time}, sort_keys=False), end="")
     return 0
 
 
@@ -212,12 +269,58 @@ def _phases(root: Path, session_dir: Path, arguments: argparse.Namespace) -> dic
     return {"domain": cost_trends.repository_domain(root), "phases": cost_phases.phases_block(phases)}
 
 
+EARLIEST_REVIEWER = datetime.timedelta(hours=6)  # how long before its log a backfilled run's reviewers may have started
+
+
+def _backfill_run_log(root: Path, arguments: argparse.Namespace) -> int:
+    """A version-1 run log's cost and time, from the session's transcripts, written beside it, when the member measures
+    battery costs."""
+    if not _battery_costs_measured(root, arguments.member_uuid, "nothing is backfilled"):
+        return 0
+    logged = backfill.read_run_log(Path(arguments.run_log))
+    session_dir = costs.session_directory(costs.config_directory(), main_checkout(root), arguments.session)
+    if session_dir is None:
+        raise InvalidArgument("the session's transcripts were not found")
+    started_after = arguments.since or backfill.window_start(root / RUN_LOG_DIRECTORY, logged, EARLIEST_REVIEWER)
+    if (arguments.reviewed_since is None) != (arguments.reviewed_head is None):
+        raise InvalidArgument("--reviewed-since and --reviewed-head are given together, or not at all")
+    changed_paths = (
+        frozenset(git(root, "diff", "--name-only", arguments.reviewed_since, arguments.reviewed_head).split())
+        if arguments.reviewed_since
+        else None
+    )
+    kernel_commit = running_kernel_commit()
+    if kernel_commit is None:
+        raise InvalidArgument("the kernel these tools run from records no commit, so the backfill cannot name the rules it used")
+    runs = costs.agent_runs(
+        session_dir,
+        started_after,
+        guards_only=True,
+        root=arguments.reviewed_root or str(root),
+        before=logged.ran_at + datetime.timedelta(minutes=1),  # ran_at is kept to the minute
+        changed_paths=changed_paths,
+        guardrail_from=backfill.legacy_guardrail(logged.ran),
+    )
+    time = costs.time_block(costs.run_time(runs, pause_threshold_minutes(root)))
+    today = datetime.datetime.now(datetime.UTC).date()
+    found = _findings_by_guardrail(arguments.findings) if arguments.findings else None
+    path = backfill.write_backfill(root, logged, costs.run_log_cost(runs, None), time, today, kernel_commit, guardrail_findings=found)
+    print(f"{path.relative_to(root)}\t{len(runs)} reviewer(s)")
+    return 0
+
+
 def _cost_trends(arguments: argparse.Namespace) -> int:
     runs = cost_trends.read_run_logs([Path(repository) for repository in arguments.repositories])
     domain_trends = cost_trends.trends(runs)
     print("\n".join(cost_trends.headline(domain_trends)))
     print()
     print(cost_trends.render_text(domain_trends), end="")
+    run_costs = cost_trends.read_run_costs([Path(repository) for repository in arguments.repositories])
+    print()
+    print(cost_trends.render_cost_against_size(run_costs), end="")
+    print()
+    run_turns = turn_trends.read_run_turns([Path(repository) for repository in arguments.repositories])
+    print(turn_trends.render_turns_by_guardrail(run_turns), end="")
     if arguments.graph:
         Path(arguments.graph).write_text(cost_trends.render_svg(domain_trends), encoding="utf-8")
         print(f"graph: {arguments.graph}")
@@ -340,19 +443,50 @@ def lint_count(text: str) -> tuple[str, int]:
     return check_id, int(count)
 
 
+def guardrail_findings(text: str) -> tuple[str, dict[str, int]]:
+    """`GUARDRAIL=VERDICT:COUNT,...`: a guardrail's findings by verdict class; `GUARDRAIL=` when it found nothing."""
+    guardrail, separator, listed = text.partition("=")
+    counts: dict[str, int] = {}
+    for item in filter(None, listed.split(",")):
+        verdict, colon, count = item.partition(":")
+        if not colon or verdict not in VERDICT_CLASSES or verdict in counts or not count.isdigit():
+            verdicts = ", ".join(VERDICT_CLASSES)
+            raise argparse.ArgumentTypeError(f"{text!r}: each item is VERDICT:COUNT, once each, VERDICT one of {verdicts}")
+        counts[verdict] = int(count)
+    if not separator or not guardrail:
+        raise argparse.ArgumentTypeError(f"{text!r} is not GUARDRAIL=VERDICT:COUNT,... (GUARDRAIL= for none)")
+    return guardrail, counts
+
+
+def _findings_by_guardrail(pairs: list[tuple[str, dict[str, int]]]) -> dict[str, dict[str, int]]:
+    by_guardrail: dict[str, dict[str, int]] = {}
+    for guardrail, counts in pairs:
+        if guardrail in by_guardrail:
+            raise InvalidArgument(f"--findings gives {guardrail} twice; give each guardrail once, with all its reviewers' findings")
+        by_guardrail[guardrail] = counts
+    return by_guardrail
+
+
 def _new_run_log(root: Path, arguments: argparse.Namespace) -> int:
-    cost = None
-    if arguments.cost:
-        loaded = yaml.safe_load(Path(arguments.cost).read_text(encoding="utf-8"))
-        cost = loaded.get("cost") if isinstance(loaded, dict) else None
-        if not isinstance(cost, dict):
-            print("engine-review: --cost names a YAML file holding a `cost` mapping (report-costs prints one)", file=sys.stderr)
-            return 2
+    """The run's log, at the time `start-run` recorded; its reviewers are counted from then unless `--since` says otherwise.
+    Logging ends the run, so a second log of it is refused."""
+    start_path = run_start_path(root)
+    started_at = recorded_run_start(start_path)
+    measurement = _measure(root, argparse.Namespace(**vars(arguments) | {"since": arguments.since or started_at}))
     findings = dict(arguments.lint_finding)
-    now = datetime.datetime.now(datetime.UTC)
     path = write_run_log(
-        root, arguments.base, arguments.mode, findings, cost, now, head=arguments.head, since_reviewed_head=arguments.since_reviewed_head
+        root,
+        arguments.base,
+        arguments.mode,
+        findings,
+        costs.NOT_MEASURED if measurement is None else measurement.cost,
+        started_at,
+        head=arguments.head,
+        since_reviewed_head=arguments.since_reviewed_head,
+        time=None if measurement is None else measurement.time,
+        guardrail_findings=_findings_by_guardrail(arguments.findings),
     )
+    end_run(start_path)
     print(path.relative_to(root))
     return 0
 
@@ -415,34 +549,105 @@ def _parser() -> argparse.ArgumentParser:
         "--mode", choices=("agentic", "hybrid"), default="agentic", help="its reviewer as a subagent (default), or its hybrid guardrail"
     )
     fixtures.add_argument("--answers", help="agentic: the directory of saved answers to score, as the first run printed")
-    log = commands.add_parser("new-run-log", help="write the run log of the battery just run; prints its path")
+    commands.add_parser(
+        "start-run", help="record that a battery run begins now; its run log's ran_at, and where its reviewers are counted from"
+    )
+    log = commands.add_parser(
+        "new-run-log", help="write the run log of the battery `start-run` began, at the time it recorded; prints its path"
+    )
     log.add_argument("--mode", help="the run's battery mode (default: default_mode in .engine-review.yaml)")
     log.add_argument(
         "--base", default=None, help="the branch the change merges into (default: `base` in .engine-review.yaml on the default branch)"
     )
     log.add_argument("--lint-finding", type=lint_count, action="append", default=[], help="CHECK_ID=COUNT found before fixes; repeat")
-    log.add_argument("--cost", help="a YAML file holding the `cost` block report-costs printed, when the run was measured")
+    _findings_argument(log, "required for each")
     log.add_argument("--head", default=WORKING_TREE, help=f"the revision reviewed, or {WORKING_TREE} (default) for the files on disk")
     _since_reviewed_head_argument(log)
-    cost = commands.add_parser("report-costs", help="tokens and time of a session's review agents, from the harness's transcripts")
-    cost.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
-    cost.add_argument("--session", help="the session ID (default: the most recent)")
-    cost.add_argument("--since", type=offset_time, help="an ISO time with a UTC offset; count only agents started at or after it")
-    cost.add_argument("--all-agents", action="store_true", help="include agents that are not guard-* agents")
-    cost.add_argument("--hybrid-report", help="a run-hybrid report (JSON) whose closed-question service cost to add")
-    cost.add_argument("--phases", action="store_true", help="add cost.phases (first pass, guardrails, rework) and cost.domain")
-    cost.add_argument("--first-pass-from", type=offset_time, help="with --phases: when the work began (default: the session's start)")
-    cost.add_argument(
-        "--guardrails-from", type=offset_time, help="with --phases: when the guardrails began (default: the first review agent)"
+    _measurement_arguments(log)
+    cost = commands.add_parser("report-costs", help="tokens and time of a session's reviewers, from the harness's transcripts")
+    _measurement_arguments(cost)
+    _range_arguments(cost)
+    _since_reviewed_head_argument(cost)
+    cost.add_argument("--all-agents", action="store_true", help="include agents that are not reviewers")
+    classifying = commands.add_parser(
+        "classify-turns", help="what each reviewer turn of a session was spent on, by class, overall and per guardrail"
     )
-    cost.add_argument(
-        "--rework-from", type=offset_time, help="with --phases: when rework began (default: the first wave of review agents finished)"
+    _measurement_arguments(classifying)
+    classifying.add_argument(
+        "--inside",
+        action="append",
+        metavar="CLASS",
+        choices=list(turn_classes.class_parents()),
+        help="list the commonest turns inside this class of registry:turn-classes (repeatable; `other` when not given)",
     )
-    cost.add_argument("--until", type=offset_time, help="with --phases: when the work ended (default: the session's last request)")
-    trends = commands.add_parser("cost-trends", help="what guardrails and rework add to the first pass, per domain, across run logs")
+    _range_arguments(classifying)
+    _since_reviewed_head_argument(classifying)
+    backfilling = commands.add_parser(
+        "backfill-run-log",
+        help="write the cost and time of a run logged before run logs recorded them, beside its log",
+        description="Counts every reviewer started since the branch's previous run log, at most six hours before this one, "
+        "whose transcript names the reviewed root. A reviewer launched before the guard: tag is known by its description "
+        "naming a guardrail the log says ran.",
+    )
+    backfilling.add_argument("run_log", help="the run log, in guard-log/")
+    backfilling.add_argument("--session", required=True, help="the session whose reviewers ran the battery")
+    backfilling.add_argument("--member-uuid", help="the member running it, whose own opt-in applies (default: the group's setting)")
+    backfilling.add_argument(
+        "--reviewed-root", help="the repository's root as the transcripts name it, such as a worktree since removed (default: --root)"
+    )
+    backfilling.add_argument(
+        "--since",
+        type=offset_time,
+        help="an ISO time with a UTC offset; count only agents started at or after it (default: the branch's previous run "
+        "log, at most six hours before)",
+    )
+    backfilling.add_argument(
+        "--reviewed-since",
+        help="the commit the run's reviewed diff started from; with --reviewed-head, also record what each reviewer read and "
+        "its turns by class (a past run's own range, so not --base or --since-reviewed-head, which read the branch as it is now)",
+    )
+    backfilling.add_argument("--reviewed-head", help="the commit the run reviewed; given with --reviewed-since")
+    _findings_argument(backfilling, "counted from each reviewer's report; give all or none")
+    trends = commands.add_parser(
+        "cost-trends",
+        help="per domain, across run logs: what guardrails and rework add to the first pass, cost against change size, and turns "
+        "per guardrail and class",
+    )
     trends.add_argument("repositories", nargs="+", help="each repository whose guard-log/ to read")
     trends.add_argument("--graph", help="also write a small SVG graph here")
     return parser
+
+
+def _findings_argument(command: argparse.ArgumentParser, which: str) -> None:
+    command.add_argument(
+        "--findings",
+        type=guardrail_findings,
+        action="append",
+        default=[],
+        help=f"GUARDRAIL=VERDICT:COUNT,... for each guardrail that ran ({which}): all its reviewers' findings by verdict class "
+        "(GUARDRAIL= for none); repeat",
+    )
+
+
+def _measurement_arguments(command: argparse.ArgumentParser) -> None:
+    """What `report-costs` and `new-run-log` read the reviewers' cost and time from."""
+    command.add_argument("--member-uuid", help="the member running the battery, whose own opt-in applies (default: the group's setting)")
+    command.add_argument("--session", help="the session ID (default: the most recent)")
+    command.add_argument(
+        "--since",
+        type=offset_time,
+        help="an ISO time with a UTC offset; count only agents started at or after it (new-run-log's default: the run's start)",
+    )
+    command.add_argument("--hybrid-report", help="a run-hybrid report (JSON) whose closed-question service cost to add")
+    command.add_argument("--phases", action="store_true", help="add cost.phases (first pass, guardrails, rework) and cost.domain")
+    command.add_argument("--first-pass-from", type=offset_time, help="with --phases: when the work began (default: the session's start)")
+    command.add_argument(
+        "--guardrails-from", type=offset_time, help="with --phases: when the guardrails began (default: the first reviewer)"
+    )
+    command.add_argument(
+        "--rework-from", type=offset_time, help="with --phases: when rework began (default: the first wave of reviewers finished)"
+    )
+    command.add_argument("--until", type=offset_time, help="with --phases: when the work ended (default: the session's last request)")
 
 
 def _range_arguments(command: argparse.ArgumentParser) -> None:
@@ -486,8 +691,14 @@ def main(argv: list[str] | None = None) -> int:
             return _evaluate(root, arguments)
         if arguments.command == "run-fixtures":
             return _run_fixtures(root, arguments)
+        if arguments.command == "start-run":
+            return _start_run(root)
         if arguments.command == "new-run-log":
             return _new_run_log(root, arguments)
+        if arguments.command == "classify-turns":
+            return _classify_turns(root, arguments)
+        if arguments.command == "backfill-run-log":
+            return _backfill_run_log(root, arguments)
         return _write_reviewers(root, arguments.check)
     except KernelError as error:
         print(f"engine-review: {error}", file=sys.stderr)

@@ -67,6 +67,8 @@ Every key the kernel's configuration files accept, under the file that holds it,
 | `closed_questions.maximum_parallel_requests` | A positive whole number | 8 | The most requests in flight at once |
 | `closed_questions.reask_with_options_reversed` | `true` or `false` | `false` | Whether an uncertain choice is asked again with its options in reverse order, and the two answers averaged |
 | `closed_questions.workspace_content_permitted_by` | A member's mark with capability `permit-workspace-content` | Not set | In a workspace only: the owner's permission to send its content to the service. Without it, a workspace's questions are never sent |
+| `run_log` | Mapping | Not set | How `engine-review report-costs` and `new-run-log` measure a battery run (`guideline:review-battery` § Costs) |
+| `run_log.pause_threshold_minutes` | A positive whole number | 10 | A gap longer than this, in which no reviewer recorded anything, is paused time, left out of the run's elapsed time and reported apart |
 
 ## .engine-review.yaml in a subdirectory
 

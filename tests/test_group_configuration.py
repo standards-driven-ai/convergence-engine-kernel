@@ -430,8 +430,8 @@ class TestMeasurementOptIn:
     def test_the_cost_report_waits_for_the_members_opt_in(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         root = group_workspace(tmp_path / "group", {"members": {MEMBER: {"advanced": {"measurement": {"battery_costs": True}}}}})
         assert review_main(["--root", str(root), "report-costs", "--member-uuid", OTHER_MEMBER]) == 0
-        out = capsys.readouterr().out
-        assert "not measured" in out and BATTERY_COSTS in out and "cost:" not in out
+        captured = capsys.readouterr()
+        assert "not measured" in captured.err and BATTERY_COSTS in captured.err and "cost:" not in captured.out
 
     def test_an_opted_in_member_is_measured(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
@@ -439,5 +439,6 @@ class TestMeasurementOptIn:
         root = group_workspace(tmp_path / "group", {"members": {MEMBER: {"advanced": {"measurement": {"battery_costs": True}}}}})
         monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "no-sessions"))
         # Measured, so it goes on to look for the session's transcripts.
-        assert review_main(["--root", str(root), "report-costs", "--member-uuid", MEMBER]) == 1
-        assert "not measured" not in capsys.readouterr().out
+        assert review_main(["--root", str(root), "report-costs", "--member-uuid", MEMBER]) == 2
+        captured = capsys.readouterr()
+        assert "not measured" not in captured.err and "no session transcript was found" in captured.err

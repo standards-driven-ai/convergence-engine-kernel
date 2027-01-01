@@ -26,8 +26,11 @@ _KEYS = (
     "signing_trial",
     "closed_questions",
     "engine_guardrails",
+    "run_log",
 )
 ENGINE_CHECKS_KEYS = ("python_path", "entry_point")
+RUN_LOG_KEYS = ("pause_threshold_minutes",)
+DEFAULT_PAUSE_THRESHOLD_MINUTES = 10  # a gap in the reviewers' activity longer than this is a pause, not elapsed time
 # `package.module:function`, the standard module a file under python_path.
 _ENTRY_POINT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*$")
 # The capability a workspace owner exercises in permitting its content to be sent for closed questions.
@@ -125,6 +128,7 @@ class ReviewConfig:
     signing_trial: SigningTrial | None = None
     closed_questions: ClosedQuestionSettings | None = None
     engine_guardrails: EngineGuardrails | None = None
+    pause_threshold_minutes: int = DEFAULT_PAUSE_THRESHOLD_MINUTES
 
 
 def _string_list(value: Any, where: str) -> tuple[str, ...]:
@@ -348,6 +352,15 @@ def _engine_guardrails(raw: Any) -> EngineGuardrails | None:
     return EngineGuardrails(python_path, entry_point)
 
 
+def _pause_threshold_minutes(raw: Any) -> int:
+    settings = _mapping(raw or {}, f"{CONFIG_FILE}: run_log")
+    if set(settings) - set(RUN_LOG_KEYS):
+        raise MalformedRecord(f"{CONFIG_FILE}: run_log holds only {', '.join(RUN_LOG_KEYS)}")
+    return _positive_int(
+        settings.get("pause_threshold_minutes", DEFAULT_PAUSE_THRESHOLD_MINUTES), f"{CONFIG_FILE}: run_log.pause_threshold_minutes"
+    )
+
+
 def config_from_mappings(raw: Any, local_raws: tuple[Any, ...], battery_modes: frozenset[str] = frozenset({"agentic"})) -> ReviewConfig:
     """`local_raws` are the parsed local files (the main checkout's, then a linked worktree's), each adding its strings."""
     config = _mapping(raw, CONFIG_FILE)
@@ -377,4 +390,5 @@ def config_from_mappings(raw: Any, local_raws: tuple[Any, ...], battery_modes: f
         signing_trial=_signing_trial(config.get("signing_trial")),
         closed_questions=_closed_questions(config.get("closed_questions")),
         engine_guardrails=_engine_guardrails(config.get("engine_guardrails")),
+        pause_threshold_minutes=_pause_threshold_minutes(config.get("run_log")),
     )

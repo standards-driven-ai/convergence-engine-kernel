@@ -57,6 +57,19 @@ def read_role_capabilities() -> dict[str, tuple[str, ...]]:
     return {role: tuple(re.findall(r"`([^`]+)`", capabilities)) for role, capabilities in cells.items()}
 
 
+def read_turn_classes() -> dict[str, str | None]:
+    """Each class in `registry:turn-classes`, in its order, with the class it is part of, or None for a top-level class."""
+    path = kernel_data_root() / "registries" / "turn-classes.md"
+    if not path.is_file():
+        raise KernelDataMissing(f"the kernel vocabulary registry:turn-classes is missing ({path})")
+    cells = table_cells(split_front_matter(path.read_text(encoding="utf-8")).body)
+    parents = {name: (match[1] if (match := re.fullmatch(r"`([^`]+)`", part)) else None) for name, part in cells.items()}
+    unknown = sorted(parent for parent in parents.values() if parent is not None and parents.get(parent, "") is not None)
+    if not parents or unknown:
+        raise MalformedRecord(f"registry:turn-classes lists no classes, or a class is part of one that is not top-level: {unknown}")
+    return parents
+
+
 def read_template(template_name: str) -> str:
     path = kernel_data_root() / RECORD_TEMPLATES / template_name
     if not path.is_file():

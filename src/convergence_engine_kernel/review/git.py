@@ -1,6 +1,8 @@
 """Git effects for the review: the diff under review, file contents at a revision, and the main checkout."""
 
+import json
 import subprocess
+from importlib import metadata
 from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument
@@ -95,3 +97,35 @@ def full_diff_text(root: Path, start: str, head: str, excluded: tuple[str, ...])
     """The reviewed diff with context, as a reader sees it: the paths in `excluded` left out."""
     revisions = [start] if head == WORKING_TREE else [start, head]
     return git(root, "diff", "--no-color", "--find-renames", *revisions, "--", ".", *(f":(exclude){path}" for path in excluded))
+
+
+def line_counts(root: Path, start: str, head: str, paths: list[str]) -> dict[str, tuple[int, int]]:
+    """Lines added and removed in each of `paths` from `start` to `head` (the files on disk for the working tree); a binary
+    file counts no lines."""
+    if not paths:
+        return {}
+    revisions = [start] if head == WORKING_TREE else [start, head]
+    counts: dict[str, tuple[int, int]] = {}
+    for line in git(root, "diff", "--numstat", "--no-renames", *revisions, "--", *paths).splitlines():
+        added, removed, path = line.split("\t", 2)
+        counts[path] = (int(added) if added.isdigit() else 0, int(removed) if removed.isdigit() else 0)
+    return counts
+
+
+KERNEL_DISTRIBUTION = "convergence-engine-kernel"
+
+
+def running_kernel_commit() -> str | None:
+    """The commit of the kernel these tools run from: the commit an installed kernel was built from (its pin), or the
+    checkout's HEAD for an editable install, as in the kernel's own repository; None when neither records one."""
+    try:
+        direct_url = metadata.distribution(KERNEL_DISTRIBUTION).read_text("direct_url.json")
+    except metadata.PackageNotFoundError:
+        direct_url = None
+    origin = json.loads(direct_url) if direct_url else {}
+    commit = origin.get("vcs_info", {}).get("commit_id") if isinstance(origin, dict) else None
+    if isinstance(commit, str):
+        return commit
+    source = Path(__file__).resolve().parents[3]
+    completed = subprocess.run(["git", "-C", str(source), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
+    return completed.stdout.strip() if completed.returncode == 0 and (source / "record-kinds.yaml").is_file() else None

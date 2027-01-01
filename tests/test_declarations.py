@@ -134,8 +134,9 @@ class TestKernelDeclaration:
 
     def test_the_yaml_kinds_are_declared_but_not_read_as_records(self) -> None:
         names = [kind["name"] for kind in kernel_raw()["kinds"]]
-        assert names[-3:] == ["procedure", "procedure_run", "run_log"]
-        assert "procedure_run" not in kinds_from_declaration(kernel_raw(), DECLARATION_FILE).names
+        assert names[-4:] == ["procedure", "procedure_run", "run_log", "run_log_backfill"]
+        read = kinds_from_declaration(kernel_raw(), DECLARATION_FILE).names
+        assert "procedure_run" not in read and "run_log_backfill" not in read
 
     def test_a_yaml_kind_is_read_from_the_declaration_for_its_own_check(self) -> None:
         run = kernel_declared_kind("procedure_run")

@@ -27,7 +27,8 @@ def schema_findings(root: Path) -> list[tuple[str, str]]:
 
 def test_every_kernel_kind_states_a_schema_version() -> None:
     raised = {"guideline": 2, "pattern": 2}  # their governed_by field
-    assert all(kind["record_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
+    raised_yaml = {"run_log": 2}  # what changed, why each guardrail ran, and the full cost
+    assert all(kind["record_schema_version"] == {**raised, **raised_yaml}.get(kind["name"], 1) for kind in kernel_declared_kinds())
     assert {kind.name: kind.record_schema_version for kind in kernel_kinds().kinds if kind.record_schema_version != 1} == raised
 
 

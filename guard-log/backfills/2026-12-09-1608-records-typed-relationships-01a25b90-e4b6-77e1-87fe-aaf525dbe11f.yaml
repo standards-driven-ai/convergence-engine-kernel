@@ -1,0 +1,952 @@
+# The cost and time of a run logged before run logs recorded them (guideline:review-battery § Run Log), recovered from
+# the harness's transcripts and written by `engine-review backfill-run-log`. Turns by class, where given, follow
+# registry:turn-classes at backfilled_at_kernel_commit. Findings, where given, are counted from each
+# reviewer's report. What the run reviewed is not recovered.
+run_log_backfill_uuid: 01a28120-c52e-77e6-b21f-ddc36b32c03c
+record_schema_version: 1
+backfills_run_log_uuid: 01a25b90-e4b6-77e1-87fe-aaf525dbe11f
+backfilled: true
+backfilled_on: 2026-12-31
+backfilled_at_kernel_commit: 40adf81867c2f9a0504a73c271908d98239d2f55
+cost:
+  measured: true
+  totals:
+    requests: 218
+    input_tokens: 436
+    cache_write_5m_tokens: 1675283
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 16458970
+    output_tokens: 163119
+  reviewers:
+  - guardrail: decision-retrospective
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 11
+    input_tokens: 22
+    cache_write_5m_tokens: 95416
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 869887
+    output_tokens: 12508
+    first_request_tokens: 36794
+    seconds: 383
+    tool_calls: 14
+    help_calls: 0
+    reading:
+      change:
+        files: 14
+        approximate_tokens: 17651
+      battery:
+        files: 3
+        approximate_tokens: 13442
+      reference:
+        files: 1
+        approximate_tokens: 3159
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 3
+        in_a_row: 0
+      read-reference:
+        turns: 2
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      read-saved-output:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 1
+        in_a_row: 0
+      search:
+        turns: 2
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: intake-completeness
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 14
+    input_tokens: 28
+    cache_write_5m_tokens: 92941
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 1127354
+    output_tokens: 11851
+    first_request_tokens: 36793
+    seconds: 441
+    tool_calls: 16
+    help_calls: 0
+    reading:
+      change:
+        files: 10
+        approximate_tokens: 16983
+      battery:
+        files: 3
+        approximate_tokens: 13573
+      reference:
+        files: 1
+        approximate_tokens: 2954
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 4
+        in_a_row: 1
+      list-change:
+        turns: 1
+        in_a_row: 0
+      read-reference:
+        turns: 1
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      read-saved-output:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 1
+        in_a_row: 0
+      search:
+        turns: 4
+        in_a_row: 3
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: external-claims
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 6
+    input_tokens: 12
+    cache_write_5m_tokens: 76050
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 354406
+    output_tokens: 3297
+    first_request_tokens: 36710
+    seconds: 117
+    tool_calls: 7
+    help_calls: 0
+    reading:
+      change:
+        files: 0
+        approximate_tokens: 12486
+      battery:
+        files: 2
+        approximate_tokens: 12108
+      reference:
+        files: 0
+        approximate_tokens: 1289
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 2
+        in_a_row: 0
+      read-reference:
+        turns: 1
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      read-saved-output:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: privacy-and-forbidden-names
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 7
+    input_tokens: 14
+    cache_write_5m_tokens: 70392
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 422155
+    output_tokens: 3058
+    first_request_tokens: 36718
+    seconds: 151
+    tool_calls: 8
+    help_calls: 0
+    reading:
+      change:
+        files: 3
+        approximate_tokens: 10953
+      battery:
+        files: 2
+        approximate_tokens: 12087
+      reference:
+        files: 0
+        approximate_tokens: 0
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 3
+        in_a_row: 2
+      list-change:
+        turns: 2
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: ratification-backing
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 16
+    input_tokens: 32
+    cache_write_5m_tokens: 110560
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 1311569
+    output_tokens: 7563
+    first_request_tokens: 36712
+    seconds: 447
+    tool_calls: 17
+    help_calls: 0
+    reading:
+      change:
+        files: 4
+        approximate_tokens: 18350
+      battery:
+        files: 2
+        approximate_tokens: 11904
+      reference:
+        files: 2
+        approximate_tokens: 16432
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 4
+        in_a_row: 0
+      list-change:
+        turns: 2
+        in_a_row: 1
+      read-reference:
+        turns: 5
+        in_a_row: 2
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      read-saved-output:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 1
+        in_a_row: 0
+      search:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: reference-integrity
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 19
+    input_tokens: 38
+    cache_write_5m_tokens: 104855
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 1637899
+    output_tokens: 13712
+    first_request_tokens: 36712
+    seconds: 549
+    tool_calls: 21
+    help_calls: 0
+    reading:
+      change:
+        files: 15
+        approximate_tokens: 23608
+      battery:
+        files: 2
+        approximate_tokens: 12432
+      reference:
+        files: 2
+        approximate_tokens: 4335
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 4
+        in_a_row: 1
+      read-reference:
+        turns: 3
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      read-saved-output:
+        turns: 2
+        in_a_row: 0
+      re-read:
+        turns: 4
+        in_a_row: 2
+      search:
+        turns: 4
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: reference-semantics
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 27
+    input_tokens: 54
+    cache_write_5m_tokens: 119068
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 2726730
+    output_tokens: 12553
+    first_request_tokens: 36712
+    seconds: 593
+    tool_calls: 28
+    help_calls: 0
+    reading:
+      change:
+        files: 11
+        approximate_tokens: 23551
+      battery:
+        files: 2
+        approximate_tokens: 11898
+      reference:
+        files: 4
+        approximate_tokens: 14812
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 6
+        in_a_row: 2
+      read-reference:
+        turns: 8
+        in_a_row: 5
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 6
+        in_a_row: 2
+      search:
+        turns: 5
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: ruling-conformance
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 24
+    input_tokens: 48
+    cache_write_5m_tokens: 119446
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 2169958
+    output_tokens: 16339
+    first_request_tokens: 36713
+    seconds: 654
+    tool_calls: 26
+    help_calls: 0
+    reading:
+      change:
+        files: 12
+        approximate_tokens: 17335
+      battery:
+        files: 2
+        approximate_tokens: 12002
+      reference:
+        files: 0
+        approximate_tokens: 18925
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 6
+        in_a_row: 2
+      read-reference:
+        turns: 10
+        in_a_row: 3
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      read-saved-output:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 3
+        in_a_row: 0
+      search:
+        turns: 2
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: standard-form
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 9
+    input_tokens: 18
+    cache_write_5m_tokens: 83155
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 612471
+    output_tokens: 6116
+    first_request_tokens: 36710
+    seconds: 260
+    tool_calls: 10
+    help_calls: 0
+    reading:
+      change:
+        files: 4
+        approximate_tokens: 15122
+      battery:
+        files: 2
+        approximate_tokens: 12246
+      reference:
+        files: 2
+        approximate_tokens: 2957
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 5
+        in_a_row: 3
+      read-reference:
+        turns: 2
+        in_a_row: 1
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: standards-conformance
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 13
+    input_tokens: 26
+    cache_write_5m_tokens: 100130
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 1120679
+    output_tokens: 11341
+    first_request_tokens: 36712
+    seconds: 435
+    tool_calls: 14
+    help_calls: 0
+    reading:
+      change:
+        files: 14
+        approximate_tokens: 23721
+      battery:
+        files: 2
+        approximate_tokens: 12039
+      reference:
+        files: 0
+        approximate_tokens: 1517
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 6
+        in_a_row: 3
+      list-change:
+        turns: 1
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      search:
+        turns: 4
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: token-efficiency
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 7
+    input_tokens: 14
+    cache_write_5m_tokens: 71651
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 409556
+    output_tokens: 5088
+    first_request_tokens: 36712
+    seconds: 145
+    tool_calls: 8
+    help_calls: 0
+    reading:
+      change:
+        files: 7
+        approximate_tokens: 11706
+      battery:
+        files: 2
+        approximate_tokens: 11843
+      reference:
+        files: 0
+        approximate_tokens: 0
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 3
+        in_a_row: 1
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      read-saved-output:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: versioning-semantics
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 13
+    input_tokens: 26
+    cache_write_5m_tokens: 99554
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 985306
+    output_tokens: 9837
+    first_request_tokens: 36713
+    seconds: 485
+    tool_calls: 18
+    help_calls: 0
+    reading:
+      change:
+        files: 11
+        approximate_tokens: 12598
+      battery:
+        files: 2
+        approximate_tokens: 11919
+      reference:
+        files: 1
+        approximate_tokens: 15175
+      other:
+        files: 1
+        approximate_tokens: 267
+    turns_by_class:
+      read-change:
+        turns: 4
+        in_a_row: 0
+      list-change:
+        turns: 1
+        in_a_row: 0
+      read-reference:
+        turns: 5
+        in_a_row: 1
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      history:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: explain-back
+    agent_type: general-purpose
+    model: claude-haiku-5-5
+    requests: 4
+    input_tokens: 8
+    cache_write_5m_tokens: 100578
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 199662
+    output_tokens: 11544
+    first_request_tokens: 36685
+    seconds: 72
+    tool_calls: 5
+    help_calls: 0
+    reading:
+      change:
+        files: 0
+        approximate_tokens: 0
+      battery:
+        files: 2
+        approximate_tokens: 32994
+      reference:
+        files: 0
+        approximate_tokens: 0
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 2
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: explain-back
+    agent_type: general-purpose
+    model: claude-sonnet-5-5
+    requests: 4
+    input_tokens: 8
+    cache_write_5m_tokens: 100387
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 192491
+    output_tokens: 5698
+    first_request_tokens: 36665
+    seconds: 57
+    tool_calls: 5
+    help_calls: 0
+    reading:
+      change:
+        files: 0
+        approximate_tokens: 0
+      battery:
+        files: 2
+        approximate_tokens: 32994
+      reference:
+        files: 0
+        approximate_tokens: 0
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 2
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: reference-integrity
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 8
+    input_tokens: 16
+    cache_write_5m_tokens: 55915
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 415516
+    output_tokens: 5127
+    first_request_tokens: 36765
+    seconds: 124
+    tool_calls: 9
+    help_calls: 0
+    reading:
+      change:
+        files: 3
+        approximate_tokens: 8027
+      battery:
+        files: 2
+        approximate_tokens: 3997
+      reference:
+        files: 3
+        approximate_tokens: 1316
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 2
+        in_a_row: 0
+      list-change:
+        turns: 1
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 1
+        in_a_row: 0
+      search:
+        turns: 2
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: standards-conformance
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 11
+    input_tokens: 22
+    cache_write_5m_tokens: 60108
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 605077
+    output_tokens: 7643
+    first_request_tokens: 36765
+    seconds: 244
+    tool_calls: 12
+    help_calls: 0
+    reading:
+      change:
+        files: 3
+        approximate_tokens: 8197
+      battery:
+        files: 2
+        approximate_tokens: 4111
+      reference:
+        files: 2
+        approximate_tokens: 2216
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 5
+        in_a_row: 2
+      list-change:
+        turns: 1
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      search:
+        turns: 3
+        in_a_row: 1
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: token-efficiency
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 4
+    input_tokens: 8
+    cache_write_5m_tokens: 43406
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 156134
+    output_tokens: 1527
+    first_request_tokens: 36765
+    seconds: 45
+    tool_calls: 5
+    help_calls: 0
+    reading:
+      change:
+        files: 1
+        approximate_tokens: 3409
+      battery:
+        files: 2
+        approximate_tokens: 3914
+      reference:
+        files: 0
+        approximate_tokens: 0
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      list-change:
+        turns: 2
+        in_a_row: 1
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: reference-semantics
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 12
+    input_tokens: 24
+    cache_write_5m_tokens: 65409
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 726170
+    output_tokens: 7275
+    first_request_tokens: 36765
+    seconds: 324
+    tool_calls: 14
+    help_calls: 0
+    reading:
+      change:
+        files: 2
+        approximate_tokens: 8485
+      battery:
+        files: 2
+        approximate_tokens: 3970
+      reference:
+        files: 1
+        approximate_tokens: 1372
+      other:
+        files: 0
+        approximate_tokens: 4967
+    turns_by_class:
+      read-change:
+        turns: 3
+        in_a_row: 1
+      read-reference:
+        turns: 2
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      re-read:
+        turns: 2
+        in_a_row: 1
+      search:
+        turns: 2
+        in_a_row: 0
+      history:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: intake-completeness
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 6
+    input_tokens: 12
+    cache_write_5m_tokens: 65893
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 315166
+    output_tokens: 9632
+    first_request_tokens: 36922
+    seconds: 202
+    tool_calls: 9
+    help_calls: 0
+    reading:
+      change:
+        files: 2
+        approximate_tokens: 7453
+      battery:
+        files: 3
+        approximate_tokens: 6136
+      reference:
+        files: 0
+        approximate_tokens: 4526
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      read-change:
+        turns: 1
+        in_a_row: 0
+      list-change:
+        turns: 2
+        in_a_row: 1
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      search:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+  - guardrail: standard-form
+    agent_type: general-purpose
+    model: claude-opus-5-5
+    requests: 3
+    input_tokens: 6
+    cache_write_5m_tokens: 40369
+    cache_write_1h_tokens: 0
+    cache_read_tokens: 100784
+    output_tokens: 1410
+    first_request_tokens: 36763
+    seconds: 33
+    tool_calls: 4
+    help_calls: 0
+    reading:
+      change:
+        files: 1
+        approximate_tokens: 1402
+      battery:
+        files: 2
+        approximate_tokens: 4318
+      reference:
+        files: 0
+        approximate_tokens: 0
+      other:
+        files: 0
+        approximate_tokens: 15
+    turns_by_class:
+      list-change:
+        turns: 1
+        in_a_row: 0
+      read-battery-files:
+        turns: 1
+        in_a_row: 0
+      report:
+        turns: 1
+        in_a_row: 0
+time:
+  active_seconds: 5761
+  elapsed_seconds: 1263
+  paused_seconds: 0
+  pause_threshold_minutes: 10
+findings:
+  decision-retrospective:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 5
+  explain-back:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
+  external-claims:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
+  intake-completeness:
+    violation: 3
+    escalation: 0
+    pending-approval: 0
+    advisory: 4
+  privacy-and-forbidden-names:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
+  ratification-backing:
+    violation: 0
+    escalation: 0
+    pending-approval: 1
+    advisory: 1
+  reference-integrity:
+    violation: 5
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
+  reference-semantics:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 1
+  ruling-conformance:
+    violation: 0
+    escalation: 1
+    pending-approval: 0
+    advisory: 1
+  standard-form:
+    violation: 0
+    escalation: 1
+    pending-approval: 0
+    advisory: 0
+  standards-conformance:
+    violation: 1
+    escalation: 1
+    pending-approval: 0
+    advisory: 5
+  token-efficiency:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 3
+  versioning-semantics:
+    violation: 0
+    escalation: 0
+    pending-approval: 0
+    advisory: 0
