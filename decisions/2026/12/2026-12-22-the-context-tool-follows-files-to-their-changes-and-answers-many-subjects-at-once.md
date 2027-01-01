@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-22
 concerns: [efficiency, change-control]
 decision_form: weighed
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 extends:
   - {document_kind: decision, document_uuid: 3e287bda-81d1-4713-8f9e-ccb5f2f7bd1d, document_title: "The context tool answers questions about a document whole, and the review battery uses it"}
 cites_decisions:
