@@ -13,6 +13,7 @@ conforms_to:
   - {document_kind: guideline, document_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c, document_title: "Assumptions, Objections and Waivers", section: "Assumptions", version: v1+efcbf5}
   - {document_kind: guideline, document_uuid: 88e96158-457b-49cf-9154-030eb3237b34, document_title: "Members, Grants and Ratification", section: "Signed Statements", version: v1+935a29}
   - {document_kind: guideline, document_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, document_title: "Shapes and Migrations", version: v1+136a42}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # An Assumption's overturn is kept as a mark
