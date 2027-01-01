@@ -367,6 +367,26 @@ def kernel_kinds() -> RecordKinds:
     return kinds_from_declaration(_kernel_declaration(), DECLARATION_FILE)
 
 
+@dataclass(frozen=True)
+class RetiredName:
+    retired: str
+    replacement: str
+    retired_on: datetime.date
+    prose: bool = False  # a single word checked in prose too; a compound name always is
+
+
+def retired_names_declared(raw: Any) -> tuple[RetiredName, ...]:
+    """Each name a declaration retired, with the name that replaced it and when (`retired_names`); `raw` is checked."""
+    return tuple(RetiredName(**entry) for entry in raw.get("retired_names", []))
+
+
+@cache
+def kernel_retired_names() -> tuple[RetiredName, ...]:
+    """Each name the kernel retired (`retired_names` in its declaration)."""
+    kernel_kinds()  # the declaration is checked before any name is read from it
+    return retired_names_declared(_kernel_declaration())
+
+
 @cache
 def kernel_declared_kind(name: str) -> RecordKind:
     """Any kind the kernel declares, a YAML kind included, for the check that owns its file."""

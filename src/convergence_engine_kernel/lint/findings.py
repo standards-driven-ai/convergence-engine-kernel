@@ -43,6 +43,7 @@ CHECK_IDS = (
     "TITLE_MATCHES_H1",
     "SECTIONS",
     "DECISION_FORM",
+    "RETIRED_NAME",
     "STANDARD_GOVERNED_BY_KIND",
     "STANDARD_DECISION_FIELD",
     # Records together
