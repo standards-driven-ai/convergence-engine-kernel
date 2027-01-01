@@ -13,6 +13,7 @@ conforms_to:
   - {document_kind: guideline, document_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, document_title: "Shapes and Migrations", version: v1+136a42}
   - {document_kind: pattern, document_uuid: 31b1eafb-17a1-4f48-9445-67ebcfcb7ab0, document_title: "A Relationship Field's Name", version: v1+509997}
   - {document_kind: registry, document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, document_title: "Document Kinds and the Document Header", section: "The Document Header", version: v1+0291ef}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # A waiver names what it waives by reference or check ID, and waiver and run-log values are typed
