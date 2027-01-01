@@ -9,6 +9,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "Known Models"}
   - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "The Kernel's Defaults"}
   - {document_kind: decision, document_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9, document_title: "An experiment's subjects receive only what the experiment gives them"}
+  - {document_kind: decision, document_uuid: 96e29958-62cb-4163-8571-bc576c083c5f, document_title: "Agent definitions are living documents, and a reviewer cites its guardrail at a version", backs_section: "Agent Definitions"}
 ---
 
 # Model Pinning
