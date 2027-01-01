@@ -6,6 +6,7 @@ record_schema_version: 1
 scope: repository
 decided_on: 2026-12-15
 concerns: [change-control, documentation]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 extends:
   - {record_kind: decision, record_uuid: df1a2cf4-24f4-4453-917f-bc90bdbe66d6, record_title: "A file's shape changes only by new key names, readers are strict, and the kernel migrates"}
 related_records:

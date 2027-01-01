@@ -7,6 +7,7 @@ scope: repository
 decided_on: 2026-12-16
 concerns: [sourcing, decision-records]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 related_records:
   - {record_kind: pattern, record_uuid: 6ef58f89-2e4c-42b6-9b8d-21fe91e359e8, record_title: "A Citation"}
   - {record_kind: guideline, record_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, record_title: "Versioning"}

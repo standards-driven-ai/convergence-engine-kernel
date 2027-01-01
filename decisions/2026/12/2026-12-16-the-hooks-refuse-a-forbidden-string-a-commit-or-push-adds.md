@@ -7,6 +7,7 @@ scope: repository
 decided_on: 2026-12-16
 concerns: [privacy, guardrails]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 related_records:
   - {record_kind: guideline, record_uuid: cc20c27a-7a46-4357-9a7f-3cccf33c2568, record_title: "Review Battery"}
   - {record_kind: decision, record_uuid: 5099ed48-0527-485c-ac91-165afc1eb69b, record_title: "Private details in supplied material are used for their purpose in session, never stored or published, and kept from the closed-question service"}

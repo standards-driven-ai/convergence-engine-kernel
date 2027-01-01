@@ -7,6 +7,7 @@ scope: repository
 decided_on: 2026-12-15
 concerns: [decision-records]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 related_records:
   - {record_kind: guideline, record_uuid: 3ff180f4-2686-4cca-b749-b1cd4025a2e5, record_title: "Writing Records"}
 ---
