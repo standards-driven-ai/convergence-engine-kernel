@@ -1,0 +1,42 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2d34e-c173-7182-ae97-a90c59aa15aa
+ran_at: 2027-01-01T22:10:00Z
+branch: r10-reorder
+mode: agentic
+reviewed_head: 444236d5795696d57cb25d185afeca899bc3d044
+reviewed_since: 53dffc8b325b89a77ebe1fa53579b9b43cda122d
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: violation, note: "source Decision point 6 was a one-off consequence in the rules; moved to Consequences"}
+  - {by: token-efficiency, class: violation, note: "correction Decision point 5 carried its reason; the reason moves to the Rationale"}
+  - {by: token-efficiency, class: violation, note: "correction Decision Rationale restated the migration ruling; cut"}
+  - {by: token-efficiency, class: advisory, note: "documents-version Decision said that pull request after the branch replaced it; corrected, named in its mark"}
+  - {by: token-efficiency, class: advisory, note: "source backlog item's built list cut to one line"}
+  - {by: external-claims, class: violation, note: "source Decision and Change said no repository declared a source kind; narrowed to the kernel"}
+  - {by: external-claims, class: violation, note: "source Decision and backlog item claimed an engine's field meaning uncited; cut"}
+  - {by: external-claims, class: violation, note: "backlog item credited the candidate standing values to an engine uncited; now points to the item's own record of them"}
+  - {by: external-claims, class: violation, note: "workflow reasons for set-head and a git identity rested on uncited runs; each cites its run as a test"}
+  - {by: standards-conformance, class: violation, note: "the source reworded what it was taken from; replaced by the section's exact text, its source naming the section and commit"}
+  - {by: reference-integrity, class: advisory, note: "registry's not-built list left out four open parts; completed"}
+  - {by: ruling-conformance, class: advisory, note: "source Decision named the Decisions it adds to only as citations; now extends"}
+  - {by: intake-completeness, class: violation, note: "description's checks and ratification lists described the state before signing; refreshed"}
+  - {by: intake-completeness, class: violation, note: "description kept the old merge rule and the retired backlog item; restated"}
