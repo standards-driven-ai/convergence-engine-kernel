@@ -9,6 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: bc1d560e-067f-4d00-a869-ad10bf354ee5, effect: added}, {document_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}, {document_uuid: 2c0d51a4-de8f-4b11-889c-af78319d8e52, effect: altered}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {document_uuid: e55798d0-ebf2-4e66-8306-81cddfd8279b, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # A correction keeps a Decision's mark, and the mark names the correcting commit
