@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [decision-records, change-control]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 cites_decisions:
   - {document_kind: decision, document_uuid: 559cbc59-43c8-447a-92b3-f8fe5d4b7981, document_title: "Until release, foundation work may edit Decisions and kept evidence to match changed structure and names"}
 ---
