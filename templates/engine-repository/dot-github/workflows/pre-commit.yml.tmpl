@@ -33,3 +33,9 @@ jobs:
         run: task install
       - name: Lint, type checks and reviewer files
         run: task pre-commit
+        # The hook checks the dates git would write on a commit, which needs an identity; the runner has none.
+        env:
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@invalid
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@invalid
