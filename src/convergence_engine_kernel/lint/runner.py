@@ -352,6 +352,28 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Re
     return findings
 
 
+def _check_declared_workspace_kinds(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
+    """A kind held in workspaces declared in this repository's own `record-kinds.yaml`, outside the kernel and any workspace,
+    is KIND_REPOSITORY: no workspace reads that declaration, so the kind belongs in a standard module the repository holds
+    and a workspace selects (decision:2026-12-14-kinds-for-workspaces-come-from-what-the-workspace-selects)."""
+    if config.is_workspace or DECLARATION_FILE not in files.paths or kernel_data_root().resolve() == files.root.resolve():
+        return []
+    try:
+        raw = read_declaration(files.text(DECLARATION_FILE), DECLARATION_FILE)
+    except MalformedRecord:
+        return []  # EXTENSION_DECLARATION reports a declaration that does not parse
+    return [
+        Finding(
+            "KIND_REPOSITORY",
+            DECLARATION_FILE,
+            f"kind {kind.get('name')} is held in workspaces (repository: {kind.get('repository')}), and no workspace reads this"
+            " repository's own declaration; declare it in a standard module this repository holds, for a workspace to select",
+        )
+        for kind in raw.get("kinds", [])
+        if isinstance(kind, dict) and kind.get("repository") in WORKSPACE_REPOSITORIES
+    ]
+
+
 def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds, owned_paths: frozenset[str]) -> list[Finding]:
     """Content is recorded in a registered record kind, from its template (CONTENT_OUTSIDE_KINDS). Every Markdown file
     outside the governed directories (where UNRECOGNIZED_RECORD applies) is a record at its kind's home, a navigation
@@ -1158,6 +1180,7 @@ def lint_scope(
     by_uuid = records_by_uuid(local, installed)
     deleted = deleted_files(root)
     findings.extend(_check_kind_repository(files, config, kinds))
+    findings.extend(_check_declared_workspace_kinds(files, config))
     findings.extend(_check_content_kinds(files, config, kinds, owned_paths))
     findings.extend(_check_declaration(files, modules, frozenset(config.severities)))
     findings.extend(_check_modules_held(files, config))

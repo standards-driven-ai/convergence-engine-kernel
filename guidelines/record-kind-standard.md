@@ -8,6 +8,8 @@ governed_by:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
+  - {record_kind: decision, record_uuid: 8d75e3b4-9921-42a1-8d5c-b081fba6f804, record_title: "A kind held in workspaces comes from what the workspace selects"}
+  - {record_kind: decision, record_uuid: 83c5326e-4b75-4841-bd48-75bc876c4f38, record_title: "A record is never created against a partial set of kinds"}
 ---
 
 # The Standard for a Record Kind
@@ -26,7 +28,7 @@ The home test, applied when a kind is admitted and again when a second user arri
 
 1. **The kernel**, only when a kernel tool reads the kind's own fields, or every repository holds records of it, or independent standard modules must each hold records of it (a kind name has one declarer in a lock, so such a kind cannot be one standard module's).
 2. **A shared standard module**, when two or more named engines need the kind.
-3. **Otherwise the one engine** that needs it.
+3. **Otherwise the one engine** that needs it; a kind held in workspaces, in a standard module that engine holds (§ Reading Declarations, 6).
 
 A kind moves up by a Decision when its second user arrives, and its records keep their UUIDs.
 
@@ -37,7 +39,7 @@ A kind is adopted by review, in one pull request that holds all of these:
 1. **A Decision that admits it**, in the repository that will hold the kind's records (an engine's own repository, or the standard module's), ratified before the kind is in force. It states what content the kind holds, why no existing kind fits, where it lives by the home test, and the options weighed. It names, for each field and each section, the check, tool or reader that uses it; a field with no reader is left out.
 2. **The standard that says how its records are written**: a guideline, or the standard module's own definition of the kind, naming what each field and section holds.
 3. **A template**, at the path the declaration names (§ What Every Kind Meets, 3).
-4. **The declaration**, in the repository's `record-kinds.yaml` or the standard module's, with its `purpose` (one sentence saying what the kind's records hold, which the context tool shows and the sort test uses) and with the kind's home directory listed under `governed_dirs` in `.engine-lint.yaml` (and its index under `index_registries`, when it has one), so its records are checked.
+4. **The declaration**, in the repository's `record-kinds.yaml` or the standard module's (a kind held in workspaces only in the standard module's, or the kernel's), with its `purpose` (one sentence saying what the kind's records hold, which the context tool shows and the sort test uses) and with the kind's home directory listed under `governed_dirs` in `.engine-lint.yaml` (and its index under `index_registries`, when it has one), so its records are checked.
 5. **A sort test, where the kind has near neighbours**: two blind sessions sort a set of items among the neighbouring kinds by their purpose sentences, and the result goes in the admitting Decision. Whoever proposes the kind does not write both the purpose sentences and the items.
 6. **A catalog entry**, added in the standards repository's catalog of kinds in the same round.
 
@@ -60,11 +62,11 @@ Each rule names the check that refuses a kind that breaks it. A standard module'
 ## Reading Declarations
 
 1. **Kinds are read in one order, through one loader:** the kernel's, then each selected standard module's, then the repository's own, then a project's own (a directory with its own `selected-modules.yaml`); lint and the context tool read the same kinds. A kind name, a citation prefix, or a field with another type or vocabulary than an earlier declaration gives it is refused (`EXTENSION_DECLARATION`, `FIELD_COLLISION`, `DATE_FIELD_SUFFIX`).
-2. **A declaration lint refuses is left out until it is fixed.** `engine-lint` reports it as a blocking finding, and every tool reads the records of the kinds that remain, so a file of a refused kind is reported as `UNRECOGNIZED_RECORD` meanwhile. A selected standard module's declaration that fails stops the tool instead.
+2. **A declaration lint refuses is left out until it is fixed.** `engine-lint` reports it as a blocking finding, and every tool reads the records of the kinds that remain, so a file of a refused kind is reported as `UNRECOGNIZED_RECORD` meanwhile. A selected standard module's declaration that fails stops the tool instead. `engine-record new` stops in both cases, exiting non-zero and naming the problem, since it would otherwise create records against a partial set of kinds (`decision:2026-12-14-engine-record-new-stops-when-the-kinds-in-force-cannot-be-read`).
 3. **The kinds' Markdown records are read wherever the kernel's are**: lint checks their headers, fields, sections, references and citations; the review battery's lint is `engine-lint`'s; `engine-context-retrieval` indexes their link fields, status and `governed_by`, and indexes each selected standard module that declares kinds from the standard module cache, beside the repository's own files, so `governs` names the declaration that declares a standard module's kind, its template, and the paths its `governed_by` names inside that standard module. Records outside `governed_dirs` are not checked.
 4. **A `structure` field's `defined_in` and `checked_by` must resolve**: a repository path (optionally followed by ` § ` and a heading in that file), and a check ID that runs in that repository, a kernel check or a listed provider's (`EXTENSION_DECLARATION`). Any meaning beyond shape is the engine's own check, run as a provider of a standard module it holds or selects.
 5. **A field's vocabulary is read from its one declarer**: the kernel's `registries/{slug}.md`, else a selected standard module's, else the repository's own (a project's, then the root's), so a kind can use a vocabulary its own repository holds. A repository that redeclares a vocabulary the kernel or a standard module declares stops lint, and a vocabulary nobody holds stops it too. The extensible vocabularies (§ Pattern Types) are the exception: every source adds to them.
-6. **`engine-record new {cited-as}` creates a record of any declared kind** that has a template and no subcommand of its own: it mints the UUID, fills `$`-placeholders from the kind's identity, `title`, `scope`, the date of a dated slug and each `--field name=value` (a declared field; a vocabulary or date value checked), and lists the record in `{home directory}/registry.md` when that index exists. A template must take its UUID and slug as `${kind}_uuid` and `${kind}_slug`, and a placeholder left with no value is refused, never written blank.
+6. **`engine-record new {cited-as}` creates a record of any declared kind** that has a template and no subcommand of its own: it mints the UUID, fills `$`-placeholders from the kind's identity, `title`, `scope`, the date of a dated slug and each `--field name=value` (a declared field; a vocabulary or date value checked), and lists the record in `{home directory}/registry.md` when that index exists. A template must take its UUID and slug as `${kind}_uuid` and `${kind}_slug`, and a placeholder left with no value is refused, never written blank. Its `--root` is the repository the record is written in, and it offers the kinds in force there: a kind a standard module declares for workspaces is created in a workspace that selects that module (`artifact-types/registry.md` § Content Uses the Record Kinds).
 
 ## Pattern Types
 
