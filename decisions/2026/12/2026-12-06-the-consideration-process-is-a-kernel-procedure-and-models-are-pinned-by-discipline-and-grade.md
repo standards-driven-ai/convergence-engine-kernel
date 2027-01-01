@@ -6,7 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-06
 concerns: [session-conduct, efficiency]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
 cites_decisions:
   - {document_kind: decision, document_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc, document_title: "A procedure declares its steps, and a run records each one"}
   - {document_kind: decision, document_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, document_title: "Agents and skills are defined once and rendered for each harness"}
