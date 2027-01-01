@@ -1,8 +1,7 @@
 """The `commit-msg` hook's work: add the commit's `Change-UUID` trailer, or refuse the commit.
 
-- A merge (MERGE_HEAD present) that git made cleanly carries no trailer. A merge that resolved anything carries the
-  trailer of each Change it resolves (`merges`); when no Change's commits touched what it resolved, the ordinary rule
-  names one.
+- A merge (MERGE_HEAD present) counts toward no Change, clean or resolving: it carries no trailer, and one its message
+  names is refused.
 - A squash (`git merge --squash`, SQUASH_MSG present) carries one trailer for each Change whose record it adds, and
   several only where squash merging is allowed.
 - Any other commit belongs to the one Change `assignment.assign_change` names.
@@ -33,12 +32,12 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
     open_changes,
 )
 from convergence_engine_kernel.change_trailers.commit_renames import read_commit_renames
-from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.record_reshaping import is_migration_reshape
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.lint.config import MergePolicy
 from convergence_engine_kernel.versions.history import ASSUMPTION_TRAILER, RELEASE_TRAILER, REPAIR_TRAILER, path_trailer
 
+MERGE_NAMING_A_CHANGE = "a merge counts toward no Change, so it carries no Change-UUID trailer: remove it"
 SQUASH_REFUSED = "squash merging is off in this repository (squash_merge_allowed in .engine-lint.yaml): merge by merge commit instead"
 
 
@@ -48,11 +47,11 @@ class TrailerOutcome:
     note: str  # what was decided, or why the commit is refused
 
 
-def _ordinary(root: Path, explicit: tuple[str, ...], policy: MergePolicy, paths: frozenset[str] | None = None) -> Assigned | Refused:
-    """By the ordinary rule, over `paths` (default: every path the index changes)."""
+def _ordinary(root: Path, explicit: tuple[str, ...], policy: MergePolicy) -> Assigned | Refused:
+    """By the ordinary rule, over every path the index changes."""
     merged = merged_change_uuids(root)
     changes = open_changes(root, INDEX, merged)
-    paths = git.staged_paths(root) if paths is None else paths
+    paths = git.staged_paths(root)
     head = "HEAD" if git.resolve(root, "HEAD") else None
     claimed = claims(changes, document_uuids_at(root, [INDEX, *([head] if head else [])], paths))
     return assign_change(
@@ -146,27 +145,17 @@ def _path_trailer_refusal(root: Path, corrections: dict[str, tuple[str, ...]]) -
 
 def _with_change_trailers(root: Path, message: str, policy: MergePolicy) -> TrailerOutcome:
     explicit = git.trailer_values(message)
-    paths: frozenset[str] | None = None
-    merge_head = git.git_path(root, "MERGE_HEAD")
-    if merge_head.is_file():
-        parents = (git.run(root, "rev-parse", "HEAD").strip(), merge_head.read_text(encoding="ascii").split()[0])
-        outcome = merge_outcome(root, parents, git.staged_tree(root))
-        if outcome.clean:
-            if explicit:
-                return TrailerOutcome(None, "a clean merge carries no Change-UUID trailer: remove it")
-            return TrailerOutcome(message, "a clean merge: no trailer")
-        if outcome.resolved_change_uuids:
-            return TrailerOutcome(
-                git.with_trailers(message, outcome.resolved_change_uuids), "a merge resolving conflicts: the Changes it resolves"
-            )
-        paths = outcome.resolved_paths
-    elif git.git_path(root, "SQUASH_MSG").is_file():
+    if git.git_path(root, "MERGE_HEAD").is_file():
+        if explicit:
+            return TrailerOutcome(None, MERGE_NAMING_A_CHANGE)
+        return TrailerOutcome(message, "a merge: no trailer, since a merge counts toward no Change")
+    if git.git_path(root, "SQUASH_MSG").is_file():
         squashed = explicit or _squashed_changes(root)
         if len(squashed) > 1 and not policy.squash_merge_allowed:
             return TrailerOutcome(None, SQUASH_REFUSED)
         if squashed:
             return TrailerOutcome(git.with_trailers(message, squashed), "a squash: one trailer for each Change it adds")
-    found = _ordinary(root, explicit, policy, paths)
+    found = _ordinary(root, explicit, policy)
     if isinstance(found, Refused):
         return TrailerOutcome(None, found.message)
     if not found.change_uuids:

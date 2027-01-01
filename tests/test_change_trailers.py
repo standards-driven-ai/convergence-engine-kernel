@@ -304,8 +304,8 @@ class TestTheHook:
         repository.commit("the record")
         assert repository.trailers() == [C1]
 
-    def test_a_clean_merge_carries_no_trailer_and_a_resolving_merge_carries_the_changes_it_resolves(self, tmp_path: Path) -> None:
-        repository = TrailerRepository(tmp_path, {"changes_required": True})
+    def _diverged(self, repository: TrailerRepository) -> None:
+        """A side branch under Change 2 and main under Change 3, both changing notes.txt, so a merge conflicts."""
         repository.write_change(1, "first")
         repository.write("notes.txt", "base\n")
         repository.commit("start")
@@ -315,19 +315,42 @@ class TestTheHook:
         repository.commit("side")
         repository.git("checkout", "-q", "main")
         repository.write_change(3, "third")
+        repository.write("notes.txt", "main\n")
+        repository.commit("main")
+
+    def test_a_clean_merge_carries_no_trailer(self, tmp_path: Path) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        self._diverged(repository)
+        repository.git("reset", "-q", "--hard", "HEAD~1")
+        repository.write_change(3, "third")
         repository.write("other.txt", "main\n")
         repository.commit("main")
         clean = repository.git("merge", "-q", "--no-ff", "-m", "merge side", "side")
         assert clean.returncode == 0 and repository.trailers() == []
-        repository.git("reset", "-q", "--hard", "HEAD~1")
+
+    def test_a_resolving_merge_carries_no_trailer_though_a_change_is_selected(self, tmp_path: Path) -> None:
+        # A merge counts toward no Change: neither the Changes whose commits touched what it resolved nor the selected one.
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        self._diverged(repository)
         repository.select(3)
-        repository.write("notes.txt", "main\n")
-        repository.commit("main again")
         assert repository.git("merge", "-q", "side", check=False).returncode != 0
         repository.write("notes.txt", "both\n")
         repository.git("add", "notes.txt")
-        repository.git("commit", "-q", "--no-edit")
-        assert sorted(repository.trailers()) == sorted([C2, C3])
+        committed = repository.git("commit", "-q", "--no-edit", check=False)
+        assert committed.returncode == 0 and repository.trailers() == []
+
+    @pytest.mark.parametrize("resolving", [False, True])
+    def test_a_merge_naming_a_change_is_refused(self, tmp_path: Path, resolving: bool) -> None:
+        repository = TrailerRepository(tmp_path, {"changes_required": True})
+        self._diverged(repository)
+        if not resolving:
+            repository.git("reset", "-q", "--hard", "HEAD~1")
+        merged = repository.git("merge", "-q", "--no-commit", "--no-ff", "side", check=False)
+        assert (merged.returncode != 0) == resolving
+        repository.write("notes.txt", "both\n")
+        repository.git("add", "notes.txt")
+        refused = repository.git("commit", "-q", "--no-edit", "--trailer", f"Change-UUID: {C2}", check=False)
+        assert refused.returncode != 0 and "counts toward no Change" in refused.stderr + refused.stdout
 
     def _two_change_branch(self, repository: TrailerRepository) -> None:
         repository.write("README.md", "start\n")
@@ -537,6 +560,22 @@ class TestTheRepair:
         result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
         assert repository.trailers("HEAD") == [] and repository.trailers("HEAD^1") == [C1]
         assert len(result.plan.trailers) == 3  # record, code and side; the merge itself is clean
+
+    def test_a_resolving_merge_is_left_without_a_trailer(self, tmp_path: Path) -> None:
+        # A merge counts toward no Change, so the repair gives none to one that resolved a conflict.
+        repository = self._untrailered(tmp_path)
+        repository.select(1)
+        repository.git("checkout", "-q", "-b", "side", "main")
+        repository.write("src/a.py", "side\n")
+        repository.commit("side")
+        repository.git("checkout", "-q", "work")
+        assert repository.git("merge", "-q", "--no-verify", "side", check=False).returncode != 0
+        repository.write("src/a.py", "both\n")
+        repository.git("add", "src/a.py")
+        repository.git("commit", "-q", "--no-verify", "--no-edit")
+        result = add_missing_change_trailers(repository.root, REQUIRED, {}, dry_run=False)
+        assert repository.trailers("HEAD") == [] and repository.trailers("HEAD^1") == [C1]
+        assert len(result.plan.trailers) == 3 and not result.plan.refusals  # record, code and side; never the merge
 
     def test_it_refuses_while_a_merge_is_in_progress(self, tmp_path: Path) -> None:
         repository = self._untrailered(tmp_path)
@@ -752,21 +791,8 @@ class TestTheRangeChecks:
         # Both commits land directly on main, which the landing check reports; the mode is what is asserted here.
         assert [finding for finding in findings if finding.check_id != "CHANGE_LANDED_BY_MERGE"] == []
 
-    def test_a_clean_merge_with_a_trailer_is_reported(self, tmp_path: Path) -> None:
-        repository = self._pull_request(tmp_path)
-        repository.write_change(1, "first", extra=RATIFIED)
-        repository.write("src/a.py", "a\n")
-        repository.commit("work")
-        repository.git("checkout", "-q", "-b", "side", "main")
-        repository.write("side.txt", "s\n")
-        repository.commit("side", "--no-verify")
-        repository.git("checkout", "-q", "work")
-        repository.git("merge", "-q", "--no-ff", "--no-verify", "-m", f"merge\n\nChange-UUID: {C1}", "side")
-        findings = self.check(repository, MergePolicy(changes_required=False))
-        assert ids(findings) == ["CHANGE_COMMIT_TRAILED"] and "clean merge" in findings[0].message
-
-    def test_a_merge_resolving_a_conflict_names_the_changes_it_resolves(self, tmp_path: Path) -> None:
-        repository = self._pull_request(tmp_path)
+    def _resolving_merge(self, repository: TrailerRepository) -> None:
+        """Work under Change 1 and main both change README.md; the merge of main into work resolves it by hand."""
         repository.write_change(1, "first", extra=RATIFIED)
         repository.write("README.md", "work\n")
         repository.commit("work")
@@ -777,11 +803,42 @@ class TestTheRangeChecks:
         assert repository.git("merge", "-q", "main", check=False).returncode != 0
         repository.write("README.md", "both\n")
         repository.git("add", "README.md")
+
+    def test_a_resolving_merge_naming_no_change_is_no_finding(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        self._resolving_merge(repository)
         repository.git("commit", "-q", "--no-verify", "--no-edit")
-        findings = self.check(repository)
-        assert "CHANGE_COMMIT_TRAILED" in ids(findings) and any("resolves README.md" in finding.message for finding in findings)
-        repository.git("commit", "-q", "--amend", "--no-verify", "-m", f"merge main\n\nChange-UUID: {C1}")
-        assert "CHANGE_COMMIT_TRAILED" not in ids(self.check(repository))
+        assert not {"CHANGE_COMMIT_TRAILED", "CHANGE_TRAILER_RESOLVES", "CHANGE_DOCUMENTS_IN_COMMITS"} & set(ids(self.check(repository)))
+
+    @pytest.mark.parametrize("named", [C1, change_uuid(9), "not-a-uuid"])
+    def test_a_trailer_on_a_merge_is_ignored(self, tmp_path: Path, named: str) -> None:
+        # A merge made under the earlier rule carries trailers and cannot be rewritten once pushed: every check ignores
+        # them, whether they name an open Change, no Change record, or nothing well formed.
+        repository = self._pull_request(tmp_path)
+        self._resolving_merge(repository)
+        repository.git("commit", "-q", "--no-verify", "-m", f"merge main\n\nChange-UUID: {named}")
+        assert not {"CHANGE_COMMIT_TRAILED", "CHANGE_TRAILER_RESOLVES"} & set(ids(self.check(repository)))
+
+    def test_a_clean_merge_with_a_trailer_is_ignored(self, tmp_path: Path) -> None:
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write("src/a.py", "a\n")
+        repository.commit("work")
+        repository.git("checkout", "-q", "-b", "side", "main")
+        repository.write("side.txt", "s\n")
+        repository.commit("side", "--no-verify")
+        repository.git("checkout", "-q", "work")
+        repository.git("merge", "-q", "--no-ff", "--no-verify", "-m", f"merge\n\nChange-UUID: {C2}", "side")
+        assert "CHANGE_COMMIT_TRAILED" not in ids(self.check(repository, MergePolicy(changes_required=False)))
+        assert "CHANGE_TRAILER_RESOLVES" not in ids(self.check(repository, MergePolicy(changes_required=False)))
+
+    def test_an_ordinary_commit_naming_no_change_record_is_still_reported(self, tmp_path: Path) -> None:
+        # The negative beside the merge cases: outside a merge, a trailer naming no Change record is still a finding.
+        repository = self._pull_request(tmp_path)
+        repository.write_change(1, "first", extra=RATIFIED)
+        repository.write("src/a.py", "a\n")
+        repository.commit("work", "--no-verify", "-m", f"work\n\nChange-UUID: {change_uuid(9)}")
+        assert "CHANGE_TRAILER_RESOLVES" in ids(self.check(repository))
 
     def test_a_squash_of_several_changes_landing_where_squash_is_off_is_refused(self, tmp_path: Path) -> None:
         repository = self._pull_request(tmp_path)

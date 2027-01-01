@@ -166,7 +166,7 @@ def _commit_alterations(
     root: Path, commits: Iterable[git.CommitFacts], path: str, document_uuid: str, change_effects: Mapping[str, Mapping[str, str]]
 ) -> list[tuple[bool, FileAlteration]]:
     """What each commit of the range did to one standard, with whether it only corrects it; a merge counts only for what
-    it resolved."""
+    it resolved, and never as a correction, since it counts toward no Change."""
     found = []
     for commit in commits:
         if path not in commit.paths:
@@ -175,7 +175,8 @@ def _commit_alterations(
         against = [_alteration_against(root, parent, commit.commit, path) for parent in parents]
         altered = against[0] if len(against) == 1 else resolved_by_merge(against)
         if altered is not None:
-            found.append((only_corrects(commit.change_uuids, document_uuid, change_effects), altered))
+            corrects = not commit.is_merge and only_corrects(commit.change_uuids, document_uuid, change_effects)
+            found.append((corrects, altered))
     return found
 
 

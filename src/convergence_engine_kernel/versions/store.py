@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 INDEX_DIRECTORY = "convergence-engine"
-INDEX_FORMAT = "6"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
+INDEX_FORMAT = "7"  # a local cache's own mark: raised when the tables change, and the index is rebuilt on a mismatch
 # Named by its format, so worktrees of one clone running kernels of different formats each keep their own index and
 # never delete one another's while it is open.
 INDEX_FILE = f"versions-{INDEX_FORMAT}.sqlite"
@@ -32,16 +32,12 @@ TABLES = (
         commit_id TEXT NOT NULL, change_uuid TEXT, document_uuid TEXT NOT NULL, path TEXT NOT NULL)""",
     "CREATE INDEX touches_by_change ON touches (change_uuid)",
     "CREATE INDEX touches_by_document ON touches (document_uuid)",
-    # A merge that resolved conflicts: each document it resolved, each Change it names that touched it, and the version it made.
-    """CREATE TABLE resolutions (
-        seq INTEGER NOT NULL, commit_id TEXT NOT NULL, change_uuid TEXT NOT NULL, document_uuid TEXT NOT NULL, path TEXT NOT NULL)""",
-    "CREATE INDEX resolutions_by_document ON resolutions (document_uuid, seq)",
     # A version: a commit on the line that changed a document's text, and the Changes whose commits made that text.
     "CREATE TABLE landings (seq INTEGER NOT NULL, document_uuid TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (document_uuid, seq))",
     "CREATE TABLE landing_changes (seq INTEGER NOT NULL, document_uuid TEXT NOT NULL, change_uuid TEXT NOT NULL)",
     "CREATE INDEX landing_changes_by_document ON landing_changes (document_uuid, seq)",
 )
-DATA_TABLES = ("line_commits", "changes", "covered", "change_edits", "touches", "resolutions", "landings", "landing_changes")
+DATA_TABLES = ("line_commits", "changes", "covered", "change_edits", "touches", "landings", "landing_changes")
 
 
 @dataclass(frozen=True)
@@ -160,36 +156,6 @@ def insert_touches(conn: sqlite3.Connection, rows: Iterable[TouchRow]) -> None:
         "INSERT INTO touches (commit_id, change_uuid, document_uuid, path) VALUES (?, ?, ?, ?)",
         [(row.commit_id, row.change_uuid, row.document_uuid, row.path) for row in rows],
     )
-
-
-def insert_resolutions(conn: sqlite3.Connection, rows: Iterable[tuple[int, TouchRow]]) -> None:
-    """A resolving merge's rows, each with where on the line the version it made began."""
-    conn.executemany(
-        "INSERT INTO resolutions (seq, commit_id, change_uuid, document_uuid, path) VALUES (?, ?, ?, ?, ?)",
-        [(seq, row.commit_id, row.change_uuid, row.document_uuid, row.path) for seq, row in rows],
-    )
-
-
-def document_resolutions(conn: sqlite3.Connection, document_uuid: str) -> list[tuple[int, TouchRow]]:
-    """Each resolving merge's row for the document, with the version it made, oldest first."""
-    query = "SELECT seq, commit_id, change_uuid, document_uuid, path FROM resolutions WHERE document_uuid = ? ORDER BY seq, rowid"
-    return [(int(s), TouchRow(str(c), str(u), str(r), str(p))) for s, c, u, r, p in conn.execute(query, (document_uuid,))]
-
-
-OUTSIDE_SEQ = 0  # before the range's first line commit: where a range index holds what a Change merged earlier declares
-
-
-def resolved_changes_outside(conn: sqlite3.Connection) -> frozenset[str]:
-    """The Changes a resolving merge names whose records did not reach the line in the index."""
-    query = "SELECT DISTINCT change_uuid FROM resolutions WHERE change_uuid NOT IN (SELECT change_uuid FROM changes)"
-    return frozenset(str(row[0]) for row in conn.execute(query))
-
-
-def insert_covered_outside(
-    conn: sqlite3.Connection, change_uuid: str, covered: Iterable[tuple[str, str]], uncounted: frozenset[str] = frozenset()
-) -> None:
-    """What a Change merged before a range declares, for the effects a version in the range lists; it adds no Change."""
-    _insert_covered(conn, change_uuid, OUTSIDE_SEQ, covered, uncounted)
 
 
 @dataclass(frozen=True)

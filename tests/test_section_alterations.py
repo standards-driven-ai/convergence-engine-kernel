@@ -147,14 +147,13 @@ class TestParsePatch:
         patch = "diff --git a/n.md b/n.md\nnew file mode 100644\nindex " + "0" * 40 + ".." + "c" * 40 + "\n@@ -0,0 +1 @@\n+x\n"
         assert parse_patch(patch)[0].old_blob is None
 
-    def test_a_combined_hunk_keeps_only_the_merges_own_lines(self) -> None:
+    def test_a_merges_combined_patch_is_read_as_no_file(self) -> None:
+        # A merge counts toward no Change, so its combined patch is never read for sections.
         patch = (
             "diff --cc m.md\nindex " + "a" * 40 + "," + "b" * 40 + ".." + "c" * 40 + "\n"
             "@@@ -4,1 -4,1 +4,3 @@@\n- left\n -right\n++resolved\n+ from right\n +from left\n"
         )
-        (found,) = parse_patch(patch)
-        assert (found.path, found.old_blob, found.new_blob) == ("m.md", "a" * 40, "c" * 40)
-        assert found.hunks == (Hunk((), (4,)),)
+        assert parse_patch(patch) == []
 
 
 class TestSectionLabel:

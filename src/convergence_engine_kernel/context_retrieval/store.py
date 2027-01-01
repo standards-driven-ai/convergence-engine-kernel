@@ -14,7 +14,7 @@ from pathlib import Path
 
 from convergence_engine_kernel.context_retrieval.extraction import ExtractedFile
 
-SCHEMA_VERSION = "8"
+SCHEMA_VERSION = "9"
 BUSY_TIMEOUT_MILLISECONDS = 30_000
 # Column weights for BM25: document ID, title, heading, body, front matter.
 SEARCH_WEIGHTS = (10.0, 5.0, 3.0, 1.0, 0.5)

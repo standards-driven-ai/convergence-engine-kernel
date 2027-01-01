@@ -116,10 +116,8 @@ FIELD = "\x1f"
 
 @dataclass(frozen=True)
 class LoggedCommit:
-    """One commit as `git log` gives it: its trailers' Change UUIDs, and each path it changed with git's status letters.
-
-    A merge's paths are those that differ from every parent (`--diff-merges=dense-combined`): what the merge itself
-    resolved, never what it brought in from the other side."""
+    """One commit other than a merge as `git log` gives it: its trailers' Change UUIDs, and each path it changed with git's
+    status letters."""
 
     commit: str
     committed_at: int
@@ -159,14 +157,12 @@ def _logged(output: str) -> list[LoggedCommit]:
 def commit_history(root: Path, head: str, since: str | None, trailer_key: str, assumption_key: str) -> list[LoggedCommit] | None:
     """Every commit `head` reaches and `since` does not (every one when None), newest first in history order (a commit
     before its parents, whatever their times), with the values of its Change trailer and its Assumption trailers, in one
-    `git log`."""
+    `git log`. Merges are left out: a merge counts toward no Change (guideline:changes-and-commits)."""
     trailers = "".join(f"%(trailers:key={key},valueonly,separator=%x2C){FIELD}" for key in (trailer_key, assumption_key))
     trailers += "".join(f"{path_trailer_format(key)}{FIELD}" for key in (REPAIR_TRAILER, RELEASE_TRAILER))
     log_format = f"--format={COMMIT_MARK}%H{FIELD}%ct{FIELD}{trailers}%s{FIELD}"
     revisions = [head] if since is None else [head, f"^{since}"]
-    output = _git(
-        root, "log", "--topo-order", "--no-renames", "--diff-merges=dense-combined", "--name-status", "-z", log_format, *revisions, "--"
-    )
+    output = _git(root, "log", "--topo-order", "--no-merges", "--no-renames", "--name-status", "-z", log_format, *revisions, "--")
     return None if output is None else _logged(output)
 
 
@@ -194,8 +190,8 @@ PATCH_MARK = "\x1d"
 
 
 def markdown_patches(root: Path, head: str, since: str | None) -> dict[str, str] | None:
-    """Each commit's zero-context patch to Markdown files, for every commit `head` reaches and `since` does not, in one
-    `git log`: blobs in full, renames as a removal and an addition, a merge's as what it resolved (dense-combined)."""
+    """Each commit's zero-context patch to Markdown files, for every commit other than a merge `head` reaches and `since`
+    does not, in one `git log`: blobs in full, renames as a removal and an addition."""
     revisions = [head] if since is None else [head, f"^{since}"]
     output = _git(
         root,
@@ -206,7 +202,7 @@ def markdown_patches(root: Path, head: str, since: str | None) -> dict[str, str]
         "--no-renames",
         "--no-color",
         "--no-ext-diff",
-        "--diff-merges=dense-combined",
+        "--no-merges",
         f"--format={PATCH_MARK}%H",
         *revisions,
         "--",

@@ -278,3 +278,20 @@ class TestMerges:
         repository.git("merge", "-q", "--no-edit", "fix")
         head = repository.git("rev-parse", "HEAD").strip()
         assert [finding.message for finding in changed_part_findings(repository.root, base, head, frozenset(), EFFECTS)] == []
+
+    def test_a_merges_own_edit_is_no_correction_whatever_its_trailer_names(self, repository: Repository) -> None:
+        # A merge counts toward no Change, so a correcting Change its trailer names does not exempt the part it rewrote.
+        base = repository.git("rev-parse", "HEAD").strip()
+        repository.git("checkout", "-q", "-b", "side")
+        repository.commit({"notes.txt": "side\n"}, CORRECTING_CHANGE)
+        repository.git("checkout", "-q", "main")
+        named = guideline(BODY.replace("A.", "A, ruled."), (OLD_DECISION, None), (NEW_DECISION, "Alpha"))
+        repository.commit({**NEW, "guidelines/guide.md": named}, ALTERING_CHANGE)
+        repository.git("merge", "-q", "--no-ff", "--no-commit", "side")
+        (repository.root / "guidelines/guide.md").write_text(named.replace("B.", "B, spelled right."), encoding="utf-8")
+        repository.git("add", "-A")
+        repository.git("commit", "-q", "-m", f"Merge side\n\nChange-UUID: {CORRECTING_CHANGE}")
+        head = repository.git("rev-parse", "HEAD").strip()
+        assert [finding.message for finding in changed_part_findings(repository.root, base, head, frozenset(), EFFECTS)] == [
+            "§ Beta is changed in this range, but no Decision this range adds names § Beta in backs_section"
+        ]

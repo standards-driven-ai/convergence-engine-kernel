@@ -4,13 +4,13 @@ Each check reads the commits `head` reaches and `base` does not (guideline:chang
 
 - CHANGE_RANGE_UNRESOLVED: the range cannot be read whole (an unknown revision, a shallow boundary inside it, git failing).
   It fails closed: nothing else is judged on a partial answer.
-- CHANGE_COMMIT_TRAILED: every commit names exactly one Change, but one changing only backlog items and run logs may name
-  none; a clean merge names none; a merge that resolved conflicts
-  names the Changes it resolves. A commit changing another open Change's own record changes it only by a reshape, under a
-  Change that declares a document `migrated`: as the migration chain writes it, with citations of what the commit renames
-  rewritten to their new names (`record_reshaping`).
-- CHANGE_TRAILER_RESOLVES: each trailer names a Change record at `head`; a commit other than a merge names one opened in
-  the range, never one already merged.
+- CHANGE_COMMIT_TRAILED: every commit other than a merge names exactly one Change, but one changing only backlog items and
+  run logs may name none. A merge counts toward no Change, so a trailer on one is ignored here: the hook refuses it when
+  the merge is made, and a pushed merge is never rewritten. A commit changing another open Change's own record changes it
+  only by a reshape, under a Change that declares a document `migrated`: as the migration chain writes it, with
+  citations of what the commit renames rewritten to their new names (`record_reshaping`).
+- CHANGE_TRAILER_RESOLVES: each trailer of a commit other than a merge names a Change record at `head`, opened in the
+  range, never one already merged.
 - CHANGE_HAS_COMMITS: each Change opened in the range has a commit that changes more than Change records.
 - CHANGE_DOCUMENTS_IN_COMMITS: what each Change declares in `covers_documents` agrees with what its commits touched.
 - CHANGE_PATHS_POLICY: where squash merging is allowed, each Change opened in the range stores `changed_paths`, and
@@ -60,7 +60,6 @@ from convergence_engine_kernel.change_trailers.branch_changes import (
 )
 from convergence_engine_kernel.change_trailers.changed_paths import assumption_paths_of, sections_by_change
 from convergence_engine_kernel.change_trailers.commit_renames import read_commit_renames
-from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.part_backing import changed_part_findings
 from convergence_engine_kernel.change_trailers.record_reshaping import is_migration_reshape
 from convergence_engine_kernel.documents.assumption_lock import AssumptionState, RangeAssumptions, range_findings
@@ -148,7 +147,7 @@ def _trailer_findings(commit: git.CommitFacts, state: _RangeState) -> list[Findi
             findings.append(
                 Finding("CHANGE_TRAILER_RESOLVES", commit.commit, f"names Change {change_uuid}, whose record is not in the range's tip")
             )
-        elif change_uuid in state.base_changes and not commit.is_merge:
+        elif change_uuid in state.base_changes:
             findings.append(
                 Finding(
                     "CHANGE_TRAILER_RESOLVES", commit.commit, f"names Change {change_uuid}, already merged: a new commit needs a new Change"
@@ -161,19 +160,9 @@ def _commit_findings(
     root: Path, commit: git.CommitFacts, state: _RangeState, policy: MergePolicy, landed: bool
 ) -> tuple[list[Finding], tuple[str, ...]]:
     """The findings on one commit, and the Changes it belongs to."""
-    findings = _trailer_findings(commit, state)
     if commit.is_merge:
-        outcome = merge_outcome(root, commit.parents, commit.tree)
-        if outcome.clean and commit.change_uuids:
-            findings.append(Finding("CHANGE_COMMIT_TRAILED", commit.commit, "a clean merge carries no Change-UUID trailer"))
-        elif not outcome.clean and not commit.change_uuids and policy.changes_required:
-            resolved = ", ".join(sorted(outcome.resolved_paths)[:5])
-            findings.append(
-                Finding(
-                    "CHANGE_COMMIT_TRAILED", commit.commit, f"resolves {resolved} and names no Change: it carries the Changes it resolves"
-                )
-            )
-        return findings, ()
+        return [], ()  # a merge counts toward no Change: any trailer it carries names nothing
+    findings = _trailer_findings(commit, state)
     owners = _squash_owners(commit, state) if landed else commit.change_uuids
     if landed and len(owners) > 1:
         if not policy.squash_merge_allowed:
@@ -560,8 +549,7 @@ def _check_resolved(
         for owner in owners:
             if len(owners) == 1:
                 commit_paths.setdefault(owner, set()).update(commit.paths)
-                if not commit.is_merge:
-                    own_commits.setdefault(owner, []).append(commit)
+                own_commits.setdefault(owner, []).append(commit)
             else:
                 commit_paths.setdefault(owner, set())
         if commit.commit in landed:

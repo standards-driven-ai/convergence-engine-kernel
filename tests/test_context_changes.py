@@ -187,6 +187,37 @@ def test_the_index_adds_new_commits_and_rebuilds_when_history_is_rewritten(repos
     index.conn.close()
 
 
+def _merge_resolving_with_a_trailer(root: Path) -> str:
+    """A side branch and main both change src/b.py and the other rule; the merge resolves both by hand and names Change two
+    by trailer, as a merge made under the earlier rule did. The merge's hash."""
+    git(root, "checkout", "-q", "-b", "side", "HEAD~3")
+    write(root, "src/b.py", "B = 3\n")
+    write(root, "guidelines/other.md", guideline("other", OTHER_GUIDELINE_UUID, "The Other Rule", "Say why, on the side."))
+    commit(root, "the side changes b", CHANGE_TWO)
+    git(root, "checkout", "-q", "main")
+    merged = subprocess.run(["git", "-C", str(root), "merge", "-q", "side"], capture_output=True, text=True, check=False)
+    assert merged.returncode != 0
+    write(root, "src/b.py", "B = 4\n")
+    write(root, "guidelines/other.md", guideline("other", OTHER_GUIDELINE_UUID, "The Other Rule", "Say why, resolved."))
+    commit(root, "Merge side", CHANGE_TWO)
+    return git(root, "rev-parse", "HEAD").strip()
+
+
+def test_a_merge_is_followed_to_no_change_and_alters_no_section(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # A merge counts toward no Change: its trailer is not read, and it is not a commit "naming no Change" either.
+    merge = _merge_resolving_with_a_trailer(repository)
+    index = open_current_index(repository)
+    held = [
+        index.conn.execute(f"SELECT count(*) FROM main.{table} WHERE commit_id = ?", (merge,)).fetchone()[0]
+        for table in ("commits", "commit_changes", "commit_paths", "commit_sections")
+    ]
+    index.conn.close()
+    assert held == [0, 0, 0, 0]
+    _, out = run(repository, capsys, "gather", "artifact", "src/b.py", "--commits")
+    assert merge[:12] not in out and "1 commit(s) naming no Change" in out  # only the start, made before trailers
+    assert "change:change-two" in out  # its own commits still made the file
+
+
 # ---------- gather artifact and gather change ----------
 
 

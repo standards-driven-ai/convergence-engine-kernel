@@ -23,7 +23,7 @@ SECTION_EFFECTS = (ADDED, ALTERED, REMOVED, MOVED, RETITLED)
 FRONT_MATTER_DELIMITER = "---"
 TITLE_LEVEL = 1
 _HEADING_OR_FENCE_STARTS = ("#", "`", "~")  # the first character, past any indent, of a heading or a fence line
-_HUNK_HEADER = re.compile(r"^(@@+) (.*?) @@+")
+_HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 
 
 @dataclass(frozen=True)
@@ -225,32 +225,20 @@ def _blob(value: str) -> str | None:
 
 
 def _hunk_lines(header: str, body: Sequence[str]) -> Hunk:
-    """The lines a hunk deletes and adds. A combined hunk (a merge, `@@@`) is read for the merge's own lines: those its
-    result adds against every parent, numbered in the result; it deletes none of its own."""
+    """The lines a hunk deletes and adds."""
     match = _HUNK_HEADER.match(header)
     if match is None:
         return Hunk((), ())
-    parents = len(match.group(1)) - 1
-    ranges = match.group(2).split()
-    old_start = int(ranges[0][1:].split(",")[0])
-    new_start = int(ranges[-1][1:].split(",")[0])
     deleted: list[int] = []
     added: list[int] = []
-    old_number, new_number = old_start, new_start
+    old_number, new_number = int(match.group(1)), int(match.group(2))
     for line in body:
         if line.startswith("\\"):
             continue
-        marks = line[:parents]
-        if parents > 1:
-            if "-" not in marks:
-                if set(marks) == {"+"}:
-                    added.append(new_number)
-                new_number += 1
-            continue
-        if marks == "-":
+        if line.startswith("-"):
             deleted.append(old_number)
             old_number += 1
-        elif marks == "+":
+        elif line.startswith("+"):
             added.append(new_number)
             new_number += 1
         else:
@@ -260,7 +248,7 @@ def _hunk_lines(header: str, body: Sequence[str]) -> Hunk:
 
 
 def parse_patch(patch: str) -> list[FilePatch]:
-    """Each file of a `git diff`/`git log -p` patch made with `-U0 --full-index --no-renames` (combined for merges)."""
+    """Each file of a `git diff`/`git log -p` patch made with `-U0 --full-index --no-renames`, never a merge's combined one."""
     files: list[FilePatch] = []
     path: str | None = None
     old_blob: str | None = None
@@ -283,16 +271,15 @@ def parse_patch(patch: str) -> list[FilePatch]:
         path, old_blob, new_blob, hunks = None, None, None, []
 
     for line in patch.splitlines():
-        if line.startswith("diff --git ") or line.startswith("diff --cc ") or line.startswith("diff --combined "):
+        if line.startswith("diff --git "):
             close_file()
-            path = line.split(" b/", 1)[1] if line.startswith("diff --git ") else line.split(" ", 2)[2]
+            path = line.split(" b/", 1)[1]
         elif path is None:
             continue
         elif header is None and line.startswith("index "):
             sides = line.split()[1]
-            olds, _, new = sides.partition("..")
-            first_old = olds.split(",")[0]
-            old_blob, new_blob = _blob(first_old), _blob(new)
+            old, _, new = sides.partition("..")
+            old_blob, new_blob = _blob(old), _blob(new)
         elif line.startswith("@@"):
             close_hunk()
             header = line

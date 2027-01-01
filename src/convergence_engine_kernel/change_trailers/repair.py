@@ -2,11 +2,11 @@
 
 Only commits no remote-tracking branch holds are rewritten. Each one missing its trailer is assigned by the hook's rule
 (`assignment`), with `--assign COMMIT=CHANGE` as the explicit choice, the Changes open at HEAD, and this worktree's
-selection. A clean merge stays without one; a merge that resolved conflicts gets the trailers of the Changes it
-resolves. The commits are made again with `git commit-tree` over the same trees, authors, committers and times, so the
-working tree and the index never change; the branch moves only when every commit could be assigned. A signed commit is
-signed again with the key git is configured to sign with (`user.signingkey`, `gpg.format`); where git cannot sign, the
-repair is refused and nothing is rewritten, so a signature is never dropped.
+selection. A merge, clean or resolving, stays without one: it counts toward no Change. The commits are made again with
+`git commit-tree` over the same trees, authors, committers and times, so the working tree and the index never change;
+the branch moves only when every commit could be assigned. A signed commit is signed again with the key git is
+configured to sign with (`user.signingkey`, `gpg.format`); where git cannot sign, the repair is refused and nothing is
+rewritten, so a signature is never dropped.
 A pushed commit missing its trailer is reported and left as it is.
 """
 
@@ -17,7 +17,6 @@ from pathlib import Path
 from convergence_engine_kernel.change_trailers import git
 from convergence_engine_kernel.change_trailers.assignment import Refused, assign_change, claims
 from convergence_engine_kernel.change_trailers.branch_changes import document_uuids_at, merged_change_uuids, open_changes
-from convergence_engine_kernel.change_trailers.merges import merge_outcome
 from convergence_engine_kernel.change_trailers.selection import selected_change
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.config import MergePolicy
@@ -64,20 +63,9 @@ def plan_repair(root: Path, policy: MergePolicy, assignments: Mapping[str, str])
     plan = RepairPlan()
     pushed: list[str] = []
     for commit in git.commits_of(root, "HEAD", *exclusions):
-        if commit.change_uuids:
+        if commit.change_uuids or commit.is_merge:
             continue
-        paths: frozenset[str] = frozenset(commit.paths)
-        if commit.is_merge:
-            outcome = merge_outcome(root, commit.parents, commit.tree)
-            if outcome.clean:
-                continue
-            if outcome.resolved_change_uuids:
-                if commit.commit in unpushed:
-                    plan.trailers[commit.commit] = outcome.resolved_change_uuids
-                else:
-                    pushed.append(commit.commit)
-                continue
-            paths = outcome.resolved_paths
+        paths = frozenset(commit.paths)
         explicit = (explicit_by_commit[commit.commit],) if commit.commit in explicit_by_commit else ()
         revisions = [commit.commit, *commit.parents[:1]]
         found = assign_change(
