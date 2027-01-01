@@ -33,6 +33,6 @@ The request ruled that the before-first-release signal stays any release tag, an
 ## Consequences
 
 - A repository's own release is tagged with its slug, as `convergence-engine-kernel-v0.1.0`; a `v1.0.0` tag, or one with no `v`, is not a release.
-- None of the organisation's 17 repositories holds a tag yet (`git ls-remote --tags origin` in each, 2027-01-01), so no tag is moved or renamed.
+- None of the organisation's 16 repositories holds a tag yet (`gh repo list` for the organisation, then `git ls-remote --tags` on each, 2027-01-01), so no tag is moved or renamed.
 - The standards repository's module release tags are release tags of this form, so its first one ends the foundation-work allowance there.
 - A bundle's tag form stays open, in `backlog:curated-compositions-of-standard-modules`.
