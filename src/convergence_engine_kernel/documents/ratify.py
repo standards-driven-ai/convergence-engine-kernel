@@ -13,8 +13,15 @@ from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.change_trailers.git import resolve
 from convergence_engine_kernel.discovery.manifest import STANDARD_MODULES_DIRECTORY
-from convergence_engine_kernel.document_kinds import GRANT_KIND, RELATIONSHIP_FIELDS, DocumentKinds, LocatedDocument
+from convergence_engine_kernel.document_kinds import (
+    GRANT_KIND,
+    RATIFIED_CORRECTIONS_FIELD,
+    RELATIONSHIP_FIELDS,
+    DocumentKinds,
+    LocatedDocument,
+)
 from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.front_matter import split_front_matter, yaml_quoted
@@ -25,11 +32,13 @@ from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABI
 from convergence_engine_kernel.grants.workspaces import WorkspaceDocuments
 from convergence_engine_kernel.lint.checks import Vocabularies, mark_problems
 from convergence_engine_kernel.lint.config import LintConfig
+from convergence_engine_kernel.lint.mark_corrections import commit_correction_problem
 from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX
 from convergence_engine_kernel.review.git import default_branch, file_at
 from convergence_engine_kernel.utc_times import as_aware_time, utc_text
+from convergence_engine_kernel.versions.change_records import document_uuid_of
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 # Slugs, kinds and UUIDs are written bare, as hand-written marks keep them; any other text is quoted.
@@ -273,3 +282,31 @@ def _signing_a_grant_problems(
         return ["the grant being signed cannot be read; lint names what is wrong with it"]
     signed = replace(granted, mark=mark)
     return grant_problems(signed, grant_records([*documents.grants.values(), signed], documents.members.values()))
+
+
+def record_correction(root: Path, document_path: str, commit: str) -> Path:
+    """Name `commit` in the document's mark as a correction of its text (`corrected_in`), so the mark keeps holding; InvalidArgument
+    when the document has no mark or the commit is not a correction of it (guideline:members-and-grants § Ratifying a Record, 4).
+    Effect: reads git and writes the document."""
+    path = root / document_path
+    text = path.read_text(encoding="utf-8") if path.is_file() else None
+    fields = fields_of(text) if text is not None else None
+    if text is None or fields is None:
+        raise InvalidArgument(f"{document_path} is not a document with a header")
+    mark = fields.get("ratified")
+    if not isinstance(mark, dict):
+        raise InvalidArgument(f"{document_path} carries no mark: an unmarked document is ratified over its text, not corrected")
+    full = resolve(root, f"{commit}^{{commit}}")
+    if full is None:
+        raise InvalidArgument(f"{commit} is not a commit here")
+    document_uuid = document_uuid_of(text)
+    if document_uuid is None:
+        raise InvalidArgument(f"{document_path} names no UUID of its own")
+    if (problem := commit_correction_problem(root, document_uuid, document_path, full)) is not None:
+        raise InvalidArgument(f"{full[:12]} {problem}, so it cannot keep the mark; ratify the document again over its new text")
+    named = list(mark.get(RATIFIED_CORRECTIONS_FIELD) or [])
+    if full in named:
+        raise InvalidArgument(f"the mark already names {full[:12]}")
+    updated = {**mark, RATIFIED_CORRECTIONS_FIELD: [*named, full]}
+    path.write_text(with_mark(without_mark(text), f"ratified: {_flow(updated)}\n"), encoding="utf-8")
+    return path

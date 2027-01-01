@@ -13,6 +13,7 @@ from convergence_engine_kernel.document_kinds import (
     ENGINE_UUID_VERSION,
     GRANT_KIND,
     GRANT_UUID_VERSION,
+    RATIFIED_CORRECTIONS_FIELD,
     RATIFIED_COVERAGE_FIELD,
     RATIFIED_FIELDS,
     RATIFIED_GRANT_FIELD,
@@ -50,6 +51,7 @@ from convergence_engine_kernel.front_matter import parse_front_matter, split_fro
 from convergence_engine_kernel.grants.model import covered_as_problems
 from convergence_engine_kernel.identity import minted_on, uuid_version
 from convergence_engine_kernel.lint.findings import CHECK_IDS, Finding
+from convergence_engine_kernel.lint.mark_corrections import corrections_shape_problem
 from convergence_engine_kernel.markdown import headings, lines_outside_fences
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, OLDER_SHAPE_HINT
 from convergence_engine_kernel.modules.engine_slots import (
@@ -287,7 +289,14 @@ def mark_problems(mark: Any, capability: str | None) -> list[str]:
     member stating the approval to an agent holds `stated_at` (the statement's time, in UTC) in place of `source`; signing
     later proves it. No mark names a session or keeps the member's words.
     """
-    allowed = {*RATIFIED_FIELDS, RATIFIED_GRANT_FIELD, RATIFIED_SOURCE_FIELD, RATIFIED_STATEMENT_FIELD, RATIFIED_COVERAGE_FIELD}
+    allowed = {
+        *RATIFIED_FIELDS,
+        RATIFIED_GRANT_FIELD,
+        RATIFIED_SOURCE_FIELD,
+        RATIFIED_STATEMENT_FIELD,
+        RATIFIED_COVERAGE_FIELD,
+        RATIFIED_CORRECTIONS_FIELD,
+    }
     if isinstance(mark, dict) and (retired := [name for name in RETIRED_MARK_FIELDS if name in mark]):
         return [f"{', '.join(retired)} is no longer recorded: a mark keeps no words of the approval;{OLDER_SHAPE_HINT}"]
     if not isinstance(mark, dict) or not set(RATIFIED_FIELDS) <= set(mark) or not set(mark) <= allowed:
@@ -325,6 +334,8 @@ def mark_problems(mark: Any, capability: str | None) -> list[str]:
         problems.append(f"{RATIFIED_SOURCE_FIELD} {problem}")
     if stated:
         problems.extend(_statement_problems(mark[RATIFIED_STATEMENT_FIELD], ratified_on))
+    if RATIFIED_CORRECTIONS_FIELD in mark and (correction_problem := corrections_shape_problem(mark[RATIFIED_CORRECTIONS_FIELD])):
+        problems.append(correction_problem)
     return problems
 
 

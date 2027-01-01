@@ -143,3 +143,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-31-a-check-is-any-test-of-a-result-by-another-and-a-merge-proposal-names-checks-by-kind` | A check is any test of a result by another, of four kinds, and a merge proposal names its checks by kind |
 | `decision:2026-12-31-an-agent-never-recommends-deferring-decided-work-and-reports-each-item-built-or-blocked` | An agent never recommends deferring decided work, and reports each item of its brief as built or blocked |
 | `decision:2026-12-31-a-release-tag-is-the-released-slug-and-its-version` | A release tag is the slug of what is released and its version, annotated and never moved |
+| `decision:2027-01-01-a-correction-keeps-a-decisions-mark-and-the-mark-names-the-correcting-commit` | A correction keeps a Decision's mark, and the mark names the correcting commit |

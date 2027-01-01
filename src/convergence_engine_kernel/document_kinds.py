@@ -468,6 +468,9 @@ RATIFIED_STATEMENT_FIELD = "stated_at"
 RETIRED_MARK_FIELDS = ("quote",)
 # Added with a grant, in a workspace: the facts of the document the grant was checked against (guideline:members-and-grants).
 RATIFIED_COVERAGE_FIELD = "covered_as"
+# Added when review required a correction that changes no ruling: each correcting commit, in order; the mark keeps holding
+# (guideline:members-and-grants § Ratifying a Record, 4). An altering change removes the mark instead.
+RATIFIED_CORRECTIONS_FIELD = "corrected_in"
 
 
 def folder_document_kind(kinds: DocumentKinds) -> DocumentKind:

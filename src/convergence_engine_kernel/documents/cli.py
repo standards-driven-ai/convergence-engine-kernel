@@ -46,7 +46,7 @@ from convergence_engine_kernel.documents.create import (
 )
 from convergence_engine_kernel.documents.objection_raising import raised_by_given
 from convergence_engine_kernel.documents.overturn import overturn_assumption, remove_overturn
-from convergence_engine_kernel.documents.ratify import Ratification, ratify_record
+from convergence_engine_kernel.documents.ratify import Ratification, ratify_record, record_correction
 from convergence_engine_kernel.documents.retitle import run_retitle
 from convergence_engine_kernel.documents.scopes import requested_scope, scope_of_new_change
 from convergence_engine_kernel.documents.tables import sort_union_tables
@@ -402,6 +402,14 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     )
     ratify.add_argument("--date", type=_date, default=None, help="the day it is ratified (default: today)")
 
+    correction = commands.add_parser(
+        "record-correction",
+        help="name a commit that corrected a ratified document's text, changing no ruling, in its mark, so the mark keeps holding",
+    )
+    correction.add_argument("document", help="the document's path, relative to --root")
+    correction.add_argument("--root", default=".", help="the repository root (default: the current directory)")
+    correction.add_argument("--commit", required=True, help="the correcting commit, made under a Change covering the document as corrected")
+
     overturn = commands.add_parser(
         "overturn-assumption", help="write an Assumption's overturned mark: the member's agreed overturn and the Change that applies it"
     )
@@ -553,6 +561,13 @@ def main(argv: list[str] | None = None) -> int:
     today = now().date()
     if arguments.command == "ratify":
         return _ratify(root, arguments, today)
+    if arguments.command == "record-correction":
+        try:
+            print(record_correction(root, arguments.document, arguments.commit).relative_to(root))
+        except KernelError as error:
+            print(f"engine-document: {error}", file=sys.stderr)
+            return 2
+        return 0
     if arguments.command == "overturn-assumption":
         return _overturn(root, arguments)
     if arguments.command == "answer-ask":

@@ -95,6 +95,7 @@ from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.lint.former_titles import former_titles
 from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, check_members_and_grants, machine_workspace_reader
 from convergence_engine_kernel.lint.known_model_checks import check_known_models
+from convergence_engine_kernel.lint.mark_corrections import check_mark_corrections
 from convergence_engine_kernel.lint.module_checks import (
     check_bundles,
     check_classifications,
@@ -1451,6 +1452,7 @@ def lint_scope(
     findings.extend(check_unique_uuids(local, installed))
     findings.extend(check_unique_slugs(local))
     findings.extend(_check_references(files, kinds, vocabularies, local, by_uuid, deleted))
+    findings.extend(check_mark_corrections(files.root, local))
     findings.extend(check_relationships(local, installed, by_uuid))
     findings.extend(check_decision_principles(local, config.decisions_require_principles, DECISION_REGISTRY))
     held_module_roots = module_roots(files.paths)
