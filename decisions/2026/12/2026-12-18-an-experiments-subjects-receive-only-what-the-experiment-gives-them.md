@@ -26,8 +26,8 @@ Of the documented SubagentStart and SubagentStop inputs, only the agent type can
 
 ## Decision
 
-1. **The kernel ships an `experiment-subject` agent definition** among its own (`.kernel-agent-definitions/agents/`), rendered in every repository that pins the kernel. Its instructions are only to do exactly what its prompt asks. It names no model, since each experiment's frame names the subject's model, and no tools, leaving the harness's default set. A subject is started by it (in a Claude Code workflow, by naming it as the agent's type: `guideline:harness-support` note 14).
-2. **The stop guard leaves a subject alone.** For a subagent whose agent type is `experiment-subject`, the SubagentStart hook adds nothing to its context and the SubagentStop hook lets it stop without asking the guard. Every other subagent, a workflow's agent started without an agent type included, is told its identity and held as before.
+1. **The kernel ships an `agent-definition:experiment-subject` agent definition** among its own (`.kernel-agent-definitions/agents/`), rendered in every repository that pins the kernel. Its instructions are only to do exactly what its prompt asks. It names no model, since each experiment's frame names the subject's model, and no tools, leaving the harness's default set. A subject is started by it (in a Claude Code workflow, by naming it as the agent's type: `guideline:harness-support` note 14).
+2. **The stop guard leaves a subject alone.** For a subagent whose agent type is `agent-definition:experiment-subject`, the SubagentStart hook adds nothing to its context and the SubagentStop hook lets it stop without asking the guard. Every other subagent, a workflow's agent started without an agent type included, is told its identity and held as before.
 3. **A definition may start its agent without the instruction files.** An agent definition source takes `omits_instruction_files`; Claude Code renders it as `omitClaudeMd: true`, and OpenCode, whose agents page names no such field (`guideline:harness-support` note 21), records it as a gap. The subject's definition sets it.
 
 The rules: `guideline:stop-guard` § Subagents, `guideline:consideration` § Roles and Grades, `guideline:model-pinning` § Agent Definitions, `pattern:agent-definition-source`, `guideline:harness-support` § Agent and Skill Definitions.
@@ -45,7 +45,7 @@ What the documented definition fields don't remove stays (the environment detail
 
 ## Options Considered
 
-### A shipped `experiment-subject` definition, recognized by name in the hooks (chosen)
+### A shipped `agent-definition:experiment-subject` definition, recognized by name in the hooks (chosen)
 
 **Advantages**
 
@@ -93,7 +93,7 @@ A matcher on the SubagentStart and SubagentStop handlers that excludes the subje
 
 ## Consequences
 
-- The kernel renders one more agent in every repository that pins it, `experiment-subject`; each repository's `.gitignore` lists its rendered copies beside the consideration's, which the engine repository template now does and an existing repository adds by hand when it moves its pin.
+- The kernel renders one more agent in every repository that pins it, `agent-definition:experiment-subject`; each repository's `.gitignore` lists its rendered copies beside the consideration's, which the engine repository template now does and an existing repository adds by hand when it moves its pin.
 - `engine-stop-guard hook claude-code-subagent-start` and `… claude-code-subagent-stop` read `agent_type`; an input without it is an ordinary subagent's, and one whose `agent_type` is not a string is refused.
 - Subjects still receive what the documented definition fields don't leave out: in Claude Code, the environment details appended to the prompt, a git status snapshot, the roster of the session's named agents, and managed policy files (`guideline:harness-support` note 20); in OpenCode, the project's instructions (note 21).
 - OpenCode's plugin does not yet recognize a subject: it does not read which agent a child session runs as, so a subject there is held as any child session is.

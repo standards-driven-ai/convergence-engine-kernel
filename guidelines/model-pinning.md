@@ -71,7 +71,7 @@ Every model a pin, an agent definition or a document names is a known model (`de
 
 An agent definition in `.agent-definitions/agents/` (or the kernel's `.kernel-agent-definitions/agents/`, rendered in every repository that pins the kernel) names its model in one of three ways, whose fields are in `pattern:agent-definition-source` § Shape: a grade, one fixed model, or a harness's own model for it there, which wins over the other two in that harness. A role names a grade, or `standard`, never a model (§ Grades and Disciplines).
 
-A definition whose model is named by whoever starts it names none of these: the kernel's `experiment-subject`, whose model each experiment's frame names (`guideline:consideration` § Roles and Grades).
+A definition whose model is named by whoever starts it names none of these: the kernel's `agent-definition:experiment-subject`, whose model each experiment's frame names (`guideline:consideration` § Roles and Grades).
 
 `engine-harness install` renders each into every harness's agent file. In Claude Code a subagent runs on a pinned version through its definition's `model` field, which takes a full model ID such as `claude-opus-5-5`; a model Claude passes when it starts a subagent wins over that field but takes only an alias, which runs whatever version the alias points to, and `CLAUDE_CODE_SUBAGENT_MODEL` sets one model for every subagent whose definition names none (code.claude.com, "Create custom subagents" § Choose a model, https://code.claude.com/docs/en/sub-agents, read 2026-12-22).
 

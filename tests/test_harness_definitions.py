@@ -11,6 +11,7 @@ from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.harness import cli as harness_cli
 from convergence_engine_kernel.harness.definitions import (
+    EXPERIMENT_SUBJECT_AGENT,
     AgentDefinition,
     SkillDefinition,
     parse_agent_definition,
@@ -196,7 +197,11 @@ class TestParsing:
         assert (lead.model, lead.model_grade, lead.tools) == (None, None, None)
         identities = {each.name for each in definitions.agents if each.identity}
         assert identities == {"engine-lead", "engine-delegate"}
-        assert len(reviewers) + len(consideration) + len(identities) == len(definitions.agents)
+        (subject,) = [each for each in definitions.agents if each.name == EXPERIMENT_SUBJECT_AGENT]
+        # The experiment names the subject's model; nothing from outside the experiment reaches it but its prompt.
+        assert (subject.model, subject.model_grade, subject.harness_models, subject.tools) == (None, None, (), None)
+        assert subject.omits_instruction_files
+        assert len(reviewers) + len(consideration) + len(identities) + 1 == len(definitions.agents)
         grade_models = read_grade_models(KERNEL_ROOT)
         for harness in (CLAUDE_CODE, OPENCODE):
             for each in definitions.agents:
