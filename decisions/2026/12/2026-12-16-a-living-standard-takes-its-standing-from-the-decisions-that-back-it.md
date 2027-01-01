@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-16
 concerns: [decision-records, change-control]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 revises:
   - {document_kind: decision, document_uuid: 23e42655-b1ef-4393-b86f-00c5767d0016, document_title: "Living documents store a status named for its vocabulary; a sealed record's standing is computed", section: Decision}
   - {document_kind: decision, document_uuid: 92064267-dff4-4e70-ae32-72ef53664238, document_title: "A draft at merge is a warning; the document migration runs once, before release, with no exception to edit sealed records", section: Decision}
