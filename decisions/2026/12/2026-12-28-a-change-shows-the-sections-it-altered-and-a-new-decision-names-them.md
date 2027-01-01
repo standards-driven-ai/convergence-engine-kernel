@@ -6,6 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, change-control]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 cites_decisions:
   - {document_kind: decision, document_uuid: d71a421a-2164-481c-a0cf-3ff965078097, document_title: "A living standard takes its standing from the Decisions that back it"}
 ---
