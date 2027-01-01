@@ -9,6 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, effect: corrected}, {document_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, effect: corrected}, {document_uuid: 33621a65-1e50-4cb4-aa01-01ae28733608, effect: corrected}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # Words that must not appear are removed from three sealed Decisions
