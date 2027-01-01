@@ -244,7 +244,7 @@ The harness-neutral source of one agent, which `engine-harness install` renders 
 
 - **Fields:** `document-kinds.yaml`, kind `agent_definition`: `description`, and the optional fields `pattern:agent-definition-source` lists; a reviewer's `applies_guardrail` names its guardrail at the version it was written from. Lint checks the fields as the harness parser reads them (`AGENT_DEFINITION`).
 - **Body:** the title as the H1, then the agent's instructions, which every rendered file carries without the H1.
-- `agent-definition:engine-lead`, shipped with the kernel, is the main session that leads an engine's work; `agent-definition:engine-delegate` is a subagent a session starts with a one-off brief. Both declare `identity: true`: an identity adds no instructions, tools or shell commands of its own, and a delegate is rendered nowhere, since a harness starts it from its own general agent (`guideline:harness-support` § Agent and Skill Definitions).
+- `agent-definition:engine-lead`, shipped with the kernel, is the main session that leads an engine's work; `agent-definition:engine-delegate` is a subagent a session starts with a one-off brief. Both declare `identity: true`: an identity adds no instructions, tools or shell commands of its own, and the renderer writes no file for a delegate (`guideline:harness-support` § Agent and Skill Definitions).
 
 ## Guideline
 

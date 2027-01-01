@@ -26,7 +26,7 @@ Neither is held, so a reader cannot tell which session's delegate made a documen
 
 ## Context to Resume
 
-Deferred by `decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model`: the harness documentation the kernel cites (`guideline:harness-support` § What Made a Document) names no way to give a command the parent agent or the harness's own version.
+Deferred by `decision:2026-12-28-written-by-names-the-harness-a-delegate-and-a-known-model`: whether any harness gives a command the parent agent or the harness's own version, and which of its pages say so, is part of the work; `guideline:harness-support` § What Made a Document covers only the agent's name and model.
 
 ## Intended Shape
 
