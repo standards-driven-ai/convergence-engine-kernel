@@ -10,6 +10,7 @@ discovered_on: 2027-01-01
 written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
 trigger: "A member rules on it, or a merge naming several Changes leaves a document one of them covers uncredited"
 concerns: [change-control]
+discovered_by_document: {document_kind: change, document_uuid: 01a2cf16-4356-742d-b41f-afacdb0196b1, document_title: "Main's experiment subject and backlog items are brought to the document shapes"}
 cites_guidelines:
   - {document_kind: guideline, document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, document_title: "Changes and Commits"}
 ---
@@ -18,18 +19,19 @@ cites_guidelines:
 
 ## What
 
-A rule for `CHANGE_DOCUMENTS_IN_COMMITS`: whether the paths a resolving merge changes count among the commits of the Changes it names. Today `change_trailers/commit_checks.py` credits a merge's paths to a Change only when the merge names that Change alone, so a merge that names several, as a resolving merge does (`guideline:changes-and-commits` § Merges, Squashes and Rebases), credits its paths to none of them, and nothing in the guideline says so.
+A rule for `CHANGE_DOCUMENTS_IN_COMMITS`: whether the paths a resolving merge changes count among the commits of the Changes it names. Today the version index the check reads credits each path a resolving merge resolved to each Change the merge names whose own commits touched that path (`versions/index.py` `resolution_rows`, `versions/merge_resolutions.py`); a resolved path no named Change's commits touched is credited to none of them, though the merge names those Changes (`guideline:changes-and-commits` § Merges, Squashes and Rebases), and nothing in the guideline says so.
 
 ## Why It Matters
 
-A Change whose documents changed only in a resolving merge cannot list them without the check finding a document its commits never touch, and a reader of the Change is not told the merge changed them. The merge of origin/main into kernel #17 met this: its Change lists only what its own commits change.
+A Change whose documents changed only where a resolving merge took the other side's text cannot list them without the check finding a document its commits never touch, and a reader of the Change is not told the merge changed them. The merge of origin/main into kernel #17 met this: its Change lists only what its own commits change.
 
 ## Context to Resume
 
-Found during: the review battery's runs over kernel #17 (decision-retrospective, run 1 V1 and run 2).
+Found during: `change:main-merges-into-change-support`, whose merge met it.
 
 - § The Checks defines the check as "its commits touch a document it does not declare" without saying whether a resolving merge is among "its commits".
-- Options: a merge credits its paths to every Change it names; to none, as now, stated in § The Checks; or to the Change whose commits touched each resolved path.
+- A version counts a resolving merge's named Changes on the same rows (`decision:2026-12-31-a-documents-version-is-each-state-that-reaches-the-default-branch-and-only-merge-commits-land`, which rejected leaving them out), so the check and the version agree today.
+- Options: keep the current rule and state it in § The Checks; or credit every resolved path to every Change the merge names, for the version and the check alike.
 
 ## Intended Shape
 
