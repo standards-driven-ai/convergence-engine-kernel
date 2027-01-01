@@ -11,7 +11,7 @@ from convergence_engine_kernel.errors import InvalidArgument
 from tests.conftest import check_ids, fixed_uuid, lint
 
 # The UUID of the source each fact here cites, saved into the repository by `cited_source`.
-CITED_DOCUMENT_UUID = fixed_uuid(1, 7)
+CITED_SOURCE_UUID = fixed_uuid(1, 7)
 CONCLUDED_ON = datetime.date(2026, 12, 8)
 
 
@@ -24,7 +24,7 @@ def cited_source(engine_repository: Path) -> Path:
         "received-document",
         "a member's statement, 2026-12-08T10:00:00Z",
         "The forms of a source are eight.\n",
-        mint=lambda: CITED_DOCUMENT_UUID,
+        mint=lambda: CITED_SOURCE_UUID,
     )
 
 
@@ -45,11 +45,11 @@ class TestFactDocuments:
     def test_a_fact_is_created_citing_its_sources_and_lints_clean(self, engine_repository: Path) -> None:
         governing(engine_repository)
         path = create_fact(
-            engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_DOCUMENT_UUID], recheck_when="a source form is added"
+            engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_SOURCE_UUID], recheck_when="a source form is added"
         )
         assert path == engine_repository / "facts" / "source-forms.md"
         text = path.read_text(encoding="utf-8")
-        assert f"document_uuid: {CITED_DOCUMENT_UUID}" in text and 'recheck_when: "a source form is added"' in text
+        assert f"document_uuid: {CITED_SOURCE_UUID}" in text and 'recheck_when: "a source form is added"' in text
         assert "recheck_on" not in text and "concluded_on: 2026-12-08" in text
         assert [finding for finding in lint(engine_repository) if finding.path.startswith("facts/")] == []
 
@@ -59,7 +59,7 @@ class TestFactDocuments:
             "source-forms",
             "Source Forms",
             CONCLUDED_ON,
-            [CITED_DOCUMENT_UUID],
+            [CITED_SOURCE_UUID],
             recheck_on=datetime.date(2027, 6, 1),
             recheck_when="a source form is added",
         )
@@ -72,12 +72,12 @@ class TestFactDocuments:
 
     def test_a_fact_without_a_recheck_point_is_refused(self, engine_repository: Path) -> None:
         with pytest.raises(InvalidArgument, match="rechecked"):
-            create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_DOCUMENT_UUID])
+            create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_SOURCE_UUID])
 
     @pytest.mark.parametrize("recheck_on", [CONCLUDED_ON, datetime.date(2026, 12, 1)])
     def test_a_recheck_day_not_after_the_conclusion_is_refused(self, engine_repository: Path, recheck_on: datetime.date) -> None:
         with pytest.raises(InvalidArgument, match="after the day"):
-            create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_DOCUMENT_UUID], recheck_on=recheck_on)
+            create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_SOURCE_UUID], recheck_on=recheck_on)
 
     def test_a_source_that_names_no_document_is_refused(self, engine_repository: Path) -> None:
         with pytest.raises(InvalidArgument, match="names no document"):
@@ -87,13 +87,13 @@ class TestFactDocuments:
 
     def test_lint_reports_a_fact_whose_recheck_point_was_removed(self, engine_repository: Path) -> None:
         governing(engine_repository)
-        path = create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_DOCUMENT_UUID], recheck_when="later")
+        path = create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_SOURCE_UUID], recheck_when="later")
         path.write_text(path.read_text(encoding="utf-8").replace('recheck_when: "later"\n', ""), encoding="utf-8")
         assert any(finding.path == "facts/source-forms.md" for finding in lint(engine_repository))
 
     def test_lint_reports_a_fact_without_its_sources(self, engine_repository: Path) -> None:
         governing(engine_repository)
-        path = create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_DOCUMENT_UUID], recheck_when="later")
+        path = create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [CITED_SOURCE_UUID], recheck_when="later")
         text = path.read_text(encoding="utf-8")
         start = text.index("cited_sources:")
         end = text.index("recheck_when:")

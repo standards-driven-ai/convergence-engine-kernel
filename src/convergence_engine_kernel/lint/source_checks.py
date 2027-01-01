@@ -11,13 +11,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from convergence_engine_kernel.change_trailers import git
+from convergence_engine_kernel.document_kinds import SOURCE_KIND
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.lint.findings import Finding
 
 if TYPE_CHECKING:
     from convergence_engine_kernel.lint.checks import DocumentSummary
-
-SOURCE_KIND = "source"
 
 
 def received_text_changed(saved_text: str, current_text: str) -> bool:

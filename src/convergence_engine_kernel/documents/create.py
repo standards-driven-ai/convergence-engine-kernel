@@ -12,6 +12,7 @@ from convergence_engine_kernel.declarations import home_field_names
 from convergence_engine_kernel.document_kinds import (
     GRANT_KIND,
     MEMBER_KIND,
+    SOURCE_KIND,
     DocumentKind,
     DocumentKinds,
     folder_document_kind,
@@ -71,7 +72,7 @@ from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY
 
 UuidMinter = Callable[[], str]
 INDEX_REGISTRY_TEMPLATE = "index-registry.template.md"
-SOURCE_KIND = "source"
+CITED_SOURCES_FIELD = "cited_sources"
 
 
 def _minted_uuid(kind: DocumentKind, mint: UuidMinter | None) -> str:
@@ -719,9 +720,10 @@ def create_fact(
     if recheck_on is not None and recheck_on <= concluded_on:
         raise InvalidArgument(f"--recheck-on {recheck_on.isoformat()} must fall after the day the fact was concluded")
     sources = _referenced_documents(root, source_uuids, "--source")
-    not_sources = [f"{document_uuid} names a {kind_name}" for kind_name, document_uuid, _ in sources if kind_name != SOURCE_KIND]
-    if not_sources:
-        raise InvalidArgument(f"--source names a source a fact was concluded from: {'; '.join(not_sources)}")
+    citable = next(field for field in kind.fields if field.name == CITED_SOURCES_FIELD).reference_kinds
+    not_citable = [f"{uuid} names a {kind_name}" for kind_name, uuid, _ in sources if citable and kind_name not in citable]
+    if not_citable:
+        raise InvalidArgument(f"--source names a document of kind {', '.join(citable)} a fact was concluded from: {'; '.join(not_citable)}")
     recheck = ([f"recheck_on: {recheck_on.isoformat()}"] if recheck_on else []) + (
         [f"recheck_when: {yaml_quoted(recheck_when)}"] if recheck_when else []
     )

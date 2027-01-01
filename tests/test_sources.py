@@ -4,12 +4,14 @@ cites sources, and a source cites no fact."""
 import datetime
 import subprocess
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.document_kinds import DocumentKinds, kernel_kinds
 from convergence_engine_kernel.documents import cli as document_cli
+from convergence_engine_kernel.documents import create
 from convergence_engine_kernel.documents.create import create_fact, create_source
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.kernel_data import read_vocabulary
@@ -236,9 +238,26 @@ class TestAFactCitesSources:
         assert findings_on(engine_repository, fact) == []
 
     def test_a_fact_citing_a_document_that_is_not_a_source_is_refused(self, engine_repository: Path) -> None:
-        with pytest.raises(InvalidArgument, match="names a decision"):
+        with pytest.raises(InvalidArgument, match=r"names a document of kind source .*names a decision"):
             create_fact(engine_repository, "a-fact", "A Fact", datetime.date(2027, 1, 1), [DECISION_UUID], recheck_when="never")
         assert not (engine_repository / "facts" / "a-fact.md").exists()
+
+    def test_the_kinds_a_fact_may_cite_are_read_from_the_declaration(
+        self, engine_repository: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        declared = kernel_kinds()
+        fact = declared["fact"]
+        widened = replace(
+            fact,
+            fields=tuple(
+                replace(field, reference_kinds=("source", "decision")) if field.name == "cited_sources" else field for field in fact.fields
+            ),
+        )
+        monkeypatch.setattr(
+            create, "kernel_kinds", lambda: DocumentKinds(tuple(widened if kind.name == "fact" else kind for kind in declared.kinds))
+        )
+        path = create_fact(engine_repository, "a-fact", "A Fact", datetime.date(2027, 1, 1), [DECISION_UUID], recheck_when="never")
+        assert f"document_uuid: {DECISION_UUID}" in path.read_text(encoding="utf-8")
 
     def test_lint_reports_a_fact_citing_a_document_that_is_not_a_source(
         self, engine_repository: Path, source_minter: Callable[[], str]

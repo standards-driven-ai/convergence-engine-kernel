@@ -1681,7 +1681,7 @@ KIND_DECLARATIONS_STATE_THEIR_SIDE = MigrationStep(
 # kind's `cited_sources` admits only `source` references, and fact rises from 4 to 5. A fact citing only sources rises as
 # it is; one citing a document of any other kind is refused, since only its author can save what it rests on as a source.
 _FACT_BEFORE_SOURCES_ONLY = 4
-_SOURCE_REFERENCE_KIND = "source"
+_SOURCE_REFERENCE_KIND = "source"  # frozen with the step, as every step freezes what it reads; document_kinds imports this module
 
 
 def _fact_header_before_sources_only(text: str) -> dict[str, object] | None:
