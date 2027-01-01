@@ -434,6 +434,7 @@ kinds:
       discipline: {type: slug}
       lead_chooses_model: {type: flag}
       identity: {type: flag}
+      omits_instruction_files: {type: flag}
       harness_models: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}
       tools: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}
       shell_commands: {type: structure, defined_in: "patterns/data-shape/agent-definition-source.md § Shape", checked_by: AGENT_DEFINITION}

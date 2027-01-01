@@ -23,6 +23,8 @@ from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
 DEFINITIONS_DIRECTORY = PurePosixPath(".agent-definitions")
 # The kernel's own definitions, shipped to every repository that pins it (the consideration's agents among them).
 SHIPPED_DEFINITIONS = PurePosixPath(".kernel-agent-definitions")
+# The shipped definition an experiment starts its subjects by; the stop guard's hooks leave such a subagent alone.
+EXPERIMENT_SUBJECT_AGENT = "experiment-subject"
 AGENT_DEFINITIONS = DEFINITIONS_DIRECTORY / "agents"
 SKILL_DEFINITIONS = DEFINITIONS_DIRECTORY / "skills"
 # What an agent may be given, in the kernel's own words; each harness maps them to its own tools.
@@ -54,6 +56,7 @@ _AGENT_FIELDS = (
     "tools",
     "shell_commands",
     APPLIES_GUARDRAIL_FIELD,
+    "omits_instruction_files",
 )
 _SKILL_FIELDS = ("name", "description")
 
@@ -71,6 +74,7 @@ class AgentDefinition:
     lead_chooses_model: bool = False  # also render one copy per further model the grade offers, for the lead to choose
     harness_models: tuple[tuple[str, str], ...] = ()  # (harness, the harness's own model name): overrides model there
     identity: bool = False  # names a kind of agent, whose conduct is the repository's instructions and any brief it is given
+    omits_instruction_files: bool = False  # starts without the repository's and the person's instruction files
 
 
 @dataclass(frozen=True)
@@ -164,6 +168,9 @@ def parse_agent_definition(name: str, text: str) -> AgentDefinition:
     shell_commands = _strings(fields["shell_commands"], f"{where}: shell_commands") if "shell_commands" in fields else None
     if shell_commands is not None and (tools is None or SHELL not in tools):
         raise MalformedDocument(f"{where}: shell_commands limits the shell, so tools must list {SHELL}")
+    omits_instruction_files = fields.get("omits_instruction_files", False)
+    if not isinstance(omits_instruction_files, bool):
+        raise MalformedDocument(f"{where}: omits_instruction_files is true or false")
     return AgentDefinition(
         name,
         fields["description"],
@@ -176,6 +183,7 @@ def parse_agent_definition(name: str, text: str) -> AgentDefinition:
         lead_chooses,
         tuple(sorted(harness_models_raw.items())),
         identity,
+        omits_instruction_files,
     )
 
 

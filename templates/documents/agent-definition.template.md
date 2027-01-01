@@ -12,6 +12,7 @@ description: $description_yaml
 # harness_models: {opencode: <provider/model>}   a harness's own name for the model it runs this agent on there
 # tools: [read, grep, glob, shell]   some of read, glob, grep, shell, edit, web-fetch, web-search; left out, the harness's default set
 # shell_commands: ["git diff *"]   the only shell commands it may run, `*` ending a prefix; needs shell in tools
+# omits_instruction_files: true   starts the agent without the repository's and the person's instruction files, where the harness allows
 # applies_guardrail: {document_kind: guardrail, document_uuid: <…>, document_title: "<…>", version: v<n>}   a reviewer's guardrail, at the version it was written from; written by `engine-review write-reviewers`
 ---
 
