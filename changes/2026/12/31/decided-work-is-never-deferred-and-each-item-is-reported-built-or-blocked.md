@@ -9,6 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: 5f9e08fb-8516-49c0-98b5-67442a77a9a4, effect: added}, {document_uuid: d3eb6c0e-2609-44fc-aa6e-2f48a3ab4661, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # An agent never recommends deferring decided work, and reports each brief item as built or blocked
