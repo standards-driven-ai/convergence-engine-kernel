@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [repository-structure]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
 ---
 
 # A document is retitled by the document tools, which rewrite every copy of its title, and reslugged only before it merges; a sealed record keeps the title it was written with
