@@ -8,6 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 4efde055-a859-4d71-87ca-e6e45f574393, record_title: "Engines and standard modules extend the record kinds by declaration, and one engine-lint loads their checks"}
   - {record_kind: decision, record_uuid: e8b49ab0-e6d1-4480-8afb-fdbc282bdd3f, record_title: "A pattern states a shape to apply, and a guideline guides how to choose"}
   - {record_kind: decision, record_uuid: 2d29a78e-0d6f-4cf1-8f3e-201532cd4052, record_title: "A grant names a standard module's capability qualified by its slug"}
+  - {record_kind: decision, record_uuid: 0b285400-a11b-42a1-aa52-4d4cd51a3bd1, record_title: "None is stated where it must be known, and code takes the surface locks a record states"}
 ---
 
 # The Standard for a Record Kind
@@ -56,6 +57,7 @@ Each rule names the check that refuses a kind that breaks it. A standard module'
 5. **Where its records sit.** Each home holds `{slug}`, unless the kind is an event; a home may name a directory after a required slug or vocabulary field, `{field_name}`, and each record sits where that field says (`EXTENSION_DECLARATION`, `HOME_FIELD`). A kind name and a citation prefix are declared once across the kernel and everything in force (`EXTENSION_DECLARATION`).
 6. **Indexed.** A kind whose records a reader browses has an index registry listing every record, kept in step by lint (`REGISTRY_SYNC`); the context tool indexes every record of every kind from its declared link fields, status and `governed_by`, and the version index counts the Changes that cover it by UUID.
 7. **One field per relationship.** A kind declares a `reference` or `references` field for each relationship its records state (`artifact-types/registry.md` § The Record Header, rule 11), named for the relationship and never generically (`references`, `links`), a new one as a verb phrase and the plural of the kind it points to (`serves_screens`) and an existing one such as `governed_by` kept, limited by `reference_kinds` where it may name only some kinds, and stated in the kind's template (rule 3, `KIND_TEMPLATE`); its name is reviewed under `guardrail:standards-conformance`. The kind's declarer declares it, or, once a declaration's `field_extensions` is read, the repository or standard module that needs it (`backlog:field-extensions-and-declared-ancestors`).
+8. **None is stated where it must be known.** A field that may hold nothing is optional, and a record leaves it out when it does (`artifact-types/registry.md` § The Record Header, 9). Where a reader must tell "considered, and none" from "not yet considered", the kind declares the field required and its values include `none`, stated as a value; it never takes an empty one. A record that changes surfaces outside every repository states its `locks:` this way (`pattern:exclusive-surface-lock`). Which fields are of this kind is stated in the Decision that admits the kind (§ Adding a Kind, 1). Why: `decision:2027-01-01-none-is-stated-where-it-must-be-known-and-code-takes-surface-locks`.
 
 ## Reading Declarations
 

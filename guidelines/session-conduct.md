@@ -8,6 +8,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, record_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
   - {record_kind: decision, record_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d, record_title: "Every engine acts on confirmed intent, which may be settled before the engine is called"}
   - {record_kind: decision, record_uuid: 0004e051-3819-42af-af44-addaeb45ddcc, record_title: "Kernel tooling stays OS-agnostic where easy, Mac first, and keeps no command without a use"}
+  - {record_kind: decision, record_uuid: 0b285400-a11b-42a1-aa52-4d4cd51a3bd1, record_title: "None is stated where it must be known, and code takes the surface locks a record states"}
 ---
 
 # Session Conduct
@@ -27,6 +28,7 @@ How an agent session plans, runs and reports its work in the kernel or an engine
 2. **Estimate for fleets.** Estimates assume fleets of agents working through convergence engines under a person's direction, not one person.
 3. **The review battery** runs as the rendered reviewer agents, one per guardrail (`guard-{slug}`, `guideline:review-battery` § Agent Definitions), when the work is ready for review (`guideline:review-battery` § When the Battery Runs).
 4. **Trust prompts, not permission prompts.** You may answer a harness's folder-trust prompt once per folder, and one parent folder is enough. Never answer a permission prompt.
+5. **Hold a surface's lock while changing it.** Before work changes a surface outside every repository, take every lock its record states with `engine-surface-lock`, and release them once the surface is in a known state (`pattern:exclusive-surface-lock`; why: `decision:2027-01-01-none-is-stated-where-it-must-be-known-and-code-takes-surface-locks`).
 
 ## Acting on Intent
 

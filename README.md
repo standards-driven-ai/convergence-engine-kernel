@@ -49,6 +49,7 @@ The record kinds and header, the shared terms, members, grants and ratification,
 | `engine-stop-guard check\|decide --session-id ID`; `hook claude-code[-subagent-start\|-subagent-stop]` | Lists what a session still owes; decides whether it may stop; runs as a harness's stop and subagent hooks (`guideline:stop-guard`) |
 | `engine-harness install [--harness claude-code\|opencode]` | Installs what a harness needs in this repository, its agents and skills rendered from `.agent-definitions/` included, and what a newer kernel adds (`guideline:stop-guard` § Installing; `guideline:harness-support` § Agent and Skill Definitions) |
 | `engine-harness models [--harness claude-code\|opencode] [--discipline D]` | Prints each capability grade's models in a harness, the grade that is standard, and any fallback (`guideline:model-pinning`) |
+| `engine-surface-lock take\|release --record FILE --session-id ID`; `list` | Takes every lock on the surfaces a record states in `locks:`, or none; releases the session's own; lists every lock, busy or stale (`pattern:exclusive-surface-lock`) |
 | `engine-scaffold create …` | Writes a new engine repository: README, CLAUDE.md, `engine.yaml`, registries, record templates, lint configuration, Taskfile, pre-commit hook, the stop guard's Claude Code and OpenCode adapters, `.gitignore`, `pyproject.toml` and `uv.lock` |
 
 ## Getting started
