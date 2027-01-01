@@ -84,7 +84,23 @@ def commit_correction_problem(root: Path, document_uuid: str, document_path: str
         return "cannot be read"
     if not facts:
         return "cannot be read"
-    return correction_problem(document_uuid, document_path, facts[0].change_uuids, facts[0].paths, change_reader(root))
+    held_path = path_held_at(root, commit, document_uuid, document_path, facts[0].paths)
+    return correction_problem(document_uuid, held_path, facts[0].change_uuids, facts[0].paths, change_reader(root))
+
+
+def path_held_at(root: Path, commit: str, document_uuid: str, document_path: str, changed_paths: tuple[str, ...]) -> str:
+    """The path the document held when `commit` changed it: its path now, or, for a document reslugged since, the changed
+    file that holds its UUID at that commit. Effect: reads git."""
+    if document_path in changed_paths:
+        return document_path
+    candidates = [path for path in changed_paths if path.endswith(".md")]
+    texts = git.read_objects(root, [f"{commit}:{path}" for path in candidates])
+    identity = re.compile(rf"^[a-z_]+_uuid: {re.escape(document_uuid)}$", re.MULTILINE)
+    for path in candidates:
+        text = texts.get(f"{commit}:{path}")
+        if text is not None and identity.search(text.partition("\n---\n")[0]):
+            return path
+    return document_path
 
 
 def check_mark_corrections(root: Path, summaries: Iterable[DocumentSummary]) -> list[Finding]:

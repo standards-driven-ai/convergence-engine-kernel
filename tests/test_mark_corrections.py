@@ -217,3 +217,29 @@ class TestRecordingACorrection:
     def test_an_unknown_commit_is_refused(self, marked: Path) -> None:
         with pytest.raises(InvalidArgument, match="is not a commit here"):
             record_correction(marked, DECISION_PATH, "0" * 40)
+
+
+RESLUGGED_PATH = "decisions/2026/12/2026-12-31-a-ruling-renamed.md"
+
+
+class TestAResluggedDocument:
+    def test_a_correction_made_before_the_reslug_is_found_at_the_earlier_path(self, marked: Path) -> None:
+        fixed = correct(marked, CORRECTING_CHANGE)
+        git(marked, "mv", DECISION_PATH, RESLUGGED_PATH)
+        commit(marked, "reslug the ruling", CORRECTING_CHANGE)
+        record_correction(marked, RESLUGGED_PATH, fixed)
+        summary = DocumentSummary(
+            path=RESLUGGED_PATH, kind_name="decision", cited_as="decision", slug="s", document_uuid=DECISION_UUID, mark=None
+        )
+        text = (marked / RESLUGGED_PATH).read_text(encoding="utf-8")
+        mark = load_yaml(next(line for line in text.splitlines() if line.startswith("ratified:")))["ratified"]
+        assert mark["corrected_in"] == [fixed]
+        assert check_mark_corrections(marked, [DocumentSummary(**{**summary.__dict__, "mark": mark})]) == []
+
+    def test_another_document_the_commit_changed_is_not_taken_for_it(self, marked: Path) -> None:
+        write(marked, "decisions/2026/12/2026-12-31-another.md", a_decision("Another.").replace(DECISION_UUID, OTHER_UUID))
+        other = commit(marked, "another document", CORRECTING_CHANGE)
+        git(marked, "mv", DECISION_PATH, RESLUGGED_PATH)
+        commit(marked, "reslug the ruling", CORRECTING_CHANGE)
+        with pytest.raises(InvalidArgument, match="did not change this document"):
+            record_correction(marked, RESLUGGED_PATH, other)
