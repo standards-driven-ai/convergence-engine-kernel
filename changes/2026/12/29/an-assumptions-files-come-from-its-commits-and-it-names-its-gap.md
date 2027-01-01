@@ -36,6 +36,26 @@ conforms_to:
 
 The maintainer ruled that an Assumption's links are kept by a commit trailer naming it, that the files and starting versions it relates to are derived from those commits, that no citation is asked of content, and that the gap is a typed field required for every gap kind, with settings for a member who wants it optional and for a member creating standards. The trailer follows `Change-UUID` in form, a key naming the relationship and the kind with `-UUID` for its value, and names the relationship `relies_on_assumptions` already names on the Change, since a commit's files rest on the Assumption rather than belong to it. A measurement of the trailer against a stored list and the starting set kept the trailer and named the cases a trailer read straight from the commits gets wrong; the maintainer's direction that followed is built here: the trailer read from the trailer field only, the answer stated as the files committed under the Assumption, present, moved or gone, the committing rule, no trailer on a merge, stored paths where squash merging is on following `changed_paths`, the danger setting read on the answer's files, and two rows in existing answers in place of a view. A later ruling chose correction by a later commit's repair or release trailer over a correction list stored on the Change, keeping one store, and kept squash merging on its own stored paths. The reading is kept in the index alone, so a later switch to another way of linking changes one reader. The field joins the unreleased schema version 2 and needs no step, as `guideline:shapes-and-migrations` allows for a shape not yet shipped; both settings are advanced and carry their friction and risk as `guideline:configuration` requires; the Decision follows `guideline:writing-documents` § Decisions; the kind's field follows `guideline:document-kind-standard`; the trailer and its checks follow `guideline:changes-and-commits`.
 
+## Measurement
+
+On 2026-12-29 the ways to link an Assumption to the files that rest on it were measured on a seeded repository: a small repository shaped like an engine's, with Assumptions planted so that each rests on a known set of files inside a larger Change, 7 files in a Change of 32 and 6 in a Change of 114. Four arms were compared: no link; the starting set, every path of the Changes that rely on the Assumption; a list of paths written into the Assumption's record; and a commit trailer naming the Assumption. In each arm an agent overturned each Assumption, twice for each case, and an author recorded the link for each Change, once; a critic then argued the case against the result.
+
+| Measure | None | Starting set | List | Trailer |
+|---|---|---|---|---|
+| Overturn, 7 resting files in a Change of 32: files fixed, two runs | 7, 7 | 7, 7 | 7, 6 | 6, 7 |
+| Overturn, 6 resting files in a Change of 114: files fixed, two runs | 6, 6 | 6, 6 | 6, 6 | 6, 6 |
+| Wrong edits, all runs | 0 | 0 | 0 | 0 |
+| Mean tokens, the first overturn | 59,951 | 59,680 | 49,621 | 51,461 |
+| Mean tokens, the second overturn | 57,686 | 54,476 | 52,860 | 54,774 |
+| Author, Change of 32: resting files named; tokens | | 56,279 | 4 of 4; 55,844 | 4 of 4; 56,224 |
+| Author, Change of 114: resting files named; tokens | | 61,547 | 4 of 4; 65,531 | 4 of 4; 64,455 |
+| Files given after a squash of the Change of 114 | | 114 | 4 | 114 or 0 |
+| Corrected after a push | | | yes | only by a later commit |
+
+Token counts include each agent's fixed context. The overturns fixed nearly every resting file in every arm, with no wrong edit: the seeded repository was searchable and almost small enough to read whole, so the measurement could not show that any link helps an overturn. Every author named each file that rests on the choice, under the list and under the trailer alike, at about the same cost; the list repeats those paths in each record, where the trailer writes none. The runs also named the cases a trailer read straight from the commits gets wrong: a squash, a missed file, an unrelated file on the commit, a file that stops resting, a deletion or revert, a rename, a merge commit, two Assumptions on one commit, and parts of a file. Each needs a rule, and none needs another design.
+
+The case against, which the lead accepted: the measurement ranks nothing, so that no arm beat the trailer rests on the direction given and on finding no reason to stop, not on a comparison won; the list has none of the trailer's defects, and the remedy for a squash is itself a stored list.
+
 ## Consequences
 
 An agent writes one trailer line per Assumption on the commits whose files rest on it, names where each gap is, and asks the context tool once for every file it will touch, where it now sees the Assumptions each file rests on. A commit naming an Assumption is kept apart from the Change and Assumption records, which commit on their own. A trailer missed or wrong after a push is corrected by a later commit's repair or release trailer, one line per file.
