@@ -9,7 +9,7 @@ concerns: [guardrails, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
 related_records:
   - {record_kind: guardrail, record_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184, record_title: "Explain-Back"}
-related_paths: [.engine-review.yaml]
+related_paths: [configuration-defaults/review.yaml]
 ---
 
 # The two blind readers run on two different pinned models, and may run headless
@@ -20,7 +20,7 @@ related_paths: [.engine-review.yaml]
 
 ## Decision
 
-The kernel pairs two smaller models: reader A on `claude-haiku-5-5`, reader B on `claude-sonnet-5-5`. A model that will do downstream processing of a kind of change should also show, as a reader, that it understands that kind. The pair is stated in `guardrail:explain-back` § Checklist and pinned in `.engine-review.yaml` (`agent_models.by_agent`); an engine may choose its own.
+The kernel pairs two smaller models: reader A on `claude-haiku-5-5`, reader B on `claude-sonnet-5-5`. A model that will do downstream processing of a kind of change should also show, as a reader, that it understands that kind. The pair is stated in `guardrail:explain-back` § Checklist and pinned in the kernel's `configuration-defaults/review.yaml` (`review.agent_models.by_agent`); an engine may choose its own.
 
 The blind readers are the one exception to running no model headless: a session may run each reader headless, given only the file holding the diff and the one line of instruction, with everything it needs to explain the diff in that file. Every other agent still runs as a subagent of the interactive session.
 
@@ -93,7 +93,7 @@ Every agent, blind readers included, runs as a subagent of the interactive sessi
 ## Consequences
 
 - `guideline:review-battery` § Session Agents and `guideline:harness-support` state the exception; how blind readers run headless on harnesses other than Claude Code is `backlog:blind-readers-on-other-harnesses`.
-- `guardrail:explain-back` § Checklist and `.engine-review.yaml` name the pair; an engine may choose its own in its `.engine-review.yaml`.
+- `guardrail:explain-back` § Checklist and the kernel's `configuration-defaults/review.yaml` name the pair; an engine may choose its own in its `.engine-configuration/engine-managed/review.yaml`.
 
 ## Authors and Contributors
 

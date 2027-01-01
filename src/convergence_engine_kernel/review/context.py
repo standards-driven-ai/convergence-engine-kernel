@@ -4,8 +4,8 @@ import re
 import shlex
 from collections.abc import Mapping
 
+from convergence_engine_kernel.git_repository import WORKING_TREE
 from convergence_engine_kernel.review.forbidden import ForbiddenStringMatch
-from convergence_engine_kernel.review.git import WORKING_TREE
 from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection
 from convergence_engine_kernel.review.sign_off import sign_off_line
 from convergence_engine_kernel.review.surfaces import path_surfaces
@@ -54,7 +54,7 @@ def _cell(text: str) -> str:
 
 def _forbidden_lines(matches: list[ForbiddenStringMatch], configured: int) -> list[str]:
     lines = [
-        f"{configured} forbidden string(s) configured (`.engine-review.yaml` and the git-ignored `.engine-review.local.yaml`). "
+        f"{configured} forbidden string(s) configured (`review.forbidden_strings`, committed and git-ignored local). "
         "Matches are listed by the string's number; never repeat a string's text in a finding.",
         "",
     ]

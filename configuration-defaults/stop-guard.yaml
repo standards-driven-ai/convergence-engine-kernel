@@ -1,0 +1,3 @@
+# The kernel's defaults for the stop-guard section (registry:configuration-keys § stop-guard): no conditions beyond the
+# kernel's own.
+conditions: []

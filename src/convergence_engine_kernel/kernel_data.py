@@ -9,6 +9,8 @@ from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.markdown import table_cells, table_values
 
 _PACKAGED_DIRECTORY = "kernel_data"
+# The kernel's distribution, as its `pyproject.toml` names the project: the kernel's own repository declares itself by it.
+KERNEL_DISTRIBUTION = "convergence-engine-kernel"
 # Relative to the kernel data root; an engine repository keeps its copies of the record templates at the same path.
 RECORD_TEMPLATES = "templates/records"
 ENGINE_REPOSITORY_TEMPLATES = "templates/engine-repository"
@@ -39,13 +41,18 @@ def kernel_data_root() -> Path:
 
 
 def read_vocabulary(registry_slug: str) -> frozenset[str]:
+    return frozenset(read_vocabulary_in_order(registry_slug))
+
+
+def read_vocabulary_in_order(registry_slug: str) -> tuple[str, ...]:
+    """A kernel vocabulary's values in the order its registry lists them, for a vocabulary whose order means something."""
     path = kernel_data_root() / "registries" / f"{registry_slug}.md"
     if not path.is_file():
         raise KernelDataMissing(f"the kernel vocabulary registry:{registry_slug} is missing ({path})")
     values = table_values(split_front_matter(path.read_text(encoding="utf-8")).body)
     if not values:
         raise MalformedRecord(f"registry:{registry_slug} lists no values")
-    return frozenset(values)
+    return tuple(values)
 
 
 def read_role_capabilities() -> dict[str, tuple[str, ...]]:

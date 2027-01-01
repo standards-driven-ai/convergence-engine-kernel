@@ -20,3 +20,4 @@ The kernel's patterns: the shapes a session applies when it writes something ano
 | `pattern:stop-guard-condition` | A Stop-Guard Condition |
 | `pattern:citation-form` | A Citation |
 | `pattern:stop-guard-commands` | The Stop Guard's Commands |
+| `pattern:configuration-directory` | The Configuration Directory and Its Values |

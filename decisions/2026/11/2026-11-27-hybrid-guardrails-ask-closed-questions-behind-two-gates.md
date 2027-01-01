@@ -133,7 +133,7 @@ The kernel ships the hybrid mechanism, and each caller is trusted to send only w
 
 ## Consequences
 
-- `engine-review run-hybrid`, `compare` and `evaluate` exist; `.engine-review.yaml` gains `default_mode` and `closed_questions`.
+- `engine-review run-hybrid`, `compare` and `evaluate` exist; the `review` settings gain `review.default_mode` and `review.closed_questions`.
 - A hybrid run is measured as it runs (requests, tokens, an estimated cost), which the run log's `cost` block can carry; measuring agents stays an advanced opt-in (`decision:2026-11-26-measurement-is-an-advanced-opt-in`).
 - Engines with their own guardrails keep them in their own code until they switch to the kernel's run (`backlog:review-battery-remaining-tools`).
 - `engine-review closed-questions` runs a standard module's closed-question guardrails on records; the kernel's procedure `answer-owed-closed-questions` records what is owed to a review agent; a standard module manifest may list `closed_question_providers`.

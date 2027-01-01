@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.declarations import check_declaration
-from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, Vocabularies, check_record
+from convergence_engine_kernel.lint.checks import RecordReference, RecordSummary, check_record
 from convergence_engine_kernel.lint.config import config_from_mapping
 from convergence_engine_kernel.lint.read_point_checks import check_read_points, declarations_in_tree
 from convergence_engine_kernel.lint.table_checks import order_key, sorted_table_text, table_order_problems
@@ -17,6 +17,7 @@ from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds, 
 from convergence_engine_kernel.records.cli import main as record_main
 from convergence_engine_kernel.records.create import create_change, create_decision
 from convergence_engine_kernel.versions.change_records import change_record_folder
+from convergence_engine_kernel.vocabularies import Vocabularies
 from tests.conftest import check_ids, lint
 from tests.test_declarations import with_field
 from tests.versions_repository import change_uuid, standing_uuid

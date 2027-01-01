@@ -1,6 +1,6 @@
 """A hybrid run as JSON, for comparison and the run log, and as Markdown, for the guard report.
 
-Cost is the service's reported input tokens times the list price in `.engine-review.yaml`: an estimate; the
+Cost is the service's reported input tokens times the list price in `review.closed_questions`: an estimate; the
 provider's console is the record.
 """
 

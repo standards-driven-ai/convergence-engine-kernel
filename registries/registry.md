@@ -37,3 +37,6 @@ Every closed vocabulary the kernel defines. Every engine reads these at the kern
 | `registry:pattern-types` | Pattern Types |
 | `registry:decision-forms` | Decision Forms |
 | `registry:gap-kinds` | Gap Kinds |
+| `registry:configuration-layers` | Configuration Layers |
+| `registry:configuration-member-classes` | Configuration Member Classes |
+| `registry:configuration-combining-rules` | Configuration Combining Rules |

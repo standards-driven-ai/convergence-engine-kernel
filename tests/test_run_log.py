@@ -10,12 +10,13 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument
-from convergence_engine_kernel.lint.checks import Vocabularies, check_run_log
+from convergence_engine_kernel.lint.checks import check_run_log
 from convergence_engine_kernel.review.battery import write_run_log
 from convergence_engine_kernel.review.cli import main as review_main
 from convergence_engine_kernel.review.run_log import RunLog, branch_slug, minute_in_utc, render_run_log, run_log_path
+from convergence_engine_kernel.vocabularies import Vocabularies
 from tests.conftest import fixed_uuid, lint
-from tests.test_review import OPUS, base_config, begin_change, git
+from tests.test_review import OPUS, base_config, begin_change, git, write_review_settings
 
 VOCABULARIES = Vocabularies({"battery-modes": frozenset({"agentic", "hybrid"})})
 RAN_AT = datetime.datetime(2026, 11, 27, 17, 40, tzinfo=datetime.UTC)
@@ -157,7 +158,7 @@ def logged_engine(engine_repository: Path) -> Path:
         guardrails={"standards-conformance": ["all"], "token-efficiency": ["records"]},
         agent_models={"default": OPUS},
     )
-    (engine_repository / ".engine-review.yaml").write_text(yaml.safe_dump(config))
+    write_review_settings(engine_repository, config)
     git(engine_repository, "init", "-q", "-b", "main")
     git(engine_repository, "add", "-A")
     git(engine_repository, "commit", "-q", "-m", "start")

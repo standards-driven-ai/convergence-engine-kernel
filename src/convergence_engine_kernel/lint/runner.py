@@ -3,24 +3,38 @@
 import os
 import re
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from importlib import metadata
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.keys import kernel_configuration_keys
+from convergence_engine_kernel.configuration.old_layout import holds_old_layout
+from convergence_engine_kernel.configuration.resolution import (
+    CONFIGURATION_DIRECTORY,
+    Configuration,
+    ResolvedSetting,
+    configuration_file_place,
+    file_problems,
+    group_override_warnings,
+    value_problems,
+)
+from convergence_engine_kernel.configuration.sources import WorkspaceReader, kernel_defaults_by_section, machine_workspace_reader
 from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, check_declaration, declared_template_problems, structure_fields
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedRecord
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KEYS, STATEMENT_KEYS, WITHIN_KEYS
-from convergence_engine_kernel.grants.workspaces import workspace_identity_problems
-from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
-from convergence_engine_kernel.group_configuration.options import SUBDIRECTORY_HEADING as GROUP_SUBDIRECTORY_HEADING
-from convergence_engine_kernel.group_configuration.reading import kernel_options
-from convergence_engine_kernel.group_configuration.settings import group_configuration_problems
+from convergence_engine_kernel.grants.workspaces import (
+    WORKSPACE_IDENTITY_FILE,
+    is_group_workspace,
+    is_workspace,
+    workspace_identity_problems,
+)
 from convergence_engine_kernel.harness.definitions import SKILL_DEFINITIONS
-from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
+from convergence_engine_kernel.kernel_data import KERNEL_DISTRIBUTION, kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.change_checks import check_change_coverage, check_change_sign_offs
 from convergence_engine_kernel.lint.changes import (
     DeletedFile,
@@ -29,21 +43,21 @@ from convergence_engine_kernel.lint.changes import (
     deleted_texts,
     tracked_paths,
     union_merged_paths,
+    untracked_paths,
 )
-from convergence_engine_kernel.lint.checks import RecordSummary, Vocabularies, check_engine_identity, check_record, check_run_log
+from convergence_engine_kernel.lint.checks import RecordSummary, check_engine_identity, check_record, check_run_log
 from convergence_engine_kernel.lint.citation_graph_checks import RelationContext, check_former_names, check_relations_in_prose
-from convergence_engine_kernel.lint.config import CONFIG_FILE, LintConfig, read_config
+from convergence_engine_kernel.lint.config import ENGINE_LINT_SETTINGS, LINT_SECTION, LintConfig, read_config
 from convergence_engine_kernel.lint.configuration_checks import (
     CONFIGURATION_KEYS_REGISTRY,
     check_configuration_described,
     check_registry_descriptions,
     parse_key_descriptions,
-    subdirectory_heading,
 )
 from convergence_engine_kernel.lint.conflict_markers import check_conflict_markers
 from convergence_engine_kernel.lint.exception_checks import apply_waivers, check_assumption_gates, read_waivers
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, check_members_and_grants, machine_workspace_reader
+from convergence_engine_kernel.lint.grant_checks import check_members_and_grants
 from convergence_engine_kernel.lint.module_checks import (
     check_bundles,
     check_classifications,
@@ -96,6 +110,7 @@ from convergence_engine_kernel.lint.text_checks import (
     check_secrets,
     check_stale_pending,
 )
+from convergence_engine_kernel.lint.workspace_path_checks import check_workspace_paths
 from convergence_engine_kernel.markdown import all_headings, table_values
 from convergence_engine_kernel.migrations.steps import MIGRATE_COMMAND, migrated_paths, pending_steps
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
@@ -129,10 +144,12 @@ from convergence_engine_kernel.record_kinds import (
     referenceable_uuid_versions,
 )
 from convergence_engine_kernel.review.reviewers import SKILL_PATH as REVIEW_BATTERY_SKILL
+from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER
 from convergence_engine_kernel.versions import store as version_store
 from convergence_engine_kernel.versions.change_records import change_declaration, is_change_record_path
 from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.versions.index import refresh as refresh_version_index
+from convergence_engine_kernel.vocabularies import CAPABILITIES_VOCABULARY, UNDECLARED_VOCABULARIES, Vocabularies, kernel_vocabularies
 from convergence_engine_kernel.vocabulary_extensions import EXTENSIBLE_VOCABULARIES, VocabularyAddition, merged_vocabulary
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -148,15 +165,6 @@ def is_claude_code_file(relative: PurePosixPath) -> bool:
 
 
 # Vocabularies lint reads that no kind's field names: the run log's battery modes and those a grant's statements use.
-CAPABILITIES_VOCABULARY = "capabilities"
-UNDECLARED_VOCABULARIES = ("battery-modes", CAPABILITIES_VOCABULARY, "grant-effects", "grant-scopes")
-
-
-def kernel_vocabularies(kinds: RecordKinds | None = None) -> Vocabularies:
-    """Every vocabulary the kinds name, the run log's battery modes, and the vocabularies a grant's statements use."""
-    kinds = kinds or kernel_kinds()
-    slugs = {field.vocabulary for kind in kinds.kinds for field in kind.fields if field.vocabulary} | set(UNDECLARED_VOCABULARIES)
-    return Vocabularies({slug: read_vocabulary(slug) for slug in sorted(slugs)})
 
 
 def _module_vocabulary(slug: str, modules: LoadedModules) -> frozenset[str] | None:
@@ -326,7 +334,7 @@ def _check_records(
 
 def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: RecordKinds) -> list[Finding]:
     """A kind declared for workspaces (`repository: workspace` or `group`) has records only in a workspace, a repository
-    whose `.engine-lint.yaml` names its `workspace_identity_file`; anywhere else, wherever the file sits, it is refused
+    whose `lint.workspace_identity_file` names its identity file; anywhere else, wherever the file sits, it is refused
     (KIND_REPOSITORY), so a workspace's records, personal data among them, never pass in an engine or the kernel."""
     if config.is_workspace:
         return []
@@ -346,7 +354,7 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Re
                 "KIND_REPOSITORY",
                 relative,
                 f"a {located.kind.name} is held only in a workspace (repository: {located.kind.repository}), and this "
-                "repository is not one (no workspace_identity_file in .engine-lint.yaml)",
+                "repository is not one (lint.workspace_identity_file is not set)",
             )
         )
     return findings
@@ -595,9 +603,9 @@ def _run_providers(
     findings: list[Finding] = []
     for provider_slug in config.extensions:
         if provider_slug not in sites:
-            raise MalformedRecord(f"{CONFIG_FILE}: extensions lists {provider_slug}, which no selected or held standard module provides")
+            raise MalformedRecord(f"{LINT_SECTION}: extensions lists {provider_slug}, which no selected or held standard module provides")
         if len(sites[provider_slug]) > 1:
-            raise MalformedRecord(f"{CONFIG_FILE}: the check provider {provider_slug} is offered by more than one standard module")
+            raise MalformedRecord(f"{LINT_SECTION}: the check provider {provider_slug} is offered by more than one standard module")
         ((directory, kind_names, provider),) = sites[provider_slug]
         record_paths = tuple(sorted(summary.path for summary in local if summary.kind_name in kind_names))
         findings.extend(run_provider(directory, provider, root, record_paths))
@@ -684,10 +692,9 @@ def _check_engine_identity(files: RepositoryFiles, config: LintConfig) -> list[F
 
 
 def _check_configuration_described(files: RepositoryFiles) -> list[Finding]:
-    """Every key the repository's configuration files set is described in the kernel's registry, at the pinned commit.
-
-    The registry names the configuration files, one heading each; each one the repository holds is checked.
-    """
+    """Every row of the kernel's registry of settings carries a description (in the kernel's own repository), and every key
+    a configuration file named by a heading of its own, such as `selected-modules.yaml`, sets is described there. The
+    configuration files are checked against the settings' facts (`_check_settings_files`)."""
     kernel_root = kernel_data_root().resolve()
     registry = kernel_root / CONFIGURATION_KEYS_REGISTRY
     if not registry.is_file():
@@ -695,44 +702,64 @@ def _check_configuration_described(files: RepositoryFiles) -> list[Finding]:
     described = parse_key_descriptions(registry.read_text(encoding="utf-8"))
     findings = check_registry_descriptions(described, CONFIGURATION_KEYS_REGISTRY) if kernel_root == files.root.resolve() else []
     for file_name in described:
-        if file_name in (GROUP_CONFIGURATION_FILE, GROUP_SUBDIRECTORY_HEADING) or not (files.root / file_name).is_file():
+        if not file_name.endswith(".yaml") or file_name not in files.paths:
             continue
         try:
             configuration = load_yaml(files.text(file_name))
         except YAMLError:
             continue  # the tool that reads the file reports it
         findings.extend(check_configuration_described(file_name, configuration, described))
-    for path in sorted(files.paths):
-        heading = subdirectory_heading(path, described)
-        if heading is None or heading == GROUP_SUBDIRECTORY_HEADING:
-            continue
-        try:
-            configuration = load_yaml(files.text(path))
-        except YAMLError:
-            continue  # the tool that reads the file reports it
-        findings.extend(check_configuration_described(heading, configuration, described, path))
     return findings
 
 
-def _check_group_configuration(files: RepositoryFiles) -> list[Finding]:
-    """Every `group-configuration.yaml`, at the root and in subdirectories, against the options the kernel's registry
-    describes (GROUP_CONFIGURATION; a key no option describes, CONFIGURATION_DESCRIBED)."""
-    found = sorted(path for path in files.paths if PurePosixPath(path).name == GROUP_CONFIGURATION_FILE)
-    if not found:
-        return []
-    try:
-        options = kernel_options()
-    except MalformedRecord as error:
-        return [Finding("GROUP_CONFIGURATION", CONFIGURATION_KEYS_REGISTRY, str(error))]
-    findings = []
-    for path in found:
+def _change_signer(root: Path) -> Callable[[str], ResolvedSetting]:
+    """Each path's `review.change_signer`, read through the settings once they are asked for."""
+    settings: list[Configuration] = []
+
+    def resolve(path: str) -> ResolvedSetting:
+        if not settings:
+            settings.append(read_configuration(root))
+        return settings[0].get(CHANGE_SIGNER, path)
+
+    return resolve
+
+
+def _check_settings_files(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
+    """Every file of every `.engine-configuration/` against the settings the kernel knows: a key it does not describe
+    (CONFIGURATION_DESCRIBED); a file out of place, a key set where its layer may not set it, or a value outside its
+    values (SETTINGS_FILE); the group's own choice of a key the engines set, or an entry it takes out of a guard list,
+    which could break an engine (GROUP_ENGINE_OVERRIDE, a warning). A file of the layout before the configuration directory is
+    reported with the command that moves it."""
+    keys = kernel_configuration_keys()
+    is_group = is_group_workspace(
+        holds_workspace_identity=(files.root / WORKSPACE_IDENTITY_FILE).is_file(),
+        workspace_identity_file=config.workspace_identity_file,
+        members_and_grants_workspace_uuid=config.members_and_grants_workspace_uuid,
+    )
+    findings = [
+        Finding("SETTINGS_FILE", path, f"holds settings in the layout before .engine-configuration/; move them with `{MIGRATE_COMMAND}`")
+        for path in holds_old_layout(sorted(files.paths))
+    ]
+    for path in sorted(files.paths):
+        placed = configuration_file_place(path, is_group)
+        if placed is None:
+            continue
+        if isinstance(placed, str):
+            findings.append(Finding("SETTINGS_FILE", path, placed))
+            continue
+        layer, section = placed
+        if section not in keys.sections():
+            continue  # an engine's own section, which that engine checks against its own registry
         try:
             raw = load_yaml(files.text(path))
         except YAMLError as error:
-            findings.append(Finding("GROUP_CONFIGURATION", path, f"does not parse: {str(error).splitlines()[0]}"))
+            findings.append(Finding("SETTINGS_FILE", path, f"does not parse: {str(error).splitlines()[0]}"))
             continue
-        problems = group_configuration_problems(raw, options, path, at_root=path == GROUP_CONFIGURATION_FILE)
-        findings.extend(Finding(problem.check_id, path, problem.message) for problem in problems)
+        for problem in file_problems(keys, raw, section, layer):
+            findings.append(Finding("CONFIGURATION_DESCRIBED" if problem.undescribed_key else "SETTINGS_FILE", path, problem.message))
+        findings.extend(Finding("SETTINGS_FILE", path, problem) for problem in value_problems(keys, raw, section))
+        overrides = group_override_warnings(keys, raw, section, layer, path)
+        findings.extend(Finding("GROUP_ENGINE_OVERRIDE", path, warning) for warning in overrides)
     return findings
 
 
@@ -746,6 +773,23 @@ def _engine_uuid(files: RepositoryFiles, config: LintConfig) -> str | None:
         return None
     engine_uuid = identity.get("engine_uuid") if isinstance(identity, dict) else None
     return engine_uuid if isinstance(engine_uuid, str) else None
+
+
+def _check_workspace_paths(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
+    """WORKSPACE_PATH_TRACKED over what git tracks or would commit; nothing outside a git repository."""
+    tracked = tracked_paths(files.root)
+    if tracked is None:
+        return []
+    committed = {path for path in [*tracked, *(untracked_paths(files.root) or [])] if (files.root / path).is_file()}
+    is_engine = config.engine_identity_file is not None
+    engine_names_workspace = ENGINE_LINT_SETTINGS if is_engine and config.members_and_grants_workspace_uuid is not None else None
+    # An engine's committed identity file does not make it a workspace: its lint settings say what it is, and the file is
+    # reported as tracked where it should not be.
+    workspace = is_workspace(
+        holds_workspace_identity=WORKSPACE_IDENTITY_FILE in committed and not is_engine,
+        workspace_identity_file=config.workspace_identity_file,
+    )
+    return check_workspace_paths(committed, workspace, files.text, engine_names_workspace)
 
 
 def _check_workspace_identity(files: RepositoryFiles, config: LintConfig) -> list[Finding]:
@@ -773,20 +817,6 @@ def _check_signing_capabilities(kinds: RecordKinds, vocabularies: Vocabularies) 
         for kind in kinds.kinds
         if kind.name in kernel_declared and kind.signed_by is not None and kind.signed_by not in capabilities
     ]
-
-
-def _configuration_reader(files: RepositoryFiles) -> Callable[[str], Mapping[str, Any] | None]:
-    """Reads a configuration file as it stands in the repository; one that does not parse is refused by the caller."""
-
-    def read(relative: str) -> Mapping[str, Any] | None:
-        if relative not in files.paths:
-            return None
-        parsed = load_yaml(files.text(relative))
-        if not isinstance(parsed, Mapping):
-            raise MalformedRecord(f"{relative} must be a mapping")
-        return parsed
-
-    return read
 
 
 def _check_procedures(files: RepositoryFiles, modules: LoadedModules) -> list[Finding]:
@@ -889,9 +919,11 @@ def _source_findings(files: RepositoryFiles, summary: RecordSummary, citable: fr
     return findings
 
 
-# The repository's tool configurations, whose keys may be written in backticks in prose and equal a record's slug.
-CONFIGURATION_FILES = (CONFIG_FILE, ".engine-review.yaml", "context-recipes.yaml")
-KERNEL_DISTRIBUTION = "convergence-engine-kernel"
+# The repository's tool configurations, whose keys may be written in backticks in prose and equal a record's slug: every
+# configuration file, and the context recipes.
+CONTEXT_RECIPES = "context-recipes.yaml"
+# The settings sections whose keys are ordinary words; another section's key that equals a slug is still a bare slug.
+ORDINARY_WORD_SECTIONS = ("lint", "review")
 
 
 def tool_names(files: RepositoryFiles) -> set[str]:
@@ -932,12 +964,19 @@ def _keys(value: object) -> set[str]:
 
 def ordinary_words(files: RepositoryFiles, kinds: RecordKinds, vocabularies: Vocabularies) -> frozenset[str]:
     """Backticked words that are not citations even when they equal a slug: vocabulary values, field names and the keys
-    inside structured fields, configuration keys, and tool and skill names."""
+    inside structured fields, the keys of the `lint` and `review` settings and of the context recipes, and tool and skill
+    names (decision:2026-12-07-a-bare-slug-in-prose-is-flagged-unless-it-is-an-ordinary-word § Decision, 2)."""
     words = {value for values in vocabularies.values.values() for value in values}
     words |= {field.name for kind in kinds.kinds for field in kind.fields}
     words |= {name for kind in kinds.kinds for name in (kind.name, kind.cited_as)}  # a kind is named in backticks, as `decision`
     words |= tool_names(files) | skill_names(files.root) | STRUCTURE_KEYS
-    for configuration in CONFIGURATION_FILES:
+    in_sections = [setting for setting in kernel_configuration_keys().keys.values() if setting.section in ORDINARY_WORD_SECTIONS]
+    words |= {setting.key for setting in in_sections} | {child for setting in in_sections for child in setting.children}
+    defaults = kernel_defaults_by_section()
+    words |= {key for section in ORDINARY_WORD_SECTIONS for key in _keys(defaults(section))}  # the defaults every repository lies over
+    section_files = {f"{section}.yaml" for section in ORDINARY_WORD_SECTIONS}
+    own = [path for path in files.paths if f"/{CONFIGURATION_DIRECTORY}/" in f"/{path}" and PurePosixPath(path).name in section_files]
+    for configuration in [CONTEXT_RECIPES, *own]:
         if configuration in files.paths:
             try:
                 words |= _keys(load_yaml(files.text(configuration)))
@@ -963,7 +1002,7 @@ def _check_text(
         _retired_records(kinds, deleted, files.paths),
         config.pending_citations,
     )
-    findings = check_stale_pending(config.pending_citations, citations, CONFIG_FILE)
+    findings = check_stale_pending(config.pending_citations, citations, ENGINE_LINT_SETTINGS)
     for relative, text in sorted(texts.items()):
         if relative not in config.forbidden_term_exempt_files:
             findings.extend(check_forbidden_terms(relative, text, config.forbidden_terms))
@@ -1175,9 +1214,10 @@ def lint_scope(
     findings.extend(check_standards_backed(local, texts, config.index_registries))
     findings.extend(check_draft_after_ratification(local, installed, texts, config.index_registries, _held_module_standings(files)))
     findings.extend(_check_configuration_described(files))
-    findings.extend(_check_group_configuration(files))
+    findings.extend(_check_settings_files(files, config))
     findings.extend(_check_engine_identity(files, config))
     findings.extend(_check_workspace_identity(files, config))
+    findings.extend(_check_workspace_paths(files, config))
     findings.extend(_check_signing_capabilities(kinds, vocabularies))
     findings.extend(
         check_members_and_grants(
@@ -1188,12 +1228,13 @@ def lint_scope(
             vocabularies,
             _engine_uuid(files, config),
             changed,
-            read_workspace or machine_workspace_reader(),
+            read_workspace or machine_workspace_reader(root),
             modules.module_slug_by_signed_kind,
+            config.members_and_grants_govern(root),
         )
     )
     findings.extend(
-        check_change_sign_offs(local, lambda path: texts[path] if path in texts else files.text(path), _configuration_reader(files))
+        check_change_sign_offs(local, lambda path: texts[path] if path in texts else files.text(path), _change_signer(files.root))
     )
     findings.extend(check_change_coverage(local, lambda path: texts[path] if path in texts else files.text(path)))
     findings.extend(_check_run_logs(files, vocabularies))
@@ -1233,7 +1274,7 @@ def lint_repository(
 
 def lint_every_scope(root: Path, since: str, all_titles: bool) -> list[tuple[Finding, str]]:
     """The root, outside its projects, with the root's standard modules; then each project, as its own tree, with the standard modules in
-    force there. A project's records may cite the root's. A project with its own `.engine-lint.yaml` is linted by it."""
+    force there. A project's records may cite the root's. A project's own `engine-managed/lint.yaml` lies over the repository's."""
     projects = project_directories(root)
     modules = load_selected_modules(root)
     config = read_config(root, modules.kinds, modules.check_ids | held_check_ids(root, module_standings()))
@@ -1243,9 +1284,8 @@ def lint_every_scope(root: Path, since: str, all_titles: bool) -> list[tuple[Fin
     for project in projects:
         project_root = root / project
         project_modules = load_selected_modules(root, project)
-        configured_at = project_root if (project_root / CONFIG_FILE).is_file() else root
         held = held_check_ids(project_root, module_standings())
-        project_config = read_config(configured_at, project_modules.kinds, project_modules.check_ids | held)
+        project_config = read_config(root, project_modules.kinds, project_modules.check_ids | held, project=project)
         project_changed = None if all_titles else changed_paths(project_root, since)
         project_findings, _ = lint_scope(
             project_root,

@@ -7,7 +7,7 @@ scope: repository
 decided_on: 2026-12-06
 concerns: [session-conduct, efficiency]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_paths: [procedures/consideration.yaml, model-grades.yaml, .kernel-agent-definitions/agents]
+related_paths: [procedures/consideration.yaml, configuration-defaults/harness.yaml, .kernel-agent-definitions/agents]
 related_records:
   - {record_kind: decision, record_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc, record_title: "A procedure declares its steps, and a run records each one"}
   - {record_kind: decision, record_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, record_title: "Agents and skills are defined once and rendered for each harness"}
@@ -125,10 +125,10 @@ The critic takes the top grade, the same as the lead whose research it criticize
 
 ## Consequences
 
-- The model-classes registry and `model-classes.yaml` give way to `registry:capability-grades` and `model-grades.yaml`; agent definitions name `model_grade` instead of `model_class`, and `.engine-harness.yaml` sets `model_grades` and `standard_grade`.
+- The model-classes registry and `model-classes.yaml` give way to `registry:capability-grades` and the grades' models (`harness.model_grades`); agent definitions name `model_grade` instead of `model_class`, and the harness settings set `harness.model_grades` and `harness.standard_grade`.
 - The consideration's agent definitions move to the kernel's `.kernel-agent-definitions/`, which the wheel carries.
-- `.engine-review.yaml` gains `agent_models.by_harness` and `agent_models.by_agent_in_harness`, which the scaffold sets for OpenCode.
-- `group-configuration.yaml` gains `advanced.grade_fallback_order`, `more-capable-first` by default.
+- The review settings gain `review.agent_models.by_harness` and `review.agent_models.by_agent_in_harness`, which the kernel's defaults set for OpenCode.
+- The group's settings gain `harness.grade_fallback_order`, `more-capable-first` by default.
 - Both OpenCode reviewer names, `zhipuai/glm-5.4` and `moonshotai/kimi-k3.1-pro`, are in the catalog OpenCode reads; neither has been run by a session (`guideline:model-pinning` § Guardrail Reviewers, which cites the catalog).
 
 ## Authors and Contributors

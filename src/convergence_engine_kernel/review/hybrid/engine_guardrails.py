@@ -1,6 +1,6 @@
 """An engine's own hybrid guardrails, picked up beside the kernel's.
 
-`engine_guardrails` in `.engine-review.yaml` names a function, `package.module:function` imported from a directory of the
+`review.engine_guardrails` names a function, `package.module:function` imported from a directory of the
 repository (the scaffold's `guardrails/`), that returns the engine's guardrails by guardrail slug. The code runs from the files
 being reviewed, never from an installed distribution, in the kernel's environment, so it imports only the standard
 library, the kernel and what sits under that directory. A guardrail whose slug the kernel already uses, or anything outside
@@ -17,7 +17,7 @@ from convergence_engine_kernel.errors import CheckProviderFailed
 from convergence_engine_kernel.review.config import EngineGuardrails
 from convergence_engine_kernel.review.hybrid.guardrails import HybridGuardrail, kernel_hybrid_guardrails
 
-LABEL = "the engine's hybrid guardrails (engine_guardrails in .engine-review.yaml)"
+LABEL = "the engine's hybrid guardrails (review.engine_guardrails)"
 
 
 @contextmanager

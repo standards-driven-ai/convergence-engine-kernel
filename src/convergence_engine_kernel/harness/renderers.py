@@ -91,7 +91,9 @@ def harness_model(harness: str, model: str, model_map: Mapping[str, Mapping[str,
         return model
     if harness == OPENCODE and model.startswith(_CLAUDE_MODEL_PREFIX):
         return f"{_OPENCODE_ANTHROPIC_PROVIDER}/{model}"
-    raise MalformedRecord(f"{harness} has no name for the model `{model}`; map it under models.{harness} in .engine-harness.yaml")
+    raise MalformedRecord(
+        f"{harness} has no name for the model `{model}`; map it under harness.models.{harness} in the engine-managed settings"
+    )
 
 
 def _front_matter(source: PurePosixPath, gaps: tuple[Gap, ...], fields: list[str], resolved: ResolvedGrade | None = None) -> str:

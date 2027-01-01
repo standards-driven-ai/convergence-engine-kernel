@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.git_repository import main_checkout
 from convergence_engine_kernel.messages.compose import FramingAnswer
 from convergence_engine_kernel.messages.framing_check import QUESTION_KEY, SERVICE, service_verdict
 from convergence_engine_kernel.review.battery import disclosure_gate, read_review_config
-from convergence_engine_kernel.review.git import main_checkout
 from convergence_engine_kernel.review.hybrid.closed_questions import (
     ClosedQuestionClient,
     ClosedQuestionError,
@@ -65,12 +65,12 @@ def service_asking(client: ClosedQuestionClient, threshold: float, personal_deta
 def configured_framing_service(
     root: Path, client_factory: ClientFactory = closed_question_client, retry: RetryPolicy | None = None
 ) -> FramingService:
-    """The service the engine's `.engine-review.yaml` configures, where both gates allow sending; otherwise a stand-in
+    """The service the engine's `review.closed_questions` configures, where both gates allow sending; otherwise a stand-in
     that leaves every check to a review agent, saying why."""
     try:
         config = read_review_config(root)
         if config.closed_questions is None:
-            return unavailable_service("the engine's .engine-review.yaml configures no closed-question service")
+            return unavailable_service("the engine configures no closed-question service (review.closed_questions)")
         gate = disclosure_gate(root, COMMITTED_HEAD, config)
         refusal = sending_refusal(gate)
         if refusal is not None:

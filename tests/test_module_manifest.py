@@ -183,6 +183,17 @@ class TestProvides:
     def test_only_known_keys(self) -> None:
         assert any("provides holds only" in problem for problem in problems_with(provides={"programs": []}))
 
+    def test_a_configuration_folder_is_declared_and_parsed(self) -> None:
+        raw = use_case_raw()
+        raw["provides"] = {**raw["provides"], "configuration": "configuration"}
+        assert manifest_problems(raw, STANDINGS) == []
+        assert parse_manifest(raw).configuration == "configuration"
+        assert parse_manifest(use_case_raw()).configuration is None
+
+    @pytest.mark.parametrize("path", ["../configuration", "/etc", ""])
+    def test_a_configuration_folder_stays_inside_the_module(self, path: str) -> None:
+        assert any("provides.configuration is the path" in problem for problem in problems_with(provides={"configuration": path}))
+
     @pytest.mark.parametrize("path", ["../outside.md", "/etc/passwd", "templates\\use-case.md", "./templates/x.md", ""])
     def test_paths_stay_inside_the_module(self, path: str) -> None:
         assert not is_module_relative_path(path)

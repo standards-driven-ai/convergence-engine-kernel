@@ -17,7 +17,6 @@ from typing import Any
 
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.lint.checks import is_text
 from convergence_engine_kernel.procedures.definitions import (
     DONE,
     SKIPPED,
@@ -28,6 +27,7 @@ from convergence_engine_kernel.procedures.definitions import (
     Repeat,
     steps_in_order,
 )
+from convergence_engine_kernel.record_fields import is_text
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN, kernel_declared_kind
 from convergence_engine_kernel.utc_times import as_aware_time, is_utc, not_in_utc_message
 

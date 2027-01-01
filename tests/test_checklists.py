@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.discovery.manifest import ProvidedStandard, is_standard_path, standard_of
+from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.records.cli import main as record_main
 from tests.conftest import check_ids, lint
@@ -35,7 +36,7 @@ class TestChecklistKind:
 
 class TestChecklistRecords:
     def test_a_scaffolded_engine_governs_its_checklists(self, engine_repository: Path) -> None:
-        assert "  - checklists\n" in (engine_repository / ".engine-lint.yaml").read_text(encoding="utf-8")
+        assert "checklists" in read_config(engine_repository, kernel_kinds()).governed_dirs
 
     def test_a_checklist_is_created_from_its_template_at_its_home(self, engine_repository: Path) -> None:
         assert new_checklist(engine_repository) == 0

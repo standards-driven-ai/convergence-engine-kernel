@@ -7,7 +7,6 @@ from pathlib import Path
 
 from convergence_engine_kernel.errors import InvalidArgument, RecordExists
 from convergence_engine_kernel.identity import mint_time_ordered_uuid
-from convergence_engine_kernel.lint.checks import is_text
 from convergence_engine_kernel.procedures.definitions import Procedure, resolve_procedure
 from convergence_engine_kernel.procedures.runs import (
     PROCEDURE_RUN_DIRECTORY,
@@ -39,6 +38,7 @@ from convergence_engine_kernel.procedures.store import (
     runs_locked,
     write_run,
 )
+from convergence_engine_kernel.record_fields import is_text
 
 
 @dataclass(frozen=True)

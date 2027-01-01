@@ -1,17 +1,17 @@
 """What each harness needs installed, and where. Pure.
 
 - Claude Code reads hooks from a project's `.claude/settings.json` (code.claude.com/docs/en/hooks § Configuration, read
-  2026-12-05). The installer owns only its own hook handlers, those whose command runs `engine-stop-guard hook` or
-  `engine-harness install`; every other key and handler is kept as it was.
+  2026-12-05). The installer owns only its own hook handlers, those whose command runs `engine-stop-guard hook`,
+  `engine-harness install` or `engine-config notices`; every other key and handler is kept as it was.
 - OpenCode loads every plugin in a project's `.opencode/plugins/` (opencode.ai/docs/plugins § Discover, read
   2026-12-02). The installer owns only the files it copies there.
 - Installs go only to those two project paths, committed so that a clone carries them: never to a person's own
   configuration, which belongs to the person.
 - A repository whose locked environment has no kernel providing the command, the standards repository or a workspace
   say, carries the same hooks and plugin, and they do nothing there (`hook_command`), so one set fits every repository.
-- A repository's `.engine-harness.yaml` may map the kernel's model IDs to each harness's own names (`models`), for the agents rendered from
-  harness-neutral definitions (`harness/renderers.py`), and replace the kernel's pinned models for a model class
-  (`model_grades` and `standard_grade`, read by `harness/model_grades.py`).
+- A repository's `harness` settings may map the kernel's model IDs to each harness's own names (`harness.models`), for the agents
+  rendered from harness-neutral definitions (`harness/renderers.py`), and replace the kernel's pinned models for a model class
+  (`harness.model_grades` and `harness.standard_grade`, read by `harness/model_grades.py`).
 """
 
 import json
@@ -25,8 +25,7 @@ from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
 CLAUDE_CODE = "claude-code"
 OPENCODE = "opencode"
 HARNESSES = (CLAUDE_CODE, OPENCODE)
-CONFIG_FILE = ".engine-harness.yaml"
-LOCAL_CONFIG_FILE = ".engine-harness.local.yaml"  # git-ignored: what one person's plan or provider lacks
+CONFIG_FILE = "harness"  # how messages name the settings section
 # The kernel is in a repository's environment when its lockfile names it: the kernel's own and every engine's do.
 KERNEL_IN_LOCKFILE = 'name = "convergence-engine-kernel"'
 # What uv prints when the locked environment has no such command, as when the pinned kernel predates it.
@@ -34,7 +33,7 @@ UV_COMMAND_MISSING = "Failed to spawn"
 CLAUDE_CODE_SETTINGS = PurePosixPath(".claude/settings.json")
 OPENCODE_PLUGIN_TEMPLATE = PurePosixPath("templates/engine-repository/dot-opencode/plugins/engine-stop-guard.js.tmpl")
 OPENCODE_PLUGIN = PurePosixPath("plugins/engine-stop-guard.js")  # under `.opencode/`
-_OWNED_COMMANDS = ("engine-stop-guard hook", "engine-harness install")
+_OWNED_COMMANDS = ("engine-stop-guard hook", "engine-harness install", "engine-config notices")
 # Each harness marks the shell commands it runs (code.claude.com/docs/en/env-vars § CLAUDECODE, read 2026-12-05;
 # OpenCode v2.4.4 source packages/core/src/tool/plugin/shell.ts sets OPENCODE=1, read 2026-12-05).
 _HARNESS_MARKERS = {CLAUDE_CODE: "CLAUDECODE", OPENCODE: "OPENCODE"}
@@ -54,6 +53,9 @@ CLAUDE_CODE_HOOKS = (
     HookHandler("Stop", f"{_UV} engine-stop-guard hook claude-code", 60),
     HookHandler("SubagentStart", f"{_UV} engine-stop-guard hook claude-code-subagent-start", 60),
     HookHandler("SubagentStop", f"{_UV} engine-stop-guard hook claude-code-subagent-stop", 60),
+    # Prints only when the session starts in an official repository whose group workspace is laxer: that becomes context
+    # (code.claude.com/docs/en/hooks § SessionStart, read 2026-12-05).
+    HookHandler("SessionStart", f"{_UV} engine-config notices", 60),
 )
 
 
@@ -68,11 +70,11 @@ class HarnessConfig:
 
 
 def harness_config_from(raw: Any) -> HarnessConfig:
-    """What a `.engine-harness.yaml` sets, validated; no model map when the file is empty."""
+    """What the harness section's `models` sets, validated; no model map when it sets none."""
     if raw is None:
         return HarnessConfig({})
     if not isinstance(raw, dict) or set(raw) - {"models", "model_grades", "standard_grade"}:
-        raise MalformedRecord(f"{CONFIG_FILE} is a mapping holding models, model_grades and standard_grade")
+        raise MalformedRecord(f"{CONFIG_FILE} is a mapping holding models, model_grades and standard_grade")  # pragma: no mutate
     models = raw.get("models", {})
     if not isinstance(models, dict) or set(models) - set(HARNESSES):
         raise MalformedRecord(f"{CONFIG_FILE}: models maps a harness ({', '.join(HARNESSES)}) to its model names")

@@ -23,6 +23,7 @@ from convergence_engine_kernel.harness.installations import (
     merged_claude_code_settings,
     require_harnesses,
 )
+from tests.conftest import configuration_path
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_TEMPLATE = KERNEL_ROOT / "templates" / "engine-repository" / "dot-opencode" / "plugins" / "engine-stop-guard.js.tmpl"
@@ -105,7 +106,9 @@ class TestConfiguration:
         for raw in ({"install_scope": "global"}, {"install_scope": "project"}, {"other": 1}, ["global"]):
             with pytest.raises(MalformedRecord):
                 harness_config_from(raw)
-        (repository / ".engine-harness.yaml").write_text("models: [\n", encoding="utf-8")
+        unparsable = configuration_path(repository, "harness")
+        unparsable.parent.mkdir(parents=True, exist_ok=True)
+        unparsable.write_text("models: [\n", encoding="utf-8")
         with pytest.raises(MalformedRecord, match="does not parse"):
             read_harness_config(repository)
 
@@ -258,3 +261,11 @@ class TestHookCommand:
     def test_without_uv_the_failure_is_visible_and_never_blocks(self, tmp_path: Path, engine: Path) -> None:
         completed = self.run(tmp_path, engine, None)
         assert completed.returncode not in (0, 2) and "uv" in completed.stderr
+
+
+def test_a_session_starts_with_the_settings_notices_after_the_install() -> None:
+    settings = merged_claude_code_settings({})
+    commands_at_start = [group["hooks"][0]["command"] for group in settings["hooks"]["SessionStart"]]
+    assert len(commands_at_start) == 2 and "engine-harness install" in commands_at_start[0]
+    assert "engine-config notices" in commands_at_start[1]
+    assert merged_claude_code_settings(settings) == settings  # owned, so a second install changes nothing

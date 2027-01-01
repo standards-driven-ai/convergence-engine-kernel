@@ -1,40 +1,23 @@
 """Pure checks that every key a repository's configuration files set is described in the kernel's registry.
 
-The registry (`registry:configuration-keys`) holds one table per configuration file, under a heading naming the file.
-A row's first cell is the key, backticked; `parent.child` is a key inside `parent`'s mapping, and a parent with such
-rows takes only those children. Its last cell is the description.
+The registry (`registry:configuration-keys`) holds a section per configuration file or settings section, and a heading per
+key beneath it (`settings.descriptions`); `parent.child` is a key inside `parent`'s mapping, and a parent with such keys
+takes only those children.
 """
 
 from collections.abc import Mapping
 from typing import Any
 
-from convergence_engine_kernel.front_matter import split_front_matter
+from convergence_engine_kernel.configuration.descriptions import CONFIGURATION_KEYS_REGISTRY as CONFIGURATION_KEYS_REGISTRY
+from convergence_engine_kernel.configuration.descriptions import parse_descriptions
 from convergence_engine_kernel.lint.findings import Finding
-from convergence_engine_kernel.markdown import headings, section_text
-
-CONFIGURATION_KEYS_REGISTRY = "registries/configuration-keys.md"
-# A heading `{file} in a subdirectory` lists the keys a copy of `{file}` below the root may set: the keys that cascade.
-SUBDIRECTORY_HEADING_SUFFIX = " in a subdirectory"
 
 KeyDescriptions = Mapping[str, Mapping[str, str]]  # configuration file -> key -> description
 
 
-def _table_rows(text: str) -> dict[str, str]:
-    rows: dict[str, str] = {}
-    for line in text.splitlines():
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if not line.startswith("|") or len(cells) < 2:
-            continue
-        key = cells[0]
-        if len(key) > 2 and key.startswith("`") and key.endswith("`"):
-            rows[key[1:-1]] = cells[-1]
-    return rows
-
-
 def parse_key_descriptions(registry_text: str) -> dict[str, dict[str, str]]:
     """Each configuration file's described keys, by the registry's second-level headings."""
-    body = split_front_matter(registry_text).body
-    return {file_name: _table_rows(section_text(body, file_name, 2) or "") for file_name in headings(body, 2)}
+    return {section: {key: entry.description for key, entry in keys.items()} for section, keys in parse_descriptions(registry_text).items()}
 
 
 def check_registry_descriptions(described: KeyDescriptions, registry_path: str) -> list[Finding]:
@@ -76,11 +59,3 @@ def check_configuration_described(file_name: str, configuration: Any, described:
         Finding("CONFIGURATION_DESCRIBED", where, f"`{key}` is not described in `registry:configuration-keys`{under}")
         for key in _undescribed(keys, configuration, "")
     ]
-
-
-def subdirectory_heading(path: str, described: KeyDescriptions) -> str | None:
-    """The registry heading describing `path` when it is a copy, below the root, of a file whose keys cascade."""
-    if "/" not in path:
-        return None
-    heading = path.rsplit("/", 1)[1] + SUBDIRECTORY_HEADING_SUFFIX
-    return heading if heading in described else None

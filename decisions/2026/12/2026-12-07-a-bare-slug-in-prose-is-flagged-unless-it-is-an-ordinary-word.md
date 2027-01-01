@@ -20,7 +20,7 @@ A record's identity field holds its bare slug (`decision_slug: 2026-11-25-…`),
 ## Decision
 
 1. **`BARE_SLUG`.** In Markdown outside `prose_citation_exempt_dirs` and outside code fences, a backticked word that equals the slug of a record in the repository or the pinned kernel is flagged, naming the `kind:slug` form to write (both forms when two kinds share the slug).
-2. **Ordinary words are skipped.** A backticked word is not flagged when it is also a value of a vocabulary the kernel reads, a field name of a record kind, a key anywhere in `.engine-lint.yaml`, `.engine-review.yaml` or `context-recipes.yaml`, or the name of a command the kernel or the repository installs (`[project.scripts]` in a `pyproject.toml` at the root or one level down).
+2. **Ordinary words are skipped.** A backticked word is not flagged when it is also a value of a vocabulary the kernel reads, a field name of a record kind, a key anywhere in the `lint` or `review` settings (a repository's `.engine-configuration/`, over the kernel's `configuration-defaults/`) or `context-recipes.yaml`, or the name of a command the kernel or the repository installs (`[project.scripts]` in a `pyproject.toml` at the root or one level down).
 3. **Severity.** Blocking in the kernel. The engine scaffold sets it to `warning` until `engine-lint` reads an engine's own vocabularies; an engine makes it blocking once it reports nothing it should not.
 
 The rule is stated in `artifact-types/registry.md` § Text in Any File.
@@ -43,7 +43,7 @@ The check closes the one gap the bare slug opened, at the cost of a skip list bu
 **Disadvantages**
 
 - A slug that is also an ordinary word nobody declared (a recipe's old name, an engine's own vocabulary value before it is read) is still flagged.
-- A bare guardrail slug is never flagged in a repository whose `.engine-review.yaml` selects that guardrail, since the slug is a key there.
+- A bare guardrail slug is never flagged in a repository whose `review.guardrails` selects that guardrail, since the slug is a key there.
 
 ### Flag every backticked slug
 
@@ -78,7 +78,7 @@ The check closes the one gap the bare slug opened, at the cost of a skip list bu
 ## Consequences
 
 - `engine-lint` gains `BARE_SLUG`; the kernel's prose has none.
-- New engines carry `BARE_SLUG: warning` in `.engine-lint.yaml`.
+- New engines carry `BARE_SLUG: warning` under `lint.checks` in `.engine-configuration/engine-managed/lint.yaml`.
 - Reading an engine's own vocabularies (`guideline:engine-extensions`) removes most of the remaining false flags.
 
 ## Authors and Contributors

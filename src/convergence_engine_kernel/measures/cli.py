@@ -1,8 +1,8 @@
 """engine-measure: record the measures a session observes, and report all seven.
 
 `record` appends one event to the main checkout's ignored measures log; `report` computes the measures from those
-events, the run logs, the git history and the context tool's call logs. Each measure is taken only when the member has
-turned its switch on (`advanced.measurement` in the group's configuration, `registry:measures`). Nothing leaves the
+events, the run logs, the git history and the context tool's call logs. Each measure is taken only when its switch is on
+(`measurement.*`, `registry:measures`). Nothing leaves the
 machine.
 """
 
@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.git_repository import git, main_checkout, repository_root
 from convergence_engine_kernel.measures import events, report, sources, switches
-from convergence_engine_kernel.review.git import git, main_checkout, repository_root
 
 EXIT_ERROR = 2
 

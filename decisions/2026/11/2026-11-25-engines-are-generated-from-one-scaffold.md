@@ -21,7 +21,7 @@ Every engine is brought online now, in parallel, and used as needed, with the st
 
 - `README.md` as a navigation hub, `CLAUDE.md`, and `engine.yaml` with a minted `engine_uuid` and an empty `produced_result_kinds`;
 - `decisions/registry.md`, `registries/registry.md` and `backlog/README.md`; copies of the kernel's record templates, at `templates/records/` as in the kernel;
-- `.engine-lint.yaml`, a `Taskfile.yml`, a pre-commit hook in `.githooks/`, `.gitignore`;
+- `.engine-configuration/engine-managed/lint.yaml`, a `Taskfile.yml`, a pre-commit hook in `.githooks/`, `.gitignore`;
 - `pyproject.toml` pinning the kernel at one full commit hash, with `exclude-newer` 14 days before the generation date, and the `uv.lock` it resolves.
 
 Decisions are ratified, not standards: each standard is governed by the Decisions that back it, and an engine works under standards whose Decisions are ratified. The engine templates state this (`templates/engine-repository/CLAUDE.md.tmpl`). An engine holds only its discipline's content. It runs the kernel's tools (`engine-lint`, `engine-record`) from its pinned commit and needs nothing else to work.

@@ -21,9 +21,9 @@ A review battery runs before every pull request: guardrails, each a narrow quest
 ## Decision
 
 - **Guardrails are a kernel record kind**, `guardrail`, with a `review_pass` from `registry:review-passes`: `checklist` (one reviewer applies the checklist) or `blind-reading` (two readers on different models explain the diff without its intent). The kernel's guardrails are generic; an engine adds its own under slugs the kernel does not use, and a slug defined twice is refused. The kind's home and fields are in `artifact-types/registry.md` § Guardrail.
-- **Each repository selects guardrails in `.engine-review.yaml`**, mapping each to surfaces, named groups of its own paths. The record says what a guardrail checks; the repository says where it applies.
+- **Each repository selects guardrails in `review.guardrails`**, in `.engine-configuration/engine-managed/review.yaml`, mapping each to surfaces, named groups of its own paths. The record says what a guardrail checks; the repository says where it applies.
 - **`engine-review` is the kernel's battery tool.** It works out the selection and the shared review context once, writes the agent definitions and the `review-battery` skill from the guardrail records, and fails the pre-commit hook when those files drift.
-- **Forbidden strings** are listed in `.engine-review.yaml` when public and in the git-ignored `.engine-review.local.yaml` when private, and are reported by number and location, never by their text.
+- **Forbidden strings** are listed in `review.forbidden_strings`, in `.engine-configuration/engine-managed/review.yaml` when public and in the git-ignored `.engine-configuration/local/review.yaml` when private, and are reported by number and location, never by their text.
 - **The contract** is `guideline:review-battery`: what qualifies as a guardrail, selection, when the battery runs, agent definitions, the run log, and findings. It states each of the rules above in full.
 - **CI** runs `task pre-commit` on every pull request, installing frozen, with every action pinned to the full commit of a release at least 14 days old (`.github/workflows/pre-commit.yml`).
 
@@ -43,7 +43,7 @@ Private forbidden strings stay out of every committed file, because committing t
 
 ### A kernel tool and record kind, with guardrails selected per repository (chosen)
 
-The kernel holds the guardrail kind, the battery tool, its contract and the generic guardrails; each repository selects guardrails and maps them to its own surfaces in `.engine-review.yaml`.
+The kernel holds the guardrail kind, the battery tool, its contract and the generic guardrails; each repository selects guardrails and maps them to its own surfaces in `.engine-configuration/engine-managed/review.yaml`.
 
 **Advantages**
 
@@ -92,7 +92,7 @@ The kernel shares the tool and contract, but guardrails stay ordinary documents 
 ## Consequences
 
 - The kernel's own pull requests are reviewed by its battery, starting with the next one, and checked by CI.
-- An engine adopts the battery by adding `.engine-review.yaml`, running `engine-review write-reviewers`, and moving its own guardrails to the kernel's kind. The scaffold does not yet write `.engine-review.yaml` or the workflow.
+- An engine adopts the battery by adding `.engine-configuration/engine-managed/review.yaml`, running `engine-review write-reviewers`, and moving its own guardrails to the kernel's kind. The scaffold does not yet write `.engine-review.yaml` (now `.engine-configuration/engine-managed/review.yaml`) or the workflow.
 
 ## Authors and Contributors
 

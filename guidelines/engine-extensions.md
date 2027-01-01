@@ -20,7 +20,7 @@ An engine declares its kinds in `record-kinds.yaml` at its root, and a standard 
 
 1. **Only a kernel term marked overridable** in `registry:terms` may be overridden (`TERM_OVERRIDABLE`, blocking).
 2. **The override is one row of the engine's own `registries/terms.md`**: the engine's term in the Term column, its meaning, and the kernel term it replaces in the Overrides column, in backticks. That row is the override's only home; a kernel term is overridden by at most one row.
-3. **A term's phrase is its slug read as words** (`the-individual` is "the individual"). Wherever the overridden phrase appears in a scanned file of the engine, outside its terms registry and its lint configuration, lint warns and names the replacement (`TERM_OVERRIDE`, a warning unless `.engine-lint.yaml` sets it otherwise). Replace the phrase; the term's ID in backticks is not the phrase and is never reported.
+3. **A term's phrase is its slug read as words** (`the-individual` is "the individual"). Wherever the overridden phrase appears in a scanned file of the engine, outside its terms registry and its lint configuration, lint warns and names the replacement (`TERM_OVERRIDE`, a warning unless `lint.checks` sets it otherwise). Replace the phrase; the term's ID in backticks is not the phrase and is never reported.
 
 ## Procedures From a Package
 

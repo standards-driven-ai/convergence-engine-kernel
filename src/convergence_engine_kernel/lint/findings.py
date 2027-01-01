@@ -76,6 +76,7 @@ CHECK_IDS = (
     "FORBIDDEN_TERM",
     "ENGINE_IDENTITY",
     "WORKSPACE_IDENTITY",
+    "WORKSPACE_PATH_TRACKED",
     # Members, grants and the chain behind every mark
     "MEMBER_STATUS",
     "MEMBER_KEYS",
@@ -85,8 +86,11 @@ CHECK_IDS = (
     "GRANT_CHAIN",
     "GRANT_MISSING",
     "GRANT_UNRESOLVED",
+    "GRANT_IN_OFFICIAL_REPOSITORY",
+    "MEMBER_DEFINED_ONCE",
     "CONFIGURATION_DESCRIBED",
-    "GROUP_CONFIGURATION",
+    "SETTINGS_FILE",
+    "GROUP_ENGINE_OVERRIDE",
     # Terms an engine overrides in its own registries/terms.md
     "TERM_OVERRIDABLE",
     "TERM_OVERRIDE",
@@ -133,15 +137,18 @@ DEFAULT_SEVERITIES = {
     # A standard left draft after the Decisions behind it are ratified; a warning a waiver may override, never a block
     # (decision:2026-11-27-drafts-warn-at-merge-and-no-migration-edits-sealed-records).
     "DRAFT_AFTER_RATIFICATION": "warning",
+    # The group may set anything for its own workspaces; a value that could break an engine is always warned of, never
+    # refused (guideline:configuration § A Group's Own Choices).
+    "GROUP_ENGINE_OVERRIDE": "warning",
 }
 
 # A notice is reported and never fails, even under --strict: something to see, not something wrong.
 SEVERITIES = ("blocking", "warning", "notice", "off")
-# Checks that report a notice unless `.engine-lint.yaml` sets them otherwise; every other check is blocking.
+# Checks that report a notice unless `lint.checks` sets them otherwise; every other check is blocking.
 NOTICE_CHECK_IDS = frozenset({"WAIVED", "MODULE_DEPTH", "DECISION_PRINCIPLES", "TENSION_UNDECLARED", "PRINCIPLE_ENDED"})
-# Checks that fail closed: `.engine-lint.yaml` cannot lower them below blocking, since what they keep out (a workspace's
+# Checks that fail closed: `lint.checks` cannot lower them below blocking, since what they keep out (a workspace's
 # records, personal data among them, in an engine or the kernel) must never pass on a configuration choice.
-FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY"})
+FAIL_CLOSED_CHECK_IDS = frozenset({"KIND_REPOSITORY", "WORKSPACE_PATH_TRACKED"})
 
 
 @dataclass(frozen=True)

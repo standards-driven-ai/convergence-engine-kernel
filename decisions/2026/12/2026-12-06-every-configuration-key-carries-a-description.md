@@ -70,9 +70,9 @@ Every key accepted by a configuration file has a row in a registry: its values, 
 
 ## Consequences
 
-- `registry:configuration-keys` describes every key of `.engine-lint.yaml`, `.engine-review.yaml` and `.engine-review.local.yaml`; the review battery's standard points to it rather than keeping its own table.
+- `registry:configuration-keys` describes every key of the `lint` and `review` sections (`.engine-configuration/engine-managed/lint.yaml`, `.engine-configuration/engine-managed/review.yaml` and `.engine-configuration/local/review.yaml`); the review battery's standard points to it rather than keeping its own table.
 - `engine-lint` gains `CONFIGURATION_DESCRIBED`, and the kernel's tests check its readers against the registry.
-- The group's configuration describes each of its options the same way, in `registry:configuration-keys` § group-configuration.yaml, whose rows also carry each option's values and default, which its reader takes from there (`decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`).
+- The group's configuration describes each of its options the same way, in `registry:configuration-keys`, under each option's section (`records`, `models`, `measurement`, `initialization`), whose rows also carry each option's values and default, which its reader takes from there (`decision:2026-12-08-the-groups-configuration-is-one-file-read-in-a-fixed-order`).
 
 ## Authors and Contributors
 

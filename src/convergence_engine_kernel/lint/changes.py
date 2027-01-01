@@ -31,6 +31,11 @@ def tracked_paths(root: Path) -> list[str] | None:
     return _git_lines(root, "ls-files", "--cached")
 
 
+def untracked_paths(root: Path) -> list[str] | None:
+    """Every file git would add under `root`: untracked and not ignored; None outside a git repository."""
+    return _git_lines(root, "ls-files", "--others", "--exclude-standard")
+
+
 def changed_paths(root: Path, since: str) -> frozenset[str] | None:
     """Paths, relative to `root`, that differ from `since` in the working tree or are untracked.
 

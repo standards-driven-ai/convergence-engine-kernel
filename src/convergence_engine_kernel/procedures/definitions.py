@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.identity import uuid_version
-from convergence_engine_kernel.lint.checks import is_text
+from convergence_engine_kernel.record_fields import is_text
 from convergence_engine_kernel.record_kinds import SLUG_PATTERN, kernel_declared_kind
 
 _PROCEDURE = kernel_declared_kind("procedure")  # the kind's fields and home: record-kinds.yaml

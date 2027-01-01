@@ -1,0 +1,23 @@
+# How the review battery works in the kernel's own repository: only what differs from the kernel's defaults
+# (configuration-defaults/review.yaml). Each value combines with the one beneath as its key's facts say (registry:configuration-combining-rules). Every key:
+# registry:configuration-keys § review. After changing it, run `task review -- write-reviewers`.
+
+base: origin/main
+
+surfaces:
+  records: [artifact-types/**, backlog/**, decisions/**, guardrails/**, registries/**]
+  tooling:
+    - src/**
+    - tests/**
+    - .githooks/**
+    - .github/**
+    - pyproject.toml
+    - Taskfile.yml
+    - .engine-configuration/**
+    - configuration-defaults/**
+    - .gitignore
+    - .python-version
+  guidance: [README.md, CLAUDE.md, guidelines/**, patterns/**, .claude/**, .agent-definitions/**]
+
+guardrails:
+  standard-form: [guidance]

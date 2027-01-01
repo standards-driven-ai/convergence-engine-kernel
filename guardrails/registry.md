@@ -8,7 +8,7 @@ standing: active
 
 # Guardrail Registry
 
-The kernel's guardrails, which any engine may select in its `.engine-review.yaml`; how they run is in `guideline:review-battery`. Create one with `task record -- new guardrail --slug … --title … --review-pass …`.
+The kernel's guardrails, which any engine may select in its `review.guardrails` setting; how they run is in `guideline:review-battery`. Create one with `task record -- new guardrail --slug … --title … --review-pass …`.
 
 | Guardrail | Title |
 | --- | --- |

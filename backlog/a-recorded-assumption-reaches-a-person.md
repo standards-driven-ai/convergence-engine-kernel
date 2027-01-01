@@ -30,7 +30,7 @@ No request says everything, and there are usually many ways to do what it asks. 
 
 - Source: reasons given for edits that turned a fixed "the assumption is recorded" into a configurable choice between asking and recording, and required a recorded assumption to reach a person.
 - The Assumption kind exists (`guideline:assumptions-objections-and-waivers` § Assumptions); what remains is the configured choice between asking and recording, and surfacing each recorded Assumption to a person.
-- Related kernel items: `guideline:configuration` § Group Configuration (where the preference would live), `backlog:assumptions-test-project`.
+- Related kernel items: `guideline:configuration` § A Member's Own Value (where the preference would live), `backlog:assumptions-test-project`.
 
 ## Intended Shape
 

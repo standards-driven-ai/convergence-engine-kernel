@@ -26,7 +26,7 @@ A selected standard module is text an agent obeys, and a standard module with a 
 
 ## Context to Resume
 
-- `decision:2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel` binds a provider to the standard module at the locked commit and digest, and runs it only where `.engine-lint.yaml` lists it under `extensions:`.
+- `decision:2026-12-02-modules-are-declared-pinned-and-loaded-by-the-kernel` binds a provider to the standard module at the locked commit and digest, and runs it only where `lint.extensions` lists it.
 - The joint consideration on organizing standards (2026-12-01, not yet ruled) reserved three rules for the first outside publisher: the 14-day minimum age, a declared "standards only, no programs" kind of standard module, and signed lists.
 - `module_publisher` is reserved in the manifest; signed official lists of engines are `backlog:release-identity`.
 

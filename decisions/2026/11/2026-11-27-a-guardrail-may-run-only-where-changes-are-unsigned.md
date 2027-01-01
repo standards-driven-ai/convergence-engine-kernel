@@ -23,12 +23,12 @@ Whether a person read a given Change is a fact about that Change, not about the 
 
 ## Decision
 
-- **Whether a member must sign a Change is resolved for that Change from the paths it touches**: `change_signer`, `person` (the default) or `none`, in `.engine-review.yaml`, cascading by directory, each file taking its own setting, so a Change needs a signature only for the files whose setting requires one (`decision:2026-12-07-configuration-cascades-by-directory`). It is read as committed at the Change's merge base.
+- **Whether a member must sign a Change is resolved for that Change from the paths it touches**: `review.change_signer`, `person` (the default) or `none`, in `.engine-configuration/group-managed/review.yaml`, cascading by directory, each file taking its own setting, so a Change needs a signature only for the files whose setting requires one (`decision:2026-12-07-configuration-cascades-by-directory`). It is read as committed at the Change's merge base.
 - **A Change record carries its sign-off, one of two and never both.** Where any of its paths requires a signature, the member's signature: the mark every signed record carries, under `ratify-change`, saying who signed (`member_uuid`), on which day in UTC (`ratified_on`) and where (`source`: the pull request), or, for a stated approval, when and in what words (`stated_at` and `quote`). Where none does, that signature or `guardrail_passed`, a mark that the guardrails for unsigned Changes passed it (`{guardrails, passed_at, source}`, the time in UTC). A Change carrying neither is a draft.
 - **Who may sign a Change is decided by grants**, never by configuration: a member whose grant allows `ratify-change` for the Change's concerns, checked along the grant chain when the mark is written and when it is linted (`guideline:members-and-grants`).
 - **A guardrail may be marked `unsigned_changes_only: true`.** It gates every Change nobody signs (one whose paths require no signature and that carries none), and its pass is what lets that Change merge in place of a signature.
 - **A Change a member signs skips it** (one whose paths require a signature, or that carries one where none is required): held, and reported as not applicable for that reason.
-- **During a signing trial it also runs beside each Change a member signs.** Its findings are recorded (the review report, and the run log's `guardrails.not_blocking`) and never block. A trial is stated in `.engine-review.yaml` as `signing_trial: {started_on, ends_on}`, both days included; opting out early moves `ends_on`, and no key means no trial.
+- **During a signing trial it also runs beside each Change a member signs.** Its findings are recorded (the review report, and the run log's `guardrails.not_blocking`) and never block. A trial is stated in `.engine-configuration/group-managed/repository.yaml` as `signing_trial: {started_on, ends_on}` (`repository.signing_trial`), both days included; opting out early moves `ends_on`, and no key means no trial.
 - **`guardrail:hidden-choice` is the first.** It asks whether the change makes a choice that belongs to a person and leaves it unrecorded. Until Change records exist, it reviews the branch diff and the draft pull request description.
 - **It is measured in use and disabled if it never adds value.** Each run's verdicts, and whether a verdict changed the change, go in the battery's run log. If over a stated span it has never changed a change, it is proposed for disabling.
 - **A guardrail's fixtures measure it.** Changes whose right answer is known, on both sides, are sent to the guardrail by `engine-review run-fixtures`, which reports the hit rate.
@@ -99,7 +99,7 @@ The Change record holds only a member's signature; a Change that needs none carr
 
 ### Select the guardrail only in repositories that stop signing
 
-The guardrail is an ordinary one, selected in `.engine-review.yaml` by a repository that stops signing.
+The guardrail is an ordinary one, selected in `review.guardrails` (`.engine-configuration/engine-managed/review.yaml`) by a repository that stops signing.
 
 **Advantages**
 
@@ -125,12 +125,12 @@ The guardrail gates every Change in every repository.
 
 ## Consequences
 
-- The kernel selects `guardrail:hidden-choice` with `change_signer: person`, so it is held for every kernel Change; new engines start the same way. A section opts out with its own `.engine-review.yaml`.
+- The kernel selects `guardrail:hidden-choice` with `change_signer: person`, so it is held for every kernel Change; new engines start the same way. A section opts out with its own `.engine-configuration/group-managed/review.yaml`.
 - The Change kind is declared in `record-kinds.yaml`, its template offers both sign-offs, and `engine-record new change` creates a draft; lint checks each Change's sign-off against its paths (`CHANGE_SIGN_OFF`, and `CHANGE_UNSIGNED` for a draft).
 - For the kernel, the engines and the shared standards, member `d34b098e-07cd-4331-9010-6bf509f0f0dc` alone signs their Changes until another member is given `ratify-change`. These repositories are linked to no workspace, so their marks name no grant; a signed statement proves the signature (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`).
 - A signature on a Change counts only when a statement its member signed covers it, checked by `engine-review gate` before each merge (`decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`); the battery reads whether the request's Change records carry signatures.
 - `engine-review scope` and the review context name the requirement, the path that decided it and the file that set it; a guardrail run beside a signature is marked `recorded, not blocking`, and the battery's gate skips its findings.
-- No trial is stated in the kernel. When one starts, its dates go in the repository's `.engine-review.yaml`.
+- No trial is stated in the kernel. When one starts, its dates go in the repository's `.engine-configuration/group-managed/repository.yaml` (`repository.signing_trial`).
 - Its ten fixtures live in `tests/fixtures/guardrails/hidden-choice/`. Written by the session that wrote the guardrail, they show it separates their cases, not that it generalizes; fixtures from real Changes should replace them.
 
 ## Authors and Contributors

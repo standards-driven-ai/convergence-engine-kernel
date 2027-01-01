@@ -2,11 +2,13 @@
 
 Two gates, both fail-closed:
 
-1. **Whose content it is.** A repository holding a lint configuration (`.engine-lint.yaml`: the kernel, an engine, a
-   standards repository) is framework content, which never holds personal data, and may be sent. Any other repository
-   is treated as a workspace, a person's or group's own content, and is sent only when its `.engine-review.yaml`
-   records the owner's permission: `closed_questions.workspace_content_permitted_by`, the member's mark with
-   capability `permit-workspace-content`.
+1. **Whose content it is.** An official repository, by the one test of one: it declares itself the kernel, an engine
+   or a standards repository, by the file each carries, and members and grants do not govern it, so it is neither a
+   workspace nor names one (`guideline:members-and-grants` § Where Members and Grants Are Read, 1). Its content is
+   framework content, which never holds personal data, and may be sent. Any other repository is treated as a workspace,
+   a person's or group's own content, and is sent only when its owner has turned on
+   `repository.workspace_content_permitted`, set as `{value: true, enabled_by: mark}` with the mark of a member whose
+   grant holds `permit-workspace-content`.
 2. **Personal details.** Whatever the repository, a request whose text carries a forbidden string (the committed and
    the private lists, `guideline:review-battery` § Selecting Guardrails) is withheld, and the string is never reported.
    The match is made on each string the request sends, as the service reads it, never on an escaped serialization:
@@ -14,18 +16,16 @@ Two gates, both fail-closed:
    a non-ASCII letter, a quote, a backslash, a line break, another case or another composition is still found.
 
 The gates' inputs are read from the **base commit** (the merge base with the target branch), so a change cannot open
-the gate that reviews it, though it may close it: the lint configuration and the permission count only when the base
-and the change both hold them, and the forbidden strings of both count. One the change adds is honored once merged.
+the gate that reviews it, though it may close it: being an official repository and the permission count only when
+the base and the change both hold them, and the forbidden strings of both count. One the change adds is honored once merged.
 """
 
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 
-from convergence_engine_kernel.lint.checks import RatificationMark
+from convergence_engine_kernel.ratification_marks import RatificationMark
 from convergence_engine_kernel.review.hybrid.closed_questions import ChoiceQuestion, ClosedQuestionRequest, YesNoQuestion
-
-FRAMEWORK_MARKER = ".engine-lint.yaml"
 
 
 @dataclass(frozen=True)
@@ -43,9 +43,11 @@ def sending_refusal(gate: DisclosureGate) -> str | None:
     if gate.is_framework_repository or gate.workspace_content_permitted_by is not None:
         return None
     return (
-        f"at the base commit {gate.base_commit[:12]} this repository is not framework content (it has no {FRAMEWORK_MARKER}), so it is "
-        "treated as a workspace, and its owner has not permitted sending it: `closed_questions.workspace_content_permitted_by` "
-        "is missing from its .engine-review.yaml there. A change that adds either is honored once merged, never by the run reviewing it"
+        f"at the base commit {gate.base_commit[:12]} this repository is not framework content (it is no official repository: "
+        "it declares itself neither the kernel, an engine nor a standards repository, or members and grants govern it, as a "
+        "workspace or one naming a workspace), so it is treated as a workspace, and its owner has not permitted sending it: "
+        "`repository.workspace_content_permitted` is not turned on there. A change that turns it on is honored once merged, "
+        "never by the run reviewing it"
     )
 
 

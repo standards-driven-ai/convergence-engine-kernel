@@ -10,6 +10,8 @@ from typing import Any
 import pytest
 import yaml
 
+from convergence_engine_kernel.configuration import read_configuration
+from convergence_engine_kernel.configuration.sources import workspace_directory_file
 from convergence_engine_kernel.context_retrieval import relations
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.index import declarations_in_force, load_catalog, open_current_index
@@ -20,7 +22,6 @@ from convergence_engine_kernel.errors import (
     ModuleResolutionFailed,
     ModulesNotSynced,
 )
-from convergence_engine_kernel.grants.workspaces import WORKSPACE_DIRECTORY_VARIABLE
 from convergence_engine_kernel.lint.cli import main as lint_main
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.findings import Finding
@@ -57,6 +58,7 @@ from tests.test_grants import (
     grant_text,
     member_text,
     write,
+    write_lint,
 )
 from tests.test_grants import WORKSPACE_LINT as GROUP_LINT
 from tests.test_procedures import ARTICLE_RELEASE, RELEASE, SESSION, with_procedures
@@ -158,7 +160,7 @@ def standards(tmp_path: Path, pristine_standards: Path) -> SourceRepository:
 def workspace(tmp_path: Path) -> Path:
     path = tmp_path / "workspace"
     path.mkdir()
-    (path / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+    write_lint(path, WORKSPACE_LINT)
     (path / "use-cases").mkdir()
     return path
 
@@ -168,7 +170,7 @@ def pristine_selected(tmp_path_factory: pytest.TempPathFactory, pristine_standar
     """A workspace that selected the use-case standard module at v1, locked and synced, built once."""
     path = tmp_path_factory.mktemp("selected") / "workspace"
     (path / "use-cases").mkdir(parents=True)
-    (path / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+    write_lint(path, WORKSPACE_LINT)
     add_module(path, "use-case", "standards", "use-case-0.1.0", SourceRepository(pristine_standards).url)
     return path
 
@@ -577,7 +579,7 @@ class TestLintWithTheUseCaseModule:
 
     def test_listed_provider_reports_exactly_the_near_miss_findings(self, selected: Path) -> None:
         workspace = selected
-        (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [use-case]\n", encoding="utf-8")
+        write_lint(workspace, WORKSPACE_LINT + "extensions: [use-case]\n")
         (workspace / "use-cases" / "renew-a-library-loan.md").write_text(example("near-miss"), encoding="utf-8")
         expected = yaml.safe_load((FIXTURE / USE_CASE / "examples/near-miss/expected-findings.yaml").read_text(encoding="utf-8"))
         found = lint_with_modules(workspace)
@@ -588,7 +590,7 @@ class TestLintWithTheUseCaseModule:
 
     def test_listed_provider_passes_the_conforming_example(self, selected: Path) -> None:
         workspace = selected
-        (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [use-case]\n", encoding="utf-8")
+        write_lint(workspace, WORKSPACE_LINT + "extensions: [use-case]\n")
         (workspace / "use-cases" / "renew-a-library-loan.md").write_text(example("conforming"), encoding="utf-8")
         assert lint_with_modules(workspace) == []
 
@@ -600,7 +602,7 @@ class TestLintWithTheUseCaseModule:
     def test_a_provider_check_takes_a_severity(self, selected: Path, capsys: pytest.CaptureFixture[str]) -> None:
         workspace = selected
         config = WORKSPACE_LINT + "extensions: [use-case]\nchecks:\n  USE_CASE_SOURCES: warning\n  USE_CASE_FLOW_LINKS: 'off'\n"
-        (workspace / ".engine-lint.yaml").write_text(config, encoding="utf-8")
+        write_lint(workspace, config)
         (workspace / "use-cases" / "renew-a-library-loan.md").write_text(example("near-miss"), encoding="utf-8")
         assert lint_main([str(workspace), "--all-titles"]) == 1
         output = capsys.readouterr().out
@@ -610,12 +612,12 @@ class TestLintWithTheUseCaseModule:
 
     def test_a_listed_provider_no_module_provides(self, selected: Path) -> None:
         workspace = selected
-        (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [layered-functions]\n", encoding="utf-8")
+        write_lint(workspace, WORKSPACE_LINT + "extensions: [layered-functions]\n")
         with pytest.raises(MalformedRecord, match="no selected or held standard module provides"):
             lint_with_modules(workspace)
 
     def test_a_provider_severity_without_the_module_is_unknown(self, workspace: Path) -> None:
-        (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "checks:\n  USE_CASE_SOURCES: warning\n", encoding="utf-8")
+        write_lint(workspace, WORKSPACE_LINT + "checks:\n  USE_CASE_SOURCES: warning\n")
         with pytest.raises(MalformedRecord, match=r"checks.USE_CASE_SOURCES must be a known check"):
             lint_with_modules(workspace)
 
@@ -627,9 +629,7 @@ class TestLintWithTheUseCaseModule:
 
     def test_the_cache_is_never_linted(self, selected: Path) -> None:
         workspace = selected
-        (workspace / ".engine-lint.yaml").write_text(
-            WORKSPACE_LINT.replace("[use-cases]", "[use-cases, .engine-modules]"), encoding="utf-8"
-        )
+        write_lint(workspace, WORKSPACE_LINT.replace("[use-cases]", "[use-cases, .engine-modules]"))
         assert lint_with_modules(workspace) == []
 
 
@@ -656,7 +656,7 @@ class TestProviderContract:
         def install(program: str, check_ids: list[str] | None = None) -> Path:
             provider_module(standards, program, check_ids)
             select(workspace, standards, "layered-functions", "layered-functions-0.2.0")
-            (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [layered]\n", encoding="utf-8")
+            write_lint(workspace, WORKSPACE_LINT + "extensions: [layered]\n")
             return workspace
 
         return install
@@ -704,9 +704,7 @@ class TestModulesHeldInARepository:
 
     @pytest.fixture
     def held(self, standards: SourceRepository) -> Path:
-        (standards.path / ".engine-lint.yaml").write_text(
-            "governed_dirs: [standard-modules]\nscanned_suffixes: []\nexcluded_dirs: [.git]\n", encoding="utf-8"
-        )
+        write_lint(standards.path, "governed_dirs: [standard-modules]\nscanned_suffixes: []\nexcluded_dirs: [.git]\n")
         return standards.path
 
     def lint_ids(self, root: Path) -> list[str]:
@@ -832,9 +830,7 @@ class TestAProviderTheRepositoryHolds:
 
     def test_a_listed_provider_runs_from_the_tree(self, workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
         self.hold(workspace)
-        (workspace / ".engine-lint.yaml").write_text(
-            WORKSPACE_LINT + "extensions: [own]\nchecks: {OWN_SAMPLE: warning}\n", encoding="utf-8"
-        )
+        write_lint(workspace, WORKSPACE_LINT + "extensions: [own]\nchecks: {OWN_SAMPLE: warning}\n")
         assert lint_main([str(workspace)]) == 0
         assert "WARN OWN_SAMPLE x.md: from the tree" in capsys.readouterr().out
 
@@ -846,7 +842,7 @@ class TestAProviderTheRepositoryHolds:
         provider_module(standards, "def check_records(root, module_root, record_paths):\n    return []\n")
         select(workspace, standards, "layered-functions", "layered-functions-0.2.0")
         self.hold(workspace, provider_slug="layered")
-        (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT + "extensions: [layered]\n", encoding="utf-8")
+        write_lint(workspace, WORKSPACE_LINT + "extensions: [layered]\n")
         with pytest.raises(MalformedRecord, match="offered by more than one standard module"):
             lint_with_modules(workspace)
 
@@ -957,7 +953,7 @@ class TestWhatAModuleBringsToLint:
         )
         standards.commit("A rulings standard module")
         select(workspace, standards, "rulings", release(standards, "rulings"))
-        (workspace / ".engine-lint.yaml").write_text(WORKSPACE_LINT.replace("[use-cases]", "[rulings]"), encoding="utf-8")
+        write_lint(workspace, WORKSPACE_LINT.replace("[use-cases]", "[rulings]"))
         (workspace / "rulings").mkdir()
         return workspace
 
@@ -1177,7 +1173,7 @@ class TestSigningAModuleKind:
     def group(self, tmp_path: Path, delegated_capability: str = QUALIFIED) -> Path:
         """The group's workspace, which holds the members and grants and selects no standard module, committed."""
         root = tmp_path / "group"
-        write(root, ".engine-lint.yaml", GROUP_LINT)
+        write_lint(root, GROUP_LINT)
         write(root, "workspace.yaml", WORKSPACE_IDENTITY)
         write(root, "members/founder.md", member_text(ROOT_HOLDER, "founder"))
         write(root, "members/editor.md", member_text(DELEGATE, "editor"))
@@ -1189,11 +1185,10 @@ class TestSigningAModuleKind:
 
     def with_group_grants_and_a_use_case(self, root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, group: Path) -> Path:
         """`root` with the group's workspace named as the one holding its grants, and found through this machine's directory."""
-        (root / ".engine-lint.yaml").write_text(WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n", encoding="utf-8")
+        write_lint(root, WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n")
         (root / self.USE_CASE_PATH).write_text(example("conforming"), encoding="utf-8")
-        directory = tmp_path / "workspaces.yaml"
+        directory = workspace_directory_file(None)
         directory.write_text(f"workspaces:\n  - {{workspace_uuid: {WORKSPACE}, path: {group}}}\n", encoding="utf-8")
-        monkeypatch.setenv(WORKSPACE_DIRECTORY_VARIABLE, str(directory))
         return root
 
     def ratify(self, root: Path, member_uuid: str, grant_uuid: str, record: str = USE_CASE_PATH) -> int:
@@ -1250,7 +1245,7 @@ class TestSigningAModuleKind:
 
     def test_a_bare_grant_entitles_a_mark_where_the_module_is_selected(self, selected: Path) -> None:
         lint_configuration = WORKSPACE_LINT.replace("[use-cases]", "[use-cases, members, grants]")
-        (selected / ".engine-lint.yaml").write_text(lint_configuration + "workspace_identity_file: workspace.yaml\n", encoding="utf-8")
+        write_lint(selected, lint_configuration + "workspace_identity_file: workspace.yaml\n")
         write(selected, "workspace.yaml", WORKSPACE_IDENTITY)
         write(selected, "members/founder.md", member_text(ROOT_HOLDER, "founder"))
         root_statement = self.statement("grant-capability", "confirm-use-case")
@@ -1308,18 +1303,16 @@ class TestSigningAModuleKind:
         assert [(requirement.path, requirement.acceptable) for requirement in needed] == [(path, frozenset({ROOT_HOLDER}))]
 
     @pytest.mark.parametrize("project_names_the_group", [True, False])
-    def test_ratify_in_a_project_reads_the_projects_own_lint_configuration(
+    def test_ratify_in_a_project_reads_the_projects_own_lint_settings(
         self, workspace: Path, standards: SourceRepository, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, project_names_the_group: bool
     ) -> None:
-        """Only the project's own .engine-lint.yaml names where its grants are held here, so ratify finds the grant through it."""
+        """Only the project's own lint settings name where its grants are held here, so ratify finds the grant through it."""
         (workspace / "products").mkdir()
         add_module(workspace, "use-case", "standards", "use-case-0.1.0", standards.url, project="products")
         root = self.with_group_grants_and_a_use_case(workspace, tmp_path, monkeypatch, self.group(tmp_path))
-        (root / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+        write_lint(root, WORKSPACE_LINT)
         if project_names_the_group:
-            (root / "products/.engine-lint.yaml").write_text(
-                WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n", encoding="utf-8"
-            )
+            write_lint(root / "products", WORKSPACE_LINT + f"members_and_grants_workspace_uuid: {WORKSPACE}\n")
         record = f"products/{self.USE_CASE_PATH}"
         (root / record).parent.mkdir(parents=True)
         (root / self.USE_CASE_PATH).rename(root / record)
@@ -1522,9 +1515,7 @@ class TestFacets:
 
     def test_the_holding_repository_lints_clean_and_finds_a_stray_part(self, facet_standards: SourceRepository) -> None:
         held = facet_standards.path
-        (held / ".engine-lint.yaml").write_text(
-            "governed_dirs: [standard-modules]\nscanned_suffixes: []\nexcluded_dirs: [.git]\n", encoding="utf-8"
-        )
+        write_lint(held, "governed_dirs: [standard-modules]\nscanned_suffixes: []\nexcluded_dirs: [.git]\n")
         # The facet registry is a standard like any vocabulary, so it names its Decision; that rule is not the subject here.
         assert [finding for finding in lint_with_modules(held) if finding.check_id != "STANDARD_BACKED"] == []
         stray = held / "standard-modules/general/http-apis/conditional-parts/edge-network-cdn/standard.md"
@@ -1532,3 +1523,46 @@ class TestFacets:
         stray.write_text("## At the edge\n")
         found = [(finding.check_id, finding.message) for finding in lint_with_modules(held)]
         assert ("FACET_MANIFEST", "conditional_parts names no entry for the facet instance edge-network-cdn") in found
+
+
+class TestModuleConfiguration:
+    def locked_directory(self, root: Path) -> Path:
+        lock = yaml.safe_load((root / LOCK_FILE).read_text())
+        entry = lock["modules"][0]
+        return module_directory(root, entry["module_uuid"], entry["commit"])
+
+    def declare_configuration(self, root: Path, folder: str = "configuration") -> Path:
+        """Declare the cached module's configuration folder in its manifest (`provides.configuration`) and return the folder."""
+        manifest_path = self.locked_directory(root) / "module.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text())
+        manifest.setdefault("provides", {})["configuration"] = folder
+        manifest_path.write_text(yaml.safe_dump(manifest, sort_keys=False))
+        held = self.locked_directory(root) / folder
+        held.mkdir(parents=True, exist_ok=True)
+        return held
+
+    def test_a_selected_modules_configuration_is_read_in_its_layer(self, selected: Path) -> None:
+        assert read_configuration(selected).get("harness.grade_fallback_order").value == "more-capable-first"
+        (self.declare_configuration(selected) / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        found = read_configuration(selected).get("harness.grade_fallback_order")
+        assert found.value == "less-capable-first" and found.sources[-1].layer == "module"
+
+    def test_the_declared_folder_is_the_one_read(self, selected: Path) -> None:
+        (self.declare_configuration(selected, "defaults") / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        assert read_configuration(selected).get("harness.grade_fallback_order").value == "less-capable-first"
+
+    def test_configuration_a_module_does_not_declare_is_not_read(self, selected: Path) -> None:
+        held = self.locked_directory(selected) / "configuration"
+        held.mkdir(parents=True)
+        (held / "harness.yaml").write_text("grade_fallback_order: less-capable-first\n")
+        assert read_configuration(selected).get("harness.grade_fallback_order").value == "more-capable-first"
+
+    def test_a_key_a_module_may_not_set_is_refused(self, selected: Path) -> None:
+        (self.declare_configuration(selected) / "review.yaml").write_text("base: elsewhere\n")
+        with pytest.raises(MalformedRecord, match="is not set here"):
+            read_configuration(selected).get("review.base")
+
+    def test_a_locked_module_missing_from_the_cache_stops_the_read(self, selected: Path) -> None:
+        shutil.rmtree(self.locked_directory(selected))
+        with pytest.raises(ModulesNotSynced, match="engine-module sync"):
+            read_configuration(selected)

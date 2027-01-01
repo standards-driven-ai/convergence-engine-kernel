@@ -14,8 +14,9 @@ from pathlib import Path
 
 from convergence_engine_kernel import yaml_loading
 from convergence_engine_kernel.lint.config import read_config
-from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
+from convergence_engine_kernel.lint.runner import lint_repository
 from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.vocabularies import kernel_vocabularies
 
 SECTIONS = (
     "\n## Challenge Statement\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Rationale\n\nBecause.\n\n**When to revisit:** never.\n\n"
@@ -32,7 +33,8 @@ def record_uuid(number: int) -> str:
 
 def write_repository(root: Path, count: int) -> None:
     (root / "decisions/2026/11").mkdir(parents=True)
-    (root / ".engine-lint.yaml").write_text(CONFIG)
+    (root / ".engine-configuration/engine-managed").mkdir(parents=True)
+    (root / ".engine-configuration/engine-managed/lint.yaml").write_text(CONFIG)
     rows = []
     for number in range(count):
         slug, title = f"2026-11-25-synthetic-record-{number}", f"Synthetic record {number}"

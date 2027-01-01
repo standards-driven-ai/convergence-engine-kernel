@@ -16,14 +16,14 @@ The shared kernel every convergence engine is built on. Today it holds the recor
 - **A change another repository owns** is made there, on its own branch and pull request, and never copied here; each pull request links the other. A dependent pull request may pin an unmerged kernel commit only as a draft, linked both ways, with the kernel pull request merged by a merge commit and the pin moved after it (`guideline:repository-routing` § Pinning an Unmerged Kernel Commit). So kernel pull requests are merged with a merge commit.
 - **Records are created by the tools**, never by hand-typed UUIDs: `task record -- new decision|backlog|registry|guardrail|guideline|member|grant|change|assumption|objection|waiver …` (`--help` on each), `task record -- mint-uuid standing|time-ordered`. A record is signed only with `task record -- ratify …`, which checks the member's grant as it writes the mark (`guideline:members-and-grants`). The header rules: `artifact-types/registry.md` § The Record Header.
 - **Content is a record of a registered kind**, from its template, at its kind's home; never a free-form page such as a `docs/` file (`decision:2026-12-06-content-uses-the-registered-record-kinds`; lint: `CONTENT_OUTSIDE_KINDS`).
-- **One home per fact.** Vocabularies live in `registries/`, record templates in `templates/records/`, the engine repository templates in `templates/engine-repository/`. The Python package reads them from there (an installed kernel carries copies made at build time). Never copy them into code.
+- **One home per fact.** Vocabularies live in `registries/`, each setting's description and facts in `registry:configuration-keys`, the kernel's default settings in `configuration-defaults/`, record templates in `templates/records/`, the engine repository templates in `templates/engine-repository/`. The Python package reads them from there (an installed kernel carries copies made at build time). Never copy them into code.
 - **Changing what engines receive.** A change to `templates/` or `registries/` reaches an engine only when it moves its pinned kernel commit. The engine repository templates end in `.tmpl`; a path part starting `dot-` becomes a dot-file.
 - **Tools.** Kernel tools are named `engine-…`; an engine's own tools take the engine's slug. Subcommands for different kinds of work, arguments for how it is done.
 - **Supply chain.** Exact pins, `uv.lock` committed, `exclude-newer` at least 14 days back (`pyproject.toml`). Install frozen. Python is 3.14 (`.python-version`), whatever the machine's global pin.
 - **uv's cache lives in the repository** (`.uv-cache/`, git-ignored), so git applies this tree's configuration to uv's own clones. Run uv through `task`, or from the repository root.
 - **Python checks.** ruff lints and formats; mypy (strict) is the type gate and ty runs beside it (`task check`).
 - **Commit as you go.** The pre-commit hook runs lint, the reviewer-file check, ruff, mypy and ty, and reports every failure; `task pre-commit` adds the tests, runs before a pull request, and runs in CI on every pull request.
-- **Review battery.** Run the `review-battery` skill once, when the work is ready to merge: committed, and ratified or signed off where that is required (`guideline:review-battery` § When the Battery Runs). After changing a guardrail, `.engine-review.yaml` or `templates/review-agents/`, run `task review -- write-reviewers`, then `task harness -- install` so the harness has the rendered agents.
+- **Review battery.** Run the `review-battery` skill once, when the work is ready to merge: committed, and ratified or signed off where that is required (`guideline:review-battery` § When the Battery Runs). After changing a guardrail, a `review.*` setting or `templates/review-agents/`, run `task review -- write-reviewers`, then `task harness -- install` so the harness has the rendered agents.
 
 ## Navigation
 
@@ -37,6 +37,7 @@ The shared kernel every convergence engine is built on. Today it holds the recor
 | Shared terms: discipline, standard module, engine, kernel | `registries/terms.md` |
 | Vocabularies | `registries/registry.md` |
 | Members, grants and signing a record | `guideline:members-and-grants` |
+| Settings: what each key means; the kernel's defaults; this repository's values; the value that applies | `registry:configuration-keys` (`guideline:configuration`); `configuration-defaults/`; `.engine-configuration/`; `engine-config get KEY --explain` |
 | Guardrails; how the review battery runs | `guardrails/registry.md`; `guideline:review-battery` |
 | How the kernel's work is done: its standards | `guidelines/registry.md` |
 | Why the kernel is shaped this way | `decisions/registry.md` |

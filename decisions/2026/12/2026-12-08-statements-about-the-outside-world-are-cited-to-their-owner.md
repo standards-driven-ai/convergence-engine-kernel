@@ -82,7 +82,7 @@ No new standard or guardrail; reviewers judge sourcing as they read citations.
 
 ## Consequences
 
-- The kernel's `.engine-review.yaml` and the scaffold's starting selection select `guardrail:external-claims` on every surface; `engine-review write-reviewers` generates its reviewer.
+- The kernel's `review.guardrails` (`configuration-defaults/review.yaml`) and the scaffold's starting selection select `guardrail:external-claims` on every surface; `engine-review write-reviewers` generates its reviewer.
 - `kernel_hybrid_guardrails()` gains the external-claims check, with its tests and fixtures in `tests/fixtures/guardrails/external-claims/`.
 - Texts already in the kernel that state outside facts without a citation are found as they are next changed, not swept now; a statement already marked `TODO(verify)` stays an open item.
 - An engine that ran its own copy of this guardrail deletes it and selects the kernel's.

@@ -28,7 +28,7 @@ Seven measures show where the engines spend a person's attention or tokens witho
 
 **The seven measures are recorded locally, from a session's events and what the repository already holds.**
 
-1. **Switched per member.** Each measure has its own switch under `advanced.measurement` in `group-configuration.yaml`, off by default, named and described in `registry:measures`; a member turns on the ones they want in their own `members.{member_uuid}` section. `engine-measure --member-uuid` records and reports a measure only when that member's switch is on, and names each one that is off with the switch that turns it on.
+1. **Switched per member.** Each measure has its own switch under `advanced.measurement` in `group-configuration.yaml` (now `measurement.*`, in the group workspace's `.engine-configuration/group-managed/`), off by default, named and described in `registry:measures`; a member turns on the ones they want in their own `members.{member_uuid}` section (now `members/{member_uuid}/measurement.yaml`). `engine-measure --member-uuid` records and reports a measure only when that member's switch is on, and names each one that is off with the switch that turns it on.
 2. **Events only where nothing else holds the fact.** A session records four kinds of event with `engine-measure record`: its intake attestation, each request and its outcome, each question a standard already answered, and each blind-reader comparison. The review battery skill says when.
 3. **The rest is computed from what exists.** New Decisions come from each Decision's `decided_on` and mark; work sent back from the run logs' catches; unused standards from the context tool's call logs in every worktree and the citations in tracked files.
 4. **Local and ignored.** Events go to one log in the main checkout's `.engine-measures/`, which ignores itself, shared by every worktree; nothing is committed or sent.
@@ -144,8 +144,8 @@ Every measure that costs tokens or time has its own switch under `advanced`, off
 
 ## Consequences
 
-- Each measurement the engines add declares its switch under `advanced.measurement` in the group's `group-configuration.yaml`, off by default, unless it is lightweight and local. The first is `advanced.measurement.battery_costs`, which `engine-review report-costs` reads before it reports (`guideline:configuration` § Measurement Settings).
-- Each measure's switch is an option of `group-configuration.yaml` (`registry:configuration-keys`); a member who wants the measures turns them on in their own section.
+- Each measurement the engines add declares its switch under `advanced.measurement` in the group's `group-configuration.yaml` (now `measurement.*`, in the group workspace's `.engine-configuration/group-managed/`), off by default, unless it is lightweight and local. The first is `advanced.measurement.battery_costs` (now `measurement.battery_costs`), which `engine-review report-costs` reads before it reports (`guideline:configuration` § Measurement Settings).
+- Each measure's switch is an option of `group-configuration.yaml` (now a `measurement.*` setting of the group workspace's `.engine-configuration/group-managed/`; `registry:configuration-keys`); a member who wants the measures turns them on in their own section.
 - A steward that invites sharing states what is shared and that it is anonymous, and records the group's opt-in in the same workspace.
 - `engine-measure report` computes only the measures switched on for the member, and names the rest with their switches.
 - The review battery skill gains a step that records the events.
