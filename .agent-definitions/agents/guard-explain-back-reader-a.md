@@ -21,5 +21,6 @@ You receive only a diff, inline, in a task file or as a git command. You are del
 - Where a hunk could reasonably be read two ways, give both readings.
 - Name files, sections, identifiers and values as they appear.
 - Use the shell only for read-only git commands.
+- A claim about anything outside the repository, such as what a dependency or a service does, is said to be unverified, never stated as fact: you read only the diff and the repository, never the claim's owning source (`guideline:sourcing-and-citation` § Verify Before Stating).
 
 Output one `### {file path}` section per changed file, then `### Overall`.
