@@ -15,6 +15,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Requirements"}
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Signing a Standard Module's Kinds"}
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "What a Selecting Repository May Change"}
+  - {document_kind: decision, document_uuid: 6777f180-6749-4e44-9290-3dd3dd83cfa1, document_title: "A release tag is the slug of what is released and its version, annotated and never moved", backs_section: "Releases"}
 ---
 
 # Standard modules

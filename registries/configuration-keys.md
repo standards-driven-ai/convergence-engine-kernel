@@ -21,6 +21,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: ".engine-harness.local.yaml"}
   - {document_kind: decision, document_uuid: 9200f158-0251-4a0e-9206-8fda4b99ab6c, document_title: "A document names its harness, its effort, a delegate and a known model, or why what made it is not known", backs_section: "known-models.yaml"}
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "machine.yaml"}
+  - {document_kind: decision, document_uuid: 6777f180-6749-4e44-9290-3dd3dd83cfa1, document_title: "A release tag is the slug of what is released and its version, annotated and never moved", backs_section: "selected-modules.yaml"}
 ---
 
 # Configuration Keys
