@@ -9,6 +9,7 @@ import pytest
 from convergence_engine_kernel.documents.ratify import record_correction
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.checks import DocumentSummary, mark_problems
+from convergence_engine_kernel.lint.findings import CHECK_IDS
 from convergence_engine_kernel.lint.mark_corrections import (
     check_mark_corrections,
     correction_problem,
@@ -166,6 +167,9 @@ class TestTheLintCheck:
         with_corrections(marked, "f" * 40)
         findings = check_mark_corrections(marked, [summary_of(marked)])
         assert len(findings) == 1 and "is not a commit in this history" in findings[0].message
+
+    def test_its_findings_carry_a_check_the_configuration_knows(self) -> None:
+        assert "MARK_CORRECTION" in CHECK_IDS
 
     def test_a_mark_with_no_corrections_is_not_read(self, tmp_path: Path) -> None:
         summary = DocumentSummary(

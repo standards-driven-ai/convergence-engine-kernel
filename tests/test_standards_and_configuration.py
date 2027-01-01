@@ -1,6 +1,7 @@
 """STANDARD_BACKED, STORED_STANDING and CONFIGURATION_DESCRIBED: a standard names its Decision, stores no draft standing (it is
 draft until a Decision backing it is ratified), and every configuration key is described."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -118,6 +119,21 @@ class TestStoredStanding:
     def test_standard_backed_cannot_be_lowered_or_waived(self) -> None:
         assert "STANDARD_BACKED" in FAIL_CLOSED_CHECK_IDS
         assert "DRAFT_AFTER_RATIFICATION" not in CHECK_IDS and "STORED_STANDING" in CHECK_IDS
+
+
+class TestEveryReportedCheckIsKnown:
+    """A finding whose check the configuration does not know crashes lint when it filters by severity, and only when the
+    check reports something, so a check that passes where it was written still breaks where it first fails."""
+
+    def test_every_check_a_module_reports_is_a_known_check(self) -> None:
+        source = Path(lint_config.__file__).parents[1]
+        reported = {
+            (match[1], str(path.relative_to(source)))
+            for path in source.rglob("*.py")
+            for match in re.finditer(r'Finding\(\s*"([A-Z_]+)"', path.read_text(encoding="utf-8"))
+        }
+        assert reported, "the scan found no findings, so it reads the wrong place"
+        assert sorted(entry for entry in reported if entry[0] not in CHECK_IDS) == []
 
 
 class TestLivingStanding:
