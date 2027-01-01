@@ -1,7 +1,7 @@
 ---
 change_uuid: 01a2cca7-b683-74f9-9dd6-2363b268d173
-change_slug: backlog-records-tiers-for-the-standards-repositorys-statements
-title: "The backlog records the standards repository assigning a tier to each of its statements"
+change_slug: tiering-the-standards-repositorys-statements-is-the-standards-repositorys-backlog
+title: "The standards repository's backlog, not the kernel's, records tiering its statements"
 document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [session-conduct]
@@ -11,7 +11,7 @@ requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
 ---
 
-# The backlog records the standards repository assigning a tier to each of its statements
+# The standards repository's backlog, not the kernel's, records tiering its statements
 
 ## Change
 
