@@ -6,7 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [decision-records, efficiency, guardrails]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [bced71adb972646ab714b5a409f2d737f8f7386b]}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [bced71adb972646ab714b5a409f2d737f8f7386b, bbf50ad55cd84eaa40e236babc38054845981a68]}
 revises:
   - {document_kind: decision, document_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac, document_title: "A Decision carries its reasons in its options and Rationale, and documents hold only what serves them", section: Decision}
 cites_guardrails:

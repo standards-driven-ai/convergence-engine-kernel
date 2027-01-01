@@ -6,7 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [vocabulary]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [bced71adb972646ab714b5a409f2d737f8f7386b]}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [bced71adb972646ab714b5a409f2d737f8f7386b, bbf50ad55cd84eaa40e236babc38054845981a68]}
 cites_decisions:
   - {document_kind: decision, document_uuid: 88294f26-be96-4ec4-a03b-4eff6c48851d, document_title: "One term, standard module: the standards package is retired"}
   - {document_kind: decision, document_uuid: b11ead33-0643-4957-91a0-a56eea34905f, document_title: "Until a repository's first release tag, the document tools carry out the foundation-work allowance"}
