@@ -6,7 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [change-control]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [70cdb5930908dc18830be8b18d5939f516351ac1]}
 revises:
   - {document_kind: decision, document_uuid: 3065a003-846a-4c46-b5d7-f07d11eec8d0, document_title: "Each commit names its one Change by trailer, chosen by a fixed rule", section: Decision}
 cites_decisions:
