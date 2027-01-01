@@ -14,6 +14,7 @@ conforms_to:
   - {document_kind: guideline, document_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, document_title: "Shapes and Migrations", section: "Changing a Shape", version: v2+931cb2}
   - {document_kind: guideline, document_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, document_title: "Shapes and Migrations", section: "Migrating", version: v2+931cb2}
   - {document_kind: registry, document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, document_title: "Document Kinds and the Document Header", section: "Kinds", version: v9+931cb2}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
 ---
 
 # Every governed file is a document, a record is an account written at the time, and written_by names who wrote it
