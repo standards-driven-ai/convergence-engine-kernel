@@ -39,11 +39,11 @@ cites_backlog_items:
 
 ### Built on 2027-01-01, and what stays open
 
-Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources` (`artifact-types/registry.md` § Source): the kernel kind `source`, sealed and time-ordered, at `sources/{YYYY}/{MM}/{DD}/{words}.md`, in any repository; `source_form` from `registry:source-forms` with the eight starter forms; the required `source` field, as text (no kernel kind declares another field of that name, and the first engine built holds the same meaning in text, so one type per field holds); subjects in `bears_on_decisions`, `bears_on_changes` and `bears_on_backlog_items`; one template; `engine-document new source`, taking what was received from `--content-file`; `SOURCE_UNEDITED`, comparing the text after the header with the commit that first added the file; `cited_sources` on a fact limited to sources.
+Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`: the kernel kind `source` with its form, `source` field, subjects by link, one template, `engine-document new source` and `SOURCE_UNEDITED`, and `cited_sources` limited to sources (`artifact-types/registry.md` § Source).
 
 Open, each waiting on a ruling or on work named here:
 
-- **Standing and fading.** A sealed kind stores no standing; a source's would be computed from later records, like a Decision's, and read by the context tool to leave a source out of usual requests. The values are not ruled; candidates: `current`, `superseded` (by a later reading) and `discarded`, reusing the first engine's knowledge statuses where the meaning matches.
+- **Standing and fading.** A sealed kind stores no standing; a source's would be computed from later records, like a Decision's, and read by the context tool to leave a source out of usual requests. The values are not ruled; candidates: `current`, `superseded` (by a later reading) and `discarded` (§ Where It Came From, Standing values).
 - **The privacy gate** in § Where It Came From below, with `repository: workspace` or a per-source marking; today a source may sit in any repository, which the kernel's own sources need.
 - **A template per form**, or one template with a part per form: one template serves while no form has fields of its own.
 - **The ninth form**, for a test result (`guideline:sourcing-and-citation` § Where No Documentation Says, Test, 3); its name is not ruled (`test-result` is the name this item uses).

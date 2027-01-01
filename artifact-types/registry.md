@@ -289,7 +289,7 @@ What a tool saved as it was received: a page, a document, a statement, a report,
 - **Never edited.** Sealed, and signed by no capability. Its text after the header is what was received, and once committed it is never edited (`SOURCE_UNEDITED`, which compares it with the commit that first added the file); what was received later is a new source. The header is kept by the tools, which migrate it with its kind.
 - **Home:** `sources/{YYYY}/{MM}/{DD}/{words}.md`. Created with `task document -- new source --slug … --title … --form … --source … --content-file PATH [--bears-on <uuid>]`, which writes the file's text after the title as it is.
 - **Sections:** none: after its title, the source holds what was received.
-- **Not built yet** (`backlog:source-documents`): its standing and fading from usual context, the privacy gate, a template per form, a form for a test result, and the topics a workspace owns.
+- **Not built yet** (`backlog:source-documents`): its standing and fading from usual context, the privacy gate, a template per form, a form for a test result, the topics a workspace owns, subject kinds beyond Decisions, Changes and backlog items, prose checks that skip received text, binary items, and a command that fetches and saves a source.
 
 ## Run Log
 
