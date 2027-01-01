@@ -6,7 +6,7 @@ document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [change-control]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [70cdb5930908dc18830be8b18d5939f516351ac1]}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [70cdb5930908dc18830be8b18d5939f516351ac1, 2b6e034d35ae6f7e992346900275184fff070901]}
 revises:
   - {document_kind: decision, document_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, document_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release", section: Decision}
   - {document_kind: decision, document_uuid: f0316a5d-1714-4799-96db-491c2562ff5b, document_title: "The kernel keeps a local version index, and every clone turns on git's changed-path filters", section: Decision}
