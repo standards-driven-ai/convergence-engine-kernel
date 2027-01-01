@@ -37,6 +37,24 @@ cites_backlog_items:
 
 ## Context to Resume
 
+### Built on 2027-01-01, and what stays open
+
+Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources` (`artifact-types/registry.md` § Source): the kernel kind `source`, sealed and time-ordered, at `sources/{YYYY}/{MM}/{DD}/{words}.md`, in any repository; `source_form` from `registry:source-forms` with the eight starter forms; the required `source` field, as text (no kernel kind declares another field of that name, and the first engine built holds the same meaning in text, so one type per field holds); subjects in `bears_on_decisions`, `bears_on_changes` and `bears_on_backlog_items`; one template; `engine-document new source`, taking what was received from `--content-file`; `SOURCE_UNEDITED`, comparing the text after the header with the commit that first added the file; `cited_sources` on a fact limited to sources.
+
+Open, each waiting on a ruling or on work named here:
+
+- **Standing and fading.** A sealed kind stores no standing; a source's would be computed from later records, like a Decision's, and read by the context tool to leave a source out of usual requests. The values are not ruled; candidates: `current`, `superseded` (by a later reading) and `discarded`, reusing the first engine's knowledge statuses where the meaning matches.
+- **The privacy gate** in § Where It Came From below, with `repository: workspace` or a per-source marking; today a source may sit in any repository, which the kernel's own sources need.
+- **A template per form**, or one template with a part per form: one template serves while no form has fields of its own.
+- **The ninth form**, for a test result (`guideline:sourcing-and-citation` § Where No Documentation Says, Test, 3); its name is not ruled (`test-result` is the name this item uses).
+- **Workspace topics**, which need a vocabulary a workspace holds and the kernel reads.
+- **More subject kinds** than Decisions, Changes and backlog items, each a `bears_on_{plural}` field added when a source needs it.
+- **Received text and prose checks.** Lint's checks of prose (citations, forbidden terms, links) also read a source's received text, which cannot be edited to satisfy them; a source holding such text needs those checks to skip it.
+- **Binary items** (a PDF, an image) have no Markdown body; a source of one needs a file the document owns beside it.
+- **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
+
+### Where It Came From
+
 Found during: Planning, 2026-12-04.
 
 - **Where it came from.** A joint proposal on classifying sources (researcher and critic, 2026-12-02), which describes private sources and so is never copied into an engine or kernel repository. Its recommendations were agreed on 2026-12-04 with these changes: the `source` field above is added; building before launch replaces the proposal's position that nothing needs building before launch; flat fields rather than a `classifications` map are acceptable; private information stays private. Examples of one-off sources that should have no form were also requested; none is recorded yet.

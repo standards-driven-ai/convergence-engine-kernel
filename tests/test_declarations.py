@@ -109,7 +109,7 @@ class TestKernelDeclaration:
     def test_the_kernel_declaration_passes_its_own_checks(self) -> None:
         assert check_declaration(kernel_raw()) == []
 
-    def test_every_kernel_kind_states_its_side_and_the_records_are_the_ten_account_kinds(self) -> None:
+    def test_every_kernel_kind_states_its_side_and_the_records_are_the_eleven_account_kinds(self) -> None:
         kinds = kernel_raw()["kinds"]
         assert all(isinstance(kind["is_record"], bool) and kind["record_reason"] for kind in kinds)
         assert {kind["name"] for kind in kinds if kind["is_record"]} == {
@@ -119,6 +119,7 @@ class TestKernelDeclaration:
             "objection",
             "waiver",
             "ask",
+            "source",
             "attestation",
             "grant",
             "procedure_run",
@@ -146,6 +147,7 @@ class TestKernelDeclaration:
             "tension",
             "consideration",
             "fact",
+            "source",
             "member",
             "grant",
         )

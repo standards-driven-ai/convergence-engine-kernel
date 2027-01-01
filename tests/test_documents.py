@@ -16,6 +16,7 @@ from convergence_engine_kernel.documents.create import (
     create_guideline,
     create_principle,
     create_registry,
+    create_source,
     find_document,
 )
 from convergence_engine_kernel.documents.render import (
@@ -89,7 +90,11 @@ class TestCreate:
         assert lint_clean(engine_repository)
 
     def test_a_document_whose_kind_a_backlog_item_does_not_cite_is_refused(self, engine_repository: Path) -> None:
-        fact = create_fact(engine_repository, "a-fact", "A fact", DAY, [index_uuid(engine_repository)], recheck_when="never")
+        source = create_source(
+            engine_repository, "read", "Read", "statement", "a member, 2026-11-25", "Said.\n", mint=lambda: fixed_uuid(1, 7)
+        )
+        fact = create_fact(engine_repository, "a-fact", "A fact", DAY, [fixed_uuid(1, 7)], recheck_when="never")
+        assert source.exists()
         fact_uuid = fact.read_text().splitlines()[1].split(": ")[1]
         with pytest.raises(InvalidArgument, match="declares no cites_facts"):
             backlog_item(engine_repository, "b", cited=[fact_uuid])

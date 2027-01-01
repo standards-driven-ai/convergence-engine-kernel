@@ -143,6 +143,7 @@ from convergence_engine_kernel.lint.repository_checks import (
     parse_index_registry,
 )
 from convergence_engine_kernel.lint.scope_checks import check_change_scopes, check_scopes_resolve
+from convergence_engine_kernel.lint.source_checks import check_sources_unedited
 from convergence_engine_kernel.lint.table_checks import table_order_problems
 from convergence_engine_kernel.lint.term_checks import check_overridden_phrases, check_overrides, declared_overrides, overridable_terms
 from convergence_engine_kernel.lint.text_checks import (
@@ -1453,6 +1454,7 @@ def lint_scope(
     findings.extend(check_unique_slugs(local))
     findings.extend(_check_references(files, kinds, vocabularies, local, by_uuid, deleted))
     findings.extend(check_mark_corrections(files.root, local))
+    findings.extend(check_sources_unedited(files.root, local))
     findings.extend(check_relationships(local, installed, by_uuid))
     findings.extend(check_decision_principles(local, config.decisions_require_principles, DECISION_REGISTRY))
     held_module_roots = module_roots(files.paths)

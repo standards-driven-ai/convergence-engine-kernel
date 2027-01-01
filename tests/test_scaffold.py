@@ -90,6 +90,7 @@ EXPECTED_FILES = sorted(
         "templates/documents/pattern.template.md",
         "templates/documents/principle.template.md",
         "templates/documents/registry.template.md",
+        "templates/documents/source.template.md",
         "templates/documents/tension.template.md",
         "templates/documents/waiver.template.md",
     ]

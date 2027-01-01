@@ -39,7 +39,8 @@ def test_every_kernel_kind_states_a_schema_version() -> None:
     raised["backlog_item"] += 1
     # then the document keys and written_by: one more on every kind but a procedure run and a run log, and a Change and an
     # Assumption, which the same unreleased kernel raises to 2 already
-    for name in {kind["name"] for kind in kernel_declared_kinds()} - {"assumption", "change", "procedure_run", "run_log"}:
+    # A source, declared after these rises, starts at 1
+    for name in {kind["name"] for kind in kernel_declared_kinds()} - {"assumption", "change", "procedure_run", "run_log", "source"}:
         raised[name] = raised.get(name, 1) + 1
     assert all(kind["document_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
     kinds = kernel_kinds().kinds

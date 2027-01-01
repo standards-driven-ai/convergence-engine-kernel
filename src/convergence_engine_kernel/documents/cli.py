@@ -38,6 +38,7 @@ from convergence_engine_kernel.documents.create import (
     create_pattern,
     create_principle,
     create_registry,
+    create_source,
     create_tension,
     create_waiver,
     find_document,
@@ -74,6 +75,16 @@ def _date(text: str) -> datetime.date:
         return datetime.date.fromisoformat(text)
     except ValueError as error:
         raise argparse.ArgumentTypeError(f"`{text}` is not a date (YYYY-MM-DD)") from error
+
+
+def _received_content(path: Path) -> str:
+    """The text a source holds as received, read from the file a tool saved it to. Effect: reads the file."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise InvalidArgument(f"--content-file {path} is not UTF-8 text; a source holds text as received") from error
+    except OSError as error:
+        raise InvalidArgument(f"--content-file {path} cannot be read: {error.strerror}") from error
 
 
 PATTERN_TYPES = "pattern-types"
@@ -442,6 +453,23 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     fact.add_argument("--recheck-on", type=_date, default=None, help="the day after which it is rechecked")
     fact.add_argument("--recheck-when", default=None, help="the event that would change it")
     _add_scope_argument(fact)
+
+    source = kinds.add_parser(
+        "source", help="a source saved as received, at sources/{YYYY}/{MM}/{DD}/{slug}.md; never edited once committed"
+    )
+    source.add_argument("--slug", required=True, help="words joined by hyphens; the folders name the UTC day its UUID is minted")
+    source.add_argument("--title", required=True, help="what the source is, in a few words; becomes its H1")
+    source.add_argument("--form", required=True, help="what was saved: a value from registry:source-forms")
+    source.add_argument(
+        "--source", required=True, help="where its information came from: a URL or a part of a page with the time it was read, and so on"
+    )
+    source.add_argument(
+        "--content-file", required=True, type=Path, help="the file holding what was received, written after the title as is"
+    )
+    source.add_argument(
+        "--bears-on", action="append", default=[], help="the UUID of a Decision, Change or backlog item it is about (repeat)"
+    )
+    _add_scope_argument(source)
     pattern = kinds.add_parser("pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md")
     pattern.add_argument("--slug", required=True, help="the pattern's slug")
     pattern.add_argument("--title", required=True, help="the pattern's title; becomes its H1")
@@ -726,6 +754,17 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             arguments.recheck_on,
             arguments.recheck_when,
             requested_scope(root, "fact", arguments.scope, modules),
+        )
+    elif arguments.kind == "source":
+        path = create_source(
+            root,
+            arguments.slug,
+            arguments.title,
+            arguments.form,
+            arguments.source,
+            _received_content(arguments.content_file),
+            arguments.bears_on,
+            requested_scope(root, "source", arguments.scope, modules),
         )
     elif arguments.kind == "principle":
         path = create_principle(root, arguments.slug, arguments.title, requested_scope(root, "principle", arguments.scope, modules))

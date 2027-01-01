@@ -8,11 +8,13 @@ governed_dirs:
   - changes
   - checklists
   - decisions
+  - facts
   - guardrails
   - guidelines
   - objections
   - patterns
   - registries
+  - sources
   - waivers
 
 # Terms the maintainer has ruled out, checked in every scanned file except this one.

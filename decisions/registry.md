@@ -146,3 +146,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-31-a-release-tag-is-the-released-slug-and-its-version` | A release tag is the slug of what is released and its version, annotated and never moved |
 | `decision:2027-01-01-a-correction-keeps-a-decisions-mark-and-the-mark-names-the-correcting-commit` | A correction keeps a Decision's mark, and the mark names the correcting commit |
 | `decision:2027-01-01-merge-commits-count-toward-no-change` | Merge commits count toward no Change |
+| `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources` | The kernel declares the source kind, never edited once saved, and a fact cites only sources |

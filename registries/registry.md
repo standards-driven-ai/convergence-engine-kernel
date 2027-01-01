@@ -42,3 +42,4 @@ Every closed vocabulary the kernel defines. Every engine reads these at the kern
 | `registry:kept-relationship-field-names` | Kept Relationship Field Names |
 | `registry:loss-kinds` | Loss Kinds |
 | `registry:ask-answers` | Ask Answers |
+| `registry:source-forms` | Source Forms |

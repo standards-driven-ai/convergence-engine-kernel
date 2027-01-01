@@ -15,7 +15,7 @@ The relationship fields declared before the naming form (`pattern:relationship-f
 | Value | Meaning |
 | --- | --- |
 | `carries_forward` | Keeps a reviser or extender of a superseded document in force, now against this document |
-| `cited_sources` | The documents a fact is concluded from |
+| `cited_sources` | The sources a fact is concluded from |
 | `conforms_to` | The standards a document applied, at their versions; any kind, since standard modules declare their own (a Decision only where no standard carries the rule) |
 | `discovered_by_document` | The document whose work found this one |
 | `earlier_pass` | The earlier pass this one follows |

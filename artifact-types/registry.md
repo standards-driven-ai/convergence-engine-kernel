@@ -61,6 +61,9 @@ governed_by:
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Run Log"}
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Text in Any File"}
   - {document_kind: decision, document_uuid: 89e87d36-d5e1-4329-bd53-6c181a8708fb, document_title: "Every governed file is a document, and a record is an account written at the time", backs_section: "Workspace Identity"}
+  - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Source"}
+  - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Fact"}
+  - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Kinds"}
 ---
 
 # Document Kinds and the Document Header
@@ -69,7 +72,7 @@ The document kinds the kernel defines, the header every document carries, the en
 
 ## Kinds
 
-Every kind of file that holds context for agents is a document kind with a template and defined metadata, so `engine-context-retrieval` can find it (`decision:2026-12-05-the-context-tool-is-built-in-the-kernel-and-every-context-file-has-metadata`). Each Markdown kind names its template in its declaration (`template`), and a kind a standard module or an engine declares meets `guideline:document-kind-standard`. Each kernel kind states which side of `registry:terms` `record` it is on, `is_record`, with `record_reason`, one sentence saying why: the sealed and event kinds (Decision, Change, Assumption, objection, waiver, ask, attestation, grant, procedure run, run log) are records, each an account of one thing done or decided, written at the time; every living kind is not. A kind states both or neither; a sealed or event kind is a record (`is_record: true`), and otherwise the side is the declaration's choice (`EXTENSION_DECLARATION`; `decision:2026-12-31-every-governed-file-is-a-document-and-a-record-is-an-account-written-at-the-time`).
+Every kind of file that holds context for agents is a document kind with a template and defined metadata, so `engine-context-retrieval` can find it (`decision:2026-12-05-the-context-tool-is-built-in-the-kernel-and-every-context-file-has-metadata`). Each Markdown kind names its template in its declaration (`template`), and a kind a standard module or an engine declares meets `guideline:document-kind-standard`. Each kernel kind states which side of `registry:terms` `record` it is on, `is_record`, with `record_reason`, one sentence saying why: the sealed and event kinds (Decision, Change, Assumption, objection, waiver, ask, source, attestation, grant, procedure run, run log) are records, each an account of one thing done or decided, written at the time; every living kind is not. A kind states both or neither; a sealed or event kind is a record (`is_record: true`), and otherwise the side is the declaration's choice (`EXTENSION_DECLARATION`; `decision:2026-12-31-every-governed-file-is-a-document-and-a-record-is-an-account-written-at-the-time`).
 
 | Kind | Identity fields | Cited in prose as | Home | Template |
 | --- | --- | --- | --- | --- |
@@ -87,6 +90,7 @@ Every kind of file that holds context for agents is a document kind with a templ
 | `checklist` | `checklist_uuid` (v4), `checklist_slug` | `checklist:{slug}` | `checklists/{slug}.md`, listed in `checklists/registry.md` | `templates/documents/checklist.template.md` |
 | `consideration` | `consideration_uuid` (v4), `consideration_slug` | `consideration:{slug}` | `working-papers/{slug}/consideration.md`, in a workspace, inside the folder it describes | `templates/documents/consideration.template.md` |
 | `fact` | `fact_uuid` (v4), `fact_slug` | `fact:{slug}` | `facts/{slug}.md`, listed in `facts/registry.md` | `templates/documents/fact.template.md` |
+| `source` | `source_uuid` (v7), `source_slug` | `source:{slug}` | `sources/{YYYY}/{MM}/{DD}/{words}.md`, the UTC day its UUID was minted, the moment it was saved | `templates/documents/source.template.md` |
 | `member` | `member_uuid` (v4), `member_slug` | `member:{slug}` | `members/{slug}.md`, in the workspace that holds members and grants, listed in `members/registry.md` | `templates/documents/member.template.md` |
 | `grant` | `grant_uuid` (v4), `grant_slug` | `grant:{slug}` | `grants/{YYYY-MM-DD}-{words}.md`, beside the members, listed in `grants/registry.md` | `templates/documents/grant.template.md` |
 | `principle` | `principle_uuid` (v4), `principle_slug` | `principle:{slug}` | `principles/{slug}.md`, listed in `principles/registry.md` | `templates/documents/principle.template.md` |
@@ -273,9 +277,19 @@ A standard that holds closed questions asked together of one subject (an input r
 
 One stable fact, or a few that change together, that an agent concluded from sources and wrote to be used without opening them. A source is what a tool saved as received and is never edited; a fact cites its sources and is kept current, and a fact that changes is a new fact that replaces the old. Any repository may hold facts. Why: `decision:2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them`.
 
-- **Fields:** `document-kinds.yaml`, kind `fact`: `scope`, `standing`, `concluded_on`, `cited_sources` (required: the documents it was concluded from), and a recheck point, `recheck_on` (the day after which it is due), `recheck_when` (the event that would change it), or both; optionally `supersedes` and `cites_decisions`. Whether a fact is due is computed when it is read, never stored.
+- **Fields:** `document-kinds.yaml`, kind `fact`: `scope`, `standing`, `concluded_on`, `cited_sources` (required: the sources it was concluded from, sources alone, § Source), and a recheck point, `recheck_on` (the day after which it is due), `recheck_when` (the event that would change it), or both; optionally `supersedes` and `cites_decisions`. Whether a fact is due is computed when it is read, never stored.
 - **Home:** `facts/{slug}.md`. Created with `task document -- new fact --slug … --title … --source <uuid> --recheck-on …|--recheck-when …`.
 - **Sections:** Fact (the fact, usable on its own), Basis (how it follows from its sources, outside facts cited per `guideline:sourcing-and-citation`).
+
+## Source
+
+What a tool saved as it was received: a page, a document, a statement, a report, kept so that a later reader sees what was actually read. A source is drawn from, never followed: a fact concluded from it cites it (§ Fact), and the standards lead the work. Any repository may hold sources. Why: `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`, carrying out `decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing`.
+
+- **Fields:** `document-kinds.yaml`, kind `source`: `scope`; `source_form`, what was saved, one value of `registry:source-forms`; `source`, where its information came from (a URL or a part of a page with the time it was read, a physical item, a member's statement with its time); optionally the documents it is about, `bears_on_decisions`, `bears_on_changes`, `bears_on_backlog_items`. It cites no fact: a fact cites its sources, never the reverse. The moment it was saved is its time-ordered UUID's, never stored.
+- **Never edited.** Sealed, and signed by no capability. Its text after the header is what was received, and once committed it is never edited (`SOURCE_UNEDITED`, which compares it with the commit that first added the file); what was received later is a new source. The header is kept by the tools, which migrate it with its kind.
+- **Home:** `sources/{YYYY}/{MM}/{DD}/{words}.md`. Created with `task document -- new source --slug … --title … --form … --source … --content-file PATH [--bears-on <uuid>]`, which writes the file's text after the title as it is.
+- **Sections:** none: after its title, the source holds what was received.
+- **Not built yet** (`backlog:source-documents`): its standing and fading from usual context, the privacy gate, a template per form, a form for a test result, and the topics a workspace owns.
 
 ## Run Log
 

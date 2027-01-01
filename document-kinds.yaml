@@ -657,7 +657,7 @@ kinds:
       scope: {type: scope, required: true}
       standing: {type: vocabulary, vocabulary: standings, required: true}
       concluded_on: {type: date, required: true}
-      cited_sources: {type: references, required: true}
+      cited_sources: {type: references, required: true, reference_kinds: [source]}
       recheck_on: {type: date}
       recheck_when: {type: text}
       supersedes: {type: references, reference_kinds: [fact]}
@@ -670,6 +670,40 @@ kinds:
       - "decision:2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them"
       - "guideline:sourcing-and-citation"
       - "artifact-types/registry.md § Fact"
+
+  # A source: what a tool saved as it was received (a page, a document, a statement, a report), one value of
+  # `registry:source-forms` saying what it is and `source` saying where its information came from. Its text after the
+  # header is never edited once committed (SOURCE_UNEDITED); a fact cites it, and it cites no fact
+  # (decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources). Its UUID is time-ordered, so
+  # the moment it was saved is read from it and never stored.
+  - name: source
+    cited_as: source
+    document_schema_version: 1
+    identity_class: time-ordered
+    shape: sealed
+    is_record: true
+    record_reason: "A source is what a tool saved as it was received at one moment, kept as saved and never edited."
+    storage: markdown
+    repository: engine
+    homes: ["sources/{YYYY}/{MM}/{DD}/{slug}.md"]
+    slug_form: words
+    template: templates/documents/source.template.md
+    fields:
+      source_uuid: {type: uuid, required: true}
+      source_slug: {type: slug, required: true}
+      title: {type: text, required: true}
+      scope: {type: scope, required: true}
+      source_form: {type: vocabulary, vocabulary: source-forms, required: true}
+      source: {type: text, required: true}
+      bears_on_decisions: {type: references, reference_kinds: [decision]}
+      bears_on_changes: {type: references, reference_kinds: [change]}
+      bears_on_backlog_items: {type: references, reference_kinds: [backlog_item]}
+    sections: []
+    signed_by: null
+    governed_by:
+      - "decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing"
+      - "decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources"
+      - "artifact-types/registry.md § Source"
 
   - name: member
     cited_as: member

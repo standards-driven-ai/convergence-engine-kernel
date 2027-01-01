@@ -6,18 +6,31 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.document_kinds import kernel_kinds
-from convergence_engine_kernel.documents.create import create_fact
+from convergence_engine_kernel.documents.create import create_fact, create_source
 from convergence_engine_kernel.errors import InvalidArgument
-from tests.conftest import check_ids, lint
+from tests.conftest import check_ids, fixed_uuid, lint
 
-# A kernel record the fact cites: the Decision on sources, found in the pinned kernel.
-CITED_DOCUMENT_UUID = "0bfa7e9a-f571-4c60-8047-3cd5032f21c6"
+# The UUID of the source each fact here cites, saved into the repository by `cited_source`.
+CITED_DOCUMENT_UUID = fixed_uuid(1, 7)
 CONCLUDED_ON = datetime.date(2026, 12, 8)
 
 
+@pytest.fixture(autouse=True)
+def cited_source(engine_repository: Path) -> Path:
+    return create_source(
+        engine_repository,
+        "source-forms-read",
+        "Source Forms, as Read",
+        "received-document",
+        "a member's statement, 2026-12-08T10:00:00Z",
+        "The forms of a source are eight.\n",
+        mint=lambda: CITED_DOCUMENT_UUID,
+    )
+
+
 def governing(root: Path) -> None:
-    config = root / ".engine-lint.yaml"
-    config.write_text(config.read_text(encoding="utf-8").replace("governed_dirs:\n", "governed_dirs:\n  - facts\n", 1))
+    """The scaffold governs `facts/`; kept so each test states what it relies on."""
+    assert "  - facts\n" in (root / ".engine-lint.yaml").read_text(encoding="utf-8")
 
 
 class TestFactKind:

@@ -65,12 +65,13 @@ from convergence_engine_kernel.lint.exception_checks import (
 from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
-from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field
+from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field, kind_plural
 from convergence_engine_kernel.utc_times import utc_text
 from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY, MEMBER_REQUEST
 
 UuidMinter = Callable[[], str]
 INDEX_REGISTRY_TEMPLATE = "index-registry.template.md"
+SOURCE_KIND = "source"
 
 
 def _minted_uuid(kind: DocumentKind, mint: UuidMinter | None) -> str:
@@ -704,13 +705,13 @@ def create_fact(
     scope: DocumentScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
 ) -> Path:
-    """A fact at `facts/{slug}.md`, citing the documents it was concluded from (found by UUID in `root` or the pinned
+    """A fact at `facts/{slug}.md`, citing the sources it was concluded from (found by UUID in `root` or the pinned
     kernel) and naming when it is rechecked: a day, an event, or both."""
     kind = kernel_kinds()["fact"]
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     if not source_uuids:
-        raise InvalidArgument("--source is needed at least once: the UUID of a document the fact was concluded from")
+        raise InvalidArgument("--source is needed at least once: the UUID of a source the fact was concluded from")
     if recheck_on is None and recheck_when is None:
         raise InvalidArgument("a fact names when it is rechecked: give --recheck-on, --recheck-when, or both")
     if recheck_when is not None:
@@ -718,6 +719,9 @@ def create_fact(
     if recheck_on is not None and recheck_on <= concluded_on:
         raise InvalidArgument(f"--recheck-on {recheck_on.isoformat()} must fall after the day the fact was concluded")
     sources = _referenced_documents(root, source_uuids, "--source")
+    not_sources = [f"{document_uuid} names a {kind_name}" for kind_name, document_uuid, _ in sources if kind_name != SOURCE_KIND]
+    if not_sources:
+        raise InvalidArgument(f"--source names a source a fact was concluded from: {'; '.join(not_sources)}")
     recheck = ([f"recheck_on: {recheck_on.isoformat()}"] if recheck_on else []) + (
         [f"recheck_when: {yaml_quoted(recheck_when)}"] if recheck_when else []
     )
@@ -734,6 +738,59 @@ def create_fact(
     }
     text = without_template_guidance(render_template(read_template("fact.template.md"), values))
     return _write_document(root, kind, slug, title, text, mint=mint)
+
+
+def create_source(
+    root: Path,
+    slug_words: str,
+    title: str,
+    source_form: str,
+    source: str,
+    received: str,
+    bears_on_uuids: list[str] | None = None,
+    scope: DocumentScope = REPOSITORY_WIDE_SCOPE,
+    mint: UuidMinter | None = None,
+) -> Path:
+    """A source at `sources/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted: its form, where its
+    information came from, and, after its title, `received` exactly as given, never edited afterwards
+    (artifact-types/registry.md § Source). The documents it bears on are named by UUID; a fact is never among them."""
+    kind = kernel_kinds()[SOURCE_KIND]
+    slug = require_slug_words(slug_words)
+    require_line("--title", title)
+    require_registered("--form", source_form, read_vocabulary("source-forms"), "source-forms")
+    require_line("--source", source)
+    if not received.strip():
+        raise InvalidArgument("the received content is empty: a source holds what was received")
+    bears_on = _referenced_documents(root, bears_on_uuids, "--bears-on") if bears_on_uuids else []
+    by_field: dict[str, list[tuple[str, str, str]]] = {}
+    for reference in bears_on:
+        field_name = f"bears_on_{kind_plural(reference[0])}"
+        if field_name not in kind.allowed_field_set:
+            raise InvalidArgument(f"--bears-on {reference[1]} names a {reference[0]}, and a source bears on no {reference[0]}")
+        if reference not in by_field.setdefault(field_name, []):
+            by_field[field_name].append(reference)
+    bears_on_lines = "\n".join(
+        f"{field_name}:\n{reference_object_lines(by_field[field_name])}" for field_name in kind.allowed_fields if field_name in by_field
+    )
+    source_uuid = _minted_uuid(kind, mint)
+    day = minted_on(source_uuid)
+    _document_path(root, kind, slug, day)
+    text = without_template_guidance(
+        render_template(
+            read_template("source.template.md"),
+            {
+                "source_uuid": source_uuid,
+                "source_slug": slug,
+                "title_yaml": yaml_quoted(title),
+                "title": title,
+                "scope": scope.as_flow_mapping(),
+                "source_form": source_form,
+                "source_yaml": yaml_quoted(source),
+                "received": received.rstrip("\n"),
+            },
+        )
+    )
+    return _write_document(root, kind, slug, title, with_cites_lines(text, bears_on_lines), day, mint=mint)
 
 
 def create_consideration(

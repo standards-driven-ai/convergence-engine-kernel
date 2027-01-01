@@ -13,11 +13,14 @@ import pytest
 from convergence_engine_kernel import clock
 from convergence_engine_kernel.documents import cli as document_cli
 from convergence_engine_kernel.documents.cli import main as document_main
+from convergence_engine_kernel.documents.create import create_source
 
 SOURCE = Path(clock.__file__).resolve().parent
 # The westernmost zone, UTC-12: at 03:50Z its local day is still the day before.
 WEST_OF_UTC = "Etc/GMT+12"
 LATE_AT_NIGHT_IN_THE_WEST = datetime.datetime(2026, 12, 29, 3, 50, tzinfo=datetime.UTC)
+# The source a fact made here cites, saved with a fixed time-ordered UUID.
+SOURCE_UUID = "00000000-0000-7000-8000-000000000001"
 
 
 def _reread_local_zone() -> None:
@@ -94,7 +97,7 @@ class TestNewDocumentsTakeTheUtcDay:
         "kind_arguments, expected_path, expected_line",
         [
             (
-                ["fact", "--slug", "f", "--title", "F", "--source", "{index_uuid}", "--recheck-when", "it moves"],
+                ["fact", "--slug", "f", "--title", "F", "--source", "{source_uuid}", "--recheck-when", "it moves"],
                 "facts/f.md",
                 "concluded_on: 2026-12-29\n",
             ),
@@ -114,8 +117,8 @@ class TestNewDocumentsTakeTheUtcDay:
         expected_path: str,
         expected_line: str,
     ) -> None:
-        index_uuid = (engine_repository / "decisions" / "registry.md").read_text().splitlines()[1].split(": ")[1]
-        given = [argument.format(index_uuid=index_uuid) for argument in kind_arguments]
+        create_source(engine_repository, "read", "Read", "statement", "a member, 2026-12-29", "Said.\n", mint=lambda: SOURCE_UUID)
+        given = [argument.format(source_uuid=SOURCE_UUID) for argument in kind_arguments]
         assert document_main(["new", "--root", str(engine_repository), *given]) == 0
         written = capsys.readouterr().out.strip()
         assert written == expected_path
