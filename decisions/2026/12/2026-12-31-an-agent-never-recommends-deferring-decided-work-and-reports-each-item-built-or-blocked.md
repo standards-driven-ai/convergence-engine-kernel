@@ -7,7 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-31
 concerns: [session-conduct]
 decision_form: directive
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [bced71adb972646ab714b5a409f2d737f8f7386b]}
 extends:
   - {document_kind: decision, document_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, document_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
 ---

@@ -7,7 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2026-12-28
 concerns: [sourcing]
 decision_form: directive
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-01, stated_at: "2027-01-01T01:31:53Z", corrected_in: [bced71adb972646ab714b5a409f2d737f8f7386b]}
 ---
 
 # A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL
