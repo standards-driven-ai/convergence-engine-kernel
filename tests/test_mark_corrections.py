@@ -143,6 +143,7 @@ class TestWhenAFileReachedTheDefaultBranch:
         assert sealing_commit(marked, self.CHANGE_PATH, "main") is None
 
     def test_nothing_has_reached_a_branch_that_is_not_here(self, marked: Path) -> None:
+        # Today's answer; backlog:how-a-check-reading-the-default-branch-reports-it-missing may change it.
         assert sealing_commit(marked, DECISION_PATH, "no-such-branch") is None
 
     def test_a_history_git_cannot_read_raises_rather_than_reading_as_not_merged(self, marked: Path) -> None:
