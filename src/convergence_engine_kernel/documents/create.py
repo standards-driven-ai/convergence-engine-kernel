@@ -714,18 +714,20 @@ def create_fact(
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     if not source_uuids:
-        raise InvalidArgument("--source is needed at least once: the UUID of a source the fact was concluded from")
+        raise InvalidArgument("--cites-source is needed at least once: the UUID of a source the fact was concluded from")
     if recheck_on is None and recheck_when is None:
         raise InvalidArgument("a fact names when it is rechecked: give --recheck-on, --recheck-when, or both")
     if recheck_when is not None:
         require_line("--recheck-when", recheck_when)
     if recheck_on is not None and recheck_on <= concluded_on:
         raise InvalidArgument(f"--recheck-on {recheck_on.isoformat()} must fall after the day the fact was concluded")
-    sources = _referenced_documents(root, source_uuids, "--source")
+    sources = _referenced_documents(root, source_uuids, "--cites-source")
     citable = next(field for field in kind.fields if field.name == CITED_SOURCES_FIELD).reference_kinds
     not_citable = [f"{uuid} names a {kind_name}" for kind_name, uuid, _ in sources if citable and kind_name not in citable]
     if not_citable:
-        raise InvalidArgument(f"--source names a document of kind {', '.join(citable)} a fact was concluded from: {'; '.join(not_citable)}")
+        raise InvalidArgument(
+            f"--cites-source names a document of kind {', '.join(citable)} a fact was concluded from: {'; '.join(not_citable)}"
+        )
     recheck = ([f"recheck_on: {recheck_on.isoformat()}"] if recheck_on else []) + (
         [f"recheck_when: {yaml_quoted(recheck_when)}"] if recheck_when else []
     )

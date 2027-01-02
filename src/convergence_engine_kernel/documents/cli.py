@@ -458,7 +458,14 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     fact = kinds.add_parser("fact", help="a stable fact concluded from sources, at facts/{slug}.md, listed in facts/registry.md")
     fact.add_argument("--slug", required=True, help="the fact's slug")
     fact.add_argument("--title", required=True, help="the fact in a few words; becomes its H1")
-    fact.add_argument("--source", action="append", default=[], help="the UUID of a document the fact was concluded from (repeat)")
+    fact.add_argument(
+        "--cites-source",
+        action="append",
+        default=[],
+        metavar="UUID",
+        help="the UUID of a source the fact was concluded from, written to cited_sources (repeat)",
+    )
+    _refuse_retired_flag(fact, "--source", "new fact takes --cites-source, named for cited_sources, the field it fills")
     fact.add_argument("--date", type=_date, default=None, help="the day it was concluded (default: today)")
     fact.add_argument("--recheck-on", type=_date, default=None, help="the day after which it is rechecked")
     fact.add_argument("--recheck-when", default=None, help="the event that would change it")
@@ -573,6 +580,23 @@ def _add_written_by_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--brief-file", default=None, type=Path, help="a delegate's full brief, where the repository records it (full-brief)"
     )
+
+
+class _RetiredFlag(argparse.Action):
+    """A flag the tool no longer takes: refused with exit 2 and a message naming what replaced it, never taken as another."""
+
+    def __init__(self, option_strings: list[str], dest: str, replacement: str, **kwargs: object) -> None:
+        super().__init__(option_strings, dest, nargs=0, help=argparse.SUPPRESS)
+        self.replacement = replacement
+
+    def __call__(
+        self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: object, option_string: str | None = None
+    ) -> None:
+        parser.error(f"{option_string} is no longer taken: {self.replacement}")
+
+
+def _refuse_retired_flag(parser: argparse.ArgumentParser, flag: str, replacement: str) -> None:
+    parser.add_argument(flag, action=_RetiredFlag, replacement=replacement, dest=f"retired_{flag.lstrip('-').replace('-', '_')}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -771,7 +795,7 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             arguments.slug,
             arguments.title,
             arguments.date or today,
-            arguments.source,
+            arguments.cites_source,
             arguments.recheck_on,
             arguments.recheck_when,
             requested_scope(root, "fact", arguments.scope, modules),

@@ -97,7 +97,7 @@ class TestNewDocumentsTakeTheUtcDay:
         "kind_arguments, expected_path, expected_line",
         [
             (
-                ["fact", "--slug", "f", "--title", "F", "--source", "{source_uuid}", "--recheck-when", "it moves"],
+                ["fact", "--slug", "f", "--title", "F", "--cites-source", "{source_uuid}", "--recheck-when", "it moves"],
                 "facts/f.md",
                 "concluded_on: 2026-12-29\n",
             ),

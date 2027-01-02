@@ -282,7 +282,7 @@ A standard that holds closed questions asked together of one subject (an input r
 One stable fact, or a few that change together, that an agent concluded from sources and wrote to be used without opening them. A source is what a tool saved as received and is never edited; a fact cites its sources and is kept current, and a fact that changes is a new fact that replaces the old. Any repository may hold facts. Why: `decision:2026-12-08-a-fact-is-concluded-from-sources-and-kept-apart-from-them`.
 
 - **Fields:** `document-kinds.yaml`, kind `fact`: `scope`, `standing`, `concluded_on`, `cited_sources` (required: the sources it was concluded from, sources alone, § Source), and a recheck point, `recheck_on` (the day after which it is due), `recheck_when` (the event that would change it), or both; optionally `supersedes` and `cites_decisions`. Whether a fact is due is computed when it is read, never stored.
-- **Home:** `facts/{slug}.md`. Created with `task document -- new fact --slug … --title … --source <uuid> --recheck-on …|--recheck-when …`.
+- **Home:** `facts/{slug}.md`. Created with `task document -- new fact --slug … --title … --cites-source <uuid> --recheck-on …|--recheck-when …`.
 - **Sections:** Fact (the fact, usable on its own), Basis (how it follows from its sources, outside facts cited per `guideline:sourcing-and-citation`).
 
 ## Source

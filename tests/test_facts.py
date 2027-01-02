@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from convergence_engine_kernel.document_kinds import kernel_kinds
+from convergence_engine_kernel.documents.cli import main as document_main
 from convergence_engine_kernel.documents.create import create_fact, create_source
 from convergence_engine_kernel.errors import InvalidArgument
 from tests.conftest import check_ids, fixed_uuid, lint
@@ -67,7 +68,7 @@ class TestFactDocuments:
         assert "recheck_on: 2027-06-01\n" in text and "recheck_when:" in text
 
     def test_a_fact_without_a_source_is_refused(self, engine_repository: Path) -> None:
-        with pytest.raises(InvalidArgument, match="--source"):
+        with pytest.raises(InvalidArgument, match="--cites-source"):
             create_fact(engine_repository, "source-forms", "Source Forms", CONCLUDED_ON, [], recheck_when="later")
 
     def test_a_fact_without_a_recheck_point_is_refused(self, engine_repository: Path) -> None:
@@ -99,3 +100,27 @@ class TestFactDocuments:
         end = text.index("recheck_when:")
         path.write_text(text[:start] + text[end:], encoding="utf-8")
         assert "FIELDS_ALLOWED" in check_ids([finding for finding in lint(engine_repository) if finding.path == "facts/source-forms.md"])
+
+
+class TestTheFactCommand:
+    def arguments(self, root: Path, *flags: str) -> list[str]:
+        return ["new", "--root", str(root), "fact", "--slug", "source-forms", "--title", "Source Forms", *flags, "--recheck-when", "later"]
+
+    def test_it_takes_each_cited_source_by_cites_source(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert document_main(self.arguments(engine_repository, "--cites-source", CITED_SOURCE_UUID)) == 0
+        written = engine_repository / capsys.readouterr().out.strip()
+        assert f"document_uuid: {CITED_SOURCE_UUID}" in written.read_text(encoding="utf-8")
+
+    def test_the_retired_source_flag_exits_2_naming_cites_source(self, engine_repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        with pytest.raises(SystemExit) as stopped:
+            document_main(self.arguments(engine_repository, "--source", CITED_SOURCE_UUID))
+        assert stopped.value.code == 2
+        assert "--source is no longer taken: new fact takes --cites-source" in capsys.readouterr().err
+        assert not (engine_repository / "facts" / "source-forms.md").exists()
+
+    def test_new_source_still_takes_source(self, engine_repository: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        content = tmp_path / "received.md"
+        content.write_text("Received.\n", encoding="utf-8")
+        flags = ["--slug", "read", "--title", "Read", "--form", "statement", "--source", "a member's statement, 2026-12-08T10:00:00Z"]
+        assert document_main(["new", "--root", str(engine_repository), "source", *flags, "--content-file", str(content)]) == 0
+        assert capsys.readouterr().out.strip().startswith("sources/")
