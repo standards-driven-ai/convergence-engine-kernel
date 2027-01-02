@@ -68,6 +68,7 @@ from convergence_engine_kernel.modules.projects import project_directories, proj
 from convergence_engine_kernel.relationship_fields import CITES_PREFIX
 from convergence_engine_kernel.review.battery import members_for_signing
 from convergence_engine_kernel.statements.sign import sign_statement
+from convergence_engine_kernel.utc_times import as_aware_time
 
 
 def _date(text: str) -> datetime.date:
@@ -420,7 +421,7 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
         required=True,
         help="when the member gave the approval, stated to an agent or given by running this, with an offset (ISO 8601); written in UTC",
     )
-    ratify.add_argument("--date", type=_date, default=None, help="the day it is ratified (default: today)")
+    ratify.add_argument("--date", type=_date, default=None, help="the day it is ratified, the UTC day of --stated-at (default: that day)")
 
     correction = commands.add_parser(
         "record-correction",
@@ -594,6 +595,12 @@ class _RetiredFlag(argparse.Action):
         self, parser: argparse.ArgumentParser, namespace: argparse.Namespace, values: object, option_string: str | None = None
     ) -> None:
         parser.error(f"{option_string} is no longer taken: {self.replacement}")
+
+
+def _utc_day(moment: str) -> datetime.date | None:
+    """The UTC day of a time given with an offset; None when it cannot be read, which the mark's check then reports."""
+    aware = as_aware_time(moment)
+    return aware.astimezone(datetime.UTC).date() if aware is not None else None
 
 
 def _refuse_retired_flag(parser: argparse.ArgumentParser, flag: str, replacement: str) -> None:
@@ -912,7 +919,7 @@ def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> 
             workspace_uuid = config.members_and_grants_workspace_uuid
         ratification = Ratification(
             member_uuid=arguments.member_uuid,
-            ratified_on=arguments.date or today,
+            ratified_on=arguments.date or _utc_day(arguments.stated_at) or today,
             grant_uuid=arguments.grant_uuid,
             grant_workspace_uuid=workspace_uuid,
             stated_at=arguments.stated_at,

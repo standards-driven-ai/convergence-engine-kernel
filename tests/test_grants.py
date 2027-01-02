@@ -1176,6 +1176,25 @@ class TestRatify:
         assert stopped.value.code == 2 and "--stated-at" in capsys.readouterr().err
         assert "ratified:" not in (workspace / path).read_text()
 
+    @pytest.mark.parametrize(
+        ("stated_at", "ratified_on"), [("2026-12-08T10:00:00Z", "2026-12-08"), ("2026-12-09T01:30:00+05:00", "2026-12-08")]
+    )
+    def test_the_date_defaults_to_the_utc_day_of_the_approval(
+        self, workspace: Path, capsys: pytest.CaptureFixture[str], stated_at: str, ratified_on: str
+    ) -> None:
+        path = "decisions/2026/12/2026-12-08-a-ruling.md"
+        write(workspace, path, decision_record("2026-12-08-a-ruling"))
+        arguments = ["ratify", path, "--root", str(workspace), "--member-uuid", DELEGATE, "--grant-uuid", DELEGATED_GRANT]
+        assert document_main([*arguments, "--stated-at", stated_at]) == 0
+        assert f"ratified_on: {ratified_on}" in (workspace / path).read_text()
+
+    def test_a_date_given_apart_from_the_approvals_day_is_still_refused(self, workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        path = "decisions/2026/12/2026-12-08-a-ruling.md"
+        write(workspace, path, decision_record("2026-12-08-a-ruling"))
+        arguments = ["ratify", path, "--root", str(workspace), "--member-uuid", DELEGATE, "--grant-uuid", DELEGATED_GRANT]
+        assert document_main([*arguments, "--stated-at", "2026-12-08T10:00:00Z", "--date", "2026-12-09"]) == 2
+        assert "ratified:" not in (workspace / path).read_text()
+
     def test_the_cli_refuses_the_retired_source_flag_naming_stated_at(self, workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
