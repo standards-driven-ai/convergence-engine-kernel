@@ -15,7 +15,7 @@ conforms_to:
   - {document_kind: guideline, document_uuid: 3e81f040-7705-4ef7-bfac-20cf26673242, document_title: "The Standard for a Document Kind", version: v1+509997}
   - {document_kind: guideline, document_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, document_title: "Configuration", version: v1+509997}
   - {document_kind: guideline, document_uuid: 6f6ab766-b4da-4c8c-b135-b3cf5ea357e8, document_title: "Shapes and Migrations", version: v1+136a42}
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T02:03:14.082000Z"}
 ---
 
 # An Assumption's files come from the commits that name it by trailer, and it names where its gap is
