@@ -8,6 +8,7 @@ concerns: [vocabulary]
 written_by: {agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: high}
 covers_documents: [{document_uuid: 7ffa248f-b360-42c7-b71d-75a6f492ef03, effect: added}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {document_uuid: 4cf8f1be-76fd-4192-94f1-749c76d4e27a, effect: retired}, {document_uuid: 01a2d349-3846-70f3-a110-febe1958cce8, effect: migrated}]
 requested_in: member-request
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:25:37.190000Z"}
 ---
 
 # new fact takes --cites-source, named for the field it fills
