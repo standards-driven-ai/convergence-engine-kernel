@@ -313,7 +313,7 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
     documents = list({d.file_id: d for found in resolved.values() for d in found}.values())
     named = [document.path for document in documents]
     answers = {
-        take: {file_id: reader.without_faded_sources(answer, named) for file_id, answer in ANSWERS[take](reader, documents).items()}
+        take: reader.without_faded_sources_many(ANSWERS[take](reader, documents), named)
         for take in dict.fromkeys(step.take for step in recipe.steps)
         if take in ANSWERS
     }

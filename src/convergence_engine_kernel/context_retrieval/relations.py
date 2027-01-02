@@ -204,13 +204,21 @@ class Reader:
     def without_faded_sources(self, answer: Answer, kept: Iterable[str] = ()) -> Answer:
         """The answer without the sources that are not current, save those in `kept` (the subjects asked about), its coverage
         saying how many it left out and how to see them."""
-        held = store.documents_by_paths(self.conn, [member.path for member in answer.members])
+        return self.without_faded_sources_many({0: answer}, kept)[0]
+
+    def without_faded_sources_many[Key](self, answers: Mapping[Key, Answer], kept: Iterable[str] = ()) -> dict[Key, Answer]:
+        """Each answer without its sources that are not current, as `without_faded_sources`, read in one query however many."""
+        if self.faded_sources_shown:
+            return dict(answers)
+        held = store.documents_by_paths(self.conn, {member.path for answer in answers.values() for member in answer.members})
         faded = self.faded(held.values()) - set(kept)
-        if faded:
-            answer.members = [member for member in answer.members if member.path not in faded]
-            answer.coverage.append(faded_sources_note(len(faded)))
-            self.faded_left_out |= faded
-        return answer
+        for answer in answers.values():
+            left_out = {member.path for member in answer.members if member.path in faded}
+            if left_out:
+                answer.members = [member for member in answer.members if member.path not in left_out]
+                answer.coverage.append(faded_sources_note(len(left_out)))
+                self.faded_left_out |= left_out
+        return dict(answers)
 
     def _standing(self, document: store.Document) -> str:
         if document.sealed and document.document_uuid in self.standings:

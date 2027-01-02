@@ -118,10 +118,7 @@ def _answer_command(
     unknown_ids = [s.strip("`") for s in missing if args.command == "cited-by" and ":" in s]
     missing = [s for s in missing if s.strip("`") not in unknown_ids]
     named_paths = [d.path for d in documents]
-    answers = {
-        file_id: reader.without_faded_sources(answer, named_paths)
-        for file_id, answer in (build(reader, documents) if documents else {}).items()
-    }
+    answers = reader.without_faded_sources_many(build(reader, documents) if documents else {}, named_paths)
     by_id = relations.cited_by_ids(reader, unknown_ids) if unknown_ids else {}
     named = [(relations.label(d), answers[d.file_id]) for d in documents] + list(by_id.items())
     if len(subjects) == 1:
