@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.context_retrieval import cli as context_cli
+from convergence_engine_kernel.context_retrieval.withholding import MODEL_RUN_CHECK_OPTION, WithheldSource, refusal
 from convergence_engine_kernel.declarations import REPOSITORIES
 from convergence_engine_kernel.documents import cli as document_cli
 from convergence_engine_kernel.documents.create import create_source
@@ -28,8 +30,8 @@ from convergence_engine_kernel.review.battery import disclosure_gate, load_chang
 from convergence_engine_kernel.review.config import ForbiddenString
 from convergence_engine_kernel.review.context import diff_command, review_context
 from convergence_engine_kernel.review.forbidden import forbidden_string_matches
-from convergence_engine_kernel.review.hybrid.disclosure import is_workspace_source
 from convergence_engine_kernel.review.selection import Selection
+from convergence_engine_kernel.source_privacy import is_workspace_source, received_lines
 from tests.conftest import check_ids, fixed_uuid, lint
 
 SOURCE_UUID = "01a2d000-0000-7000-8000-0000000000a1"
@@ -258,3 +260,132 @@ class TestCreatingAndLinting:
         written = engine_repository / capsys.readouterr().out.strip()
         assert "\nrepository: engine\n" in written.read_text(encoding="utf-8")
         assert document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content), "--repository", "workspace"]) == 2
+
+
+PRIVATE_LINE = "Thirty requests a minute, the member's account said."
+PUBLIC_LINE = "Sixty requests a minute, the vendor's page said."
+CITING_PATH = "decisions/2027/01/2027-01-02-the-quota-is-read.md"
+
+
+def reading(slug: str, marking: str, line: str, number: int) -> str:
+    return (
+        f'---\nsource_uuid: {fixed_uuid(number, 7)}\nsource_slug: {slug}\ntitle: "{slug.replace("-", " ").title()}"\n'
+        f"document_schema_version: 3\nscope: {{scope_kind: repository-wide}}\nrepository: {marking}\nsource_form: statement\n"
+        f'source: "{WHERE}"\n---\n\n# {slug.replace("-", " ").title()}\n\n{line}\n'
+    )
+
+
+READINGS = {
+    "sources/2027/01/02/private-quota.md": reading("private-quota", "workspace", PRIVATE_LINE, 11),
+    "sources/2027/01/02/public-quota.md": reading("public-quota", "engine", PUBLIC_LINE, 12),
+    CITING_PATH: (
+        '---\ndecision_uuid: 01a2d000-0000-7000-8000-0000000000d1\ndecision_slug: 2027-01-02-the-quota-is-read\ntitle: "The quota '
+        'is read"\ndocument_schema_version: 4\nscope: {scope_kind: repository-wide}\ndecided_on: 2027-01-02\nconcerns: [sourcing]\n---\n\n'
+        "# The quota is read\n\n## Decision\n\nRead from `source:private-quota` and `source:public-quota`.\n"
+    ),
+}
+PRIVATE_SOURCE, PUBLIC_SOURCE = list(READINGS)[:2]
+
+
+def repository_holding(root: Path, lint_configuration: str) -> Path:
+    write(root, ".engine-lint.yaml", lint_configuration)
+    for relative, text in READINGS.items():
+        write(root, relative, text)
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "start")
+    return root
+
+
+@pytest.fixture
+def engine_holding(tmp_path: Path) -> Path:
+    return repository_holding(tmp_path, "governed_dirs: []\n")
+
+
+@pytest.fixture
+def workspace_holding(tmp_path: Path) -> Path:
+    return repository_holding(tmp_path, WORKSPACE_LINT)
+
+
+def asked(root: Path, capsys: pytest.CaptureFixture[str], *arguments: str) -> tuple[int, str, str]:
+    capsys.readouterr()
+    code = context_cli.main(["--root", str(root), *arguments])
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+CHECK = MODEL_RUN_CHECK_OPTION
+
+
+class TestTheContextToolForAModelRunCheck:
+    def test_a_workspace_source_is_refused_to_read(self, engine_holding: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        code, out, err = asked(engine_holding, capsys, CHECK, "read", "source:private-quota")
+        assert code == 2 and out == "" and PRIVATE_SOURCE in err and "no model-run check" in err
+        code, out, _ = asked(engine_holding, capsys, "read", "source:private-quota")
+        assert code == 0 and PRIVATE_LINE in out
+
+    def test_a_source_marked_engine_is_read_outside_a_workspace(self, engine_holding: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        code, out, _ = asked(engine_holding, capsys, CHECK, "read", "source:public-quota")
+        assert code == 0 and PUBLIC_LINE in out
+
+    def test_in_a_workspace_every_source_is_refused(self, workspace_holding: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        code, out, err = asked(workspace_holding, capsys, CHECK, "read", "source:public-quota")
+        assert code == 2 and out == "" and PUBLIC_SOURCE in err
+
+    def test_reading_it_beside_another_document_refuses_the_whole_answer(
+        self, engine_holding: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        code, out, err = asked(engine_holding, capsys, CHECK, "read", "source:private-quota", "source:public-quota")
+        assert code == 2 and out == "" and PRIVATE_SOURCE in err and PUBLIC_SOURCE not in err
+
+    def test_a_commits_patch_holding_its_text_is_refused(self, engine_holding: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        commit = git(engine_holding, "rev-parse", "HEAD").strip()
+        code, out, err = asked(engine_holding, capsys, CHECK, "read", commit)
+        assert code == 2 and out == "" and PRIVATE_SOURCE in err
+        code, out, _ = asked(engine_holding, capsys, "read", commit)
+        assert code == 0 and PRIVATE_LINE in out
+
+    def test_relations_leave_it_out_and_say_so(self, engine_holding: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        code, out, _ = asked(engine_holding, capsys, CHECK, "trace", CITING_PATH, "--depth", "1")
+        assert code == 0 and PUBLIC_SOURCE in out and PRIVATE_SOURCE not in out and "Left out 1 workspace source(s)" in out
+        _, out, _ = asked(engine_holding, capsys, "trace", CITING_PATH, "--depth", "1")
+        assert PRIVATE_SOURCE in out
+
+    def test_a_search_never_finds_it_by_its_words(self, engine_holding: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        _, out, _ = asked(engine_holding, capsys, CHECK, "find", "requests")
+        assert PUBLIC_SOURCE in out and PRIVATE_SOURCE not in out
+        _, out, _ = asked(engine_holding, capsys, "find", "requests")
+        assert PRIVATE_SOURCE in out
+
+    def test_sql_is_refused_where_a_workspace_source_is_held(self, engine_holding: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        code, out, err = asked(engine_holding, capsys, CHECK, "run-sql", "SELECT token FROM tokens")
+        assert code == 2 and out == "" and "run-sql" in err
+
+    def test_sql_runs_where_none_is_held(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        root = tmp_path / "plain"
+        root.mkdir()
+        write(root, ".engine-lint.yaml", "governed_dirs: []\n")
+        write(root, PUBLIC_SOURCE, READINGS[PUBLIC_SOURCE])
+        git(root, "init", "-q", "-b", "main")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "start")
+        code, _, _ = asked(root, capsys, CHECK, "run-sql", "SELECT count(*) FROM documents")
+        assert code == 0
+
+
+class TestTheRefusal:
+    SOURCE = WithheldSource("sources/a.md", received_lines(reading("private-quota", "workspace", PRIVATE_LINE, 11)))
+
+    def test_an_answer_quoting_a_received_line_is_refused_even_in_a_diff(self) -> None:
+        assert refusal("gather", f"@@ -1 +1 @@\n+{PRIVATE_LINE}\n", (self.SOURCE,)) is not None
+        assert refusal("governs", f"  {PRIVATE_LINE}  \n", (self.SOURCE,)) is not None
+
+    def test_an_answer_naming_it_without_its_text_is_given_except_by_read(self) -> None:
+        assert refusal("governs", "- sources/a.md\n", (self.SOURCE,)) is None
+        assert refusal("read", "- sources/a.md\n", (self.SOURCE,)) is not None
+
+    def test_a_line_too_short_to_tell_apart_and_no_source_at_all_refuse_nothing(self) -> None:
+        short = WithheldSource("sources/b.md", received_lines("---\nsource_uuid: x\n---\n\nYes\n"))
+        assert short.received == frozenset()
+        assert refusal("read", "Yes\n", ()) is None
+        assert refusal("run-sql", "", ()) is None

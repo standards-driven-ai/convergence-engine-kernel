@@ -20,7 +20,7 @@ A source holds what was received, as received, and a workspace's sources hold it
 ## Decision
 
 1. **Each source carries a `repository` marking**, one value of `registry:repository-classes`: `engine` (may be held anywhere, and holds no personal data), `workspace` or `group` (held only in a workspace). It is required, and `engine-document new source` writes `workspace` in a workspace and `engine` elsewhere unless `--repository` says otherwise. The source kind rises to version 3; `engine-migrate` marks an existing source the same way. A source marked `workspace` or `group` outside a workspace is refused, as a workspace kind's document is (`KIND_REPOSITORY`).
-2. **No model-run check reads a workspace source's content**: neither a review-battery reviewer nor any guardrail a model runs, nor the closed-question service, whatever a workspace's owner has permitted. A workspace source is a source in a workspace, or a source marked `workspace` or `group` wherever it sits. It is checked by the program checks alone: lint and the forbidden strings. A source in an official repository, marked `engine`, is read by the reviewers as any changed file is. The battery holds workspace sources apart from the files it reviews, leaves them out of the diff and of every closed question, lists them in the review context by path for the reviewers never to open, and still scans them for forbidden strings (`review/hybrid/disclosure.py`).
+2. **No model-run check reads a workspace source's content**: neither a review-battery reviewer nor any guardrail a model runs, nor the closed-question service, whatever a workspace's owner has permitted. A workspace source is a source in a workspace, or a source marked `workspace` or `group` wherever it sits. It is checked by the program checks alone: lint and the forbidden strings. A source in an official repository, marked `engine`, is read by the reviewers as any changed file is. The battery holds workspace sources apart from the files it reviews, leaves them out of the diff and of every closed question, lists them in the review context by path for the reviewers never to open, and still scans them for forbidden strings (`review/hybrid/disclosure.py`). A reviewer's shell allows the context tool only as `engine-context-retrieval --for-model-run-check`, which leaves every workspace source out of its answers and refuses an answer that would still carry one's text.
 3. **The privacy rule, sealed with the kind:** a session may read a source to check or to learn; nothing derived from a source leaves its workspace except through a cleared document or, where the engine defines none, a result ratified by a member who can speak for that workspace; a program's sign-off never counts; whatever a session that read a source hands on is workspace content until then.
 
 The rules a session follows: `artifact-types/registry.md` § Source.
@@ -31,7 +31,7 @@ The marking is the source's own statement of where it may go, read by a program,
 
 A model-run check reads what it is sent, and its output is a model's account, which cannot be shown to carry nothing of what it read; the privacy rule lets only a cleared document or a member's ratified result carry anything out of a workspace, and a program's sign-off never counts. So a workspace source is checked by the checks whose behaviour is fixed and whose output carries no content: lint and the forbidden strings. The gate fails closed: it takes every source in a workspace as a workspace source, whatever its marking, and a source marked for a workspace as one wherever it sits, so neither a wrong marking nor a misplaced file opens it. Whether a repository is a workspace is read at both ends of the change, so a change can neither hide nor expose its own sources.
 
-**When to revisit:** when a model-run check is found that can be shown to carry nothing of a source out, such as one run inside the workspace whose output stays there; when the reviewers' context tool can refuse a workspace source itself rather than by instruction; or when a source needs a marking finer than where it may be held.
+**When to revisit:** when a model-run check is found that can be shown to carry nothing of a source out, such as one run inside the workspace whose output stays there; when a harness can keep a reviewer's own file-reading tools from a path, so no instruction is needed; or when a source needs a marking finer than where it may be held.
 
 ## Options Considered
 
@@ -45,7 +45,7 @@ A model-run check reads what it is sent, and its output is a model's account, wh
 **Disadvantages**
 
 - A required field on every source, and a migration for those already saved.
-- The agentic reviewers are kept from a workspace source by their instructions and the diff they are given; their context tool does not yet refuse one.
+- A reviewer's own file-reading tools are still kept from a workspace source by its instructions; its shell and its context tool refuse one.
 
 ### The source kind held only in workspaces (`repository: workspace`)
 

@@ -323,6 +323,10 @@ def documents_by_paths(conn: sqlite3.Connection, paths: Iterable[str]) -> dict[s
     return {document.path: document for document in documents_where(conn, f"f.path {IN_SET}", (json_set(paths),))}
 
 
+def documents_of_kind(conn: sqlite3.Connection, kind: str) -> list[Document]:
+    return documents_where(conn, "d.kind = ?", (kind,))
+
+
 def documents_by_document_ids(conn: sqlite3.Connection, document_ids: Iterable[str]) -> dict[str, list[Document]]:
     found: dict[str, list[Document]] = {}
     for document in documents_where(conn, f"d.record_id {IN_SET}", (json_set(document_ids),)):

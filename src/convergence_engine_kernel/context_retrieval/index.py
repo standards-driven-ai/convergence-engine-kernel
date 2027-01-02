@@ -79,6 +79,8 @@ class OpenIndex:
     pinned_kernel: Path | None = None  # the installed kernel's data, indexed beside the repository's files
     # Each kind a selected standard module declares: where that standard module's files sit and its declaration, read from the root.
     declared_by_module: dict[str, ModuleDeclarer] = field(default_factory=dict)
+    # For a model-run check: the paths of the workspace sources every answer leaves out (context_retrieval/withholding.py).
+    withheld_sources: frozenset[str] = frozenset()
 
 
 def kernel_declaration() -> Any | None:

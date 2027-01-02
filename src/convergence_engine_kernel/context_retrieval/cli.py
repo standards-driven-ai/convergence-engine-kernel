@@ -6,13 +6,17 @@ index up to date from its files, so its answers match them.
 """
 
 import argparse
+import contextlib
 import datetime
+import io
 import os
 import re
 import sqlite3
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextvars import ContextVar
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.context_retrieval import (
@@ -27,6 +31,7 @@ from convergence_engine_kernel.context_retrieval import (
     store,
     text_budget,
     version_texts,
+    withholding,
 )
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.files import ANSWERS_DIRECTORY, index_directory
@@ -34,6 +39,7 @@ from convergence_engine_kernel.context_retrieval.index import OpenIndex, open_cu
 from convergence_engine_kernel.context_retrieval.stems import query_words
 from convergence_engine_kernel.document_kinds import DocumentLocator
 from convergence_engine_kernel.errors import KernelError
+from convergence_engine_kernel.group_configuration.reading import is_workspace_repository
 from convergence_engine_kernel.kernel_data import pinned_kernel_commit
 from convergence_engine_kernel.lint.changes import changed_paths
 from convergence_engine_kernel.modules.loading import kinds_in_force, session_text
@@ -44,6 +50,7 @@ from convergence_engine_kernel.versions.index import refresh as refresh_version_
 from convergence_engine_kernel.versions.text_diffs import unified_diff
 
 LONG_OUTPUT_LINES = 100
+_ANSWERS_TO_FILE: ContextVar[bool] = ContextVar("answers_to_file", default=True)
 WHOLE_FILE_LIMIT = 12_000
 PREVIEW_LINES = 40
 EXIT_NOT_FOUND = 1
@@ -56,7 +63,9 @@ def repository_root(start: Path) -> Path:
 
 
 def _reader(index: OpenIndex, faded_sources_shown: bool = False) -> relations.Reader:
-    return relations.Reader(index.conn, index.catalog, index.declared_by_module, faded_sources_shown=faded_sources_shown)
+    return relations.Reader(
+        index.conn, index.catalog, index.declared_by_module, faded_sources_shown=faded_sources_shown, withheld=index.withheld_sources
+    )
 
 
 def _deliver(
@@ -71,10 +80,11 @@ def _deliver(
     budget: call_log.BudgetUse | None = None,
     listed: list[str] | None = None,
 ) -> None:
-    """Print the answer; a long topic set goes to a file, with its head and the file's path printed."""
+    """Print the answer; a long topic set goes to a file, with its head and the file's path printed, except for a model-run
+    check, whose answer is checked whole before it is printed."""
     call_log.append_call(root, command, subject, paths, len(text), session=session, delivered=delivered, budget=budget, listed=listed)
     lines = text.splitlines()
-    if not to_file_when_long or len(lines) <= LONG_OUTPUT_LINES:
+    if not to_file_when_long or not _ANSWERS_TO_FILE.get() or len(lines) <= LONG_OUTPUT_LINES:
         print(text, end="")
         return
     name = re.sub(r"[^a-z0-9]+", "-", subject.lower()).strip("-")[:60] or "answer"
@@ -171,7 +181,7 @@ def run_topic(index: OpenIndex, args: argparse.Namespace) -> int:
 
 def run_find(index: OpenIndex, args: argparse.Namespace) -> int:
     reader = _reader(index, args.with_faded_sources)
-    found = relations.find(reader, args.query)
+    found = [(document, hit) for document, hit in relations.find(reader, args.query) if document.path not in reader.withheld]
     faded = reader.faded(document for document, _ in found)
     found = [(document, hit) for document, hit in found if document.path not in faded]
     words = query_words(args.query)
@@ -642,6 +652,12 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="engine-context-retrieval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", help="the repository to answer over (default: the git repository holding the current directory)")
     p.add_argument(
+        withholding.MODEL_RUN_CHECK_OPTION,
+        action="store_true",
+        help="answer for a model-run check, such as a review-battery reviewer: every workspace source is left out, and an "
+        "answer that would still carry one's text is refused, as run-sql is where one is held",
+    )
+    p.add_argument(
         relations.FADED_SOURCES_OPTION,
         action="store_true",
         help="keep the sources that are not current (superseded or discarded) in governs, cited-by, reach, trace, gather, topic "
@@ -774,12 +790,43 @@ def main(argv: list[str] | None = None) -> int:
         print(f"engine-context-retrieval: {error}", file=sys.stderr)
         return EXIT_ERROR
     try:
+        if args.for_model_run_check:
+            return _answer_for_model_run_check(index, args)
         return COMMANDS[args.command](index, args)
     except (recipes.RecipeError, relations.StoppingRuleMissing, sqlite3.Error, ValueError, HistoryUnavailable) as error:
         print(f"engine-context-retrieval: {error}", file=sys.stderr)
         return EXIT_ERROR
     finally:
         index.conn.close()
+
+
+@contextlib.contextmanager
+def _answers_never_to_file() -> Generator[None]:
+    token = _ANSWERS_TO_FILE.set(False)
+    try:
+        yield
+    finally:
+        _ANSWERS_TO_FILE.reset(token)
+
+
+def _answer_for_model_run_check(index: OpenIndex, args: argparse.Namespace) -> int:
+    """The command's answer, given only when it carries no workspace source's text (context_retrieval/withholding.py); the
+    answer is held back until checked, so a refused one is never printed or written to a file."""
+    source_paths = [document.path for document in store.documents_of_kind(index.conn, relations.SOURCE_KIND)]
+    withheld = withholding.withheld_sources(index.root, source_paths, is_workspace_repository(index.root))
+    if withheld and args.command == withholding.SQL_COMMAND:
+        print(f"engine-context-retrieval: {withholding.refusal(args.command, '', withheld)}", file=sys.stderr)
+        return EXIT_ERROR
+    index = replace(index, withheld_sources=frozenset(source.path for source in withheld))
+    answer = io.StringIO()
+    with contextlib.redirect_stdout(answer), _answers_never_to_file():
+        code = COMMANDS[args.command](index, args)
+    refused = withholding.refusal(args.command, answer.getvalue(), withheld)
+    if refused is not None:
+        print(f"engine-context-retrieval: {refused}", file=sys.stderr)
+        return EXIT_ERROR
+    print(answer.getvalue(), end="")
+    return code
 
 
 if __name__ == "__main__":

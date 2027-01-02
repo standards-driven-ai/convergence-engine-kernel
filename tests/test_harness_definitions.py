@@ -177,10 +177,13 @@ class TestParsing:
         reviewers = [each for each in definitions.agents if each.name.startswith("guard-")]
         consideration = [each for each in definitions.agents if each.name.startswith("consideration-")]
         assert reviewers and all(each.shell_commands for each in reviewers)
-        tool = "uv run --frozen engine-context-retrieval *"
+        # A reviewer is a model-run check: its shell allows the context tool only in the form that withholds workspace sources.
+        tool = "uv run --frozen engine-context-retrieval --for-model-run-check *"
         checklist = [each for each in reviewers if "-reader-" not in each.name]
         readers = [each for each in reviewers if "-reader-" in each.name]
         assert checklist and all(tool in (each.shell_commands or ()) for each in checklist)
+        unguarded = ("uv run --frozen engine-context-retrieval *", "engine-context-retrieval *")
+        assert not any(command in unguarded for each in reviewers for command in each.shell_commands or ())
         assert readers and not any(tool in (each.shell_commands or ()) for each in readers)
         assert {each.name for each in consideration} == {
             "consideration-lead",

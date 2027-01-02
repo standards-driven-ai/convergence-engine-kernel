@@ -60,7 +60,7 @@ Open, each waiting on a ruling or on work named here:
 - **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
 - **The order of two sources** is not checked: a source has no decided day, so `RELATION_ORDER` cannot see a source superseding a later one; its time-ordered UUID could give the order.
 - **`SOURCE_UNEDITED` without a default branch** checks nothing (`backlog:source-unedited-checks-nothing-without-a-default-branch`).
-- **The reviewers' context tool** does not itself refuse a workspace source; the agentic reviewers are kept from one by their instructions and the diff they are given.
+- **A reviewer's own file-reading tools** are kept from a workspace source by its instructions; its shell allows only `engine-context-retrieval --for-model-run-check`, which refuses one. A harness that can keep a tool from a path would remove the instruction.
 - **Research management** (What, 7): how research is recorded, reused, updated over time and overturned, generalized from the first engine built (what must come over is listed under § A fetched source is saved by the tool that fetched it).
 
 ### Where It Came From

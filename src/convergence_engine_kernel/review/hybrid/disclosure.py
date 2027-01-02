@@ -18,43 +18,21 @@ Two gates, both fail-closed:
 `decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source`): a source
 in a workspace, or a source marked for a workspace (`repository: workspace` or `group`) wherever it sits, is left out of
 every reviewer's diff and every closed question, whatever the owner has permitted, and is checked by the program checks
-alone (lint and the forbidden strings). `is_workspace_source` reads the marking; it fails closed, taking a file that opens
-with a header naming `source_uuid` it cannot read as a workspace source.
+alone (lint and the forbidden strings). `source_privacy.is_workspace_source` reads the marking, failing closed.
 
 The gates' inputs are read from the **base commit** (the merge base with the target branch), so a change cannot open
 the gate that reviews it, though it may close it: the lint configuration and the permission count only when the base
 and the change both hold them, and the forbidden strings of both count. One the change adds is honored once merged.
 """
 
-import re
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 
-from convergence_engine_kernel.declarations import REPOSITORY_MARKING_FIELD, WORKSPACE_REPOSITORIES
-from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.lint.checks import RatificationMark
 from convergence_engine_kernel.review.hybrid.closed_questions import ChoiceQuestion, ClosedQuestionRequest, YesNoQuestion
 
 FRAMEWORK_MARKER = ".engine-lint.yaml"
-SOURCE_IDENTITY_FIELD = "source_uuid"  # a source is the document whose header names its source_uuid
-_SOURCE_IDENTITY_LINE = re.compile(rf"^{SOURCE_IDENTITY_FIELD}:", re.MULTILINE)
-
-
-def is_workspace_source(text: str | None, in_workspace: bool) -> bool:
-    """Whether a file's text is a source no model-run check may read: any source in a workspace, and one marked for a
-    workspace wherever it sits. A header naming `source_uuid` that cannot be read counts as one. Pure."""
-    if text is None:
-        return False
-    front_matter = split_front_matter(text).front_matter_text
-    if front_matter is None or not _SOURCE_IDENTITY_LINE.search(front_matter):
-        return False
-    fields = parse_front_matter(front_matter).fields
-    if fields is None:
-        return True
-    if not isinstance(fields.get(SOURCE_IDENTITY_FIELD), str):
-        return False
-    return in_workspace or fields.get(REPOSITORY_MARKING_FIELD) in WORKSPACE_REPOSITORIES
 
 
 @dataclass(frozen=True)

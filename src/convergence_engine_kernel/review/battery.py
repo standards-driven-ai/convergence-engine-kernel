@@ -64,7 +64,7 @@ from convergence_engine_kernel.review.git import (
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.review.hybrid.closed_questions import ClosedQuestionClient, DisclosureRefused
 from convergence_engine_kernel.review.hybrid.compare import Place
-from convergence_engine_kernel.review.hybrid.disclosure import FRAMEWORK_MARKER, DisclosureGate, is_workspace_source, sending_refusal
+from convergence_engine_kernel.review.hybrid.disclosure import FRAMEWORK_MARKER, DisclosureGate, sending_refusal
 from convergence_engine_kernel.review.hybrid.engine_guardrails import hybrid_guardrails_in_force
 from convergence_engine_kernel.review.hybrid.evaluation import Reference, Score, score
 from convergence_engine_kernel.review.hybrid.guardrails import HybridGuardrail
@@ -87,6 +87,7 @@ from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, S
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_requirement
 from convergence_engine_kernel.review.surfaces import matches_any
+from convergence_engine_kernel.source_privacy import is_workspace_source
 from convergence_engine_kernel.statements.gate import (
     OFFICIAL_REPOSITORY_GOVERNANCE,
     Members,

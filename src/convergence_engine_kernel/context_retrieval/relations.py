@@ -117,6 +117,9 @@ class Reader:
     # asked, so a discarded reading never returns as guidance (artifact-types/registry.md § Source).
     faded_sources_shown: bool = False
     faded_left_out: set[str] = field(default_factory=set)  # the paths of faded sources left out of any answer so far
+    # For a model-run check (--for-model-run-check): the workspace sources, left out of every answer, a subject named
+    # included, since no model-run check reads one (artifact-types/registry.md § Source).
+    withheld: frozenset[str] = frozenset()
 
     def prime(self, documents: Iterable[store.Document]) -> None:
         """Read what `standing` needs for every document at once (three queries), so naming many costs no query each."""
@@ -201,6 +204,10 @@ class Reader:
             return frozenset()
         return frozenset(d.path for d in documents if self.source_standing(d) not in (None, SourceStanding.CURRENT))
 
+    def without_withheld(self, paths: Iterable[str]) -> list[str]:
+        """The paths, in order, without the workspace sources withheld from a model-run check."""
+        return [path for path in paths if path not in self.withheld]
+
     def without_faded_sources(self, answer: Answer, kept: Iterable[str] = ()) -> Answer:
         """The answer without the sources that are not current, save those in `kept` (the subjects asked about), its coverage
         saying how many it left out and how to see them."""
@@ -208,6 +215,11 @@ class Reader:
 
     def without_faded_sources_many[Key](self, answers: Mapping[Key, Answer], kept: Iterable[str] = ()) -> dict[Key, Answer]:
         """Each answer without its sources that are not current, as `without_faded_sources`, read in one query however many."""
+        for answer in answers.values():
+            withheld = {member.path for member in answer.members if member.path in self.withheld}
+            if withheld:
+                answer.members = [member for member in answer.members if member.path not in withheld]
+                answer.coverage.append(withheld_sources_note(len(withheld)))
         if self.faded_sources_shown:
             return dict(answers)
         held = store.documents_by_paths(self.conn, {member.path for answer in answers.values() for member in answer.members})
@@ -1005,6 +1017,11 @@ def faded_sources_note(count: int) -> str:
         f"Left out {count} source(s) that are not current (superseded by a later source, or discarded by a record in force); "
         f"{FADED_SOURCES_OPTION} gives them."
     )
+
+
+def withheld_sources_note(count: int) -> str:
+    """What an answer for a model-run check says of the workspace sources it left out."""
+    return f"Left out {count} workspace source(s): no model-run check reads one (artifact-types/registry.md § Source)."
 
 
 # ---------- coverage ----------

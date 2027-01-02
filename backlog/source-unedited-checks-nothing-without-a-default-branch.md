@@ -18,7 +18,7 @@ cites_decisions:
 
 ## What
 
-`SOURCE_UNEDITED` checks nothing in a clone where git finds no default branch. `check_sources_unedited` (`lint/source_checks.py`) asks `default_branch_ref` (`versions/index.py`) for the branch whose first-parent line seals a source; with no branch named and no `origin/HEAD`, it falls back to `main`. Where `main` does not exist either (a clone whose default branch has another name and whose remote head was never set, or a repository with no remote), `git log main` fails, `sealing_commit` returns None for every source, and every source is treated as not yet on the default branch: nothing is compared, and nothing says so.
+`SOURCE_UNEDITED` checks nothing in a clone where git finds no default branch. `check_sources_unedited` (`lint/source_checks.py`) asks `default_branch_ref` (`versions/index.py`) for the branch whose first-parent line seals a source; with no branch named and no `origin/HEAD`, it falls back to `main`. Where `main` does not exist either (a clone whose default branch has another name and whose remote head was never set, or a repository with no remote), `sealing_commit` (`change_trailers/git.py`) finds no branch, reads that as nothing having reached it, and returns None for every source: every source is treated as not yet on the default branch, nothing is compared, and nothing says so. A git failure reading a branch that does exist is raised (`HistoryUnavailable`); only the missing branch is silent.
 
 ## Why It Matters
 
