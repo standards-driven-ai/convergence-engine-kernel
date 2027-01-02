@@ -1,0 +1,41 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2d43b-fb1d-7066-9a3a-4a54fb29f415
+ran_at: 2027-01-02T02:29:00Z
+branch: r10-reorder
+mode: agentic
+reviewed_head: 9c8be48d7f94ccd76560c13b8cf5b1822e8d5f60
+reviewed_since: d5d6d94ceabaec8f1c006b308a55626fea5c80fe
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: violation, note: "Change-signature Decision point 2 gave its reason in the ruling; moved to the Rationale"}
+  - {by: token-efficiency, class: advisory, note: "registry's source bullet stated the full check twice; once"}
+  - {by: standards-conformance, class: violation, note: "registry's source bullet label still said never edited; names the sealing rule"}
+  - {by: standards-conformance, class: violation, note: "a constant holding a prefix was named as a line; renamed"}
+  - {by: standards-conformance, class: violation, note: "merge Decision's title differed from its Change's; retitled by the tools to the Change's wording"}
+  - {by: reference-integrity, class: advisory, note: "source check's docstring summary kept the old rule and cited only the revised Decision; restated, citing the new one"}
+  - {by: ruling-conformance, class: violation, note: "new-source help and the kind constant's comment kept the old source rule; restated"}
+  - {by: reference-semantics, class: advisory, note: "merge Decision's Challenge Statement understated the Decision it extends; states the gap exactly"}
+  - {by: decision-retrospective, class: advisory, note: "merge Decision used shape for a file's order; reworded in the Decision and the guideline"}
+  - {by: decision-retrospective, class: advisory, note: "the check on a merge's own additions was deferred unrecorded; backlog item with its trigger"}
+  - {by: decision-retrospective, class: advisory, note: "source Decision said nothing cites a source before it merges; narrowed to the default branch"}
+  - {by: decision-retrospective, class: advisory, note: "no way for a source to show an omission; recorded in the source backlog item"}
+  - {by: intake-completeness, class: violation, note: "description's counts, closed source item and held corrections were stale; refreshed"}
