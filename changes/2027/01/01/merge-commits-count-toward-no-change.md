@@ -9,6 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: 511680cb-1795-4e54-8462-2367c7ec75d7, effect: added}, {document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, effect: altered}, {document_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, effect: altered}, {document_uuid: 1eb4b3e0-d182-4daf-90a5-63a09e7d92de, effect: altered}, {document_uuid: 19bc8e43-66df-4e1a-b870-5a64572d3074, effect: altered}, {document_uuid: a39d1c9e-92ec-4f91-9270-3fd7757bee43, effect: retired}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T02:03:14.082000Z"}
 ---
 
 # Merge commits count toward no Change
