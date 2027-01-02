@@ -33,7 +33,7 @@ Other engines do not inherit the ledger, so a session in them can drop an implie
 - The kernel's nearest rules: `guideline:session-conduct` § Finishing the Work and `guardrail:intake-completeness`, grounded in `decision:2026-12-03-agent-sessions-finish-work-now-in-parallel-and-keep-no-hidden-memory`. Also `backlog:pull-request-description-template`, whose Requested section would carry the ledger's entries.
 - Options considered: keep it in the career engine (rejected: every engine needs it); a standard module that engines select (rejected: conduct every session owes is kernel conduct, not a choice); the kernel (recommended).
 - The career engine's Decisions are framework-scoped, and it is waiting on its kernel migration, under its own Decision that makes no framework changes before then. Moving the ledger is a kernel change, plus a later removal in the career engine when its pin reaches the kernel commit that holds it.
-- **Gap meanwhile:** only the career engine's sessions keep a ledger. Elsewhere, `guardrail:intake-completeness` checks the description's list of asks, and nothing checks that the list is complete: implied legs and a session's own promises are not required entries anywhere but in the career engine.
+- **Gap meanwhile:** only the career engine's sessions keep a ledger. Elsewhere, `guardrail:intake-completeness` checks the description's list of asks, and nothing checks that the list is complete: implied legs and a session's own promises are not required entries anywhere but in the career engine. The career engine's Decisions are cited here by repository and path, which lint does not resolve, until `backlog:cross-repository-citations` gives a reference a record in another repository can carry.
 
 ## Intended Shape
 
