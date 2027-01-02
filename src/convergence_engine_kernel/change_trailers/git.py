@@ -221,8 +221,11 @@ COMMIT_LINE_PREFIX = "commit "
 
 def sealing_commit(root: Path, path: str, branch: str) -> str | None:
     """The commit on `branch`'s first-parent line that first held the file at `path`: a merge, whose change is read against
-    its first parent, or a commit made there directly. None while the file has not reached it, or when git cannot tell."""
-    status, output = run_status(
+    its first parent, or a commit made there directly. None while the file has not reached it, or when the branch is not
+    here, so nothing has reached it yet; raises `HistoryUnavailable` when git cannot read the branch's history."""
+    if resolve(root, branch) is None:
+        return None
+    output = run(
         root,
         "log",
         "--first-parent",
@@ -235,13 +238,7 @@ def sealing_commit(root: Path, path: str, branch: str) -> str | None:
         path,
     )
     commits = [line.removeprefix(COMMIT_LINE_PREFIX) for line in output.splitlines() if line.startswith(COMMIT_LINE_PREFIX)]
-    return commits[-1] if status == 0 and commits else None
-
-
-def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
-    """Whether `ancestor` is `descendant` or in its history."""
-    status, _ = run_status(root, "merge-base", "--is-ancestor", ancestor, descendant)
-    return status == 0
+    return commits[-1] if commits else None
 
 
 def merge_base(root: Path, first: str, second: str) -> str | None:

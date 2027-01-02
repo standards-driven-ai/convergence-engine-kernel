@@ -28,6 +28,7 @@ from convergence_engine_kernel.versions.change_records import (
     change_record_folder,
     document_uuid_of,
 )
+from convergence_engine_kernel.versions.history import is_ancestor
 from convergence_engine_kernel.versions.index import default_branch_ref
 
 if TYPE_CHECKING:
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
 
 CORRECTIONS_FIELD = RATIFIED_CORRECTIONS_FIELD
 FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$")
+MERGED_CHANGE_CORRECTION = "was made after this Change merged: a flaw found once a Change has merged is fixed in a new Change"
 
 
 def corrections_shape_problem(value: object) -> str | None:
@@ -88,7 +90,7 @@ def change_reader(root: Path) -> Callable[[str], ChangeDeclaration | None]:
 
 def commit_correction_problem(root: Path, document_uuid: str, document_path: str, commit: str) -> str | None:
     """Why `commit` is not a correction of the document in this history; None when it is. Effect: reads git."""
-    if not git.is_ancestor(root, commit, "HEAD"):
+    if not is_ancestor(root, commit, "HEAD"):
         return "is not a commit in this history"
     try:
         facts = git.commits_of(root, "-1", commit)
@@ -103,13 +105,10 @@ def commit_correction_problem(root: Path, document_uuid: str, document_path: str
     return problem
 
 
-MERGED_CHANGE_CORRECTION = "was made after this Change merged: a flaw found once a Change has merged is fixed in a new Change"
-
-
 def made_after_merge(root: Path, record_path: str, commit: str) -> bool:
     """Whether `commit` came after the Change record at `record_path` reached the default branch. Effect: reads git."""
     sealed_at = git.sealing_commit(root, record_path, default_branch_ref(root, None))
-    return sealed_at is not None and git.is_ancestor(root, sealed_at, commit)
+    return sealed_at is not None and is_ancestor(root, sealed_at, commit)
 
 
 def path_held_at(root: Path, commit: str, document_uuid: str, document_path: str, changed_paths: tuple[str, ...]) -> str:
