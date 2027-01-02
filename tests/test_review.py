@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.record_kinds import kernel_kinds
 from convergence_engine_kernel.review.battery import (
     read_review_config,
     reviewed_diff,
@@ -25,7 +26,7 @@ from convergence_engine_kernel.review.diff import FileChange, parse_diff
 from convergence_engine_kernel.review.forbidden import forbidden_string_matches
 from convergence_engine_kernel.review.guardrails import Guardrail, available_guardrails, merge_guardrails, parse_guardrail
 from convergence_engine_kernel.review.reviewers import ReviewerTemplates, agent_names, plan_reviewer_files
-from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, select_guardrails
+from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, is_backlog_only, select_guardrails
 from convergence_engine_kernel.review.surfaces import covered_paths, glob_matches, path_surfaces
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
@@ -233,6 +234,63 @@ class TestSelection:
             select_guardrails(change_set(), config, self.AVAILABLE, today=TODAY)
 
 
+class TestBacklogOnly:
+    """A backlog-only change runs lint and only the privacy and external-claims guardrails (guideline:review-battery)."""
+
+    AVAILABLE: ClassVar[dict[str, Guardrail]] = {
+        slug: guardrail(slug) for slug in ("privacy-and-forbidden-names", "external-claims", "standards-conformance", "explain-back")
+    }
+    CONFIG: ClassVar[dict[str, Any]] = {
+        "surfaces": {"records": ["backlog/**", "decisions/**"]},
+        "guardrails": {
+            slug: ["all"] for slug in ("privacy-and-forbidden-names", "external-claims", "standards-conformance", "explain-back")
+        },
+    }
+
+    @pytest.mark.parametrize(
+        "paths",
+        [["backlog/an-item.md"], ["backlog/an-item.md", "backlog/another-item.md"]],
+    )
+    def test_backlog_items_alone_are_backlog_only(self, paths: list[str]) -> None:
+        assert is_backlog_only(paths, kernel_kinds())
+
+    @pytest.mark.parametrize(
+        "paths",
+        [
+            [],
+            ["backlog/README.md"],
+            ["backlog/an-item.md", "backlog/README.md"],
+            ["backlog/an-item.md", "decisions/2026/12/2026-12-16-a-decision.md"],
+            ["backlog/an-item.md", "src/a.py"],
+            ["backlog/nested/an-item.md"],
+            ["backlog/an-item.txt"],
+        ],
+    )
+    def test_anything_else_is_not(self, paths: list[str]) -> None:
+        assert not is_backlog_only(paths, kernel_kinds())
+
+    def test_a_backlog_only_change_selects_only_the_privacy_and_external_claims_guardrails(self) -> None:
+        config = config_from_mappings(base_config(**self.CONFIG), ())
+        files = ChangeSet("main", "a" * 40, "WORKTREE", (changed("backlog/an-item.md"),), (), backlog_only=True)
+        selection = select_guardrails(files, config, self.AVAILABLE, today=TODAY)
+        assert list(selection.selected) == ["external-claims", "privacy-and-forbidden-names"]
+        assert selection.held_by_backlog_only == ("explain-back", "standards-conformance")
+        assert selection.not_applicable == ("explain-back", "standards-conformance")
+
+    def test_any_other_change_selects_by_its_surfaces(self) -> None:
+        config = config_from_mappings(base_config(**self.CONFIG), ())
+        selection = select_guardrails(change_set(changed("backlog/an-item.md")), config, self.AVAILABLE, today=TODAY)
+        assert set(selection.selected) == set(self.AVAILABLE) and selection.held_by_backlog_only == ()
+
+    def test_the_reduced_set_still_follows_the_configured_surfaces(self) -> None:
+        guardrails = dict(self.CONFIG["guardrails"], **{"external-claims": ["tooling"]})
+        config = config_from_mappings(base_config(surfaces=self.CONFIG["surfaces"] | {"tooling": ["src/**"]}, guardrails=guardrails), ())
+        files = ChangeSet("main", "a" * 40, "WORKTREE", (changed("backlog/an-item.md"),), (), backlog_only=True)
+        selection = select_guardrails(files, config, self.AVAILABLE, today=TODAY)
+        assert list(selection.selected) == ["privacy-and-forbidden-names"]
+        assert "external-claims" in selection.not_applicable and "external-claims" not in selection.held_by_backlog_only
+
+
 class TestForbiddenStrings:
     def test_matches_are_case_insensitive_in_added_lines_and_paths_within_their_globs(self) -> None:
         files = (
@@ -241,7 +299,7 @@ class TestForbiddenStrings:
             changed("src/a.py", ((1, SECRET_NAME),)),
         )
         strings = (ForbiddenString(SECRET_NAME, (), True), ForbiddenString(SECRET_NAME, ("decisions/**",), False))
-        matches = forbidden_string_matches(change_set(*files), strings)
+        matches = forbidden_string_matches([file.change for file in files], strings)
         assert [(m.string_number, m.path, m.line) for m in matches] == [
             (1, "decisions/a.md", 3),
             (1, f"docs/{SECRET_NAME.lower()}.md", None),
@@ -251,8 +309,8 @@ class TestForbiddenStrings:
 
     def test_removed_lines_and_unlisted_strings_never_match(self) -> None:
         removed = ChangedFile(FileChange("a.md", None, "modified", (), ((1, SECRET_NAME),)), None, None)
-        assert forbidden_string_matches(change_set(removed), (ForbiddenString(SECRET_NAME, (), True),)) == []
-        assert forbidden_string_matches(change_set(changed("a.md", ((1, SECRET_NAME),))), ()) == []
+        assert forbidden_string_matches([removed.change], (ForbiddenString(SECRET_NAME, (), True),)) == []
+        assert forbidden_string_matches([changed("a.md", ((1, SECRET_NAME),)).change], ()) == []
 
 
 class TestContext:
@@ -280,7 +338,7 @@ class TestContext:
         config = config_from_mappings(base_config(), ({"forbidden_strings": [SECRET_NAME]},))
         files = change_set(changed("decisions/a.md", ((2, f"by {SECRET_NAME}"),), f"# T\nby {SECRET_NAME}\n"), generated=("uv.lock",))
         selection = select_guardrails(files, config, TestSelection.AVAILABLE, today=TODAY)
-        matches = forbidden_string_matches(files, config.forbidden_strings)
+        matches = forbidden_string_matches([file.change for file in files.files], config.forbidden_strings)
         text = review_context(files, config.surfaces, selection, matches, 1, ["No findings."])
         assert SECRET_NAME.lower() not in text.lower()
         assert "- String 1 (local file): `decisions/a.md:2`" in text
@@ -470,6 +528,53 @@ class TestBattery:
         ]
         write_reviewer_files(reviewed_engine)
         assert not stale.exists() and (agents / "guard-hand-written.md").read_text() == "mine\n"
+
+
+def write_backlog_item(engine: Path, slug: str) -> None:
+    (engine / "backlog" / f"{slug}.md").write_text(f"# {slug}\n")
+    git(engine, "add", "-A")  # a new file is in the diff once git tracks it
+
+
+class TestBacklogOnlyScope:
+    """Whether a request is backlog-only is read from every path the whole request changes."""
+
+    def test_a_request_changing_only_backlog_items_is_backlog_only(self, reviewed_engine: Path) -> None:
+        git(reviewed_engine, "checkout", "-q", "--", "README.md", "uv.lock")
+        write_backlog_item(reviewed_engine, "an-item")
+        scope = scope_change(reviewed_engine, None)
+        assert scope.change_set.paths == ["backlog/an-item.md"] and scope.change_set.backlog_only
+        assert scope.selection.selected == {}
+        assert set(scope.selection.held_by_backlog_only) == {"own-check", "standards-conformance", "token-efficiency"}
+
+    def test_a_committed_run_log_leaves_it_backlog_only(self, reviewed_engine: Path) -> None:
+        git(reviewed_engine, "checkout", "-q", "--", "README.md", "uv.lock")
+        write_backlog_item(reviewed_engine, "an-item")
+        git(reviewed_engine, "commit", "-q", "-m", "the item")
+        reviewed_head = git(reviewed_engine, "rev-parse", "HEAD").strip()
+        (reviewed_engine / "guard-log").mkdir(exist_ok=True)
+        (reviewed_engine / "guard-log" / "2026-12-16-1200-change-run.yaml").write_text("run_log_uuid: x\n")
+        write_backlog_item(reviewed_engine, "another-item")
+        rerun = scope_change(reviewed_engine, None, since_reviewed_head=reviewed_head)
+        assert rerun.change_set.backlog_only and rerun.selection.selected == {}
+
+    def test_a_request_also_changing_a_generated_file_is_not(self, reviewed_engine: Path) -> None:
+        git(reviewed_engine, "checkout", "-q", "--", "README.md")
+        write_backlog_item(reviewed_engine, "an-item")
+        assert not scope_change(reviewed_engine, None).change_set.backlog_only
+
+    def test_a_re_run_touching_only_backlog_items_keeps_the_whole_requests_answer(self, reviewed_engine: Path) -> None:
+        git(reviewed_engine, "commit", "-q", "-am", "the change")
+        reviewed_head = git(reviewed_engine, "rev-parse", "HEAD").strip()
+        write_backlog_item(reviewed_engine, "an-item")
+        rerun = scope_change(reviewed_engine, None, since_reviewed_head=reviewed_head)
+        assert rerun.change_set.paths == ["backlog/an-item.md"] and not rerun.change_set.backlog_only
+        assert rerun.selection.held_by_backlog_only == ()
+
+    def test_scope_names_why_a_guardrail_is_held(self, reviewed_engine: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        git(reviewed_engine, "checkout", "-q", "--", "README.md", "uv.lock")
+        write_backlog_item(reviewed_engine, "an-item")
+        assert review_main(["--root", str(reviewed_engine), "scope"]) == 0
+        assert "not applicable\tstandards-conformance\ta backlog-only change" in capsys.readouterr().out
 
 
 def commit_review_then_fix(engine: Path) -> str:

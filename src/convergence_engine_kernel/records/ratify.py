@@ -21,7 +21,7 @@ from convergence_engine_kernel.grants.coverage import record_coverage
 from convergence_engine_kernel.grants.model import BOOTSTRAP_BASIS, GRANT_CAPABILITY, UNNARROWED_COVERAGE, Coverage, Mark
 from convergence_engine_kernel.grants.records import GrantVocabularies, fields_of, grant_from_fields, read_members_and_grants
 from convergence_engine_kernel.grants.workspaces import WorkspaceRecords
-from convergence_engine_kernel.lint.checks import Vocabularies, mark_problems
+from convergence_engine_kernel.lint.checks import Vocabularies, mark_problems, pull_request_citations
 from convergence_engine_kernel.lint.config import LintConfig
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
 from convergence_engine_kernel.record_kinds import GRANT_KIND, RELATIONSHIP_FIELDS, LocatedRecord, RecordKinds
@@ -178,6 +178,11 @@ def ratify_record(
     `vocabularies` are those in force where the record sits, the selected standard modules' included: in `project` when it sits
     in one, else at `root`. `module_slug_by_signed_kind` maps each signed kind a selected standard module declares to that
     module's slug, which the mark records in its coverage so a grant may name the module's capability qualified by it."""
+    if ratification.source is not None and (citations := pull_request_citations(ratification.source)):
+        raise InvalidArgument(
+            f"--source names a pull request ({citations[0]}): a mark never does; give --stated-at, when the member stated the"
+            " approval in session"
+        )
     path = root / record_path
     located = _locate_record(root, PurePosixPath(record_path), kinds, project)
     if located is None or not path.is_file():

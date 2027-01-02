@@ -145,7 +145,10 @@ class TestCheckRecord:
 
     def test_decided_in_is_no_longer_a_field(self) -> None:
         # Where a ruling was made is the ratification mark's source (decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant).
-        assert check_decision(decision_text(HEADER + 'decided_in: "https://example.invalid/pull/1"\n')) == ["FIELDS_ALLOWED"]
+        assert check_decision(decision_text(HEADER + 'decided_in: "https://example.invalid/pull/1"\n')) == [
+            "FIELDS_ALLOWED",
+            "PULL_REQUEST_CITATION",
+        ]
 
     def test_an_earlier_slug_form_is_refused(self) -> None:
         slug = "framework-2026-11-25-a"
@@ -195,7 +198,80 @@ class TestCheckRecord:
     def test_the_title_check_can_be_skipped(self) -> None:
         located = LocatedRecord(kind=DECISION, expected_slug=DECISION_SLUG)
         text = decision_text(HEADER.replace('"One header"', "Another"))
-        assert check_record("d.md", located, text, VOCABULARIES, VERSIONS, check_title=False).findings == []
+        assert check_record("d.md", located, text, VOCABULARIES, VERSIONS, in_change=False).findings == []
+
+    @pytest.mark.parametrize(
+        "citation",
+        [
+            "the pull request 3 of another engine",
+            "pull request #12",
+            "Merge Request !4",
+            "PR #16",
+            "PRs 2 and 3",
+            "https://github.com/example-org/example-repo/pull/7",
+            "https://gitlab.example.org/group/project/-/merge_requests/9",
+            "example-org/example-repo#5",
+        ],
+    )
+    def test_a_pull_request_cited_in_a_record_is_refused(self, citation: str) -> None:
+        body = "# One header\n" + SECTIONS.replace("**When to revisit:** never.", f"**When to revisit:** never. See {citation}.")
+        assert check_decision(decision_text(body=body)) == ["PULL_REQUEST_CITATION"]
+
+    @pytest.mark.parametrize(
+        "sentence",
+        ["the pull request from it to the default branch", "kernel pull requests are merged", "a PR description", "`gh pr merge N`"],
+    )
+    def test_pull_requests_in_general_are_not_citations(self, sentence: str) -> None:
+        body = "# One header\n" + SECTIONS.replace("**When to revisit:** never.", f"**When to revisit:** never. See {sentence}.")
+        assert check_decision(decision_text(body=body)) == []
+
+    def test_a_pull_request_citation_in_the_header_is_refused(self) -> None:
+        header = HEADER.replace("scope: repository", "scope: repository\n# seen in PR #3")
+        assert "PULL_REQUEST_CITATION" in check_decision(decision_text(header))
+
+    def test_a_ratified_decision_is_not_checked_for_pull_request_citations(self) -> None:
+        mark = "ratified: {member_uuid: 00000000-0000-4000-8000-000000000009, capability: ratify-decision, ratified_on: 2026-12-01}\n"
+        body = "# One header\n" + SECTIONS.replace("**When to revisit:** never.", "**When to revisit:** never. See pull request 3.")
+        assert "PULL_REQUEST_CITATION" not in check_decision(decision_text(HEADER + mark, body=body))
+        assert "PULL_REQUEST_CITATION" in check_decision(decision_text(HEADER, body=body))
+
+    def test_a_record_the_change_leaves_untouched_is_not_checked_for_pull_request_citations(self) -> None:
+        located = LocatedRecord(kind=DECISION, expected_slug=DECISION_SLUG)
+        body = "# One header\n" + SECTIONS.replace("**When to revisit:** never.", "**When to revisit:** never. See pull request 3.")
+        assert check_record("d.md", located, decision_text(body=body), VOCABULARIES, VERSIONS, in_change=False).findings == []
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "https://github.com/example-org/example-repo/pull/7",
+            "https://gitlab.example.org/group/project/-/merge_requests/9",
+            "example-org/example-repo#5",
+        ],
+    )
+    def test_a_mark_naming_a_pull_request_is_refused(self, source: str) -> None:
+        mark = (
+            "ratified: {member_uuid: 00000000-0000-4000-8000-000000000009, capability: ratify-decision,"
+            f' ratified_on: 2026-12-01, source: "{source}"}}\n'
+        )
+        assert "MARK_NAMES_PULL_REQUEST" in check_decision(decision_text(HEADER + mark))
+
+    def test_a_mark_naming_a_pull_request_is_refused_in_a_record_the_change_leaves_untouched(self) -> None:
+        located = LocatedRecord(kind=DECISION, expected_slug=DECISION_SLUG)
+        mark = (
+            "ratified: {member_uuid: 00000000-0000-4000-8000-000000000009, capability: ratify-decision,"
+            ' ratified_on: 2026-12-01, source: "https://example.invalid/pull/1"}\n'
+        )
+        findings = check_record("d.md", located, decision_text(HEADER + mark), VOCABULARIES, VERSIONS, in_change=False).findings
+        assert check_ids(findings) == ["MARK_NAMES_PULL_REQUEST"]
+
+    @pytest.mark.parametrize(
+        "mark_end",
+        ['source: "https://example.invalid/review/1"}', 'stated_at: "2026-12-01T10:00:00Z"}'],
+    )
+    def test_a_mark_naming_no_pull_request_passes(self, mark_end: str) -> None:
+        member = "member_uuid: 00000000-0000-4000-8000-000000000009"
+        mark = f"ratified: {{{member}, capability: ratify-decision, ratified_on: 2026-12-01, {mark_end}\n"
+        assert "MARK_NAMES_PULL_REQUEST" not in check_decision(decision_text(HEADER + mark))
 
     def test_missing_or_reordered_sections_are_found(self) -> None:
         assert check_decision(decision_text(body="# One header\n\n## Decision\n\n## Challenge Statement\n")) == ["SECTIONS"]
@@ -663,8 +739,10 @@ class TestRepository:
     def test_the_kernel_lints_clean(self) -> None:
         # Kernel marks from grants_required_from_on without a grant are reported until the group's root grant is merged
         # in its workspace (decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant § Consequences).
+        # A branch's own Changes are drafts until the maintainer signs them, which happens on the branch before it merges.
         kernel_root = Path(__file__).resolve().parents[1]
-        assert [finding for finding in lint(kernel_root) if finding.check_id != "GRANT_MISSING"] == []
+        transient = {"GRANT_MISSING", "CHANGE_UNSIGNED"}
+        assert [finding for finding in lint(kernel_root) if finding.check_id not in transient] == []
 
     def test_a_marks_source_must_resolve(self, engine_repository: Path, record_minter: Callable[[], str]) -> None:
         path = create_decision(engine_repository, datetime.date(2026, 11, 25), "r", "R", ["vocabulary"], record_minter)

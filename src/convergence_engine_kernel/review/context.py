@@ -123,6 +123,12 @@ def review_context(
             f"Of those, held because a member signs the Change, outside a signing trial: {', '.join(selection.held_by_sign_off)}.",
             "",
         ]
+    if selection.held_by_backlog_only:
+        lines += [
+            "Of those, held because the request changes only backlog items, which lint and the privacy and external-claims "
+            f"guardrails alone review: {', '.join(selection.held_by_backlog_only)}.",
+            "",
+        ]
     if selection.not_blocking:
         lines += [
             "Run beside a member's signature during the signing trial; their findings are recorded and never block: "

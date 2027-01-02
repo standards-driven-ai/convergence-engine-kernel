@@ -3,6 +3,7 @@ time-ordered UUID is minted, never typed."""
 
 import datetime
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -15,6 +16,8 @@ HEADER = (
     "# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch\n"
     "# (a finding that led to a change) before committing, then never edit it.\n"
 )
+
+_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{4}-(?P<slug>.+)-(?P<uuid>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.yaml$")
 
 
 @dataclass(frozen=True)
@@ -31,10 +34,19 @@ class RunLog:
     cost: dict[str, Any] | None = field(default=None)
     reviewed_head: str | None = None  # the commit reviewed; the next re-run passes it as --since-reviewed-head
     reviewed_since: str | None = None  # on a re-run, the commit its diff started from
+    follows_run_log_uuid: str | None = None  # the branch's previous run log in this change, so no earlier run is lost
+    whole_rerun_reason: str | None = None  # why a run that follows another reviewed the whole change again
 
 
 def branch_slug(branch: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", branch.lower()).strip("-") or "detached"
+
+
+def previous_run_log_uuid(names: Sequence[str], branch: str) -> str | None:
+    """The UUID of the latest of `names` (run log file names) written on `branch`: names sort by time, then by time-ordered UUID."""
+    slug = branch_slug(branch)
+    on_branch = [m for name in names if (m := _NAME.match(name)) and m["slug"] == slug]
+    return max(on_branch, key=lambda m: m.string)["uuid"] if on_branch else None
 
 
 def run_log_path(log: RunLog) -> str:
@@ -57,6 +69,8 @@ def render_run_log(log: RunLog) -> str:
         "mode": log.mode,
         **({"reviewed_head": log.reviewed_head} if log.reviewed_head else {}),
         **({"reviewed_since": log.reviewed_since} if log.reviewed_since else {}),
+        **({"follows_run_log_uuid": log.follows_run_log_uuid} if log.follows_run_log_uuid else {}),
+        **({"whole_rerun_reason": log.whole_rerun_reason} if log.whole_rerun_reason else {}),
         "lint": {"findings": dict(sorted(log.lint_findings.items()))},
         "guardrails": _guardrails(log),
         "catches": [dict(catch) for catch in log.catches],

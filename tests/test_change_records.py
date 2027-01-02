@@ -43,7 +43,11 @@ from tests.test_grants import (
     write,
 )
 
-PASSED = {"guardrails": ["hidden-choice"], "passed_at": "2026-12-07T11:36:00Z", "source": "https://example.invalid/pull/1"}
+PASSED = {
+    "guardrails": ["hidden-choice"],
+    "passed_at": "2026-12-07T11:36:00Z",
+    "source": "guard-log/2026-12-07-1136-change-01a20000-0000-7000-8000-000000000001.yaml",
+}
 PERSON = SignOffRequirement("person", "policies/a.md", "policies/.engine-review.yaml")
 NONE = SignOffRequirement("none", "notes/a.md", ".engine-review.yaml")
 SIGNATURE = {"member_uuid": ROOT_HOLDER, "capability": "ratify-change"}

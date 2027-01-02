@@ -8,27 +8,29 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
-trigger: "The first kernel change an existing engine needs"
+trigger: "A pin move leaves a file unresolved only because it holds a value minted when the engine was created"
 concerns: [change-control]
 related_records:
   - {record_kind: decision, record_uuid: 1edf21d6-2e14-48eb-804a-0cd3cc0d85e1, record_title: "A dependent pull request may pin an unmerged kernel commit"}
   - {record_kind: decision, record_uuid: c6f8e395-3bac-4a87-901a-15e11225bbd6, record_title: "Engines are generated from one scaffold that pins the kernel"}
+  - {record_kind: decision, record_uuid: 85728924-906f-4eea-abfd-15272900d664, record_title: "A kernel pin move refreshes only the scaffold files the engine left unchanged, and stops at anything without a clear path"}
 ---
 
 # Moving an engine to a newer kernel commit
 
 ## What
 
-A way to move an engine's kernel pin forward: update the commit in `pyproject.toml`, relock, refresh the copied record templates, and show what changed.
+The path is built: `engine-scaffold move-pin` and `refresh`, `engine-migrate --existing-records-follow-templates`, and the kernel's `migrate-to-kernel-version` skill, which runs them in one pull request (`guideline:shapes-and-migrations` § Moving the Kernel Pin; why: `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear`). How unresolved items are settled is decided: `refresh` proposes a three-way merge for each file both sides changed, the agent delivering the migration settles what it can and checks every change went through, and each item left becomes one question to the owner while the pin is held. What remains is a scaffold file that holds a value minted when the engine was created, such as a registry UUID. It never matches the old kernel's rendering, so `refresh` reports it unresolved whenever its template changes, even where the engine changed nothing else, and an agent has to settle a merge the tool could have made.
 
 ## Why It Matters
 
-An engine receives kernel changes only when its pin moves. Without a defined path, pins drift apart and the copied templates go stale.
+Each such file costs every pin move an agent's check of a merge that carries no decision, and a reader of the pull request sees it among the files that do.
 
 ## Context to Resume
 
-The scaffold copies the kernel's record templates into each engine (`templates/records/`) for reading; `engine-record` renders from the pinned kernel's own templates, so a stale copy misleads a reader but not the tool. A pin-update process, planned in a private working paper, is the intended home. Until the kernel publishes releases, a pin may move to an unmerged kernel commit only under `decision:2026-11-25-a-dependent-pull-request-may-pin-an-unmerged-kernel-commit`.
+- The merge proposal for such a file is usually clean, since the minted line is the only difference on the engine's side.
+- A repository that is not an engine has no `engine.yaml`, so `refresh` refuses it, and it moves its pin with `move-pin` and `engine-migrate` only (`backlog:every-repository-on-the-kernel-at-the-next-migration`).
 
 ## Intended Shape
 
-An `engine-scaffold` subcommand, or a step in the pin-update process, that rewrites only kernel-owned files and refuses to touch anything an engine has changed. It runs `engine-migrate` after moving the pin, in the same pull request, as one Change marked as a correction (`guideline:shapes-and-migrations` § Migrating).
+The old and new renderings read each minted value back from the engine's own file, so a file whose only difference from the old rendering is a minted value counts as unchanged by the engine and is refreshed with that value kept.

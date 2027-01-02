@@ -8,7 +8,7 @@ backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
 discovered_by: "The kernel's early planning"
-trigger: "The first record that cites a record in another repository"
+trigger: "on-request"
 concerns: [sourcing]
 related_records:
   - {record_kind: decision, record_uuid: 10852014-be03-46ea-a24b-6b36679cad0d, record_title: "A record may reference a record in another workspace"}

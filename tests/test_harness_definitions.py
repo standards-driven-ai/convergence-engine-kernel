@@ -136,7 +136,7 @@ class TestParsing:
 
     def test_the_kernels_own_definitions_parse_and_render_for_every_harness(self) -> None:
         definitions = read_definitions(KERNEL_ROOT)
-        assert {each.name for each in definitions.skills} == {"review-battery"}
+        assert {each.name for each in definitions.skills} == {"migrate-to-kernel-version", "review-battery"}
         reviewers = [each for each in definitions.agents if each.name.startswith("guard-")]
         consideration = [each for each in definitions.agents if each.name.startswith("consideration-")]
         assert reviewers and all(each.shell_commands for each in reviewers)
@@ -346,3 +346,20 @@ class TestCommandReportsGaps:
         capsys.readouterr()
         assert harness_cli.main(["--root", str(repository), "install", "--harness", "claude-code", "--quiet"]) == 0
         assert capsys.readouterr() == ("", "")
+
+
+class TestTheMigrationSkill:
+    """`guideline:shapes-and-migrations` § Moving the Kernel Pin, 7: the draft pull request lists each unsettled `PIN-n` as a
+    fact and carries no questions; the agent asks them in its report to whoever asked for the migration."""
+
+    @pytest.fixture
+    def step_11(self) -> str:
+        skill = next(each for each in read_definitions(KERNEL_ROOT).skills if each.name == "migrate-to-kernel-version")
+        return skill.instructions[skill.instructions.index("11. ") :]
+
+    def test_the_description_lists_each_unsettled_id_as_a_fact_and_carries_no_questions(self, step_11: str) -> None:
+        assert "`PIN-1`" in step_11 and "under **Unsettled**" in step_11 and "The description carries no questions." in step_11
+        assert "**Questions**" not in step_11
+
+    def test_the_questions_go_in_the_report_to_whoever_asked(self, step_11: str) -> None:
+        assert "In your report to whoever asked for the migration, ask one question per ID." in step_11

@@ -608,6 +608,8 @@ kinds:
       mode: {type: vocabulary, vocabulary: battery-modes, required: true}
       reviewed_head: {type: text}
       reviewed_since: {type: text}
+      follows_run_log_uuid: {type: uuid}
+      whole_rerun_reason: {type: text}
       lint: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       guardrails: {type: structure, required: true, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}
       catches: {type: structure, defined_in: "guidelines/review-battery.md § Run Log", checked_by: RUN_LOG}

@@ -1274,6 +1274,35 @@ class TestSigningAModuleKind:
         assert "confirm-everything" in capsys.readouterr().err
         assert not (selected / "grants").exists()
 
+    @pytest.mark.parametrize("capability", ["use-case/confirm-everything", "use-case/confirm-use-cases"])
+    def test_a_qualified_name_the_selected_module_does_not_sign_with_is_refused_at_creation(
+        self, selected: Path, capsys: pytest.CaptureFixture[str], capability: str
+    ) -> None:
+        """A misspelt capability of a module selected here is known to entitle nothing, so it fails closed where it is written."""
+        assert self.new_grant(selected, capability) == 2
+        error = capsys.readouterr().err
+        assert capability in error and "confirm-use-case" in error
+        assert not (selected / "grants").exists()
+
+    def test_a_qualified_name_the_selected_module_signs_with_is_written_without_a_warning(
+        self, selected: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert self.new_grant(selected, self.QUALIFIED) == 0
+        assert capsys.readouterr().err == ""
+        assert f"capabilities: [{self.QUALIFIED}]" in (selected / "grants/2026-12-08-confirming.md").read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("repository, capability", [("workspace", QUALIFIED), ("selected", "other-module/confirm-use-case")])
+    def test_a_qualified_name_of_a_module_not_selected_here_is_written_with_a_warning(
+        self, request: pytest.FixtureRequest, capsys: pytest.CaptureFixture[str], repository: str, capability: str
+    ) -> None:
+        """Where the module is not selected the name cannot be checked, as the members-and-grants workspace needs; it is
+        written, and the warning says it entitles nothing unless the module selected where it is relied on signs with it."""
+        root: Path = request.getfixturevalue(repository)
+        assert self.new_grant(root, capability) == 0
+        error = capsys.readouterr().err
+        assert error.startswith("engine-record: warning:") and capability in error and "not selected here" in error
+        assert (root / "grants/2026-12-08-confirming.md").is_file()
+
     def test_a_mark_on_a_module_kind_needs_a_statement(self, selected: Path) -> None:
         marked = example("conforming").replace(
             "written_on: 2026-11-30\n",

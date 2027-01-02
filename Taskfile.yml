@@ -6,7 +6,7 @@ env:
 
 tasks:
   install:
-    desc: Install the environment, the pre-commit hook, and what the harness running it needs
+    desc: Install the environment, the pre-commit and pre-push hooks, and what the harness running it needs
     cmds:
       - uv sync --frozen
       - git config core.hooksPath .githooks
@@ -42,9 +42,9 @@ tasks:
       - uv run --frozen pytest
 
   pre-commit:
-    desc: Everything the pre-commit hook runs, plus the tests
+    desc: Everything the pre-commit hook runs, plus the tests (task pre-commit -- --lint-since REV, in CI)
     cmds:
-      - .githooks/pre-commit
+      - .githooks/pre-commit {{.CLI_ARGS}}
       - task: test
 
   benchmark:

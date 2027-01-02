@@ -1,0 +1,32 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a27cdc-b4b5-7214-9688-da8d87dfaa20
+ran_at: 2026-12-16T03:19:00Z
+branch: kernel-follow-ups
+mode: agentic
+reviewed_head: 555661c3e06d4cb2f257783432f618be95f20d63
+reviewed_since: 52a0b4a0d27f0ffb75fde2ad7721450a9bf4aa9d
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: privacy-and-forbidden-names, class: violation, note: "a Decision's evidence named repositories a configured forbidden string matches"}
+  - {by: reference-semantics, class: advisory, note: "a step's purity wording cited to a Decision that does not state it"}
+  - {by: standards-conformance, class: advisory, note: "a backlog item cited a question that lives only on a pull request"}
+  - {by: ruling-conformance, class: advisory, note: "a Decision's premise still counted runs per request"}

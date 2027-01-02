@@ -1,0 +1,17 @@
+#!/bin/sh
+# Installed by `task install` (git config core.hooksPath .githooks). Git passes the remote's name and URL as arguments,
+# unused here, and the refs being pushed on standard input, which every step reads. Every step runs and reports, even
+# after one fails; the push is refused if any failed. The forbidden-string check refuses a push any of whose commits adds
+# a forbidden string, reported by number and location, never its text (guideline:review-battery § Forbidden Strings in
+# the Hooks).
+cd "$$(git rev-parse --show-toplevel)" || exit 1
+UV_CACHE_DIR="$$PWD/.uv-cache"
+export UV_CACHE_DIR
+pushed_refs=$$(cat)
+failed=0
+run() {
+    echo "pre-push: $$*"
+    printf '%s\n' "$$pushed_refs" | "$$@" || failed=1
+}
+run uv run --frozen engine-review check-forbidden-strings --pushed
+exit $$failed

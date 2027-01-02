@@ -129,9 +129,9 @@ class TestSignOff:
     def test_lint_accepts_only_true(self) -> None:
         located = LocatedRecord(kernel_kinds()["guardrail"], "hidden-choice")
         text = (KERNEL_ROOT / "guardrails" / "hidden-choice.md").read_text()
-        assert check_record("guardrails/hidden-choice.md", located, text, kernel_vocabularies(), VERSIONS, check_title=True).findings == []
+        assert check_record("guardrails/hidden-choice.md", located, text, kernel_vocabularies(), VERSIONS, in_change=True).findings == []
         broken = text.replace("unsigned_changes_only: true", "unsigned_changes_only: false")
-        findings = check_record("guardrails/hidden-choice.md", located, broken, kernel_vocabularies(), VERSIONS, check_title=True).findings
+        findings = check_record("guardrails/hidden-choice.md", located, broken, kernel_vocabularies(), VERSIONS, in_change=True).findings
         assert [finding.check_id for finding in findings] == ["FIELD_VALUE"]
 
     def test_scope_marks_a_guardrail_run_beside_a_signature(

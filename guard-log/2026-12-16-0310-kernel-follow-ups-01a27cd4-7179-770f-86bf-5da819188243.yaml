@@ -1,0 +1,38 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a27cd4-7179-770f-86bf-5da819188243
+ran_at: 2026-12-16T03:10:00Z
+branch: kernel-follow-ups
+mode: agentic
+reviewed_head: 5346a439f3193fefa9009cc79aa883e23245a91b
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: ruling-conformance, class: violation, note: "the template-guidance refresh had no Decision behind it"}
+  - {by: decision-retrospective, class: violation, note: "the template-guidance refresh's ownership and non-step choice unrecorded"}
+  - {by: versioning-semantics, class: violation, note: "the grant Decision extends where it revises"}
+  - {by: ruling-conformance, class: violation, note: "the grant Decision extends where it revises"}
+  - {by: standards-conformance, class: violation, note: "the refresh's name clashed with lint's TEMPLATE_GUIDANCE"}
+  - {by: standards-conformance, class: violation, note: "options in the grant Decision did not say what each is"}
+  - {by: standards-conformance, class: violation, note: "backlog items did not say whom to ask about a report"}
+  - {by: external-claims, class: violation, note: "relayed reports, another repository's files and a host's behaviour uncited"}
+  - {by: reference-semantics, class: violation, note: "citations to harness-support and to the review battery's item 2 did not support the text"}
+  - {by: reference-integrity, class: violation, note: "the normalization rule restated without its owner"}
+  - {by: intake-completeness, class: violation, note: "questions for the maintainer named no owners checked"}

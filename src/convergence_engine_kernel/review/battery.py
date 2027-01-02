@@ -29,7 +29,7 @@ from convergence_engine_kernel.lint.grant_checks import WorkspaceReader, machine
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_every_scope
 from convergence_engine_kernel.markdown import section_text
 from convergence_engine_kernel.modules.loading import kinds_in_force
-from convergence_engine_kernel.record_kinds import kernel_kinds
+from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY, kernel_kinds
 from convergence_engine_kernel.review.config import (
     CONFIG_FILE,
     LOCAL_CONFIG_FILE,
@@ -80,8 +80,15 @@ from convergence_engine_kernel.review.reviewers import (
     is_generated,
     plan_reviewer_files,
 )
-from convergence_engine_kernel.review.run_log import RunLog, minute_in_utc, render_run_log, run_log_path
-from convergence_engine_kernel.review.selection import ChangedFile, ChangeSet, Selection, select_guardrails, selected_guardrails
+from convergence_engine_kernel.review.run_log import RunLog, minute_in_utc, previous_run_log_uuid, render_run_log, run_log_path
+from convergence_engine_kernel.review.selection import (
+    ChangedFile,
+    ChangeSet,
+    Selection,
+    is_backlog_only,
+    select_guardrails,
+    selected_guardrails,
+)
 from convergence_engine_kernel.review.session_agents import require_agent_definitions
 from convergence_engine_kernel.review.sign_off import SignOffRequirement, sign_off_requirement
 from convergence_engine_kernel.review.surfaces import matches_any
@@ -210,7 +217,14 @@ def load_change_set(
         signed,
         records,
         since_commit,
+        is_backlog_only(without_run_logs(request.touched), kernel_kinds()),
     )
+
+
+def without_run_logs(paths: Sequence[str]) -> list[str]:
+    """The paths that are not the battery's own run logs: a run log records a review of the change, so it never decides what
+    the change is (a backlog-only request stays one after its first run's log is committed)."""
+    return [path for path in paths if not path.startswith(f"{RUN_LOG_DIRECTORY}/")]
 
 
 def change_records_signed(files: tuple[ChangedFile, ...]) -> tuple[tuple[str, ...], bool]:
@@ -314,7 +328,7 @@ def changed_path(changed: ChangedFile) -> ChangedPath:
 def write_review_context(root: Path, scope: Scope, into: Path, module_checks: Sequence[str] = ()) -> Path:
     """The review context, with `module_checks`, the standard module closed-question guardrails' section, at its end."""
     in_force = forbidden_strings_in_force(base_disclosure_settings(root, scope.change_set.start), scope.config)
-    matches = forbidden_string_matches(scope.change_set, in_force)
+    matches = forbidden_string_matches([changed.change for changed in scope.change_set.files], in_force)
     text = review_context(
         scope.change_set,
         scope.config.surfaces,
@@ -614,6 +628,15 @@ def evaluate_reference(
     return Evaluation(result, missed, hybrid_only, run, closed_questions)
 
 
+def _run_logs_of_the_change(root: Path, start: str) -> list[str]:
+    """The file names of the run logs on disk that the merge base does not hold: those written for this change."""
+    directory = root / RUN_LOG_DIRECTORY
+    if not directory.is_dir():
+        return []
+    at_start = set(git(root, "ls-tree", "-r", "--name-only", start, "--", RUN_LOG_DIRECTORY).split())
+    return [path.name for path in directory.glob("*.yaml") if f"{RUN_LOG_DIRECTORY}/{path.name}" not in at_start]
+
+
 def write_run_log(
     root: Path,
     base: str | None,
@@ -624,17 +647,23 @@ def write_run_log(
     mint_uuid: Callable[[], str] = mint_time_ordered_uuid,
     head: str = WORKING_TREE,
     since_reviewed_head: str | None = None,
+    whole_rerun_reason: str | None = None,
 ) -> Path:
     """A new run log for the battery just run; its guardrails come from the scope, not from memory, and it records the head
-    reviewed, from which the next re-run's `--since-reviewed-head` starts."""
+    reviewed, from which the next re-run's `--since-reviewed-head` starts. It links the branch's previous run log in this change,
+    so a whole re-run restarts the run count without losing the runs before it (`guideline:review-battery` § Run Log)."""
     scope = scope_change(root, base, head, today=now.date(), since_reviewed_head=since_reviewed_head)
     chosen = mode or scope.config.default_mode
     if chosen not in read_vocabulary("battery-modes"):
         raise InvalidArgument(f"--mode `{chosen}` is not in registry:battery-modes")
+    branch = git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    follows = previous_run_log_uuid(_run_logs_of_the_change(root, scope.change_set.start), branch)
+    if whole_rerun_reason is not None and (follows is None or scope.change_set.since_reviewed_head is not None):
+        raise InvalidArgument("--whole-rerun-reason is only for a whole run that follows an earlier run of this change")
     log = RunLog(
         run_log_uuid=mint_uuid(),
         ran_at=minute_in_utc(now),
-        branch=git(root, "rev-parse", "--abbrev-ref", "HEAD").strip(),
+        branch=branch,
         mode=chosen,
         lint_findings=lint_findings,
         ran=tuple(scope.selection.selected),
@@ -643,6 +672,8 @@ def write_run_log(
         cost=cost,
         reviewed_head=git(root, "rev-parse", "--verify", "HEAD" if head == WORKING_TREE else f"{head}^{{commit}}").strip(),
         reviewed_since=scope.change_set.since_reviewed_head,
+        follows_run_log_uuid=follows,
+        whole_rerun_reason=whole_rerun_reason,
     )
     path = root / run_log_path(log)
     try:

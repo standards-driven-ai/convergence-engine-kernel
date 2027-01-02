@@ -8,10 +8,12 @@
 .claude/agents/consideration-*.md
 .claude/agents/experiment-subject.md
 .claude/skills/review-battery/
+.claude/skills/migrate-to-kernel-version/
 .opencode/agents/guard-*.md
 .opencode/agents/consideration-*.md
 .opencode/agents/experiment-subject.md
 .opencode/skills/review-battery/
+.opencode/skills/migrate-to-kernel-version/
 
 # Tooling
 .venv/

@@ -1,15 +1,25 @@
 #!/bin/sh
 # Installed by `task install` (git config core.hooksPath .githooks). Every step runs and reports, even after one
-# fails; the commit is refused if any failed.
+# fails; the commit is refused if any failed. The forbidden-string check reads only what the commit adds; pre-push
+# checks every pushed commit the same way (guideline:review-battery § Forbidden Strings in the Hooks).
 cd "$(git rev-parse --show-toplevel)" || exit 1
 UV_CACHE_DIR="$PWD/.uv-cache"
 export UV_CACHE_DIR
+# Git runs it with no arguments. `--lint-since REV` makes lint's title and pull-request-citation checks cover the
+# records changed since REV rather than since HEAD; CI passes the pull request's base (.github/workflows/pre-commit.yml).
+lint_since=HEAD
+case "$#:$1" in
+    0:) ;;
+    2:--lint-since) lint_since=$2 ;;
+    *) echo "pre-commit: takes no arguments, or --lint-since REV" >&2; exit 2 ;;
+esac
 failed=0
 run() {
     echo "pre-commit: $*"
     "$@" || failed=1
 }
-run uv run --frozen engine-lint .
+run uv run --frozen engine-review check-forbidden-strings --staged
+run uv run --frozen engine-lint . --since "$lint_since"
 run uv run --frozen engine-review write-reviewers --check
 run uv run --frozen ruff check .
 run uv run --frozen ruff format --check .

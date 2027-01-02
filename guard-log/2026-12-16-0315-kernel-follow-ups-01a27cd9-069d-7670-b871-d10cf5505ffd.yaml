@@ -1,0 +1,34 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a27cd9-069d-7670-b871-d10cf5505ffd
+ran_at: 2026-12-16T03:15:00Z
+branch: kernel-follow-ups
+mode: agentic
+reviewed_head: 52a0b4a0d27f0ffb75fde2ad7721450a9bf4aa9d
+reviewed_since: 5346a439f3193fefa9009cc79aa883e23245a91b
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: external-claims, class: violation, note: "engines' template drift stated without naming the copies read"}
+  - {by: external-claims, class: violation, note: "a secondhand report without TODO(verify)"}
+  - {by: external-claims, class: violation, note: "a host's template behaviour uncited"}
+  - {by: standards-conformance, class: violation, note: "options in the template-guidance Decision did not say what each is"}
+  - {by: reference-semantics, class: violation, note: "the frozen-step rule attributed to a Decision that does not state it"}
+  - {by: reference-semantics, class: violation, note: "a fixed-commit citation carried a read date"}
