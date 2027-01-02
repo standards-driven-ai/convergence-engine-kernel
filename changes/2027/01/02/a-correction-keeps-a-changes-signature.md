@@ -1,0 +1,26 @@
+---
+change_uuid: 01a2d42b-c13f-716a-97bf-37ec2e06118c
+change_slug: a-correction-keeps-a-changes-signature
+title: "A correction keeps a Change's signature, and the signature names the correcting commit"
+document_schema_version: 2
+scope: {scope_kind: repository-wide}
+concerns: [change-control, decision-records]
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium}
+covers_documents: [{document_uuid: feeea0eb-b9fd-403a-b1a7-548b7d4ba42e, effect: added}, {document_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}]
+requested_in: member-request
+request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+---
+
+# A correction keeps a Change's signature, and the signature names the correcting commit
+
+## Change
+
+Adds `decision:2027-01-02-a-correction-keeps-a-changes-signature-and-the-signature-names-the-correcting-commit`, unratified, extending the correction Decision to a member's signature on a Change, and states it in `guideline:members-and-grants` § Ratifying a Record, 4. `MARK_CORRECTION` and `engine-document record-correction` (`lint/mark_corrections.py`) accept a commit that changed a Change record under that record's own Change. Tests (`tests/test_mark_corrections.py`): such a commit is a correction; one under another Change is not; `record-correction` names it in a signed Change's `corrected_in`, lint then reports nothing, and an edit under another Change is refused.
+
+## Rationale
+
+The maintainer ruled that the correction rule also covers a member's signature on a Change. A Change's record belongs to its own Change, so the correcting commit names that Change; the Decision's text waits for the maintainer's approval.
+
+## Consequences
+
+A signed Change's account can be corrected without a new signature, and its signature lists each correcting commit. Whether an edit kept the account's meaning is left to review, since a Change record carries no effect for itself.

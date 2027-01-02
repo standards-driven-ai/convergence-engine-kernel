@@ -149,6 +149,16 @@ class TestWhatCountsAsACorrection:
         problem = correction_problem(DECISION_UUID, DECISION_PATH, (CORRECTING_CHANGE,), (DECISION_PATH,), declarations().get)
         assert problem is not None and "no Change record" in problem
 
+    def test_a_change_record_corrected_under_its_own_change_is_one(self) -> None:
+        record = f"{change_record_folder(CORRECTING_CHANGE)}/fix.md"
+        assert correction_problem(CORRECTING_CHANGE, record, (CORRECTING_CHANGE,), (record,), declarations().get) is None
+
+    def test_a_change_record_edited_under_another_change_is_not(self) -> None:
+        record = f"{change_record_folder(CORRECTING_CHANGE)}/fix.md"
+        changes = declarations((ALTERING_CHANGE, OTHER_UUID, "corrected"))
+        problem = correction_problem(CORRECTING_CHANGE, record, (ALTERING_CHANGE,), (record,), changes.get)
+        assert problem is not None and "does not cover this document" in problem
+
 
 class TestTheLintCheck:
     def test_a_mark_naming_its_correcting_commit_passes(self, marked: Path) -> None:
@@ -224,6 +234,43 @@ class TestRecordingACorrection:
 
 
 RESLUGGED_PATH = "decisions/2026/12/2026-12-31-a-ruling-renamed.md"
+
+
+class TestASignedChangeRecord:
+    RECORD = f"{change_record_folder(CORRECTING_CHANGE)}/fix.md"
+    SIGNATURE = f'{{member_uuid: {MEMBER_UUID}, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T02:03:14.082Z"}}'
+
+    def signed(self, root: Path, account: str) -> None:
+        text = a_change(CORRECTING_CHANGE, "corrected").replace(
+            "---\n\n# Fix\n", f"ratified: {self.SIGNATURE}\n---\n\n# Fix\n\n{account}\n"
+        )
+        write(root, self.RECORD, text)
+
+    def test_a_correction_under_its_own_change_is_named_in_its_signature(self, marked: Path) -> None:
+        self.signed(marked, "An account with a vauge word.")
+        commit(marked, "sign the Change", CORRECTING_CHANGE)
+        self.signed(marked, "An account with a vague word.")
+        fixed = commit(marked, "correct the Change", CORRECTING_CHANGE)
+        record_correction(marked, self.RECORD, fixed)
+        text = (marked / self.RECORD).read_text(encoding="utf-8")
+        assert f"corrected_in: [{fixed}]" in text
+        summary = DocumentSummary(
+            path=self.RECORD,
+            kind_name="change",
+            cited_as="change",
+            slug="fix",
+            document_uuid=CORRECTING_CHANGE,
+            mark=load_yaml(next(line for line in text.splitlines() if line.startswith("ratified:")))["ratified"],
+        )
+        assert check_mark_corrections(marked, [summary]) == []
+
+    def test_an_edit_under_another_change_is_refused(self, marked: Path) -> None:
+        self.signed(marked, "An account.")
+        commit(marked, "sign the Change", CORRECTING_CHANGE)
+        self.signed(marked, "An account, edited.")
+        edited = commit(marked, "edit the Change elsewhere", ALTERING_CHANGE)
+        with pytest.raises(InvalidArgument, match="does not cover this document"):
+            record_correction(marked, self.RECORD, edited)
 
 
 class TestAResluggedDocument:

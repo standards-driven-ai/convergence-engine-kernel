@@ -4,6 +4,8 @@
 
 A named commit keeps the mark only when it is in this history, changed the document, and names by trailer one Change that
 covers the document as `corrected`; an altering Change clears the mark instead, so it is ratified again over its new text.
+A Change's own record is corrected under that Change, since its record belongs to it and no other Change may cover it: the
+commit names the record's own Change, and whether its edit keeps the intention is the review's to judge.
 Effect: reads commits with git and Change records from the working tree.
 """
 
@@ -52,6 +54,8 @@ def correction_problem(
         return "did not change this document"
     if len(change_uuids) != 1:
         return "does not name exactly one Change by trailer"
+    if change_uuids[0] == document_uuid:
+        return None  # a Change's own record, corrected under that Change
     declaration = change_of(change_uuids[0])
     if declaration is None:
         return f"names Change {change_uuids[0]}, which no Change record here holds"

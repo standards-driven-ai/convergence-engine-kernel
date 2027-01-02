@@ -147,3 +147,6 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2027-01-01-a-correction-keeps-a-decisions-mark-and-the-mark-names-the-correcting-commit` | A correction keeps a Decision's mark, and the mark names the correcting commit |
 | `decision:2027-01-01-merge-commits-count-toward-no-change` | Merge commits count toward no Change |
 | `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources` | The kernel declares the source kind, never edited once saved, and a fact cites only sources |
+| `decision:2027-01-02-a-correction-keeps-a-changes-signature-and-the-signature-names-the-correcting-commit` | A correction keeps a Change's signature, and the signature names the correcting commit |
+| `decision:2027-01-02-a-merge-resolves-conflicts-mechanically-and-a-change-of-meaning-is-its-own-commit` | A merge resolves conflicts mechanically, and a change of meaning is a commit of its own under a Change |
+| `decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before` | A source is sealed once it reaches the default branch, and is checked in full before |
