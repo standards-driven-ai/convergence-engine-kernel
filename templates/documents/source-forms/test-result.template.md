@@ -1,4 +1,4 @@
-# A test-result: the result of a test we ran where no documentation says how a tool behaves (guideline:sourcing-and-citation § Where No Documentation Says, Test), kept as a source and cited as one.
+# A test-result: the result of a test our engines' agents or members ran where no documentation says how a tool behaves, a vendor's tool included, whoever relays the result (guideline:sourcing-and-citation § Where No Documentation Says, Test), kept as a source and cited as one.
 # Where it came from, in `source`: the setting the test ran in (a scratch repository, a fresh clone, a sandbox), described without naming a person, a workspace or a machine.
 # The text after the title: the outcome observed, as observed: what the tool printed, its exit status, the files it changed.
 tested_on: $tested_on
