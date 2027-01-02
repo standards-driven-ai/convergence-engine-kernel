@@ -6,6 +6,8 @@ record_schema_version: 1
 scope: repository
 decided_on: 2027-01-02
 concerns: [decision-records, sourcing]
+revises:
+  - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability", section: Decision}
 related_records:
   - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification"}
 ---
@@ -73,7 +75,7 @@ The mark may still name the pull request as where it was signed.
 
 - `artifact-types/registry.md` § Decision and § Change say a mark never names a pull request and that `stated_at` records a statement in session. `guideline:members-and-grants` § Ratifying a Record says the same.
 - `engine-record ratify` refuses a `--source` naming a pull request, and lint gains `MARK_NAMES_PULL_REQUEST`, run on every mark. A search of the kernel, the engines and the standards repository on 2027-01-02 found no mark naming one.
-- `templates/records/decision.template.md` and `templates/records/change.template.md` show a mark with `stated_at`. The example in `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`, which is sealed, still shows `source` as the host review's address; this Decision supersedes that part of it.
+- `templates/records/decision.template.md` and `templates/records/change.template.md` show a mark with `stated_at`. The example in `decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant`, which is sealed, still shows `source` as the host review's address; this Decision revises that part of its ruling.
 
 ## Authors and Contributors
 
