@@ -40,6 +40,11 @@
 # `document_schema_version` is the kind's current schema version, a whole number from 1, raised with its template and its
 # migration step when the kind's schema changes; every document states the version it was written to under the same name,
 # changed only by migrating that document (guideline:shapes-and-migrations).
+# `template_parts` is a path holding one `{field_name}` placeholder, a required vocabulary field: the template part for each
+# value of that field, which engine-document appends to the template's front matter for a document holding that value. A part
+# adds only the guidance and the fields its value takes, never what the template holds; a field that belongs only to the
+# documents holding some values states them in `applies_when: {field_name: [value, …]}`, and `required: true` then makes it
+# required there and refused elsewhere (KIND_TEMPLATE, FIELDS_ALLOWED; artifact-types/registry.md § The Document Header).
 # `repository: workspace` or `group` keeps a kind's documents in workspaces: a document of it anywhere else is KIND_REPOSITORY,
 # which no configuration lowers.
 # `is_record` states which side of `registry:terms` `record` a kind is on: `true` for a kind whose documents are each an
@@ -689,6 +694,7 @@ kinds:
     homes: ["sources/{YYYY}/{MM}/{DD}/{slug}.md"]
     slug_form: words
     template: templates/documents/source.template.md
+    template_parts: "templates/documents/source-forms/{source_form}.template.md"
     fields:
       source_uuid: {type: uuid, required: true}
       source_slug: {type: slug, required: true}
@@ -699,6 +705,10 @@ kinds:
       bears_on_decisions: {type: references, reference_kinds: [decision]}
       bears_on_changes: {type: references, reference_kinds: [change]}
       bears_on_backlog_items: {type: references, reference_kinds: [backlog_item]}
+      tested_on: {type: date, required: true, applies_when: {source_form: [test-result]}}
+      tested_tool: {type: text, required: true, applies_when: {source_form: [test-result]}}
+      tested_tool_version: {type: text, required: true, applies_when: {source_form: [test-result]}}
+      test_steps: {type: text, required: true, applies_when: {source_form: [test-result]}}
     sections: []
     signed_by: null
     governed_by:

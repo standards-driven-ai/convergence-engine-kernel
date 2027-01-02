@@ -61,6 +61,16 @@ def render_template(template_text: str, values: dict[str, str]) -> str:
         raise MalformedDocument(f"the template has a placeholder with no value: {error}") from error
 
 
+def with_template_part(template_text: str, part_text: str) -> str:
+    """The template with a template part's lines appended to its front matter, before the line that closes it: the part adds
+    the guidance and fields of one value, and replaces nothing (artifact-types/registry.md § The Document Header)."""
+    split = split_front_matter(template_text)
+    if split.front_matter_text is None:
+        raise MalformedDocument("the template opens with no front matter, so no template part can be added to it")
+    part = part_text if part_text.endswith("\n") else part_text + "\n"
+    return f"---\n{split.front_matter_text}{part}---\n{split.body}"
+
+
 def without_template_guidance(document_text: str) -> str:
     """The document without its template's guidance: every front-matter line starting `#` in the first column is dropped."""
     split = split_front_matter(document_text)

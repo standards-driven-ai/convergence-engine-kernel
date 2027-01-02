@@ -797,7 +797,9 @@ def _structure_reference_problems(files: RepositoryFiles, raw: Any, known_check_
     return problems
 
 
-def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_check_ids: frozenset[str]) -> list[Finding]:
+def _check_declaration(
+    files: RepositoryFiles, modules: LoadedModules, known_check_ids: frozenset[str], vocabularies: Vocabularies
+) -> list[Finding]:
     """A repository's own `document-kinds.yaml` keeps the header rules and collides with no kernel or standard module field,
     each structure field names where its shape is defined and the check that enforces it, and each reference field is
     named by the naming form of a relationship field (RELATIONSHIP_FIELD_NAME).
@@ -823,7 +825,9 @@ def _check_declaration(files: RepositoryFiles, modules: LoadedModules, known_che
         ]
         findings += [
             Finding("KIND_TEMPLATE", DECLARATION_FILE, message)
-            for message in declared_template_problems(raw, lambda path: files.text(path) if files.exists(path) else None)
+            for message in declared_template_problems(
+                raw, lambda path: files.text(path) if files.exists(path) else None, lambda slug: vocabularies.of(slug) or None
+            )
         ]
         findings += [Finding("RELATIONSHIP_FIELD_NAME", DECLARATION_FILE, message) for message in relationship_field_name_problems(raw)]
     return findings
@@ -1446,7 +1450,7 @@ def lint_scope(
     deleted = deleted_files(root)
     findings.extend(_check_kind_repository(files, config, kinds))
     findings.extend(_check_content_kinds(files, config, kinds, owned_paths))
-    findings.extend(_check_declaration(files, modules, frozenset(config.severities)))
+    findings.extend(_check_declaration(files, modules, frozenset(config.severities), vocabularies))
     findings.extend(_check_modules_held(files, config))
     findings.extend(_check_own_conditional_parts(files, modules))
     findings.extend(check_bundles(files.paths, files.text, module_standings()))

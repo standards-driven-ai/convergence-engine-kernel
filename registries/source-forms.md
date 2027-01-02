@@ -8,7 +8,7 @@ standing: active
 
 # Source Forms
 
-What a source is, as stored, held in its `source_form`: one value for every source (`decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`, carrying out `decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing`). The form names what was saved, never what it is about or how far it may be relied on. A source that fits no form is a form to consider adding, never a reason to force it into the nearest one.
+What a source is, as stored, held in its `source_form`: one value for every source (`decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`, carrying out `decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing`; the ninth, `test-result`, and a template part for each form: `decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`). The form names what was saved, never what it is about or how far it may be relied on. A source that fits no form is a form to consider adding, never a reason to force it into the nearest one.
 
 | Value | Meaning |
 | --- | --- |
@@ -20,3 +20,4 @@ What a source is, as stored, held in its `source_form`: one value for every sour
 | `statement` | What one party stated was so, at a time, as stated: a member's statement, a vendor's answer. An exchange between parties is a `conversation-record` |
 | `compilation` | Items gathered from several sources into one: a list, a table, a dataset, a bibliography. One party's single account is not a compilation |
 | `received-document` | A document received whole from another party, as received: a specification, a contract, a manual, a downloaded file |
+| `test-result` | The result of a test run where no documentation says how a tool behaves (`guideline:sourcing-and-citation` § Where No Documentation Says, Test): the day it ran, the tool and its version and the steps in its header, the outcome observed as its text. A test someone else ran and reported is a `research-report` or a `statement`; a measurement made to compare options is a `research-report` |

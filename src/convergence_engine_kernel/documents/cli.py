@@ -137,6 +137,16 @@ def _field_assignment(text: str) -> tuple[str, str]:
     return name, value
 
 
+def _form_fields(assignments: list[tuple[str, str]]) -> dict[str, str]:
+    """The `--field` values, refused when one names a field twice."""
+    fields: dict[str, str] = {}
+    for name, value in assignments:
+        if name in fields:
+            raise InvalidArgument(f"--field {name} is given more than once")
+        fields[name] = value
+    return fields
+
+
 def _offer_cites(subcommands: Mapping[str, argparse.ArgumentParser], kinds: list[DocumentKind]) -> None:
     """`--cites` on each kind's subcommand that declares a `cites_` field and does not offer it already."""
     for kind in kinds:
@@ -469,6 +479,14 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     source.add_argument(
         "--bears-on", action="append", default=[], help="the UUID of a Decision, Change or backlog item it is about (repeat)"
     )
+    source.add_argument(
+        "--field",
+        type=_field_assignment,
+        action="append",
+        default=[],
+        help="name=value for a field its form takes, as its form's template part names it: a test-result's tested_on, "
+        "tested_tool, tested_tool_version and test_steps (repeat)",
+    )
     _add_scope_argument(source)
     pattern = kinds.add_parser("pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md")
     pattern.add_argument("--slug", required=True, help="the pattern's slug")
@@ -765,6 +783,7 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             _received_content(arguments.content_file),
             arguments.bears_on,
             requested_scope(root, "source", arguments.scope, modules),
+            form_fields=_form_fields(arguments.field),
         )
     elif arguments.kind == "principle":
         path = create_principle(root, arguments.slug, arguments.title, requested_scope(root, "principle", arguments.scope, modules))

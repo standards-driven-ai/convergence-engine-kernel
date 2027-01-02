@@ -12,7 +12,16 @@ from functools import cache, cached_property
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
-from convergence_engine_kernel.declarations import ATTESTED_KEY, DOCUMENT_SCHEMA_VERSION_FIELD, check_declaration, home_field_names
+from convergence_engine_kernel.declarations import (
+    APPLIES_WHEN_KEY,
+    ATTESTED_KEY,
+    DOCUMENT_SCHEMA_VERSION_FIELD,
+    TEMPLATE_PARTS_KEY,
+    check_declaration,
+    home_field_names,
+    template_part_path,
+    template_parts_field,
+)
 from convergence_engine_kernel.document_scopes import StandardModuleIdentity
 from convergence_engine_kernel.empty_fields import holds_nothing
 from convergence_engine_kernel.errors import KernelDataMissing, MalformedDocument
@@ -37,6 +46,13 @@ class FieldDeclaration:
     vocabulary: str | None
     reference_kinds: tuple[str, ...] = ()  # the kinds a reference field may name; empty when it may name any
     attested_by_named_member: bool = False  # the member it names counts only under that member's signed statement
+    # Where the field belongs only to some documents: the field the kind's template parts are keyed by, and the values it
+    # applies for (`applies_when`); None where it belongs to every document of the kind.
+    applies_when: tuple[str, tuple[str, ...]] | None = None
+
+    def applies_to(self, fields: Mapping[str, Any]) -> bool:
+        """Whether the field belongs to a document with these header fields."""
+        return self.applies_when is None or fields.get(self.applies_when[0]) in self.applies_when[1]
 
 
 @dataclass(frozen=True)
@@ -65,6 +81,13 @@ class DocumentKind:
     indexed: bool = False  # every document is listed in the kind's index registry (`index_registry`)
     is_record: bool | None = None  # its documents are records (registry:terms `record`); None where the kind does not say
     record_reason: str | None = None  # why, in one sentence
+    # A path holding one `{field_name}` placeholder: the template part for each value of that field, appended to the
+    # template's front matter (`template_parts`); None for a kind with one template for every document.
+    template_parts: str | None = None
+
+    def template_part(self, value: str) -> str | None:
+        """The path of the template part for one value of the field the kind's parts are keyed by; None without parts."""
+        return template_part_path(self.template_parts, value) if self.template_parts else None
 
     @property
     def uuid_version(self) -> int:
@@ -102,7 +125,12 @@ class DocumentKind:
 
     @cached_property
     def required_fields(self) -> tuple[str, ...]:
-        return tuple(field.name for field in self.fields if field.required)
+        """The fields every document of the kind holds; a field required only where it applies is not among them."""
+        return tuple(field.name for field in self.fields if field.required and field.applies_when is None)
+
+    def fields_applying(self, fields: Mapping[str, Any]) -> tuple[FieldDeclaration, ...]:
+        """The declared fields that belong to a document with these header fields."""
+        return tuple(field for field in self.fields if field.applies_to(fields))
 
     @cached_property
     def attested_fields(self) -> tuple[FieldDeclaration, ...]:
@@ -115,12 +143,22 @@ class DocumentKind:
         field missing or holding nothing, a field the kind does not declare, a group it must hold one of. Empty when the
         header is in that shape."""
         problems = []
-        missing = [name for name in self.required_fields if name not in fields or holds_nothing(fields[name])]
+        applying = self.fields_applying(fields)
+        required = [field.name for field in applying if field.required]
+        missing = [name for name in required if name not in fields or holds_nothing(fields[name])]
         unknown = [name for name in fields if name not in self.allowed_field_set and name != DOCUMENT_SCHEMA_VERSION_FIELD]
+        inapplicable = [field for field in self.fields if field.name in fields and not field.applies_to(fields)]
         if missing:
             problems.append(f"missing fields, or required fields that hold nothing: {', '.join(missing)}")
         if unknown:
             problems.append(f"fields not allowed on a {self.name}: {', '.join(unknown)} (allowed: {', '.join(self.allowed_fields)})")
+        for field in inapplicable:
+            assert field.applies_when is not None  # a field without a condition applies everywhere
+            keyed_by, values = field.applies_when
+            holds = fields.get(keyed_by)
+            problems.append(
+                f"{field.name} belongs only to a {self.name} whose {keyed_by} is {', '.join(values)}, and this one's is {holds}"
+            )
         problems += [
             f"a {self.name} holds exactly one of {', '.join(group)}"
             for group in self.required_one_of
@@ -289,7 +327,15 @@ def _field(name: str, spec: dict[str, Any]) -> FieldDeclaration:
         vocabulary=spec.get("vocabulary"),
         reference_kinds=tuple(spec.get("reference_kinds", ())),
         attested_by_named_member=spec.get(ATTESTED_KEY) is True,
+        applies_when=_applies_when(spec.get(APPLIES_WHEN_KEY)),
     )
+
+
+def _applies_when(condition: Any) -> tuple[str, tuple[str, ...]] | None:
+    if not isinstance(condition, dict) or len(condition) != 1:
+        return None
+    ((keyed_by, values),) = condition.items()
+    return (str(keyed_by), tuple(str(value) for value in values))
 
 
 def parse_kind(raw: dict[str, Any]) -> DocumentKind:
@@ -319,6 +365,7 @@ def parse_kind(raw: dict[str, Any]) -> DocumentKind:
         indexed=raw.get("indexed") is True,
         is_record=raw.get("is_record"),
         record_reason=raw.get("record_reason"),
+        template_parts=raw.get(TEMPLATE_PARTS_KEY) if template_parts_field(raw) else None,
     )
 
 

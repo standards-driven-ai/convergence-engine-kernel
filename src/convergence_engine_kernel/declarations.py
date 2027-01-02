@@ -85,6 +85,7 @@ _KIND_KEYS = frozenset(
         "read_whole",
         "indexed",
         "template",
+        "template_parts",
         "document_schema_version",
         "purpose",
         "plural",
@@ -112,7 +113,18 @@ _REQUIRED_KIND_KEYS = (
 # The header field every document states, beside its kind's own fields: the version of its kind's schema it was written to
 # (decision:2026-12-08-a-shape-changes-by-new-key-names-and-kernel-migrations).
 DOCUMENT_SCHEMA_VERSION_FIELD = "document_schema_version"
-_FIELD_KEYS = frozenset({"type", "required", "vocabulary", "reference_kinds", "defined_in", "checked_by", "attested_by_named_member"})
+_FIELD_KEYS = frozenset(
+    {"type", "required", "vocabulary", "reference_kinds", "defined_in", "checked_by", "attested_by_named_member", "applies_when"}
+)
+# A field that belongs only to the documents whose one vocabulary field holds one of some values (a source's `tested_on`,
+# only where its `source_form` is `test-result`): `applies_when: {field_name: [value, …]}`, naming the field the kind's
+# `template_parts` is keyed by, so the part for each such value keys it. `required: true` makes it required there; on any
+# other document it is refused (FIELDS_ALLOWED).
+APPLIES_WHEN_KEY = "applies_when"
+# A kind whose documents vary by one required vocabulary field keeps one template part per value of it, beside its template:
+# `template_parts` is a path holding one `{field_name}` placeholder, and the part for a value adds to the template only the
+# guidance and fields that value takes (artifact-types/registry.md § The Document Header; KIND_TEMPLATE).
+TEMPLATE_PARTS_KEY = "template_parts"
 # A field naming a member as the one who did or supplied something counts only when that member's signed statement covers
 # it (decision:2026-12-28-a-member-named-as-actor-counts-only-under-their-signed-statement): a uuid field ending
 # ATTESTED_UUID_SUFFIX, or a structure field whose mapping names the member under `member_uuid`.
@@ -154,8 +166,8 @@ def _field_problems(kind_name: str, field_name: Any, spec: Any) -> list[Declarat
     if not isinstance(spec, dict) or not set(spec) <= _FIELD_KEYS or "type" not in spec:
         return [
             _problem(
-                f"{where}: a field holds `type`, and optionally `required`, `vocabulary`, `reference_kinds`, `defined_in`, `checked_by` "
-                f"and `{ATTESTED_KEY}`"
+                f"{where}: a field holds `type`, and optionally `required`, `vocabulary`, `reference_kinds`, `defined_in`, `checked_by`, "
+                f"`{ATTESTED_KEY}` and `{APPLIES_WHEN_KEY}`"
             )
         ]
     field_type = spec["type"]
@@ -357,6 +369,7 @@ def _kind_problems(kind: Any) -> list[DeclarationProblem]:
         problems.append(_problem(f"kind {label}: section_markers maps a declared section to the text it must hold"))
     problems.extend(_home_field_problems(label, homes, fields))
     problems.extend(_template_key_problems(label, kind))
+    problems.extend(_template_parts_problems(label, kind, fields))
     signed_by = kind["signed_by"]
     if signed_by is not None and (not isinstance(signed_by, str) or not CAPABILITY_PATTERN.match(signed_by)):
         problems.append(_problem(f"kind {label}: signed_by names one capability, or is null"))
@@ -409,6 +422,59 @@ def _template_key_problems(label: str, kind: dict[str, Any]) -> list[Declaration
     if kind["storage"] == "markdown" and not template.endswith(".md"):
         return [_problem(f"kind {label}: a Markdown kind's template is a Markdown file")]
     return []
+
+
+def template_parts_field(kind: dict[str, Any]) -> str | None:
+    """The field a kind's template parts are keyed by, the one placeholder in `template_parts`; None for a kind without parts."""
+    parts = kind.get(TEMPLATE_PARTS_KEY)
+    names = HOME_FIELD_PLACEHOLDER.findall(parts) if isinstance(parts, str) else []
+    return names[0] if len(names) == 1 else None
+
+
+def template_part_path(template_parts: str, value: str) -> str:
+    """The path of the part for one value of the field `template_parts` is keyed by."""
+    return HOME_FIELD_PLACEHOLDER.sub(value, template_parts, count=1)
+
+
+def _template_parts_problems(label: str, kind: dict[str, Any], fields: dict[Any, Any]) -> list[DeclarationProblem]:
+    """`template_parts`, where given, is a Markdown path inside the declaring repository beside a template, holding one
+    `{field_name}` placeholder that names a required vocabulary field; and each field's `applies_when` names that field
+    with a non-empty list of its values."""
+    problems = []
+    parts = kind.get(TEMPLATE_PARTS_KEY)
+    keyed_by = template_parts_field(kind)
+    if parts is not None:
+        spec = fields.get(keyed_by) if keyed_by else None
+        inside = isinstance(parts, str) and not parts.startswith("/") and ".." not in parts.split("/") and parts.endswith(".md")
+        if (
+            not inside
+            or kind.get("template") is None
+            or not isinstance(spec, dict)
+            or spec.get("type") != "vocabulary"
+            or spec.get("required") is not True
+        ):
+            problems.append(
+                _problem(
+                    f"kind {label}: {TEMPLATE_PARTS_KEY} is a Markdown path inside the declaring repository, beside a template, holding "
+                    "one `{field_name}` placeholder that names a required vocabulary field"
+                )
+            )
+            keyed_by = None
+    for field_name, spec in fields.items():
+        if not isinstance(spec, dict) or APPLIES_WHEN_KEY not in spec:
+            continue
+        condition = spec[APPLIES_WHEN_KEY]
+        holds_values = (
+            isinstance(condition, dict) and len(condition) == 1 and all(_is_text_list(values) and values for values in condition.values())
+        )
+        if not holds_values or keyed_by is None or next(iter(condition)) != keyed_by:
+            problems.append(
+                _problem(
+                    f"kind {label}, field {field_name}: {APPLIES_WHEN_KEY} maps the field the kind's {TEMPLATE_PARTS_KEY} is keyed by "
+                    "to a non-empty list of its values"
+                )
+            )
+    return problems
 
 
 def _specialized_problems(kind: dict[str, Any]) -> list[DeclarationProblem]:
@@ -467,7 +533,8 @@ def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
     end = next(index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---")
     keyed = [match.group(1) for line in lines[1:end] if (match := _TOP_LEVEL_KEY.match(line))]
     guided = [match.group(1) for line in lines[1:end] if (match := _GUIDANCE_FIELD.match(line))]
-    fields = kind["fields"]
+    conditional = {name for name, spec in kind["fields"].items() if APPLIES_WHEN_KEY in spec}
+    fields = {name: spec for name, spec in kind["fields"].items() if name not in conditional}
     problems = []
     missing = [name for name, spec in fields.items() if spec.get("required") and name not in keyed]
     if missing:
@@ -475,11 +542,14 @@ def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
     unstated = [name for name, spec in fields.items() if spec.get("type") in ("reference", "references") and name not in [*keyed, *guided]]
     if unstated:
         problems.append(f"the template's front matter does not state the reference fields {', '.join(unstated)}")
+    in_parts = sorted(conditional & {*keyed, *guided})
+    if in_parts:
+        problems.append(f"the template names {', '.join(in_parts)}, which only the template parts of the values they apply to name")
     stated = _TEMPLATE_SCHEMA_VERSION.search("\n".join(lines[1:end]))
     if stated is None or stated.group(1) != str(kind["document_schema_version"]):
         version = kind["document_schema_version"]
         problems.append(f"the template's front matter states `{DOCUMENT_SCHEMA_VERSION_FIELD}: {version}`, the kind's own")
-    unknown = [name for name in [*keyed, *guided] if name not in fields and name != DOCUMENT_SCHEMA_VERSION_FIELD]
+    unknown = [name for name in [*keyed, *guided] if name not in kind["fields"] and name != DOCUMENT_SCHEMA_VERSION_FIELD]
     if unknown:
         problems.append(f"the template names fields the kind does not declare: {', '.join(unknown)}")
     sections = list(kind["sections"])
@@ -491,9 +561,41 @@ def template_problems(kind: dict[str, Any], template_text: str) -> list[str]:
     return problems
 
 
-def declared_template_problems(raw: Any, read_template: Callable[[str], str | None]) -> list[str]:
-    """Each Markdown kind's template, read by its declared path (None when absent), against its declaration. Only for
-    a declaration `check_declaration` has passed."""
+def template_part_problems(kind: dict[str, Any], value: str, part_text: str) -> list[str]:
+    """How the template part for one value departs from the declaration: it holds only front-matter lines (no `---`, no
+    heading), which engine-document appends to the template's front matter; it keys every required field that applies when
+    the field its parts are keyed by holds `value`, and names only such fields, so nothing the template holds is copied into
+    it and nothing one value takes is written for another."""
+    keyed_by = template_parts_field(kind)
+    applying = {
+        name: spec
+        for name, spec in kind["fields"].items()
+        if keyed_by is not None and value in spec.get(APPLIES_WHEN_KEY, {}).get(keyed_by, [])
+    }
+    lines = [_without_line_placeholders(line) for line in part_text.splitlines()]
+    problems = []
+    if not lines or any(not (line.startswith("#") or _TOP_LEVEL_KEY.match(line) or line.startswith("  ")) for line in lines):
+        problems.append(
+            "a template part holds only front-matter lines, which engine-document appends to the template's: guidance lines "
+            "starting `#` and the fields it keys, with no `---`, heading or blank line"
+        )
+    keyed = [match.group(1) for line in lines if (match := _TOP_LEVEL_KEY.match(line))]
+    guided = [match.group(1) for line in lines if (match := _GUIDANCE_FIELD.match(line))]
+    missing = [name for name, spec in applying.items() if spec.get("required") and name not in keyed]
+    if missing:
+        problems.append(f"the part lacks the required fields {', '.join(missing)}, which apply where {keyed_by} is {value}")
+    foreign = [name for name in dict.fromkeys([*keyed, *guided]) if name not in applying]
+    if foreign:
+        problems.append(f"the part names {', '.join(foreign)}, which do not apply only where {keyed_by} is {value}")
+    return problems
+
+
+def declared_template_problems(
+    raw: Any, read_template: Callable[[str], str | None], vocabulary_values: Callable[[str], frozenset[str] | None] | None = None
+) -> list[str]:
+    """Each Markdown kind's template, read by its declared path (None when absent), against its declaration; and, where
+    `vocabulary_values` gives the values of the vocabulary a kind's template parts are keyed by, the part for each value,
+    and each value an `applies_when` names. Only for a declaration `check_declaration` has passed."""
     problems = []
     for kind in raw["kinds"]:
         template = kind.get("template")
@@ -504,6 +606,36 @@ def declared_template_problems(raw: Any, read_template: Callable[[str], str | No
             problems.append(f"kind {kind['name']}: its template `{template}` does not exist")
         elif kind["storage"] == "markdown":
             problems.extend(f"kind {kind['name']}, template `{template}`: {problem}" for problem in template_problems(kind, text))
+        problems.extend(_declared_part_problems(kind, read_template, vocabulary_values))
+    return problems
+
+
+def _declared_part_problems(
+    kind: dict[str, Any], read_template: Callable[[str], str | None], vocabulary_values: Callable[[str], frozenset[str] | None] | None
+) -> list[str]:
+    keyed_by = template_parts_field(kind)
+    if keyed_by is None or vocabulary_values is None:
+        return []
+    vocabulary = kind["fields"][keyed_by]["vocabulary"]
+    values = vocabulary_values(vocabulary)
+    if values is None:
+        return [f"kind {kind['name']}: its template parts are keyed by {keyed_by}, whose registry:{vocabulary} cannot be read"]
+    problems = []
+    for value in sorted(values):
+        path = template_part_path(kind[TEMPLATE_PARTS_KEY], value)
+        text = read_template(path)
+        if text is None:
+            problems.append(f"kind {kind['name']}: {keyed_by} `{value}` has no template part at `{path}`")
+        else:
+            problems.extend(
+                f"kind {kind['name']}, template part `{path}`: {problem}" for problem in template_part_problems(kind, value, text)
+            )
+    for field_name, spec in kind["fields"].items():
+        unknown = sorted(set(spec.get(APPLIES_WHEN_KEY, {}).get(keyed_by, [])) - values)
+        if unknown:
+            problems.append(
+                f"kind {kind['name']}, field {field_name}: {APPLIES_WHEN_KEY} names {', '.join(unknown)}, not in registry:{vocabulary}"
+            )
     return problems
 
 

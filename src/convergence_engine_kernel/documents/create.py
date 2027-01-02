@@ -37,6 +37,7 @@ from convergence_engine_kernel.documents.render import (
     require_registered,
     require_registered_list,
     require_slug_words,
+    with_template_part,
     without_template_guidance,
     yaml_flow_list,
 )
@@ -50,6 +51,7 @@ from convergence_engine_kernel.identity import MINTER_OF_CLASS, minted_on, uuid_
 from convergence_engine_kernel.kernel_data import (
     ENGINE_REPOSITORY_TEMPLATES,
     kernel_data_root,
+    read_kernel_file,
     read_role_capabilities,
     read_template,
     read_vocabulary,
@@ -742,6 +744,34 @@ def create_fact(
     return _write_document(root, kind, slug, title, text, mint=mint)
 
 
+TESTED_ON_FIELD = "tested_on"
+
+
+def _form_field_values(kind: DocumentKind, source_form: str, given: Mapping[str, str]) -> dict[str, str]:
+    """The template part's placeholders for the fields a form takes, from `--field NAME=VALUE`: a date as written, once it
+    parses, and text quoted, once it is one line. Refused: a field the form does not take, or one it requires left out."""
+    applying = {
+        field.name: field for field in kind.fields if field.applies_when is not None and field.applies_to({"source_form": source_form})
+    }
+    foreign = sorted(set(given) - set(applying))
+    if foreign:
+        takes = ", ".join(applying) or "none"
+        raise InvalidArgument(f"--field {', '.join(foreign)}: a {source_form} source takes no such field (it takes: {takes})")
+    missing = [name for name, field in applying.items() if field.required and name not in given]
+    if missing:
+        raise InvalidArgument(f"a {source_form} source needs --field for each of: {', '.join(missing)}")
+    values = {}
+    for name, value in given.items():
+        if applying[name].field_type == "date":
+            try:
+                values[name] = datetime.date.fromisoformat(value).isoformat()
+            except ValueError as error:
+                raise InvalidArgument(f"--field {name}=`{value}` is not a date (YYYY-MM-DD)") from error
+        else:
+            values[f"{name}_yaml"] = yaml_quoted(require_line(f"--field {name}", value))
+    return values
+
+
 def create_source(
     root: Path,
     slug_words: str,
@@ -752,15 +782,18 @@ def create_source(
     bears_on_uuids: list[str] | None = None,
     scope: DocumentScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
+    form_fields: Mapping[str, str] | None = None,
 ) -> Path:
-    """A source at `sources/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted: its form, where its
-    information came from, and, after its title, `received` exactly as given, never edited afterwards
-    (artifact-types/registry.md § Source). The documents it bears on are named by UUID; a fact is never among them."""
+    """A source at `sources/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted, written from the kind's
+    template with its form's template part appended: its form, where its information came from, the fields its form takes
+    (`form_fields`), and, after its title, `received` exactly as given, never edited afterwards (artifact-types/registry.md
+    § Source). The documents it bears on are named by UUID; a fact is never among them."""
     kind = kernel_kinds()[SOURCE_KIND]
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     require_registered("--form", source_form, read_vocabulary("source-forms"), "source-forms")
     require_line("--source", source)
+    form_values = _form_field_values(kind, source_form, form_fields or {})
     if not received.strip():
         raise InvalidArgument("the received content is empty: a source holds what was received")
     bears_on = _referenced_documents(root, bears_on_uuids, "--bears-on") if bears_on_uuids else []
@@ -776,11 +809,17 @@ def create_source(
     )
     source_uuid = _minted_uuid(kind, mint)
     day = minted_on(source_uuid)
+    tested_on = form_values.get(TESTED_ON_FIELD)
+    if tested_on is not None and datetime.date.fromisoformat(tested_on) > day:
+        raise InvalidArgument(f"--field {TESTED_ON_FIELD}={tested_on} falls after {day.isoformat()}, the day the source is saved")
     _document_path(root, kind, slug, day)
+    part = kind.template_part(source_form)
+    assert kind.template is not None and part is not None  # the kernel declares both (KIND_TEMPLATE)
     text = without_template_guidance(
         render_template(
-            read_template("source.template.md"),
+            with_template_part(read_kernel_file(kind.template), read_kernel_file(part)),
             {
+                **form_values,
                 "source_uuid": source_uuid,
                 "source_slug": slug,
                 "title_yaml": yaml_quoted(title),

@@ -10,6 +10,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 4ac6888f-d731-4a04-8257-bd4b02e59fcd, document_title: "The citation forms are a data-shape pattern, which the sourcing guideline cites"}
   - {document_kind: decision, document_uuid: d32b3205-a443-4366-b405-7bbf4df8ff8b, document_title: "A file of the kernel, an engine or the standards repository is cited by repository and path, never by web URL", backs_section: "Citation Form"}
   - {document_kind: decision, document_uuid: 119298f0-1c2f-410b-be9b-b4549e2a3f3c, document_title: "Where no documentation says how a tool behaves, it is tested and the test is cited", backs_section: "Where No Documentation Says, Test"}
+  - {document_kind: decision, document_uuid: 13a29067-1474-44ac-aeda-b8055fd9ea65, document_title: "Each source form has a template over a common base, and a test result is a form", backs_section: "Where No Documentation Says, Test"}
   - {document_kind: decision, document_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, document_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "A Reason No Reader Can Check"}
   - {document_kind: decision, document_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, document_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "What Needs a Citation"}
 ---
@@ -46,7 +47,7 @@ Where no documentation of a tool or vendor says how it behaves at the surface in
 
 1. **Note the gap.** The statement still says what documentation was searched, where and when, and that it says nothing on the point (§ Absence Claims Need a Cited Search). A test never stands in for documentation that exists.
 2. **The citation carries** the date the test ran, the tool and its version, the steps, enough to repeat them, and the outcome observed, in the form `pattern:citation-form` § A test of the tool gives.
-3. **Record the test in the document whose statement rests on it**, as `guideline:harness-support` § Notes records what was verified live. The kernel keeps no store of test results: a run log and a procedure run record other work, and a consideration's working papers are removed once captured. Another document relying on the same result cites that document. Once a source kind exists (`backlog:source-documents`), a test result is saved as a source and cited as one.
+3. **Save the test as a source** of the form `test-result` (`artifact-types/registry.md` § Source): the day it ran, the tool and its version and the steps in its header, the outcome observed as its text (`decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`). A fact concluded from the result cites the source (`artifact-types/registry.md` § Fact). A test recorded beside its statement before the form existed, as `guideline:harness-support` § Notes records what was verified live, stays where it is.
 4. **A test speaks for the version it ran.** State the behaviour of that version, not a promise of the tool's, and test again before relying on it at another version.
 
 ## A Reason No Reader Can Check

@@ -23,6 +23,13 @@ DECISION_UUID = "0bfa7e9a-f571-4c60-8047-3cd5032f21c6"
 DECISION_TITLE = "A source records its form, where its information came from, and a standing that lets it fade"
 RECEIVED = "## What the page said\n\nA tool stores what it fetched, costing $0 in output tokens.\n"
 WHERE = "https://example.com/notes, read 2027-01-01T12:00:00Z"
+# What a test-result takes beside what every source does; the fixed UUIDs are minted on 1970-01-01.
+TEST_RESULT_FIELDS = {
+    "tested_on": "1970-01-01",
+    "tested_tool": "example-tool",
+    "tested_tool_version": "4.2.1",
+    "test_steps": "ran `example-tool check` with no arguments in an empty repository",
+}
 IDENTITY = ("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false")
 
 
@@ -88,7 +95,7 @@ class TestSourceKind:
         (cited_sources,) = [field for field in kinds["fact"].fields if field.name == "cited_sources"]
         assert cited_sources.reference_kinds == ("source",)
 
-    def test_the_forms_are_the_eight_of_the_starter_list(self) -> None:
+    def test_the_forms_are_the_eight_of_the_starter_list_and_a_test_result(self) -> None:
         assert read_vocabulary("source-forms") == {
             "conversation-record",
             "working-document",
@@ -98,6 +105,7 @@ class TestSourceKind:
             "statement",
             "compilation",
             "received-document",
+            "test-result",
         }
 
 
@@ -106,7 +114,10 @@ class TestCreatingASource:
     def test_a_source_of_each_form_is_created_and_lints_clean(
         self, engine_repository: Path, source_minter: Callable[[], str], form: str
     ) -> None:
-        path = a_source(engine_repository, source_minter, form=form)
+        fields = TEST_RESULT_FIELDS if form == "test-result" else None
+        path = create_source(
+            engine_repository, "fetched-notes", "Fetched Notes", form, WHERE, RECEIVED, mint=source_minter, form_fields=fields
+        )
         assert path == engine_repository / "sources" / "1970" / "01" / "01" / "fetched-notes.md"
         text = path.read_text(encoding="utf-8")
         assert f"source_form: {form}\n" in text and f'source: "{WHERE}"\n' in text
