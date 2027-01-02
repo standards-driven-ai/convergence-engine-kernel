@@ -706,9 +706,6 @@ kinds:
       repository: {type: vocabulary, vocabulary: repository-classes, required: true}
       source_form: {type: vocabulary, vocabulary: source-forms, required: true}
       source: {type: text, required: true}
-      bears_on_decisions: {type: references, reference_kinds: [decision]}
-      bears_on_changes: {type: references, reference_kinds: [change]}
-      bears_on_backlog_items: {type: references, reference_kinds: [backlog_item]}
       supersedes: {type: references, reference_kinds: [source]}
       tested_on: {type: date, required: true, applies_when: {source_form: [test-result]}}
       tested_tool: {type: text, required: true, applies_when: {source_form: [test-result]}}
@@ -719,6 +716,7 @@ kinds:
     governed_by:
       - "decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing"
       - "decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources"
+      - "decision:2027-01-02-a-source-names-no-document-it-bears-on"
       - "decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form"
       - "decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades"
       - "decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source"

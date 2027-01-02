@@ -69,7 +69,7 @@ from convergence_engine_kernel.lint.exception_checks import (
 from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.modules.loading import load_selected_modules
 from convergence_engine_kernel.modules.manifest import MANIFEST_FILE
-from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field, kind_plural
+from convergence_engine_kernel.relationship_fields import CITES_PREFIX, cites_field
 from convergence_engine_kernel.utc_times import utc_text
 from convergence_engine_kernel.versions.change_records import EFFECTS_VOCABULARY, MEMBER_REQUEST
 
@@ -796,7 +796,6 @@ def create_source(
     source_form: str,
     source: str,
     received: str,
-    bears_on_uuids: list[str] | None = None,
     scope: DocumentScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
     form_fields: Mapping[str, str] | None = None,
@@ -806,7 +805,7 @@ def create_source(
     """A source at `sources/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted, written from the kind's
     template with its form's template part appended: its form, where its information came from, the fields its form takes
     (`form_fields`), and, after its title, `received` exactly as given, never edited afterwards (artifact-types/registry.md
-    § Source). The documents it bears on are named by UUID; a fact is never among them. `supersedes_uuid` names the earlier
+    § Source). It names no document it bears on: what draws on a source cites it. `supersedes_uuid` names the earlier
     source this later reading replaces, a source only. `repository` marks where it may be held (registry:repository-classes):
     by default `workspace` in a workspace and `engine` elsewhere; a marking for a workspace is refused outside one."""
     kind = kernel_kinds()[SOURCE_KIND]
@@ -818,22 +817,12 @@ def create_source(
     form_values = _form_field_values(kind, source_form, form_fields or {})
     if not received.strip():
         raise InvalidArgument("the received content is empty: a source holds what was received")
-    bears_on = _referenced_documents(root, bears_on_uuids, "--bears-on") if bears_on_uuids else []
-    by_field: dict[str, list[tuple[str, str, str]]] = {}
-    for reference in bears_on:
-        field_name = f"bears_on_{kind_plural(reference[0])}"
-        if field_name not in kind.allowed_field_set:
-            raise InvalidArgument(f"--bears-on {reference[1]} names a {reference[0]}, and a source bears on no {reference[0]}")
-        if reference not in by_field.setdefault(field_name, []):
-            by_field[field_name].append(reference)
-    bears_on_lines = "\n".join(
-        f"{field_name}:\n{reference_object_lines(by_field[field_name])}" for field_name in kind.allowed_fields if field_name in by_field
-    )
+    supersedes_lines = ""
     if supersedes_uuid is not None:
         superseded = _referenced_documents(root, [supersedes_uuid], "--supersedes")
         if superseded[0][0] != SOURCE_KIND:
             raise InvalidArgument(f"--supersedes {supersedes_uuid} names a {superseded[0][0]}; a source supersedes only an earlier source")
-        bears_on_lines = "\n".join(filter(None, [bears_on_lines, f"supersedes:\n{reference_object_lines(superseded)}"]))
+        supersedes_lines = f"supersedes:\n{reference_object_lines(superseded)}"
     source_uuid = _minted_uuid(kind, mint)
     day = minted_on(source_uuid)
     tested_on = form_values.get(TESTED_ON_FIELD)
@@ -859,7 +848,7 @@ def create_source(
             },
         )
     )
-    return _write_document(root, kind, slug, title, with_cites_lines(text, bears_on_lines), day, mint=mint)
+    return _write_document(root, kind, slug, title, with_cites_lines(text, supersedes_lines), day, mint=mint)
 
 
 def create_consideration(

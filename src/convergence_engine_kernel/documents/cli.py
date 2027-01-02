@@ -483,9 +483,6 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
         "--content-file", required=True, type=Path, help="the file holding what was received, written after the title as is"
     )
     source.add_argument(
-        "--bears-on", action="append", default=[], help="the UUID of a Decision, Change or backlog item it is about (repeat)"
-    )
-    source.add_argument(
         "--supersedes", default=None, metavar="UUID", help="the UUID of the earlier source this later reading of the same thing replaces"
     )
     source.add_argument(
@@ -812,7 +809,6 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             arguments.form,
             arguments.source,
             _received_content(arguments.content_file),
-            arguments.bears_on,
             requested_scope(root, "source", arguments.scope, modules),
             form_fields=_form_fields(arguments.field),
             supersedes_uuid=arguments.supersedes,

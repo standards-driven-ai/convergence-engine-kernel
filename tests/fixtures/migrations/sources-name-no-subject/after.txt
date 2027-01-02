@@ -1,0 +1,13 @@
+---
+source_uuid: 00000000-0000-7000-8000-000000000001
+source_slug: s
+title: "S"
+document_schema_version: 2
+scope: {scope_kind: repository-wide}
+source_form: statement
+source: "a member's statement"
+---
+
+# S
+
+What was received stays as it is, bears_on_decisions: and document_schema_version: 1 included.
