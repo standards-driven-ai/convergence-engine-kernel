@@ -1,7 +1,7 @@
 ---
 decision_uuid: dfea4f3f-0b11-4bcc-8f7d-ef790f119a5c
 decision_slug: 2027-01-02-a-merge-resolves-conflicts-mechanically-and-a-change-of-meaning-is-its-own-commit
-title: "A merge resolves conflicts mechanically, and a change of meaning is a commit of its own under a Change"
+title: "A merge resolves conflicts mechanically, and a change of meaning is its own commit under a Change"
 document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2027-01-02
@@ -13,15 +13,15 @@ cites_guidelines:
   - {document_kind: guideline, document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, document_title: "Changes and Commits"}
 ---
 
-# A merge resolves conflicts mechanically, and a change of meaning is a commit of its own under a Change
+# A merge resolves conflicts mechanically, and a change of meaning is its own commit under a Change
 
 ## Challenge Statement
 
-`decision:2027-01-01-merge-commits-count-toward-no-change` credits a merge's own edits to no Change and asks that a resolution keep the meaning each side gave its text. It does not say what a merge may do while resolving, so a session resolving a conflict has no test for when an edit stops being part of the merge and becomes part of a Change.
+`decision:2027-01-01-merge-commits-count-toward-no-change` credits a merge's own edits to no Change and bars from the merge an edit that changes meaning. It does not limit the merge to a mechanical resolution that adds nothing of its own, so a session resolving a conflict has no test for text the merge writes that belongs to neither side.
 
 ## Decision
 
-1. **A merge resolves conflicts mechanically only.** It keeps the text each side wrote, combining them in the order and form each side's shape requires, and adds nothing of its own.
+1. **A merge resolves conflicts mechanically only.** It keeps the text each side wrote, combining them in the order and form the file requires, such as a list's order or a registry's rows, and adds nothing of its own.
 2. **A change of meaning is part of a Change.** A resolution that would change what either side's text means is not made in the merge: the merge keeps both meanings as they stand, and the change is made in a commit of its own under the Change it belongs to.
 
 The rule in full: `guideline:changes-and-commits` § Merges, Squashes and Rebases.
