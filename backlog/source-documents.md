@@ -58,7 +58,8 @@ Open, each waiting on a ruling or on work named here:
 - **Binary items** (a PDF, an image) have no Markdown body; a source of one needs a file the document owns beside it.
 - **Marking an omission.** A source whose received text fails a check is fixed before it reaches the default branch, which may mean leaving part of it out (`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before` § Decision, 2). Nothing yet says how a source shows what it leaves out, so a reader would take its text as all that was received. Candidate: a visible placeholder naming the check that required the omission.
 - **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
-- **The order of two sources** is not checked: a source has no decided day, so `RELATION_ORDER` cannot see a source superseding a later one; its time-ordered UUID could give the order.
+- **The order of two sources** is not checked (`backlog:two-sources-are-ordered-by-their-time-ordered-uuids`).
+- **A standard module's template parts** are not checked as the kernel's are (`backlog:a-standard-modules-template-parts-are-checked`).
 - **`SOURCE_UNEDITED` without a default branch** checks nothing (`backlog:source-unedited-checks-nothing-without-a-default-branch`).
 - **A reviewer's own file-reading tools** are kept from a workspace source by its instructions; its shell allows only `engine-context-retrieval --for-model-run-check`, which refuses one. A harness that can keep a tool from a path would remove the instruction.
 - **Research management** (What, 7): how research is recorded, reused, updated over time and overturned, generalized from the first engine built (what must come over is listed under § A fetched source is saved by the tool that fetched it).
