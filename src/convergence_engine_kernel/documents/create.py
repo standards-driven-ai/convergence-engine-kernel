@@ -783,11 +783,13 @@ def create_source(
     scope: DocumentScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
     form_fields: Mapping[str, str] | None = None,
+    supersedes_uuid: str | None = None,
 ) -> Path:
     """A source at `sources/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted, written from the kind's
     template with its form's template part appended: its form, where its information came from, the fields its form takes
     (`form_fields`), and, after its title, `received` exactly as given, never edited afterwards (artifact-types/registry.md
-    § Source). The documents it bears on are named by UUID; a fact is never among them."""
+    § Source). The documents it bears on are named by UUID; a fact is never among them. `supersedes_uuid` names the earlier
+    source this later reading replaces, a source only."""
     kind = kernel_kinds()[SOURCE_KIND]
     slug = require_slug_words(slug_words)
     require_line("--title", title)
@@ -807,6 +809,11 @@ def create_source(
     bears_on_lines = "\n".join(
         f"{field_name}:\n{reference_object_lines(by_field[field_name])}" for field_name in kind.allowed_fields if field_name in by_field
     )
+    if supersedes_uuid is not None:
+        superseded = _referenced_documents(root, [supersedes_uuid], "--supersedes")
+        if superseded[0][0] != SOURCE_KIND:
+            raise InvalidArgument(f"--supersedes {supersedes_uuid} names a {superseded[0][0]}; a source supersedes only an earlier source")
+        bears_on_lines = "\n".join(filter(None, [bears_on_lines, f"supersedes:\n{reference_object_lines(superseded)}"]))
     source_uuid = _minted_uuid(kind, mint)
     day = minted_on(source_uuid)
     tested_on = form_values.get(TESTED_ON_FIELD)

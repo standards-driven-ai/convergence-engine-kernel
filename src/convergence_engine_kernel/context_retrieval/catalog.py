@@ -31,6 +31,7 @@ class KindEntry:
     read_whole: bool = False  # `read` gives a document of this kind whole, however long, never its outline first
     template: str | None = None  # the declared template's path, relative to the declaring repository or standard module
     living: bool = False  # shape `living`: edited in place, so a citation of it names a version (guideline:versioning § Citations)
+    signed: bool = True  # a capability signs it into force (`signed_by`); a sealed kind no capability signs is in force once merged
 
     @property
     def uuid_field(self) -> str:
@@ -108,6 +109,7 @@ def _entry(raw: Mapping[str, Any]) -> KindEntry:
         read_whole=raw.get("read_whole") is True,
         template=str(raw["template"]) if isinstance(raw.get("template"), str) else None,
         living=raw.get("shape") == "living",
+        signed=raw.get("signed_by") is not None,
     )
 
 

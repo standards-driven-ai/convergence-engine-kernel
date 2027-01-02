@@ -151,3 +151,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2027-01-02-a-merge-resolves-conflicts-mechanically-and-a-change-of-meaning-is-its-own-commit` | A merge resolves conflicts mechanically, and a change of meaning is its own commit under a Change |
 | `decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before` | A source is sealed once it reaches the default branch, and is checked in full before |
 | `decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form` | Each source form has a template over a common base, and a test result is a form |
+| `decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades` | A source's standing is computed from later records, and a source that is not current fades from usual answers |

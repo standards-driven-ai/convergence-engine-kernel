@@ -480,6 +480,9 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
         "--bears-on", action="append", default=[], help="the UUID of a Decision, Change or backlog item it is about (repeat)"
     )
     source.add_argument(
+        "--supersedes", default=None, metavar="UUID", help="the UUID of the earlier source this later reading of the same thing replaces"
+    )
+    source.add_argument(
         "--field",
         type=_field_assignment,
         action="append",
@@ -784,6 +787,7 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             arguments.bears_on,
             requested_scope(root, "source", arguments.scope, modules),
             form_fields=_form_fields(arguments.field),
+            supersedes_uuid=arguments.supersedes,
         )
     elif arguments.kind == "principle":
         path = create_principle(root, arguments.slug, arguments.title, requested_scope(root, "principle", arguments.scope, modules))

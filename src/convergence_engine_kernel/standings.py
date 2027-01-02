@@ -39,6 +39,30 @@ class Standing(StrEnum):
 ENDED_STANDINGS = frozenset({Standing.RETIRED, Standing.SUPERSEDED, Standing.EXPIRED})
 
 
+class SourceStanding(StrEnum):
+    """How far a source may be relied on, computed as a sealed record's standing is and named for what a source is
+    (`registry:source-standings`): a source is never signed, so it is in force once it reaches the default branch."""
+
+    CURRENT = "current"
+    SUPERSEDED = "superseded"
+    DISCARDED = "discarded"
+
+
+_SOURCE_STANDING_OF = {
+    Standing.DRAFT: SourceStanding.CURRENT,  # not yet merged: nothing has ended it, and lint treats it as merged
+    Standing.ACTIVE: SourceStanding.CURRENT,
+    Standing.EXPIRED: SourceStanding.CURRENT,  # a source states no expiry; kept so every standing maps
+    Standing.SUPERSEDED: SourceStanding.SUPERSEDED,
+    Standing.RETIRED: SourceStanding.DISCARDED,
+}
+
+
+def source_standing(standing: Standing) -> SourceStanding:
+    """A source's standing from its computed one: superseded when a later source in force supersedes it, discarded when a
+    record in force retires it, else current."""
+    return _SOURCE_STANDING_OF[standing]
+
+
 def living_standing(stored: str, backing_decisions_ratified: Sequence[bool]) -> str:
     """Where a living document stands: draft while it is stored active and none of the Decisions backing it is ratified,
     else what it stores. One backed by no Decision found keeps what it stores (STANDARD_BACKED asks for one)."""

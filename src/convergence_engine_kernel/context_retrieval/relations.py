@@ -32,10 +32,12 @@ from convergence_engine_kernel.documents.overturn import ASSUMPTION_KIND, OVERTU
 from convergence_engine_kernel.standings import (
     Relationships,
     SealedRecord,
+    SourceStanding,
     StandingReport,
     compute_standings,
     living_standing,
     part_standings,
+    source_standing,
 )
 from convergence_engine_kernel.versions.change_records import front_matter_fields
 
@@ -45,6 +47,8 @@ GOVERNS_RELATIONS = ("enforces",)
 MECHANISM_RELATION = "mechanism"
 LATER_RELATIONS = RELATIONSHIP_FIELDS
 DECISION_KIND = "decision"  # how a Decision is cited, as the index stores a document's kind
+SOURCE_KIND = "source"  # how a source is cited, as the index stores a document's kind
+FADED_SOURCES_OPTION = "--with-faded-sources"
 INDEX_FILE_NAMES = frozenset({"registry.md", "README.md", "CLAUDE.md"})
 DECLARATION_SECTION_SEPARATOR = " § "
 TOPIC_DEPTH = 200
@@ -109,6 +113,10 @@ class Reader:
     # the label of each record that ended a sealed one.
     _backing: dict[int, list[bool]] = field(default_factory=dict)
     _labels: dict[str, str] = field(default_factory=dict)
+    # Whether a usual answer keeps the sources that are not current (superseded or discarded), which it leaves out unless
+    # asked, so a discarded reading never returns as guidance (artifact-types/registry.md § Source).
+    faded_sources_shown: bool = False
+    faded_left_out: set[str] = field(default_factory=set)  # the paths of faded sources left out of any answer so far
 
     def prime(self, documents: Iterable[store.Document]) -> None:
         """Read what `standing` needs for every document at once (three queries), so naming many costs no query each."""
@@ -181,10 +189,35 @@ class Reader:
             return f"{label}, overturned" if label else "overturned"
         return label
 
+    def source_standing(self, document: store.Document) -> SourceStanding | None:
+        """A source's standing, computed from the records in force that end it; None for any other document."""
+        if document.kind != SOURCE_KIND or document.document_uuid not in self.standings:
+            return None
+        return source_standing(self.standings[document.document_uuid].standing)
+
+    def faded(self, documents: Iterable[store.Document]) -> frozenset[str]:
+        """The paths of the sources among `documents` that are not current; none when the caller asked to see them."""
+        if self.faded_sources_shown:
+            return frozenset()
+        return frozenset(d.path for d in documents if self.source_standing(d) not in (None, SourceStanding.CURRENT))
+
+    def without_faded_sources(self, answer: Answer, kept: Iterable[str] = ()) -> Answer:
+        """The answer without the sources that are not current, save those in `kept` (the subjects asked about), its coverage
+        saying how many it left out and how to see them."""
+        held = store.documents_by_paths(self.conn, [member.path for member in answer.members])
+        faded = self.faded(held.values()) - set(kept)
+        if faded:
+            answer.members = [member for member in answer.members if member.path not in faded]
+            answer.coverage.append(faded_sources_note(len(faded)))
+            self.faded_left_out |= faded
+        return answer
+
     def _standing(self, document: store.Document) -> str:
         if document.sealed and document.document_uuid in self.standings:
             report = self.standings[document.document_uuid]
             ended = f" by {', '.join(self.label_uuid(u) for u in report.ended_by)}" if report.ended_by else ""
+            if document.kind == SOURCE_KIND:
+                return f"{source_standing(report.standing)}{ended}"
             pending = report.replacements_pending if document.kind == ASSUMPTION_KIND else ()
             waiting = f", replacement pending: {', '.join(self.label_uuid(u) for u in pending)}" if pending else ""
             return f"{report.standing}{ended}{waiting}"
@@ -956,6 +989,14 @@ def find(reader: Reader, query: str) -> list[tuple[store.Document, store.SearchH
     ranked = store.search(reader.conn, words)
     documents = reader.documents(hit.file_id for hit in ranked)
     return [(documents[hit.file_id], hit) for hit in ranked]
+
+
+def faded_sources_note(count: int) -> str:
+    """What an answer says of the sources it left out because they are not current."""
+    return (
+        f"Left out {count} source(s) that are not current (superseded by a later source, or discarded by a record in force); "
+        f"{FADED_SOURCES_OPTION} gives them."
+    )
 
 
 # ---------- coverage ----------

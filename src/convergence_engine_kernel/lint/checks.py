@@ -117,6 +117,8 @@ class DocumentSummary:
     relationships: Relationships = field(default_factory=Relationships)
     sealed: bool = False
     ratified: bool = False
+    # A sealed kind signed by no capability (a source) needs no mark: it is in force once it reaches the default branch.
+    unsigned_sealed: bool = False
     decided_on: datetime.date | None = None
     headings: frozenset[str] = frozenset()
     sources: tuple[str, ...] = ()
@@ -128,6 +130,12 @@ class DocumentSummary:
     read_at_commit: str | None = None  # the retired result-wide read point, reported until `engine-migrate` removes it
     standing: str | None = None  # a living document's stored standing
     selected_module_slug: str | None = None  # the selected standard module it sits in; None for this repository's and the kernel's
+
+    @property
+    def in_force_once_merged(self) -> bool:
+        """Whether it counts as in force once on the default branch: marked, or of a sealed kind no capability signs. Lint on a
+        branch treats the branch's documents as they will be once merged."""
+        return self.ratified or self.unsigned_sealed
 
 
 @dataclass(frozen=True)
@@ -658,6 +666,7 @@ def _summary(context: _DocumentContext, fields: dict[str, Any], body: str) -> Do
         relationships=Relationships(**{name: _uuids(context.references, name) for name in RELATIONSHIP_FIELDS}),
         sealed=kind.is_sealed,
         ratified="ratified" in fields and not mark_failed,
+        unsigned_sealed=kind.is_sealed and kind.signed_by is None,
         decided_on=date_part(fields.get(kind.slug_date_field)) if kind.slug_date_field else None,
         headings=frozenset(line.lstrip("#").strip() for line in lines_outside_fences(body) if line.startswith("#")),
         sources=_mark_sources(fields.get("ratified")),

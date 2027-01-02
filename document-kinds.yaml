@@ -705,6 +705,7 @@ kinds:
       bears_on_decisions: {type: references, reference_kinds: [decision]}
       bears_on_changes: {type: references, reference_kinds: [change]}
       bears_on_backlog_items: {type: references, reference_kinds: [backlog_item]}
+      supersedes: {type: references, reference_kinds: [source]}
       tested_on: {type: date, required: true, applies_when: {source_form: [test-result]}}
       tested_tool: {type: text, required: true, applies_when: {source_form: [test-result]}}
       tested_tool_version: {type: text, required: true, applies_when: {source_form: [test-result]}}

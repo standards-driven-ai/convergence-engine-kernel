@@ -120,7 +120,7 @@ def check_not_already_ended(local: list[DocumentSummary], documents: list[Docume
     """Nothing relates to a record that a marked record had already ended, on an earlier date, before it."""
     ended_by: dict[str, list[DocumentSummary]] = defaultdict(list)
     for summary in documents:
-        if summary.ratified:
+        if summary.in_force_once_merged:
             for name in _ENDING_FIELDS:
                 for target in getattr(summary.relationships, name):
                     ended_by[target].append(summary)
@@ -145,7 +145,7 @@ def check_not_already_ended(local: list[DocumentSummary], documents: list[Docume
 
 def _sealed(documents: Iterable[DocumentSummary]) -> list[SealedRecord]:
     return [
-        SealedRecord(document_uuid=summary.document_uuid, ratified=summary.ratified, relationships=summary.relationships)
+        SealedRecord(document_uuid=summary.document_uuid, ratified=summary.in_force_once_merged, relationships=summary.relationships)
         for summary in documents
     ]
 
@@ -166,7 +166,7 @@ def check_supersession_accounted(local: list[DocumentSummary], documents: list[D
         for target in superseded:
             for modifier in modifiers.get(target, []):
                 eligible.add(modifier.document_uuid)
-                in_force = modifier.ratified and standings[modifier.document_uuid].standing not in ENDED_STANDINGS
+                in_force = modifier.in_force_once_merged and standings[modifier.document_uuid].standing not in ENDED_STANDINGS
                 if in_force and modifier.document_uuid != summary.document_uuid and modifier.document_uuid not in accounted:
                     findings.append(
                         Finding(

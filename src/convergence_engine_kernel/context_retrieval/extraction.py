@@ -327,7 +327,8 @@ def extract(path: str, text: str, catalog: KindCatalog) -> ExtractedFile:
         title=title,
         status=_status(fields, kind),
         sealed=bool(kind and kind.sealed),
-        ratified=bool(fields.get("ratified")),
+        # In force once on the default branch: marked, or of a sealed kind no capability signs (a source).
+        ratified=bool(fields.get("ratified")) or bool(kind and kind.sealed and not kind.signed),
     )
     reader = _LinkReader(path, catalog, document_id)
     links = reader.front_matter(fields, kind) + reader.text(lines, first_line, sections, markdown)

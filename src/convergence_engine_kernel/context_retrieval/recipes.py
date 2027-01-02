@@ -19,6 +19,7 @@ from convergence_engine_kernel.context_retrieval.relations import (
     Reader,
     cited_by_many,
     cites_many,
+    faded_sources_note,
     governs_many,
     label,
     reach_many,
@@ -310,7 +311,14 @@ def gather(reader: Reader, root: Path, recipe: Recipe, subjects: list[str], opti
     resolved = resolve_subjects(reader, subjects)
     missing = [subject for subject in subjects if not resolved[subject]]
     documents = list({d.file_id: d for found in resolved.values() for d in found}.values())
-    answers = {take: ANSWERS[take](reader, documents) for take in dict.fromkeys(step.take for step in recipe.steps) if take in ANSWERS}
+    named = [document.path for document in documents]
+    answers = {
+        take: {file_id: reader.without_faded_sources(answer, named) for file_id, answer in ANSWERS[take](reader, documents).items()}
+        for take in dict.fromkeys(step.take for step in recipe.steps)
+        if take in ANSWERS
+    }
+    if reader.faded_left_out:
+        bundle.add_coverage([faded_sources_note(len(reader.faded_left_out))])
     chosen = {document.file_id: select(reader, recipe, document, answers) for document in documents}
     held = store.documents_by_paths(reader.conn, [member.path for found in chosen.values() for member, _, _ in found])
     reader.prime(held.values())

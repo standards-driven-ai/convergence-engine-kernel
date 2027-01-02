@@ -55,8 +55,8 @@ def repository_root(start: Path) -> Path:
     return Path(completed.stdout.strip()) if completed.returncode == 0 else start
 
 
-def _reader(index: OpenIndex) -> relations.Reader:
-    return relations.Reader(index.conn, index.catalog, index.declared_by_module)
+def _reader(index: OpenIndex, faded_sources_shown: bool = False) -> relations.Reader:
+    return relations.Reader(index.conn, index.catalog, index.declared_by_module, faded_sources_shown=faded_sources_shown)
 
 
 def _deliver(
@@ -110,13 +110,18 @@ def _resolved(reader: relations.Reader, subjects: list[str]) -> tuple[list[store
 def _answer_command(
     index: OpenIndex, args: argparse.Namespace, build: Callable[[relations.Reader, list[store.Document]], dict[int, Answer]]
 ) -> int:
-    """One subject: its answer, as it has always read. Several: one normalized answer, each member once."""
-    reader = _reader(index)
+    """One subject: its answer, as it has always read. Several: one normalized answer, each member once. A source that is
+    not current is left out unless asked for (`--with-faded-sources`) or named as a subject."""
+    reader = _reader(index, args.with_faded_sources)
     subjects: list[str] = args.subject
     documents, missing = _resolved(reader, subjects)
     unknown_ids = [s.strip("`") for s in missing if args.command == "cited-by" and ":" in s]
     missing = [s for s in missing if s.strip("`") not in unknown_ids]
-    answers = build(reader, documents) if documents else {}
+    named_paths = [d.path for d in documents]
+    answers = {
+        file_id: reader.without_faded_sources(answer, named_paths)
+        for file_id, answer in (build(reader, documents) if documents else {}).items()
+    }
     by_id = relations.cited_by_ids(reader, unknown_ids) if unknown_ids else {}
     named = [(relations.label(d), answers[d.file_id]) for d in documents] + list(by_id.items())
     if len(subjects) == 1:
@@ -160,17 +165,22 @@ def run_trace(index: OpenIndex, args: argparse.Namespace) -> int:
 
 
 def run_topic(index: OpenIndex, args: argparse.Namespace) -> int:
-    reader = _reader(index)
+    reader = _reader(index, args.with_faded_sources)
     found = relations.topic(reader, args.query, args.depth, args.seeds, args.deeper_siblings)
+    reader.without_faded_sources(found.answer)
     _deliver(index.root, "topic", args.query, render.render_answer(reader, found.answer), found.answer.paths, True)
     return 0 if found.answer.members else EXIT_NOT_FOUND
 
 
 def run_find(index: OpenIndex, args: argparse.Namespace) -> int:
-    reader = _reader(index)
+    reader = _reader(index, args.with_faded_sources)
     found = relations.find(reader, args.query)
+    faded = reader.faded(document for document, _ in found)
+    found = [(document, hit) for document, hit in found if document.path not in faded]
     words = query_words(args.query)
     text = render.render_find(reader, index.root, args.query, words, found, args.page)
+    if faded:
+        text = text.rstrip("\n") + "\n" + relations.faded_sources_note(len(faded)) + "\n"
     shown = found[(args.page - 1) * render.FIND_PAGE : args.page * render.FIND_PAGE]
     _deliver(index.root, "find", args.query, text, [document.path for document, _ in shown], False)
     return 0 if found else EXIT_NOT_FOUND
@@ -461,7 +471,7 @@ def run_since_cited(index: OpenIndex, args: argparse.Namespace) -> int:
 
 
 def run_gather(index: OpenIndex, args: argparse.Namespace) -> int:
-    reader = _reader(index)
+    reader = _reader(index, args.with_faded_sources)
     recipe = recipes.find_recipe(recipes.load_recipes(index.root), args.recipe)
     known = call_log.delivered_in_session(index.root, args.known) if args.known else {}
     listed_before = call_log.listed_in_session(index.root, args.known) if args.known else set()
@@ -634,6 +644,12 @@ MIGRATIONS_HELP = (
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="engine-context-retrieval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", help="the repository to answer over (default: the git repository holding the current directory)")
+    p.add_argument(
+        relations.FADED_SOURCES_OPTION,
+        action="store_true",
+        help="keep the sources that are not current (superseded or discarded) in governs, cited-by, reach, trace, gather, topic "
+        "and find, which leave them out by default; a source named as a subject, and show and read, always give it",
+    )
     sub = p.add_subparsers(dest="command", required=True)
     subject_help = "document IDs (`kind:slug`), former IDs, UUIDs or paths: one, or many in one call, answered together with each item once"
     for name, description in (
