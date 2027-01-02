@@ -9,7 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9, effect: corrected}, {document_uuid: 10105e3a-590b-40af-a176-1bd6e65789a5, effect: added}, {document_uuid: 6762184e-f919-4d75-93be-675d8ab99b40, effect: corrected}, {document_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, effect: corrected}, {document_uuid: 0041f62a-cb11-4c82-9264-885655a2f7d8, effect: corrected}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T03:13:07.424000Z"}
 ---
 
 # Main's experiment subject and backlog items are brought to the document shapes
