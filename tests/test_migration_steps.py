@@ -9,6 +9,7 @@ from convergence_engine_kernel.document_kinds import DocumentKind, parse_kind
 from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.migrations import cli
 from convergence_engine_kernel.migrations.steps import (
+    SOURCES_MARKED_STEP_SLUG,
     STEPS,
     AttestedForm,
     Backfill,
@@ -20,6 +21,7 @@ from convergence_engine_kernel.migrations.steps import (
     recorded_by_is_required,
     records_of_own_kinds_at_their_kinds_version,
     records_state_structured_scopes,
+    sources_carry_a_repository_marking,
     steps_resolving_repository,
 )
 from tests.test_engine_kinds import declare, posture_kind
@@ -33,6 +35,10 @@ FIXTURE_SIDE = '    is_record: false\n    record_reason: "A fixture kind, which 
 # tests/test_source_privacy.py tests it given the answer.
 REFUSING_STEPS = frozenset({"kind-declarations-state-their-side", "sources-carry-a-repository-marking"})
 WRITING_STEPS = tuple(step for step in STEPS if step.step_slug not in REFUSING_STEPS)
+# The chain as engine-migrate runs it outside a workspace, so a step followed by the source-marking step runs to the end.
+RESOLVED_STEPS = tuple(
+    sources_carry_a_repository_marking(is_workspace=False) if step.step_slug == SOURCES_MARKED_STEP_SLUG else step for step in STEPS
+)
 # The UUID the one minting step writes in its after fixture.
 FIXTURE_MINTED_UUID = "00000000-0000-4000-8000-0000000000ad"
 # A path each step limited to some directories reads.
@@ -71,10 +77,10 @@ class TestEachStep:
 
     def test_running_the_chain_twice_changes_nothing(self, step: MigrationStep) -> None:
         path = f"somewhere/{a_path_it_reads(step)}"
-        once = migrated(path, fixture(step.step_slug, "before"))
-        assert migrated(path, once) == once
-        assert pending_steps(path, once) == []
-        assert migrated(path, fixture(step.step_slug, "after")) == once  # a later step may carry the file further
+        once = migrated(path, fixture(step.step_slug, "before"), RESOLVED_STEPS)
+        assert migrated(path, once, RESOLVED_STEPS) == once
+        assert pending_steps(path, once, RESOLVED_STEPS) == []
+        assert migrated(path, fixture(step.step_slug, "after"), RESOLVED_STEPS) == once  # a later step may carry the file further
 
     def test_a_file_of_another_name_is_left_alone(self, step: MigrationStep) -> None:
         before = fixture(step.step_slug, "before")
@@ -1097,7 +1103,10 @@ class TestSourcesNameNoSubject:
 
     def test_a_template_is_left_alone(self) -> None:
         assert pending_steps("templates/documents/source.template.md", self.source(1, "bears_on_decisions")) == []
-        assert pending_steps("sources/2027/01/01/s.md", self.source(1, "bears_on_decisions")) == ["sources-name-no-subject"]
+        assert pending_steps("sources/2027/01/01/s.md", self.source(1, "bears_on_decisions")) == [
+            "sources-name-no-subject",
+            SOURCES_MARKED_STEP_SLUG,
+        ]
 
 
 class TestFactsCiteOnlySources:

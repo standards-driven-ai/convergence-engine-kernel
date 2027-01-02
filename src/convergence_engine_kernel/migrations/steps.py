@@ -1769,11 +1769,11 @@ SOURCES_NAME_NO_SUBJECT = MigrationStep(
 )
 
 # A source is marked for where it may be held (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-
-# run-check-reads-a-workspace-source): source rises from 1 to 2 with a required `repository`, written after its `scope`. A
+# run-check-reads-a-workspace-source): source rises from 2 to 3 with a required `repository`, written after its `scope`. A
 # source in a workspace is marked `workspace`, the narrowest, and one anywhere else `engine`, the only marking lint allows
 # there. Whether the repository is a workspace is engine-migrate's to say; lint's chain, which cannot, only reports the step.
 SOURCES_MARKED_STEP_SLUG = "sources-carry-a-repository-marking"
-_SOURCE_BEFORE_REPOSITORY_MARKING = 1
+_SOURCE_BEFORE_REPOSITORY_MARKING = 2  # after the kind dropped its subject fields
 _SOURCE_SCOPE_LINE = re.compile(r"^scope:[^\n]*\n", re.MULTILINE)
 
 
@@ -1795,7 +1795,10 @@ def _source_with_marking(text: str, is_workspace: bool | None) -> str:
     if is_workspace is None:
         raise MalformedDocument("a source is marked for where it may be held: run engine-migrate, which reads whether this is a workspace")
     if re.search(r"^repository:", header, re.MULTILINE):
-        raise MalformedDocument("it already holds a repository field at version 1; set document_schema_version to 2 by hand")
+        raise MalformedDocument(
+            f"it already holds a repository field at version {_SOURCE_BEFORE_REPOSITORY_MARKING}; "
+            f"set document_schema_version to {_SOURCE_BEFORE_REPOSITORY_MARKING + 1} by hand"
+        )
     scope = _SOURCE_SCOPE_LINE.search(header)
     if scope is None:
         raise MalformedDocument("it holds no scope line to write its repository marking after; restore its scope, then migrate again")

@@ -687,7 +687,7 @@ kinds:
   # (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source).
   - name: source
     cited_as: source
-    document_schema_version: 2
+    document_schema_version: 3
     identity_class: time-ordered
     shape: sealed
     is_record: true

@@ -38,7 +38,7 @@ IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c
 WORKSPACE_LINT = "workspace_identity_file: workspace.yaml\n"
 
 
-def source_text(marking: str | None, received: str = "Received.\n", version: int = 2) -> str:
+def source_text(marking: str | None, received: str = "Received.\n", version: int = 3) -> str:
     repository = f"repository: {marking}\n" if marking is not None else ""
     return (
         f'---\nsource_uuid: {SOURCE_UUID}\nsource_slug: a-reading\ntitle: "A Reading"\ndocument_schema_version: {version}\n'
@@ -180,28 +180,28 @@ class TestTheDisclosureGate:
 class TestTheMigration:
     def test_a_source_outside_a_workspace_is_marked_engine_and_rises(self) -> None:
         step = sources_carry_a_repository_marking(is_workspace=False)
-        text = step.migrate(source_text(None, version=1))
+        text = step.migrate(source_text(None, version=2))
         assert "scope: {scope_kind: repository-wide}\nrepository: engine\nsource_form: statement\n" in text
-        assert "document_schema_version: 2\n" in text
+        assert "document_schema_version: 3\n" in text
         assert not step.in_old_shape(text)
 
     def test_a_source_in_a_workspace_is_marked_workspace(self) -> None:
-        text = sources_carry_a_repository_marking(is_workspace=True).migrate(source_text(None, version=1))
+        text = sources_carry_a_repository_marking(is_workspace=True).migrate(source_text(None, version=2))
         assert "repository: workspace\n" in text
 
     def test_lints_chain_reports_it_and_writes_nothing(self) -> None:
-        assert SOURCES_MARKED_STEP_SLUG in pending_steps("sources/2027/01/02/a.md", source_text(None, version=1), STEPS)
+        assert SOURCES_MARKED_STEP_SLUG in pending_steps("sources/2027/01/02/a.md", source_text(None, version=2), STEPS)
         with pytest.raises(MalformedDocument, match="engine-migrate"):
-            migrated("sources/2027/01/02/a.md", source_text(None, version=1), STEPS)
+            migrated("sources/2027/01/02/a.md", source_text(None, version=2), STEPS)
 
     def test_a_marked_source_and_another_document_are_left_alone(self) -> None:
         step = sources_carry_a_repository_marking(is_workspace=False)
         assert not step.in_old_shape(source_text("engine"))
-        assert not step.in_old_shape("---\nfact_uuid: x\ndocument_schema_version: 1\nscope: x\n---\n")
+        assert not step.in_old_shape("---\nfact_uuid: x\ndocument_schema_version: 2\nscope: x\n---\n")
 
-    def test_a_source_already_holding_a_marking_at_version_1_is_refused(self) -> None:
+    def test_a_source_already_holding_a_marking_at_version_2_is_refused(self) -> None:
         with pytest.raises(MalformedDocument, match="already holds a repository field"):
-            sources_carry_a_repository_marking(is_workspace=False).migrate(source_text("engine", version=1))
+            sources_carry_a_repository_marking(is_workspace=False).migrate(source_text("engine", version=2))
 
 
 @pytest.fixture

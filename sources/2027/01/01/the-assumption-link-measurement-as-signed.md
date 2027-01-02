@@ -2,7 +2,7 @@
 source_uuid: 01a2d349-3846-70f3-a110-febe1958cce8
 source_slug: the-assumption-link-measurement-as-signed
 title: "The measurement of four ways to link an Assumption to the files that rest on it, as signed"
-document_schema_version: 2
+document_schema_version: 3
 scope: {scope_kind: repository-wide}
 repository: engine
 source_form: research-report

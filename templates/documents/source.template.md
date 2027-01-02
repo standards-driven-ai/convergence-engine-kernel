@@ -2,7 +2,7 @@
 source_uuid: $source_uuid
 source_slug: $source_slug
 title: $title_yaml
-document_schema_version: 2
+document_schema_version: 3
 scope: $scope
 repository: $repository
 source_form: $source_form
