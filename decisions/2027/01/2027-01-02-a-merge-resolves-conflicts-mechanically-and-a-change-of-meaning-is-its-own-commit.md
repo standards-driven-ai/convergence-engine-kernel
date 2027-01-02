@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2027-01-02
 concerns: [change-control]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:25:37.190000Z"}
 extends:
   - {document_kind: decision, document_uuid: 511680cb-1795-4e54-8462-2367c7ec75d7, document_title: "Merge commits count toward no Change"}
 cites_guidelines:
