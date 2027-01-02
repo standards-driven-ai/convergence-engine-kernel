@@ -37,21 +37,32 @@ cites_backlog_items:
 
 ## Context to Resume
 
-### Built on 2027-01-01, and what stays open
+### Built on 2027-01-01
 
 Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`: the kernel kind `source` with its form, `source` field, subjects by link, one template, `engine-document new source` and `SOURCE_UNEDITED`, and `cited_sources` limited to sources (`artifact-types/registry.md` § Source).
 
+Of what stayed open then, standing and fading, the privacy gate, a template per form and the ninth form (named `test-result`) were built on 2027-01-02; what is still open is listed below.
+
+### Built on 2027-01-02, and what stays open
+
+Built as the kind's second part, each under a Decision drafted for the maintainer's approval:
+
+- **A template per form over one base, and the ninth form** (`decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`): a template part per form, appended to the base's front matter, and `test-result` with `tested_on`, `tested_tool`, `tested_tool_version` and `test_steps`.
+- **Standing and fading** (`decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades`): `current`, `superseded` (a later source names it in `supersedes`) and `discarded` (a record in force names it in `retires`), computed, never stored (`registry:source-standings`); the context tool leaves a source that is not current out of its usual answers unless asked (`--with-faded-sources`).
+- **The privacy gate** (`decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source`): a required `repository` marking on each source (`registry:repository-classes`), refused for a workspace outside one (`KIND_REPOSITORY`); no model-run check reads a workspace source, which lint and the forbidden strings check; the privacy rule below written into `artifact-types/registry.md` § Source; and the disclosure gate no longer takes a workspace's lint configuration for framework content.
+
 Open, each waiting on a ruling or on work named here:
 
-- **Standing and fading.** A sealed kind stores no standing; a source's would be computed from later records, like a Decision's, and read by the context tool to leave a source out of usual requests. The values are not ruled; candidates: `current`, `superseded` (by a later reading) and `discarded` (§ Where It Came From, Standing values).
-- **The privacy gate** in § Where It Came From below, with `repository: workspace` or a per-source marking; today a source may sit in any repository, which the kernel's own sources need.
-- **A template per form**, or one template with a part per form: one template serves while no form has fields of its own.
-- **The ninth form**, for a test result (`guideline:sourcing-and-citation` § Where No Documentation Says, Test, 3); its name is not ruled (`test-result` is the name this item uses).
+- **How a Decision, Change or backlog item relies on a source**: whether it cites a source directly or only through a fact. A source names no document; the documents that rely on it cite it. Until this is ruled, no citing field is added, and the `bears_on_*` fields are removed with the kernel's change-support work.
 - **Workspace topics**, which need a vocabulary a workspace holds and the kernel reads.
-- **More subject kinds** than Decisions, Changes and backlog items, each a `bears_on_{plural}` field added when a source needs it.
+- **More subject kinds** than Decisions, Changes and backlog items, each a `bears_on_{plural}` field added when a source needs it, if the citing question above keeps subjects on a source at all.
 - **Binary items** (a PDF, an image) have no Markdown body; a source of one needs a file the document owns beside it.
 - **Marking an omission.** A source whose received text fails a check is fixed before it reaches the default branch, which may mean leaving part of it out (`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before` § Decision, 2). Nothing yet says how a source shows what it leaves out, so a reader would take its text as all that was received. Candidate: a visible placeholder naming the check that required the omission.
 - **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
+- **The order of two sources** is not checked: a source has no decided day, so `RELATION_ORDER` cannot see a source superseding a later one; its time-ordered UUID could give the order.
+- **`SOURCE_UNEDITED` without a default branch** checks nothing (`backlog:source-unedited-checks-nothing-without-a-default-branch`).
+- **The reviewers' context tool** does not itself refuse a workspace source; the agentic reviewers are kept from one by their instructions and the diff they are given.
+- **Research management** (What, 7): how research is recorded, reused, updated over time and overturned, generalized from the first engine built (what must come over is listed under § A fetched source is saved by the tool that fetched it).
 
 ### Where It Came From
 
