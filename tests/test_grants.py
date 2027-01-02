@@ -929,6 +929,17 @@ class TestRatify:
         assert 'stated_at: "2026-12-08T18:00:00Z"' in (workspace / path).read_text()
 
     @pytest.mark.parametrize(
+        "source", ["https://example.invalid/org/repo/pull/12", "pull request 12", "PR #12", "example-org/example-repo#12"]
+    )
+    def test_a_source_naming_a_pull_request_is_refused_and_nothing_is_written(self, workspace: Path, source: str) -> None:
+        path = "decisions/2026/12/2026-12-08-a-ruling.md"
+        write(workspace, path, decision_record("2026-12-08-a-ruling"))
+        before = (workspace / path).read_text()
+        with pytest.raises(InvalidArgument, match="names a pull request"):
+            self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, source))
+        assert (workspace / path).read_text() == before
+
+    @pytest.mark.parametrize(
         "record, expected",
         [
             ("members/founder.md", "not signed"),

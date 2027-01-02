@@ -240,6 +240,39 @@ class TestCheckRecord:
         body = "# One header\n" + SECTIONS.replace("**When to revisit:** never.", "**When to revisit:** never. See pull request 3.")
         assert check_record("d.md", located, decision_text(body=body), VOCABULARIES, VERSIONS, in_change=False).findings == []
 
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "https://github.com/example-org/example-repo/pull/7",
+            "https://gitlab.example.org/group/project/-/merge_requests/9",
+            "example-org/example-repo#5",
+        ],
+    )
+    def test_a_mark_naming_a_pull_request_is_refused(self, source: str) -> None:
+        mark = (
+            "ratified: {member_uuid: 00000000-0000-4000-8000-000000000009, capability: ratify-decision,"
+            f' ratified_on: 2026-12-01, source: "{source}"}}\n'
+        )
+        assert "MARK_NAMES_PULL_REQUEST" in check_decision(decision_text(HEADER + mark))
+
+    def test_a_mark_naming_a_pull_request_is_refused_in_a_record_the_change_leaves_untouched(self) -> None:
+        located = LocatedRecord(kind=DECISION, expected_slug=DECISION_SLUG)
+        mark = (
+            "ratified: {member_uuid: 00000000-0000-4000-8000-000000000009, capability: ratify-decision,"
+            ' ratified_on: 2026-12-01, source: "https://example.invalid/pull/1"}\n'
+        )
+        findings = check_record("d.md", located, decision_text(HEADER + mark), VOCABULARIES, VERSIONS, in_change=False).findings
+        assert check_ids(findings) == ["MARK_NAMES_PULL_REQUEST"]
+
+    @pytest.mark.parametrize(
+        "mark_end",
+        ['source: "https://example.invalid/review/1"}', 'stated_at: "2026-12-01T10:00:00Z"}'],
+    )
+    def test_a_mark_naming_no_pull_request_passes(self, mark_end: str) -> None:
+        member = "member_uuid: 00000000-0000-4000-8000-000000000009"
+        mark = f"ratified: {{{member}, capability: ratify-decision, ratified_on: 2026-12-01, {mark_end}\n"
+        assert "MARK_NAMES_PULL_REQUEST" not in check_decision(decision_text(HEADER + mark))
+
     def test_missing_or_reordered_sections_are_found(self) -> None:
         assert check_decision(decision_text(body="# One header\n\n## Decision\n\n## Challenge Statement\n")) == ["SECTIONS"]
 

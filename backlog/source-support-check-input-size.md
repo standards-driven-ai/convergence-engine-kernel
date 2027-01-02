@@ -27,7 +27,7 @@ The known gap meanwhile: the check is expensive per run, in tokens and in money 
 
 ## Context to Resume
 
-- Reported in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245 as about 2.5 MB of input; the figure is the reporter's, not measured here (TODO(verify)), and should be re-measured before and after.
+- A session observation: an engine session reported, in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, about 2.5 MB of input; the figure is the reporter's, not measured here (TODO(verify)), and should be re-measured before and after.
 - The planner: `plan_source_supports` in the use-case module's `utils/closed_questions/source_supports.py` (`convergence-engine-standards` at commit a859ace424392fd0897f892cd8052146a0cde5da); the kernel's batching: `maximum_questions_per_request` and shared-state grouping (`guideline:review-battery` § Battery Modes).
 - Options to weigh: (a) the kernel lets a question carry a shared context (the source) apart from its per-item state, so questions about one source share one request with the source sent once; (b) the module sends only the passages of a source near the statement (retrieval), at the risk of missing the supporting passage; (c) a per-item size ceiling in the kernel, above which an item goes to the agent. (a) is the kernel's work; (b) is the standards repository's, and the two combine.
 - Which engine session made the report was not recorded with the request; ask the steward, which holds request 01a27cc1-6a21-72aa-b14b-cdf3a0253245, before designing.

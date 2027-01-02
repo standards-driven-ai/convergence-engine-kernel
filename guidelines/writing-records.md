@@ -11,6 +11,7 @@ governed_by:
   - {record_kind: decision, record_uuid: 81be8ce0-7e12-4166-834d-e043ef18eb97, record_title: "A record's kind is chosen by a stated test, and a checklist is a kind of its own"}
   - {record_kind: decision, record_uuid: bda7b6b3-0567-4c60-8e59-ea4f3543d601, record_title: "A member's observations are sources in a workspace, and are restated in general terms elsewhere"}
   - {record_kind: decision, record_uuid: 650bdda9-2838-4613-8721-506192f6d5ec, record_title: "A trigger that has fired makes a backlog item ready, and is not kept as a trigger"}
+  - {record_kind: decision, record_uuid: 3d3f72f1-9e58-4272-b67e-ae91a665ce01, record_title: "No record carries an inline draft mark: what a Change adds is draft until its mark is in"}
 ---
 
 # Writing Records
@@ -110,5 +111,6 @@ A decision table states a choice the conditions settle: given these conditions, 
 
 - **Every date and time is in UTC**, wherever a member or a session happens to be. A time is ISO 8601 ending `Z` (`2026-12-04T11:36:00Z`), a date (`…_on`, a slug's date, a file name's date) is the UTC date, and a time stated elsewhere is converted before it is written, a ratification mark's `stated_at` included. Lint flags a time in a record's front matter, a ratification mark, a run log or a procedure run that carries any other offset (`TIME_IN_UTC`). Why: `decision:2026-11-25-record-header-and-identity-fields`.
 - **No template comment lines** (`artifact-types/registry.md` § The Record Header, rule 9).
+- **No inline draft mark.** A record never labels part of itself, or a record it cites, as a draft: a standing is stated once, in the record's own header, and what a Change adds is draft until its mark is in, as its pull request's diff shows. Why: `decision:2027-01-02-no-record-carries-an-inline-draft-mark`.
 - **A backlog item that depends on another repository points to it in a line**, without restating it.
 - **A lint check is added only when the same mistake recurs**, never against a course of action an agent was redirected from once.

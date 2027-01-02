@@ -23,7 +23,7 @@ A harness gives each session its own ID: Claude Code's `$CLAUDE_CODE_SESSION_ID`
 
 ## Why It Matters
 
-The known gap meanwhile: the steward's threads restore a session's steward session UUIDs after compaction through a Claude Code SessionStart hook of its own (`{record_kind: guideline, record_uuid: 76334630-c92a-4d2f-ba66-1330cb318b6c, record_title: "Threads: No Ask or Side Idea Is Lost"}` in `steward-convergence-engine`, § Before Compaction). In OpenCode a compacted steward session may not know its own `--session-uuid` (`{record_kind: backlog_item, record_uuid: 8ad45c28-110a-48c3-bda0-8c2dc8135956, record_title: "Threads have no compaction hook in OpenCode"}` in `steward-convergence-engine`), and each engine that starts sessions would write the link again.
+The known gap meanwhile: the steward's threads restore a session's steward session UUIDs after compaction through a Claude Code SessionStart hook of its own, and in OpenCode through a plugin that adds them to each request (`steward-convergence-engine` `guidelines/threads.md` § Before Compaction). Each engine that starts sessions would write the link again.
 
 ## Context to Resume
 

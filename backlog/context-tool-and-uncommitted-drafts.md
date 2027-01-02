@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-An engine session reported, as relayed in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245 (secondhand, TODO(verify): not reproduced, see Context to Resume), that `engine-context-retrieval` cannot see its uncommitted drafts, so `cited-by`, `governs` and `gather` answer as if the drafts did not exist and the session falls back to searching by hand.
+A session observation: an engine session reported, as relayed in the steward's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245 (secondhand, TODO(verify): not reproduced, see Context to Resume), that `engine-context-retrieval` cannot see its uncommitted drafts, so `cited-by`, `governs` and `gather` answer as if the drafts did not exist and the session falls back to searching by hand.
 
 ## Why It Matters
 

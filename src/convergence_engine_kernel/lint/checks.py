@@ -511,6 +511,27 @@ def _check_pull_request_citations(context: _RecordContext, text: str) -> None:
         )
 
 
+def _mark_texts(value: Any) -> list[str]:
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _mark_texts(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _mark_texts(item)]
+    return [] if value is None else [str(value)]
+
+
+def _check_mark_names_no_pull_request(context: _RecordContext, fields: dict[str, Any]) -> None:
+    """A ratification mark records the member and when they stated the approval in session, never a pull request. A mark
+    already malformed is reported once, as RATIFICATION_MARK."""
+    if any(finding.check_id == "RATIFICATION_MARK" for finding in context.findings):
+        return
+    citations = [citation for text in _mark_texts(fields.get("ratified")) for citation in pull_request_citations(text)]
+    for citation in dict.fromkeys(citations):
+        context.report(
+            "MARK_NAMES_PULL_REQUEST",
+            f"ratified: names a pull request ({citation}); a mark records when the member stated the approval in session (`stated_at`)",
+        )
+
+
 def _check_title(context: _RecordContext, fields: dict[str, Any], body: str) -> None:
     main_headings = headings(body, 1)
     if len(main_headings) != 1:
@@ -704,6 +725,7 @@ def check_record(
         _check_title(context, fields, split.body)
         if not (located.kind.is_sealed and "ratified" in fields):  # a ratified sealed record can never be edited to fix it
             _check_pull_request_citations(context, text)
+    _check_mark_names_no_pull_request(context, fields)
     _check_sections(context, split.body)
     _check_decision_form(context, fields, split.body)
     return RecordCheckResult(context.findings, _summary(context, fields, split.body))

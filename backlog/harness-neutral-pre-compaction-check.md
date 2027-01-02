@@ -19,7 +19,7 @@ related_records:
 
 ## What
 
-The kernel's stop guard asks an engine's conditions before a session stops, in every harness it supports (`guideline:stop-guard`, `guideline:harness-support`), but nothing in the kernel asks them before a conversation is compacted. The steward engine's threads guideline (`{record_kind: guideline, record_uuid: 76334630-c92a-4d2f-ba66-1330cb318b6c, record_title: "Threads: No Ask or Side Idea Is Lost"}` in `steward-convergence-engine`, § Before Compaction; not yet merged, so cited by identity alone) refuses a manual compaction while a thread is only noted through a Claude Code PreCompact hook of its own, and has nothing in OpenCode (`{record_kind: backlog_item, record_uuid: 8ad45c28-110a-48c3-bda0-8c2dc8135956, record_title: "Threads have no compaction hook in OpenCode"}` in `steward-convergence-engine`).
+The kernel's stop guard asks an engine's conditions before a session stops, in every harness it supports (`guideline:stop-guard`, `guideline:harness-support`), but nothing in the kernel asks them before a conversation is compacted. The steward engine's threads guideline (`steward-convergence-engine` `guidelines/threads.md` § Before Compaction; not yet merged) acts before a manual compaction through a Claude Code PreCompact hook of its own, and in OpenCode, whose plugin hooks cannot refuse a compaction, adds its instructions to the summary and its state to each request through a plugin of its own.
 
 ## Why It Matters
 
@@ -27,7 +27,7 @@ The known gap meanwhile: each engine that must act before compaction writes its 
 
 ## Context to Resume
 
-- Routed by the steward on request 01a27cc1-6a21-72aa-b14b-cdf3a0253245. The steward's own Decision on threads (`{record_kind: decision, record_uuid: 615545de-1635-4e89-a3e0-cb2f2edc7465, record_title: "A steward session notes every ask and side idea as a thread, and ends only once each is recorded"}` in `steward-convergence-engine`) names a harness-neutral kernel check as what would replace its hook.
+- Routed by the steward on request 01a27cc1-6a21-72aa-b14b-cdf3a0253245. The steward's own Decision on threads (`steward-convergence-engine` `decisions/2026/12/2026-12-15-a-steward-session-notes-every-thread-and-ends-only-once-each-is-recorded.md`) names a harness-neutral kernel check as what would replace its hook.
 - Constraints already weighed there: an automatic compaction is never refused, since in Claude Code it can be the recovery at the context limit (Hooks reference, Anthropic, https://code.claude.com/docs/en/hooks § PreCompact, read 2026-12-15 by the steward session that drafted its Decision; TODO(verify) here); a manual one is refused once, then allowed. Beyond refusing, the hook only shapes the summary (the same Hooks reference § PreCompact; TODO(verify) here).
 - The kernel's reading of OpenCode, recorded in `guideline:stop-guard` § Compaction, whose source is `guideline:harness-support` note 2 (OpenCode v2.4.4): the current plugin interface's `compaction` hook only shapes the summary, and `experimental.session.compacting` belongs to the earlier interface. Whether OpenCode can refuse a compaction at all is open. TODO(verify) against OpenCode's source.
 

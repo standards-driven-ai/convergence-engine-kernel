@@ -111,3 +111,7 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2026-12-16-the-hooks-refuse-a-forbidden-string-a-commit-or-push-adds` | The pre-commit and pre-push hooks refuse a forbidden string a commit or a push adds |
 | `decision:2026-12-16-a-kernel-pin-move-refreshes-only-what-the-engine-left-unchanged-and-stops-at-anything-unclear` | A kernel pin move refreshes only the scaffold files the engine left unchanged, and stops at anything without a clear path |
 | `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them` | An experiment's subjects receive only what the experiment gives them |
+| `decision:2027-01-02-a-pull-request-description-carries-no-open-question` | A pull request's description carries no open question; each goes to the ratifier in the session's report |
+| `decision:2027-01-02-a-session-never-bypasses-a-repositorys-hooks` | A session never bypasses a repository's hooks |
+| `decision:2027-01-02-a-ratification-mark-records-the-member-and-when-they-stated-it-never-a-pull-request` | A ratification mark records the member and when they stated the approval in session, never a pull request |
+| `decision:2027-01-02-no-record-carries-an-inline-draft-mark` | No record carries an inline draft mark: what a Change adds is draft until its mark is in |

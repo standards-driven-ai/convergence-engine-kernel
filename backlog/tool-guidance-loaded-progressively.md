@@ -23,7 +23,7 @@ Load tool guidance progressively. A small core of tools, those nearly every sess
 
 ## Why It Matters
 
-Every word of guidance in context is paid for on each request that carries it. Guidance read only when a tool is used costs a `--help` call instead, paid only by the sessions that use the tool. The saving is worth taking only if sessions still choose the right tool: the cost of a tool used inappropriately is expected to be far higher than the token cache cost of calling `--help`, so a change that saves context but leads to more misuse is a loss. The known gap meanwhile: guidance is loaded whole, and nothing measures either how often a session calls `--help` or how often it uses a tool inappropriately, so the trade cannot be judged.
+Guidance kept in context is carried by every request of every session, whether or not the session uses the tool it describes. Guidance read only when a tool is used is carried instead by a `--help` call in the sessions that use the tool. How each of these is charged varies by model and provider, so this item compares them by the tokens each request carries, not by price. The saving is worth taking only if sessions still choose the right tool: a tool used inappropriately is expected to cost far more work than a `--help` call, so a change that saves context but leads to more misuse is a loss. The known gap meanwhile: guidance is loaded whole, and nothing measures either how often a session calls `--help` or how often it uses a tool inappropriately, so the trade cannot be judged.
 
 ## Context to Resume
 
@@ -34,4 +34,4 @@ Every word of guidance in context is paid for on each request that carries it. G
 
 ## Intended Shape
 
-**Defined target:** a named core of tools whose when-to-use guidance stays in context; every other tool's guidance loaded when a session first uses it. **Experiment first:** move each command's output description from the guidelines to that command's `--help`, keep in each guideline only when to use the command, and run comparable sessions before and after. Measure the `--help` calls per session and their token cost, and the inappropriate tool uses per session, and keep the change only if misuse does not rise by more than the saving. Record the result in a Decision either way.
+**Defined target:** a named core of tools whose when-to-use guidance stays in context; every other tool's guidance loaded when a session first uses it. **Experiment first:** move each command's output description from the guidelines to that command's `--help`, keep in each guideline only when to use the command, and run comparable sessions before and after. Measure the `--help` calls per session and the tokens they carry, and the inappropriate tool uses per session, and keep the change only if misuse does not rise by more than the saving. Record the result in a Decision either way.
