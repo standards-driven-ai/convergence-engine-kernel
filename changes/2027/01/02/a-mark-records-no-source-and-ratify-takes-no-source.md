@@ -8,6 +8,7 @@ concerns: [vocabulary, decision-records]
 written_by: {agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: high}
 covers_documents: [{document_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}]
 requested_in: member-request
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:25:37.190000Z"}
 ---
 
 # A mark records no source, and ratify takes no --source
