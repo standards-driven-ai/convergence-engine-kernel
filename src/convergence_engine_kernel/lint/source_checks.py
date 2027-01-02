@@ -1,5 +1,5 @@
 """A source is sealed once it reaches the default branch (`artifact-types/registry.md` § Source;
-`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before`).
+`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-before-by-every-check-allowed-to-read-it`).
 
 What a source holds after its header is what was received. It is linted and checked on its branch, where it may still be
 edited, and sealed once it reaches the default branch: from then its text there must equal the text it held when it first

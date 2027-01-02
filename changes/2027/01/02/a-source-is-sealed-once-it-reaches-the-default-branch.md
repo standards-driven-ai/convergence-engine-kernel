@@ -1,7 +1,7 @@
 ---
 change_uuid: 01a2d42b-c938-720b-aea1-145c59de511f
 change_slug: a-source-is-sealed-once-it-reaches-the-default-branch
-title: "A source is sealed once it reaches the default branch, and is checked in full before"
+title: "A source is sealed once it reaches the default branch, and is checked before by every check allowed to read it"
 document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [sourcing, privacy]
@@ -9,18 +9,17 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: e9c8197c-157c-4585-bd4a-95747c5a034d, effect: added}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {document_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T02:03:14.082000Z"}
 ---
 
-# A source is sealed once it reaches the default branch, and is checked in full before
+# A source is sealed once it reaches the default branch, and is checked before by every check allowed to read it
 
 ## Change
 
-Adds `decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before`, unratified, revising point 3 of `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`. `SOURCE_UNEDITED` (`lint/source_checks.py`) now compares a source with the text it held when it first reached the default branch's first-parent line, read with `git log --first-parent --diff-merges=first-parent`, and leaves a source on an unmerged branch free to be edited. `artifact-types/registry.md` § Source and the kind's comment in `document-kinds.yaml` say so, and that no check skips a source's received text; the open item on skipping prose checks leaves `backlog:source-documents` and the registry's list. Tests (`tests/test_sources.py`): a source edited on an unmerged branch passes; once merged it is compared with the text it merged with, so an edit before the merge passes and one after is reported; a source committed on the default branch and then edited is still reported.
+Adds `decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-before-by-every-check-allowed-to-read-it`, unratified, revising point 3 of `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`. `SOURCE_UNEDITED` (`lint/source_checks.py`) now compares a source with the text it held when it first reached the default branch's first-parent line, read with `git log --first-parent --diff-merges=first-parent`, and leaves a source on an unmerged branch free to be edited. `artifact-types/registry.md` § Source and the kind's comment in `document-kinds.yaml` say so, and that a source is checked before it merges by every check allowed to read it: code checks always read its received text, and a check run by a model reads a workspace source only where that model is cleared for the workspace's private information; the open item on skipping prose checks leaves `backlog:source-documents` and the registry's list. Tests (`tests/test_sources.py`): a source edited on an unmerged branch passes; once merged it is compared with the text it merged with, so an edit before the merge passes and one after is reported; a source committed on the default branch and then edited is still reported.
 
 ## Rationale
 
-The maintainer ruled that privacy must hold, that a source's text does not change once merged to the default branch, and that it is fully linted and checked before that merge. The Decision's text waits for the maintainer's approval.
+The maintainer ruled that privacy must hold, that a source's text does not change once merged to the default branch, and that it is checked before that merge; a later ruling limited a check run by a model to a workspace source its model is cleared to read.
 
 ## Consequences
 
