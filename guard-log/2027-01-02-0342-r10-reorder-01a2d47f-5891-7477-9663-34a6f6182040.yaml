@@ -1,0 +1,39 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2d47f-5891-7477-9663-34a6f6182040
+ran_at: 2027-01-02T03:42:00Z
+branch: r10-reorder
+mode: agentic
+reviewed_head: 5d11c537e66a36b8070e7f9eb16702fd8554da96
+reviewed_since: 273365bf45f85a49338b24a710018f85f9c0d6bd
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: reference-integrity, class: violation, note: "registry's source section still listed more subject kinds as unbuilt; names which documents cite a source"}
+  - {by: reference-integrity, class: violation, note: "Change-signature Decision credited the merged-Change refusal to a Decision that does not hold it; cites the guideline's checks"}
+  - {by: token-efficiency, class: violation, note: "source Decision point 2 carried its reason; cut to the ruling"}
+  - {by: token-efficiency, class: advisory, note: "one-way links stated as a rule uncited; cites the later-documents Decision as the principle applied"}
+  - {by: standards-conformance, class: violation, note: "sealing_commit read a git failure as not yet merged; raises HistoryUnavailable"}
+  - {by: standards-conformance, class: advisory, note: "a fourth is_ancestor; the existing one reused"}
+  - {by: standards-conformance, class: advisory, note: "the correction message constant moved up with the others"}
+  - {by: standards-conformance, class: advisory, note: "backlog's built list dropped what was built; restored, noting its removal"}
+  - {by: standards-conformance, class: advisory, note: "schema-version test assigned the source version; raises it like the rest"}
+  - {by: intake-completeness, class: violation, note: "description still listed more subject kinds as open; updated"}
+  - {by: decision-retrospective, class: advisory, note: "description gave the old merge rule as why a correction landed where it did; matches the corrected Change"}
