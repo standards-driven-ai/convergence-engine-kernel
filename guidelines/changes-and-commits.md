@@ -31,7 +31,7 @@ governed_by:
 
 # Changes and Commits
 
-How each commit is tied to the Change it belongs to, how merges and squashes keep that tie, how commits made without it are repaired, and which checks read a range of commits. Read it before committing in a repository that requires Changes, before merging, and before changing the hook, the repair or the commit checks. What a Change record holds: `artifact-types/registry.md` § Change. Why: `decision:2026-12-15-each-commit-names-its-one-change-by-trailer`.
+How each commit is tied to the Change it belongs to, how squashes and rebases keep that tie while a merge carries none, how commits made without it are repaired, and which checks read a range of commits. Read it before committing in a repository that requires Changes, before merging, and before changing the hook, the repair or the commit checks. What a Change record holds: `artifact-types/registry.md` § Change. Why: `decision:2026-12-15-each-commit-names-its-one-change-by-trailer`.
 
 ## What a Change Names
 
