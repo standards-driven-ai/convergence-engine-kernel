@@ -115,3 +115,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2027-01-02-a-session-never-bypasses-a-repositorys-hooks` | A session never bypasses a repository's hooks |
 | `decision:2027-01-02-a-ratification-mark-records-the-member-and-when-they-stated-it-never-a-pull-request` | A ratification mark records the member and when they stated the approval in session, never a pull request |
 | `decision:2027-01-02-no-record-carries-an-inline-draft-mark` | No record carries an inline draft mark: what a Change adds is draft until its mark is in |
+| `decision:2027-01-02-no-record-commit-message-or-pull-request-description-quotes-a-member` | No record, commit message or pull request description quotes a member |
