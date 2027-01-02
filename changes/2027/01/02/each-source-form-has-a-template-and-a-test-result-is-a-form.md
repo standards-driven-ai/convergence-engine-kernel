@@ -8,6 +8,7 @@ concerns: [sourcing, documentation]
 written_by: {agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: high}
 covers_documents: [{document_uuid: 13a29067-1474-44ac-aeda-b8055fd9ea65, effect: added}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {document_uuid: 4a6067ca-02e7-428e-b5c2-438429cfc8c2, effect: altered}, {document_uuid: 3e81f040-7705-4ef7-bfac-20cf26673242, effect: altered}, {document_uuid: c9794125-122c-41fc-9a2f-32635155bcc2, effect: altered}]
 requested_in: member-request
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:37:25.787000Z"}
 ---
 
 # Each source form has a template over a common base, and a test result is a form
