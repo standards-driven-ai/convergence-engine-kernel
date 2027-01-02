@@ -6,6 +6,7 @@ record_schema_version: 1
 scope: repository
 concerns: [decision-records]
 changed_paths: [backlog/the-removal-test-keeps-every-reason-given-for-a-ruling.md, backlog/a-marks-stated-at-has-a-fixed-precision.md]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:25:37.190000Z"}
 ---
 
 # Backlog: the removal test keeps every reason for a ruling, and a mark's stated_at has a fixed precision
