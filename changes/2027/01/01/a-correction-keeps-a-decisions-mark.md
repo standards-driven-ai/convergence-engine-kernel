@@ -16,7 +16,7 @@ ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify
 
 ## Change
 
-Adds `decision:2027-01-01-a-correction-keeps-a-decisions-mark-and-the-mark-names-the-correcting-commit` and the rule it backs, `guideline:members-and-grants` § Ratifying a Record, 4: an edit to a ratified document that review requires and that changes no ruling, made under a Change covering it as `corrected`, keeps the mark, which names the correcting commit in `corrected_in`; an edit under an altering Change clears the mark, to be ratified again over the new text. `guardrail:ruling-conformance` asks it of every edited ratified Decision, and its reviewer, `agent-definition:guard-ruling-conformance`, is rewritten by `engine-review write-reviewers` and installed.
+Adds `decision:2027-01-01-a-correction-keeps-a-decisions-mark-and-the-mark-names-the-correcting-commit` and the rule it backs, `guideline:members-and-grants` § Ratifying a Record, 4: an edit to a ratified document that review requires and that changes no ruling, made under a Change covering it as `corrected`, keeps the mark, which names the correcting commit in `corrected_in`; an edit under an altering Change clears the mark, to be ratified again over the new text. An edit under a Change covering the document as `migrated` keeps the mark and is not named in `corrected_in` (the Decision's fifth point). `guardrail:ruling-conformance` asks it of every edited ratified Decision, and its reviewer, `agent-definition:guard-ruling-conformance`, is rewritten by `engine-review write-reviewers` and installed.
 
 - **The field.** The mark takes an optional `corrected_in` (`artifact-types/registry.md` § Decision), a list of distinct full commit hashes (`RATIFIED_CORRECTIONS_FIELD`); `RATIFICATION_MARK` checks its shape.
 - **The tool.** `engine-document record-correction PATH --commit …` adds a commit to the mark, and refuses an unmarked document, an unknown commit, one already named, and one that is not a correction.
@@ -26,7 +26,7 @@ Tests (`tests/test_mark_corrections.py`): the field's shape, a list named twice,
 
 ## Rationale
 
-The maintainer ruled that a correction the review battery requires, changing no ruling, keeps the Decision's mark with the correcting commit named in it, and that a change of meaning clears the mark and returns to the member; the guardrails read the rule from a Decision. Writing Documents § Decisions was applied.
+The maintainer ruled that a correction the review battery requires, changing no ruling, keeps the Decision's mark with the correcting commit named in it, and that a change of meaning clears the mark and returns to the member; a later ruling added that a migrating edit keeps the mark unnamed, since the migration's Change already names each document it reshapes; the guardrails read the rule from a Decision. Writing Documents § Decisions was applied.
 
 ## Consequences
 
