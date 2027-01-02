@@ -500,7 +500,7 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
         action="append",
         default=[],
         help="name=value for a field its form takes, as its form's template part names it: a test-result's tested_on, "
-        "tested_tool, tested_tool_version and test_steps (repeat)",
+        "system_under_test, system_under_test_version and test_steps (repeat)",
     )
     _add_scope_argument(source)
     pattern = kinds.add_parser("pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md")

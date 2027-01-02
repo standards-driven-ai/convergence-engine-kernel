@@ -23,8 +23,8 @@ RECEIVED = "example-tool printed nothing and exited 0.\n"
 WHERE = "a scratch repository made for the test"
 TEST_RESULT_FIELDS = {
     "tested_on": "1970-01-01",
-    "tested_tool": "example-tool",
-    "tested_tool_version": "4.2.1",
+    "system_under_test": "example-tool",
+    "system_under_test_version": "4.2.1",
     "test_steps": "ran `example-tool check` with no arguments in an empty repository",
 }
 FORM_FIELDS = tuple(TEST_RESULT_FIELDS)
@@ -114,9 +114,11 @@ class TestKindTemplateChecksTheParts:
 
     def test_a_part_lacking_a_field_its_form_requires_is_reported(self) -> None:
         kind = source_declaration(kernel_declaration())
-        part = read_kernel_file("templates/documents/source-forms/test-result.template.md").replace("tested_tool: $tested_tool_yaml\n", "")
+        part = read_kernel_file("templates/documents/source-forms/test-result.template.md").replace(
+            "system_under_test: $system_under_test_yaml\n", ""
+        )
         assert template_part_problems(kind, "test-result", part) == [
-            "the part lacks the required fields tested_tool, which apply where source_form is test-result"
+            "the part lacks the required fields system_under_test, which apply where source_form is test-result"
         ]
 
     @pytest.mark.parametrize("part", ["---\n# guidance\n", "# guidance\n\n# more\n", "", "plain words\n"])
@@ -201,7 +203,7 @@ class TestCreatingATestResult:
     ) -> None:
         path = a_test_result(engine_repository, source_minter)
         text = path.read_text(encoding="utf-8")
-        assert 'tested_on: 1970-01-01\ntested_tool: "example-tool"\ntested_tool_version: "4.2.1"\n' in text
+        assert 'tested_on: 1970-01-01\nsystem_under_test: "example-tool"\nsystem_under_test_version: "4.2.1"\n' in text
         assert 'test_steps: "ran `example-tool check` with no arguments in an empty repository"\n' in text
         assert "\n#" not in text.split("\n---\n")[0] and text.endswith("# Exit Status\n\n" + RECEIVED)
         assert findings_on(engine_repository, path) == []
@@ -245,22 +247,22 @@ class TestCreatingATestResult:
         fields = [f"{name}={value}" for name, value in {**TEST_RESULT_FIELDS, "tested_on": "2027-01-01"}.items()]
         assert document_cli.main(self.command(engine_repository, content, *fields)) == 0
         written = engine_repository / capsys.readouterr().out.strip()
-        assert 'tested_tool_version: "4.2.1"\n' in written.read_text(encoding="utf-8")
+        assert 'system_under_test_version: "4.2.1"\n' in written.read_text(encoding="utf-8")
 
     def test_the_command_refuses_a_field_given_twice(
         self, engine_repository: Path, tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]
     ) -> None:
         content = tmp_path_factory.mktemp("test") / "outcome.txt"
         content.write_text(RECEIVED, encoding="utf-8")
-        fields = [f"{name}={value}" for name, value in TEST_RESULT_FIELDS.items()] + ["tested_tool=other-tool"]
+        fields = [f"{name}={value}" for name, value in TEST_RESULT_FIELDS.items()] + ["system_under_test=other-tool"]
         assert document_cli.main(self.command(engine_repository, content, *fields)) == 2
-        assert "--field tested_tool is given more than once" in capsys.readouterr().err
+        assert "--field system_under_test is given more than once" in capsys.readouterr().err
 
 
 class TestLintOnFormFields:
     def test_a_test_result_lacking_a_field_is_reported(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
         path = a_test_result(engine_repository, source_minter)
-        path.write_text(path.read_text(encoding="utf-8").replace('tested_tool: "example-tool"\n', ""), encoding="utf-8")
+        path.write_text(path.read_text(encoding="utf-8").replace('system_under_test: "example-tool"\n', ""), encoding="utf-8")
         assert findings_on(engine_repository, path) == ["FIELDS_ALLOWED"]
 
     def test_another_form_holding_a_test_results_field_is_reported(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:

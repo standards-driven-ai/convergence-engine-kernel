@@ -26,8 +26,8 @@ WHERE = "https://example.com/notes, read 2027-01-01T12:00:00Z"
 # What a test-result takes beside what every source does; the fixed UUIDs are minted on 1970-01-01.
 TEST_RESULT_FIELDS = {
     "tested_on": "1970-01-01",
-    "tested_tool": "example-tool",
-    "tested_tool_version": "4.2.1",
+    "system_under_test": "example-tool",
+    "system_under_test_version": "4.2.1",
     "test_steps": "ran `example-tool check` with no arguments in an empty repository",
 }
 IDENTITY = ("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false")
