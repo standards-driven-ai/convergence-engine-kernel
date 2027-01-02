@@ -20,7 +20,7 @@ Adds `decision:2027-01-02-a-correction-keeps-a-changes-signature-and-the-signatu
 
 ## Rationale
 
-The maintainer ruled that the correction rule also covers a member's signature on a Change. A Change's record belongs to its own Change, so the correcting commit names that Change. A later ruling limited it to a Change not yet merged, since a commit naming a merged Change is refused by the commit checks. The Decision's text waits for the maintainer's approval.
+The maintainer ruled that the correction rule also covers a member's signature on a Change. A Change's record belongs to its own Change, so the correcting commit names that Change. A later ruling, point 4 of the Decision, limited it to a Change not yet merged, since a commit naming a merged Change is refused by the commit checks. The Decision's text waits for the maintainer's approval.
 
 ## Consequences
 
