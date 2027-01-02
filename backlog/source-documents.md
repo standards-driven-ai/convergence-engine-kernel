@@ -49,7 +49,6 @@ Open, each waiting on a ruling or on work named here:
 - **The ninth form**, for a test result (`guideline:sourcing-and-citation` § Where No Documentation Says, Test, 3); its name is not ruled (`test-result` is the name this item uses).
 - **Workspace topics**, which need a vocabulary a workspace holds and the kernel reads.
 - **More subject kinds** than Decisions, Changes and backlog items, each a `bears_on_{plural}` field added when a source needs it.
-- **Received text and prose checks.** Lint's checks of prose (citations, forbidden terms, links) also read a source's received text, which cannot be edited to satisfy them; a source holding such text needs those checks to skip it.
 - **Binary items** (a PDF, an image) have no Markdown body; a source of one needs a file the document owns beside it.
 - **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
 

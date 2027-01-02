@@ -64,6 +64,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Source"}
   - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Fact"}
   - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Kinds"}
+  - {document_kind: decision, document_uuid: e9c8197c-157c-4585-bd4a-95747c5a034d, document_title: "A source is sealed once it reaches the default branch, and is checked in full before", backs_section: "Source"}
 ---
 
 # Document Kinds and the Document Header
@@ -286,10 +287,10 @@ One stable fact, or a few that change together, that an agent concluded from sou
 What a tool saved as it was received: a page, a document, a statement, a report, kept so that a later reader sees what was actually read. A source is drawn from, never followed: a fact concluded from it cites it (§ Fact), and the standards lead the work. Any repository may hold sources. Why: `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`, carrying out `decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing`.
 
 - **Fields:** `document-kinds.yaml`, kind `source`: `scope`; `source_form`, what was saved, one value of `registry:source-forms`; `source`, where its information came from (a URL or a part of a page with the time it was read, a physical item, a member's statement with its time); optionally the documents it is about, `bears_on_decisions`, `bears_on_changes`, `bears_on_backlog_items`. It cites no fact: a fact cites its sources, never the reverse. The moment it was saved is its time-ordered UUID's, never stored.
-- **Never edited.** Sealed, and signed by no capability. Its text after the header is what was received, and once committed it is never edited (`SOURCE_UNEDITED`, which compares it with the commit that first added the file); what was received later is a new source. The header is kept by the tools, which migrate it with its kind.
+- **Never edited.** Sealed, and signed by no capability. Its text after the header is what was received. It may be edited on its branch, is linted and checked in full there like any document, with no check skipping its received text, and is sealed once it reaches the default branch: from then it is never edited (`SOURCE_UNEDITED`, which compares it with the text it held when it first reached the default branch's first-parent line); what was received later is a new source (`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before`). The header is kept by the tools, which migrate it with its kind.
 - **Home:** `sources/{YYYY}/{MM}/{DD}/{words}.md`. Created with `task document -- new source --slug … --title … --form … --source … --content-file PATH [--bears-on <uuid>]`, which writes the file's text after the title as it is.
 - **Sections:** none: after its title, the source holds what was received.
-- **Not built yet** (`backlog:source-documents`): its standing and fading from usual context, the privacy gate, a template per form, a form for a test result, the topics a workspace owns, subject kinds beyond Decisions, Changes and backlog items, prose checks that skip received text, binary items, and a command that fetches and saves a source.
+- **Not built yet** (`backlog:source-documents`): its standing and fading from usual context, the privacy gate, a template per form, a form for a test result, the topics a workspace owns, subject kinds beyond Decisions, Changes and backlog items, binary items, and a command that fetches and saves a source.
 
 ## Run Log
 

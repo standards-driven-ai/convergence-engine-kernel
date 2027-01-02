@@ -54,9 +54,25 @@ def git(root: Path, *arguments: str) -> str:
 
 
 def committed(root: Path) -> None:
-    git(root, "init", "-q")
+    """The repository with everything committed on its default branch, `main`: what reached it is sealed."""
+    git(root, "init", "-q", "-b", "main")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "Save the source")
+
+
+def on_a_branch(root: Path) -> None:
+    """The repository with an empty commit on `main` and everything else committed on a branch that has not merged."""
+    git(root, "init", "-q", "-b", "main")
+    git(root, "commit", "-q", "--allow-empty", "-m", "Start")
+    git(root, "checkout", "-q", "-b", "work")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "Save the source")
+
+
+def merged(root: Path) -> None:
+    git(root, "commit", "-q", "-am", "Work on the branch")
+    git(root, "checkout", "-q", "main")
+    git(root, "merge", "-q", "--no-ff", "-m", "Merge the work", "work")
 
 
 class TestSourceKind:
@@ -212,6 +228,26 @@ class TestASourceIsNeverEdited:
         committed(engine_repository)
         path.write_text(path.read_text(encoding="utf-8").replace("scope: {scope_kind: repository-wide}\n", ""), encoding="utf-8")
         assert "SOURCE_UNEDITED" not in findings_on(engine_repository, path)
+
+    def test_a_source_on_an_unmerged_branch_may_be_edited(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
+        path = a_source(engine_repository, source_minter)
+        on_a_branch(engine_repository)
+        path.write_text(path.read_text(encoding="utf-8") + "A line added on the branch.\n", encoding="utf-8")
+        git(engine_repository, "commit", "-q", "-am", "Edit the source on the branch")
+        assert "SOURCE_UNEDITED" not in findings_on(engine_repository, path)
+
+    def test_once_merged_it_is_compared_with_the_text_it_reached_the_default_branch_with(
+        self, engine_repository: Path, source_minter: Callable[[], str]
+    ) -> None:
+        path = a_source(engine_repository, source_minter)
+        on_a_branch(engine_repository)
+        path.write_text(path.read_text(encoding="utf-8") + "A line added before the merge.\n", encoding="utf-8")
+        merged(engine_repository)
+        assert "SOURCE_UNEDITED" not in findings_on(engine_repository, path)
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("A line added before the merge.", "A line edited after it."), encoding="utf-8"
+        )
+        assert "SOURCE_UNEDITED" in findings_on(engine_repository, path)
 
     def test_a_source_not_yet_committed_may_be_changed(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
         path = a_source(engine_repository, source_minter)

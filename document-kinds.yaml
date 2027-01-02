@@ -673,8 +673,9 @@ kinds:
 
   # A source: what a tool saved as it was received (a page, a document, a statement, a report), one value of
   # `registry:source-forms` saying what it is and `source` saying where its information came from. Its text after the
-  # header is never edited once committed (SOURCE_UNEDITED); a fact cites it, and it cites no fact
-  # (decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources). Its UUID is time-ordered, so
+  # header is never edited once it reaches the default branch (SOURCE_UNEDITED); a fact cites it, and it cites no fact
+  # (decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources;
+  # decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before). Its UUID is time-ordered, so
   # the moment it was saved is read from it and never stored.
   - name: source
     cited_as: source
