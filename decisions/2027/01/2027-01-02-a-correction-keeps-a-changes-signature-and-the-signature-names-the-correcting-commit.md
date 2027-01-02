@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2027-01-02
 concerns: [change-control, decision-records]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:25:37.190000Z"}
 extends:
   - {document_kind: decision, document_uuid: bc1d560e-067f-4d00-a869-ad10bf354ee5, document_title: "A correction keeps a Decision's mark, and the mark names the correcting commit"}
 cites_guidelines:
