@@ -13,6 +13,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 13a29067-1474-44ac-aeda-b8055fd9ea65, document_title: "Each source form has a template over a common base, and a test result is a form", backs_section: "Where No Documentation Says, Test"}
   - {document_kind: decision, document_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, document_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "A Reason No Reader Can Check"}
   - {document_kind: decision, document_uuid: 1567792d-cacb-4dab-b59a-e5c5217393f0, document_title: "A reason no reader can check is cited or tested, or labelled as the claim of the member who holds it", backs_section: "What Needs a Citation"}
+  - {document_kind: decision, document_uuid: 301a64f0-f823-4690-96f6-4280acdf8772, document_title: "A record cites the facts it draws on, and a source only where no fact would serve", backs_section: "A Record Cites Facts, and a Fact Cites Sources"}
 ---
 
 # Sourcing and Citation
@@ -49,6 +50,14 @@ Where no documentation of a tool or vendor says how it behaves at the surface in
 2. **The citation carries** the date the test ran, the tool and its version, the steps, enough to repeat them, and the outcome observed, in the form `pattern:citation-form` § A test of the tool gives.
 3. **Save the test as a source** of the form `test-result` (`artifact-types/registry.md` § Source): the day it ran, the tool and its version and the steps in its header, the outcome observed as its text (`decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`). A fact concluded from the result cites the source (`artifact-types/registry.md` § Fact). A test recorded beside its statement before the form existed, as `guideline:harness-support` § Notes records what was verified live, stays where it is.
 4. **A test speaks for the version it ran.** State the behaviour of that version, not a promise of the tool's, and test again before relying on it at another version.
+
+## A Record Cites Facts, and a Fact Cites Sources
+
+A Decision, Change or backlog item that relies on what a source says cites a fact drawn from that source, and the fact cites the source (why: `decision:2027-01-02-a-record-cites-the-facts-it-draws-on-and-a-source-only-where-no-fact-would-serve`).
+
+1. **Extract a missing fact first**, with `engine-document new fact --cites-source UUID` (`artifact-types/registry.md` § Fact), then cite the fact.
+2. **A vendor's claim in a new record** cites a fact drawn from a saved source of the vendor's page; the source's `obtained_from` holds the page's URL and when it was read. Existing sealed records stay as they are.
+3. **Cite a source directly only when the record is about the source itself**, such as a backlog item to replace it, or a Decision that ends it in `retires`. Lint refuses a source in any other field that names any kind (`revises`, `extends`, `carries_forward`, `conforms_to`, `discovered_by_document`); a citation in a record's text is kept to the rule by review.
 
 ## A Reason No Reader Can Check
 

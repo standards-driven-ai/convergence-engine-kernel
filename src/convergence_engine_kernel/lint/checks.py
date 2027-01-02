@@ -365,6 +365,13 @@ def _check_mark(context: _DocumentContext, mark: Any) -> None:
         context.report("RATIFICATION_MARK", f"ratified: {problem}")
 
 
+# A record cites the facts it draws on and a source only where it is about the source (decision:2027-01-02-a-record-
+# cites-the-facts-it-draws-on-and-a-source-only-where-no-fact-would-serve): a field naming any kind takes a source only
+# where it ends it. A field declared to name sources, a fact's `cited_sources` or a source's `supersedes`, is not open.
+SOURCE_KIND_NAME = "source"
+FIELD_ENDING_WHAT_IT_NAMES = "retires"
+
+
 def _check_references(context: _DocumentContext, declared: FieldDeclaration, value: Any) -> None:
     if declared.field_type == "references" and (not isinstance(value, list) or not value):
         context.report("REFERENCE_OBJECT", f"{declared.name} is a non-empty list of reference objects")
@@ -379,6 +386,13 @@ def _check_references(context: _DocumentContext, declared: FieldDeclaration, val
         if declared.reference_kinds and entry["document_kind"] not in declared.reference_kinds:
             context.report(
                 "REFERENCE_OBJECT", f"{label}: {declared.name} names only documents of kind {', '.join(declared.reference_kinds)}"
+            )
+            continue
+        if entry["document_kind"] == SOURCE_KIND_NAME and not declared.reference_kinds and declared.name != FIELD_ENDING_WHAT_IT_NAMES:
+            context.report(
+                "REFERENCE_OBJECT",
+                f"{label}: {declared.name} names no source; a record cites a fact drawn from one, and names a source only to "
+                f"end it ({FIELD_ENDING_WHAT_IT_NAMES})",
             )
             continue
         if declared.name == "revises" and "section" not in entry and "part" not in entry:

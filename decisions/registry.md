@@ -155,3 +155,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2027-01-02-each-of-the-document-tools-flags-is-named-for-the-field-it-fills` | Each of the document tool's flags is named for the field it fills |
 | `decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-its-model-is-cleared` | A source is marked for where it may be held, and a model-run check reads a workspace source only where its model is cleared |
 | `decision:2027-01-02-a-source-names-no-document-it-bears-on` | A source names no document it bears on, since links point one way |
+| `decision:2027-01-02-a-record-cites-the-facts-it-draws-on-and-a-source-only-where-no-fact-would-serve` | A record cites the facts it draws on, and a source only where no fact would serve |
