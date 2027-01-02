@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.change_trailers.git import sealing_commit
 from convergence_engine_kernel.documents.ratify import record_correction
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.lint.checks import DocumentSummary, mark_problems
@@ -16,6 +17,7 @@ from convergence_engine_kernel.lint.mark_corrections import (
     corrections_shape_problem,
 )
 from convergence_engine_kernel.versions.change_records import ChangeDeclaration, CoveredDocument, change_record_folder
+from convergence_engine_kernel.versions.history import HistoryUnavailable
 from convergence_engine_kernel.yaml_loading import load_yaml
 
 DECISION_UUID = "3b1a8c52-6f0e-4d3a-9c1e-7a2b5d4e6f01"
@@ -124,6 +126,28 @@ class TestTheShapeOfCorrections:
         mark = {"member_uuid": MEMBER_UUID, "capability": "ratify-decision", "ratified_on": "2027-01-01", "source": "decision:x"}
         assert mark_problems({**mark, "corrected_in": ["c" * 40]}, None) == []
         assert any("corrected_in" in problem for problem in mark_problems({**mark, "corrected_in": ["c"]}, None))
+
+
+class TestWhenAFileReachedTheDefaultBranch:
+    CHANGE_PATH = f"{change_record_folder(CORRECTING_CHANGE)}/fix.md"
+
+    def test_a_file_committed_on_the_default_branch_reached_it_there(self, marked: Path) -> None:
+        first = git(marked, "rev-list", "--max-parents=0", "main")
+        assert sealing_commit(marked, DECISION_PATH, "main") == first
+
+    def test_a_file_merged_in_reached_it_at_the_merge(self, marked: Path) -> None:
+        merge_into_main(marked)
+        assert sealing_commit(marked, self.CHANGE_PATH, "main") == git(marked, "rev-parse", "main")
+
+    def test_a_file_only_on_a_branch_has_not_reached_it(self, marked: Path) -> None:
+        assert sealing_commit(marked, self.CHANGE_PATH, "main") is None
+
+    def test_nothing_has_reached_a_branch_that_is_not_here(self, marked: Path) -> None:
+        assert sealing_commit(marked, DECISION_PATH, "no-such-branch") is None
+
+    def test_a_history_git_cannot_read_raises_rather_than_reading_as_not_merged(self, marked: Path) -> None:
+        with pytest.raises(HistoryUnavailable, match="git log failed"):
+            sealing_commit(marked, ":(no-such-magic)x", "main")
 
 
 class TestWhatCountsAsACorrection:
