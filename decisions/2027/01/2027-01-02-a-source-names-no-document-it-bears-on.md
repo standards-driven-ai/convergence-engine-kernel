@@ -21,14 +21,14 @@ revises:
 ## Decision
 
 1. **A source names no document it bears on.** The kind holds no field that points from a source to a Decision, a Change, a backlog item or any other document; `engine-document new source` takes no such document.
-2. **A link to a source runs from the document that draws on it**, which is placed to say how the source bears on it. Today a fact cites the sources it was concluded from (`cited_sources`); whether a Decision, a Change or a backlog item also cites a source directly, or only through a fact, is not ruled here.
+2. **A link to a source runs from the document that draws on it.** Today a fact cites the sources it was concluded from (`cited_sources`); whether a Decision, a Change or a backlog item also cites a source directly, or only through a fact, is not ruled here.
 3. **A source saved with such a field loses it** when the kind's version rises: `engine-migrate` removes the fields from the header and leaves the text after it as received.
 
 The rule in full: `artifact-types/registry.md` § Source.
 
 ## Rationale
 
-Links between documents run one way so that a relationship is stated once and cannot drift between two files that each hold half of it. A source is saved as received and sealed once merged, so it cannot keep up with the documents that later draw on it; the document that draws on a source is written with it in view and can say exactly how it is relevant.
+Links between documents run one way so that a relationship is stated once and cannot drift between two files that each hold half of it; `decision:2026-11-26-later-documents-relate-to-earlier-ones` rules this for relationship fields, and this Decision applies the same principle to a source. A source is saved as received and sealed once merged, so it cannot keep up with the documents that later draw on it; the document that draws on a source is written with it in view and can say exactly how it is relevant.
 
 **When to revisit:** when the maintainer rules whether Decisions, Changes and backlog items cite sources directly, or when the context tool needs to find the documents a source bears on and the reverse lookup proves too slow.
 

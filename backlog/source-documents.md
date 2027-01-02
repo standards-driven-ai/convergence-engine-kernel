@@ -39,7 +39,7 @@ cites_backlog_items:
 
 ### Built on 2027-01-01, and what stays open
 
-Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`: the kernel kind `source` with its form, `source` field, one template, `engine-document new source` and `SOURCE_UNEDITED`, and `cited_sources` limited to sources (`artifact-types/registry.md` § Source).
+Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`: the kernel kind `source` with its form, `source` field, subjects by link, one template, `engine-document new source` and `SOURCE_UNEDITED`, and `cited_sources` limited to sources (`artifact-types/registry.md` § Source). The subjects by link were removed on 2027-01-02 (`decision:2027-01-02-a-source-names-no-document-it-bears-on`).
 
 Open, each waiting on a ruling or on work named here:
 

@@ -291,7 +291,7 @@ What a tool saved as it was received: a page, a document, a statement, a report,
 - **Sealed once on the default branch.** Signed by no capability. Its text after the header is what was received. It may be edited on its branch, is linted and checked in full there, received text included, and is sealed once it reaches the default branch: from then it is never edited (`SOURCE_UNEDITED`, which compares it with the text it held when it first reached the default branch's first-parent line); what was received later is a new source (`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before`). The header is kept by the tools, which migrate it with its kind.
 - **Home:** `sources/{YYYY}/{MM}/{DD}/{words}.md`. Created with `task document -- new source --slug … --title … --form … --source … --content-file PATH`, which writes the file's text after the title as it is.
 - **Sections:** none: after its title, the source holds what was received.
-- **Not built yet** (`backlog:source-documents`): its standing and fading from usual context, the privacy gate, a template per form, a form for a test result, the topics a workspace owns, subject kinds beyond Decisions, Changes and backlog items, binary items, and a command that fetches and saves a source.
+- **Not built yet** (`backlog:source-documents`): its standing and fading from usual context, the privacy gate, a template per form, a form for a test result, the topics a workspace owns, which documents cite a source (directly, or only through a fact), binary items, and a command that fetches and saves a source.
 
 ## Run Log
 
