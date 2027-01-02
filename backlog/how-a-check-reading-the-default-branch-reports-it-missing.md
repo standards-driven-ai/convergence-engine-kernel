@@ -13,6 +13,8 @@ concerns: [change-control]
 cites_decisions:
   - {document_kind: decision, document_uuid: feeea0eb-b9fd-403a-b1a7-548b7d4ba42e, document_title: "A correction keeps a Change's signature, and the signature names the correcting commit"}
   - {document_kind: decision, document_uuid: e9c8197c-157c-4585-bd4a-95747c5a034d, document_title: "A source is sealed once it reaches the default branch, and is checked before by every check allowed to read it"}
+cites_guidelines:
+  - {document_kind: guideline, document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, document_title: "Changes and Commits"}
 ---
 
 # How a check that reads the default branch reports a default branch it cannot find
@@ -27,7 +29,7 @@ A clone with neither the fetched default branch nor a local `main` passes an edi
 
 ## Context to Resume
 
-Found by the review battery's seventh run on the Change requests of 2027-01-02 (guardrail decision-retrospective), reviewing the change that made `sealing_commit` raise `HistoryUnavailable` when git fails. A git failure now fails loud; only a branch that does not resolve still reads as "nothing has reached it". The pre-commit workflow once ran without `origin/HEAD` or a local default branch, fixed in the workflow since.
+Found by the review battery's seventh run on the Change requests of 2027-01-02 (`guard-log/2027-01-02-1038-r10-reorder-01a2d5fc-2957-76af-879e-b64f5a40eb90.yaml`, guardrail decision-retrospective), reviewing the change that made `sealing_commit` raise `HistoryUnavailable` when git fails. A git failure now fails loud; only a branch that does not resolve still reads as "nothing has reached it". The pre-commit workflow once ran without `origin/HEAD` or a local default branch, fixed in the workflow since.
 
 Options: refuse, as `CHANGE_RANGE_UNRESOLVED` does; report each source and correction as unchecked and let the rest of lint run; or keep reading a missing branch as one nothing has reached, said in the check's text.
 
