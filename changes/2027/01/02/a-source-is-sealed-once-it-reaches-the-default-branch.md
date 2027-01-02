@@ -19,7 +19,7 @@ Adds `decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-
 
 ## Rationale
 
-The maintainer ruled that privacy must hold, that a source's text does not change once merged to the default branch, and that it is checked before that merge; a later ruling limited a check run by a model to a workspace source its model is cleared to read.
+The maintainer ruled that privacy must hold, that a source's text does not change once merged to the default branch, and that it is checked before that merge; a later ruling, point 2 of the Decision, limited a check run by a model to a workspace source its model is cleared to read.
 
 ## Consequences
 

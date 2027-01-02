@@ -1,11 +1,11 @@
 """A source is sealed once it reaches the default branch (`artifact-types/registry.md` § Source;
 `decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-before-by-every-check-allowed-to-read-it`).
 
-What a source holds after its header is what was received. It is linted and checked on its branch, where it may still be
-edited, and sealed once it reaches the default branch: from then its text there must equal the text it held when it first
-reached the default branch's first-parent line. The header is left to the tools, which migrate it with its kind and keep its
-reference titles. A source not yet on the default branch is not sealed, and outside git nothing can be compared. Effect:
-reads the working tree and git.
+What a source holds after its header is what was received. It is checked on its branch, where it may still be edited, by
+every check allowed to read it, and sealed once it reaches the default branch: from then its text there must equal the
+text it held when it first reached the default branch's first-parent line. The header is left to the tools, which migrate
+it with its kind and keep its reference titles. A source not yet on the default branch is not sealed, and outside git
+nothing can be compared. Effect: reads the working tree and git.
 """
 
 from collections.abc import Iterable
