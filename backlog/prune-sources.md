@@ -37,4 +37,4 @@ Found during: Planning, 2026-12-06.
 
 ## Intended Shape
 
-A program, not an agent task: given a form and any date, it lists the matching sources, then deletes them or moves them to the given location in one change.
+A program, not an agent task: given a form and an optional date filter, it lists the matching sources, then deletes them or moves them to the given location in one change.
