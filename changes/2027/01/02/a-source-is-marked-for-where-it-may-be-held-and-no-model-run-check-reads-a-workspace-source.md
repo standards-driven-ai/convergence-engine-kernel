@@ -1,7 +1,7 @@
 ---
 change_uuid: 01a2d4bb-c351-74f2-b88d-8cafaf37c495
 change_slug: a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source
-title: "A source is marked for where it may be held, and no model-run check reads a workspace source"
+title: "A source is marked for where it may be held, and a model-run check reads a workspace source only where its model is cleared"
 document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [sourcing, privacy]
@@ -11,7 +11,7 @@ requested_in: member-request
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:37:25.787000Z"}
 ---
 
-# A source is marked for where it may be held, and no model-run check reads a workspace source
+# A source is marked for where it may be held, and a model-run check reads a workspace source only where its model is cleared
 
 ## Change
 
