@@ -466,9 +466,6 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     source.add_argument(
         "--content-file", required=True, type=Path, help="the file holding what was received, written after the title as is"
     )
-    source.add_argument(
-        "--bears-on", action="append", default=[], help="the UUID of a Decision, Change or backlog item it is about (repeat)"
-    )
     _add_scope_argument(source)
     pattern = kinds.add_parser("pattern", help="a pattern, at patterns/{pattern-type}/{slug}.md, listed in patterns/registry.md")
     pattern.add_argument("--slug", required=True, help="the pattern's slug")
@@ -763,7 +760,6 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             arguments.form,
             arguments.source,
             _received_content(arguments.content_file),
-            arguments.bears_on,
             requested_scope(root, "source", arguments.scope, modules),
         )
     elif arguments.kind == "principle":

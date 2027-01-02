@@ -23,8 +23,8 @@ cites_backlog_items:
 1. **`source_form`**: one value saying what a source is, as stored, from a starter list of eight (`conversation-record`, `working-document`, `outbound-text`, `surface-capture`, `research-report`, `statement`, `compilation`, `received-document`), each with what it is and is not, tie-breaks, and invented examples. A source that fits no form signals a form to consider adding, not a gap to leave. A ninth form, for a **test result**, is added with them: the result of a test cited under `guideline:sourcing-and-citation` § Where No Documentation Says, Test, holding the date, the tool and its version, the steps and the outcome, so a test result is kept as a source and cited as one.
 2. **A template per form**, with the variation each form allows, so a source's information is not missing needlessly and agents work with sources reliably.
 3. **A required `source` field on every source document**: where the information came from. A URL, or a section of a page, with the time it was read; a physical item; a member's statement with its time; and so on.
-4. **Subjects by links**: what a source is about, as references to existing documents (typed relationship fields, in the kernel's form), plus optional topics from a list each workspace owns. No shared topic list.
-5. **Pulled by the context tool**: `engine-context-retrieval` finds sources by form, subject and link.
+4. **Subjects**: what a source is about is said by the documents that cite it, since a source names no document it bears on (`decision:2027-01-02-a-source-names-no-document-it-bears-on`), plus optional topics from a list each workspace owns. No shared topic list.
+5. **Pulled by the context tool**: `engine-context-retrieval` finds sources by form, topic and the documents that cite them.
 6. **Fading, with a standing**: sources drop out of usual context requests unless relevant, and each carries a status or framing that says how far it may be relied on, so a discarded thought never resurfaces as guidance.
 7. **Research management**: the process by which research is recorded, reused, updated over time and overturned.
 
@@ -39,7 +39,7 @@ cites_backlog_items:
 
 ### Built on 2027-01-01, and what stays open
 
-Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`: the kernel kind `source` with its form, `source` field, subjects by link, one template, `engine-document new source` and `SOURCE_UNEDITED`, and `cited_sources` limited to sources (`artifact-types/registry.md` § Source).
+Built under `decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`: the kernel kind `source` with its form, `source` field, one template, `engine-document new source` and `SOURCE_UNEDITED`, and `cited_sources` limited to sources (`artifact-types/registry.md` § Source).
 
 Open, each waiting on a ruling or on work named here:
 
@@ -48,7 +48,7 @@ Open, each waiting on a ruling or on work named here:
 - **A template per form**, or one template with a part per form: one template serves while no form has fields of its own.
 - **The ninth form**, for a test result (`guideline:sourcing-and-citation` § Where No Documentation Says, Test, 3); its name is not ruled (`test-result` is the name this item uses).
 - **Workspace topics**, which need a vocabulary a workspace holds and the kernel reads.
-- **More subject kinds** than Decisions, Changes and backlog items, each a `bears_on_{plural}` field added when a source needs it.
+- **Which documents cite a source.** A source names no document it bears on (`decision:2027-01-02-a-source-names-no-document-it-bears-on`); whether a Decision, a Change or a backlog item cites a source directly, or only through a fact, is not ruled.
 - **Binary items** (a PDF, an image) have no Markdown body; a source of one needs a file the document owns beside it.
 - **Marking an omission.** A source whose received text fails a check is fixed before it reaches the default branch, which may mean leaving part of it out (`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before` § Decision, 2). Nothing yet says how a source shows what it leaves out, so a reader would take its text as all that was received. Candidate: a visible placeholder naming the check that required the omission.
 - **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
@@ -115,4 +115,4 @@ The context tool indexes Markdown and a few manifests; from front matter it read
 
 ## Intended Shape
 
-`source` declared in the kernel with `source_form`, the required `source` field, subjects by links and a workspace topic list, and a standing; one template per form; the privacy rule sealed; `engine-context-retrieval` pulling sources by form, subject and link and leaving them out of usual context unless relevant; the research process above generalized into the kernel or a shared standard; the group workspace's sources relabelled. The audit's gaps each go to the item or migration that owns that kind of file.
+`source` declared in the kernel with `source_form`, the required `source` field and a workspace topic list, and a standing; one template per form; the privacy rule sealed; `engine-context-retrieval` pulling sources by form, topic and the documents that cite them and leaving them out of usual context unless relevant; the research process above generalized into the kernel or a shared standard; the group workspace's sources relabelled. The audit's gaps each go to the item or migration that owns that kind of file.

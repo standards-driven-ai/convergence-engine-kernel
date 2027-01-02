@@ -1063,6 +1063,41 @@ class TestKindDeclarationsStateTheirSide:
         assert declaration.read_text(encoding="utf-8") == "kinds:\n  - name: posture\n    document_schema_version: 1\n"
 
 
+class TestSourcesNameNoSubject:
+    step = STEP_BY_SLUG["sources-name-no-subject"]
+
+    @staticmethod
+    def source(version: int, *fields: str) -> str:
+        subjects = "".join(
+            f'{field}:\n  - {{document_kind: decision, document_uuid: 00000000-0000-4000-8000-00000000000{n}, document_title: "D"}}\n'
+            for n, field in enumerate(fields, 2)
+        )
+        return (
+            f'---\nsource_uuid: 00000000-0000-7000-8000-000000000001\nsource_slug: s\ntitle: "S"\ndocument_schema_version: {version}\n'
+            f'source_form: statement\nsource: "a statement"\n{subjects}---\n\n# S\n\nbears_on_changes: as received.\n'
+        )
+
+    @pytest.mark.parametrize(
+        "fields",
+        [("bears_on_decisions",), ("bears_on_changes",), ("bears_on_backlog_items",), ("bears_on_changes", "bears_on_decisions"), ()],
+        ids=["decisions", "changes", "backlog-items", "two", "none"],
+    )
+    def test_each_subject_field_is_removed_and_the_source_rises_to_two(self, fields: tuple[str, ...]) -> None:
+        assert self.step.in_old_shape(self.source(1, *fields))
+        assert self.step.migrate(self.source(1, *fields)) == self.source(2)
+
+    def test_a_source_at_another_version_and_a_document_of_another_kind_are_left_alone(self) -> None:
+        for text in (
+            self.source(2, "bears_on_decisions"),
+            self.source(1, "bears_on_decisions").replace("source_uuid", "fact_uuid"),
+        ):
+            assert not self.step.in_old_shape(text) and self.step.migrate(text) == text
+
+    def test_a_template_is_left_alone(self) -> None:
+        assert pending_steps("templates/documents/source.template.md", self.source(1, "bears_on_decisions")) == []
+        assert pending_steps("sources/2027/01/01/s.md", self.source(1, "bears_on_decisions")) == ["sources-name-no-subject"]
+
+
 class TestFactsCiteOnlySources:
     step = STEP_BY_SLUG["facts-cite-only-sources"]
 

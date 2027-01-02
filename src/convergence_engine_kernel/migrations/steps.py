@@ -1732,6 +1732,42 @@ FACTS_CITE_ONLY_SOURCES = MigrationStep(
     applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
 )
 
+# A source names no document it bears on (decision:2027-01-02-a-source-names-no-document-it-bears-on): links run one way,
+# from the document that draws on a source, so the kind drops its three subject fields and source rises from 1 to 2. Each
+# field is removed from the header; the text after the header, what was received, is left as it is.
+_SOURCE_BEFORE_NAMING_NO_SUBJECT = 1
+_SOURCE_SUBJECT_FIELDS = ("bears_on_decisions", "bears_on_changes", "bears_on_backlog_items")  # frozen with the step
+
+
+def _source_header_before_naming_no_subject(text: str) -> re.Match[str] | None:
+    """A source's header while it states the version before the kind dropped its subject fields."""
+    header = _RECORD_HEADER.match(text)
+    if header is None or _identity_key(header["header"]) != "source_uuid":
+        return None
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(header["header"])
+    return header if version is not None and int(version["version"]) == _SOURCE_BEFORE_NAMING_NO_SUBJECT else None
+
+
+def _source_naming_no_subject(text: str) -> str:
+    header = _source_header_before_naming_no_subject(text)
+    if header is None:
+        return text
+    fields = header["header"]
+    for key in _SOURCE_SUBJECT_FIELDS:
+        fields = _top_level_block(key).sub("", fields, count=1)
+    fields = _DOCUMENT_SCHEMA_VERSION_LINE.sub(f"document_schema_version: {_SOURCE_BEFORE_NAMING_NO_SUBJECT + 1}", fields, count=1)
+    return text[: header.start("header")] + fields + text[header.end("header") :]
+
+
+SOURCES_NAME_NO_SUBJECT = MigrationStep(
+    step_slug="sources-name-no-subject",
+    file_names=(),
+    in_old_shape=lambda text: _source_header_before_naming_no_subject(text) is not None,
+    migrate=_source_naming_no_subject,
+    file_suffixes=(".md",),
+    applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
+)
+
 _STEPS_BEFORE_DOCUMENT_KEYS = (
     replace(
         dropping_top_level_key("record-kinds-without-declaration-version", "record-kinds.yaml", "declaration_version"),
@@ -1810,7 +1846,11 @@ def _before_document_keys(step: MigrationStep) -> MigrationStep:
     )
 
 
-STEPS = tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS) + _DOCUMENT_KEY_STEPS + (FACTS_CITE_ONLY_SOURCES,)
+STEPS = (
+    tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS)
+    + _DOCUMENT_KEY_STEPS
+    + (FACTS_CITE_ONLY_SOURCES, SOURCES_NAME_NO_SUBJECT)
+)
 
 
 def steps_resolving_repository(

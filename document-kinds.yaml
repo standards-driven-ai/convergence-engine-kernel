@@ -679,7 +679,7 @@ kinds:
   # the moment it was saved is read from it and never stored.
   - name: source
     cited_as: source
-    document_schema_version: 1
+    document_schema_version: 2
     identity_class: time-ordered
     shape: sealed
     is_record: true
@@ -696,14 +696,12 @@ kinds:
       scope: {type: scope, required: true}
       source_form: {type: vocabulary, vocabulary: source-forms, required: true}
       source: {type: text, required: true}
-      bears_on_decisions: {type: references, reference_kinds: [decision]}
-      bears_on_changes: {type: references, reference_kinds: [change]}
-      bears_on_backlog_items: {type: references, reference_kinds: [backlog_item]}
     sections: []
     signed_by: null
     governed_by:
       - "decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing"
       - "decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources"
+      - "decision:2027-01-02-a-source-names-no-document-it-bears-on"
       - "artifact-types/registry.md § Source"
 
   - name: member

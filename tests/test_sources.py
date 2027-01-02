@@ -39,9 +39,8 @@ def a_source(
     form: str = "surface-capture",
     source: str = WHERE,
     received: str = RECEIVED,
-    bears_on_uuids: list[str] | None = None,
 ) -> Path:
-    return create_source(root, slug, "Fetched Notes", form, source, received, bears_on_uuids, mint=mint)
+    return create_source(root, slug, "Fetched Notes", form, source, received, mint=mint)
 
 
 def findings_on(root: Path, path: Path) -> list[str]:
@@ -116,13 +115,11 @@ class TestCreatingASource:
         path = a_source(engine_repository, source_minter)
         assert path.read_text(encoding="utf-8").endswith("\n---\n\n# Fetched Notes\n\n" + RECEIVED)
 
-    def test_the_documents_it_bears_on_are_written_in_their_kinds_field(
-        self, engine_repository: Path, source_minter: Callable[[], str]
-    ) -> None:
-        path = a_source(engine_repository, source_minter, bears_on_uuids=[DECISION_UUID])
-        text = path.read_text(encoding="utf-8")
-        assert f"bears_on_decisions:\n  - {{document_kind: decision, document_uuid: {DECISION_UUID}" in text
-        assert findings_on(engine_repository, path) == []
+    def test_a_source_names_no_document_it_bears_on(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
+        declared = kernel_kinds()["source"].allowed_field_set
+        assert not {field for field in declared if field.startswith(("bears_on_", "cites_"))}
+        header = a_source(engine_repository, source_minter).read_text(encoding="utf-8").split("\n---\n")[0]
+        assert "bears_on" not in header and "cites_" not in header
 
     @pytest.mark.parametrize("form", ["", "web-page"], ids=["missing", "unknown"])
     def test_a_missing_or_unknown_form_is_refused(self, engine_repository: Path, source_minter: Callable[[], str], form: str) -> None:
@@ -141,11 +138,16 @@ class TestCreatingASource:
         with pytest.raises(InvalidArgument, match="empty"):
             a_source(engine_repository, source_minter, received="\n \n")
 
-    def test_bearing_on_a_fact_is_refused(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
-        cited = a_source(engine_repository, source_minter, slug="cited")
-        fact = create_fact(engine_repository, "a-fact", "A Fact", datetime.date(2027, 1, 1), [uuid_of(cited)], recheck_when="never")
-        with pytest.raises(InvalidArgument, match="bears on no fact"):
-            a_source(engine_repository, source_minter, bears_on_uuids=[uuid_of(fact)])
+    def test_the_command_takes_no_document_it_bears_on(
+        self, engine_repository: Path, tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        content = tmp_path_factory.mktemp("fetched") / "page.md"
+        content.write_text(RECEIVED, encoding="utf-8")
+        arguments = ["new", "--root", str(engine_repository), "source", "--slug", "page", "--title", "Page", "--form", "statement"]
+        with pytest.raises(SystemExit) as refused:
+            document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content), "--bears-on", DECISION_UUID])
+        assert refused.value.code == 2 and "--bears-on" in capsys.readouterr().err
+        assert not (engine_repository / "sources").exists()
 
     def test_the_command_reads_the_received_text_from_a_file(
         self, engine_repository: Path, tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]
@@ -190,18 +192,14 @@ class TestLintOnSources:
         path.write_text(path.read_text(encoding="utf-8").replace("\n---\n\n#", f"\ncites_facts:\n{reference}---\n\n#"), encoding="utf-8")
         assert "FIELDS_ALLOWED" in findings_on(engine_repository, path)
 
-    def test_a_source_naming_a_fact_as_what_it_bears_on_is_reported(
-        self, engine_repository: Path, source_minter: Callable[[], str]
+    @pytest.mark.parametrize("field", ["bears_on_decisions", "bears_on_changes", "bears_on_backlog_items"])
+    def test_a_source_naming_a_document_it_bears_on_is_reported(
+        self, engine_repository: Path, source_minter: Callable[[], str], field: str
     ) -> None:
-        cited = a_source(engine_repository, source_minter, slug="cited")
-        fact = create_fact(engine_repository, "a-fact", "A Fact", datetime.date(2027, 1, 1), [uuid_of(cited)], recheck_when="never")
-        path = a_source(engine_repository, source_minter, bears_on_uuids=[DECISION_UUID])
-        text = path.read_text(encoding="utf-8")
-        start = text.index("  - {document_kind: decision")
-        end = text.index("\n", start)
-        reference = f"  - {{document_kind: fact, document_uuid: {uuid_of(fact)}, document_title: A Fact}}"
-        path.write_text(text[:start] + reference + text[end:], encoding="utf-8")
-        assert findings_on(engine_repository, path) == ["REFERENCE_OBJECT"]
+        path = a_source(engine_repository, source_minter)
+        reference = f"  - {{document_kind: decision, document_uuid: {DECISION_UUID}, document_title: A Decision}}\n"
+        path.write_text(path.read_text(encoding="utf-8").replace("\n---\n\n#", f"\n{field}:\n{reference}---\n\n#"), encoding="utf-8")
+        assert "FIELDS_ALLOWED" in findings_on(engine_repository, path)
 
 
 class TestASourceIsNeverEdited:

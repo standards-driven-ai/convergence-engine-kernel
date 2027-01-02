@@ -150,3 +150,4 @@ The kernel's Decisions: rulings on what every engine shares. Each engine keeps i
 | `decision:2027-01-02-a-correction-keeps-a-changes-signature-and-the-signature-names-the-correcting-commit` | A correction keeps a Change's signature, and the signature names the correcting commit |
 | `decision:2027-01-02-a-merge-resolves-conflicts-mechanically-and-a-change-of-meaning-is-its-own-commit` | A merge resolves conflicts mechanically, and a change of meaning is its own commit under a Change |
 | `decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before` | A source is sealed once it reaches the default branch, and is checked in full before |
+| `decision:2027-01-02-a-source-names-no-document-it-bears-on` | A source names no document it bears on, since links point one way |
