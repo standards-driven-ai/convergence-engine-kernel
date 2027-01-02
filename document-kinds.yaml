@@ -677,7 +677,7 @@ kinds:
       - "artifact-types/registry.md § Fact"
 
   # A source: what a tool saved as it was received (a page, a document, a statement, a report), one value of
-  # `registry:source-forms` saying what it is and `source` saying where its information came from. Its text after the
+  # `registry:source-forms` saying what it is and `obtained_from` saying where its information came from. Its text after the
   # header is never edited once it reaches the default branch (SOURCE_UNEDITED); a fact cites it, and it cites no fact
   # (decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources;
   # decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before). Its UUID is time-ordered, so
@@ -687,7 +687,7 @@ kinds:
   # (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source).
   - name: source
     cited_as: source
-    document_schema_version: 3
+    document_schema_version: 4
     identity_class: time-ordered
     shape: sealed
     is_record: true
@@ -705,7 +705,7 @@ kinds:
       scope: {type: scope, required: true}
       repository: {type: vocabulary, vocabulary: repository-classes, required: true}
       source_form: {type: vocabulary, vocabulary: source-forms, required: true}
-      source: {type: text, required: true}
+      obtained_from: {type: text, required: true}
       supersedes: {type: references, reference_kinds: [source]}
       tested_on: {type: date, required: true, applies_when: {source_form: [test-result]}}
       tested_tool: {type: text, required: true, applies_when: {source_form: [test-result]}}

@@ -121,6 +121,15 @@ class TestTheFactCommand:
     def test_new_source_still_takes_source(self, engine_repository: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         content = tmp_path / "received.md"
         content.write_text("Received.\n", encoding="utf-8")
-        flags = ["--slug", "read", "--title", "Read", "--form", "statement", "--source", "a member's statement, 2026-12-08T10:00:00Z"]
+        flags = [
+            "--slug",
+            "read",
+            "--title",
+            "Read",
+            "--form",
+            "statement",
+            "--obtained-from",
+            "a member's statement, 2026-12-08T10:00:00Z",
+        ]
         assert document_main(["new", "--root", str(engine_repository), "source", *flags, "--content-file", str(content)]) == 0
         assert capsys.readouterr().out.strip().startswith("sources/")

@@ -478,8 +478,11 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     source.add_argument("--title", required=True, help="what the source is, in a few words; becomes its H1")
     source.add_argument("--form", required=True, help="what was saved: a value from registry:source-forms")
     source.add_argument(
-        "--source", required=True, help="where its information came from: a URL or a part of a page with the time it was read, and so on"
+        "--obtained-from",
+        required=True,
+        help="where its information came from: a URL or a part of a page with the time it was read, and so on",
     )
+    _refuse_retired_flag(source, "--source", "new source takes --obtained-from, named for obtained_from, the field it fills")
     source.add_argument(
         "--content-file", required=True, type=Path, help="the file holding what was received, written after the title as is"
     )
@@ -814,7 +817,7 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             arguments.slug,
             arguments.title,
             arguments.form,
-            arguments.source,
+            arguments.obtained_from,
             _received_content(arguments.content_file),
             requested_scope(root, "source", arguments.scope, modules),
             form_fields=_form_fields(arguments.field),

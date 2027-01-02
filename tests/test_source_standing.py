@@ -235,7 +235,9 @@ class TestSupersedingASource:
         content = tmp_path_factory.mktemp("read") / "page.md"
         content.write_text("Read again.\n", encoding="utf-8")
         arguments = ["new", "--root", str(engine_repository), "source", "--slug", "later", "--title", "Later", "--form", "surface-capture"]
-        assert document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content), "--supersedes", uuid_of(earlier)]) == 0
+        assert (
+            document_cli.main([*arguments, "--obtained-from", WHERE, "--content-file", str(content), "--supersedes", uuid_of(earlier)]) == 0
+        )
         written = engine_repository / capsys.readouterr().out.strip()
         assert uuid_of(earlier) in written.read_text(encoding="utf-8")
 

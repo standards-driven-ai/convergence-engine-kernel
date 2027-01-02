@@ -44,10 +44,10 @@ def a_source(
     mint: Callable[[], str],
     slug: str = "fetched-notes",
     form: str = "surface-capture",
-    source: str = WHERE,
+    obtained_from: str = WHERE,
     received: str = RECEIVED,
 ) -> Path:
-    return create_source(root, slug, "Fetched Notes", form, source, received, mint=mint)
+    return create_source(root, slug, "Fetched Notes", form, obtained_from, received, mint=mint)
 
 
 def findings_on(root: Path, path: Path) -> list[str]:
@@ -86,7 +86,7 @@ class TestSourceKind:
         kind = kernel_kinds()["source"]
         assert kind.is_sealed and kind.identity_class == "time-ordered" and kind.signed_by is None
         assert kind.homes == ("sources/{YYYY}/{MM}/{DD}/{slug}.md",) and kind.sections == ()
-        assert {"source_form", "source"} <= set(kind.required_fields)
+        assert {"source_form", "obtained_from"} <= set(kind.required_fields)
 
     def test_a_source_cites_no_fact_and_a_fact_cites_only_sources(self) -> None:
         kinds = kernel_kinds()
@@ -119,7 +119,7 @@ class TestCreatingASource:
         )
         assert path == engine_repository / "sources" / "1970" / "01" / "01" / "fetched-notes.md"
         text = path.read_text(encoding="utf-8")
-        assert f"source_form: {form}\n" in text and f'source: "{WHERE}"\n' in text
+        assert f"source_form: {form}\n" in text and f'obtained_from: "{WHERE}"\n' in text
         assert findings_on(engine_repository, path) == []
 
     def test_the_received_text_is_written_after_the_title_as_given(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
@@ -139,11 +139,11 @@ class TestCreatingASource:
         assert not (engine_repository / "sources").exists()
 
     @pytest.mark.parametrize("where", ["", "two\nlines"], ids=["missing", "two-lines"])
-    def test_a_missing_or_broken_source_field_is_refused(
+    def test_a_missing_or_broken_obtained_from_field_is_refused(
         self, engine_repository: Path, source_minter: Callable[[], str], where: str
     ) -> None:
-        with pytest.raises(InvalidArgument, match="--source"):
-            a_source(engine_repository, source_minter, source=where)
+        with pytest.raises(InvalidArgument, match="--obtained-from"):
+            a_source(engine_repository, source_minter, obtained_from=where)
 
     def test_empty_received_content_is_refused(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
         with pytest.raises(InvalidArgument, match="empty"):
@@ -156,8 +156,20 @@ class TestCreatingASource:
         content.write_text(RECEIVED, encoding="utf-8")
         arguments = ["new", "--root", str(engine_repository), "source", "--slug", "page", "--title", "Page", "--form", "statement"]
         with pytest.raises(SystemExit) as refused:
-            document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content), "--bears-on", DECISION_UUID])
+            document_cli.main([*arguments, "--obtained-from", WHERE, "--content-file", str(content), "--bears-on", DECISION_UUID])
         assert refused.value.code == 2 and "--bears-on" in capsys.readouterr().err
+        assert not (engine_repository / "sources").exists()
+
+    def test_the_retired_source_flag_exits_2_naming_obtained_from(
+        self, engine_repository: Path, tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        content = tmp_path_factory.mktemp("fetched") / "page.md"
+        content.write_text(RECEIVED, encoding="utf-8")
+        arguments = ["new", "--root", str(engine_repository), "source", "--slug", "page", "--title", "Page", "--form", "statement"]
+        with pytest.raises(SystemExit) as refused:
+            document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content)])
+        assert refused.value.code == 2
+        assert "--source is no longer taken: new source takes --obtained-from" in capsys.readouterr().err
         assert not (engine_repository / "sources").exists()
 
     def test_the_command_reads_the_received_text_from_a_file(
@@ -166,7 +178,7 @@ class TestCreatingASource:
         content = tmp_path_factory.mktemp("fetched") / "page.md"
         content.write_text(RECEIVED, encoding="utf-8")
         arguments = ["new", "--root", str(engine_repository), "source", "--slug", "page", "--title", "Page", "--form", "statement"]
-        assert document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content)]) == 0
+        assert document_cli.main([*arguments, "--obtained-from", WHERE, "--content-file", str(content)]) == 0
         written = engine_repository / capsys.readouterr().out.strip()
         assert written.read_text(encoding="utf-8").endswith(RECEIVED) and "source_form: statement\n" in written.read_text()
 
@@ -176,7 +188,7 @@ class TestCreatingASource:
         content = tmp_path_factory.mktemp("fetched") / "page.bin"
         content.write_bytes(b"\xff\xfe\x00binary")
         arguments = ["new", "--root", str(engine_repository), "source", "--slug", "page", "--title", "Page", "--form", "statement"]
-        assert document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content)]) == 2
+        assert document_cli.main([*arguments, "--obtained-from", WHERE, "--content-file", str(content)]) == 2
         assert "not UTF-8 text" in capsys.readouterr().err
 
 
@@ -185,9 +197,9 @@ def uuid_of(path: Path) -> str:
 
 
 class TestLintOnSources:
-    def test_a_source_without_its_source_field_is_reported(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
+    def test_a_source_without_its_obtained_from_field_is_reported(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:
         path = a_source(engine_repository, source_minter)
-        path.write_text(path.read_text(encoding="utf-8").replace(f'source: "{WHERE}"\n', ""), encoding="utf-8")
+        path.write_text(path.read_text(encoding="utf-8").replace(f'obtained_from: "{WHERE}"\n', ""), encoding="utf-8")
         assert "FIELDS_ALLOWED" in findings_on(engine_repository, path)
 
     def test_a_source_with_an_unknown_form_is_reported(self, engine_repository: Path, source_minter: Callable[[], str]) -> None:

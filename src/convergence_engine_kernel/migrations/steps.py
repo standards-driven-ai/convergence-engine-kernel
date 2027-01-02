@@ -1824,6 +1824,48 @@ def sources_carry_a_repository_marking(is_workspace: bool | None) -> MigrationSt
     )
 
 
+# A source's field for where its information came from is named `obtained_from` (decision:2027-01-02-each-of-the-document-
+# tools-flags-is-named-for-the-field-it-fills): a field named for its kind read as the kind itself, and source rises from 3
+# to 4. The key is renamed where it stands, its value kept; the text after the header, what was received, is left as is.
+_SOURCE_BEFORE_OBTAINED_FROM = 3  # after each source carried a repository marking
+_SOURCE_WHERE_KEY = re.compile(r"^source:", re.MULTILINE)  # frozen with the step
+_SOURCE_OBTAINED_FROM_KEY = re.compile(r"^obtained_from:", re.MULTILINE)
+
+
+def _source_header_before_obtained_from(text: str) -> re.Match[str] | None:
+    """A source's header while it states the version before its `source` field was named `obtained_from`."""
+    header = _RECORD_HEADER.match(text)
+    if header is None or _identity_key(header["header"]) != "source_uuid":
+        return None
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(header["header"])
+    return header if version is not None and int(version["version"]) == _SOURCE_BEFORE_OBTAINED_FROM else None
+
+
+def _source_naming_obtained_from(text: str) -> str:
+    header = _source_header_before_obtained_from(text)
+    if header is None:
+        return text
+    fields = header["header"]
+    if _SOURCE_WHERE_KEY.search(fields) and _SOURCE_OBTAINED_FROM_KEY.search(fields):
+        raise MalformedDocument(
+            f"it holds both source and obtained_from at version {_SOURCE_BEFORE_OBTAINED_FROM}; "
+            "keep the one that says where its information came from, then migrate again"
+        )
+    fields = _SOURCE_WHERE_KEY.sub("obtained_from:", fields, count=1)
+    fields = _DOCUMENT_SCHEMA_VERSION_LINE.sub(f"document_schema_version: {_SOURCE_BEFORE_OBTAINED_FROM + 1}", fields, count=1)
+    return text[: header.start("header")] + fields + text[header.end("header") :]
+
+
+SOURCES_NAME_OBTAINED_FROM = MigrationStep(
+    step_slug="sources-name-where-they-were-obtained-from",
+    file_names=(),
+    in_old_shape=lambda text: _source_header_before_obtained_from(text) is not None,
+    migrate=_source_naming_obtained_from,
+    file_suffixes=(".md",),
+    applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
+)
+
+
 _STEPS_BEFORE_DOCUMENT_KEYS = (
     replace(
         dropping_top_level_key("record-kinds-without-declaration-version", "record-kinds.yaml", "declaration_version"),
@@ -1905,7 +1947,7 @@ def _before_document_keys(step: MigrationStep) -> MigrationStep:
 STEPS = (
     tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS)
     + _DOCUMENT_KEY_STEPS
-    + (FACTS_CITE_ONLY_SOURCES, SOURCES_NAME_NO_SUBJECT, sources_carry_a_repository_marking(None))
+    + (FACTS_CITE_ONLY_SOURCES, SOURCES_NAME_NO_SUBJECT, sources_carry_a_repository_marking(None), SOURCES_NAME_OBTAINED_FROM)
 )
 
 

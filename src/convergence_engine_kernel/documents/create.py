@@ -794,7 +794,7 @@ def create_source(
     slug_words: str,
     title: str,
     source_form: str,
-    source: str,
+    obtained_from: str,
     received: str,
     scope: DocumentScope = REPOSITORY_WIDE_SCOPE,
     mint: UuidMinter | None = None,
@@ -812,7 +812,7 @@ def create_source(
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     require_registered("--form", source_form, read_vocabulary("source-forms"), "source-forms")
-    require_line("--source", source)
+    require_line("--obtained-from", obtained_from)
     marking = _source_marking(root, repository)
     form_values = _form_field_values(kind, source_form, form_fields or {})
     if not received.strip():
@@ -843,7 +843,7 @@ def create_source(
                 "scope": scope.as_flow_mapping(),
                 "repository": marking,
                 "source_form": source_form,
-                "source_yaml": yaml_quoted(source),
+                "obtained_from_yaml": yaml_quoted(obtained_from),
                 "received": received.rstrip("\n"),
             },
         )

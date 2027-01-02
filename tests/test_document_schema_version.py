@@ -48,6 +48,8 @@ def test_every_kernel_kind_states_a_schema_version() -> None:
     raised["source"] = raised.get("source", 1) + 1
     # then a source carries its repository marking
     raised["source"] += 1
+    # then a source's field for where its information came from is named obtained_from
+    raised["source"] += 1
     assert all(kind["document_schema_version"] == raised.get(kind["name"], 1) for kind in kernel_declared_kinds())
     kinds = kernel_kinds().kinds
     assert {kind.name: kind.document_schema_version for kind in kinds if kind.document_schema_version != 1} == {

@@ -104,8 +104,8 @@ class TestKindTemplateChecksTheParts:
 
     def test_a_part_copying_a_field_of_the_base_is_reported(self) -> None:
         kind = source_declaration(kernel_declaration())
-        assert template_part_problems(kind, "statement", "source: $source_yaml\n") == [
-            "the part names source, which do not apply only where source_form is statement"
+        assert template_part_problems(kind, "statement", "obtained_from: $obtained_from_yaml\n") == [
+            "the part names obtained_from, which do not apply only where source_form is statement"
         ]
 
     def test_a_part_naming_another_forms_field_is_reported(self) -> None:
@@ -126,7 +126,7 @@ class TestKindTemplateChecksTheParts:
 
     def test_the_base_naming_a_field_of_one_form_is_reported(self) -> None:
         base = read_kernel_file("templates/documents/source.template.md").replace(
-            "source: $source_yaml\n", "source: $source_yaml\ntested_on: x\n"
+            "obtained_from: $obtained_from_yaml\n", "obtained_from: $obtained_from_yaml\ntested_on: x\n"
         )
         problems = self.problems_with(kernel_declaration(), {"templates/documents/source.template.md": base})
         assert problems == [
@@ -235,7 +235,7 @@ class TestCreatingATestResult:
 
     def command(self, root: Path, content: Path, *fields: str) -> list[str]:
         arguments = ["new", "--root", str(root), "source", "--slug", "exit-status", "--title", "Exit Status", "--form", "test-result"]
-        return [*arguments, "--source", WHERE, "--content-file", str(content), *(f"--field={field}" for field in fields)]
+        return [*arguments, "--obtained-from", WHERE, "--content-file", str(content), *(f"--field={field}" for field in fields)]
 
     def test_the_command_takes_its_fields(
         self, engine_repository: Path, tmp_path_factory: pytest.TempPathFactory, capsys: pytest.CaptureFixture[str]

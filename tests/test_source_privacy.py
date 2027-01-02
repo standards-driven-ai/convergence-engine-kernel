@@ -40,11 +40,13 @@ IDENTITY = ("-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c
 WORKSPACE_LINT = "workspace_identity_file: workspace.yaml\n"
 
 
-def source_text(marking: str | None, received: str = "Received.\n", version: int = 3) -> str:
+def source_text(marking: str | None, received: str = "Received.\n", version: int = 4) -> str:
     repository = f"repository: {marking}\n" if marking is not None else ""
+    where_key = "obtained_from" if version >= 4 else "source"
     return (
         f'---\nsource_uuid: {SOURCE_UUID}\nsource_slug: a-reading\ntitle: "A Reading"\ndocument_schema_version: {version}\n'
-        f'scope: {{scope_kind: repository-wide}}\n{repository}source_form: statement\nsource: "{WHERE}"\n---\n\n# A Reading\n\n{received}'
+        f'scope: {{scope_kind: repository-wide}}\n{repository}source_form: statement\n{where_key}: "{WHERE}"\n'
+        f"---\n\n# A Reading\n\n{received}"
     )
 
 
@@ -256,10 +258,10 @@ class TestCreatingAndLinting:
         content = tmp_path / "received.md"
         content.write_text("Received.\n", encoding="utf-8")
         arguments = ["new", "--root", str(engine_repository), "source", "--slug", "read", "--title", "Read", "--form", "statement"]
-        assert document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content), "--repository", "engine"]) == 0
+        assert document_cli.main([*arguments, "--obtained-from", WHERE, "--content-file", str(content), "--repository", "engine"]) == 0
         written = engine_repository / capsys.readouterr().out.strip()
         assert "\nrepository: engine\n" in written.read_text(encoding="utf-8")
-        assert document_cli.main([*arguments, "--source", WHERE, "--content-file", str(content), "--repository", "workspace"]) == 2
+        assert document_cli.main([*arguments, "--obtained-from", WHERE, "--content-file", str(content), "--repository", "workspace"]) == 2
 
 
 PRIVATE_LINE = "Thirty requests a minute, the member's account said."
@@ -270,8 +272,8 @@ CITING_PATH = "decisions/2027/01/2027-01-02-the-quota-is-read.md"
 def reading(slug: str, marking: str, line: str, number: int) -> str:
     return (
         f'---\nsource_uuid: {fixed_uuid(number, 7)}\nsource_slug: {slug}\ntitle: "{slug.replace("-", " ").title()}"\n'
-        f"document_schema_version: 3\nscope: {{scope_kind: repository-wide}}\nrepository: {marking}\nsource_form: statement\n"
-        f'source: "{WHERE}"\n---\n\n# {slug.replace("-", " ").title()}\n\n{line}\n'
+        f"document_schema_version: 4\nscope: {{scope_kind: repository-wide}}\nrepository: {marking}\nsource_form: statement\n"
+        f'obtained_from: "{WHERE}"\n---\n\n# {slug.replace("-", " ").title()}\n\n{line}\n'
     )
 
 

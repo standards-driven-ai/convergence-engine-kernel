@@ -1109,6 +1109,38 @@ class TestSourcesNameNoSubject:
         ]
 
 
+class TestSourcesNameWhereTheyWereObtainedFrom:
+    step = STEP_BY_SLUG["sources-name-where-they-were-obtained-from"]
+
+    @staticmethod
+    def source(version: int, *where_keys: str) -> str:
+        where = "".join(f'{key}: "a statement"\n' for key in where_keys)
+        return (
+            f'---\nsource_uuid: 00000000-0000-7000-8000-000000000001\nsource_slug: s\ntitle: "S"\ndocument_schema_version: {version}\n'
+            f"scope: {{scope_kind: repository-wide}}\nrepository: engine\nsource_form: statement\n{where}"
+            "---\n\n# S\n\nsource: as received.\n"
+        )
+
+    def test_the_field_is_renamed_where_it_stands_and_the_source_rises_to_four(self) -> None:
+        assert self.step.in_old_shape(self.source(3, "source"))
+        assert self.step.migrate(self.source(3, "source")) == self.source(4, "obtained_from")
+
+    def test_a_source_without_the_field_only_rises(self) -> None:
+        assert self.step.migrate(self.source(3)) == self.source(4)
+
+    def test_a_source_holding_both_names_is_refused(self) -> None:
+        with pytest.raises(MalformedDocument, match="both source and obtained_from"):
+            self.step.migrate(self.source(3, "source", "obtained_from"))
+
+    def test_a_source_at_another_version_and_a_document_of_another_kind_are_left_alone(self) -> None:
+        for text in (self.source(2, "source"), self.source(4, "source"), self.source(3, "source").replace("source_uuid", "fact_uuid")):
+            assert not self.step.in_old_shape(text) and self.step.migrate(text) == text
+
+    def test_a_template_is_left_alone(self) -> None:
+        assert pending_steps("templates/documents/source.template.md", self.source(3, "source")) == []
+        assert pending_steps("sources/2027/01/01/s.md", self.source(3, "source")) == ["sources-name-where-they-were-obtained-from"]
+
+
 class TestFactsCiteOnlySources:
     step = STEP_BY_SLUG["facts-cite-only-sources"]
 
