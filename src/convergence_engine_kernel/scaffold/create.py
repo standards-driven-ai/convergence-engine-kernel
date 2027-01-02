@@ -43,9 +43,15 @@ def workspace_only_templates() -> frozenset[str]:
 
 
 def read_document_templates() -> dict[str, str]:
+    """Every document template but a workspace kind's, by its path under the templates directory: a kind's template parts,
+    in a directory beside it (a source's, one per form), come with it."""
     base = kernel_data_root() / DOCUMENT_TEMPLATES
     skipped = workspace_only_templates()
-    return {path.name: path.read_text(encoding="utf-8") for path in sorted(base.glob("*")) if path.is_file() and path.name not in skipped}
+    return {
+        path.relative_to(base).as_posix(): path.read_text(encoding="utf-8")
+        for path in sorted(base.rglob("*"))
+        if path.is_file() and path.relative_to(base).parts[0] not in skipped
+    }
 
 
 def write_planned_files(into: Path, planned: dict[PurePosixPath, PlannedFile]) -> None:

@@ -91,6 +91,15 @@ EXPECTED_FILES = sorted(
         "templates/documents/principle.template.md",
         "templates/documents/registry.template.md",
         "templates/documents/source.template.md",
+        "templates/documents/source-forms/compilation.template.md",
+        "templates/documents/source-forms/conversation-record.template.md",
+        "templates/documents/source-forms/outbound-text.template.md",
+        "templates/documents/source-forms/received-document.template.md",
+        "templates/documents/source-forms/research-report.template.md",
+        "templates/documents/source-forms/statement.template.md",
+        "templates/documents/source-forms/surface-capture.template.md",
+        "templates/documents/source-forms/test-result.template.md",
+        "templates/documents/source-forms/working-document.template.md",
         "templates/documents/tension.template.md",
         "templates/documents/waiver.template.md",
     ]
@@ -321,9 +330,10 @@ class TestGeneratedRepository:
     def test_templates_are_the_kernels_own(self, tmp_path: Path) -> None:
         create(tmp_path)
         kernel_templates = Path(__file__).resolve().parents[1] / "templates" / "documents"
-        for template in kernel_templates.iterdir():
-            copied = tmp_path / "templates" / "documents" / template.name
-            if template.name in workspace_only_templates():
+        for template in (path for path in kernel_templates.rglob("*") if path.is_file()):
+            relative = template.relative_to(kernel_templates)
+            copied = tmp_path / "templates" / "documents" / relative
+            if relative.parts[0] in workspace_only_templates():
                 assert not copied.exists()
             else:
                 assert copied.read_text() == template.read_text()
