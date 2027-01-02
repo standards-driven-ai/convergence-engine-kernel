@@ -20,7 +20,7 @@ from convergence_engine_kernel.migrations.steps import MigrationStep, migrated, 
 from convergence_engine_kernel.versions.change_records import change_record_folder
 from tests.conftest import check_ids, lint
 from tests.test_declarations import with_field
-from tests.test_migration_steps import FIXTURE_MINTED_UUID, WRITING_STEPS, a_path_it_reads
+from tests.test_migration_steps import FIXTURE_MINTED_UUID, RESOLVED_STEPS, WRITING_STEPS, a_path_it_reads
 from tests.versions_repository import change_uuid, standing_uuid
 from tests.written_by_values import MADE_BY_MEMBER
 
@@ -222,8 +222,9 @@ class TestMigrations:
         name = a_path_it_reads(step)
         assert step.migrate(before) == after and not step.in_old_shape(after)
         assert step.step_slug in pending_steps(name, before) and step.step_slug not in pending_steps(name, after)
-        once = migrated(name, before)  # a later step may carry the file further, and the chain settles in one run
-        assert migrated(name, once) == once and pending_steps(name, once) == []
+        # a later step may carry the file further, and the chain, as engine-migrate runs it, settles in one run
+        once = migrated(name, before, RESOLVED_STEPS)
+        assert migrated(name, once, RESOLVED_STEPS) == once and pending_steps(name, once, RESOLVED_STEPS) == []
 
     def test_a_file_no_step_reads_is_left_alone(self) -> None:
         assert migrated("other.yaml", "declaration_version: 1\n") == "declaration_version: 1\n"
