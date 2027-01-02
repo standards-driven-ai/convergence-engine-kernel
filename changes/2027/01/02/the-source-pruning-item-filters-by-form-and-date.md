@@ -9,6 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: cac541f0-f451-4568-a732-00d0f665daaf, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:25:37.190000Z"}
 ---
 
 # The source-pruning item filters by form and date, not by subject
