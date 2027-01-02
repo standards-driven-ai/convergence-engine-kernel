@@ -64,7 +64,7 @@ from convergence_engine_kernel.review.git import (
 from convergence_engine_kernel.review.guardrails import available_guardrails
 from convergence_engine_kernel.review.hybrid.closed_questions import ClosedQuestionClient, DisclosureRefused
 from convergence_engine_kernel.review.hybrid.compare import Place
-from convergence_engine_kernel.review.hybrid.disclosure import FRAMEWORK_MARKER, DisclosureGate, sending_refusal
+from convergence_engine_kernel.review.hybrid.disclosure import FRAMEWORK_MARKER, DisclosureGate, is_workspace_source, sending_refusal
 from convergence_engine_kernel.review.hybrid.engine_guardrails import hybrid_guardrails_in_force
 from convergence_engine_kernel.review.hybrid.evaluation import Reference, Score, score
 from convergence_engine_kernel.review.hybrid.guardrails import HybridGuardrail
@@ -145,6 +145,23 @@ class _ChangedFiles:
     generated: tuple[str, ...]
     version_bump_only: tuple[str, ...]
     touched: tuple[str, ...]
+    workspace_sources: tuple[ChangedFile, ...] = ()
+
+
+def _names_workspace_identity(config_text: str | None) -> bool:
+    """Whether a `.engine-lint.yaml` names its `workspace_identity_file`, which makes its repository a workspace. Pure."""
+    if config_text is None:
+        return False
+    try:
+        raw = yaml.safe_load(config_text)
+    except yaml.YAMLError:
+        return False
+    return isinstance(raw, dict) and raw.get("workspace_identity_file") is not None
+
+
+def _is_workspace_at(root: Path, start: str, head: str) -> bool:
+    """A workspace at either end of the change counts, so a change can neither hide nor unhide its own sources."""
+    return any(_names_workspace_identity(file_at(root, revision, FRAMEWORK_MARKER)) for revision in (start, head))
 
 
 def _changed_files(root: Path, start: str, head: str, generated_files: tuple[str, ...]) -> _ChangedFiles:
@@ -162,7 +179,14 @@ def _changed_files(root: Path, start: str, head: str, generated_files: tuple[str
     )
     version_bump_only = tuple(change.path for change in authored if change.is_version_bump_only)
     touched = tuple(path for change in changes for path in (change.path, change.old_path) if path)
-    return _ChangedFiles(files, generated, version_bump_only, touched)
+    in_workspace = _is_workspace_at(root, start, head)
+    withheld = tuple(
+        changed
+        for changed in files
+        if is_workspace_source(changed.before_text, in_workspace) or is_workspace_source(changed.after_text, in_workspace)
+    )
+    reviewed = tuple(changed for changed in files if changed not in withheld)
+    return _ChangedFiles(reviewed, generated, version_bump_only, touched, withheld)
 
 
 def reviewed_since(root: Path, since_reviewed_head: str, start: str, head: str) -> str:
@@ -213,6 +237,7 @@ def load_change_set(
         signed,
         documents,
         since_commit,
+        reviewed.workspace_sources,
     )
 
 
@@ -427,7 +452,7 @@ def write_reviewer_files(root: Path) -> ReviewerFileDrift:
 
 
 def reviewed_diff(root: Path, change_set: ChangeSet) -> str:
-    return full_diff_text(root, change_set.diff_start, change_set.head, change_set.generated + change_set.version_bump_only)
+    return full_diff_text(root, change_set.diff_start, change_set.head, change_set.withheld_from_the_diff)
 
 
 @dataclass(frozen=True)
@@ -511,9 +536,11 @@ def disclosure_gate(
     if permission is not None:
         _require_entitled(root, commit, permission, read_workspace or machine_workspace_reader())
     listed = [forbidden.text for forbidden in forbidden_strings_in_force(settings, config)]
+    # A workspace holds a lint configuration too, naming its identity file: at either end, it is never framework content.
+    framework = object_exists(root, f"{commit}:{FRAMEWORK_MARKER}") and _framework_marker_in(root, head)
     return DisclosureGate(
         commit,
-        object_exists(root, f"{commit}:{FRAMEWORK_MARKER}") and _framework_marker_in(root, head),
+        framework and not _is_workspace_at(root, commit, head),
         permission,
         tuple(dict.fromkeys(listed)),
     )

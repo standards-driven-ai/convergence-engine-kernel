@@ -52,6 +52,9 @@ SHAPES = frozenset({"sealed", "living", "event"})
 STORAGES = frozenset({"markdown", "yaml"})
 REPOSITORIES = frozenset({"engine", "workspace", "group"})
 WORKSPACE_REPOSITORIES = frozenset({"workspace", "group"})  # kinds whose documents only a workspace holds
+# A kind declared for any repository may mark each document for where it may be held, in a field of this name holding one
+# of REPOSITORIES (a source's marking, registry:repository-classes): one marked for a workspace is held to a workspace kind's rule.
+REPOSITORY_MARKING_FIELD = "repository"
 SLUG_FORMS = frozenset({"words", "dated-words"})
 IDENTITY_CLASSES = frozenset(str(identity_class) for identity_class in IdentityClass)
 # A document supersedes only a document of its own kind: whatever takes its place is the same kind of thing

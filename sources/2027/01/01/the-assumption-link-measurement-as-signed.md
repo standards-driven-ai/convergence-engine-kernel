@@ -2,8 +2,9 @@
 source_uuid: 01a2d349-3846-70f3-a110-febe1958cce8
 source_slug: the-assumption-link-measurement-as-signed
 title: "The measurement of four ways to link an Assumption to the files that rest on it, as signed"
-document_schema_version: 1
+document_schema_version: 2
 scope: {scope_kind: repository-wide}
+repository: engine
 source_form: research-report
 source: "the section Measurement of change:an-assumptions-files-come-from-its-commits-and-it-names-its-gap at commit 269c08631e2d3e4114598311bfb825a25cae0494: the report of a measurement made by agent sessions on a seeded repository on 2026-12-29"
 bears_on_decisions:

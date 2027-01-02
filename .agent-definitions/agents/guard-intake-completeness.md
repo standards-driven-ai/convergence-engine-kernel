@@ -43,6 +43,7 @@ Everything beyond the diff comes from `uv run --frozen engine-context-retrieval`
 
 - Decide against written standards and deterministic artifacts only. Where they do not settle a question, raise an `escalation` naming the owners you checked; never make the judgment call yourself.
 - Never edit files. Use the shell only for read-only git commands on the change (`git diff`, `git show`, `git log`) and `engine-context-retrieval`. Read only the review context directly; read repository files through `engine-context-retrieval`, never with the harness's file-reading or search tools or with `cat`, `sed`, `grep`, `find`, `head` or `ls`.
+- Never open, read or quote a workspace source: a file the review context lists under § Workspace Sources, or any source in a workspace or marked `repository: workspace` or `group`. No model-run check reads one, however it is reached (`git diff`, `git show`, `engine-context-retrieval`); lint and the forbidden strings check it.
 
 ## How to Report Findings
 

@@ -12,6 +12,7 @@ from typing import Any
 
 from convergence_engine_kernel.change_trailers.history_paths import paths_named_in_history
 from convergence_engine_kernel.declarations import (
+    REPOSITORY_MARKING_FIELD,
     WORKSPACE_REPOSITORIES,
     check_declaration,
     declared_template_problems,
@@ -21,6 +22,7 @@ from convergence_engine_kernel.declarations import (
 from convergence_engine_kernel.document_kinds import (
     DECLARATION_FILE,
     RUN_LOG_DIRECTORY,
+    DocumentKind,
     DocumentKinds,
     kernel_declared_kinds,
     kernel_kinds,
@@ -32,7 +34,7 @@ from convergence_engine_kernel.document_scopes import SCOPE_KINDS_VOCABULARY, St
 from convergence_engine_kernel.documents.guardrails_in_force import guardrails_in_force
 from convergence_engine_kernel.documents.written_by import ATTESTATION_KIND, BRIEFS_DIRECTORY, WrittenByContext, definition_documents
 from convergence_engine_kernel.errors import KernelDataMissing, KernelError, MalformedDocument
-from convergence_engine_kernel.front_matter import split_front_matter
+from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
 from convergence_engine_kernel.grants.model import CONDITION_KEYS, COVERED_AS_KEYS, STATEMENT_KEYS, WITHIN_KEYS
 from convergence_engine_kernel.grants.workspaces import workspace_identity_problems
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE
@@ -421,7 +423,8 @@ def _known_modules(files: RepositoryFiles, modules: LoadedModules) -> dict[str, 
 def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: DocumentKinds) -> list[Finding]:
     """A kind declared for workspaces (`repository: workspace` or `group`) has documents only in a workspace, a repository
     whose `.engine-lint.yaml` names its `workspace_identity_file`; anywhere else, wherever the file sits, it is refused
-    (KIND_REPOSITORY), so a workspace's documents, personal data among them, never pass in an engine or the kernel."""
+    (KIND_REPOSITORY), so a workspace's documents, personal data among them, never pass in an engine or the kernel. A
+    document of a kind held anywhere that marks itself for a workspace (a source's `repository`) is held to the same rule."""
     if config.is_workspace:
         return []
     roots = module_roots(files.paths)
@@ -433,17 +436,31 @@ def _check_kind_repository(files: RepositoryFiles, config: LintConfig, kinds: Do
             located = kinds.locate(within, enclosing_module=_enclosing_module(files, module_root))
         else:
             located = kinds.locate(PurePosixPath(relative))
-        if located is None or located.kind.repository not in WORKSPACE_REPOSITORIES:
+        if located is None:
+            continue
+        if located.kind.repository in WORKSPACE_REPOSITORIES:
+            held_for = f"a {located.kind.name} is held only in a workspace (repository: {located.kind.repository})"
+        elif (marking := _workspace_marking(files, relative, located.kind)) is not None:
+            held_for = f"this {located.kind.name} is marked repository: {marking}, so only a workspace holds it"
+        else:
             continue
         findings.append(
             Finding(
-                "KIND_REPOSITORY",
-                relative,
-                f"a {located.kind.name} is held only in a workspace (repository: {located.kind.repository}), and this "
-                "repository is not one (no workspace_identity_file in .engine-lint.yaml)",
+                "KIND_REPOSITORY", relative, f"{held_for}, and this repository is not one (no workspace_identity_file in .engine-lint.yaml)"
             )
         )
     return findings
+
+
+def _workspace_marking(files: RepositoryFiles, relative: str, kind: DocumentKind) -> str | None:
+    """The document's own marking for a workspace (`workspace` or `group`), where its kind takes one; an unreadable header
+    is reported by the header checks."""
+    if REPOSITORY_MARKING_FIELD not in kind.allowed_field_set:
+        return None
+    front_matter = split_front_matter(files.text(relative)).front_matter_text
+    fields = parse_front_matter(front_matter).fields if front_matter is not None else None
+    marking = fields.get(REPOSITORY_MARKING_FIELD) if fields is not None else None
+    return marking if isinstance(marking, str) and marking in WORKSPACE_REPOSITORIES else None
 
 
 def _check_content_kinds(files: RepositoryFiles, config: LintConfig, kinds: DocumentKinds, owned_paths: frozenset[str]) -> list[Finding]:

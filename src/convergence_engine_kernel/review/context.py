@@ -42,9 +42,9 @@ def changed_sections(changed: ChangedFile) -> list[str]:
 
 
 def diff_command(change_set: ChangeSet) -> str:
-    """The reviewed diff, run from the repository root; generated and version-bump-only files are left out."""
+    """The reviewed diff, run from the repository root; generated, version-bump-only and workspace-source files are left out."""
     head = "" if change_set.head == WORKING_TREE else f" {shlex.quote(change_set.head)}"
-    excluded = "".join(f" {shlex.quote(f':(exclude){path}')}" for path in change_set.generated + change_set.version_bump_only)
+    excluded = "".join(f" {shlex.quote(f':(exclude){path}')}" for path in change_set.withheld_from_the_diff)
     return f"git diff {change_set.diff_start[:12]}{head} -- .{excluded}"
 
 
@@ -106,6 +106,15 @@ def review_context(
         )
     lines += ["", "## Generated files", "", "Changed, but generated (`generated_files`); the diff command leaves them out.", ""]
     lines += [f"- `{path}`" for path in change_set.generated] or ["None"]
+    lines += [
+        "",
+        "## Workspace Sources",
+        "",
+        "Changed sources no reviewer reads: a source in a workspace, or one marked for a workspace. The diff command leaves them "
+        "out; never open, read or quote them. Lint and the forbidden strings check them.",
+        "",
+    ]
+    lines += [f"- `{changed.path}`" for changed in change_set.workspace_sources] or ["None"]
     lines += [
         "",
         "## Version Bump Only",

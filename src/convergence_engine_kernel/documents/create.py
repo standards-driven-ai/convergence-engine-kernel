@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from string import Template
 
-from convergence_engine_kernel.declarations import home_field_names
+from convergence_engine_kernel.declarations import WORKSPACE_REPOSITORIES, home_field_names
 from convergence_engine_kernel.document_kinds import (
     GRANT_KIND,
     MEMBER_KIND,
@@ -47,6 +47,7 @@ from convergence_engine_kernel.empty_fields import header_without_empty_fields
 from convergence_engine_kernel.errors import DocumentExists, InvalidArgument, MalformedDocument
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
 from convergence_engine_kernel.grants.model import QUALIFIED_CAPABILITY_SEPARATOR, is_qualified_capability
+from convergence_engine_kernel.group_configuration.reading import is_workspace_repository
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, minted_on, uuid_version
 from convergence_engine_kernel.kernel_data import (
     ENGINE_REPOSITORY_TEMPLATES,
@@ -774,6 +775,20 @@ def _form_field_values(kind: DocumentKind, source_form: str, given: Mapping[str,
     return values
 
 
+def _source_marking(root: Path, repository: str | None) -> str:
+    """Where a new source may be held: as given, or `workspace` in a workspace and `engine` elsewhere. A marking for a
+    workspace is refused outside one, as lint would refuse the source (KIND_REPOSITORY)."""
+    in_workspace = is_workspace_repository(root)
+    marking = repository if repository is not None else ("workspace" if in_workspace else "engine")
+    require_registered("--repository", marking, read_vocabulary("repository-classes"), "repository-classes")
+    if marking in WORKSPACE_REPOSITORIES and not in_workspace:
+        raise InvalidArgument(
+            f"--repository {marking}: a source so marked is held only in a workspace, and this repository is not one "
+            "(no workspace_identity_file in .engine-lint.yaml)"
+        )
+    return marking
+
+
 def create_source(
     root: Path,
     slug_words: str,
@@ -786,17 +801,20 @@ def create_source(
     mint: UuidMinter | None = None,
     form_fields: Mapping[str, str] | None = None,
     supersedes_uuid: str | None = None,
+    repository: str | None = None,
 ) -> Path:
     """A source at `sources/{YYYY}/{MM}/{DD}/{slug}.md`, the UTC day its time-ordered UUID is minted, written from the kind's
     template with its form's template part appended: its form, where its information came from, the fields its form takes
     (`form_fields`), and, after its title, `received` exactly as given, never edited afterwards (artifact-types/registry.md
     § Source). The documents it bears on are named by UUID; a fact is never among them. `supersedes_uuid` names the earlier
-    source this later reading replaces, a source only."""
+    source this later reading replaces, a source only. `repository` marks where it may be held (registry:repository-classes):
+    by default `workspace` in a workspace and `engine` elsewhere; a marking for a workspace is refused outside one."""
     kind = kernel_kinds()[SOURCE_KIND]
     slug = require_slug_words(slug_words)
     require_line("--title", title)
     require_registered("--form", source_form, read_vocabulary("source-forms"), "source-forms")
     require_line("--source", source)
+    marking = _source_marking(root, repository)
     form_values = _form_field_values(kind, source_form, form_fields or {})
     if not received.strip():
         raise InvalidArgument("the received content is empty: a source holds what was received")
@@ -834,6 +852,7 @@ def create_source(
                 "title_yaml": yaml_quoted(title),
                 "title": title,
                 "scope": scope.as_flow_mapping(),
+                "repository": marking,
                 "source_form": source_form,
                 "source_yaml": yaml_quoted(source),
                 "received": received.rstrip("\n"),

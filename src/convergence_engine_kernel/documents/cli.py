@@ -489,6 +489,11 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
         "--supersedes", default=None, metavar="UUID", help="the UUID of the earlier source this later reading of the same thing replaces"
     )
     source.add_argument(
+        "--repository",
+        default=None,
+        help="where it may be held, from registry:repository-classes (default: workspace in a workspace, engine elsewhere)",
+    )
+    source.add_argument(
         "--field",
         type=_field_assignment,
         action="append",
@@ -811,6 +816,7 @@ def _create_document(root: Path, modules: LoadedModules, arguments: argparse.Nam
             requested_scope(root, "source", arguments.scope, modules),
             form_fields=_form_fields(arguments.field),
             supersedes_uuid=arguments.supersedes,
+            repository=arguments.repository,
         )
     elif arguments.kind == "principle":
         path = create_principle(root, arguments.slug, arguments.title, requested_scope(root, "principle", arguments.scope, modules))

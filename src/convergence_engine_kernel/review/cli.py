@@ -76,7 +76,8 @@ def _print_scope(root: Path, base: str | None, head: str, since_reviewed_head: s
         print(f"Re-run: only what changed since {change_set.since_reviewed_head[:12]}")
     print(
         f"Changed: {len(change_set.files)} file(s) to review; {len(change_set.generated)} generated; "
-        f"{len(change_set.version_bump_only)} version bump only"
+        f"{len(change_set.version_bump_only)} version bump only; {len(change_set.workspace_sources)} workspace source(s), "
+        "checked by lint and the forbidden strings alone"
     )
     print(sign_off_line(change_set.sign_off))
     if change_set.change_records:

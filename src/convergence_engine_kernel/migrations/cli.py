@@ -28,6 +28,7 @@ from convergence_engine_kernel.atomic_files import replace_atomically
 from convergence_engine_kernel.document_kinds import DocumentKind, accepted_declarations, repository_declaration
 from convergence_engine_kernel.documents.guardrails_in_force import GuardrailsBySlug, guardrail_slug_problem, guardrails_in_force
 from convergence_engine_kernel.errors import KernelError, MalformedDocument
+from convergence_engine_kernel.group_configuration.reading import is_workspace_repository
 from convergence_engine_kernel.lint.module_checks import module_identity
 from convergence_engine_kernel.migrations.moves import (
     DECISION_MONTH_FOLDERS,
@@ -286,7 +287,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"engine-migrate: {error}", file=sys.stderr)
         return 2
     steps = steps_resolving_repository(
-        lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()), standard_modules, backfill, own_kinds(root)
+        lambda guardrail_slug: _guardrail_reference(guardrail_slug, in_force()),
+        standard_modules,
+        backfill,
+        own_kinds(root),
+        is_workspace_repository(root),
     )
     refused = 0
     for name in migrated_paths(_all_files(root), steps):

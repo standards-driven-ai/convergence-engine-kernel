@@ -29,7 +29,9 @@ STEP_BY_SLUG = {step.step_slug: step for step in STEPS}
 # A step that writes nothing and refuses until the repository answers has no after fixture: it is tested on its own.
 # The side every kind in the kinds fixtures states.
 FIXTURE_SIDE = '    is_record: false\n    record_reason: "A fixture kind, which states its side as every kind must."\n'
-REFUSING_STEPS = frozenset({"kind-declarations-state-their-side"})
+# The source-marking step, as the chain holds it, refuses until engine-migrate says whether the repository is a workspace;
+# tests/test_source_privacy.py tests it given the answer.
+REFUSING_STEPS = frozenset({"kind-declarations-state-their-side", "sources-carry-a-repository-marking"})
 WRITING_STEPS = tuple(step for step in STEPS if step.step_slug not in REFUSING_STEPS)
 # The UUID the one minting step writes in its after fixture.
 FIXTURE_MINTED_UUID = "00000000-0000-4000-8000-0000000000ad"

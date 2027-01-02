@@ -1732,6 +1732,59 @@ FACTS_CITE_ONLY_SOURCES = MigrationStep(
     applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
 )
 
+# A source is marked for where it may be held (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-
+# run-check-reads-a-workspace-source): source rises from 1 to 2 with a required `repository`, written after its `scope`. A
+# source in a workspace is marked `workspace`, the narrowest, and one anywhere else `engine`, the only marking lint allows
+# there. Whether the repository is a workspace is engine-migrate's to say; lint's chain, which cannot, only reports the step.
+SOURCES_MARKED_STEP_SLUG = "sources-carry-a-repository-marking"
+_SOURCE_BEFORE_REPOSITORY_MARKING = 1
+_SOURCE_SCOPE_LINE = re.compile(r"^scope:[^\n]*\n", re.MULTILINE)
+
+
+def _source_header_before_marking(text: str) -> str | None:
+    """A source's header while it states the version before it carried a `repository` marking."""
+    header = _RECORD_HEADER.match(text)
+    if header is None or _identity_key(header["header"]) != "source_uuid":
+        return None
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(header["header"])
+    if version is None or int(version["version"]) != _SOURCE_BEFORE_REPOSITORY_MARKING:
+        return None
+    return str(header["header"])
+
+
+def _source_with_marking(text: str, is_workspace: bool | None) -> str:
+    header = _source_header_before_marking(text)
+    if header is None:
+        return text
+    if is_workspace is None:
+        raise MalformedDocument("a source is marked for where it may be held: run engine-migrate, which reads whether this is a workspace")
+    if re.search(r"^repository:", header, re.MULTILINE):
+        raise MalformedDocument("it already holds a repository field at version 1; set document_schema_version to 2 by hand")
+    scope = _SOURCE_SCOPE_LINE.search(header)
+    if scope is None:
+        raise MalformedDocument("it holds no scope line to write its repository marking after; restore its scope, then migrate again")
+    start = _RECORD_HEADER.match(text)
+    assert start is not None  # found above
+    offset = start.start("header")
+    marking = "workspace" if is_workspace else "engine"
+    text = text[: offset + scope.end()] + f"repository: {marking}\n" + text[offset + scope.end() :]
+    version = _DOCUMENT_SCHEMA_VERSION_LINE.search(text)
+    assert version is not None  # found in the header above
+    return text[: version.start()] + f"document_schema_version: {_SOURCE_BEFORE_REPOSITORY_MARKING + 1}" + text[version.end() :]
+
+
+def sources_carry_a_repository_marking(is_workspace: bool | None) -> MigrationStep:
+    """The marking step, given whether the repository is a workspace; None in lint's chain, where it is only reported."""
+    return MigrationStep(
+        step_slug=SOURCES_MARKED_STEP_SLUG,
+        file_names=(),
+        in_old_shape=lambda text: _source_header_before_marking(text) is not None,
+        migrate=lambda text: _source_with_marking(text, is_workspace),
+        file_suffixes=(".md",),
+        applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
+    )
+
+
 _STEPS_BEFORE_DOCUMENT_KEYS = (
     replace(
         dropping_top_level_key("record-kinds-without-declaration-version", "record-kinds.yaml", "declaration_version"),
@@ -1810,7 +1863,11 @@ def _before_document_keys(step: MigrationStep) -> MigrationStep:
     )
 
 
-STEPS = tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS) + _DOCUMENT_KEY_STEPS + (FACTS_CITE_ONLY_SOURCES,)
+STEPS = (
+    tuple(_before_document_keys(step) for step in _STEPS_BEFORE_DOCUMENT_KEYS)
+    + _DOCUMENT_KEY_STEPS
+    + (FACTS_CITE_ONLY_SOURCES, sources_carry_a_repository_marking(None))
+)
 
 
 def steps_resolving_repository(
@@ -1818,11 +1875,13 @@ def steps_resolving_repository(
     standard_modules: Mapping[str, str],
     backfill: Backfill | None = None,
     own_kinds: Mapping[str, DocumentKind] | None = None,
+    is_workspace: bool = False,
 ) -> tuple[MigrationStep, ...]:
     """The chain as engine-migrate runs it: the waiver step given what resolves a guardrail's slug among the guardrails in
     force, and the scope step given the repository's standard modules (each one's UUID, by slug), so a guardrail waiver or
     a scope it cannot resolve is refused rather than left; the step that fills `recorded_by` given the repository's
-    attestation, where it holds one; and, last, the step raising the records of the kinds the repository declares itself,
+    attestation, where it holds one; the step marking each source, given whether the repository is a workspace; and, last,
+    the step raising the records of the kinds the repository declares itself,
     given those kinds by name."""
     given = (
         waivers_name_what_they_waive(resolve_guardrail),
@@ -1830,6 +1889,7 @@ def steps_resolving_repository(
         recorded_by_is_required(backfill),
     )
     resolving = {step.step_slug: _before_document_keys(step) for step in given}
+    resolving[SOURCES_MARKED_STEP_SLUG] = sources_carry_a_repository_marking(is_workspace)
     own = (records_of_own_kinds_at_their_kinds_version(own_kinds),) if own_kinds else ()
     return tuple(resolving.get(step.step_slug, step) for step in STEPS) + own
 

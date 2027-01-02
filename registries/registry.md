@@ -44,3 +44,4 @@ Every closed vocabulary the kernel defines. Every engine reads these at the kern
 | `registry:ask-answers` | Ask Answers |
 | `registry:source-forms` | Source Forms |
 | `registry:source-standings` | Source Standings |
+| `registry:repository-classes` | Repository Classes |

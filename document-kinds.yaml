@@ -681,10 +681,13 @@ kinds:
   # header is never edited once it reaches the default branch (SOURCE_UNEDITED); a fact cites it, and it cites no fact
   # (decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources;
   # decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before). Its UUID is time-ordered, so
-  # the moment it was saved is read from it and never stored.
+  # the moment it was saved is read from it and never stored. Each source is marked for where it may be held
+  # (`repository`, registry:repository-classes): one marked `workspace` or `group` only a workspace holds (KIND_REPOSITORY),
+  # and no model-run check reads a workspace source
+  # (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source).
   - name: source
     cited_as: source
-    document_schema_version: 1
+    document_schema_version: 2
     identity_class: time-ordered
     shape: sealed
     is_record: true
@@ -700,6 +703,7 @@ kinds:
       source_slug: {type: slug, required: true}
       title: {type: text, required: true}
       scope: {type: scope, required: true}
+      repository: {type: vocabulary, vocabulary: repository-classes, required: true}
       source_form: {type: vocabulary, vocabulary: source-forms, required: true}
       source: {type: text, required: true}
       bears_on_decisions: {type: references, reference_kinds: [decision]}
@@ -715,6 +719,9 @@ kinds:
     governed_by:
       - "decision:2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing"
       - "decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources"
+      - "decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form"
+      - "decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades"
+      - "decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source"
       - "artifact-types/registry.md § Source"
 
   - name: member

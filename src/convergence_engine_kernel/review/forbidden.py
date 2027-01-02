@@ -20,11 +20,11 @@ def applies_to_path(forbidden: ForbiddenString, path: str) -> bool:
 
 
 def forbidden_string_matches(change_set: ChangeSet, forbidden_strings: tuple[ForbiddenString, ...]) -> list[ForbiddenStringMatch]:
-    """Case-insensitive matches in every added line and in every changed path."""
+    """Case-insensitive matches in every added line and in every changed path, a workspace source's included."""
     matches: list[ForbiddenStringMatch] = []
     for number, forbidden in enumerate(forbidden_strings, start=1):
         needle = forbidden.text.casefold()
-        for changed in change_set.files:
+        for changed in (*change_set.files, *change_set.workspace_sources):
             if not applies_to_path(forbidden, changed.path):
                 continue
             if needle in changed.path.casefold():

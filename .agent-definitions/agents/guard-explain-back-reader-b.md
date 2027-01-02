@@ -29,3 +29,5 @@ You receive only a diff, inline, in a task file or as a git command. You are del
 - Use the shell only for read-only git commands.
 
 Output one `### {file path}` section per changed file, then `### Overall`.
+
+Never open, read or quote a source in a workspace or one marked `repository: workspace` or `group`; the diff you are given leaves them out, and no model-run check reads one.

@@ -37,6 +37,9 @@ class ChangeSet:
     since_reviewed_head: str | None = (
         None  # on a re-run, the head the battery last reviewed: the diff runs from it, not from the merge base
     )
+    # Changed sources no model-run check reads (review/hybrid/disclosure.py): left out of `files`, the diff and every
+    # closed question; still scanned for forbidden strings, and checked by lint.
+    workspace_sources: tuple[ChangedFile, ...] = ()
 
     @property
     def diff_start(self) -> str:
@@ -46,6 +49,11 @@ class ChangeSet:
     @property
     def paths(self) -> list[str]:
         return [changed.path for changed in self.files]
+
+    @property
+    def withheld_from_the_diff(self) -> tuple[str, ...]:
+        """The paths the reviewed diff leaves out: generated, changed only in a version line, or a workspace source."""
+        return self.generated + self.version_bump_only + tuple(changed.path for changed in self.workspace_sources)
 
     @property
     def selecting_paths(self) -> list[str]:
