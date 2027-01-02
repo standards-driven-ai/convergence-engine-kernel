@@ -9,6 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, effect: added}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {document_uuid: 2b43eab0-b744-4c5e-a88b-e4f7603c0a9b, effect: altered}, {document_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, effect: altered}, {document_uuid: 4a6067ca-02e7-428e-b5c2-438429cfc8c2, effect: added}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T02:03:14.082000Z"}
 ---
 
 # The kernel declares the source kind, and a fact cites only sources
