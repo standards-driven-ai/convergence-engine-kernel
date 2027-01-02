@@ -15,7 +15,7 @@ conforms_to:
   - {document_kind: guideline, document_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, document_title: "Model Pinning", version: v1+ad5ece}
   - {document_kind: guideline, document_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, document_title: "Versioning", section: "Citations", version: v1+0291ef}
   - {document_kind: guideline, document_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, document_title: "Configuration", section: "Every Key Is Described", version: v1+509997}
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-01, stated_at: "2027-01-01T20:30:17Z", corrected_in: [d6e9cc0cf2c24e878d9571e9967c0444ff6dc42d]}
 ---
 
 # Assumptions, Changes, objections and backlog items name what made them
