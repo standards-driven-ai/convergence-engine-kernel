@@ -60,12 +60,22 @@ def commit(root: Path, message: str, change_uuid: str | None) -> str:
 
 @pytest.fixture
 def marked(tmp_path: Path) -> Path:
-    git(tmp_path, "init", "-q")
+    """A ruling on the default branch, and a request's branch opening the Changes that may edit it."""
+    git(tmp_path, "init", "-q", "-b", "main")
     write(tmp_path, DECISION_PATH, a_decision("The ruling, with a typo: teh."))
+    commit(tmp_path, "the ruling, marked", None)
+    git(tmp_path, "checkout", "-q", "-b", "request")
     write(tmp_path, f"{change_record_folder(CORRECTING_CHANGE)}/fix.md", a_change(CORRECTING_CHANGE, "corrected"))
     write(tmp_path, f"{change_record_folder(ALTERING_CHANGE)}/alter.md", a_change(ALTERING_CHANGE, "altered"))
-    commit(tmp_path, "the ruling, marked", None)
+    commit(tmp_path, "the Changes", None)
     return tmp_path
+
+
+def merge_into_main(root: Path) -> None:
+    """Merge the request's branch into the default branch by merge commit, and open a later branch from there."""
+    git(root, "checkout", "-q", "main")
+    git(root, "merge", "-q", "--no-ff", "-m", "merge the request", "request")
+    git(root, "checkout", "-q", "-b", "later")
 
 
 def correct(root: Path, change_uuid: str | None, body: str = "The ruling, with the typo fixed: the.") -> str:
@@ -263,6 +273,44 @@ class TestASignedChangeRecord:
             mark=load_yaml(next(line for line in text.splitlines() if line.startswith("ratified:")))["ratified"],
         )
         assert check_mark_corrections(marked, [summary]) == []
+
+    def summary(self, root: Path) -> DocumentSummary:
+        text = (root / self.RECORD).read_text(encoding="utf-8")
+        mark = load_yaml(next(line for line in text.splitlines() if line.startswith("ratified:")))["ratified"]
+        return DocumentSummary(
+            path=self.RECORD, kind_name="change", cited_as="change", slug="fix", document_uuid=CORRECTING_CHANGE, mark=mark
+        )
+
+    def test_a_correction_made_before_the_change_merged_still_holds_after(self, marked: Path) -> None:
+        self.signed(marked, "An account with a vauge word.")
+        commit(marked, "sign the Change", CORRECTING_CHANGE)
+        self.signed(marked, "An account with a vague word.")
+        fixed = commit(marked, "correct the Change", CORRECTING_CHANGE)
+        record_correction(marked, self.RECORD, fixed)
+        commit(marked, "name the correction", CORRECTING_CHANGE)
+        merge_into_main(marked)
+        assert check_mark_corrections(marked, [self.summary(marked)]) == []
+
+    def test_a_correction_made_after_the_change_merged_is_refused(self, marked: Path) -> None:
+        self.signed(marked, "An account with a vauge word.")
+        commit(marked, "sign the Change", CORRECTING_CHANGE)
+        merge_into_main(marked)
+        self.signed(marked, "An account with a vague word.")
+        fixed = commit(marked, "correct the merged Change", CORRECTING_CHANGE)
+        with pytest.raises(InvalidArgument, match="after this Change merged"):
+            record_correction(marked, self.RECORD, fixed)
+
+    def test_lint_reports_a_named_correction_made_after_the_change_merged(self, marked: Path) -> None:
+        self.signed(marked, "An account with a vauge word.")
+        commit(marked, "sign the Change", CORRECTING_CHANGE)
+        merge_into_main(marked)
+        self.signed(marked, "An account with a vague word.")
+        fixed = commit(marked, "correct the merged Change", CORRECTING_CHANGE)
+        text = (marked / self.RECORD).read_text(encoding="utf-8")
+        write(marked, self.RECORD, text.replace('"2027-01-02T02:03:14.082Z"}', f'"2027-01-02T02:03:14.082Z", corrected_in: [{fixed}]}}'))
+        findings = check_mark_corrections(marked, [self.summary(marked)])
+        assert [finding.check_id for finding in findings] == ["MARK_CORRECTION"]
+        assert "after this Change merged" in findings[0].message
 
     def test_an_edit_under_another_change_is_refused(self, marked: Path) -> None:
         self.signed(marked, "An account.")

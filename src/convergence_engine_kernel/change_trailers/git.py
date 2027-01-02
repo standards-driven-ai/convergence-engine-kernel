@@ -215,6 +215,35 @@ def unpushed_commits(root: Path, head: str) -> frozenset[str]:
     return frozenset(run(root, "rev-list", head, "--not", "--remotes", "--").split())
 
 
+# Marks the lines of `git log` output that name a commit, apart from the paths `--name-only` lists after each.
+COMMIT_LINE_PREFIX = "commit "
+
+
+def sealing_commit(root: Path, path: str, branch: str) -> str | None:
+    """The commit on `branch`'s first-parent line that first held the file at `path`: a merge, whose change is read against
+    its first parent, or a commit made there directly. None while the file has not reached it, or when git cannot tell."""
+    status, output = run_status(
+        root,
+        "log",
+        "--first-parent",
+        "--diff-merges=first-parent",
+        "--diff-filter=A",
+        "--name-only",
+        f"--format={COMMIT_LINE_PREFIX}%H",
+        branch,
+        "--",
+        path,
+    )
+    commits = [line.removeprefix(COMMIT_LINE_PREFIX) for line in output.splitlines() if line.startswith(COMMIT_LINE_PREFIX)]
+    return commits[-1] if status == 0 and commits else None
+
+
+def is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+    """Whether `ancestor` is `descendant` or in its history."""
+    status, _ = run_status(root, "merge-base", "--is-ancestor", ancestor, descendant)
+    return status == 0
+
+
 def merge_base(root: Path, first: str, second: str) -> str | None:
     code, output = run_status(root, "merge-base", first, second)
     return output.strip() if code == 0 else None
