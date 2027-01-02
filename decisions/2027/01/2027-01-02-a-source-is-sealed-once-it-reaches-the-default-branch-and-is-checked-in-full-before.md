@@ -26,7 +26,7 @@ Its fields, home and rules: `artifact-types/registry.md` § Source.
 
 ## Rationale
 
-A source is sealed so that what others cite keeps meaning what it meant; nothing cites a source before it merges, so sealing it from its first commit only blocks fixes while nothing relies on it. The default branch is where it is first relied on, and the first-parent line records when it arrived. Privacy and the other checks guard what reaches the default branch; a source that skipped them would carry what they bar into every repository that reads it, so it is checked in full before it is sealed.
+A source is sealed so that what others cite keeps meaning what it meant; nothing on the default branch relies on a source before it merges, so sealing it from its first commit only blocks fixes made before anything there relies on it. The default branch is where it is first relied on, and the first-parent line records when it arrived. Privacy and the other checks guard what reaches the default branch; a source that skipped them would carry what they bar into every repository that reads it, so it is checked in full before it is sealed.
 
 **When to revisit:** when a received item must be kept though it fails a check that cannot be met by leaving part of it out.
 

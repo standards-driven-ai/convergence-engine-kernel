@@ -455,7 +455,7 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     _add_scope_argument(fact)
 
     source = kinds.add_parser(
-        "source", help="a source saved as received, at sources/{YYYY}/{MM}/{DD}/{slug}.md; never edited once committed"
+        "source", help="a source saved as received, at sources/{YYYY}/{MM}/{DD}/{slug}.md; never edited once it reaches the default branch"
     )
     source.add_argument("--slug", required=True, help="words joined by hyphens; the folders name the UTC day its UUID is minted")
     source.add_argument("--title", required=True, help="what the source is, in a few words; becomes its H1")

@@ -1,5 +1,5 @@
-"""A source is never edited once saved (`artifact-types/registry.md` § Source;
-`decision:2027-01-01-the-kernel-declares-the-source-kind-and-a-fact-cites-only-sources`).
+"""A source is sealed once it reaches the default branch (`artifact-types/registry.md` § Source;
+`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before`).
 
 What a source holds after its header is what was received. It is linted and checked on its branch, where it may still be
 edited, and sealed once it reaches the default branch: from then its text there must equal the text it held when it first
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from convergence_engine_kernel.lint.checks import DocumentSummary
 
 # Marks the lines of `git log` output that name a commit, apart from the paths `--name-only` lists after each.
-COMMIT_LINE = "commit "
+COMMIT_LINE_PREFIX = "commit "
 
 
 def received_text_changed(saved_text: str, current_text: str) -> bool:
@@ -41,12 +41,12 @@ def sealing_commit(root: Path, path: str, default_branch: str) -> str | None:
         "--diff-merges=first-parent",
         "--diff-filter=A",
         "--name-only",
-        f"--format={COMMIT_LINE}%H",
+        f"--format={COMMIT_LINE_PREFIX}%H",
         default_branch,
         "--",
         path,
     )
-    commits = [line.removeprefix(COMMIT_LINE) for line in output.splitlines() if line.startswith(COMMIT_LINE)]
+    commits = [line.removeprefix(COMMIT_LINE_PREFIX) for line in output.splitlines() if line.startswith(COMMIT_LINE_PREFIX)]
     return commits[-1] if status == 0 and commits else None
 
 

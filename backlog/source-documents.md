@@ -50,6 +50,7 @@ Open, each waiting on a ruling or on work named here:
 - **Workspace topics**, which need a vocabulary a workspace holds and the kernel reads.
 - **More subject kinds** than Decisions, Changes and backlog items, each a `bears_on_{plural}` field added when a source needs it.
 - **Binary items** (a PDF, an image) have no Markdown body; a source of one needs a file the document owns beside it.
+- **Marking an omission.** A source whose received text fails a check is fixed before it reaches the default branch, which may mean leaving part of it out (`decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before` § Decision, 2). Nothing yet says how a source shows what it leaves out, so a reader would take its text as all that was received. Candidate: a visible placeholder naming the check that required the omission.
 - **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
 
 ### Where It Came From

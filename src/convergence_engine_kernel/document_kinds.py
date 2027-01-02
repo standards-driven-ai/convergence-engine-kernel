@@ -481,7 +481,7 @@ def folder_document_kind(kinds: DocumentKinds) -> DocumentKind:
     return found[0]
 
 
-# A source is what a tool saved as received, never edited once saved (artifact-types/registry.md § Source).
+# A source is what a tool saved as received, never edited once it reaches the default branch (artifact-types/registry.md § Source).
 SOURCE_KIND = "source"
 GRANT_KIND = "grant"
 MEMBER_KIND = "member"
