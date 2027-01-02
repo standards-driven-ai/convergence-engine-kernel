@@ -6,7 +6,7 @@ document_schema_version: 2
 scope: {scope_kind: repository-wide}
 concerns: [sourcing, decision-records]
 written_by: {agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: high}
-covers_documents: [{document_uuid: 8d5184cc-5833-47d8-9829-ca540035f1b4, effect: added}, {document_uuid: 602611bc-1d4d-4350-8c68-54c3dad18604, effect: added}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}, {document_uuid: f08474f1-bad5-4b1c-a301-064b09226542, effect: altered}]
+covers_documents: [{document_uuid: 8d5184cc-5833-47d8-9829-ca540035f1b4, effect: added}, {document_uuid: 602611bc-1d4d-4350-8c68-54c3dad18604, effect: added}, {document_uuid: c9b2d606-3378-4e04-9f80-bdc87e7beeef, effect: altered}]
 requested_in: member-request
 ---
 
