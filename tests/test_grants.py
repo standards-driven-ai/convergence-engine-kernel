@@ -62,7 +62,13 @@ WORKSPACE = fixed_uuid(801, 4)
 CAPABILITIES = frozenset({"ratify-decision", "ratify-result", "grant-capability", "raise-objection"})
 EFFECTS = frozenset({"allow", "deny"})
 SCOPES = frozenset({"repository-wide", "standard-module"})
-SOURCE = "https://example.invalid/review/1"
+
+
+def stated_on(day: datetime.date) -> str:
+    """When the member gave the approval: midday in UTC on the day it is ratified."""
+    return f"{day.isoformat()}T12:00:00Z"
+
+
 KERNEL_CAPABILITIES = read_vocabulary("capabilities")
 
 
@@ -627,11 +633,11 @@ def grant_text(grant_uuid: str, slug: str, holder: str, basis: str, statements: 
     )
 
 
-ROOT_MARK = f"{{member_uuid: {ROOT_HOLDER}, capability: grant-capability, ratified_on: 2026-12-07, source: {SOURCE}}}"
+ROOT_MARK = f'{{member_uuid: {ROOT_HOLDER}, capability: grant-capability, ratified_on: 2026-12-07, stated_at: "2026-12-07T12:00:00Z"}}'
 GIVEN_MARK = (
     f"{{member_uuid: {ROOT_HOLDER}, capability: grant-capability, "
     f'grant: {{document_kind: grant, document_uuid: {ROOT_GRANT}, document_title: "A grant"}}, '
-    f"covered_as: {{concerns: []}}, ratified_on: 2026-12-07, source: {SOURCE}}}"
+    f'covered_as: {{concerns: []}}, ratified_on: 2026-12-07, stated_at: "2026-12-07T12:00:00Z"}}'
 )
 ALL_STATEMENT = "  - {effect: allow, capabilities: [ratify-decision, grant-capability, raise-objection]}\n"
 VOCABULARY_STATEMENT = "  - {effect: allow, capabilities: [ratify-decision], within: {concerns: [vocabulary]}}\n"
@@ -715,7 +721,7 @@ def delegate_mark(grant_uuid: str = DELEGATED_GRANT, concerns: str = "[vocabular
     return (
         f"{{member_uuid: {DELEGATE}, capability: ratify-decision, "
         f'grant: {{document_kind: grant, document_uuid: {grant_uuid}, document_title: "A grant"{workspace}}}, '
-        f"covered_as: {{concerns: {concerns}}}, ratified_on: 2026-12-08, source: {SOURCE}}}"
+        f'covered_as: {{concerns: {concerns}}}, ratified_on: 2026-12-08, stated_at: "2026-12-08T12:00:00Z"}}'
     )
 
 
@@ -739,7 +745,9 @@ class TestLintInAWorkspace:
         assert ids(run_lint(workspace, frozenset())) == []
 
     def test_a_mark_without_a_grant_on_or_after_the_cutoff_warns(self, workspace: Path) -> None:
-        ungranted_mark = f"{{member_uuid: {DELEGATE}, capability: ratify-decision, ratified_on: 2026-12-08, source: {SOURCE}}}"
+        ungranted_mark = (
+            f'{{member_uuid: {DELEGATE}, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T12:00:00Z"}}'
+        )
         write(workspace, "decisions/2026/12/2026-12-08-a-ruling.md", decision_record("2026-12-08-a-ruling", ungranted_mark))
         assert run_lint(workspace) == []
         write(workspace, ".engine-lint.yaml", WORKSPACE_LINT + "grants_required_from_on: 2026-12-08\n")
@@ -968,7 +976,12 @@ class TestRatify:
     def test_a_decision_is_signed_under_a_grant_and_lints_clean(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        assert self.ratify(workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), SOURCE, DELEGATED_GRANT)) == []
+        assert (
+            self.ratify(
+                workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), stated_on(datetime.date(2026, 12, 8)), DELEGATED_GRANT)
+            )
+            == []
+        )
         text = (workspace / path).read_text()
         assert f"grant: {{document_kind: grant, document_uuid: {DELEGATED_GRANT}" in text and "covered_as: {concerns: [vocabulary]}" in text
         assert run_lint(workspace, frozenset({path})) == []
@@ -978,7 +991,9 @@ class TestRatify:
         write(workspace, path, decision_record("2026-12-08-a-ruling", concerns="[privacy]"))
         before = (workspace / path).read_text()
         with pytest.raises(InvalidArgument, match="does not allow"):
-            self.ratify(workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), SOURCE, DELEGATED_GRANT))
+            self.ratify(
+                workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), stated_on(datetime.date(2026, 12, 8)), DELEGATED_GRANT)
+            )
         assert (workspace / path).read_text() == before
 
     def test_a_root_is_signed_by_its_holder_under_no_grant(self, workspace: Path) -> None:
@@ -997,10 +1012,12 @@ class TestRatify:
             ),
         )
         with pytest.raises(InvalidArgument, match="own holder"):
-            self.ratify(workspace, path, Ratification(DELEGATE, DAY, SOURCE))
+            self.ratify(workspace, path, Ratification(DELEGATE, DAY, stated_on(DAY)))
         with pytest.raises(InvalidArgument, match="names no grant"):
-            self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, SOURCE, ROOT_GRANT))
-        assert self.ratify(workspace, path, Ratification(ROOT_HOLDER, datetime.date(2026, 12, 9), SOURCE)) == []
+            self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, stated_on(DAY), ROOT_GRANT))
+        assert (
+            self.ratify(workspace, path, Ratification(ROOT_HOLDER, datetime.date(2026, 12, 9), stated_on(datetime.date(2026, 12, 9)))) == []
+        )
         assert run_lint(workspace) == []
 
     def test_a_grant_to_another_member_is_signed_under_the_signers_grant(self, workspace: Path) -> None:
@@ -1014,17 +1031,23 @@ class TestRatify:
             ),
         )
         with pytest.raises(InvalidArgument, match="beyond what"):
-            self.ratify(workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), SOURCE, DELEGATED_GRANT))
-        assert self.ratify(workspace, path, Ratification(ROOT_HOLDER, datetime.date(2026, 12, 8), SOURCE, ROOT_GRANT)) == []
+            self.ratify(
+                workspace, path, Ratification(DELEGATE, datetime.date(2026, 12, 8), stated_on(datetime.date(2026, 12, 8)), DELEGATED_GRANT)
+            )
+        assert (
+            self.ratify(
+                workspace, path, Ratification(ROOT_HOLDER, datetime.date(2026, 12, 8), stated_on(datetime.date(2026, 12, 8)), ROOT_GRANT)
+            )
+            == []
+        )
         assert run_lint(workspace) == []
 
     def test_a_null_grant_after_the_cutoff_is_written_with_a_warning(self, workspace: Path) -> None:
         write(workspace, ".engine-lint.yaml", WORKSPACE_LINT + "grants_required_from_on: 2026-12-08\n")
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        stated = Ratification(DELEGATE, datetime.date(2026, 12, 8), None, stated_at="2026-12-08T06:00:00-12:00")
+        stated = Ratification(DELEGATE, datetime.date(2026, 12, 8), "2026-12-08T06:00:00-12:00")
         assert len(self.ratify(workspace, path, stated)) == 1
-        assert "source" not in (workspace / path).read_text().split("ratified:", 1)[1].splitlines()[0]
         assert "quote" not in (workspace / path).read_text()
         assert 'stated_at: "2026-12-08T18:00:00Z"' in (workspace / path).read_text()
 
@@ -1037,26 +1060,26 @@ class TestRatify:
     )
     def test_what_cannot_be_ratified_is_refused(self, workspace: Path, document: str, expected: str) -> None:
         with pytest.raises(InvalidArgument, match=expected):
-            self.ratify(workspace, document, Ratification(ROOT_HOLDER, DAY, SOURCE))
+            self.ratify(workspace, document, Ratification(ROOT_HOLDER, DAY, stated_on(DAY)))
 
     def test_a_decision_inside_a_standard_module_is_ratified(self, workspace: Path) -> None:
         path = "standard-modules/a-module/decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, "standard-modules/a-module/module.yaml", "module_slug: a-module\n")
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T10:00:00Z"))
+        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, "2026-12-07T10:00:00Z"))
         assert 'stated_at: "2026-12-07T10:00:00Z"' in (workspace / path).read_text()
 
     def test_a_decision_under_standard_modules_without_a_module_is_refused(self, workspace: Path) -> None:
         path = "standard-modules/a-module/decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
         with pytest.raises(InvalidArgument, match="not a governed document"):
-            self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T10:00:00Z"))
+            self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, "2026-12-07T10:00:00Z"))
 
     def test_a_later_mark_replaces_the_earlier_while_the_document_is_unmerged(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T10:00:00Z"))
-        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T11:00:00Z"))
+        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, "2026-12-07T10:00:00Z"))
+        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, "2026-12-07T11:00:00Z"))
         text = (workspace / path).read_text()
         assert text.count("ratified:") == 1
         assert 'stated_at: "2026-12-07T11:00:00Z"' in text and "10:00:00Z" not in text
@@ -1064,7 +1087,7 @@ class TestRatify:
     def test_a_mark_already_on_the_default_branch_is_sealed_and_never_replaced(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T10:00:00Z"))
+        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, "2026-12-07T10:00:00Z"))
         for command in (
             ["init", "-q", "-b", "main"],
             ["add", "-A"],
@@ -1072,7 +1095,7 @@ class TestRatify:
         ):
             subprocess.run(["git", "-C", str(workspace), *command], check=True, capture_output=True)
         with pytest.raises(InvalidArgument, match="sealed"):
-            self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T11:00:00Z"))
+            self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, "2026-12-07T11:00:00Z"))
 
     def test_a_draft_on_the_default_branch_may_still_be_marked(self, workspace: Path) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
@@ -1083,7 +1106,7 @@ class TestRatify:
             ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"],
         ):
             subprocess.run(["git", "-C", str(workspace), *command], check=True, capture_output=True)
-        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, None, stated_at="2026-12-07T10:00:00Z"))
+        self.ratify(workspace, path, Ratification(ROOT_HOLDER, DAY, "2026-12-07T10:00:00Z"))
         assert "ratified:" in (workspace / path).read_text()
 
     def test_without_mark_takes_out_a_flow_or_block_mark_only(self) -> None:
@@ -1095,7 +1118,7 @@ class TestRatify:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
         with pytest.raises(InvalidArgument, match="cannot be checked"):
-            self.ratify(workspace, path, Ratification(DELEGATE, DAY, SOURCE, DELEGATED_GRANT, WORKSPACE))
+            self.ratify(workspace, path, Ratification(DELEGATE, DAY, stated_on(DAY), DELEGATED_GRANT, WORKSPACE))
 
     def test_the_mark_goes_before_the_relationships(self) -> None:
         for relationship in ("cites_decisions: []", "cites_backlog_items: []", "extends: []"):
@@ -1107,7 +1130,9 @@ class TestRatify:
             with_mark("no front matter", "ratified: {}\n")
 
     def test_the_mark_line_keeps_the_order_every_mark_keeps(self) -> None:
-        line = mark_line(Ratification(DELEGATE, DAY, SOURCE, DELEGATED_GRANT, WORKSPACE), "ratify-decision", "G", Coverage(None, None, ()))
+        line = mark_line(
+            Ratification(DELEGATE, DAY, stated_on(DAY), DELEGATED_GRANT, WORKSPACE), "ratify-decision", "G", Coverage(None, None, ())
+        )
         assert (
             line.index("member_uuid")
             < line.index("capability")
@@ -1120,20 +1145,58 @@ class TestRatify:
     def test_the_cli_ratifies_and_reports(self, workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
         path = "decisions/2026/12/2026-12-08-a-ruling.md"
         write(workspace, path, decision_record("2026-12-08-a-ruling"))
-        common = ["ratify", path, "--root", str(workspace), "--member-uuid", DELEGATE, "--source", SOURCE, "--date", "2026-12-08"]
-        assert document_main([*common, "--stated-at", "2026-12-08T06:00:00-12:00"]) == 2
+        common = ["ratify", path, "--root", str(workspace), "--member-uuid", DELEGATE, "--date", "2026-12-08"]
         stated = ["--stated-at", "2026-12-08T10:00:00Z"]
         with pytest.raises(SystemExit):
             document_main([*common, *stated, "--quote", "Approved."])  # a mark keeps no words of the approval
-        assert document_main([*common, *stated, "--grant-uuid", DELEGATED_GRANT]) == 2  # a stated approval records no source
-        without_source = [entry for entry in common if entry not in ("--source", SOURCE)]
-        assert document_main([*without_source, "--grant-uuid", DELEGATED_GRANT]) == 2  # a signature names where it was made
-        session = [*without_source, "--source", "https://host.invalid/code/session_01ABCDEF", "--grant-uuid", DELEGATED_GRANT]
-        assert document_main(session) == 2
+        assert document_main([*common, "--stated-at", "2026-12-07T23:00:00Z", "--grant-uuid", DELEGATED_GRANT]) == 2  # another day
         assert "ratified:" not in (workspace / path).read_text()
-        assert document_main([*common, "--grant-uuid", THIRD_GRANT]) == 2
-        assert document_main([*common, "--grant-uuid", DELEGATED_GRANT]) == 0
+        assert document_main([*common, *stated, "--grant-uuid", THIRD_GRANT]) == 2
+        assert document_main([*common, *stated, "--grant-uuid", DELEGATED_GRANT]) == 0
         assert capsys.readouterr().out.strip() == path
+        assert 'stated_at: "2026-12-08T10:00:00Z"' in (workspace / path).read_text()
+
+    def test_the_cli_needs_when_the_approval_was_given(self, workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        path = "decisions/2026/12/2026-12-08-a-ruling.md"
+        write(workspace, path, decision_record("2026-12-08-a-ruling"))
+        common = [
+            "ratify",
+            path,
+            "--root",
+            str(workspace),
+            "--member-uuid",
+            DELEGATE,
+            "--date",
+            "2026-12-08",
+            "--grant-uuid",
+            DELEGATED_GRANT,
+        ]
+        with pytest.raises(SystemExit) as stopped:
+            document_main(common)
+        assert stopped.value.code == 2 and "--stated-at" in capsys.readouterr().err
+        assert "ratified:" not in (workspace / path).read_text()
+
+    def test_the_cli_refuses_the_retired_source_flag_naming_stated_at(self, workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        path = "decisions/2026/12/2026-12-08-a-ruling.md"
+        write(workspace, path, decision_record("2026-12-08-a-ruling"))
+        arguments = [
+            "ratify",
+            path,
+            "--root",
+            str(workspace),
+            "--member-uuid",
+            DELEGATE,
+            "--date",
+            "2026-12-08",
+            "--grant-uuid",
+            DELEGATED_GRANT,
+        ]
+        with pytest.raises(SystemExit) as stopped:
+            document_main([*arguments, "--stated-at", "2026-12-08T10:00:00Z", "--source", "https://example.invalid/review/1"])
+        error = capsys.readouterr().err
+        assert stopped.value.code == 2
+        assert "--source is no longer taken: a mark records when the member gave the approval" in error and "give --stated-at" in error
+        assert "ratified:" not in (workspace / path).read_text()
 
 
 class TestCreate:
@@ -1215,6 +1278,17 @@ class TestRatifyWithoutLintConfiguration:
         (workspace / ".engine-lint.yaml").unlink()
         path = "grants/2026-12-09-a-new-root.md"
         write(workspace, path, grant_text(THIRD_GRANT, "2026-12-09-a-new-root", ROOT_HOLDER, "bootstrap", ALL_STATEMENT, None))
-        arguments = ["ratify", path, "--root", str(workspace), "--member-uuid", ROOT_HOLDER, "--source", SOURCE, "--date", "2026-12-09"]
+        arguments = [
+            "ratify",
+            path,
+            "--root",
+            str(workspace),
+            "--member-uuid",
+            ROOT_HOLDER,
+            "--stated-at",
+            "2026-12-09T12:00:00Z",
+            "--date",
+            "2026-12-09",
+        ]
         assert document_main(arguments) == 0
         assert "capability: grant-capability, ratified_on: 2026-12-09" in (workspace / path).read_text()

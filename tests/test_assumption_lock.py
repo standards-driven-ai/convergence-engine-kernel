@@ -35,8 +35,8 @@ OWNER = fixed_uuid(51, 4)
 OTHER = fixed_uuid(52, 4)
 OLD = fixed_uuid(61, 4)
 NEW = fixed_uuid(62, 4)
-MARK = {"member_uuid": OWNER, "capability": "allow-unasked-overturns", "ratified_on": "2026-12-31", "source": "a/b.md"}
-ACCEPTED = {"member_uuid": OWNER, "capability": "accept-assumption", "ratified_on": "2026-12-31", "source": "a/b.md"}
+MARK = {"member_uuid": OWNER, "capability": "allow-unasked-overturns", "ratified_on": "2026-12-31", "stated_at": "2026-12-31T12:00:00Z"}
+ACCEPTED = {"member_uuid": OWNER, "capability": "accept-assumption", "ratified_on": "2026-12-31", "stated_at": "2026-12-31T12:00:00Z"}
 OPTIONS = kernel_options()
 
 

@@ -52,8 +52,11 @@ AUTHORS = "## Authors and Contributors\n\n- **Authors:** `00000000-0000-4000-800
 RATIONALE = "## Rationale\n\nBecause.\n\n**When to revisit:** never.\n\n"
 TWO_OPTIONS = "### One\n\n### Two\n\n"
 SECTIONS = f"\n## Challenge Statement\n\n## Decision\n\n{RATIONALE}## Options Considered\n\n{TWO_OPTIONS}## Consequences\n\n{AUTHORS}"
-MARK = f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, source: https://example.invalid/review/1}}\n"
-STATED_MARK = MARK.replace(", source: https://example.invalid/review/1", "")  # a stated approval names no source
+MARK = (
+    f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, "
+    "stated_at: 2026-11-26T10:00:00Z}\n"
+)
+MARK_WITHOUT_TIME = MARK.replace(", stated_at: 2026-11-26T10:00:00Z", "")  # for the tests that give the mark a time of their own
 
 
 def decision_text(front_matter: str = HEADER, body: str | None = None) -> str:
@@ -156,7 +159,7 @@ class TestCheckDocument:
         assert check_decision(decision_text(front_matter)) == expected
 
     def test_decided_in_is_no_longer_a_field(self) -> None:
-        # Where a ruling was made is the ratification mark's source (decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant).
+        # A Decision records no place where it was ruled; its mark records when the member gave the approval (stated_at).
         assert check_decision(decision_text(HEADER + 'decided_in: "https://example.invalid/pull/1"\n')) == ["FIELDS_ALLOWED"]
 
     def test_an_earlier_slug_form_is_refused(self) -> None:
@@ -356,27 +359,34 @@ class TestRatificationMark:
         assert check_ids(result.findings) == ["RATIFICATION_MARK"]
         assert result.summary is not None and not result.summary.ratified
 
-    @pytest.mark.parametrize("source", ['"docs/plans/a.md"', "decision:2026-11-20-earlier", '"`decision:2026-11-20-earlier`"'])
-    def test_a_source_may_name_a_path_or_a_document(self, source: str) -> None:
-        assert check_decision(decision_text(HEADER + MARK.replace("https://example.invalid/review/1", source))) == []
+    @pytest.mark.parametrize("source", ["https://example.invalid/review/1", '"docs/plans/a.md"', "decision:2026-11-20-earlier"])
+    def test_a_mark_carrying_source_is_refused_naming_stated_at(self, source: str) -> None:
+        located = LocatedDocument(kind=DECISION, expected_slug=DECISION_SLUG)
+        text = decision_text(HEADER + MARK.replace("}\n", f", source: {source}}}\n"))
+        result = check_document("d.md", located, text, VOCABULARIES, VERSIONS)
+        assert [finding.check_id for finding in result.findings] == ["RATIFICATION_MARK"]
+        assert "source is no longer recorded" in result.findings[0].message and "stated_at" in result.findings[0].message
+        assert result.summary is not None and not result.summary.ratified
+
+    def test_a_mark_with_its_time_and_no_source_is_accepted(self) -> None:
+        assert check_decision(decision_text(HEADER + MARK)) == []
 
     def test_a_stated_approval_keeps_no_quote_and_names_the_migration(self) -> None:
-        stated = STATED_MARK.replace("}\n", ', stated_at: 2026-11-26T10:00:00Z, quote: "Ratified."}\n')
+        stated = MARK_WITHOUT_TIME.replace("}\n", ', stated_at: 2026-11-26T10:00:00Z, quote: "Ratified."}\n')
         located = LocatedDocument(kind=DECISION, expected_slug=DECISION_SLUG)
         findings = check_document("d.md", located, decision_text(HEADER + stated), VOCABULARIES, VERSIONS).findings
         assert check_ids(findings) == ["RATIFICATION_MARK"]
         assert "quote is no longer recorded" in findings[0].message and "engine-migrate" in findings[0].message
 
     def test_a_stated_approval_records_its_time(self) -> None:
-        stated = STATED_MARK.replace("}\n", ", stated_at: 2026-11-26T23:30:00Z}\n")
+        stated = MARK_WITHOUT_TIME.replace("}\n", ", stated_at: 2026-11-26T23:30:00Z}\n")
         located = LocatedDocument(kind=DECISION, expected_slug=DECISION_SLUG)
         result = check_document("d.md", located, decision_text(HEADER + stated), VOCABULARIES, VERSIONS)
         assert result.findings == [] and result.summary is not None and result.summary.ratified
-        assert result.summary.sources == ()
 
     @pytest.mark.parametrize("stated_at", ["2026-11-26T06:00:00-12:00", "2026-11-26T10:00:00+05:30", "2026-11-26T10:00:00-00:01"])
     def test_a_stated_time_with_another_offset_is_not_in_utc(self, stated_at: str) -> None:
-        stated = STATED_MARK.replace("}\n", f", stated_at: {stated_at}}}\n")
+        stated = MARK_WITHOUT_TIME.replace("}\n", f", stated_at: {stated_at}}}\n")
         located = LocatedDocument(kind=DECISION, expected_slug=DECISION_SLUG)
         findings = check_document("d.md", located, decision_text(HEADER + stated), VOCABULARIES, VERSIONS).findings
         assert [(finding.check_id, finding.message) for finding in findings] == [
@@ -385,11 +395,11 @@ class TestRatificationMark:
 
     @pytest.mark.parametrize("stated_at", ["2026-11-26T10:00:00Z", "2026-11-26T10:00:00+00:00", '"2026-11-26T10:00:00Z"'])
     def test_a_stated_time_in_utc_is_accepted_however_written(self, stated_at: str) -> None:
-        stated = STATED_MARK.replace("}\n", f", stated_at: {stated_at}}}\n")
+        stated = MARK_WITHOUT_TIME.replace("}\n", f", stated_at: {stated_at}}}\n")
         assert check_decision(decision_text(HEADER + stated)) == []
 
     def test_a_stated_time_falls_on_ratified_on_in_utc(self) -> None:
-        stated = STATED_MARK.replace("}\n", ", stated_at: 2026-11-26T19:30:00-12:00}\n")
+        stated = MARK_WITHOUT_TIME.replace("}\n", ", stated_at: 2026-11-26T19:30:00-12:00}\n")
         assert sorted(check_decision(decision_text(HEADER + stated))) == ["RATIFICATION_MARK", "TIME_IN_UTC"]
 
     @pytest.mark.parametrize(
@@ -406,7 +416,7 @@ class TestRatificationMark:
     )
     def test_each_statement_breach_is_found(self, statement: str) -> None:
         located = LocatedDocument(kind=DECISION, expected_slug=DECISION_SLUG)
-        text = decision_text(HEADER + STATED_MARK.replace("}\n", statement + "}\n"))
+        text = decision_text(HEADER + MARK_WITHOUT_TIME.replace("}\n", statement + "}\n"))
         assert check_ids(check_document("d.md", located, text, VOCABULARIES, VERSIONS).findings) == ["RATIFICATION_MARK"]
 
     @pytest.mark.parametrize(
@@ -421,16 +431,9 @@ class TestRatificationMark:
                 f"ratify-decision, grant: {{document_kind: member, document_uuid: {fixed_uuid(71, 4)}, document_title: X}},",
             ),
             ("ratified_on: 2026-11-26", "ratified_on: soon"),
-            ("source: https://example.invalid/review/1", "source: ''"),
-            ("source: https://example.invalid/review/1", "source: in session"),
-            (", source: https://example.invalid/review/1", ""),
-            ("source: https://example.invalid/review/1", "source: https://host.invalid/code/session_01JAAAAAAAAAAAAAAAAAAAAAAA"),
-            ("source: https://example.invalid/review/1", "source: https://host.invalid/sessions/42"),
-            ("source: https://example.invalid/review/1", "source: https://host.invalid/review?session_id=42"),
-            (
-                "source: https://example.invalid/review/1",
-                "source: https://example.invalid/review/1, stated_at: 2026-11-26T10:00:00Z",
-            ),
+            (", stated_at: 2026-11-26T10:00:00Z", ""),
+            ("stated_at: 2026-11-26T10:00:00Z", "stated_at: 2026-11-26T10:00:00Z, source: https://example.invalid/review/1"),
+            ("stated_at: 2026-11-26T10:00:00Z", "stated_at: 2026-11-26T10:00:00Z, source: https://host.invalid/code/session_01JAAAAA"),
         ],
     )
     def test_each_breach_is_found(self, change: tuple[str, str]) -> None:
@@ -804,13 +807,11 @@ class TestRepository:
         assert [finding.path for finding in text_checks.check_own_files_cited_by_path("a.md", text)] == ["a.md:1"]
         assert [finding.path for finding in text_checks.check_own_files_cited_by_path("a.md", text, "git.example.invalid")] == ["a.md:2"]
 
-    def test_a_marks_source_must_resolve(self, engine_repository: Path, document_minter: Callable[[], str]) -> None:
+    def test_a_mark_carrying_source_is_refused_in_a_repository(self, engine_repository: Path, document_minter: Callable[[], str]) -> None:
         path = create_decision(engine_repository, datetime.date(2026, 11, 25), "r", "R", ["vocabulary"], document_minter)
-        unresolved = MARK.replace("https://example.invalid/review/1", "decision:2026-11-20-missing")
-        path.write_text(path.read_text().replace("concerns: [vocabulary]\n", "concerns: [vocabulary]\n" + unresolved))
-        assert check_ids(lint(engine_repository)) == ["REF_RESOLVES"]
-        path.write_text(path.read_text().replace("decision:2026-11-20-missing", "docs/missing.md"))
-        assert check_ids(lint(engine_repository)) == ["REF_RESOLVES"]
+        sourced = MARK.replace("}\n", ", source: decision:2026-11-20-missing}\n")
+        path.write_text(path.read_text().replace("concerns: [vocabulary]\n", "concerns: [vocabulary]\n" + sourced))
+        assert check_ids(lint(engine_repository)) == ["RATIFICATION_MARK"]
 
     def test_findings_from_several_files_are_combined_and_sorted(self, engine_repository: Path) -> None:
         (engine_repository / "decisions/2026/11").mkdir(parents=True)

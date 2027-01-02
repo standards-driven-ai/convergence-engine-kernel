@@ -32,7 +32,8 @@ from tests.change_trailers_repository import DOCUMENT_UUID, OTHER_DOCUMENT_UUID,
 REQUIRED = MergePolicy(changes_required=True)
 SQUASH = MergePolicy(changes_required=True, squash_merge_allowed=True)
 RATIFIED = (
-    "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2026-12-15, source: x/y}\n"
+    "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2026-12-15, "
+    "stated_at: 2026-12-15T12:00:00Z}\n"
 )
 C1, C2, C3 = change_uuid(1), change_uuid(2), change_uuid(3)
 

@@ -185,7 +185,11 @@ class TestRealizations:
 
 class TestDisclosure:
     MARK = RatificationMark(
-        fixed_uuid(70, 4), "permit-workspace-content", None, datetime.date(2026, 11, 27), "https://example.invalid/review/1"
+        fixed_uuid(70, 4),
+        "permit-workspace-content",
+        None,
+        datetime.date(2026, 11, 27),
+        datetime.datetime(2026, 11, 27, 12, tzinfo=datetime.UTC),
     )
 
     def test_framework_content_may_be_sent(self) -> None:
@@ -622,7 +626,7 @@ GRANTED_PERMISSION: dict[str, Any] = {
     "grant": {"document_kind": "grant", "document_uuid": OWNER_ROOT, "document_title": "A grant"},
     "covered_as": {"concerns": []},
 }
-OWNER_ROOT_MARK = f"{{member_uuid: {OWNER}, capability: grant-capability, ratified_on: 2026-11-27, source: https://example.invalid/r}}"
+OWNER_ROOT_MARK = f'{{member_uuid: {OWNER}, capability: grant-capability, ratified_on: 2026-11-27, stated_at: "2026-11-27T12:00:00Z"}}'
 OWNER_DOCUMENTS = {
     "members/owner.md": member_text(OWNER, "owner"),
     "grants/2026-11-27-own-content.md": grant_text(

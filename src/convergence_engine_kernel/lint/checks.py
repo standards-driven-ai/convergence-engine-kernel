@@ -17,13 +17,13 @@ from convergence_engine_kernel.document_kinds import (
     RATIFIED_COVERAGE_FIELD,
     RATIFIED_FIELDS,
     RATIFIED_GRANT_FIELD,
-    RATIFIED_SOURCE_FIELD,
     RATIFIED_STATEMENT_FIELD,
     READ_AT_COMMIT_FIELD,
     REFERENCE_OBJECT_FIELDS,
     REFERENCE_OBJECT_OPTIONAL_FIELDS,
     RELATIONSHIP_FIELDS,
     RETIRED_MARK_FIELDS,
+    RETIRED_MARK_SOURCE_FIELD,
     RUN_LOG_FILE_NAME,
     RUN_LOG_OPTIONAL_FIELDS,
     RUN_LOG_REQUIRED_FIELDS,
@@ -121,7 +121,6 @@ class DocumentSummary:
     unsigned_sealed: bool = False
     decided_on: datetime.date | None = None
     headings: frozenset[str] = frozenset()
-    sources: tuple[str, ...] = ()
     stated_paths: tuple[tuple[str, str], ...] = ()  # (field, path) for every field the kind types `paths`
     mark: Mapping[str, Any] | None = None  # a well-formed `ratified` mark, as written
     # The scope it states, or, for a kind with no `scope` field, the one where it sits gives it; None when unreadable.
@@ -204,11 +203,12 @@ def is_lint_check(value: Any) -> bool:
 
 
 def source_problem(value: Any) -> str | None:
-    """A mark's `source` names where it was signed: a URL, a repository path, or a cited document; never a session."""
+    """A `source` naming where something is shown (a Change's `guardrail_passed`): a URL, a repository path, or a cited
+    document; never a session."""
     if not is_text(value):
-        return "must name, on one line, where the member signed"
+        return "must name, on one line, where it is shown"
     if SESSION_REFERENCE.search(value):
-        return "never names a session's ID or address: a mark holds the time, the member and the words"
+        return "never names a session's ID or address"
     if _URL.match(value) or CITATION_PATTERN.match(value) or ("/" in value and is_repository_path(value)):
         return None
     return "must be a URL, a repository path, or a cited document (`kind:slug`), so it resolves"
@@ -285,33 +285,29 @@ class RatificationMark:
     capability: str
     grant: Mapping[str, Any] | None
     ratified_on: datetime.date
-    source: str | None
-    stated_at: datetime.datetime | None = None
+    stated_at: datetime.datetime
     covered_as: Mapping[str, Any] | None = None
 
 
 def mark_problems(mark: Any, capability: str | None) -> list[str]:
     """What is wrong with a mark, each as a phrase; empty when it is well formed.
 
-    `{member_uuid, capability, ratified_on, source}`; in a workspace also `grant` and `covered_as`, together. A mark made by the
-    member stating the approval to an agent holds `stated_at` (the statement's time, in UTC) in place of `source`; signing
-    later proves it. No mark names a session or keeps the member's words.
+    `{member_uuid, capability, ratified_on, stated_at}`, `stated_at` being when the member gave the approval (stated to an
+    agent or given by running the tool), in UTC; signing later proves it. In a workspace also `grant` and `covered_as`,
+    together. No mark names where it was signed, names a session or keeps the member's words.
     """
-    allowed = {
-        *RATIFIED_FIELDS,
-        RATIFIED_GRANT_FIELD,
-        RATIFIED_SOURCE_FIELD,
-        RATIFIED_STATEMENT_FIELD,
-        RATIFIED_COVERAGE_FIELD,
-        RATIFIED_CORRECTIONS_FIELD,
-    }
+    allowed = {*RATIFIED_FIELDS, RATIFIED_GRANT_FIELD, RATIFIED_COVERAGE_FIELD, RATIFIED_CORRECTIONS_FIELD}
     if isinstance(mark, dict) and (retired := [name for name in RETIRED_MARK_FIELDS if name in mark]):
         return [f"{', '.join(retired)} is no longer recorded: a mark keeps no words of the approval;{OLDER_SHAPE_HINT}"]
+    if isinstance(mark, dict) and RETIRED_MARK_SOURCE_FIELD in mark:
+        return [
+            f"{RETIRED_MARK_SOURCE_FIELD} is no longer recorded: a mark records when the member gave the approval, in "
+            f"{RATIFIED_STATEMENT_FIELD}, never where it was signed"
+        ]
     if not isinstance(mark, dict) or not set(RATIFIED_FIELDS) <= set(mark) or not set(mark) <= allowed:
         return [
             f"holds exactly {', '.join(RATIFIED_FIELDS)}; in a workspace, {RATIFIED_GRANT_FIELD} with {RATIFIED_COVERAGE_FIELD}; "
-            f"and {RATIFIED_SOURCE_FIELD}, "
-            f"or for a stated approval {RATIFIED_STATEMENT_FIELD}"
+            f"after a correction, {RATIFIED_CORRECTIONS_FIELD}"
         ]
     problems = []
     if uuid_version(mark["member_uuid"]) != 4:
@@ -333,15 +329,7 @@ def mark_problems(mark: Any, capability: str | None) -> list[str]:
     ratified_on = as_date(mark["ratified_on"])
     if ratified_on is None:
         problems.append("ratified_on must be a date (YYYY-MM-DD)")
-    stated = RATIFIED_STATEMENT_FIELD in mark
-    if stated and RATIFIED_SOURCE_FIELD in mark:
-        problems.append(f"a stated approval records {RATIFIED_STATEMENT_FIELD}, not {RATIFIED_SOURCE_FIELD}")
-    elif not stated and RATIFIED_SOURCE_FIELD not in mark:
-        problems.append(f"{RATIFIED_SOURCE_FIELD} names where the member signed, unless the approval was stated")
-    elif RATIFIED_SOURCE_FIELD in mark and (problem := source_problem(mark[RATIFIED_SOURCE_FIELD])):
-        problems.append(f"{RATIFIED_SOURCE_FIELD} {problem}")
-    if stated:
-        problems.extend(_statement_problems(mark[RATIFIED_STATEMENT_FIELD], ratified_on))
+    problems.extend(_statement_problems(mark[RATIFIED_STATEMENT_FIELD], ratified_on))
     if RATIFIED_CORRECTIONS_FIELD in mark and (correction_problem := corrections_shape_problem(mark[RATIFIED_CORRECTIONS_FIELD])):
         problems.append(correction_problem)
     return problems
@@ -358,16 +346,15 @@ def _statement_problems(raw_stated_at: Any, ratified_on: datetime.date | None) -
 
 def ratification_mark(mark: dict[str, Any]) -> RatificationMark:
     """The mark as a value; call only on a mark `mark_problems` found nothing wrong with."""
-    stated_at = as_aware_time(mark.get("stated_at"))
+    stated_at = as_aware_time(mark.get(RATIFIED_STATEMENT_FIELD))
     ratified_on = as_date(mark["ratified_on"])
-    if ratified_on is None:
+    if ratified_on is None or stated_at is None:
         raise ValueError("ratification_mark needs a mark mark_problems accepted")
     return RatificationMark(
         mark["member_uuid"],
         mark["capability"],
         mark.get(RATIFIED_GRANT_FIELD),
         ratified_on,
-        mark.get(RATIFIED_SOURCE_FIELD),
         stated_at,
         mark.get(RATIFIED_COVERAGE_FIELD),
     )
@@ -669,7 +656,6 @@ def _summary(context: _DocumentContext, fields: dict[str, Any], body: str) -> Do
         unsigned_sealed=kind.is_sealed and kind.signed_by is None,
         decided_on=date_part(fields.get(kind.slug_date_field)) if kind.slug_date_field else None,
         headings=frozenset(line.lstrip("#").strip() for line in lines_outside_fences(body) if line.startswith("#")),
-        sources=_mark_sources(fields.get("ratified")),
         stated_paths=tuple(
             (declared.name, path)
             for declared in kind.fields
@@ -688,10 +674,6 @@ def _document_scope(context: _DocumentContext, fields: dict[str, Any]) -> Docume
     if SCOPE_FIELD in fields:
         return parsed_scope(fields[SCOPE_FIELD])
     return REPOSITORY_WIDE_SCOPE if context.enclosing_module is None else module_scope(context.enclosing_module)
-
-
-def _mark_sources(mark: Any) -> tuple[str, ...]:
-    return (mark["source"],) if isinstance(mark, dict) and is_text(mark.get("source")) else ()
 
 
 def _check_no_empty_optional_fields(context: _DocumentContext, text: str) -> None:

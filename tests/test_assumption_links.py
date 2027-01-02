@@ -37,7 +37,8 @@ REQUIRED = MergePolicy(changes_required=True)
 SQUASH = MergePolicy(changes_required=True, squash_merge_allowed=True)
 ASSUMED = datetime.datetime(2026, 12, 29, 9, 0, 0, tzinfo=datetime.UTC)
 RATIFIED = (
-    "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2026-12-29, source: x/y}\n"
+    "ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2026-12-29, "
+    "stated_at: 2026-12-29T12:00:00Z}\n"
 )
 
 

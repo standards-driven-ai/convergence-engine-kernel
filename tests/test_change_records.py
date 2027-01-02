@@ -42,11 +42,11 @@ from tests.test_grants import (
     ROOT_HOLDER,
     ROOT_MARK,
     ROOT_SLUG,
-    SOURCE,
     WORKSPACE_IDENTITY,
     grant_text,
     member_text,
     run_lint,
+    stated_on,
     write,
 )
 from tests.written_by_values import MADE_BY_MEMBER, MEMBER
@@ -307,7 +307,7 @@ class TestAChangeInAWorkspace:
 
     def test_the_holder_of_ratify_change_signs_it_and_it_lints_clean(self, workspace: Path) -> None:
         path = self.create(workspace, "policies/a.md")
-        assert ratify(workspace, path, Ratification(ROOT_HOLDER, self.DAY, SOURCE, ROOT_GRANT)) == []
+        assert ratify(workspace, path, Ratification(ROOT_HOLDER, self.DAY, stated_on(self.DAY), ROOT_GRANT)) == []
         assert "capability: ratify-change" in (workspace / path).read_text()
         assert run_lint(workspace) == []
 
@@ -315,7 +315,7 @@ class TestAChangeInAWorkspace:
         path = self.create(workspace, "policies/a.md")
         before = (workspace / path).read_text()
         with pytest.raises(InvalidArgument, match="does not allow"):
-            ratify(workspace, path, Ratification(DELEGATE, self.DAY, SOURCE, DELEGATED_GRANT))
+            ratify(workspace, path, Ratification(DELEGATE, self.DAY, stated_on(self.DAY), DELEGATED_GRANT))
         assert (workspace / path).read_text() == before
 
     def test_a_pass_stands_in_only_in_the_subtree_that_opted_out(self, workspace: Path) -> None:

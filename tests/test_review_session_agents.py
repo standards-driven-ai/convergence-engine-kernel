@@ -94,7 +94,7 @@ class TestOptionalConfiguration:
             ({"closed_questions": {**PRICE, "workspace_content_permitted_by": {**PERMISSION, "ratified_on": "soon"}}}, "must be a date"),
             (
                 {"closed_questions": {**PRICE, "workspace_content_permitted_by": {**PERMISSION, "source": "https://example.invalid/pr/1"}}},
-                "a stated approval records stated_at, not source",
+                "source is no longer recorded",
             ),
             (
                 {"closed_questions": {**PRICE, "workspace_content_permitted_by": {**PERMISSION, "quote": "Yes."}}},

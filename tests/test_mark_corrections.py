@@ -111,7 +111,12 @@ class TestTheShapeOfCorrections:
         assert corrections_shape_problem(["a" * 40, "a" * 40]) == "corrected_in names each commit once"
 
     def test_the_mark_accepts_corrected_in_and_checks_its_shape(self) -> None:
-        mark = {"member_uuid": MEMBER_UUID, "capability": "ratify-decision", "ratified_on": "2027-01-01", "source": "decision:x"}
+        mark = {
+            "member_uuid": MEMBER_UUID,
+            "capability": "ratify-decision",
+            "ratified_on": "2027-01-01",
+            "stated_at": "2027-01-01T12:00:00Z",
+        }
         assert mark_problems({**mark, "corrected_in": ["c" * 40]}, None) == []
         assert any("corrected_in" in problem for problem in mark_problems({**mark, "corrected_in": ["c"]}, None))
 

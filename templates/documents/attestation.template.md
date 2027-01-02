@@ -9,7 +9,7 @@ attested_by_member_uuid: $attested_by_member_uuid
 states_written_by: $states_written_by
 # Template guidance, never copied into a document: engine-document drops every line starting `#` here, and lint flags any left (TEMPLATE_GUIDANCE). Add a field below only when the document uses it.
 # states_written_by: a list of groups, each {applies_to: [<document UUIDs>] | remaining, written_by: {agent_definition: {document_kind: agent_definition, document_uuid: <…>, document_title: "<…>", version: v<n>}, model: <a known model>, harness: claude-code|opencode, effort: <a level>|not-known}}   the agent form the documents each group applies to take; `remaining` (one group at most) is every document no other group lists
-# ratified: {member_uuid: <the attesting member_uuid>, capability: attest-facts, ratified_on: YYYY-MM-DD, source: "<…>"}   the member's mark, written by `task document -- ratify`; without it, pending
+# ratified: {member_uuid: <the attesting member_uuid>, capability: attest-facts, ratified_on: YYYY-MM-DD, stated_at: "YYYY-MM-DDTHH:MM:SSZ"}   the member's mark, written by `task document -- ratify`; without it, pending
 ---
 
 # $title

@@ -53,7 +53,6 @@ from tests.test_grants import (
     ROOT_HOLDER,
     ROOT_MARK,
     ROOT_SLUG,
-    SOURCE,
     WORKSPACE,
     WORKSPACE_IDENTITY,
     committed,
@@ -1410,7 +1409,7 @@ class TestSigningAModuleKind:
         return root
 
     def ratify(self, root: Path, member_uuid: str, grant_uuid: str, document: str = USE_CASE_PATH) -> int:
-        arguments = ["ratify", document, "--root", str(root), "--member-uuid", member_uuid, "--source", SOURCE]
+        arguments = ["ratify", document, "--root", str(root), "--member-uuid", member_uuid, "--stated-at", "2026-12-08T12:00:00Z"]
         return document_main([*arguments, "--grant-uuid", grant_uuid, "--date", "2026-12-08"])
 
     def new_grant(self, root: Path, capability: str) -> int:
@@ -1575,7 +1574,10 @@ class TestSigningAModuleKind:
         write(selected, "workspace.yaml", WORKSPACE_IDENTITY)
         self.committed_ignoring_the_cache(selected)
         git(selected, "checkout", "-q", "-b", "request")
-        mark = f'ratified: {{member_uuid: {DELEGATE}, capability: confirm-use-case, ratified_on: 2026-12-08, source: "{SOURCE}"}}\n'
+        mark = (
+            f"ratified: {{member_uuid: {DELEGATE}, capability: confirm-use-case, ratified_on: 2026-12-08, "
+            "stated_at: 2026-12-08T12:00:00Z}\n"
+        )
         path.write_text(path.read_text(encoding="utf-8").replace("---\n", "---\n" + mark, 1), encoding="utf-8")
         git(selected, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-am", "a mark")
         problems = gate_merge(selected, "main", "HEAD", lambda _uuid: pytest.fail("no workspace is named"))

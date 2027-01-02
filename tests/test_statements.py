@@ -74,7 +74,7 @@ def member(member_uuid: str, slug: str, keys: list[str]) -> str:
 def mark(member_uuid: str) -> str:
     return (
         f"ratified: {{member_uuid: {member_uuid}, capability: ratify-decision, ratified_on: 2026-12-08, "
-        'source: "https://example.invalid/pull/1"}\n'
+        'stated_at: "2026-12-08T12:00:00Z"}\n'
     )
 
 

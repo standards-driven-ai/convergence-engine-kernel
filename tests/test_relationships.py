@@ -155,7 +155,10 @@ class TestSupersessionAccounting:
 class TestInARepository:
     def test_a_supersession_in_files_is_checked_end_to_end(self, engine_repository: Path) -> None:
         header = "scope: {scope_kind: repository-wide}\nconcerns: [vocabulary]\n"
-        mark = f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, source: https://example.invalid/review/1}}"
+        mark = (
+            f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, "
+            "stated_at: 2026-11-26T12:00:00Z}"
+        )
         sections = "\n## Challenge Statement\n\n## Decision\n\n## Rationale\n\n**When to revisit:** x\n\n## Options Considered\n"
         sections += "\n### One\n\n### Two\n"
         sections += "\n## Consequences\n\n## Authors and Contributors\n\n- **Authors:** `x`\n"
@@ -183,7 +186,10 @@ class TestInARepository:
         assert lint(engine_repository) == []
 
     def test_a_decision_that_supersedes_a_document_of_another_kind_is_refused(self, engine_repository: Path) -> None:
-        mark = f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, source: https://example.invalid/review/1}}"
+        mark = (
+            f"ratified: {{member_uuid: {fixed_uuid(70, 4)}, capability: ratify-decision, ratified_on: 2026-11-26, "
+            "stated_at: 2026-11-26T12:00:00Z}"
+        )
         sections = "\n## Challenge Statement\n\n## Decision\n\n## Rationale\n\n**When to revisit:** x\n\n## Options Considered\n"
         sections += "\n### One\n\n### Two\n\n## Consequences\n\n## Authors and Contributors\n\n- **Authors:** `x`\n"
         other_kind = f"{{document_kind: fact, document_uuid: {fixed_uuid(2, 4)}, document_title: F}}"

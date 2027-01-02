@@ -54,10 +54,9 @@ class Ratification:
 
     member_uuid: str
     ratified_on: datetime.date
-    source: str | None  # where the member signed; None for an approval stated to an agent, which records no session
+    stated_at: str  # when the member gave the approval, with an offset; written in UTC
     grant_uuid: str | None = None
     grant_workspace_uuid: str | None = None
-    stated_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -94,11 +93,8 @@ def mark_line(ratification: Ratification, capability: str, grant_title: str | No
         mark["grant"] = grant
         mark["covered_as"] = coverage.as_mapping() if coverage is not None else None
     mark["ratified_on"] = ratification.ratified_on
-    if ratification.source is not None:
-        mark["source"] = ratification.source
-    if ratification.stated_at is not None:
-        stated_at = as_aware_time(ratification.stated_at)
-        mark["stated_at"] = utc_text(stated_at) if stated_at is not None else ratification.stated_at
+    stated_at = as_aware_time(ratification.stated_at)
+    mark["stated_at"] = utc_text(stated_at) if stated_at is not None else ratification.stated_at
     return "ratified: " + _flow(mark) + "\n"
 
 

@@ -503,14 +503,15 @@ ENGINE_FIELDS = (
 )
 
 # The one mark that signs a document into force (decision:2026-11-26-ratification-is-a-mark-backed-by-a-grant).
-RATIFIED_FIELDS = ("member_uuid", "capability", "ratified_on")
+# When the member gave the approval, stated to an agent or given by running the tool, in UTC; signing later proves it.
+RATIFIED_STATEMENT_FIELD = "stated_at"
+RATIFIED_FIELDS = ("member_uuid", "capability", "ratified_on", RATIFIED_STATEMENT_FIELD)
 # Only in a workspace: the grant the member signed under. An official repository (the kernel, an engine, the standards)
 # names no workspace, so its marks carry no grant (guideline:members-and-grants § Where Members and Grants Are Read).
 RATIFIED_GRANT_FIELD = "grant"
-# Where a member signed (a pull request, a repository path or a cited document): on every mark but a stated approval.
-RATIFIED_SOURCE_FIELD = "source"
-# Added in place of a source when the member approved by stating it to an agent: the statement's time; signing later proves it.
-RATIFIED_STATEMENT_FIELD = "stated_at"
+# Once where a member signed, now refused: a mark records when the approval was given, never where
+# (decision:2027-01-02-each-of-the-document-tools-flags-is-named-for-the-field-it-fills). No record held it, so none migrates.
+RETIRED_MARK_SOURCE_FIELD = "source"
 # Once on a stated approval, now refused: a mark never keeps the member's words (`engine-migrate` drops it).
 RETIRED_MARK_FIELDS = ("quote",)
 # Added with a grant, in a workspace: the facts of the document the grant was checked against (guideline:members-and-grants).

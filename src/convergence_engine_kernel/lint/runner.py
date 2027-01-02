@@ -1151,24 +1151,13 @@ def _former_titles_reader(root: Path) -> Callable[[DocumentSummary], frozenset[s
     return lambda target: read(target.path)
 
 
-def _source_findings(files: RepositoryFiles, summary: DocumentSummary, citable: frozenset[tuple[str, str]]) -> list[Finding]:
-    """Every path a `paths` field states (a guardrail's `mechanism`), and a repository path or citation
-    in a mark's `source`, resolve."""
-    findings = [
+def _stated_path_findings(files: RepositoryFiles, summary: DocumentSummary) -> list[Finding]:
+    """Every path a `paths` field states (a guardrail's `mechanism`) resolves."""
+    return [
         Finding("REF_RESOLVES", summary.path, f"{field_name}: `{path}` does not exist")
         for field_name, path in summary.stated_paths
         if not files.exists(path)
     ]
-    for source in summary.sources:
-        if source.startswith(("http://", "https://")):
-            continue
-        prefix, _, slug = source.strip("`").partition(":")
-        if slug and "/" not in source:
-            if (prefix, slug) not in citable:
-                findings.append(Finding("REF_RESOLVES", summary.path, f"ratified.source: `{source}` names no document"))
-        elif not files.exists(source):
-            findings.append(Finding("REF_RESOLVES", summary.path, f"ratified.source: `{source}` does not exist"))
-    return findings
 
 
 # The repository's tool configurations, whose keys may be written in backticks in prose and equal a document's slug.
@@ -1258,9 +1247,8 @@ def _check_text(
             findings.extend(check_dates_beside_references(relative, text, citations))
             findings.extend(check_bare_slugs(relative, text, slugs))
     findings.extend(_check_citation_graph(files, texts, kinds, local, installed, deleted, citations))
-    citable = citations.current | citations.retired | citations.pending
     for summary in local:
-        findings.extend(_source_findings(files, summary, citable))
+        findings.extend(_stated_path_findings(files, summary))
     return findings
 
 

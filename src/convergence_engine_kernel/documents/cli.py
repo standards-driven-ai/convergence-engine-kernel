@@ -406,11 +406,8 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
     ratify.add_argument("document", help="the document's path, relative to --root")
     ratify.add_argument("--root", default=".", help="the repository root (default: the current directory)")
     ratify.add_argument("--member-uuid", required=True, help="the member_uuid of the member who signs")
-    ratify.add_argument(
-        "--source",
-        default=None,
-        help="where the member signed: a pull request's URL, a repository path or kind:slug; never a session"
-        " (left out for a stated approval)",
+    _refuse_retired_flag(
+        ratify, "--source", "a mark records when the member gave the approval, never where it was signed; give --stated-at"
     )
     ratify.add_argument("--grant-uuid", default=None, help="the grant the member signs under (left out only before grants are required)")
     ratify.add_argument(
@@ -419,7 +416,9 @@ def _parser(declared: list[DocumentKind] | None = None) -> argparse.ArgumentPars
         help="the workspace holding the grant (default: members_and_grants_workspace_uuid in .engine-lint.yaml, else this repository)",
     )
     ratify.add_argument(
-        "--stated-at", default=None, help="for a stated approval: when it was stated, with an offset (ISO 8601); written in UTC"
+        "--stated-at",
+        required=True,
+        help="when the member gave the approval, stated to an agent or given by running this, with an offset (ISO 8601); written in UTC",
     )
     ratify.add_argument("--date", type=_date, default=None, help="the day it is ratified (default: today)")
 
@@ -890,13 +889,6 @@ def _create_declared(root: Path, modules: LoadedModules, arguments: argparse.Nam
 
 
 def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> int:
-    if (arguments.source is None) == (arguments.stated_at is None):
-        print(
-            "engine-document: give --source where the member signed, or --stated-at for an approval stated to an agent;"
-            " a stated approval records no source and no words of the approval",
-            file=sys.stderr,
-        )
-        return 2
     try:
         # The kinds in force where the document sits, read as lint reads them: a project's own inside a project, configured by
         # its own .engine-lint.yaml when it has one. Standard modules that cannot be loaded stop it, as they stop lint.
@@ -919,7 +911,6 @@ def _ratify(root: Path, arguments: argparse.Namespace, today: datetime.date) -> 
         ratification = Ratification(
             member_uuid=arguments.member_uuid,
             ratified_on=arguments.date or today,
-            source=arguments.source,
             grant_uuid=arguments.grant_uuid,
             grant_workspace_uuid=workspace_uuid,
             stated_at=arguments.stated_at,
