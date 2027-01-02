@@ -7,6 +7,7 @@ scope: {scope_kind: repository-wide}
 decided_on: 2027-01-02
 concerns: [sourcing, privacy]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-02, stated_at: "2027-01-02T09:37:25.787000Z"}
 revises:
   - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", part: "Decision, point 3"}
 ---
