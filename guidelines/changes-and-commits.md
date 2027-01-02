@@ -26,6 +26,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 511680cb-1795-4e54-8462-2367c7ec75d7, document_title: "Merge commits count toward no Change", backs_section: "Merges, Squashes and Rebases"}
   - {document_kind: decision, document_uuid: 511680cb-1795-4e54-8462-2367c7ec75d7, document_title: "Merge commits count toward no Change", backs_section: "Repairing Commits Made Without the Hook"}
   - {document_kind: decision, document_uuid: 511680cb-1795-4e54-8462-2367c7ec75d7, document_title: "Merge commits count toward no Change", backs_section: "The Checks"}
+  - {document_kind: decision, document_uuid: dfea4f3f-0b11-4bcc-8f7d-ef790f119a5c, document_title: "A merge resolves conflicts mechanically, and a change of meaning is a commit of its own under a Change", backs_section: "Merges, Squashes and Rebases"}
 ---
 
 # Changes and Commits
@@ -75,7 +76,7 @@ A backlog item records work found, not a change to what the repository does, so 
 ## Merges, Squashes and Rebases
 
 - **A merge counts toward no Change.** No merge carries a `Change-UUID` trailer, whether git merged it cleanly or it resolved conflicts: the `commit-msg` hook adds none, even with a Change selected, and refuses a merge whose message names one. A trailer on a merge already made, such as a pushed merge made under the earlier rule, names nothing: no check reports it and no tool credits it. Why: `decision:2027-01-01-merge-commits-count-toward-no-change`.
-- **A merge's own edits belong to no Change.** The text a merge writes while resolving a conflict is credited to no Change on either side, and a version it makes lists no Change for it (`guideline:versioning` § A Document's Number). Resolve a conflict keeping the meaning each side gave its text; make an edit that changes meaning in a later commit under a Change that covers the document.
+- **A merge's own edits belong to no Change.** The text a merge writes while resolving a conflict is credited to no Change on either side, and a version it makes lists no Change for it (`guideline:versioning` § A Document's Number). Resolve a conflict mechanically only, keeping the text each side wrote in the order and form each side's shape requires; an edit that changes meaning is part of a Change, made in a commit of its own under the Change that covers the document (`decision:2027-01-02-a-merge-resolves-conflicts-mechanically-and-a-change-of-meaning-is-its-own-commit`).
 - **A rebase** of a branch replays each commit as `git cherry-pick` would (git-rebase Documentation, Git project, https://git-scm.com/docs/git-rebase, § Description, read 2026-12-16), message and trailer with it. A branch may be rebased before it merges; it still lands by merge commit.
 - **A squash** (`git merge --squash`, which stages the merged result for one ordinary commit: git-merge Documentation, Git project, https://git-scm.com/docs/git-merge, `--squash`, read 2026-12-16; and a host's squash merge) carries one trailer for each Change whose record it adds; with none, it belongs to those Changes. Several are refused where squash merging is off, by the hook and on the default branch (`CHANGE_SQUASH_ALLOWED`).
 
