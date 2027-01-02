@@ -7,6 +7,7 @@ scope: repository
 decided_on: 2027-01-02
 concerns: [change-control, guardrails]
 decision_form: directive
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-02, stated_at: "2027-01-02T03:13:07.424000Z"}
 related_records:
   - {record_kind: guideline, record_uuid: caa73328-4f82-42eb-a609-68ee87951f18, record_title: "Repository Routing"}
   - {record_kind: decision, record_uuid: 0e5325ca-88de-419e-8e63-8e2b45121dc3, record_title: "The pre-commit and pre-push hooks refuse a forbidden string a commit or a push adds"}

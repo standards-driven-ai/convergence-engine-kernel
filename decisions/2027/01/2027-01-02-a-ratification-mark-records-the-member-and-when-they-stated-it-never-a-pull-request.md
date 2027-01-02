@@ -6,6 +6,7 @@ record_schema_version: 1
 scope: repository
 decided_on: 2027-01-02
 concerns: [decision-records, sourcing]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2027-01-02, stated_at: "2027-01-02T03:13:07.424000Z"}
 revises:
   - {record_kind: decision, record_uuid: 3ffb5d9b-06a0-4e23-a55a-afc511061d7f, record_title: "Ratification is one mark, backed by a member's grant of a capability", section: Decision}
 related_records:
