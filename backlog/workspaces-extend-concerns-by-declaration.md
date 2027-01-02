@@ -7,7 +7,7 @@ scope: repository
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-15
-discovered_by: "Workspace items found carrying concern values no registry lists, a session observation reported through the steward"
+discovered_by: "Workspace items found carrying concern values no registry lists, reported through the steward"
 trigger: "A workspace moves onto the kernel, a workspace or project item needs a concern the kernel does not list, or workspace items are linted against their concerns"
 concerns: [vocabulary, guardrails]
 related_records:

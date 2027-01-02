@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Each action is pinned to the commit of a release at least 14 days old when pinned. Tags, commits and
-      # publication dates read 2026-11-27 from GitHub's API (session observations) (repos/{owner}/{repo}/releases and /commits/{tag}).
+      # publication dates read 2026-11-27 from GitHub's API (repos/{owner}/{repo}/releases and /commits/{tag}).
       # actions/checkout v7.0.1, published 2026-07-20: https://github.com/actions/checkout/releases/tag/v7.0.1
       # On a pull request this checks out the merge of the request with its base, so lint checks the merged result:
       # a file in an older shape or a union-merged table out of order is caught before it reaches the default branch.
@@ -29,7 +29,7 @@ jobs:
       # searched 2026-12-16). Relied on instead: git's convention that a merge's first parent is the branch merged into,
       # which `git log --first-parent` assumes ("merges into a topic branch tend to be only about adjusting to updated
       # upstream", git-log, the Git project, https://git-scm.com/docs/git-log § Commit Limiting, read 2026-12-16); and
-      # what GitHub produced, session observations: the merge commits GitHub made for kernel pull requests 12, 9 and 8 (8aba94da8a49884a996b6d50496e5f91123e6578,
+      # what GitHub produced: the merge commits GitHub made for kernel pull requests 12, 9 and 8 (8aba94da8a49884a996b6d50496e5f91123e6578,
       # cbe61a278209fca8170f514f8303e1a10055412a, d6bca6f85723d3f7c56c456144f4b7cd4fd28eb4) each have the base as `^1` and
       # the pull request's head as `^2` (the heads from GitHub's API, `gh pr view N --json mergeCommit,headRefOid`, and the
       # parents from `git rev-parse`, read 2027-01-01). If GitHub listed the head first, `HEAD^1` would be the request's head: lint would check the base's
