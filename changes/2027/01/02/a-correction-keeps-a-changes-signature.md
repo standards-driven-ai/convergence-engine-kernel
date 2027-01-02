@@ -9,7 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: feeea0eb-b9fd-403a-b1a7-548b7d4ba42e, effect: added}, {document_uuid: 88e96158-457b-49cf-9154-030eb3237b34, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T03:13:07.424000Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T03:13:07.424000Z", corrected_in: [6a61575fddc3f791ec6f9ce2d8e7e37969c5498d]}
 ---
 
 # A correction keeps a Change's signature, and the signature names the correcting commit
