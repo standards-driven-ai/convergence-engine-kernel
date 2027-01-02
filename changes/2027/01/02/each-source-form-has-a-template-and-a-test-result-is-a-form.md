@@ -14,11 +14,11 @@ requested_in: member-request
 
 ## Change
 
-Adds `decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`, unratified, extending the two Decisions on sources and the Decision on citing a test. The source kind's template becomes the common base, and `templates/documents/source-forms/` holds a template part for each of the nine forms, which `engine-document new source` appends to the base's front matter. `document-kinds.yaml` gains `template_parts` on a kind and `applies_when` on a field (`declarations.py`, `document_kinds.py`); `KIND_TEMPLATE` checks each part against the declaration and `FIELDS_ALLOWED` a field bound to one form. `registry:source-forms` gains `test-result`, whose `tested_on`, `system_under_test`, `system_under_test_version` and `test_steps` are given by `new source --field`. `artifact-types/registry.md` § Source, `guideline:document-kind-standard` § What Every Kind Meets and `guideline:sourcing-and-citation` § Where No Documentation Says, Test say so. Tests: `tests/test_source_forms.py`, and the per-form test in `tests/test_sources.py`.
+Adds `decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`, extending the two Decisions on sources and the Decision on citing a test. The source kind's template becomes the common base, and `templates/documents/source-forms/` holds a template part for each of the nine forms, which `engine-document new source` appends to the base's front matter. `document-kinds.yaml` gains `template_parts` on a kind and `applies_when` on a field (`declarations.py`, `document_kinds.py`); `KIND_TEMPLATE` checks each part against the declaration and `FIELDS_ALLOWED` a field bound to one form. `registry:source-forms` gains `test-result`, whose `tested_on`, `system_under_test`, `system_under_test_version` and `test_steps` are given by `new source --field`. `artifact-types/registry.md` § Source, `guideline:document-kind-standard` § What Every Kind Meets and `guideline:sourcing-and-citation` § Where No Documentation Says, Test say so. Tests: `tests/test_source_forms.py`, and the per-form test in `tests/test_sources.py`.
 
 ## Rationale
 
-The maintainer approved a template per form over one common base defined once, and a ninth form for a test result; the Decision's text waits for the maintainer's approval.
+The maintainer approved a template per form over one common base defined once, and a ninth form for a test result, whose fields name the system under test, and ratified the Decision.
 
 ## Consequences
 
