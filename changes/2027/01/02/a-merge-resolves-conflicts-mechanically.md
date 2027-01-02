@@ -9,6 +9,7 @@ written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition
 covers_documents: [{document_uuid: dfea4f3f-0b11-4bcc-8f7d-ef790f119a5c, effect: added}, {document_uuid: 92f9f085-c420-4398-acd4-f473bccdba67, effect: altered}]
 requested_in: member-request
 request_uuid: 01a27cc1-6a21-72aa-b14b-cdf3a0253245
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-change, ratified_on: 2027-01-02, stated_at: "2027-01-02T02:03:14.082000Z"}
 ---
 
 # A merge resolves conflicts mechanically, and a change of meaning is its own commit under a Change
