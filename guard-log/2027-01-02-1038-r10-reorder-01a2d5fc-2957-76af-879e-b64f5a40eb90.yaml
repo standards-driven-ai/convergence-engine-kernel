@@ -1,0 +1,37 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2d5fc-2957-76af-879e-b64f5a40eb90
+ran_at: 2027-01-02T10:38:00Z
+branch: r10-reorder
+mode: agentic
+reviewed_head: 9b8442d09db305418aebeb8a60acbd682271ffbc
+reviewed_since: 5d11c537e66a36b8070e7f9eb16702fd8554da96
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+  - standard-form
+catches:
+  - {by: standards-conformance, class: violation, note: "sealing_commit's absent-branch and git-failure behaviour had no tests; added"}
+  - {by: standards-conformance, class: advisory, note: "source check's module text still said linted and checked; uses the revised Decision's words"}
+  - {by: ratification-backing, class: violation, note: "source-sealing Change named a later ruling without its place; names point 2 of the Decision"}
+  - {by: reference-integrity, class: violation, note: "replacing-rule item restated the earlier merge rule without its owner; cites it in its words"}
+  - {by: ruling-conformance, class: advisory, note: "replacing-rule item weighed one owner; names the account-at-the-time point and the signature-clearing point"}
+  - {by: decision-retrospective, class: advisory, note: "replacing-rule item widened to statements of state in an unmerged Change's account"}
+  - {by: decision-retrospective, class: advisory, note: "a missing default branch reads as nothing merged; recorded as a backlog item"}
+  - {by: intake-completeness, class: advisory, note: "description did not name the fail-loud change; names it, and its checks restated at the final head"}
+  - {by: explain-back, class: advisory, note: "pruning item's tool given 'any date'; says an optional date filter"}

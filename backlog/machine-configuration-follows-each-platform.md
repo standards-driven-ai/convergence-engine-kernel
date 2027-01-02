@@ -2,16 +2,16 @@
 backlog_item_uuid: 85cce464-8db3-4c9c-a5b6-147997b1f498
 backlog_item_slug: machine-configuration-follows-each-platform
 title: "The machine's configuration lives in each platform's settings folder"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [improvement]
 discovered_on: 2026-12-09
-discovered_by: "Reviewing where the kernel reads a machine's own configuration"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The first user on Linux with XDG_CONFIG_HOME set, or the first user on Windows"
 concerns: [repository-structure]
-related_records:
-  - {record_kind: guideline, record_uuid: 88e96158-457b-49cf-9154-030eb3237b34, record_title: "Members, Grants and Ratification"}
+cites_guidelines:
+  - {document_kind: guideline, document_uuid: 88e96158-457b-49cf-9154-030eb3237b34, document_title: "Members, Grants and Ratification"}
 ---
 
 # The machine's configuration lives in each platform's settings folder
@@ -26,7 +26,9 @@ A Linux user who sets `XDG_CONFIG_HOME` expects every tool's settings there and 
 
 ## Context to Resume
 
-- The path and the variable: `workspace_directory_file` in `src/convergence_engine_kernel/grants/workspaces.py`; read by lint and by `engine-record ratify` (`guideline:members-and-grants` § Where Members and Grants Are Read).
+Found during: Reviewing where the kernel reads a machine's own configuration.
+
+- The path and the variable: `workspace_directory_file` in `src/convergence_engine_kernel/grants/workspaces.py`; read by lint and by `engine-document ratify` (`guideline:members-and-grants` § Where Members and Grants Are Read).
 - The precedent that already follows the platform: `default_cache_path` in `src/convergence_engine_kernel/discovery/cache.py` (`XDG_CACHE_HOME`, else `~/.cache`).
 - Any other machine-level file the kernel adds later should follow the same rule, so the rule belongs in one function.
 

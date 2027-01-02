@@ -2,14 +2,14 @@
 guardrail_uuid: bdf356c7-87ce-4866-a136-874bd7d0c22b
 guardrail_slug: reference-semantics
 title: "Reference Semantics"
-record_schema_version: 1
+document_schema_version: 3
 standing: active
 review_pass: checklist
 ---
 
 # Reference Semantics
 
-Does each newly cited record, section or source say what the citing text claims it says?
+Does each newly cited document, section or source say what the citing text claims it says?
 
 ## Checklist
 

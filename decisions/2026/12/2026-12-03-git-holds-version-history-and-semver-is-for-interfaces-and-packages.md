@@ -2,15 +2,16 @@
 decision_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d
 decision_slug: 2026-12-03-git-holds-version-history-and-semver-is-for-interfaces-and-packages
 title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-03
 concerns: [change-control, repository-structure]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: backlog_item, record_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d, record_title: "Semantic versioning for the kernel"}
-  - {record_kind: decision, record_uuid: d5f39400-7bfb-4a44-839b-d92a7a35fa8d, record_title: "Engines pin the kernel by commit until it is open-sourced, then by semantic version"}
-  - {record_kind: decision, record_uuid: f0316a5d-1714-4799-96db-491c2562ff5b, record_title: "The kernel keeps a local version index, and every clone turns on git's changed-path filters"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_backlog_items:
+  - {document_kind: backlog_item, document_uuid: c4d9d6eb-850a-4ff7-9365-a50bafc2af6d, document_title: "Semantic versioning for the kernel"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: d5f39400-7bfb-4a44-839b-d92a7a35fa8d, document_title: "Engines pin the kernel by commit until it is open-sourced, then by semantic version"}
+  - {document_kind: decision, document_uuid: f0316a5d-1714-4799-96db-491c2562ff5b, document_title: "The kernel keeps a local version index, and every clone turns on git's changed-path filters"}
 ---
 
 # Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release
@@ -25,12 +26,12 @@ Measured on synthetic repositories of up to 1,000,000 commits: reading a file at
 
 - **Git holds history.** No version number is written into a file, no manifest of versions is generated, and no copies or archive of old versions are kept. A tool works out a version when one is needed, or stamps it at release time.
 - **A commit names a state, a UUID names a thing, and nothing else is written.** States are cited by full commit hash; things by their kind's UUID (version 4 standing, version 7 time-ordered). Integers and dates are worked out for display only.
-- **A record's number** is 1 plus the Changes that altered it, counted per Change up to a commit on the default branch's first-parent line. A change that would lead an implementing agent to build something different alters; one that would not corrects; unclear alters. One altering Change per record per pull request: two Changes in one pull request fold into one. An early merge and a revert count again.
-- **A citation is the record plus the commit it was read at**, a merged commit on the first-parent line of the default branch of the repository that holds the record, never a branch commit; one read-at commit per result, with an exception on any single citation. A record changed in the same request is cited by that Change's UUID. A citation never says "current" or "next". It is out of date when an altering Change reached the line after its read point; a correction never makes it so.
+- **A document's number** is 1 plus the Changes that altered it, counted per Change up to a commit on the default branch's first-parent line. A change that would lead an implementing agent to build something different alters; one that would not corrects; unclear alters. One altering Change per document per pull request: two Changes in one pull request fold into one. An early merge and a revert count again.
+- **A citation is the document plus the commit it was read at**, a merged commit on the first-parent line of the default branch of the repository that holds the document, never a branch commit; one read-at commit per result, with an exception on any single citation. A document changed in the same request is cited by that Change's UUID. A citation never says "current" or "next". It is out of date when an altering Change reached the line after its read point; a correction never makes it so.
 - **Squash merging, where a workspace allows it,** orphans nothing: a read-at commit is already merged, and a Change resolves to wherever it reached the line, the squash commit included, so nothing is rewritten at merge.
 - **Semver only for interfaces and packages**: anything someone building on or integrating with must change for on a major, or may delay on a minor. Engines and standards use it. A workspace has no version; its state is its commit. How a site or system someone builds is versioned is set by the standards they select.
 - **Every 0.x.x is a pre-release**, with no alpha or beta label. A 0.x line may receive patch releases; the major becomes 1 only at the official release.
-- **Several live versions** are variants: marked arms under one variant UUID inside a prose record, and a second file for a file a program parses. The form is settled now; the renderer is built at the first real test.
+- **Several live versions** are variants: marked arms under one variant UUID inside a prose document, and a second file for a file a program parses. The form is settled now; the renderer is built at the first real test.
 - **An old line kept for patches** is a maintenance branch of the same repository, made from the release tag when its first patch is needed. Fixes land on the default branch and are picked back, each backport its own Change naming the one it backports; a maintenance branch is never merged upward. A separate project only when different people own the old line.
 - **Shared numbers and lists** that cause merge conflicts are removed where no required function is lost. Registry tables stay; a table that only gains rows is merged by git's union driver and checked after the merge for keys listed twice and rows out of order, with a command that re-sorts.
 - **Scale.** Cost is accepted while it grows linearly; Change records live in dated folders, every clone keeps git's changed-path filters and a local index, tags are kept for releases, and a repository nearing one merged pull request a minute or 10 GB is split.
@@ -41,13 +42,13 @@ How each rule is applied: `guideline:versioning`.
 
 The overall perspective is that history has one home, git, and that anything written beside it is a second home that drifts under parallel work. A stored number is the clearest case: two worktrees each raise it to the same value and nothing conflicts at merge. So the version is worked out after merging, when it is actually known, and what a file holds can never disagree with history. The same reasoning decides what names things. A commit hash exists without anyone writing it, names an exact state, and orders two states by ancestry; nobody raises it, so two requests cannot disagree about it. A timestamp names no exact state and orders nothing reliably, since commits share seconds and carry any date their author gives. A UUID names a thing, not a state. An integer names a state only beside a commit, so it is shown, never stored.
 
-Citations follow. A citation that named a number when work began would put a number back into a file and read as "this work makes the next one". Naming the commit the record was read at needs no number and cannot be made wrong by another request merging first. The read-at commit has to be one already merged, on the first-parent line, because that line is the one thing every merge method preserves: a squash or a rebase leaves a request's own commits unreachable, but never removes a commit already on the default branch. A record the same request changes has no merged commit yet, so it is cited by the Change that changes it; once the request merges, by any method, that Change has exactly one place on the line, the squash commit included, and the citation resolves there without a merging tool rewriting anything. Staleness is judged by altering Changes only, because a correction does not change what an implementer would build; git alone cannot tell the two apart, which is one reason the index exists.
+Citations follow. A citation that named a number when work began would put a number back into a file and read as "this work makes the next one". Naming the commit the document was read at needs no number and cannot be made wrong by another request merging first. The read-at commit has to be one already merged, on the first-parent line, because that line is the one thing every merge method preserves: a squash or a rebase leaves a request's own commits unreachable, but never removes a commit already on the default branch. A document the same request changes has no merged commit yet, so it is cited by the Change that changes it; once the request merges, by any method, that Change has exactly one place on the line, the squash commit included, and the citation resolves there without a merging tool rewriting anything. Staleness is judged by altering Changes only, because a correction does not change what an implementer would build; git alone cannot tell the two apart, which is one reason the index exists.
 
 Semver carries meaning where someone else depends on what is versioned, so it is kept for interfaces and packages. A workspace has no integrator, so its commit is its version, and how a site someone builds is versioned belongs to the standards they choose. Calling every 0.x.x a pre-release says what alpha and beta labels would without a second scheme; allowing a 0.x line patch releases means a workspace pinned at 0.3.0 can take a security fix without taking whatever 0.4.0 breaks, while the major stays 0 until the official release says the interface is stable.
 
-Variants answer a need history cannot: several versions live at once. Inside a prose record, marked arms keep everything shared in one place, so an edit to shared text is made once and cannot drift; in a parsed file, two arms in one file are read silently wrong, so the variant is a second file. Old release lines follow the practice of the projects that do this at scale: a branch of the same repository keeps the trace to the original fix resolvable, landing fixes on the default branch first keeps that branch complete, and never merging upward keeps release commits out of it. Union merging fits tables that only gain rows and is silently wrong for edits and deletions, so it is paired with a check after the merge rather than trusted alone.
+Variants answer a need history cannot: several versions live at once. Inside a prose document, marked arms keep everything shared in one place, so an edit to shared text is made once and cannot drift; in a parsed file, two arms in one file are read silently wrong, so the variant is a second file. Old release lines follow the practice of the projects that do this at scale: a branch of the same repository keeps the trace to the original fix resolvable, landing fixes on the default branch first keeps that branch complete, and never merging upward keeps release commits out of it. Union merging fits tables that only gain rows and is silently wrong for edits and deletions, so it is paired with a check after the merge rather than trusted alone.
 
-**When to revisit:** if looking up a past version, a record's versions or a citation's staleness takes more than a fraction of a second at the expected rate; if cost grows faster than linearly; if the host applies union merging itself, or a table under union conflicts repeatedly; when the first real A/B test starts, or the first 1.0.0 release has a successor.
+**When to revisit:** if looking up a past version, a document's versions or a citation's staleness takes more than a fraction of a second at the expected rate; if cost grows faster than linearly; if the host applies union merging itself, or a table under union conflicts repeatedly; when the first real A/B test starts, or the first 1.0.0 release has a successor.
 
 ## Options Considered
 
@@ -81,9 +82,9 @@ Each file and system carries a version number; each version is its own file; ver
 - Parallel bumps collide silently.
 - Each file tracks the versions it applies at, a second home for what git records; the copies and archive drift.
 
-### A citation by the record's number when work began
+### A citation by the document's number when work began
 
-The first pass's form: the record, its number when work began, and any Change in the same request.
+The first pass's form: the document, its number when work began, and any Change in the same request.
 
 **Advantages**
 
@@ -94,9 +95,9 @@ The first pass's form: the record, its number when work began, and any Change in
 - A number is written into a file again, and reads as "this work makes the next one".
 - The number has to be counted from Change records in the working tree, 56 seconds at 1,000,000 commits.
 
-### A citation by the record and its read-at commit (chosen)
+### A citation by the document and its read-at commit (chosen)
 
-The record's UUID and the merged commit it was read at; one per result; a Change UUID for a record changed in the same request.
+The document's UUID and the merged commit it was read at; one per result; a Change UUID for a document changed in the same request.
 
 **Advantages**
 
@@ -189,7 +190,7 @@ A citation names whatever commit the session read at, and the merging tool rewri
 ## Consequences
 
 - `guideline:versioning` holds every rule above; `task versions` works out numbers, lists versions, finds out-of-date citations, prints the commit to read at and checks that Changes and commits agree.
-- `engine-lint` refuses a read-at commit that is not merged (`READ_AT_COMMIT`) and a union table out of order or with a key twice (`TABLE_ORDER`); `engine-record sort-tables` re-sorts.
+- `engine-lint` refuses a read-at commit that is not merged (`READ_AT_COMMIT`) and a union table out of order or with a key twice (`TABLE_ORDER`); `engine-document sort-tables` re-sorts.
 - The kernel's semver plan (`backlog:kernel-versioning`) applies to the kernel as a package.
 - Variants' renderer and checks, and the maintenance-branch procedure for repositories of many standard modules, wait for their first use.
 

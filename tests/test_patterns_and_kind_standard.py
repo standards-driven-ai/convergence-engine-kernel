@@ -1,4 +1,4 @@
-"""The pattern kind and the standard every record kind meets: a Markdown kind names a template that matches it, a
+"""The pattern kind and the standard every document kind meets: a Markdown kind names a template that matches it, a
 specialized kind carries sections and its admitting Decision and standard, a home may name a directory after a field,
 pattern types are one vocabulary that standard modules and engines extend, and the standard-form check asks one question of
 each changed guideline and pattern."""
@@ -9,10 +9,10 @@ from typing import Any
 import pytest
 
 from convergence_engine_kernel.declarations import check_declaration, declared_template_problems, template_problems
+from convergence_engine_kernel.document_kinds import DECLARATION_FILE, home_path, kernel_kinds, read_declaration
+from convergence_engine_kernel.documents.create import create_pattern
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.kernel_data import read_vocabulary
-from convergence_engine_kernel.record_kinds import DECLARATION_FILE, home_path, kernel_kinds, read_declaration
-from convergence_engine_kernel.records.create import create_pattern
 from convergence_engine_kernel.review.diff import FileChange
 from convergence_engine_kernel.review.hybrid.guardrails import GuardrailContext, kernel_hybrid_guardrails
 from convergence_engine_kernel.review.hybrid.standard_form import GUIDELINE_QUESTION, PATTERN_QUESTION, StandardFormGuardrail
@@ -27,8 +27,10 @@ def a_kind(**changes: Any) -> dict[str, Any]:
     kind: dict[str, Any] = {
         "name": "schema_note",
         "cited_as": "schema-note",
-        "record_schema_version": 1,
+        "document_schema_version": 1,
         "identity_class": "standing",
+        "is_record": False,
+        "record_reason": "A living standard that is kept current, not an account written at the time.",
         "shape": "living",
         "storage": "markdown",
         "repository": "engine",
@@ -40,7 +42,7 @@ def a_kind(**changes: Any) -> dict[str, Any]:
             "schema_note_slug": {"type": "slug", "required": True},
             "title": {"type": "text", "required": True},
             "standing": {"type": "vocabulary", "vocabulary": "standings", "required": True},
-            "related_records": {"type": "references"},
+            "cites_decisions": {"type": "references", "reference_kinds": ["decision"]},
         },
         "sections": ["Store", "Items"],
         "optional_sections": ["Open Questions"],
@@ -55,10 +57,10 @@ GOOD_TEMPLATE = """---
 schema_note_uuid: $schema_note_uuid
 schema_note_slug: $schema_note_slug
 title: $title_yaml
-record_schema_version: 1
+document_schema_version: 1
 standing: draft
-# Template guidance, never copied into a record.
-# related_records: [{record_kind: decision, record_uuid: <…>, record_title: "<…>"}]
+# Template guidance, never copied into a document.
+# cites_decisions: [{document_kind: decision, document_uuid: <…>, document_title: "<…>"}]
 ---
 
 # $title
@@ -96,7 +98,7 @@ class TestTheTemplateKey:
         del kind["template"]
         assert problem_messages(kind, specialized=False) == []
         assert problem_messages(kind) == [
-            "kind schema_note: a kind a standard module or an engine declares is stored as Markdown; no tool reads its YAML records"
+            "kind schema_note: a kind a standard module or an engine declares is stored as Markdown; no tool reads its YAML documents"
         ]
 
     def test_a_well_formed_kind_passes(self) -> None:
@@ -189,12 +191,12 @@ class TestHomesNamedAfterAField:
             home_path(home, "x")
 
 
-class TestPatternRecords:
+class TestPatternDocuments:
     def test_a_pattern_is_created_under_its_type_and_listed(self, engine_repository: Path) -> None:
         index = engine_repository / "patterns" / "registry.md"
         index.parent.mkdir()
         index.write_text(
-            f'---\nregistry_uuid: {fixed_uuid(801, 4)}\nregistry_slug: patterns\ntitle: "Pattern Registry"\nrecord_schema_version: 1\nstanding: active\n---\n\n'  # noqa: E501
+            f'---\nregistry_uuid: {fixed_uuid(801, 4)}\nregistry_slug: patterns\ntitle: "Pattern Registry"\ndocument_schema_version: 2\nstanding: active\n---\n\n'  # noqa: E501
             "# Pattern Registry\n\nThe patterns.\n\n| Pattern | Title |\n| --- | --- |\n"
         )
         path = create_pattern(engine_repository, "event-name", "An Event's Name", "naming-format", read_vocabulary("pattern-types"))
@@ -236,7 +238,7 @@ class TestPatternTypes:
     def test_an_engine_adds_its_own_types(self, engine_repository: Path) -> None:
         registry = engine_repository / "registries" / "pattern-types.md"
         registry.write_text(
-            f'---\nregistry_uuid: {fixed_uuid(802, 4)}\nregistry_slug: pattern-types\ntitle: "Pattern Types"\nrecord_schema_version: 1\nstanding: active\n---\n\n'  # noqa: E501
+            f'---\nregistry_uuid: {fixed_uuid(802, 4)}\nregistry_slug: pattern-types\ntitle: "Pattern Types"\ndocument_schema_version: 2\nstanding: active\n---\n\n'  # noqa: E501
             "# Pattern Types\n\nThe engine's own (`decision:2026-11-25-discipline-module-and-engine`).\n\n"
             "| Value | Meaning |\n| --- | --- |\n| `item-schema` | A store's item |\n| `data-shape` | Again |\n"
         )

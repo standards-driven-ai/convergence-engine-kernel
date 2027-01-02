@@ -10,7 +10,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import read_declaration
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
 from convergence_engine_kernel.modules.manifest import (
     MANIFEST_FILE,
@@ -20,7 +21,6 @@ from convergence_engine_kernel.modules.manifest import (
     manifest_problems,
     parse_manifest,
 )
-from convergence_engine_kernel.record_kinds import read_declaration
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 SKIPPED_DIRECTORIES = frozenset({CACHE_DIRECTORY, "node_modules", "__pycache__"})
@@ -30,7 +30,7 @@ SKIPPED_DIRECTORIES = frozenset({CACHE_DIRECTORY, "node_modules", "__pycache__"}
 class HeldProvider:
     module_slug: str
     module_directory: Path
-    kind_names: frozenset[str]  # the kinds the standard module declares, whose records the provider checks
+    kind_names: frozenset[str]  # the kinds the standard module declares, whose documents the provider checks
     provider: CheckProviderDeclaration
 
 
@@ -63,10 +63,10 @@ def _held_manifests(
             continue
         manifest = parse_manifest(raw)
         kind_names: frozenset[str] = frozenset()
-        if manifest.record_kinds is not None and (directory / manifest.record_kinds).is_file():
+        if manifest.document_kinds is not None and (directory / manifest.document_kinds).is_file():
             try:
-                declaration = read_declaration((directory / manifest.record_kinds).read_text(encoding="utf-8"), manifest.record_kinds)
-            except MalformedRecord:
+                declaration = read_declaration((directory / manifest.document_kinds).read_text(encoding="utf-8"), manifest.document_kinds)
+            except MalformedDocument:
                 declaration = None
             if declaration is not None:
                 kind_names = frozenset(kind["name"] for kind in declaration["kinds"])

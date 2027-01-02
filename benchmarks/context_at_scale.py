@@ -36,14 +36,15 @@ WORDS = [
 SEED = 7
 
 
-def record(number: int, total: int, rng: random.Random) -> str:
+def document(number: int, total: int, rng: random.Random) -> str:
     cited = [rng.randrange(total) for _ in range(3)]
     prose = " ".join(rng.choice(WORDS) for _ in range(120))
     citations = " ".join(f"`decision:2026-01-01-d{c}`" for c in cited)
     return (
         f'---\ndecision_uuid: {number:08x}-0000-4000-8000-000000000000\ndecision_slug: 2026-01-01-d{number}\ntitle: "Decision {number}"\n'
-        f"scope: repository\ndecided_on: 2026-01-01\nconcerns: [efficiency]\nrelated_records:\n"
-        f'  - {{record_kind: decision, record_uuid: {cited[0]:08x}-0000-4000-8000-000000000000, record_title: "Decision {cited[0]}"}}\n'
+        f"scope: {{scope_kind: repository-wide}}\ndecided_on: 2026-01-01\nconcerns: [efficiency]\ncites_decisions:\n"
+        f"  - {{document_kind: decision, document_uuid: {cited[0]:08x}-0000-4000-8000-000000000000, "
+        f'document_title: "Decision {cited[0]}"}}\n'
         f"---\n\n# Decision {number}\n\n## Decision\n\n{prose} {citations}\n\n## Rationale\n\n{prose[:200]}\n"
     )
 
@@ -64,7 +65,7 @@ def measure(total: int) -> None:
         root = Path(directory)
         (root / "decisions/2026/01").mkdir(parents=True)
         for number in range(total):
-            (root / "decisions/2026/01" / f"2026-01-01-d{number}.md").write_text(record(number, total, rng), encoding="utf-8")
+            (root / "decisions/2026/01" / f"2026-01-01-d{number}.md").write_text(document(number, total, rng), encoding="utf-8")
         git(root, "init", "-q")
         git(root, "add", "-A")
         git(root, "-c", "user.name=b", "-c", "user.email=b@example.invalid", "commit", "-q", "-m", "records")
@@ -74,11 +75,11 @@ def measure(total: int) -> None:
 
         cold = timed(refresh)
         check = timed(refresh)
-        (root / "decisions/2026/01/2026-01-01-d0.md").write_text(record(0, total, rng) + "\nEdited.\n", encoding="utf-8")
+        (root / "decisions/2026/01/2026-01-01-d0.md").write_text(document(0, total, rng) + "\nEdited.\n", encoding="utf-8")
         one = timed(refresh)
         for number in range(1, 101):
             (root / "decisions/2026/01" / f"2026-01-01-d{number}.md").write_text(
-                record(number, total, rng) + "\nEdited.\n", encoding="utf-8"
+                document(number, total, rng) + "\nEdited.\n", encoding="utf-8"
             )
         hundred = timed(refresh)
         index = open_current_index(root)

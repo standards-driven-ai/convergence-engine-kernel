@@ -12,7 +12,7 @@ NOON_UTC = datetime.datetime(2026, 12, 4, 12, 0, tzinfo=datetime.UTC)
 
 
 class TestAsAwareTime:
-    @pytest.mark.parametrize("value", [NOON_UTC, "2026-12-04T12:00:00Z", "2026-12-04T04:00:00-08:00"])
+    @pytest.mark.parametrize("value", [NOON_UTC, "2026-12-04T12:00:00Z", "2026-12-04T00:00:00-12:00"])
     def test_a_time_with_an_offset_is_read(self, value: object) -> None:
         assert as_aware_time(value) == NOON_UTC
 
@@ -32,9 +32,9 @@ class TestTimesNotInUtc:
     def test_each_time_with_another_offset_is_named_by_where_it_sits(self) -> None:
         fields = {
             "decided_on": datetime.date(2026, 12, 4),
-            "ratified": {"stated_at": "2026-12-04T04:00:00-08:00", "ratified_on": "2026-12-04"},
+            "ratified": {"stated_at": "2026-12-04T00:00:00-12:00", "ratified_on": "2026-12-04"},
             "runs": [{"started_at": NOON_UTC}, {"started_at": NOON_UTC.astimezone(PACIFIC)}],
-            "title": "Times at 2026-12-04T04:00:00-08:00",
+            "title": "Times at 2026-12-04T00:00:00-12:00",
         }
         assert times_not_in_utc(fields) == ["ratified.stated_at", "runs[2].started_at"]
 

@@ -1,0 +1,13 @@
+governed_dirs:
+  - decisions
+  - guidelines
+
+# Index registries list exactly the records of one kind in their directory.
+index_registries:
+  decisions/registry.md: decision
+  guidelines/registry.md: guideline
+
+# Terms ruled out.
+forbidden_terms:
+  - term: hullabaloo
+    say_instead: fuss

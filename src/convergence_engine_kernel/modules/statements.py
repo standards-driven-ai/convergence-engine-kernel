@@ -10,8 +10,8 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from convergence_engine_kernel.document_kinds import SLUG_WORD
 from convergence_engine_kernel.markdown import lines_outside_fences
-from convergence_engine_kernel.record_kinds import SLUG_WORD
 
 STATEMENT_TOKEN = re.compile(rf"`(?P<module_slug>{SLUG_WORD})#(?P<words>{SLUG_WORD})`")
 _DEFINITION = re.compile(rf"^\s*(?:[-*+]\s+|\d+[.)]\s+)?`(?P<module_slug>{SLUG_WORD})#(?P<words>{SLUG_WORD})`")

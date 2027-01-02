@@ -25,7 +25,7 @@ from convergence_engine_kernel.review.hybrid.closed_questions import (
 from convergence_engine_kernel.review.hybrid.module_questions import WITHHELD_FROM_SERVICE
 from convergence_engine_kernel.review.module_checks import (
     ModuleCheckReport,
-    check_changed_records,
+    check_changed_documents,
     check_module_closed_questions,
     module_check_lines,
     owed_item_slugs,
@@ -45,7 +45,7 @@ PROVIDER = {
     "conclude_entry_point": "plain_words.questions:conclude",
     "check_ids": ["PLAIN_WORDS"],
 }
-# A sample provider: one question per bullet line of each record; a record holding `UNREADABLE` is settled in code.
+# A sample provider: one question per bullet line of each document; a document holding `UNREADABLE` is settled in code.
 PROGRAM = """
 from pathlib import Path
 
@@ -53,9 +53,9 @@ CHECK = {"check_id": "PLAIN_WORDS", "question": "Is this line in plain words?", 
          "review_agent_instructions": "Judge the line alone."}
 
 
-def plan(root, module_root, record_paths):
+def plan(root, module_root, document_paths):
     items, findings = [], []
-    for relative in record_paths:
+    for relative in document_paths:
         text = (Path(root) / relative).read_text(encoding="utf-8")
         if "UNREADABLE" in text:
             findings.append(("PLAIN_WORDS", relative, "Sources: cannot be read"))
@@ -275,24 +275,25 @@ class TestProviderContract:
     @pytest.mark.parametrize(
         ("program", "match"),
         [
-            ("def plan(root, module_root, record_paths):\n    return []\n", "not \\{checks, items, findings\\}"),
+            ("def plan(root, module_root, document_paths):\n    return []\n", "not \\{checks, items, findings\\}"),
             (
-                "def plan(root, module_root, record_paths):\n    return {'checks': [{'check_id': 'OTHER', 'question': 'q', 'yes': 'y', "
+                "def plan(root, module_root, document_paths):\n    return {'checks': [{'check_id': 'OTHER', 'question': 'q', 'yes': 'y', "
                 "'no': 'n', 'review_agent_instructions': 'r'}], 'items': [], 'findings': []}\n",
                 "does not declare",
             ),
             (
-                "def plan(root, module_root, record_paths):\n"
+                "def plan(root, module_root, document_paths):\n"
                 "    return {'checks': [{'check_id': 'PLAIN_WORDS'}], 'items': [], 'findings': []}\n",
                 "not \\{check_id",
             ),
             (
-                "def plan(root, module_root, record_paths):\n    return {'checks': [], 'items': [{'check_id': 'PLAIN_WORDS', 'path': 'p', "
+                "def plan(root, module_root, document_paths):\n    return {'checks': [], 'items': [{'check_id': 'PLAIN_WORDS', "
+                "'path': 'p', "
                 "'at': 'a', 'item': '', 'state': 's'}], 'findings': []}\n",
                 "declares no question for",
             ),
-            ("def plan(root, module_root, record_paths):\n    return {'checks': 1, 'items': [], 'findings': []}\n", "not lists"),
-            ("def plan(root, module_root, record_paths):\n    raise ValueError('boom')\n", "raised ValueError"),
+            ("def plan(root, module_root, document_paths):\n    return {'checks': 1, 'items': [], 'findings': []}\n", "not lists"),
+            ("def plan(root, module_root, document_paths):\n    raise ValueError('boom')\n", "raised ValueError"),
         ],
     )
     def test_outside_the_contract_fails_loudly(self, repository: Path, program: str, match: str) -> None:
@@ -345,8 +346,10 @@ KIND_DECLARATION = """
 kinds:
   - name: plain_note
     cited_as: plain-note
-    record_schema_version: 1
+    document_schema_version: 1
     identity_class: standing
+    is_record: true
+    record_reason: A plain note is sealed once written, an account of its moment.
     shape: sealed
     storage: markdown
     repository: engine
@@ -357,7 +360,7 @@ kinds:
       plain_note_slug: {type: slug, required: true}
       title: {type: text, required: true}
 """
-NOTE = '---\nplain_note_uuid: {uuid}\nplain_note_slug: {slug}\ntitle: "A note"\nrecord_schema_version: 1\n---\n\n'
+NOTE = '---\nplain_note_uuid: {uuid}\nplain_note_slug: {slug}\ntitle: "A note"\ndocument_schema_version: 1\n---\n\n'
 
 
 class TestInTheBattery:
@@ -366,9 +369,9 @@ class TestInTheBattery:
         """The standard module declares the kind `plain_note`; the change, on its own branch, adds one note and one other file."""
         manifest_path = repository / MODULE / "module.yaml"
         raw = yaml.safe_load(manifest_path.read_text())
-        raw["provides"]["record_kinds"] = "record-kinds.yaml"
+        raw["provides"]["document_kinds"] = "document-kinds.yaml"
         write(repository, f"{MODULE}/module.yaml", yaml.safe_dump(raw, sort_keys=False))
-        write(repository, f"{MODULE}/record-kinds.yaml", KIND_DECLARATION)
+        write(repository, f"{MODULE}/document-kinds.yaml", KIND_DECLARATION)
         git(repository, "add", "-A")
         git(repository, "commit", "-q", "-m", "the standard module declares its kind")
         begin_change(repository)
@@ -380,8 +383,8 @@ class TestInTheBattery:
         git(repository, "commit", "-q", "-m", "the change")
         return repository
 
-    def test_only_changed_records_of_the_modules_kinds_are_asked(self, change: Path) -> None:
-        (report,) = check_changed_records(change, scope_change(change, None).change_set, None, lambda c, m: FakeClient(), NO_RETRY)
+    def test_only_changed_documents_of_the_modules_kinds_are_asked(self, change: Path) -> None:
+        (report,) = check_changed_documents(change, scope_change(change, None).change_set, None, lambda c, m: FakeClient(), NO_RETRY)
         assert {item.path for item in report.plan.items} == {"records/note.md"}
         assert places(report.findings) == [("PLAIN_WORDS", "line 2")] and [entry.item.at for entry in report.run.owed] == ["line 3"]
 
@@ -397,5 +400,5 @@ class TestInTheBattery:
         (owed,) = open_runs(change, "s-9")
         assert isinstance(owed, OpenRun)
 
-    def test_a_change_with_no_such_record_says_so(self) -> None:
-        assert "No changed record is of a kind" in "\n".join(module_check_lines([], {}))
+    def test_a_change_with_no_such_document_says_so(self) -> None:
+        assert "No changed document is of a kind" in "\n".join(module_check_lines([], {}))

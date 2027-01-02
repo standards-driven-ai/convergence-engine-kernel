@@ -1,8 +1,8 @@
-"""Considerations: stated by a record at the folder where one exists, inferred from folder names where none does. Pure.
+"""Considerations: stated by a document at the folder where one exists, inferred from folder names where none does. Pure.
 
-A consideration is a folder directly under a papers root (a folder named `working-papers` or `plans`). A record of the
-kind declared `folder_record` in that folder states it: its `earlier_pass` names the pass it follows and its
-`prior_work` the earlier work it starts from. A folder with no record is inferred: the folders named `name`, `name-2`,
+A consideration is a folder directly under a papers root (a folder named `working-papers` or `plans`). A document of the
+kind declared `folder_document` in that folder states it: its `earlier_pass` names the pass it follows and its
+`prior_work` the earlier work it starts from. A folder with no document is inferred: the folders named `name`, `name-2`,
 `name-3` beside it are its passes, `name-2` following `name`. The answer says which a consideration is.
 """
 
@@ -14,7 +14,7 @@ from itertools import pairwise
 
 PAPER_ROOT_NAMES = frozenset({"working-papers", "plans"})
 PASS_NUMBER = re.compile(r"^(?P<base>.+?)-(?P<number>\d+)$")
-# The fields of the folder-record kind the tool reads; its kind is found by `folder_record`, never by name.
+# The fields of the folder-document kind the tool reads; its kind is found by `folder_document`, never by name.
 EARLIER_PASS_FIELD = "earlier_pass"
 PRIOR_WORK_FIELD = "prior_work"
 
@@ -25,13 +25,13 @@ class Consideration:
     pass_number: int
     earlier: tuple[str, ...]
     later: tuple[str, ...]
-    stated: bool = False  # True when a record in the folder states it; False when inferred from folder names
-    prior: tuple[str, ...] = ()  # folders of the earlier work a stated record names in `prior_work`
+    stated: bool = False  # True when a document in the folder states it; False when inferred from folder names
+    prior: tuple[str, ...] = ()  # folders of the earlier work a stated document names in `prior_work`
 
 
 @dataclass(frozen=True)
 class StatedConsideration:
-    """What one consideration record states: its folder, the folder of the pass it follows, and its prior work's folders."""
+    """What one consideration document states: its folder, the folder of the pass it follows, and its prior work's folders."""
 
     folder: str
     earlier_pass: str | None
@@ -74,12 +74,12 @@ def _chain(start: str, predecessor: dict[str, str]) -> tuple[str, ...]:
 
 
 def considerations(folders: Iterable[str], stated: Iterable[StatedConsideration] = ()) -> dict[str, Consideration]:
-    """Every consideration: a stated record's passes and prior work where the folder has one, names elsewhere."""
-    records = {record.folder: record for record in stated}
-    every = set(folders) | set(records) | {record.earlier_pass for record in records.values() if record.earlier_pass}
+    """Every consideration: a stated document's passes and prior work where the folder has one, names elsewhere."""
+    documents = {document.folder: document for document in stated}
+    every = set(folders) | set(documents) | {document.earlier_pass for document in documents.values() if document.earlier_pass}
     inferred = _inferred_predecessors(every)
-    predecessor = {folder: earlier for folder, earlier in inferred.items() if folder not in records}
-    predecessor.update({folder: record.earlier_pass for folder, record in records.items() if record.earlier_pass})
+    predecessor = {folder: earlier for folder, earlier in inferred.items() if folder not in documents}
+    predecessor.update({folder: document.earlier_pass for folder, document in documents.items() if document.earlier_pass})
     earlier_of = {folder: _chain(folder, predecessor) for folder in every}
     later_of: dict[str, list[str]] = defaultdict(list)
     for folder, chain in earlier_of.items():
@@ -88,13 +88,13 @@ def considerations(folders: Iterable[str], stated: Iterable[StatedConsideration]
     found = {}
     for folder in every:
         chain = earlier_of[folder]
-        record = records.get(folder)
+        document = documents.get(folder)
         found[folder] = Consideration(
             folder,
             len(chain) + 1,
             chain,
             tuple(sorted(later_of[folder], key=lambda later: (len(earlier_of[later]), later))),
-            stated=record is not None,
-            prior=record.prior if record else (),
+            stated=document is not None,
+            prior=document.prior if document else (),
         )
     return found

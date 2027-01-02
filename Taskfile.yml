@@ -13,7 +13,7 @@ tasks:
       - uv run --frozen engine-harness install
 
   lint:
-    desc: Lint the kernel's own records (blocking findings fail; warnings are reported)
+    desc: Lint the kernel's own documents (blocking findings fail; warnings are reported)
     cmds:
       - uv run --frozen engine-lint .
 
@@ -21,6 +21,11 @@ tasks:
     desc: Lint, treating warnings as failures
     cmds:
       - uv run --frozen engine-lint . --strict
+
+  lint-commits:
+    desc: "Check a range of commits against their Changes (guideline:changes-and-commits), e.g. task lint-commits -- --base origin/main"
+    cmds:
+      - uv run --frozen engine-lint commits {{.CLI_ARGS}}
 
   check:
     desc: Lint and format-check the Python with ruff; type-check it with mypy (the gate) and ty
@@ -48,7 +53,7 @@ tasks:
       - task: test
 
   benchmark:
-    desc: "Time engine-lint on synthetic repositories of many records, with each YAML loader (task benchmark -- 10000 100000)"
+    desc: "Time engine-lint on synthetic repositories of many documents, with each YAML loader (task benchmark -- 10000 100000)"
     cmds:
       - uv run --frozen python benchmarks/lint_at_scale.py {{.CLI_ARGS}}
 
@@ -63,7 +68,7 @@ tasks:
       - uv run --frozen engine-migrate {{.CLI_ARGS}}
 
   benchmark-history:
-    desc: "Time lint's reads of a long history of deleted records (task benchmark-history -- 10000 100000)"
+    desc: "Time lint's reads of a long history of deleted documents (task benchmark-history -- 10000 100000)"
     cmds:
       - uv run --frozen python benchmarks/history_at_scale.py {{.CLI_ARGS}}
 
@@ -77,10 +82,10 @@ tasks:
     cmds:
       - uv run --frozen engine-stop-guard {{.CLI_ARGS}}
 
-  record:
-    desc: "Create a record with a minted UUID (task record -- new decision --slug … --title …; task record -- --help)"
+  document:
+    desc: "Create a document with a minted UUID (task document -- new decision --slug … --title …; task document -- --help)"
     cmds:
-      - uv run --frozen engine-record {{.CLI_ARGS}}
+      - uv run --frozen engine-document {{.CLI_ARGS}}
 
   procedure:
     desc: "Run a procedure (task procedure -- start|record|open …; task procedure -- --help)"
@@ -103,18 +108,23 @@ tasks:
     cmds:
       - uv run --frozen engine-review {{.CLI_ARGS}}
 
+  benchmark-sections:
+    desc: "Time working out the sections each commit altered, on a synthetic history of large standards (task benchmark-sections -- 1000 4000)"
+    cmds:
+      - uv run --frozen python benchmarks/sections_at_scale.py {{.CLI_ARGS}}
+
   benchmark-context:
-    desc: "Time engine-context-retrieval on synthetic repositories of many records (task benchmark-context -- 10000 100000)"
+    desc: "Time engine-context-retrieval on synthetic repositories of many documents (task benchmark-context -- 10000 100000)"
     cmds:
       - uv run --frozen python benchmarks/context_at_scale.py {{.CLI_ARGS}}
 
   context:
-    desc: "What a piece of work needs, from one call (task context -- governs|cited-by|reach|trace|gather|topic|find|read …; task context -- --help)"
+    desc: "What a piece of work needs, from one call (task context -- governs|cited-by|reach|trace|since-cited|gather|topic|find|read|assumptions-since …; task context -- --help)"
     cmds:
       - uv run --frozen engine-context-retrieval {{.CLI_ARGS}}
 
   versions:
-    desc: "A record's versions, worked out from history (task versions -- prepare|refresh|number|list|stale|read-at|at-date|agreement|check-changes …; task versions -- --help)"
+    desc: "A document's versions, worked out from history (task versions -- prepare|refresh|number|list|parts|diff|stale|at-date|agreement|cite|number-citations|check-changes …; task versions -- --help)"
     cmds:
       - uv run --frozen engine-versions {{.CLI_ARGS}}
 

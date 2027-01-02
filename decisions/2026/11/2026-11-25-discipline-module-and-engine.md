@@ -2,11 +2,11 @@
 decision_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a
 decision_slug: 2026-11-25-discipline-module-and-engine
 title: "Discipline, standard module and engine"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [vocabulary, repository-structure]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [da5c65098fce506c99e46bda0730e2cad24755c8]}
 ---
 
 # Discipline, standard module and engine
@@ -17,7 +17,7 @@ Seven engine repositories exist or are about to, and capabilities such as releas
 
 ## Decision
 
-The terms are defined in `registry:terms` (`discipline`, `module`, `engine`, `kernel`, `domain`, `standards-package`). An engine covers exactly one discipline.
+The terms are defined in `registry:terms` (`discipline`, `module`, `engine`, `kernel`, `domain`). An engine covers exactly one discipline.
 
 Five ordered questions classify one use of a skill into one of six outcomes, the first question that decides deciding. The questions, the outcomes, their stored values and the short labels agents use are in `registry:discipline-test-outcomes`. A label never carries "a job for …"; that phrase only explains the family.
 

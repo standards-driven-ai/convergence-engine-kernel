@@ -1,7 +1,7 @@
 """Which files a change touches, and which files history deleted, read from git.
 
 History is read in bulk: one `git log` per lint run lists every deletion, and, only when a reference needs it, one
-`git cat-file --batch` reads every deleted record's last text. Neither grows with the number of references.
+`git cat-file --batch` reads every deleted document's last text. Neither grows with the number of references.
 """
 
 import subprocess
@@ -60,7 +60,7 @@ def deletions_from_log(lines: Sequence[str]) -> list[DeletedFile]:
 def deleted_files(root: Path) -> list[DeletedFile]:
     """Every file under `root` deleted in its history or in the working tree, newest first; empty outside git.
 
-    Rename detection is off: a record deleted in the commit that adds a similar one is still a deletion, not a rename.
+    Rename detection is off: a document deleted in the commit that adds a similar one is still a deletion, not a rename.
     A shallow clone lists only the deletions its history holds."""
     in_tree = _git_lines(root, "diff", "--no-renames", "--name-only", "--diff-filter=D", "--relative", UNCOMMITTED) or []
     # A merge's own changes count against its first parent, so a deletion made while resolving a merge is seen.

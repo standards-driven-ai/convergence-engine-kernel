@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, RecordExists
+from convergence_engine_kernel.errors import DocumentExists, InvalidArgument
 from convergence_engine_kernel.kernel_data import read_vocabulary
 from convergence_engine_kernel.procedures import store
 from convergence_engine_kernel.procedures.cli import main as procedure_main
@@ -141,7 +141,7 @@ def stopped_at(moment: datetime.datetime) -> Callable[[], datetime.datetime]:
     return lambda: moment
 
 
-def record_live(root: str, run_path: str, step_slug: str) -> None:
+def document_live(root: str, run_path: str, step_slug: str) -> None:
     """One `engine-procedure record`, as a separate process makes it."""
     record_step(Path(root), run_path, step_slug, "live", None)
 
@@ -405,7 +405,7 @@ class TestInARepository:
     def test_a_minted_uuid_that_is_already_a_runs_name_is_refused(self, engine_repository: Path) -> None:
         root = with_procedures(engine_repository, RELEASE)
         start_run(root, "release", SESSION, now=lambda: STARTED, mint=lambda: RUN_UUID)
-        with pytest.raises(RecordExists):
+        with pytest.raises(DocumentExists):
             start_run(root, "release", SESSION, now=lambda: STARTED, mint=lambda: RUN_UUID)
 
     @pytest.mark.parametrize(
@@ -433,7 +433,7 @@ class TestInARepository:
             ("", "draft", "not-attempted", None, "records a reason"),
         ],
     )
-    def test_a_wrong_record_is_refused_and_not_written(
+    def test_a_wrong_document_is_refused_and_not_written(
         self, engine_repository: Path, run: str, step: str, state: str, reason: str | None, expected: str
     ) -> None:
         root = with_procedures(engine_repository, RELEASE)
@@ -478,7 +478,7 @@ class TestInARepository:
     def test_a_run_time_with_another_offset_is_not_in_utc(self, engine_repository: Path) -> None:
         root = with_procedures(engine_repository, RELEASE)
         path = start_run(root, "release", SESSION, now=lambda: STARTED)
-        path.write_text(path.read_text().replace("2026-12-03T00:05:00Z", "2026-12-02T16:05:00-08:00"))
+        path.write_text(path.read_text().replace("2026-12-03T00:05:00Z", "2026-12-02T12:05:00-12:00"))
         assert check_ids(lint(root)) == ["TIME_IN_UTC"]
         assert open_run(open_runs(root, SESSION)[0]).run.started_at == STARTED
 
@@ -523,10 +523,10 @@ class TestInARepository:
         assert store.load_procedure_set(engine_repository).declarations == {}
 
 
-class TestConcurrentRecords:
+class TestConcurrentDocuments:
     """Two `engine-procedure record` calls 4 ms apart once lost one update and left half a file behind."""
 
-    def test_records_made_at_once_by_separate_processes_all_land(self, engine_repository: Path) -> None:
+    def test_documents_made_at_once_by_separate_processes_all_land(self, engine_repository: Path) -> None:
         root = with_procedures(engine_repository, PARALLEL)
         starts = [STARTED + datetime.timedelta(minutes=minute) for minute in range(6)]
         runs = [start_run(root, "parallel", SESSION, now=stopped_at(start)) for start in starts]
@@ -535,7 +535,7 @@ class TestConcurrentRecords:
             assert all(future.result() for future in [pool.submit(os.getpid) for _ in steps])  # every worker up first
             for run in runs:
                 relative = run.relative_to(root).as_posix()
-                futures = [pool.submit(record_live, str(root), relative, step) for step in steps]
+                futures = [pool.submit(document_live, str(root), relative, step) for step in steps]
                 for future in futures:
                     future.result()
         for run in runs:

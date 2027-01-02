@@ -15,6 +15,30 @@ from convergence_engine_kernel.errors import KernelError
 FIELD = "\x1f"  # between the fields of one commit in a --format line
 COMMIT_MARK = "\x1e"  # starts each commit's header in log output
 CHANGE_TRAILER = "Change-UUID"
+ASSUMPTION_TRAILER = "Relies-On-Assumption-UUID"  # an Assumption a commit's changes rest on, one trailer for each
+# A later commit corrects the files committed under an Assumption: `{assumption_uuid} {path}`, one trailer for each file.
+REPAIR_TRAILER = "Repairs-Assumption-Path"  # a file that rests on the Assumption and no commit named
+RELEASE_TRAILER = "Releases-Assumption-Path"  # a file committed under the Assumption that does not rest on it
+PATH_TRAILER_SEPARATOR = "\x1d"  # between the values of one path trailer in a --format line; a path holds no control character
+
+
+def path_trailer_format(key: str) -> str:
+    """The `git log --format` placeholder for every value of a path trailer, joined by PATH_TRAILER_SEPARATOR."""
+    return f"%(trailers:key={key},valueonly,separator=%x1D)"
+
+
+def path_trailer(value: str) -> tuple[str, str] | None:
+    """`{assumption_uuid} {path}` as the pair it names; None for any other form. Pure."""
+    assumption_uuid, _, path = value.strip().partition(" ")
+    path = path.strip()
+    return (assumption_uuid, path) if assumption_uuid and path else None
+
+
+def path_trailers(joined: str) -> tuple[tuple[str, str], ...]:
+    """Every well-formed value of a path trailer, as `path_trailer_format` joins them. Pure."""
+    return tuple(pair for value in joined.split(PATH_TRAILER_SEPARATOR) if (pair := path_trailer(value)) is not None)
+
+
 NULL_BLOB = "0" * 40
 
 
@@ -57,6 +81,21 @@ def _git(root: Path, *arguments: str, stdin: str | None = None, environment: dic
         env={**os.environ, **environment} if environment else None,
     )
     return completed.stdout if completed.returncode == 0 else None
+
+
+def tracked_paths(root: Path, pathspec: str) -> list[str]:
+    """The paths git tracks in the working tree that match a pathspec."""
+    output = _git(root, "ls-files", "-z", "--", pathspec)
+    return [path for path in (output or "").split("\0") if path]
+
+
+def tree_blobs(root: Path, commit: str, under: str) -> dict[str, str]:
+    """Each file under a directory in a commit's tree, mapped to its blob."""
+    output = _git(root, "ls-tree", "-r", "-z", commit, "--", under)
+    if output is None:
+        raise HistoryUnavailable(f"git could not list {under} in commit {commit}")
+    entries = (entry.split("\t", 1) for entry in output.split("\0") if entry)
+    return {path: meta.split()[2] for meta, path in entries}
 
 
 def common_git_directory(root: Path) -> Path:
@@ -122,6 +161,15 @@ def first_parent_line(root: Path, tip: str, since: str | None) -> list[LineCommi
         commit, _, committed_at = line.partition(FIELD)
         commits.append(LineCommit(commit=commit, committed_at=int(committed_at)))
     return commits
+
+
+def commit_parents(root: Path, tip: str, since: str | None) -> dict[str, tuple[str, ...]]:
+    """Every commit `tip` reaches and `since` does not, to its parents, first parent first."""
+    revisions = [tip] if since is None else [tip, f"^{since}"]
+    output = _git(root, "rev-list", "--parents", *revisions, "--")
+    if output is None:
+        raise HistoryUnavailable(f"git could not list the parents of the commits of {tip}")
+    return {commit: tuple(parents) for commit, *parents in (line.split() for line in output.splitlines() if line)}
 
 
 def count_line_commits_outside(root: Path, tip: str, head: str) -> int:
@@ -206,7 +254,8 @@ def fetch_objects(root: Path, remote: str, object_ids: Iterable[str]) -> None:
 
 
 def read_blobs(root: Path, blobs: Iterable[str]) -> dict[str, str]:
-    """Each blob's text, read through one `git cat-file --batch`; a blob that cannot be read is left out."""
+    """Each blob's text, named by its ID or as `commit:path`, read through one `git cat-file --batch`; a blob that
+    cannot be read is left out."""
     wanted = sorted(set(blobs) - {NULL_BLOB})
     if not wanted:
         return {}

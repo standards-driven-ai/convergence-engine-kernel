@@ -13,7 +13,18 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from convergence_engine_kernel.declarations import check_declaration, declared_template_problems
-from convergence_engine_kernel.errors import MalformedRecord, ModuleResolutionFailed, ModulesNotSynced
+from convergence_engine_kernel.document_kinds import (
+    DECLARATION_FILE,
+    DocumentKinds,
+    ExtensionDeclaration,
+    LocatedDocument,
+    accepted_declarations,
+    kernel_kinds,
+    kinds_with_extensions,
+    read_declaration,
+    repository_declaration,
+)
+from convergence_engine_kernel.errors import MalformedDocument, ModuleResolutionFailed, ModulesNotSynced
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.findings import CHECK_IDS
 from convergence_engine_kernel.modules.cache import cached_digest, module_directory
@@ -27,10 +38,10 @@ from convergence_engine_kernel.modules.facets import (
     applied_markdown,
     applied_part_paths,
     applied_paths,
+    document_with_parts,
     instance_slugs,
     parse_facet_registry,
     part_location,
-    record_with_parts,
 )
 from convergence_engine_kernel.modules.lock_checks import principle_problems
 from convergence_engine_kernel.modules.manifest import (
@@ -57,17 +68,6 @@ from convergence_engine_kernel.modules.selection import (
 )
 from convergence_engine_kernel.modules.slots import SLOT_REGISTRY, SlotVocabulary, slot_problems, slot_vocabulary
 from convergence_engine_kernel.modules.types import type_check
-from convergence_engine_kernel.record_kinds import (
-    DECLARATION_FILE,
-    ExtensionDeclaration,
-    LocatedRecord,
-    RecordKinds,
-    accepted_declarations,
-    kernel_kinds,
-    kinds_with_extensions,
-    read_declaration,
-    repository_declaration,
-)
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 STANDINGS_VOCABULARY = "standings"
@@ -78,7 +78,7 @@ class LoadedModule:
     locked: LockedModule
     manifest: ModuleManifest
     directory: Path  # the standard module's files in the cache
-    declaration: Any  # its parsed record-kinds declaration, None when it declares no kinds
+    declaration: Any  # its parsed document-kinds declaration, None when it declares no kinds
 
     def file(self, relative: str) -> Path:
         return self.directory / relative
@@ -96,7 +96,7 @@ class LoadedModule:
         the conditional parts that apply. The rest stay in the cache, never handed to a session."""
         return applied_paths(self.markdown_files(), instance_slugs(facet_instances))
 
-    def session_records(self, facet_instances: Iterable[FacetInstanceInForce]) -> dict[str, str]:
+    def session_documents(self, facet_instances: Iterable[FacetInstanceInForce]) -> dict[str, str]:
         """Each core Markdown file as a session is handed it: its text, with the conditional parts that apply appended."""
         return applied_markdown(self.markdown_files(), instance_slugs(facet_instances))
 
@@ -106,25 +106,25 @@ class LoadedModule:
 
     @property
     def declaration_label(self) -> str:
-        return f"standard module {self.manifest.module_slug}, {self.manifest.record_kinds}"
+        return f"standard module {self.manifest.module_slug}, {self.manifest.document_kinds}"
 
 
 @dataclass(frozen=True)
 class LoadedModules:
     modules: tuple[LoadedModule, ...]
-    kinds: RecordKinds  # the kernel's kinds, then each standard module's, then the repository's own
+    kinds: DocumentKinds  # the kernel's kinds, then each standard module's, then the repository's own
     declarations: tuple[ExtensionDeclaration, ...] = ()  # every declaration read beside the kernel's, in that order
     facet_instances: tuple[FacetInstanceInForce, ...] = ()  # the facet instances in force there, as the lock records them
 
     def module(self, module_slug: str) -> LoadedModule | None:
         return next((module for module in self.modules if module.manifest.module_slug == module_slug), None)
 
-    def session_records(self, module_slug: str) -> dict[str, str]:
-        """A standard module in force's records as a session is handed them (`LoadedModule.session_records`)."""
+    def session_documents(self, module_slug: str) -> dict[str, str]:
+        """A standard module in force's documents as a session is handed them (`LoadedModule.session_records`)."""
         module = self.module(module_slug)
         if module is None:
             raise ModuleResolutionFailed(f"no standard module {module_slug} is in force here")
-        return module.session_records(self.facet_instances)
+        return module.session_documents(self.facet_instances)
 
     def declared_kinds_besides(self, path: Path) -> list[dict[str, Any]]:
         """The kinds every declaration but the file at `path` states, raw: what that file is checked against."""
@@ -187,7 +187,7 @@ def _read_yaml(path: Path, label: str) -> object:
     try:
         return load_yaml(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        raise MalformedRecord(f"{label} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{label} does not parse: {str(error).splitlines()[0]}") from error
 
 
 def _label(project: str | None, file_name: str) -> str:
@@ -259,9 +259,9 @@ def read_facet_definitions(root: Path, modules: Iterable[tuple[str, FileReader]]
     return found
 
 
-def _repository_parts(root: Path, record_path: str, in_force: frozenset[str]) -> list[tuple[PartLocation, str]]:
-    """The repository's own conditional parts for one of its records that apply while `in_force`."""
-    candidates = [f"{CONDITIONAL_PARTS_DIRECTORY}/{instance}/{record_path}" for instance in in_force]
+def _repository_parts(root: Path, document_path: str, in_force: frozenset[str]) -> list[tuple[PartLocation, str]]:
+    """The repository's own conditional parts for one of its documents that apply while `in_force`."""
+    candidates = [f"{CONDITIONAL_PARTS_DIRECTORY}/{instance}/{document_path}" for instance in in_force]
     present = [path for path in candidates if (root / path).is_file()]
     return [
         (location, (root / path).read_text(encoding="utf-8"))
@@ -271,7 +271,7 @@ def _repository_parts(root: Path, record_path: str, in_force: frozenset[str]) ->
 
 
 def session_text(root: Path, relative: str, projects: Sequence[str] = ()) -> str | None:
-    """A record as a session is handed it: its text with the conditional parts in force appended, for a core record of a
+    """A document as a session is handed it: its text with the conditional parts in force appended, for a core document of a
     standard module in the cache or one of the repository's own; None for any other file, or one with no part applied."""
     project = project_of(relative, projects)
     loaded = load_selected_modules(root, project)
@@ -283,14 +283,14 @@ def session_text(root: Path, relative: str, projects: Sequence[str] = ()) -> str
         directory = module.directory.resolve()
         if path.resolve().is_relative_to(directory):
             module_relative = path.resolve().relative_to(directory).as_posix()
-            text = module.session_records(loaded.facet_instances).get(module_relative)
+            text = module.session_documents(loaded.facet_instances).get(module_relative)
             return text if text is not None and text != module.file(module_relative).read_text(encoding="utf-8") else None
     if part_location(relative) is not None or not path.is_file():
         return None
     own_root = root / project if project is not None else root
-    record_path = path.relative_to(own_root).as_posix()
-    parts = _repository_parts(own_root, record_path, in_force)
-    return record_with_parts(path.read_text(encoding="utf-8"), parts) if parts else None
+    document_path = path.relative_to(own_root).as_posix()
+    parts = _repository_parts(own_root, document_path, in_force)
+    return document_with_parts(path.read_text(encoding="utf-8"), parts) if parts else None
 
 
 def required_slots(engines: Iterable[WorkingEngine]) -> dict[str, Sequence[str]]:
@@ -333,7 +333,7 @@ def _provider_collisions(modules: tuple[LoadedModule, ...]) -> list[str]:
 
 def _require_templates(directory: Path, label: str, declaration: Any) -> None:
     """A selected standard module's kinds each have the template they name, matching them; the selecting repository cannot fix
-    one that does not, so loading stops (guideline:record-kind-standard)."""
+    one that does not, so loading stops (guideline:document-kind-standard)."""
     if check_declaration(declaration):
         return  # the kind checks that follow name what is wrong with the declaration itself
 
@@ -343,7 +343,7 @@ def _require_templates(directory: Path, label: str, declaration: Any) -> None:
 
     problems = declared_template_problems(declaration, read_template)
     if problems:
-        raise MalformedRecord(f"{label}: KIND_TEMPLATE: " + "; ".join(problems))
+        raise MalformedDocument(f"{label}: KIND_TEMPLATE: " + "; ".join(problems))
 
 
 def _load_module(root: Path, locked: LockedModule, standings: frozenset[str]) -> LoadedModule:
@@ -359,9 +359,9 @@ def _load_module(root: Path, locked: LockedModule, standings: frozenset[str]) ->
     if manifest.reference != locked.reference:
         raise ModulesNotSynced(f"{locked.module_slug}'s cached manifest does not match the lock; run `engine-module lock`")
     declaration = None
-    if manifest.record_kinds is not None:
-        label = f"standard module {manifest.module_slug}, {manifest.record_kinds}"
-        declaration = read_declaration((directory / manifest.record_kinds).read_text(encoding="utf-8"), label)
+    if manifest.document_kinds is not None:
+        label = f"standard module {manifest.module_slug}, {manifest.document_kinds}"
+        declaration = read_declaration((directory / manifest.document_kinds).read_text(encoding="utf-8"), label)
         _require_templates(directory, label, declaration)
     return LoadedModule(locked=locked, manifest=manifest, directory=directory, declaration=declaration)
 
@@ -405,9 +405,9 @@ def load_modules(
 
 
 def with_own_kinds(loaded: LoadedModules, root: Path, project: str | None = None) -> LoadedModules:
-    """`loaded`, with the kinds the repository declares in its own `record-kinds.yaml` after the standard modules' (and a
+    """`loaded`, with the kinds the repository declares in its own `document-kinds.yaml` after the standard modules' (and a
     project's own after the root's). An own declaration that breaks a header rule or collides is left out here and
-    reported by lint (decision:2026-11-26-record-kinds-are-extended-by-declaration)."""
+    reported by lint (decision:2026-11-26-document-kinds-are-extended-by-declaration)."""
     own = [repository_declaration(root)]
     if project is not None:
         own.append(repository_declaration(root / project, f"{project}/{DECLARATION_FILE}"))
@@ -421,10 +421,10 @@ class KindsInForce:
     """The kinds in force at each path of a repository, as lint reads them: a project's own for a path inside that project,
     read relative to it, and the root's everywhere else."""
 
-    root_kinds: RecordKinds
-    project_kinds: Mapping[str, RecordKinds]
+    root_kinds: DocumentKinds
+    project_kinds: Mapping[str, DocumentKinds]
 
-    def locate(self, relative_path: PurePosixPath) -> LocatedRecord | None:
+    def locate(self, relative_path: PurePosixPath) -> LocatedDocument | None:
         project = project_of(relative_path.as_posix(), tuple(self.project_kinds))
         if project is None:
             return self.root_kinds.locate(relative_path)
@@ -433,7 +433,7 @@ class KindsInForce:
 
 def kinds_in_force(root: Path) -> KindsInForce:
     """The kinds in force at `root` and in each of its projects, the selected standard modules' included. Standard modules that
-    cannot be loaded stop the tool, so no record of theirs goes unrecognised."""
+    cannot be loaded stop the tool, so no document of theirs goes unrecognised."""
     return KindsInForce(
         load_selected_modules(root).kinds,
         {project: load_selected_modules(root, project).kinds for project in project_directories(root)},

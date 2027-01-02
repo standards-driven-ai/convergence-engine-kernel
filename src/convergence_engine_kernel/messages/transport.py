@@ -21,7 +21,7 @@ from typing import Protocol
 from urllib.parse import unquote, urlparse
 
 from convergence_engine_kernel.atomic_files import create_atomically, exclusive_lock
-from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedDocument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.messages.compose import IDENTIFIER, TO_ENGINE, TO_STEWARD
 
@@ -92,7 +92,7 @@ def _names(directory: Path, pattern: re.Pattern[str], earlier: re.Pattern[str]) 
     matches = []
     for path in directory.iterdir():
         if earlier.match(path.name):
-            raise MalformedRecord(f"{path} is named in the queue's earlier layout, by sequence; name it by its own UUID")
+            raise MalformedDocument(f"{path} is named in the queue's earlier layout, by sequence; name it by its own UUID")
         if match := pattern.match(path.name):
             matches.append(match)
     return sorted(matches, key=lambda match: match.group(0))

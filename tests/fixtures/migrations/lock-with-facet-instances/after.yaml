@@ -6,7 +6,7 @@ modules:
   module_uuid: 9cc429e9-882f-4792-b73c-06b4232fbf3f
   source_slug: standards
   url: https://example.com/standards.git
-  rev: python-mechanics-0.1.0
+  rev: python-mechanics-v0.1.0
   commit: 0123456789abcdef0123456789abcdef01234567
   path: standard-modules/technology/python/python-mechanics
   tree: 0123456789abcdef0123456789abcdef01234567

@@ -1,4 +1,4 @@
-"""Times in UTC: every time a record holds is written in UTC, ISO 8601 ending `Z` (`guideline:writing-records`). Pure."""
+"""Times in UTC: every time a document holds is written in UTC, ISO 8601 ending `Z` (`guideline:writing-documents`). Pure."""
 
 import datetime
 from collections.abc import Mapping

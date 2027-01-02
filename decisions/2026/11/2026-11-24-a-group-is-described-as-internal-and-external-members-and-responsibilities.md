@@ -2,11 +2,11 @@
 decision_uuid: c17980da-9413-4770-89df-52a8aa859547
 decision_slug: 2026-11-24-a-group-is-described-as-internal-and-external-members-and-responsibilities
 title: "A group is described by internal and external parties, members, responsibilities and relationships; agents are named by their engine"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-24
 concerns: [vocabulary]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
 ---
 
 # A group is described by internal and external parties, members, responsibilities and relationships; agents are named by their engine
@@ -103,7 +103,7 @@ Refer to agents generically, or count them among a group's members.
 
 ## Consequences
 
-- `registry:terms` gains entries for internal, external, responsibility, relationship and delegation when a record first needs them.
+- `registry:terms` gains entries for internal, external, responsibility, relationship and delegation when a document first needs them.
 
 ## Authors and Contributors
 

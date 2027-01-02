@@ -1,0 +1,23 @@
+---
+backlog_item_uuid: 00000000-0000-4000-8000-000000000001
+backlog_item_slug: a-gap
+title: "A gap"
+record_schema_version: 2
+scope: repository
+backlog_item_status: open
+categories: [gap]
+discovered_on: 2026-12-08
+discovered_by: "The review of the record kinds"
+trigger: on-request
+concerns: [vocabulary]
+---
+
+# A gap
+
+## What
+
+A gap.
+
+## Context to Resume
+
+- Where it was seen.

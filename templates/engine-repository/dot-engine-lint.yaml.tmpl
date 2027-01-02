@@ -2,27 +2,28 @@
 # Severities: blocking, warning, notice, off (every check is blocking unless set under checks, except the notices).
 engine_identity_file: engine.yaml
 
+# Merge policy (guideline:changes-and-commits § Merge Policy): every commit names its Change, and squash merging is off.
+# A group may change either here.
+changes_required: true
+squash_merge_allowed: false
+
 governed_dirs:
   - assumptions
+  - attestations
   - backlog
   - changes
   - checklists
   - decisions
+  - facts
   - guardrails
   - guidelines
   - objections
   - patterns
   - principles
   - registries
+  - sources
   - tensions
   - waivers
-
-# Index registries list exactly the records of one kind in their directory.
-index_registries:
-  decisions/registry.md: decision
-  guardrails/registry.md: guardrail
-  guidelines/registry.md: guideline
-  registries/registry.md: registry
 
 # Terms the maintainer has ruled out, checked in every scanned file except this one.
 forbidden_terms:
@@ -33,6 +34,6 @@ scanned_suffixes: [".md", ".yaml", ".yml", ".toml", ".py"]
 excluded_dirs: [".git", ".venv", ".uv-cache", ".claude", ".pytest_cache", ".mypy_cache", "__pycache__"]
 
 # BARE_SLUG starts as a warning here: engine-lint does not yet read this engine's own vocabularies, so one of their
-# values that equals a record's slug would be flagged. Make it blocking once it reports nothing it should not.
+# values that equals a document's slug would be flagged. Make it blocking once it reports nothing it should not.
 checks:
   BARE_SLUG: warning

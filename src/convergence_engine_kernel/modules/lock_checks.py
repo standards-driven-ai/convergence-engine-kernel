@@ -1,6 +1,6 @@
 """The rules a closed lock keeps, checked in one pass when it is written: no ring of requirements, every cited statement
 resolves inside the lock and is not retired, no principle slug twice,
-no record kind with two declarers, and the type rule for the engines working there.
+no document kind with two declarers, and the type rule for the engines working there.
 
 Pure. The slot rules and unmet requirements are checked beside these (`slots`, `requirements`).
 """
@@ -10,11 +10,11 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.document_kinds import kernel_kinds
 from convergence_engine_kernel.modules.manifest import ModuleManifest
 from convergence_engine_kernel.modules.requirements import requirement_rings
 from convergence_engine_kernel.modules.statements import LockedStatements, citation_problems, read_statements
 from convergence_engine_kernel.modules.types import type_check
-from convergence_engine_kernel.record_kinds import kernel_kinds
 
 PRINCIPLE_KIND = "principle"
 
@@ -26,7 +26,7 @@ class InForce:
     manifest: ModuleManifest
     state: str
     markdown: Mapping[str, str]  # as a session is handed it: the core, with the conditional parts that apply appended
-    declaration: Any = None  # its parsed record-kinds declaration, None when it declares no kinds
+    declaration: Any = None  # its parsed document-kinds declaration, None when it declares no kinds
     unapplied: Mapping[str, str] = field(default_factory=dict)  # statement words defined only in parts not applied -> facet instance
 
 
@@ -37,7 +37,7 @@ class LockCheck:
 
 
 def principle_slugs(paths: Iterable[str]) -> frozenset[str]:
-    """The slugs of the principle records among a standard module's files, found at the principle kind's home."""
+    """The slugs of the principle documents among a standard module's files, found at the principle kind's home."""
     kinds = kernel_kinds()
     slugs = set()
     for path in paths:

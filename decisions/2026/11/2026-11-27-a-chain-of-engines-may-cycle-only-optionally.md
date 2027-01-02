@@ -2,13 +2,13 @@
 decision_uuid: 6a97513e-22cb-4216-9aa7-67e581626dcb
 decision_slug: 2026-11-27-a-chain-of-engines-may-cycle-only-optionally
 title: "A chain of engines may cycle only optionally; a chain that must cycle is refused"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [repository-structure]
 ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: decision, record_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, record_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, document_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
 ---
 
 # A chain of engines may cycle only optionally; a chain that must cycle is refused

@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.harness.installations import OPENCODE, harness_directory
 from convergence_engine_kernel.harness.renderers import AGENTS
 from convergence_engine_kernel.review.reviewers import AGENTS_DIRECTORY
@@ -43,7 +43,7 @@ def require_agent_definitions(root: Path, agent_names: Iterable[str]) -> None:
     """Every named agent has a generated definition, so the session can launch it."""
     missing = [name for name in agent_names if not (root / AGENTS_DIRECTORY / f"{name}.md").is_file()]
     if missing:
-        raise MalformedRecord(f"no agent definition for {', '.join(missing)}; run `{runnable('engine-review write-reviewers')}`")
+        raise MalformedDocument(f"no agent definition for {', '.join(missing)}; run `{runnable('engine-review write-reviewers')}`")
 
 
 def opencode_reader_model(root: Path, agent_name: str) -> str | None:

@@ -9,10 +9,11 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
-from convergence_engine_kernel.lint.checks import check_record
+from convergence_engine_kernel import clock
+from convergence_engine_kernel.document_kinds import LocatedDocument, kernel_kinds
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
+from convergence_engine_kernel.lint.checks import check_document
 from convergence_engine_kernel.lint.runner import kernel_vocabularies
-from convergence_engine_kernel.record_kinds import LocatedRecord, kernel_kinds
 from convergence_engine_kernel.review import battery, cli
 from convergence_engine_kernel.review.config import config_from_mappings
 from convergence_engine_kernel.review.context import review_context
@@ -120,18 +121,22 @@ class TestSignOff:
         selection = select_guardrails(change, config, {"hidden-choice": HELD}, today=DURING)
         assert self.outcome(selection) == ((), ("hidden-choice",), (), ())
 
-    def test_the_kernels_record_carries_the_flag(self) -> None:
+    def test_the_kernels_document_carries_the_flag(self) -> None:
         kernel = available_guardrails(KERNEL_ROOT, KERNEL_ROOT)
         assert kernel["hidden-choice"].unsigned_changes_only and not kernel["explain-back"].unsigned_changes_only
         text = (KERNEL_ROOT / "guardrails" / "hidden-choice.md").read_text()
         assert parse_guardrail("hidden-choice.md", text, "kernel").review_pass == "checklist"
 
     def test_lint_accepts_only_true(self) -> None:
-        located = LocatedRecord(kernel_kinds()["guardrail"], "hidden-choice")
+        located = LocatedDocument(kernel_kinds()["guardrail"], "hidden-choice")
         text = (KERNEL_ROOT / "guardrails" / "hidden-choice.md").read_text()
-        assert check_record("guardrails/hidden-choice.md", located, text, kernel_vocabularies(), VERSIONS, check_title=True).findings == []
+        assert (
+            check_document("guardrails/hidden-choice.md", located, text, kernel_vocabularies(), VERSIONS, check_title=True).findings == []
+        )
         broken = text.replace("unsigned_changes_only: true", "unsigned_changes_only: false")
-        findings = check_record("guardrails/hidden-choice.md", located, broken, kernel_vocabularies(), VERSIONS, check_title=True).findings
+        findings = check_document(
+            "guardrails/hidden-choice.md", located, broken, kernel_vocabularies(), VERSIONS, check_title=True
+        ).findings
         assert [finding.check_id for finding in findings] == ["FIELD_VALUE"]
 
     def test_scope_marks_a_guardrail_run_beside_a_signature(
@@ -139,16 +144,10 @@ class TestSignOff:
     ) -> None:
         config = yaml.safe_load((choice_engine / ".engine-review.yaml").read_text())
         (choice_engine / ".engine-review.yaml").write_text(yaml.safe_dump({**config, "signing_trial": TRIAL}))
-        monkeypatch.setattr(datetime, "date", FixedDate)
+        monkeypatch.setattr(clock, "now", lambda: datetime.datetime.combine(DURING, datetime.time(12), datetime.UTC))
         assert cli.main(["--root", str(choice_engine), "scope"]) == 0
         run = [line for line in capsys.readouterr().out.splitlines() if line.startswith("run\thidden-choice")]
         assert run and run[0].endswith("recorded, not blocking: beside a member's signature during the signing trial")
-
-
-class FixedDate(datetime.date):
-    @classmethod
-    def today(cls) -> FixedDate:
-        return cls(DURING.year, DURING.month, DURING.day)
 
 
 class TestSigningTrial:
@@ -169,7 +168,7 @@ class TestSigningTrial:
         ],
     )
     def test_a_malformed_trial_is_refused(self, trial: Any, message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             config_from_mappings(base_config(signing_trial=trial), ())
 
     def test_the_context_names_held_and_unblocked_guardrails(self) -> None:
@@ -231,18 +230,18 @@ class TestFixtures:
         assert all(f.diff.startswith("diff --git ") and f.description and f.note for f in fixtures)
 
     def test_a_malformed_fixture_is_refused(self, tmp_path: Path) -> None:
-        with pytest.raises(MalformedRecord, match="not a directory"):
+        with pytest.raises(MalformedDocument, match="not a directory"):
             load_fixtures(tmp_path / "none")
-        with pytest.raises(MalformedRecord, match="no fixtures"):
+        with pytest.raises(MalformedDocument, match="no fixtures"):
             load_fixtures(tmp_path)
         case = tmp_path / "case"
         case.mkdir()
         (case / "description.md").write_text("d")
-        with pytest.raises(MalformedRecord, match=r"lacks change\.diff, expected\.yaml"):
+        with pytest.raises(MalformedDocument, match=r"lacks change\.diff, expected\.yaml"):
             load_fixture(case)
         (case / "change.diff").write_text("diff --git a/x b/x\n")
         (case / "expected.yaml").write_text("expects_finding: maybe\nnote: n\n")
-        with pytest.raises(MalformedRecord, match="expects_finding"):
+        with pytest.raises(MalformedDocument, match="expects_finding"):
             load_fixture(case)
 
     def test_the_prompt_carries_the_description_and_the_diff(self) -> None:
@@ -314,7 +313,7 @@ class TestRunFixtures:
     def test_a_missing_answer_stops_the_scoring_naming_each(self, tmp_path: Path) -> None:
         fixtures = load_fixtures(FIXTURES)
         (tmp_path / answer_file_name(fixtures[0])).write_text("VERDICT: none")
-        with pytest.raises(MalformedRecord, match="no answer for") as refused:
+        with pytest.raises(MalformedDocument, match="no answer for") as refused:
             scored_answers(fixtures, tmp_path)
         assert fixtures[0].name not in str(refused.value) and all(f.name in str(refused.value) for f in fixtures[1:])
 
@@ -325,12 +324,12 @@ class TestRunFixtures:
         assert "expects_finding" not in task and fixture.note not in task
 
     def test_a_guardrail_without_a_checklist_reviewer_is_refused(self, choice_engine: Path) -> None:
-        with pytest.raises(MalformedRecord, match="not a selected checklist"):
+        with pytest.raises(MalformedDocument, match="not a selected checklist"):
             battery.fixture_reviewer(choice_engine, "explain-back")
 
     def test_a_reviewer_without_a_definition_is_refused(self, choice_engine: Path) -> None:
         (choice_engine / AGENTS_DIRECTORY / "guard-hidden-choice.md").unlink()
-        with pytest.raises(MalformedRecord, match="no agent definition for guard-hidden-choice"):
+        with pytest.raises(MalformedDocument, match="no agent definition for guard-hidden-choice"):
             battery.fixture_reviewer(choice_engine, "hidden-choice")
 
     def test_the_hybrid_check_runs_each_fixture(self, choice_engine: Path) -> None:

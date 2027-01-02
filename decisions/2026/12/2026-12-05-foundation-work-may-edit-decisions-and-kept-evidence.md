@@ -2,20 +2,20 @@
 decision_uuid: 559cbc59-43c8-447a-92b3-f8fe5d4b7981
 decision_slug: 2026-12-05-foundation-work-may-edit-decisions-and-kept-evidence
 title: "Until release, foundation work may edit Decisions and kept evidence to match changed structure and names"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-05
 concerns: [decision-records, change-control]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: decision, record_uuid: 35d6fff1-5bac-485c-bf4f-b581f36f7e68, record_title: "Later records supersede, revise, extend or retire earlier ones, and a supersession accounts for every reviser and extender"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_decisions:
+  - {document_kind: decision, document_uuid: 35d6fff1-5bac-485c-bf4f-b581f36f7e68, document_title: "Later documents supersede, revise, extend or retire earlier ones, and a supersession accounts for every reviser and extender"}
 ---
 
 # Until release, foundation work may edit Decisions and kept evidence to match changed structure and names
 
 ## Challenge Statement
 
-A Decision is sealed: once in force, it changes only through a later Decision. While the foundation is laid before the first release, record structure and names change often (record header, slugs, check names, posture), and sealed Decisions would otherwise go on citing structures and names that never ship. Evidence kept long term, such as trial results and review logs, has the same problem: under old names, a later reader cannot recognize what it refers to without a list of old names, and such a list would need maintaining for names that may never change again. Commits cite an allowance to edit both, and agents have stopped to ask whether each edit needs a new one, but no record states the allowance or when it ends.
+A Decision is sealed: once in force, it changes only through a later Decision. While the foundation is laid before the first release, document structure and names change often (document header, slugs, check names, posture), and sealed Decisions would otherwise go on citing structures and names that never ship. Evidence kept long term, such as trial results and review logs, has the same problem: under old names, a later reader cannot recognize what it refers to without a list of old names, and such a list would need maintaining for names that may never change again. Commits cite an allowance to edit both, and agents have stopped to ask whether each edit needs a new one, but no record states the allowance or when it ends.
 
 ## Decision
 

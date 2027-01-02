@@ -2,11 +2,11 @@
 registry_uuid: 1e1c52c9-6549-42d2-95b9-14ab0dfd3396
 registry_slug: capability-grades
 title: "Capability Grades"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
-  - {record_kind: guideline, record_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, record_title: "Model Pinning"}
+  - {document_kind: decision, document_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, document_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade"}
+  - {document_kind: guideline, document_uuid: 0c7ef84c-291d-4a36-84b5-82f3836fa0e9, document_title: "Model Pinning"}
 ---
 
 # Capability Grades

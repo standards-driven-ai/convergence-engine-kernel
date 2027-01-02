@@ -2,18 +2,18 @@
 decision_uuid: e955fc7d-8a0c-4518-9eb7-0a68a63a5535
 decision_slug: 2026-11-25-a-ruling-becomes-a-decision-in-its-owning-repository-and-merges-with-its-change
 title: "A ruling becomes a Decision in the repository that owns it, carries the options weighed, and merges with its change"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [decision-records, sourcing]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
 ---
 
 # A ruling becomes a Decision in the repository that owns it, carries the options weighed, and merges with its change
 
 ## Challenge Statement
 
-Rulings are made in conversation, across the kernel, the standards repository, the engines and the workspaces. A ruling that stays in the conversation, or is kept in a separate ledger outside the engines, is out of reach of the engines that need it, and the practice would not carry over when the work is open-sourced. A Decision written after its change merges arrives late or not at all, leaving a change on `main` with no recorded basis. A consideration's back-and-forth, if it is not captured, loses the options a later overturn would weigh. And when something is left out of a record with no reason given, a reader cannot tell a deliberate omission from a loss.
+Rulings are made in conversation, across the kernel, the standards repository, the engines and the workspaces. A ruling that stays in the conversation, or is kept in a separate ledger outside the engines, is out of reach of the engines that need it, and the practice would not carry over when the work is open-sourced. A Decision written after its change merges arrives late or not at all, leaving a change on `main` with no recorded basis. A consideration's back-and-forth, if it is not captured, loses the options a later overturn would weigh. And when something is left out of a document with no reason given, a reader cannot tell a deliberate omission from a loss.
 
 ## Decision
 
@@ -21,9 +21,9 @@ Rulings are made in conversation, across the kernel, the standards repository, t
 - Each Decision drawn from a session's rulings goes to the repository that owns its subject, not to a member's personal workspace by default.
 - The options and arguments of a consideration become the Options Considered of the Decisions it informs. Where they were not captured as the work went, they are recovered from the session's transcript before the Decision merges.
 - A Decision merges with the change it rules, never as a follow-up.
-- Anything withheld from a record carries the reason it was withheld.
+- Anything withheld from a document carries the reason it was withheld.
 - **A Decision declares its form**, in `decision_form`: `weighed`, a choice among courses whose Options Considered sets out each with its advantages and disadvantages, or `directive`, an instruction a member gave with no alternative weighed. A Decision that states no form is `weighed`. A directive's Options Considered holds exactly one line, `No alternative was weighed: this Decision records a directive.`, and no option is invented to fill it. An instruction given after two or more courses were compared is `weighed`.
-- **The standing rule a ruling sets goes in the guideline for its subject**, as a line backed by the Decision, so that agents read the rule where they read every rule on that subject. Wording a ruling forbids goes to the repository's `forbidden_terms`, with its replacement; goals, deadlines and one-time tasks inside a ruling go to the records that hold those.
+- **The standing rule a ruling sets goes in the guideline for its subject**, as a line backed by the Decision, so that agents read the rule where they read every rule on that subject. Wording a ruling forbids goes to the repository's `forbidden_terms`, with its replacement; goals, deadlines and one-time tasks inside a ruling go to the documents that hold those.
 
 ## Rationale
 
@@ -128,7 +128,7 @@ Most rulings are instructions rather than choices among courses, and most mix se
 
 ## Consequences
 
-- Working papers and digests are not homes for rulings; what they hold of value moves into records before they are removed.
+- Working papers and digests are not homes for rulings; what they hold of value moves into documents before they are removed.
 - A pull request that rests on a ruling carries its Decision.
 - The Decision kind gains `decision_form`, its template a directive branch, and the section check holds each form to its Options Considered.
 - `guardrail:ruling-conformance` checks new content against the Decisions in force and the guidelines they back.

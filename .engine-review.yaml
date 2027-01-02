@@ -3,11 +3,11 @@
 
 base: origin/main
 
-# Written by tools; left out of every reviewer's diff (the guardrail records own what the reviewer files say).
+# Written by tools; left out of every reviewer's diff (the guardrail documents own what the reviewer files say).
 generated_files: [uv.lock, .agent-definitions/agents/guard-*.md, .agent-definitions/skills/review-battery.md]
 
 surfaces:
-  records: [artifact-types/**, backlog/**, decisions/**, guardrails/**, registries/**]
+  documents: [artifact-types/**, backlog/**, decisions/**, guardrails/**, registries/**]
   templates: [templates/**]
   tooling:
     - src/**
@@ -24,14 +24,14 @@ surfaces:
 
 guardrails:
   privacy-and-forbidden-names: [all]
-  standards-conformance: [records, templates, tooling, guidance]
-  reference-integrity: [records, templates, guidance]
-  reference-semantics: [records, templates, guidance]
-  ratification-backing: [records, guidance]
+  standards-conformance: [documents, templates, tooling, guidance]
+  reference-integrity: [documents, templates, guidance]
+  reference-semantics: [documents, templates, guidance]
+  ratification-backing: [documents, guidance]
   ruling-conformance: [all]
-  versioning-semantics: [records, tooling]
+  versioning-semantics: [documents, tooling]
   explain-back: [all]
-  token-efficiency: [records, templates, guidance]
+  token-efficiency: [documents, templates, guidance]
   decision-retrospective: [all]
   intake-completeness: [all]
   hidden-choice: [all]

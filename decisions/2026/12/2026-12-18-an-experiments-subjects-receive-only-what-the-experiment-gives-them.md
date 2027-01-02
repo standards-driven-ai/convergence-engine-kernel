@@ -2,17 +2,16 @@
 decision_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9
 decision_slug: 2026-12-18-an-experiments-subjects-receive-only-what-the-experiment-gives-them
 title: "An experiment's subjects receive only what the experiment gives them"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-18
 concerns: [session-conduct]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-19, stated_at: "2026-12-19T00:30:00Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-19, stated_at: "2026-12-19T00:30:00Z", corrected_in: [01770c75e6b289ba3d560b32844909c84befd561, 8b8040d2f53e8cf511b3798a821f70828e229216]}
 revises:
-  - {record_kind: decision, record_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, record_title: "A stop guard blocks a session that still owes work", section: Decision}
-  - {record_kind: decision, record_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, record_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade", section: Decision}
-related_records:
-  - {record_kind: decision, record_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, record_title: "Agents and skills are defined once and rendered for each harness"}
-related_paths: [guidelines/stop-guard.md, guidelines/consideration.md, guidelines/model-pinning.md, guidelines/harness-support.md, .kernel-agent-definitions/agents/experiment-subject.md, src/convergence_engine_kernel/stop_guard/adapters.py]
+  - {document_kind: decision, document_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, document_title: "A stop guard blocks a session that still owes work", section: Decision}
+  - {document_kind: decision, document_uuid: d517ab6a-f9d0-4432-97b9-66f1ae3e966a, document_title: "The consideration process is a kernel procedure, and models are pinned by discipline and capability grade", section: Decision}
+cites_decisions:
+  - {document_kind: decision, document_uuid: ae648dca-9fbb-4bd2-ab13-c010e0ced55e, document_title: "Agents and skills are defined once and rendered for each harness"}
 ---
 
 # An experiment's subjects receive only what the experiment gives them
@@ -27,8 +26,8 @@ Of the documented SubagentStart and SubagentStop inputs, only the agent type can
 
 ## Decision
 
-1. **The kernel ships an `experiment-subject` agent definition** among its own (`.kernel-agent-definitions/agents/`), rendered in every repository that pins the kernel. Its instructions are only to do exactly what its prompt asks. It names no model, since each experiment's frame names the subject's model, and no tools, leaving the harness's default set. A subject is started by it (in a Claude Code workflow, by naming it as the agent's type: `guideline:harness-support` note 14).
-2. **The stop guard leaves a subject alone.** For a subagent whose agent type is `experiment-subject`, the SubagentStart hook adds nothing to its context and the SubagentStop hook lets it stop without asking the guard. Every other subagent, a workflow's agent started without an agent type included, is told its identity and held as before.
+1. **The kernel ships an `agent-definition:experiment-subject` agent definition** among its own (`.kernel-agent-definitions/agents/`), rendered in every repository that pins the kernel. Its instructions are only to do exactly what its prompt asks. It names no model, since each experiment's frame names the subject's model, and no tools, leaving the harness's default set. A subject is started by it (in a Claude Code workflow, by naming it as the agent's type: `guideline:harness-support` note 14).
+2. **The stop guard leaves a subject alone.** For a subagent whose agent type is experiment-subject, the name of `agent-definition:experiment-subject`, the SubagentStart hook adds nothing to its context and the SubagentStop hook lets it stop without asking the guard. Every other subagent, a workflow's agent started without an agent type included, is told its identity and held as before.
 3. **A definition may start its agent without the instruction files.** An agent definition source takes `omits_instruction_files`; Claude Code renders it as `omitClaudeMd: true`, and OpenCode, whose agents page names no such field (`guideline:harness-support` note 21), records it as a gap. The subject's definition sets it.
 
 The rules: `guideline:stop-guard` § Subagents, `guideline:consideration` § Roles and Grades, `guideline:model-pinning` § Agent Definitions, `pattern:agent-definition-source`, `guideline:harness-support` § Agent and Skill Definitions.
@@ -46,7 +45,7 @@ What the documented definition fields don't remove stays (the environment detail
 
 ## Options Considered
 
-### A shipped `experiment-subject` definition, recognized by name in the hooks (chosen)
+### A shipped `agent-definition:experiment-subject` definition, recognized by name in the hooks (chosen)
 
 **Advantages**
 
@@ -94,7 +93,7 @@ A matcher on the SubagentStart and SubagentStop handlers that excludes the subje
 
 ## Consequences
 
-- The kernel renders one more agent in every repository that pins it, `experiment-subject`; each repository's `.gitignore` lists its rendered copies beside the consideration's, which the engine repository template now does and an existing repository adds by hand when it moves its pin.
+- The kernel renders one more agent in every repository that pins it, `agent-definition:experiment-subject`; each repository's `.gitignore` lists its rendered copies beside the consideration's, which the engine repository template now does and an existing repository adds by hand when it moves its pin.
 - `engine-stop-guard hook claude-code-subagent-start` and `… claude-code-subagent-stop` read `agent_type`; an input without it is an ordinary subagent's, and one whose `agent_type` is not a string is refused.
 - Subjects still receive what the documented definition fields don't leave out: in Claude Code, the environment details appended to the prompt, a git status snapshot, the roster of the session's named agents, and managed policy files (`guideline:harness-support` note 20); in OpenCode, the project's instructions (note 21).
 - OpenCode's plugin does not yet recognize a subject: it does not read which agent a child session runs as, so a subject there is held as any child session is.

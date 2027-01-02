@@ -2,32 +2,32 @@
 decision_uuid: eb9454a3-4aac-403e-9f74-8fdf109cc837
 decision_slug: 2026-12-07-a-bare-slug-in-prose-is-flagged-unless-it-is-an-ordinary-word
 title: "A bare slug in prose is flagged, unless the word is also a value, a key or a tool"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-07
 concerns: [sourcing, guardrails]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: decision, record_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, record_title: "Every record carries its own kind's identity fields"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_decisions:
+  - {document_kind: decision, document_uuid: 4d7229b9-2472-443f-993e-95e54033cedc, document_title: "Every document carries its own kind's identity fields"}
 ---
 
 # A bare slug in prose is flagged, unless the word is also a value, a key or a tool
 
 ## Challenge Statement
 
-A record's identity field holds its bare slug (`decision_slug: 2026-11-25-…`), while prose cites it as `kind:slug`. An agent that copies the slug from the front matter into prose writes a citation `REF_RESOLVES` cannot see: it names no kind, so nothing checks that it resolves, and the context tool's cited-by answer misses it. The bare slug in the identity field was kept on the condition that a lint check would catch this, after a small trial of the check on real repositories. Many slugs are also ordinary words written in backticks (a vocabulary value such as `draft`, a configuration key, a tool's name), so a check that flags every backticked slug would flag those too.
+A document's identity field holds its bare slug (`decision_slug: 2026-11-25-…`), while prose cites it as `kind:slug`. An agent that copies the slug from the front matter into prose writes a citation `REF_RESOLVES` cannot see: it names no kind, so nothing checks that it resolves, and the context tool's cited-by answer misses it. The bare slug in the identity field was kept on the condition that a lint check would catch this, after a small trial of the check on real repositories. Many slugs are also ordinary words written in backticks (a vocabulary value such as `draft`, a configuration key, a tool's name), so a check that flags every backticked slug would flag those too.
 
 ## Decision
 
-1. **`BARE_SLUG`.** In Markdown outside `prose_citation_exempt_dirs` and outside code fences, a backticked word that equals the slug of a record in the repository or the pinned kernel is flagged, naming the `kind:slug` form to write (both forms when two kinds share the slug).
-2. **Ordinary words are skipped.** A backticked word is not flagged when it is also a value of a vocabulary the kernel reads, a field name of a record kind, a key anywhere in `.engine-lint.yaml`, `.engine-review.yaml` or `context-recipes.yaml`, or the name of a command the kernel or the repository installs (`[project.scripts]` in a `pyproject.toml` at the root or one level down).
+1. **`BARE_SLUG`.** In Markdown outside `prose_citation_exempt_dirs` and outside code fences, a backticked word that equals the slug of a document in the repository or the pinned kernel is flagged, naming the `kind:slug` form to write (both forms when two kinds share the slug).
+2. **Ordinary words are skipped.** A backticked word is not flagged when it is also a value of a vocabulary the kernel reads, a field name of a document kind, a key anywhere in `.engine-lint.yaml`, `.engine-review.yaml` or `context-recipes.yaml`, or the name of a command the kernel or the repository installs (`[project.scripts]` in a `pyproject.toml` at the root or one level down).
 3. **Severity.** Blocking in the kernel. The engine scaffold sets it to `warning` until `engine-lint` reads an engine's own vocabularies; an engine makes it blocking once it reports nothing it should not.
 
 The rule is stated in `artifact-types/registry.md` § Text in Any File.
 
 ## Rationale
 
-The check closes the one gap the bare slug opened, at the cost of a skip list built from what the repository already declares, so nothing is maintained by hand. The trial settled the severity. On the kernel the check flagged nothing and skipped 18 ordinary words, all correctly. On a copy of an engine with record kinds of its own, read from front matter, it flagged 14 words: 4 were bare citations (three postures and a knowledge entry), 3 were an old recipe name that equals a process slug, and 7 were values of the engine's own vocabularies that the kernel does not read (`workspace`, `drift`, `contract`). Those 7 go once an engine's own vocabularies are read, which is why engines start at `warning` while the kernel, whose vocabularies are all read, starts at blocking. Before tool names joined the skip list, the engine copy had 9 more false flags, all the tool name `engine-lint`, which is also a guardrail's slug there.
+The check closes the one gap the bare slug opened, at the cost of a skip list built from what the repository already declares, so nothing is maintained by hand. The trial settled the severity. On the kernel the check flagged nothing and skipped 18 ordinary words, all correctly. On a copy of an engine with document kinds of its own, read from front matter, it flagged 14 words: 4 were bare citations (three postures and a knowledge entry), 3 were an old recipe name that equals a process slug, and 7 were values of the engine's own vocabularies that the kernel does not read (`workspace`, `drift`, `contract`). Those 7 go once an engine's own vocabularies are read, which is why engines start at `warning` while the kernel, whose vocabularies are all read, starts at blocking. Before tool names joined the skip list, the engine copy had 9 more false flags, all the tool name `engine-lint`, which is also a guardrail's slug there.
 
 **When to revisit:** when `engine-lint` reads an engine's own vocabularies (the scaffold's default can then become blocking); if a repository's warnings stay mostly false after that; if bare slugs keep reaching merged prose despite the check, which is the condition for storing the cited form in the identity field instead.
 
@@ -73,7 +73,7 @@ The check closes the one gap the bare slug opened, at the cost of a skip list bu
 
 **Disadvantages**
 
-- Changes every record's header and every tool that reads it, for a risk the trial found small.
+- Changes every document's header and every tool that reads it, for a risk the trial found small.
 
 ## Consequences
 

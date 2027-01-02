@@ -2,15 +2,15 @@
 registry_uuid: f7723539-8f23-4af6-bb83-c591abc54a7a
 registry_slug: discipline-test-outcomes
 title: "Discipline Test Outcomes"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}
+  - {document_kind: decision, document_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, document_title: "Discipline, standard module and engine"}
 ---
 
 # Discipline Test Outcomes
 
-The six outcomes of the discipline test, each stored as its value (why: `decision:2026-11-25-discipline-module-and-engine`). Agents use the short label, in records and in conversation. The family may be explained to a person as "a job for …" (a job for a program, for a guardrail, and so on), but that phrase is never part of a label.
+The six outcomes of the discipline test, each stored as its value (why: `decision:2026-11-25-discipline-module-and-engine`). Agents use the short label, in documents and in conversation. The family may be explained to a person as "a job for …" (a job for a program, for a guardrail, and so on), but that phrase is never part of a label.
 
 ## The Questions
 

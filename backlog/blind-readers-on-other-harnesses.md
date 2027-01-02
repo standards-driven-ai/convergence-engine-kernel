@@ -2,16 +2,16 @@
 backlog_item_uuid: b0a2d6a9-f94d-46ee-8d01-fe99d36b94ab
 backlog_item_slug: blind-readers-on-other-harnesses
 title: "Run the blind readers headless on their pinned OpenCode models, and on harnesses added later"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "Planning, 2026-12-08"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "A provider for the readers' pinned OpenCode models is configured, or another harness is added"
 concerns: [guardrails]
-related_records:
-  - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on two different pinned models, and may run headless"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, document_title: "The two blind readers run on two different pinned models, and may run headless"}
 ---
 
 # Run the blind readers headless on their pinned OpenCode models, and on harnesses added later
@@ -29,6 +29,8 @@ The OpenCode command is settled and verified live on stand-in models (`guideline
 A reader is blind only if nothing but its task reaches it; a member's global instructions would break that, and the stand-in models say nothing about how the pinned ones read a diff.
 
 ## Context to Resume
+
+Found during: Planning, 2026-12-08.
 
 - `guideline:review-battery` § Session Agents; `guideline:harness-support` notes 12 and 13.
 - The test that showed what reaches a reader: a canary instruction ("begin every answer with the word …") in each instruction file, and a synthetic diff in `.claude/guard-reports/`, so nothing of the repository goes to a model.

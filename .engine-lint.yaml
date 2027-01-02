@@ -3,24 +3,19 @@
 governed_dirs:
   - artifact-types
   - assumptions
+  - attestations
   - backlog
   - changes
   - checklists
   - decisions
+  - facts
   - guardrails
   - guidelines
   - objections
   - patterns
   - registries
+  - sources
   - waivers
-
-# Index registries list exactly the records of one kind in their directory.
-index_registries:
-  decisions/registry.md: decision
-  guardrails/registry.md: guardrail
-  guidelines/registry.md: guideline
-  patterns/registry.md: pattern
-  registries/registry.md: registry
 
 # Terms the maintainer has ruled out, checked in every scanned file except this one.
 forbidden_terms:

@@ -2,16 +2,16 @@
 backlog_item_uuid: e0152177-044e-41b9-9fa7-74b87a7187c6
 backlog_item_slug: registry-conflicts-merge-locally
 title: "Registry tables that merge by union must be merged locally, since GitHub's merge ignores the union driver"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-08
-discovered_by: "A test of a pull request merge on GitHub, 2026-12-08"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The next pull request that conflicts only in a union-merged table, or before a second member opens pull requests in parallel"
 concerns: [change-control, repository-structure]
-related_records:
-  - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, document_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
 ---
 
 # Registry tables that merge by union must be merged locally, since GitHub's merge ignores the union driver
@@ -26,9 +26,11 @@ The Decision's promise holds only for local merges. On GitHub, the second of two
 
 ## Context to Resume
 
-- Workaround today: merge the base branch into the pull request's branch locally (the union driver resolves the table), run `engine-lint` (`TABLE_ORDER`) and `engine-record sort-tables` if needed, then push, so GitHub sees no conflict.
+Found during: A test of a pull request merge on GitHub, 2026-12-08.
+
+- Workaround today: merge the base branch into the pull request's branch locally (the union driver resolves the table), run `engine-lint` (`TABLE_ORDER`) and `engine-document sort-tables` if needed, then push, so GitHub sees no conflict.
 - `artifact-types/registry.md` and the Decision both state that union merging prevents the conflict, without saying it applies only to local merges; whichever fix is chosen, both should say where the driver runs.
-- Options to weigh: a documented local-merge step in the guideline that covers merging; a tool (`engine-record merge-base` or similar) that brings a branch up to date with union applied and re-sorts; a CI job that does the same on a conflicting pull request; or removing the shared table where no required function is lost, as the Decision already prefers for shared lists.
+- Options to weigh: a documented local-merge step in the guideline that covers merging; a tool (`engine-document merge-base` or similar) that brings a branch up to date with union applied and re-sorts; a CI job that does the same on a conflicting pull request; or removing the shared table where no required function is lost, as the Decision already prefers for shared lists.
 
 ## Intended Shape
 

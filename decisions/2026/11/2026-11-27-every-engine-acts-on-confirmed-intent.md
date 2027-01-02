@@ -2,24 +2,24 @@
 decision_uuid: 4f4c563e-3406-403c-bd45-4d76a1a2731d
 decision_slug: 2026-11-27-every-engine-acts-on-confirmed-intent
 title: "Every engine acts on confirmed intent, which may be settled before the engine is called"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-27
 concerns: [session-conduct]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: decision, record_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, record_title: "Discipline, standard module and engine"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [c41d0a5185a98b2d13959ea9ca56ba69c1233d00]}
+cites_decisions:
+  - {document_kind: decision, document_uuid: 063c559d-026d-4e13-9cac-4caaadcb911a, document_title: "Discipline, standard module and engine"}
 ---
 
 # Every engine acts on confirmed intent, which may be settled before the engine is called
 
 ## Challenge Statement
 
-Acting on a member's confirmed intent was a Software Product rule, and whether it belongs to Product alone was open; an answer held only in Product's backlog would reach no other engine. Engines also run in chains, where one engine's result is the next engine's input; a rule that each engine confirms intent for itself would have every engine in a chain ask the member the same question.
+Acting on a member's confirmed intent was one engine's rule, and whether it belongs to Product alone was open; an answer held only in Product's backlog would reach no other engine. Engines also run in chains, where one engine's result is the next engine's input; a rule that each engine confirms intent for itself would have every engine in a chain ask the member the same question.
 
 ## Decision
 
-- Every engine acts on the member's confirmed intent, not only Software Product.
+- Every engine acts on the member's confirmed intent, not only the engine that first held the rule.
 - In a chain, the intent may already be settled before an engine is called; the engine then acts on the intent it receives rather than confirming it again.
 - Before a result passes to another engine or is committed, it is fully settled and every applicable check has run.
 
@@ -54,7 +54,7 @@ Every engine acts on confirmed intent; in a chain the intent may arrive settled;
 
 ### Product's rule only
 
-Keep acting on confirmed intent as a Software Product standard.
+Keep acting on confirmed intent as one engine's standard.
 
 **Advantages**
 

@@ -1,5 +1,7 @@
 """engine-context-retrieval over a small git repository whose answers are known."""
 
+import json
+import re
 import sqlite3
 import subprocess
 import threading
@@ -8,7 +10,7 @@ from typing import cast
 
 import pytest
 
-from convergence_engine_kernel.context_retrieval import cli, relations, store
+from convergence_engine_kernel.context_retrieval import bundles, cli, relations, store, text_budget
 from convergence_engine_kernel.context_retrieval.answers import Answer
 from convergence_engine_kernel.context_retrieval.catalog import catalog_from_declarations
 from convergence_engine_kernel.context_retrieval.considerations import consideration_folder, considerations
@@ -17,8 +19,8 @@ from convergence_engine_kernel.context_retrieval.index import INDEXED_COMMIT, de
 from convergence_engine_kernel.context_retrieval.review_context import ChangedPath, reviewer_context_lines
 from convergence_engine_kernel.context_retrieval.stems import inflections, query_words, stem_variants
 from convergence_engine_kernel.declarations import check_declaration
+from convergence_engine_kernel.document_kinds import DECLARATION_FILE
 from convergence_engine_kernel.kernel_data import kernel_data_root
-from convergence_engine_kernel.record_kinds import DECLARATION_FILE
 from convergence_engine_kernel.yaml_loading import load_yaml
 from tests.conftest import fixed_uuid
 
@@ -33,8 +35,10 @@ P_UUID = "88888888-8888-4888-8888-888888888888"
 RULE_KIND = """kinds:
   - name: rule
     cited_as: rule
-    record_schema_version: 1
+    document_schema_version: 1
     identity_class: standing
+    is_record: false
+    record_reason: A living standard that is kept current, not an account written at the time.
     shape: living
     storage: markdown
     repository: engine
@@ -48,7 +52,7 @@ RULE_KIND = """kinds:
       standing: {type: vocabulary, vocabulary: standings, required: true}
       governed_by: {type: references}
       enforced_by: {type: references}
-      related_paths: {type: paths}
+      source_paths: {type: paths}
     sections: ["Rule"]
     signed_by: null
     governed_by:
@@ -57,24 +61,24 @@ RULE_KIND = """kinds:
 """
 
 
-def decision(slug: str, record_uuid: str, title: str, relations_yaml: str = "", body: str = "") -> str:
+def decision(slug: str, document_uuid: str, title: str, relations_yaml: str = "", body: str = "") -> str:
     return (
-        f'---\ndecision_uuid: {record_uuid}\ndecision_slug: {slug}\ntitle: "{title}"\nrecord_schema_version: 1\nscope: repository\ndecided_on: 2026-01-01\n'  # noqa: E501
+        f'---\ndecision_uuid: {document_uuid}\ndecision_slug: {slug}\ntitle: "{title}"\ndocument_schema_version: 4\nscope: {{scope_kind: repository-wide}}\ndecided_on: 2026-01-01\n'  # noqa: E501
         f"concerns: [efficiency]\nratified: {{member_uuid: {A_UUID}}}\n{relations_yaml}---\n\n"
         f"# {title}\n\n## Decision\n\n{body}\n\n## Rationale\n\nBecause.\n"
     )
 
 
-def reference(kind: str, record_uuid: str, title: str, section: str | None = None) -> str:
+def reference(kind: str, document_uuid: str, title: str, section: str | None = None) -> str:
     return (
-        f'  - {{record_kind: {kind}, record_uuid: {record_uuid}, record_title: "{title}"'
+        f'  - {{document_kind: {kind}, document_uuid: {document_uuid}, document_title: "{title}"'
         + (f", section: {section}" if section else "")
         + "}\n"
     )
 
 
 FILES = {
-    "record-kinds.yaml": RULE_KIND,
+    "document-kinds.yaml": RULE_KIND,
     "decisions/2026/01/2026-01-01-alpha.md": decision("2026-01-01-alpha", A_UUID, "Alpha", body="Checked by `guardrail:checks-alpha`."),
     "decisions/2026/02/2026-02-01-beta.md": decision(
         "2026-02-01-beta", B_UUID, "Beta", "revises:\n" + reference("decision", A_UUID, "Alpha", "Decision")
@@ -84,19 +88,19 @@ FILES = {
     ),
     "decisions/2026/04/2026-04-01-delta.md": decision("2026-04-01-delta", D_UUID, "Delta", body="Applies `rule:keep-it-short` § Rule."),
     "guardrails/checks-alpha.md": (
-        f"---\nguardrail_uuid: {G_UUID}\nguardrail_slug: checks-alpha\ntitle: Checks Alpha\nrecord_schema_version: 1\nstanding: active\n---\n\n# Checks Alpha\n"  # noqa: E501
+        f"---\nguardrail_uuid: {G_UUID}\nguardrail_slug: checks-alpha\ntitle: Checks Alpha\ndocument_schema_version: 1\nstanding: active\n---\n\n# Checks Alpha\n"  # noqa: E501
     ),
     "rules/keep-it-short.md": (
-        f"---\nrule_uuid: {R_UUID}\nrule_slug: keep-it-short\ntitle: Keep every answer short\nrecord_schema_version: 1\nstanding: active\ngoverned_by:\n"  # noqa: E501
+        f"---\nrule_uuid: {R_UUID}\nrule_slug: keep-it-short\ntitle: Keep every answer short\ndocument_schema_version: 1\nstanding: active\ngoverned_by:\n"  # noqa: E501
         + reference("decision", B_UUID, "Beta", "Decision")
         + "enforced_by:\n"
         + reference("guardrail", G_UUID, "Checks Alpha")
-        + "related_paths: [src/tool.py]\n---\n\n# Keep every answer short\n\n## Rule\n\nAs `decision:2026-01-01-alpha` § Rationale says. "
+        + "source_paths: [src/tool.py]\n---\n\n# Keep every answer short\n\n## Rule\n\nAs `decision:2026-01-01-alpha` § Rationale says. "
         "See `docs/missing.md` and `decision:2026-09-09-nowhere`.\n"
     ),
     "docs/contract.md": "# Contract\n\n## Rules\n\nRules are short.\n\n## Other\n\nNothing.\n",
     "artifact-types/registry.md": "# Kinds\n\n## Rule\n\nA rule.\n\n## Decision\n\nA decision.\n",
-    "templates/records/rule.template.md": "---\nrule_uuid: $uuid\n---\n\n# $title\n",
+    "templates/documents/rule.template.md": "---\nrule_uuid: $uuid\n---\n\n# $title\n",
     "src/tool.py": f'RULE = "rule:keep-it-short"\nOWNER = "{R_UUID}"\n',
     "notes/plain.txt": "see rules/keep-it-short.md and rule:keep-it-shorter; keep every answer short, always.\n",
     "docs/plans/working-papers/caching/joint.md": "# Caching joint\n\nThe cache eviction policy.\n",
@@ -151,7 +155,7 @@ def tiers(answer: Answer) -> dict[str, set[str]]:
 # ---------- governs ----------
 
 
-def test_governs_states_typed_and_declared_governance_and_follows_later_records(repository: Path) -> None:
+def test_governs_states_typed_and_declared_governance_and_follows_later_documents(repository: Path) -> None:
     reader, conn = reader_for(repository)
     answer = relations.governs(reader, subject(reader, "rule:keep-it-short"))
     found = tiers(answer)
@@ -162,23 +166,25 @@ def test_governs_states_typed_and_declared_governance_and_follows_later_records(
         "docs/contract.md § Rules",  # declared for every rule, one section
         "decisions/2026/03/2026-03-01-gamma.md",  # supersedes beta: a later record of a governor
     }
-    assert found[relations.BY_KIND] == {"record-kinds.yaml", "artifact-types/registry.md § Rule", "templates/records/rule.template.md"}
+    assert found[relations.BY_KIND] == {"document-kinds.yaml", "artifact-types/registry.md § Rule", "templates/documents/rule.template.md"}
     assert found[relations.NAMES_IT] == {"decisions/2026/04/2026-04-01-delta.md"}
-    assert any("Unresolved record citations in the subject: 1 (decision:2026-09-09-nowhere)" in line for line in answer.coverage)
+    assert any("Unresolved document citations in the subject: 1 (decision:2026-09-09-nowhere)" in line for line in answer.coverage)
     conn.close()
 
 
-def test_a_checklist_that_cites_a_record_governs_it_and_a_backlog_item_does_not(repository: Path) -> None:
+def test_a_checklist_that_cites_a_document_governs_it_and_a_backlog_item_does_not(repository: Path) -> None:
     write(
         repository,
         "checklists/rule-intake.md",
-        f"---\nchecklist_uuid: {fixed_uuid(903, 4)}\nchecklist_slug: rule-intake\ntitle: Rule Intake\nrecord_schema_version: 1\n"
-        "scope: repository\nstanding: active\n---\n\n# Rule Intake\n\n## Items\n\n1. Does it follow `rule:keep-it-short`?\n",
+        f"---\nchecklist_uuid: {fixed_uuid(903, 4)}\nchecklist_slug: rule-intake\ntitle: Rule Intake\ndocument_schema_version: 1\n"
+        "scope: {scope_kind: repository-wide}\nstanding: active\n---\n\n"
+        "# Rule Intake\n\n## Items\n\n1. Does it follow `rule:keep-it-short`?\n",
     )
     write(
         repository,
         "backlog/shorter-rules.md",
-        f"---\nbacklog_item_uuid: {fixed_uuid(904, 4)}\nbacklog_item_slug: shorter-rules\ntitle: Shorter rules\nrecord_schema_version: 1\n"
+        f"---\nbacklog_item_uuid: {fixed_uuid(904, 4)}\nbacklog_item_slug: shorter-rules\n"
+        "title: Shorter rules\ndocument_schema_version: 1\n"
         "---\n\n# Shorter rules\n\n## What\n\nRevisit `rule:keep-it-short`.\n",
     )
     reader, conn = reader_for(repository)
@@ -205,10 +211,10 @@ def test_governs_of_a_file_with_no_relations_says_so(repository: Path) -> None:
     conn.close()
 
 
-def test_later_records_follow_the_chain_to_the_end(repository: Path) -> None:
+def test_later_documents_follow_the_chain_to_the_end(repository: Path) -> None:
     reader, conn = reader_for(repository)
-    later = relations.later_records(reader, subject(reader, "decision:2026-01-01-alpha"))
-    assert [(d.record_id, why) for d, why in later] == [
+    later = relations.later_documents(reader, subject(reader, "decision:2026-01-01-alpha"))
+    assert [(d.document_id, why) for d, why in later] == [
         ("decision:2026-02-01-beta", "revises decision:2026-01-01-alpha"),
         ("decision:2026-03-01-gamma", "supersedes decision:2026-02-01-beta"),
     ]
@@ -281,7 +287,7 @@ def test_reach_lists_what_the_subject_governs_by_kind_declaration(repository: Pa
     conn.close()
 
 
-def test_reach_holds_later_records_checks_and_citing_files(repository: Path) -> None:
+def test_reach_holds_later_documents_checks_and_citing_files(repository: Path) -> None:
     reader, conn = reader_for(repository)
     found = tiers(relations.reach(reader, subject(reader, "decision:2026-02-01-beta")))
     assert found["later record"] == {"decisions/2026/03/2026-03-01-gamma.md"}
@@ -333,7 +339,7 @@ def test_trace_follows_only_the_named_fields_to_their_end(repository: Path) -> N
 
 def test_trace_follows_a_paths_field(repository: Path) -> None:
     reader, conn = reader_for(repository)
-    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("related_paths",))
+    answer = relations.trace(reader, subject(reader, "rule:keep-it-short"), None, (), follow=("source_paths",))
     assert answer.paths == ["src/tool.py"]
     conn.close()
 
@@ -341,9 +347,19 @@ def test_trace_follows_a_paths_field(repository: Path) -> None:
 def test_every_field_the_index_reads_as_a_link_can_be_followed(repository: Path) -> None:
     reader, conn = reader_for(repository)
     links = reader.catalog.followable_fields
-    assert {"governed_by", "enforced_by", "related_paths", "extends_procedure_slug", "procedure_slug"} <= links
-    # a record's own slug, a slug field that names no kind (a tension's posture) and plain fields are not links
+    assert {"governed_by", "enforced_by", "source_paths", "extends_procedure_slug", "procedure_slug"} <= links
+    # a document's own slug, a slug field that names no kind (a tension's posture) and plain fields are not links
     assert not {"title", "rule_slug", "decision_slug", "posture_slug", "standing"} & links
+    conn.close()
+
+
+def test_a_single_path_field_is_read_as_a_link_like_a_paths_field() -> None:
+    reader, conn = reader_for(kernel_data_root())
+    waiver = next(kind for kind in reader.catalog.kinds if kind.name == "waiver")
+    assert "applies_to_path" in waiver.path_fields
+    assert "applies_to_path" in reader.catalog.followable_fields
+    # a hash beside it is a typed value, never a link
+    assert "content_sha256" not in waiver.path_fields
     conn.close()
 
 
@@ -352,8 +368,16 @@ def test_a_guidelines_governing_decisions_are_followed_by_their_field() -> None:
     assert "governed_by" in reader.catalog.followable_fields
     guideline = subject(reader, "guideline:finding-context")
     answer = relations.trace(reader, guideline, 1, (), follow=("governed_by",))
-    # The kind's own governed_by Decisions are never repeated in the record's field.
-    assert set(answer.paths) == {"decisions/2026/12/2026-12-06-the-context-tool-answers-record-questions-whole.md"}
+    # The kind's own governed_by Decisions are never repeated in the document's field.
+    assert set(answer.paths) == {
+        "decisions/2026/12/2026-12-06-the-context-tool-answers-document-questions-whole.md",
+        "decisions/2026/12/2026-12-15-the-context-tool-shows-what-changed-in-a-living-document-since-it-was-cited.md",
+        "decisions/2026/12/2026-12-22-the-context-tool-follows-files-to-their-changes-and-answers-many-subjects-at-once.md",
+        "decisions/2026/12/2026-12-28-a-change-shows-the-sections-it-altered-and-a-new-decision-names-them.md",
+        "decisions/2026/12/2026-12-29-a-migration-makes-a-version-and-the-tools-show-a-changes-diff-and-a-parts-ratified-text.md",
+        "decisions/2026/12/2026-12-29-an-assumptions-files-come-from-the-commits-that-name-it-and-it-names-its-gap.md",
+        "decisions/2027/01/2027-01-01-merge-commits-count-toward-no-change.md",
+    }
     conn.close()
 
 
@@ -453,7 +477,7 @@ def test_refresh_compares_everything_when_the_indexed_commit_is_gone(repository:
     again.conn.close()
 
 
-def test_a_renamed_record_keeps_its_former_id(repository: Path) -> None:
+def test_a_renamed_document_keeps_its_former_id(repository: Path) -> None:
     open_current_index(repository).conn.close()
     git(repository, "mv", "rules/keep-it-short.md", "rules/keep-it-brief.md")
     text = (repository / "rules/keep-it-brief.md").read_text().replace("rule_slug: keep-it-short", "rule_slug: keep-it-brief")
@@ -562,7 +586,7 @@ def test_opening_gives_up_once_the_busy_timeout_passes(tmp_path: Path, monkeypat
 
 def test_a_changed_declaration_rebuilds_the_index(repository: Path) -> None:
     open_current_index(repository).conn.close()
-    write(repository, "record-kinds.yaml", RULE_KIND.replace('      - "docs/contract.md § Rules"\n', ""))
+    write(repository, "document-kinds.yaml", RULE_KIND.replace('      - "docs/contract.md § Rules"\n', ""))
     index = open_current_index(repository)
     assert index.report.full_comparison
     index.conn.close()
@@ -577,24 +601,139 @@ def test_sqlite_older_than_contentless_delete_is_refused() -> None:
 # ---------- recipes, the CLI and the miss log ----------
 
 
-def test_edit_record_gathers_the_record_its_governors_and_its_kind(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["--root", str(repository), "gather", "edit-record", "rule:keep-it-short"]) == 0
+def manifest_items(out: str) -> dict[str, str]:
+    """Each item of a normalized answer's Items table, with what `--text` gives for it."""
+    rows = out.split("## Items", 1)[1].split("Coverage:", 1)[0].splitlines()
+    cells = [row.split("|") for row in rows if row.startswith("| `")]
+    return {cell[1].strip().strip("`"): cell[6].strip() for cell in cells}
+
+
+def test_edit_document_gathers_the_document_its_governors_and_its_kind(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short"]) == 0
     out = capsys.readouterr().out
-    manifest = [line for line in out.splitlines() if line.startswith("| ") and not line.startswith(("| #", "| ---"))]
-    included = {line.split("|")[2].strip().strip("`").split("` (`")[-1].rstrip("`)"): line.split("|")[3].strip() for line in manifest}
-    assert included["rules/keep-it-short.md"] == "whole"
-    assert included["decisions/2026/02/2026-02-01-beta.md"] == "whole"  # a later record of alpha, so the whole file
-    assert included["docs/contract.md"] == "§ Rules"
-    assert included["artifact-types/registry.md"] == "§ Rule"
-    assert included["decisions/2026/04/2026-04-01-delta.md"] == "listed"
-    assert '<context-item n="1" path="rules/keep-it-short.md">' in out
+    included = manifest_items(out)
+    assert included["rule:keep-it-short"] == "whole"
+    assert included["decision:2026-02-01-beta"] == "whole"  # a later record of alpha, so the whole file
+    assert included["docs/contract.md § Rules"] == "§ Rules"
+    assert included["artifact-types/registry.md § Rule"] == "§ Rule"
+    assert included["decision:2026-04-01-delta"] == "listed"
+
+
+def budgeted(monkeypatch: pytest.MonkeyPatch, budget_tokens: int) -> None:
+    """The group's text budget, as the group's configuration would give it."""
+    monkeypatch.setattr(text_budget, "read_text_budget", lambda _root: text_budget.TextBudget(budget_tokens, "test"))
+
+
+def text_keys(out: str) -> set[str]:
+    return set(re.findall(r'<context-item key="([^"]+)"', out))
+
+
+def test_a_decided_set_gives_every_text_within_the_budget(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgeted(monkeypatch, 100_000)
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short"]) == 0
+    out = capsys.readouterr().out
+    assert {"rule:keep-it-short", "decision:2026-02-01-beta", "docs/contract.md § Rules"} <= text_keys(out)
+    assert "decision:2026-04-01-delta" not in text_keys(out)  # listed by its step, so never given
+    assert "is a decided set: every text its steps take is below, within the budget of 100,000 tokens" in out
+
+
+def test_over_the_budget_a_decided_set_gives_its_first_tiers_and_lists_the_rest(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subject_tokens = bundles.tokens(len((repository / "rules/keep-it-short.md").read_text(encoding="utf-8")))
+    budgeted(monkeypatch, subject_tokens)
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short"]) == 0
+    out = capsys.readouterr().out
+    assert text_keys(out) == {"rule:keep-it-short"}
+    assert "the texts of its first 1 of 3 steps that take texts are below" in out
+    assert "the rest listed: `read <item…>` gives them" in out
+
+
+def test_a_budget_smaller_than_the_first_tier_gives_the_manifest(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgeted(monkeypatch, 1)
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short"]) == 0
+    out = capsys.readouterr().out
+    assert text_keys(out) == set() and "its first step's texts exceed the budget of 1 tokens" in out
+
+
+def test_manifest_and_text_override_the_budget(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    budgeted(monkeypatch, 1)
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short", "--text"]) == 0
+    with_text = capsys.readouterr().out
+    assert "decision:2026-02-01-beta" in text_keys(with_text) and "decided set" not in with_text
+    budgeted(monkeypatch, 100_000)
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short", "--manifest"]) == 0
+    manifest = capsys.readouterr().out
+    assert "<context-item" not in manifest and "decided set" not in manifest
+
+
+def test_text_and_manifest_cannot_be_asked_together(repository: Path) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short", "--text", "--manifest"])
+
+
+def test_an_exploratory_set_gives_the_manifest_and_never_reads_the_budget(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_root: Path) -> text_budget.TextBudget:
+        raise AssertionError("an exploratory set reads no budget")
+
+    monkeypatch.setattr(text_budget, "read_text_budget", refuse)
+    assert cli.main(["--root", str(repository), "gather", "change-impact", "decision:2026-02-01-beta"]) == 0
+    assert "<context-item" not in capsys.readouterr().out
+
+
+def test_without_group_settings_the_budget_is_the_registrys_default(repository: Path) -> None:
+    budget = text_budget.read_text_budget(repository)
+    assert (budget.tokens, budget.defined_in) == (4000, "the registry's default")
+    assert budget.unresolved  # no group workspace here, and it says so
+
+
+def test_the_call_log_records_how_the_budget_was_used(
+    repository: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    subject_tokens = bundles.tokens(len((repository / "rules/keep-it-short.md").read_text(encoding="utf-8")))
+    budgeted(monkeypatch, subject_tokens)
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short"]) == 0
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short", "--manifest"]) == 0
+    capsys.readouterr()
+    lines = (repository / ".engine-context-retrieval" / "calls.jsonl").read_text(encoding="utf-8").splitlines()
+    budgeted_call, manifest_call = (json.loads(line) for line in lines[-2:])
+    use = budgeted_call["budget"]
+    assert (use["item_set"], use["budget_tokens"], use["given_tokens"]) == ("decided", subject_tokens, subject_tokens)
+    assert use["texts_tokens"] > subject_tokens
+    assert "decision:2026-02-01-beta" in use["withheld"] and "rule:keep-it-short" not in use["withheld"]
+    assert "budget" not in manifest_call
+
+
+def test_edit_document_with_text_gives_each_item_once(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["--root", str(repository), "gather", "edit-document", "rule:keep-it-short", "--text"]) == 0
+    out = capsys.readouterr().out
+    assert f'<context-item key="rule:keep-it-short" uuid="{R_UUID}" path="rules/keep-it-short.md">' in out
     assert "Rules are short." in out and "Nothing." not in out  # one section, not the whole contract
+    assert out.count('<context-item key="decision:2026-02-01-beta"') == 1
+
+
+def test_cites_lists_what_a_document_cites_in_fields_and_in_its_text(repository: Path) -> None:
+    reader, conn = reader_for(repository)
+    answer = relations.cites(reader, relations.require_subject(reader, "rule:keep-it-short"))
+    tiers = {member.path: member.tier for member in answer.members}
+    assert tiers["decisions/2026/02/2026-02-01-beta.md"] == relations.IN_FRONT_MATTER
+    assert tiers["decisions/2026/01/2026-01-01-alpha.md"] == relations.IN_BODY
+    assert "rules/keep-it-short.md" not in tiers
+    conn.close()
 
 
 def test_change_impact_lists_without_contents(repository: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main(["--root", str(repository), "gather", "change-impact", "decision:2026-02-01-beta"]) == 0
+    assert cli.main(["--root", str(repository), "gather", "change-impact", "decision:2026-02-01-beta", "--text"]) == 0
     out = capsys.readouterr().out
-    assert "<context-item" not in out and "decisions/2026/03/2026-03-01-gamma.md" in out
+    assert "<context-item" not in out and manifest_items(out)["decision:2026-03-01-gamma"] == "listed"
 
 
 @pytest.mark.parametrize(
@@ -653,20 +792,20 @@ def test_reviewers_get_governance_new_citations_and_citing_files(repository: Pat
     assert "`decisions/2026/02/2026-02-01-beta.md` governs `rules/keep-it-short.md`" in text
     assert "`docs/contract.md` § Rules governs `rules/keep-it-short.md`" in text
     assert "decision:2026-04-01-delta is `decisions/2026/04/2026-04-01-delta.md`" in text
-    assert "decision:2026-09-09-nowhere names no record here" in text
+    assert "decision:2026-09-09-nowhere names no document here" in text
     assert "decision:2026-01-01-alpha is" not in text  # an ID in code is not a citation
     assert "rule:keep-it-short is cited by:" in text
 
 
 def rule_governed_by(slug: str, rule_uuid: str, governor: str) -> str:
     return (
-        f"---\nrule_uuid: {rule_uuid}\nrule_slug: {slug}\ntitle: {slug}\nrecord_schema_version: 1\nstanding: active\ngoverned_by:\n"
+        f"---\nrule_uuid: {rule_uuid}\nrule_slug: {slug}\ntitle: {slug}\ndocument_schema_version: 1\nstanding: active\ngoverned_by:\n"
         + governor
         + f"---\n\n# {slug}\n\n## Rule\n\nShort.\n"
     )
 
 
-def test_a_record_governing_one_changed_file_whole_and_another_at_a_section_is_listed_both_ways(repository: Path) -> None:
+def test_a_document_governing_one_changed_file_whole_and_another_at_a_section_is_listed_both_ways(repository: Path) -> None:
     """Comparing a section with none, for one governing path, used to stop the review context."""
     at_a_section_rule = rule_governed_by("at-a-section", fixed_uuid(901, 4), reference("decision", D_UUID, "Delta", "Decision"))
     write(repository, "rules/at-a-section.md", at_a_section_rule)
@@ -689,9 +828,9 @@ def test_a_file_governed_whole_for_one_change_and_by_section_for_another_is_list
         .replace('"docs/contract.md § Rules"', '"docs/contract.md"')
         .replace('sections: ["Rule"]', 'sections: ["Memo"]')
     )
-    write(repository, "record-kinds.yaml", RULE_KIND + memo_kind)
+    write(repository, "document-kinds.yaml", RULE_KIND + memo_kind)
     memo = (
-        f"---\nmemo_uuid: {C_UUID.replace('3333-4333', '3333-4334')}\nmemo_slug: note\ntitle: Note\nrecord_schema_version: 1\n"
+        f"---\nmemo_uuid: {C_UUID.replace('3333-4333', '3333-4334')}\nmemo_slug: note\ntitle: Note\ndocument_schema_version: 1\n"
         "standing: active\n---\n\n# Note\n\n## Memo\n\nA note.\n"
     )
     write(repository, "memos/note.md", memo)
@@ -700,8 +839,9 @@ def test_a_file_governed_whole_for_one_change_and_by_section_for_another_is_list
     lines = reviewer_context_lines(repository, changed)
     contract = [line for line in lines if line.startswith("- `docs/contract.md`")]
     assert contract == [
-        "- `docs/contract.md` governs `memos/note.md` (stated: declared for every record of its kind (record-kinds.yaml))",
-        "- `docs/contract.md` § Rules governs `rules/keep-it-short.md` (stated: declared for every record of its kind (record-kinds.yaml))",
+        "- `docs/contract.md` governs `memos/note.md` (stated: declared for every document of its kind (document-kinds.yaml))",
+        "- `docs/contract.md` § Rules governs `rules/keep-it-short.md` (stated: "
+        "declared for every document of its kind (document-kinds.yaml))",
     ]
 
 
@@ -713,11 +853,11 @@ def test_one_file_governing_a_section_of_one_change_and_all_of_another_is_listed
         .replace("rule_", "memo_")
         .replace('"docs/contract.md § Rules"', '"docs/contract.md"')
     )
-    write(repository, "record-kinds.yaml", RULE_KIND + whole_contract_kind.removeprefix("kinds:\n"))
+    write(repository, "document-kinds.yaml", RULE_KIND + whole_contract_kind.removeprefix("kinds:\n"))
     write(
         repository,
         "memos/be-plain.md",
-        f"---\nmemo_uuid: {P_UUID}\nmemo_slug: be-plain\ntitle: Be plain\nrecord_schema_version: 1\nstanding: active\n---\n\n"
+        f"---\nmemo_uuid: {P_UUID}\nmemo_slug: be-plain\ntitle: Be plain\ndocument_schema_version: 1\nstanding: active\n---\n\n"
         "# Be plain\n\n## Rule\n\nPlain.\n",
     )
     commit(repository, "a memo kind governed by the whole contract")
@@ -737,10 +877,10 @@ def test_extraction_reads_link_fields_by_declared_type() -> None:
     by_relation = {(link.relation, link.cited_uuid or link.cited_id or link.cited_path, link.target_section) for link in extracted.links}
     assert ("governed_by", B_UUID, "Decision") in by_relation
     assert ("enforced_by", G_UUID, None) in by_relation
-    assert ("related_paths", "src/tool.py", None) in by_relation
+    assert ("source_paths", "src/tool.py", None) in by_relation
     assert ("cites", "decision:2026-01-01-alpha", "Rationale says") in by_relation  # resolved against headings when read
     assert ("mentions path", "docs/missing.md", None) in by_relation
-    assert extracted.document.record_id == "rule:keep-it-short" and extracted.document.status == "active"
+    assert extracted.document.document_id == "rule:keep-it-short" and extracted.document.status == "active"
 
 
 def test_extraction_places_sections_by_line_in_the_whole_file() -> None:
@@ -751,17 +891,17 @@ def test_extraction_places_sections_by_line_in_the_whole_file() -> None:
 
 def test_template_placeholders_and_own_ids_are_not_links() -> None:
     catalog = catalog_from_declarations([load_yaml(RULE_KIND)])
-    text = "---\nrule_uuid: $uuid\nrule_slug: x\ntitle: X\nrecord_schema_version: 1\n---\n\n# X\n\n`rule:{slug}` and `rule:x` and `rule:$name`.\n"  # noqa: E501
+    text = "---\nrule_uuid: $uuid\nrule_slug: x\ntitle: X\ndocument_schema_version: 1\n---\n\n# X\n\n`rule:{slug}` and `rule:x` and `rule:$name`.\n"  # noqa: E501
     assert extract("rules/x.md", text, catalog).links == []
 
 
 def test_the_kernels_typed_links_are_all_read() -> None:
-    """Every reference object and path the kernel's own records hold in a declared link field becomes a link."""
+    """Every reference object and path the kernel's own documents hold in a declared link field becomes a link."""
     root = kernel_data_root()
     reader, conn = reader_for(root)
     catalog = reader.catalog
     expected = 0
-    # A template's fields hold placeholders, not links: `changed_paths: $changed_paths_yaml` in the Change template.
+    # A template's fields hold placeholders, not links: `concerns: $concerns_yaml` in a template.
     for record in store.documents_where(conn, "d.kind IS NOT NULL AND f.path LIKE '%.md' AND f.path NOT LIKE '%.template.md'"):
         kind = catalog.by_cited_as(record.kind or "")
         assert kind is not None
@@ -838,7 +978,7 @@ def test_the_kernel_reads_decisions_whole_and_nothing_else() -> None:
     assert {kind.name for kind in catalog.kinds if kind.read_whole} == {"decision"}
 
 
-# ---------- the pinned kernel's records, and ranking across several indexes ----------
+# ---------- the pinned kernel's documents, and ranking across several indexes ----------
 
 PINNED_UUID = "77777777-7777-4777-8777-777777777777"
 PINNED_FILES = {
@@ -853,7 +993,7 @@ ENGINE_FILES = {
         "2026-06-01-engine-caching",
         B_UUID,
         "Engine caching",
-        "related_records:\n" + reference("decision", PINNED_UUID, "Pinned caching"),
+        "cites_decisions:\n" + reference("decision", PINNED_UUID, "Pinned caching"),
         body="Follows `decision:2026-05-01-pinned-caching`: the cache evicts nightly.",
     ),
     "docs/cache.md": "# Cache\n\nThe cache eviction policy, cache sizes, and cache warming.\n",
@@ -878,7 +1018,7 @@ def pinned_reader(engine: Path, kernel: Path) -> relations.Reader:
     return relations.Reader(index.conn, index.catalog)
 
 
-def test_an_engine_answers_over_its_pinned_kernels_records(engine_and_pinned_kernel: tuple[Path, Path]) -> None:
+def test_an_engine_answers_over_its_pinned_kernels_documents(engine_and_pinned_kernel: tuple[Path, Path]) -> None:
     engine, kernel = engine_and_pinned_kernel
     reader = pinned_reader(engine, kernel)
     pinned = subject(reader, "decision:2026-05-01-pinned-caching")
@@ -886,12 +1026,12 @@ def test_an_engine_answers_over_its_pinned_kernels_records(engine_and_pinned_ker
     assert (engine / pinned.path).is_file()
     citing = tiers(relations.cited_by(reader, pinned))
     assert citing[relations.LINKED] == {"decisions/2026/06/2026-06-01-engine-caching.md"}
-    engine_record = subject(reader, "decision:2026-06-01-engine-caching")
-    assert [e.relation for e in store.outbound(reader.conn, engine_record.file_id) if e.target == pinned.file_id]
+    engine_document = subject(reader, "decision:2026-06-01-engine-caching")
+    assert [e.relation for e in store.outbound(reader.conn, engine_document.file_id) if e.target == pinned.file_id]
     reader.conn.close()
 
 
-def test_without_a_pinned_kernel_its_records_are_not_answered(engine_and_pinned_kernel: tuple[Path, Path]) -> None:
+def test_without_a_pinned_kernel_its_documents_are_not_answered(engine_and_pinned_kernel: tuple[Path, Path]) -> None:
     engine, _ = engine_and_pinned_kernel
     index = open_current_index(engine, find_pinned_kernel=False)
     reader = relations.Reader(index.conn, index.catalog)
@@ -900,7 +1040,7 @@ def test_without_a_pinned_kernel_its_records_are_not_answered(engine_and_pinned_
     index.conn.close()
 
 
-def test_a_record_id_both_declare_names_the_repositorys_own(engine_and_pinned_kernel: tuple[Path, Path]) -> None:
+def test_a_document_id_both_declare_names_the_repositorys_own(engine_and_pinned_kernel: tuple[Path, Path]) -> None:
     engine, kernel = engine_and_pinned_kernel
     write(kernel, "decisions/2026/06/2026-06-01-engine-caching.md", decision("2026-06-01-engine-caching", C_UUID, "Kernel's copy"))
     reader = pinned_reader(engine, kernel)
@@ -990,9 +1130,9 @@ PROJECT_KIND = PROJECT_KIND.replace("rule_", "posture_").replace("rules/{slug}.m
 def test_a_projects_own_kinds_are_read_in_the_project_only(repository: Path) -> None:
     from convergence_engine_kernel.modules.operations import lock_modules
 
-    posture = f"---\nposture_uuid: {C_UUID}\nposture_slug: careful\ntitle: Careful\nrecord_schema_version: 1\nstanding: active\n---\n\n# Careful\n\n## Rule\n\nGo slow.\n"  # noqa: E501
+    posture = f"---\nposture_uuid: {C_UUID}\nposture_slug: careful\ntitle: Careful\ndocument_schema_version: 1\nstanding: active\n---\n\n# Careful\n\n## Rule\n\nGo slow.\n"  # noqa: E501
     write(repository, "app/selected-modules.yaml", "sources: []\nmodules: []\n")
-    write(repository, "app/record-kinds.yaml", PROJECT_KIND)
+    write(repository, "app/document-kinds.yaml", PROJECT_KIND)
     write(repository, "app/postures/careful.md", posture)
     write(repository, "postures/careful.md", posture.replace(C_UUID, D_UUID).replace("careful", "outside"))
     lock_modules(repository)
@@ -1000,7 +1140,7 @@ def test_a_projects_own_kinds_are_read_in_the_project_only(repository: Path) -> 
     reader, conn = reader_for(repository)
     inside = subject(reader, "app/postures/careful.md")
     outside = subject(reader, "postures/careful.md")
-    assert (inside.kind, inside.record_id) == ("posture", "posture:careful")
+    assert (inside.kind, inside.document_id) == ("posture", "posture:careful")
     assert outside.kind is None
     assert reader.catalog.by_name("posture") is not None
     conn.close()
@@ -1008,13 +1148,13 @@ def test_a_projects_own_kinds_are_read_in_the_project_only(repository: Path) -> 
 
 def test_a_projects_declaration_lint_refuses_is_not_read(repository: Path) -> None:
     """The context tool reads kinds through the loader lint uses: a project's declaration that breaks a header rule
-    (a date field not named `_on`) is left out, so none of its records is read as a record."""
+    (a date field not named `_on`) is left out, so none of its documents is read as a document."""
     from convergence_engine_kernel.modules.operations import lock_modules
 
-    posture = f"---\nposture_uuid: {C_UUID}\nposture_slug: careful\ntitle: Careful\nrecord_schema_version: 1\nstanding: active\n---\n\n# Careful\n\n## Rule\n\nGo slow.\n"  # noqa: E501
-    broken = PROJECT_KIND.replace("related_paths: {type: paths}", "related_paths: {type: paths}\n      reviewed: {type: date}")
+    posture = f"---\nposture_uuid: {C_UUID}\nposture_slug: careful\ntitle: Careful\ndocument_schema_version: 1\nstanding: active\n---\n\n# Careful\n\n## Rule\n\nGo slow.\n"  # noqa: E501
+    broken = PROJECT_KIND.replace("source_paths: {type: paths}", "source_paths: {type: paths}\n      reviewed: {type: date}")
     write(repository, "app/selected-modules.yaml", "sources: []\nmodules: []\n")
-    write(repository, "app/record-kinds.yaml", broken)
+    write(repository, "app/document-kinds.yaml", broken)
     write(repository, "app/postures/careful.md", posture)
     lock_modules(repository)
     commit(repository, "a project with a broken declaration")
@@ -1022,4 +1162,20 @@ def test_a_projects_declaration_lint_refuses_is_not_read(repository: Path) -> No
     reader, conn = reader_for(repository)
     assert subject(reader, "app/postures/careful.md").kind is None
     assert reader.catalog.by_name("posture") is None
+    conn.close()
+
+
+def test_a_document_named_by_its_bare_uuid_in_a_field_is_a_link() -> None:
+    member = "0b1c2d3e-4f50-4a6b-8c7d-8e9fa0b1c2d3"
+    text = f"---\ntitle: G\nmember_uuid: {member}\nnote_uuid: not-a-uuid\nsummary: {member}\n---\n\n# G\n"
+    links = extract("grants/g.md", text, catalog_from_declarations([])).links
+    assert [(link.relation, link.cited_uuid) for link in links if link.cited_uuid] == [("member_uuid", member)]
+
+
+def test_cited_by_lists_a_document_naming_it_by_bare_uuid_as_a_link(repository: Path) -> None:
+    write(repository, "grants/g.md", f"---\ntitle: G\nowner_uuid: {R_UUID}\n---\n\n# G\n")
+    commit(repository)
+    reader, conn = reader_for(repository)
+    answer = relations.cited_by(reader, subject(reader, "rule:keep-it-short"))
+    assert any(member.path == "grants/g.md" and "owner_uuid" in member.why for member in answer.members)
     conn.close()

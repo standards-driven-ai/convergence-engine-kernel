@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.lint.checks import RatificationMark, mark_problems, ratification_mark
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 from convergence_engine_kernel.review.sign_off import CHANGE_SIGNER, CHANGE_SIGNERS
 
 CONFIG_FILE = ".engine-review.yaml"
@@ -129,13 +129,13 @@ class ReviewConfig:
 
 def _string_list(value: Any, where: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
-        raise MalformedRecord(f"{where} must be a list of non-empty strings")
+        raise MalformedDocument(f"{where} must be a list of non-empty strings")
     return tuple(value)
 
 
 def _mapping(value: Any, where: str) -> dict[str, Any]:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise MalformedRecord(f"{where} must be a mapping")
+        raise MalformedDocument(f"{where} must be a mapping")
     return value
 
 
@@ -143,10 +143,10 @@ def _surfaces(raw: Any) -> dict[str, tuple[str, ...]]:
     surfaces: dict[str, tuple[str, ...]] = {}
     for name, globs in _mapping(raw, f"{CONFIG_FILE}: surfaces").items():
         if name == EVERY_PATH_SURFACE or not SLUG_PATTERN.match(name):
-            raise MalformedRecord(f"{CONFIG_FILE}: surface `{name}` must be a slug other than `{EVERY_PATH_SURFACE}`, which is built in")
+            raise MalformedDocument(f"{CONFIG_FILE}: surface `{name}` must be a slug other than `{EVERY_PATH_SURFACE}`, which is built in")
         surfaces[name] = _string_list(globs, f"{CONFIG_FILE}: surfaces.{name}")
         if not surfaces[name]:
-            raise MalformedRecord(f"{CONFIG_FILE}: surfaces.{name} lists no globs")
+            raise MalformedDocument(f"{CONFIG_FILE}: surfaces.{name} lists no globs")
     return surfaces
 
 
@@ -156,34 +156,34 @@ def _selected_guardrails(raw: Any, surfaces: dict[str, tuple[str, ...]]) -> dict
         names = _string_list(applies_to, f"{CONFIG_FILE}: guardrails.{slug}")
         unknown = [name for name in names if name != EVERY_PATH_SURFACE and name not in surfaces]
         if unknown:
-            raise MalformedRecord(f"{CONFIG_FILE}: guardrails.{slug} names undefined surfaces: {', '.join(unknown)}")
+            raise MalformedDocument(f"{CONFIG_FILE}: guardrails.{slug} names undefined surfaces: {', '.join(unknown)}")
         selected[slug] = names
     if not selected:
-        raise MalformedRecord(f"{CONFIG_FILE}: guardrails selects no guardrail")
+        raise MalformedDocument(f"{CONFIG_FILE}: guardrails selects no guardrail")
     return selected
 
 
 def _model_id(value: Any, where: str) -> str:
     if not isinstance(value, str) or not FULL_MODEL_ID.match(value):
-        raise MalformedRecord(f"{where} must be a full model ID ending in its version, never an alias")
+        raise MalformedDocument(f"{where} must be a full model ID ending in its version, never an alias")
     return value
 
 
 def _agent_models(raw: Any) -> AgentModels:
     models = _mapping(raw, f"{CONFIG_FILE}: agent_models")
     if set(models) - {"default", "by_agent", "by_harness", "by_agent_in_harness"} or "default" not in models:
-        raise MalformedRecord(f"{CONFIG_FILE}: agent_models holds default and, optionally, by_agent, by_harness and by_agent_in_harness")
+        raise MalformedDocument(f"{CONFIG_FILE}: agent_models holds default and, optionally, by_agent, by_harness and by_agent_in_harness")
     by_agent = _mapping(models.get("by_agent", {}), f"{CONFIG_FILE}: agent_models.by_agent")
     by_harness = _mapping(models.get("by_harness", {}), f"{CONFIG_FILE}: agent_models.by_harness")
     for harness, name in by_harness.items():
         if harness != "opencode" or not isinstance(name, str) or not _OPENCODE_MODEL.match(name):
-            raise MalformedRecord(f"{CONFIG_FILE}: agent_models.by_harness maps opencode to a provider/model name")
+            raise MalformedDocument(f"{CONFIG_FILE}: agent_models.by_harness maps opencode to a provider/model name")
     by_agent_in_harness: dict[str, dict[str, str]] = {}
     for harness, by_reviewer in _mapping(models.get("by_agent_in_harness", {}), f"{CONFIG_FILE}: agent_models.by_agent_in_harness").items():
         where = f"{CONFIG_FILE}: agent_models.by_agent_in_harness.{harness}"
         reviewers = _mapping(by_reviewer, where)
         if harness != "opencode" or not all(isinstance(name, str) and _OPENCODE_MODEL.match(name) for name in reviewers.values()):
-            raise MalformedRecord(f"{where}: only opencode is mapped, each reviewer to a provider/model name")
+            raise MalformedDocument(f"{where}: only opencode is mapped, each reviewer to a provider/model name")
         by_agent_in_harness[harness] = dict(reviewers)
     return AgentModels(
         default=_model_id(models["default"], f"{CONFIG_FILE}: agent_models.default"),
@@ -196,7 +196,7 @@ def _agent_models(raw: Any) -> AgentModels:
 def forbidden_strings_from(raw: Any, file_name: str, from_local_file: bool) -> tuple[ForbiddenString, ...]:
     """Each entry is a string, forbidden everywhere, or `{text, paths}`, forbidden only in paths matching those globs."""
     if not isinstance(raw, list):
-        raise MalformedRecord(f"{file_name}: forbidden_strings must be a list")
+        raise MalformedDocument(f"{file_name}: forbidden_strings must be a list")
     found: list[ForbiddenString] = []
     for position, entry in enumerate(raw, start=1):
         if isinstance(entry, str) and entry.strip():
@@ -205,27 +205,29 @@ def forbidden_strings_from(raw: Any, file_name: str, from_local_file: bool) -> t
             paths = _string_list(entry["paths"], f"{file_name}: forbidden_strings entry {position} paths")
             found.append(ForbiddenString(entry["text"], paths, from_local_file))
         else:
-            raise MalformedRecord(f"{file_name}: forbidden_strings entry {position} must be a non-empty string or exactly {{text, paths}}")
+            raise MalformedDocument(
+                f"{file_name}: forbidden_strings entry {position} must be a non-empty string or exactly {{text, paths}}"
+            )
     return tuple(found)
 
 
 def _positive_int(value: Any, where: str, minimum: int = 1) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
-        raise MalformedRecord(f"{where} must be an integer of at least {minimum}")
+        raise MalformedDocument(f"{where} must be an integer of at least {minimum}")
     return value
 
 
 def _probability(value: Any, where: str) -> float:
     if not isinstance(value, int | float) or isinstance(value, bool) or not 0.5 <= value <= 1:
-        raise MalformedRecord(f"{where} must be a number from 0.5 to 1")
+        raise MalformedDocument(f"{where} must be a number from 0.5 to 1")
     return float(value)
 
 
 def permission_mark(raw: Any, where: str) -> RatificationMark:
-    """A permission is approved with the member's mark, the one every signed record carries."""
+    """A permission is approved with the member's mark, the one every signed document carries."""
     problems = mark_problems(raw, PERMIT_WORKSPACE_CONTENT)
     if problems:
-        raise MalformedRecord(f"{where}: " + "; ".join(problems))
+        raise MalformedDocument(f"{where}: " + "; ".join(problems))
     return ratification_mark(raw)
 
 
@@ -268,22 +270,22 @@ def _closed_questions(raw: Any) -> ClosedQuestionSettings | None:
     settings = _mapping(raw, where)
     unknown = sorted(set(settings) - set(_CLOSED_QUESTION_KEYS))
     if unknown or "model" not in settings or "input_price_per_million_tokens" not in settings:
-        raise MalformedRecord(f"{where} needs model and input_price_per_million_tokens; unknown keys {unknown or 'none'}")
+        raise MalformedDocument(f"{where} needs model and input_price_per_million_tokens; unknown keys {unknown or 'none'}")
     if not isinstance(settings["model"], str) or not settings["model"].strip():
-        raise MalformedRecord(f"{where}.model must name the closed-question service's model")
+        raise MalformedDocument(f"{where}.model must name the closed-question service's model")
     try:
         price = Decimal(str(settings["input_price_per_million_tokens"]))
     except InvalidOperation as error:
-        raise MalformedRecord(f"{where}.input_price_per_million_tokens must be a decimal, quoted") from error
+        raise MalformedDocument(f"{where}.input_price_per_million_tokens must be a decimal, quoted") from error
     if not isinstance(settings["input_price_per_million_tokens"], str) or price < 0:
-        raise MalformedRecord(f"{where}.input_price_per_million_tokens must be a non-negative decimal, quoted")
+        raise MalformedDocument(f"{where}.input_price_per_million_tokens must be a non-negative decimal, quoted")
     confidence = _mapping(settings.get("confidence", {}), f"{where}.confidence")
     if set(confidence) - {"default", "by_guardrail"}:
-        raise MalformedRecord(f"{where}.confidence holds default and by_guardrail")
+        raise MalformedDocument(f"{where}.confidence holds default and by_guardrail")
     by_guardrail = _mapping(confidence.get("by_guardrail", {}), f"{where}.confidence.by_guardrail")
     reask = settings.get("reask_with_options_reversed", False)
     if not isinstance(reask, bool):
-        raise MalformedRecord(f"{where}.reask_with_options_reversed must be true or false")
+        raise MalformedDocument(f"{where}.reask_with_options_reversed must be true or false")
     permitted = settings.get("workspace_content_permitted_by")
     return ClosedQuestionSettings(
         model=settings["model"],
@@ -305,24 +307,24 @@ def _signing_trial(raw: Any) -> SigningTrial | None:
     where = f"{CONFIG_FILE}: signing_trial"
     trial = _mapping(raw, where)
     if set(trial) != {"started_on", "ends_on"}:
-        raise MalformedRecord(f"{where} holds exactly started_on and ends_on")
+        raise MalformedDocument(f"{where} holds exactly started_on and ends_on")
     started_on, ends_on = trial["started_on"], trial["ends_on"]
     if not all(isinstance(day, datetime.date) and not isinstance(day, datetime.datetime) for day in (started_on, ends_on)):
-        raise MalformedRecord(f"{where}: started_on and ends_on are dates (2026-12-04), unquoted")
+        raise MalformedDocument(f"{where}: started_on and ends_on are dates (2026-12-04), unquoted")
     if ends_on < started_on:
-        raise MalformedRecord(f"{where}: ends_on comes before started_on")
+        raise MalformedDocument(f"{where}: ends_on comes before started_on")
     return SigningTrial(started_on, ends_on)
 
 
 def _choice(value: Any, allowed: tuple[str, ...] | frozenset[str], where: str) -> str:
     if value not in allowed:
-        raise MalformedRecord(f"{where} must be one of {', '.join(sorted(allowed))}")
+        raise MalformedDocument(f"{where} must be one of {', '.join(sorted(allowed))}")
     return str(value)
 
 
 def _base(value: Any) -> str:
     if not isinstance(value, str) or not value:
-        raise MalformedRecord(f"{CONFIG_FILE}: base must name the branch pull requests merge into")
+        raise MalformedDocument(f"{CONFIG_FILE}: base must name the branch pull requests merge into")
     return value
 
 
@@ -330,7 +332,7 @@ def committed_base(raw: Any) -> str:
     """`base` alone from a committed `.engine-review.yaml`: the branch every change in the repository is reviewed against."""
     config = _mapping(raw, CONFIG_FILE)
     if "base" not in config:
-        raise MalformedRecord(f"{CONFIG_FILE}: base must name the branch pull requests merge into")
+        raise MalformedDocument(f"{CONFIG_FILE}: base must name the branch pull requests merge into")
     return _base(config["base"])
 
 
@@ -339,12 +341,12 @@ def _engine_guardrails(raw: Any) -> EngineGuardrails | None:
         return None
     settings = _mapping(raw, f"{CONFIG_FILE}: engine_guardrails")
     if set(settings) != set(ENGINE_CHECKS_KEYS):
-        raise MalformedRecord(f"{CONFIG_FILE}: engine_guardrails holds exactly {', '.join(ENGINE_CHECKS_KEYS)}")
+        raise MalformedDocument(f"{CONFIG_FILE}: engine_guardrails holds exactly {', '.join(ENGINE_CHECKS_KEYS)}")
     python_path, entry_point = settings["python_path"], settings["entry_point"]
     if not isinstance(python_path, str) or not python_path or python_path.startswith("/") or ".." in python_path.split("/"):
-        raise MalformedRecord(f"{CONFIG_FILE}: engine_guardrails.python_path is a directory inside the repository")
+        raise MalformedDocument(f"{CONFIG_FILE}: engine_guardrails.python_path is a directory inside the repository")
     if not isinstance(entry_point, str) or not _ENTRY_POINT.match(entry_point):
-        raise MalformedRecord(f"{CONFIG_FILE}: engine_guardrails.entry_point is `package.module:function`")
+        raise MalformedDocument(f"{CONFIG_FILE}: engine_guardrails.entry_point is `package.module:function`")
     return EngineGuardrails(python_path, entry_point)
 
 
@@ -354,10 +356,10 @@ def config_from_mappings(raw: Any, local_raws: tuple[Any, ...], battery_modes: f
     unknown = sorted(set(config) - set(_KEYS))
     missing = [key for key in ("base", "surfaces", "guardrails", "agent_models") if key not in config]
     if unknown or missing:
-        raise MalformedRecord(f"{CONFIG_FILE}: unknown keys {unknown or 'none'}; missing keys {missing or 'none'}")
+        raise MalformedDocument(f"{CONFIG_FILE}: unknown keys {unknown or 'none'}; missing keys {missing or 'none'}")
     local_files = [_mapping(local_raw, LOCAL_CONFIG_FILE) for local_raw in local_raws]
     if any(set(local) - set(_LOCAL_KEYS) for local in local_files):
-        raise MalformedRecord(f"{LOCAL_CONFIG_FILE} holds only {', '.join(_LOCAL_KEYS)}")
+        raise MalformedDocument(f"{LOCAL_CONFIG_FILE} holds only {', '.join(_LOCAL_KEYS)}")
     local_strings = tuple(
         string for local in local_files for string in forbidden_strings_from(local.get("forbidden_strings", []), LOCAL_CONFIG_FILE, True)
     )

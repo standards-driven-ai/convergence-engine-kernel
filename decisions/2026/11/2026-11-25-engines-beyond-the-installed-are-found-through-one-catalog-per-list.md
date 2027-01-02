@@ -2,13 +2,13 @@
 decision_uuid: 265e38b6-4662-48c6-94b9-e971e5246be7
 decision_slug: 2026-11-25-engines-beyond-the-installed-are-found-through-one-catalog-per-list
 title: "Engines beyond those installed are found through one generated catalog per list"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-25
 concerns: [repository-structure, efficiency]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: decision, record_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, record_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_decisions:
+  - {document_kind: decision, document_uuid: e019e66b-44bf-4b55-88e9-98f2fc72f738, document_title: "Engines cite only the kernel and the standards they select, and state their own boundaries"}
 ---
 
 # Engines beyond those installed are found through one generated catalog per list
@@ -28,7 +28,7 @@ This Decision rules one generated catalog per list, a steward's cache in SQLite 
 
 **A catalog copies what each engine already holds, and an entry is stale by age or by a moved head.**
 
-1. **What an entry holds.** For each engine: the repository and commit read, the identity fields of `engine.yaml`, `produced_result_kinds`, every guideline record in `guidelines/` (its `guideline:{slug}` and title), and the commands each `pyproject.toml` at the root or one level down installs. The catalog carries `catalog_version`, `list_name`, `generated_at` (UTC) and, for engines that could not be read, `unreadable` with the reason.
+1. **What an entry holds.** For each engine: the repository and commit read, the identity fields of `engine.yaml`, `produced_result_kinds`, every guideline document in `guidelines/` (its `guideline:{slug}` and title), and the commands each `pyproject.toml` at the root or one level down installs. The catalog carries `catalog_version`, `list_name`, `generated_at` (UTC) and, for engines that could not be read, `unreadable` with the reason.
 2. **No `provides` field.** An engine's tools and standards are read from the files that already define them, never declared a second time.
 3. **The generator reads git objects, never runs anything**, at the head of the listed ref, and needs no local clone. A local repository is read in place, the fast path. An https or ssh URL is read from the remote with git alone: `git ls-remote` names the head, and a partial clone kept in the machine's cache fetches that commit's directory listing and then only the files an entry is built from, in one batch. The same holds for `read-engine`, so a steward finds and reads engines it has never cloned.
 4. **The cache is one SQLite file per machine**, shared by every repository on it, until a steward owns it. Its rows are derived; another schema version is rebuilt empty.

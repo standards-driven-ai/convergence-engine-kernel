@@ -4,10 +4,10 @@ import datetime
 
 import pytest
 
+from convergence_engine_kernel.document_kinds import ENGINE_UUID_VERSION, kernel_kinds
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter, yaml_quoted
 from convergence_engine_kernel.identity import MINTER_OF_CLASS, IdentityClass, mint_standing_uuid, mint_time_ordered_uuid, uuid_version
 from convergence_engine_kernel.markdown import demote_headings, headings, section_text, table_references, table_values, text_after_title
-from convergence_engine_kernel.record_kinds import ENGINE_UUID_VERSION, kernel_kinds
 from tests.conftest import fixed_uuid
 
 
@@ -27,7 +27,7 @@ class TestIdentity:
         assert uuid_version(MINTER_OF_CLASS[identity_class]()) == version
 
     @pytest.mark.parametrize("kind_name", ["decision", "backlog_item", "registry"])
-    def test_every_kernel_kind_is_a_standing_record(self, kind_name: str) -> None:
+    def test_every_kernel_kind_is_a_standing_document(self, kind_name: str) -> None:
         kind = kernel_kinds()[kind_name]
         assert kind.identity_class is IdentityClass.STANDING
         assert kind.uuid_version == 4

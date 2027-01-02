@@ -2,13 +2,14 @@
 guideline_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5
 guideline_slug: configuration
 title: "Configuration"
-record_schema_version: 2
+document_schema_version: 4
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, record_title: "Every configuration key carries a description in its registry"}
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
-  - {record_kind: decision, record_uuid: 35b870ed-c707-4535-a884-868858a11cd1, record_title: "Configuration cascades by directory, the deepest file deciding"}
-  - {record_kind: decision, record_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, record_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
+  - {document_kind: decision, document_uuid: 99cc99cc-3e2c-457a-9858-ac3c3facb11a, document_title: "Every configuration key carries a description in its registry"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: decision, document_uuid: 35b870ed-c707-4535-a884-868858a11cd1, document_title: "Configuration cascades by directory, the deepest file deciding"}
+  - {document_kind: decision, document_uuid: 962d60ad-9d81-4cfe-91df-5509a8f56a91, document_title: "The group's configuration is one file in its workspace, read by one reader in a fixed order"}
+  - {document_kind: decision, document_uuid: 77b5a85d-5353-431b-a66c-522aeab4ce5e, document_title: "A default that adds friction says, when it is first met, that settings can change it and what turning it off risks", backs_section: "Defaults That Add Friction"}
 ---
 
 # Configuration
@@ -29,6 +30,18 @@ How a setting is added to, changed in or explained from a configuration file the
 1. **A setting is advanced unless a member needs it up front.** An advanced setting exists, is described in its registry and can be found, but setup does not present it. Each option of the group's configuration is in one of three tiers (`registry:configuration-option-tiers`): asked at setup, given a default setup points to, or advanced.
 2. **Setup presents only what must be chosen at the start**, points to where the rest can be reviewed, and walks through them only on request.
 3. **A fixed safety value ships as a safe default** (a stall-detection threshold, for example) and is configurable as an advanced setting. Why: `decision:2026-11-24-most-configuration-options-are-advanced`.
+
+## Defaults That Add Friction
+
+A default that adds a step to someone's work, so that something else is kept safe, says so where the step is met. Why: `decision:2026-12-31-a-default-that-adds-friction-says-how-to-change-it-and-the-risk`.
+
+1. **Its row states the friction and the risk.** The description of a friction-adding key ends with `Friction: {the step it adds}.` and `The risk of turning it off: {what is lost}.` (or `The risk of {value}:` where a key has more than two values), each a plain sentence a member can weigh without context. The kernel's tests refuse a row of `registry:configuration-keys` that names its friction without its risk.
+2. **The friction-disclosure notice is given when the friction is first met**, in this form:
+
+   > {The step}. This is a default: `{key}` in `{file}` changes it. The risk of changing it: {the risk}.
+
+   For a setting that is on or off, changing it is turning it off; for one with other values, such as a zone, it is choosing another. Code builds it with `convergence_engine_kernel.friction_notices.friction_disclosure_notice`, so the form is written once.
+3. **A tool gives the notice in the message that imposes the step**, a refusal or a stop, every time, since it cannot know whether this is the first. An agent passes the notice to the member the first time the friction arises in its session, with the step it explains, and not again in that session.
 
 ## Configuration Cascades by Directory
 
@@ -68,7 +81,7 @@ How a session acting in a workspace (a group's workspace or any other repository
 
 ## This Machine's Settings
 
-Which group workspace a machine acts for, and the identifier records name it by, are the machine's, not any repository's. Why: `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`.
+Which group workspace a machine acts for, and the identifier documents name it by, are the machine's, not any repository's. Why: `decision:2026-12-09-the-kernel-finds-the-group-workspace-from-a-machine-setting`.
 
 1. **They live in `machine.yaml`**, in the machine configuration directory beside the workspace directory `workspaces.yaml` (`guideline:members-and-grants` § Where Members and Grants Are Read, 3), never in a repository. Its keys: `registry:configuration-keys` § machine.yaml. No environment variable names the group workspace, and an engine's `.engine-lint.yaml` never does (`guideline:members-and-grants` § Where Members and Grants Are Read, 1).
 2. **The group workspace is named by its `workspace_uuid`** and found through the workspace directory, so the setting holds no path: `engine-config machine set-group-workspace <checkout or workspace_uuid>` (from the kernel, `task config -- machine set-group-workspace …`). Given a checkout, it reads the UUID from the checkout's `workspace.yaml` on its default branch and lists the checkout in the workspace directory when it is not there; given a UUID, the workspace must be listed already. A name the directory cannot find is refused and nothing is written.

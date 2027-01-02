@@ -2,16 +2,16 @@
 backlog_item_uuid: 0aa6bfd3-8838-4021-b1b6-aab64fa279b6
 backlog_item_slug: experiment-subject-gaps
 title: "Gaps left in isolating an experiment's subjects"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-18
-discovered_by: "Review battery on the experiment-subjects change, 2026-12-19"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "An engine needs its own subject definition; Claude Code reports a distinct agent type for workflow agents; OpenCode documents a per-agent way to leave out instruction files; or a subject runs on OpenCode"
 concerns: [session-conduct]
-related_records:
-  - {record_kind: decision, record_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9, record_title: "An experiment's subjects receive only what the experiment gives them"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9, document_title: "An experiment's subjects receive only what the experiment gives them"}
 ---
 
 # Gaps left in isolating an experiment's subjects
@@ -31,6 +31,8 @@ What `decision:2026-12-18-an-experiments-subjects-receive-only-what-the-experime
 A Decision is not reopened by itself. Without this item, nothing watches for its revisit triggers. Until each gap closes, a subject started any other way still receives text from outside the experiment.
 
 ## Context to Resume
+
+Found during: Review battery on the experiment-subjects change, 2026-12-19.
 
 - The Decision's § Rationale ("When to revisit") and § Consequences.
 - `guideline:harness-support` notes 14, 20 and 21.

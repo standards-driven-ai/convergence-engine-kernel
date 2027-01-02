@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.harness import cli as harness_cli
 from convergence_engine_kernel.harness.install import CREATED, UNCHANGED, UPDATED, install, read_harness_config
 from convergence_engine_kernel.harness.installations import (
@@ -82,9 +82,16 @@ class TestMerge:
         assert commands(settings, "Stop") == ["mine.sh", hook_command(CLAUDE_CODE_HOOKS[1])]
         assert "Notification" not in settings["hooks"]  # a kernel handler in an event the kernel no longer uses is removed
 
-    @pytest.mark.parametrize("current", [[], {"hooks": []}, {"hooks": {"Stop": {}}}])
+    def test_agents_commit_in_utc_by_default(self) -> None:
+        assert merged_claude_code_settings({})["env"] == {"TZ": "UTC"}
+
+    def test_the_zone_commits_are_dated_in_is_set_and_other_variables_kept(self) -> None:
+        settings = merged_claude_code_settings({"env": {"TZ": "UTC", "OTHER": "1"}}, "Europe/Paris")
+        assert settings["env"] == {"TZ": "Europe/Paris", "OTHER": "1"}
+
+    @pytest.mark.parametrize("current", [[], {"hooks": []}, {"hooks": {"Stop": {}}}, {"env": ["TZ=UTC"]}])
     def test_settings_of_another_shape_are_refused(self, current: Any) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             merged_claude_code_settings(current)
 
 
@@ -103,10 +110,10 @@ class TestConfiguration:
         assert harness_config_from(None).model_map == {} and read_harness_config(repository).model_map == {}
         # Installs go only to the repository's own files; the earlier global scope is refused, not silently ignored.
         for raw in ({"install_scope": "global"}, {"install_scope": "project"}, {"other": 1}, ["global"]):
-            with pytest.raises(MalformedRecord):
+            with pytest.raises(MalformedDocument):
                 harness_config_from(raw)
         (repository / ".engine-harness.yaml").write_text("models: [\n", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="does not parse"):
+        with pytest.raises(MalformedDocument, match="does not parse"):
             read_harness_config(repository)
 
     def test_a_model_map_names_each_harnesss_model(self) -> None:
@@ -119,7 +126,7 @@ class TestConfiguration:
             {"models": []},
         )
         for raw in malformed:
-            with pytest.raises(MalformedRecord, match="models"):
+            with pytest.raises(MalformedDocument, match="models"):
                 harness_config_from(raw)
 
 
@@ -137,13 +144,13 @@ class TestInstall:
         settings.parent.mkdir()
         settings.write_text('{"env": {"A": "1"}}', encoding="utf-8")
         assert install(repository, [CLAUDE_CODE]).installed[0].outcome == UPDATED
-        assert json.loads(settings.read_text())["env"] == {"A": "1"}
+        assert json.loads(settings.read_text())["env"] == {"A": "1", "TZ": "UTC"}
 
     def test_a_settings_file_that_is_not_json_is_left_as_it_is(self, repository: Path, home: Path) -> None:
         settings = repository / ".claude" / "settings.json"
         settings.parent.mkdir()
         settings.write_text("{broken", encoding="utf-8")
-        with pytest.raises(MalformedRecord, match="not JSON"):
+        with pytest.raises(MalformedDocument, match="not JSON"):
             install(repository, [CLAUDE_CODE])
         assert settings.read_text() == "{broken"
 

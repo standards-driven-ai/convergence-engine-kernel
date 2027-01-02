@@ -1,0 +1,5 @@
+recipes:
+  - recipe_slug: edit-a-document
+    subject_form: records
+  - recipe_slug: read-a-path
+    subject_form: paths

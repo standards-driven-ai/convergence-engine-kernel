@@ -2,11 +2,11 @@
 decision_uuid: 07fe331f-ee4b-4675-9537-a35bb80221bc
 decision_slug: 2026-12-02-a-procedure-declares-steps-and-a-run-records-them
 title: "A procedure declares its steps, and a run records each one"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-02
 concerns: [session-conduct, change-control]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [da5c65098fce506c99e46bda0730e2cad24755c8, 5903f34815353606e49736009b6df79f1515201b]}
 ---
 
 # A procedure declares its steps, and a run records each one
@@ -17,7 +17,7 @@ A stop guard is needed soon (`decision:2026-12-02-a-stop-guard-blocks-a-session-
 
 ## Decision
 
-Procedures are kernel data: a procedure declares its steps, the states it names mapped to `done` or `skipped`, and its skip reasons; a step may hold branches, a repeat or a per-item list of steps, and items may be appended to a per-item list while the run proceeds, each with the session that appended it and when, the items already listed staying as they are; a procedure extends one other by slug without redeclaring what it inherits; and every step can always be closed. A run is an event, named by its start and its UUID, recording only what was decided or carried out; a session owes the open steps of the runs it started and of the items it appended, and an unreadable run is owed by every session. `engine-procedure` writes runs and lists what is owed. A run, as an event, carries no `title` (`decision:2026-11-25-record-header-and-identity-fields`). A release maps onto a procedure: `live` and `failed` are `done`, `not-attempted` is `skipped`.
+Procedures are kernel data: a procedure declares its steps, the states it names mapped to `done` or `skipped`, and its skip reasons; a step may hold branches, a repeat or a per-item list of steps, and items may be appended to a per-item list while the run proceeds, each with the session that appended it and when, the items already listed staying as they are; a procedure extends one other by slug without redeclaring what it inherits; and every step can always be closed. A run is an event, named by its start and its UUID, recording only what was decided or carried out; a session owes the open steps of the runs it started and of the items it appended, and an unreadable run is owed by every session. `engine-procedure` writes runs and lists what is owed. A run, as an event, carries no `title` (`decision:2026-11-25-document-header-and-identity-fields`). A release maps onto a procedure: `live` and `failed` are `done`, `not-attempted` is `skipped`.
 
 The full standard: `artifact-types/registry.md` § Procedure and Procedure Run.
 
@@ -33,7 +33,7 @@ Every run must be told apart from every other, and two runs of one procedure sta
 
 A procedure may process a list whose full set of items is not known when it starts and grows while it is processed: the pages a crawl finds, the findings a review raises. Appending keeps what the guard relies on: items already listed, and what is recorded for them, never change, so work done is never undone or hidden, and each appended item is owed until its steps close, so a growing list can never let a session end with work outstanding. Recording which session appended an item, and when, says why the list grew and holds that session to the items it added, even in a run another session started.
 
-**When to revisit:** if a branch must be chosen by a condition the tool evaluates rather than one the session records; if an item must be removed from a list once begun; when a standards package ships procedures; if a run must be handed from one session to another.
+**When to revisit:** if a branch must be chosen by a condition the tool evaluates rather than one the session records; if an item must be removed from a list once begun; when a standard module ships procedures; if a run must be handed from one session to another.
 
 ## Options Considered
 
@@ -51,7 +51,7 @@ Procedures and their runs are YAML files the kernel defines and lints; each proc
 
 **Disadvantages**
 
-- Two new files to learn, and a third tool beside lint and record.
+- Two new files to learn, and a third tool beside lint and the document tool.
 
 ### A fixed set of step states in the kernel
 

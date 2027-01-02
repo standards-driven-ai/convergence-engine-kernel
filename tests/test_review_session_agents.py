@@ -11,7 +11,7 @@ from typing import Any, ClassVar
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.review import costs
 from convergence_engine_kernel.review.battery import explain_back, write_reviewer_files
 from convergence_engine_kernel.review.cli import main as review_main
@@ -33,7 +33,7 @@ PERMISSION = {
     "member_uuid": fixed_uuid(70, 4),
     "capability": "permit-workspace-content",
     "ratified_on": datetime.date(2026, 11, 27),
-    "stated_at": "2026-11-27T10:15:00-08:00",
+    "stated_at": "2026-11-27T06:15:00-12:00",
 }
 T0 = datetime.datetime(2026, 11, 27, 12, 0, tzinfo=datetime.UTC)
 
@@ -103,7 +103,7 @@ class TestOptionalConfiguration:
         ],
     )
     def test_each_breach_is_refused(self, overrides: dict[str, Any], message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             config_from_mappings(base_config(**overrides), (), MODES)
 
 
@@ -195,7 +195,7 @@ class TestSessionAgents:
         (tmp_path / AGENTS_DIRECTORY).mkdir(parents=True)
         (tmp_path / AGENTS_DIRECTORY / "guard-a.md").write_text("---\nname: guard-a\n---\n")
         require_agent_definitions(tmp_path, ["guard-a"])
-        with pytest.raises(MalformedRecord, match=r"no agent definition for guard-b, guard-c; run `.*write-reviewers`"):
+        with pytest.raises(MalformedDocument, match=r"no agent definition for guard-b, guard-c; run `.*write-reviewers`"):
             require_agent_definitions(tmp_path, ["guard-a", "guard-b", "guard-c"])
 
     def test_a_reader_task_is_the_instruction_and_the_diff(self) -> None:
@@ -238,14 +238,14 @@ class TestExplainBack:
         assert explain_back(blind_engine, None, "WORKTREE", "explain-back").task != before
 
     def test_a_checklist_guardrail_or_one_not_run_is_refused(self, blind_engine: Path) -> None:
-        with pytest.raises(MalformedRecord, match="not a blind-reading"):
+        with pytest.raises(MalformedDocument, match="not a blind-reading"):
             explain_back(blind_engine, None, "WORKTREE", "token-efficiency")
-        with pytest.raises(MalformedRecord, match="not selected"):
+        with pytest.raises(MalformedDocument, match="not selected"):
             explain_back(blind_engine, None, "WORKTREE", "standards-conformance")
 
     def test_readers_without_definitions_are_refused(self, blind_engine: Path) -> None:
         (blind_engine / AGENTS_DIRECTORY / "guard-explain-back-reader-b.md").unlink()
-        with pytest.raises(MalformedRecord, match="no agent definition for guard-explain-back-reader-b"):
+        with pytest.raises(MalformedDocument, match="no agent definition for guard-explain-back-reader-b"):
             explain_back(blind_engine, None, "WORKTREE", "explain-back")
 
     def test_the_command_writes_the_task_and_prints_a_launch_line_per_reader(

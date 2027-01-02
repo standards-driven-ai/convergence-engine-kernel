@@ -1,11 +1,12 @@
-"""The kernel's migration moves: Decisions into year and month folders, with every reference following them."""
+"""The kernel's migration moves: Decisions into year and month folders, and a kinds declaration to its new name, with every
+reference following them."""
 
 import datetime
 from pathlib import Path, PurePosixPath
 
+from convergence_engine_kernel.document_kinds import home_path, kernel_kinds
 from convergence_engine_kernel.migrations import cli
-from convergence_engine_kernel.migrations.moves import Move, decision_moves, text_after_moves
-from convergence_engine_kernel.record_kinds import home_path, kernel_kinds
+from convergence_engine_kernel.migrations.moves import Move, decision_moves, kind_declaration_moves, text_after_moves
 
 SLUG = "2026-11-25-a-ruling"
 OLD = f"decisions/{SLUG}.md"
@@ -66,6 +67,36 @@ class TestReferencesFollow:
         assert text_after_moves("guidelines/g.md", once, MOVES)[1] == once
 
 
+class TestKindDeclarationMoves:
+    def test_each_kinds_declaration_under_its_old_name_moves_beside_itself(self) -> None:
+        paths = ["record-kinds.yaml", "standard-modules/m/record-kinds.yaml", "decisions/registry.md"]
+        assert kind_declaration_moves(paths) == [
+            Move("record-kinds.yaml", "document-kinds.yaml"),
+            Move("standard-modules/m/record-kinds.yaml", "standard-modules/m/document-kinds.yaml"),
+        ]
+
+    def test_a_declaration_already_named_for_documents_and_a_lookalike_stay(self) -> None:
+        assert kind_declaration_moves(["document-kinds.yaml", "my-record-kinds.yaml", "record-kinds.yaml.bak"]) == []
+
+    def test_every_mention_of_the_old_name_follows_and_a_lookalike_stays(self) -> None:
+        moves = [Move("record-kinds.yaml", "document-kinds.yaml")]
+        text = "Declared in `record-kinds.yaml` and `m/record-kinds.yaml`; `my-record-kinds.yaml` is another file.\n"
+        _, moved = text_after_moves("README.md", text, moves)
+        assert moved == "Declared in `document-kinds.yaml` and `m/document-kinds.yaml`; `my-record-kinds.yaml` is another file.\n"
+        assert text_after_moves("README.md", moved, moves)[1] == moved
+
+    def test_a_record_keeps_the_old_name_it_was_written_with(self) -> None:
+        moves = [Move("record-kinds.yaml", "document-kinds.yaml")]
+        text = "Declared in `record-kinds.yaml`.\n"
+        for record in ("changes/2026/12/31/a-change.md", "decisions/2026/12/2026-12-31-a.md", "guard-log/run.yaml", "m/attestations/a.md"):
+            assert text_after_moves(record, text, moves)[1] == text
+        assert text_after_moves("guidelines/g.md", text, moves)[1] == "Declared in `document-kinds.yaml`.\n"
+
+    def test_without_a_declaration_moving_the_old_name_in_text_stays(self) -> None:
+        text = "History names `record-kinds.yaml`.\n"
+        assert text_after_moves("README.md", text, MOVES)[1] == text
+
+
 class TestTheCommand:
     def write(self, root: Path, relative: str, text: str) -> None:
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -85,9 +116,19 @@ class TestTheCommand:
         assert (tmp_path / "backlog/b.md").read_text(encoding="utf-8") == f"Cites `{NEW}`.\n"
         assert cli.main([str(tmp_path), "--check"]) == 0
 
+    def test_it_renames_a_kinds_declaration_and_renames_its_keys(self, tmp_path: Path) -> None:
+        self.write(tmp_path, "record-kinds.yaml", "kinds: []\n")
+        self.write(tmp_path, "README.md", "Kinds: `record-kinds.yaml`.\n")
+        assert cli.main([str(tmp_path), "--check"]) == 1
+        assert (tmp_path / "record-kinds.yaml").is_file()
+        assert cli.main([str(tmp_path)]) == 0
+        assert not (tmp_path / "record-kinds.yaml").exists() and (tmp_path / "document-kinds.yaml").is_file()
+        assert (tmp_path / "README.md").read_text(encoding="utf-8") == "Kinds: `document-kinds.yaml`.\n"
+        assert cli.main([str(tmp_path), "--check"]) == 0
+
 
 class TestMonthFolderHome:
-    def test_engine_record_places_a_decision_in_its_year_and_month(self) -> None:
+    def test_engine_document_places_a_decision_in_its_year_and_month(self) -> None:
         home = kernel_kinds()["decision"].homes[-1]
         assert home_path(home, SLUG, datetime.date(2026, 11, 25)) == NEW
 

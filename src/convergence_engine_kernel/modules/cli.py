@@ -8,6 +8,7 @@ from convergence_engine_kernel.errors import InvalidArgument, KernelError
 from convergence_engine_kernel.modules.facets import FacetInstanceInForce
 from convergence_engine_kernel.modules.operations import (
     LockReport,
+    add_bundle,
     add_modules,
     apply_engine_defaults,
     governing_lock,
@@ -18,11 +19,12 @@ from convergence_engine_kernel.modules.operations import (
     type_report,
 )
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE, LockedModule
+from convergence_engine_kernel.releases import displayed_version
 
 
 def _pin(entry: LockedModule) -> str:
     """How a pin is shown: the release its tag names, else the commit's start."""
-    return entry.version or f"commit {entry.commit[:12]}"
+    return displayed_version(entry.version) if entry.version else f"commit {entry.commit[:12]}"
 
 
 def _wanted(values: list[str], default_rev: str | None) -> list[tuple[str, str | None]]:
@@ -42,6 +44,13 @@ def _add(arguments: argparse.Namespace) -> int:
     where = f" in the project {arguments.project}" if arguments.project else ""
     for locked in added:
         print(f"engine-module: selected {locked.module_slug} {_pin(locked)} ({locked.module_uuid}) at {locked.commit}{where}")
+    return 0
+
+
+def _add_bundle(arguments: argparse.Namespace) -> int:
+    locked = add_bundle(arguments.root, arguments.bundle, arguments.rev, arguments.source, arguments.url, project=arguments.project)
+    where = f" in the project {arguments.project}" if arguments.project else ""
+    print(f"engine-module: selected the bundle {locked.bundle_slug} at {locked.rev} ({locked.bundle_uuid}) at {locked.commit}{where}")
     return 0
 
 
@@ -118,7 +127,7 @@ def _list(arguments: argparse.Namespace) -> int:
         manifest = listing.manifest
         provided = [
             ("fills slots", manifest.fills_slots),
-            ("record kinds", (manifest.record_kinds,) if manifest.record_kinds else ()),
+            ("document kinds", (manifest.document_kinds,) if manifest.document_kinds else ()),
             ("templates", manifest.templates),
             ("check providers", tuple(provider.provider_slug for provider in manifest.check_providers)),
             ("guardrails", manifest.guardrails),
@@ -167,6 +176,16 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--url", help="the source's git URL, when the source is new to the selection")
     add.add_argument("--project", help="select it for this project (a directory below the root) instead of at the root")
     add.set_defaults(handler=_add)
+
+    add_bundle_command = commands.add_parser(
+        "add-bundle", help="select a bundle a source publishes, by slug at a tag or a commit, then close and lock once"
+    )
+    add_bundle_command.add_argument("bundle", metavar="BUNDLE", help="the bundle's slug: the name of its bundle.yaml's directory")
+    add_bundle_command.add_argument("--rev", required=True, help="a tag or a full commit at the source")
+    add_bundle_command.add_argument("--source", required=True, help="the source's slug in the selection")
+    add_bundle_command.add_argument("--url", help="the source's git URL, when the source is new to the selection")
+    add_bundle_command.add_argument("--project", help="select it for this project (a directory below the root) instead of at the root")
+    add_bundle_command.set_defaults(handler=_add_bundle)
 
     defaults = commands.add_parser("defaults", help="add an engine's default standard module for each of its slots nothing selected fills")
     defaults.add_argument("engine_file", type=Path, help="the engine's engine.yaml")

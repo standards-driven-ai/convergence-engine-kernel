@@ -24,7 +24,7 @@ PATH = f"guard-log/2026-11-27-1740-kernel-review-checks-{LOG_UUID}.yaml"
 LOG = RunLog(LOG_UUID, RAN_AT, "kernel/review-checks", "agentic", {"REGISTRY_SYNC": 1}, ("explain-back",), ("token-efficiency",))
 
 
-def record(**changes: Any) -> dict[str, Any]:
+def document(**changes: Any) -> dict[str, Any]:
     raw: dict[str, Any] = yaml.safe_load(render_run_log(LOG))
     raw.update(changes)
     return raw
@@ -36,10 +36,10 @@ class TestRender:
         assert branch_slug("Feature/Big_Change") == "feature-big-change" and branch_slug("///") == "detached"
 
     def test_a_rendered_log_is_clean(self) -> None:
-        assert check_run_log(PATH, record(), VOCABULARIES) == []
-        assert check_run_log(PATH, record(cost={"agent_runs": 2}), VOCABULARIES) == []
+        assert check_run_log(PATH, document(), VOCABULARIES) == []
+        assert check_run_log(PATH, document(cost={"agent_runs": 2}), VOCABULARIES) == []
         phases = {phase: {"fresh_tokens": 1, "cache_read_tokens": 2, "requests": 3} for phase in ("first_pass", "guardrails", "rework")}
-        assert check_run_log(PATH, record(cost={"domain": "kernel", "phases": phases}), VOCABULARIES) == []
+        assert check_run_log(PATH, document(cost={"domain": "kernel", "phases": phases}), VOCABULARIES) == []
 
     def test_guardrails_that_did_not_block_appear_only_when_any_ran(self) -> None:
         assert "not_blocking" not in render_run_log(LOG)
@@ -65,7 +65,7 @@ class TestRender:
 class TestLint:
     def test_a_time_with_another_offset_is_not_in_utc(self) -> None:
         pacific = RAN_AT.astimezone(datetime.timezone(datetime.timedelta(hours=-8)))
-        findings = check_run_log(PATH, record(ran_at=pacific), VOCABULARIES)
+        findings = check_run_log(PATH, document(ran_at=pacific), VOCABULARIES)
         assert [(finding.check_id, finding.message) for finding in findings] == [
             ("TIME_IN_UTC", "ran_at is a time in UTC, written with Z (2026-12-04T11:36:00Z)")
         ]
@@ -119,15 +119,15 @@ class TestLint:
         ],
     )
     def test_each_breach_is_reported(self, changes: dict[str, Any], message: str) -> None:
-        findings = check_run_log(PATH, record(**changes), VOCABULARIES)
+        findings = check_run_log(PATH, document(**changes), VOCABULARIES)
         assert findings and all(finding.check_id == "RUN_LOG" for finding in findings)
         assert any(message in finding.message for finding in findings), findings
 
     def test_the_uuid_comes_first_and_the_shape_is_a_mapping(self) -> None:
-        reordered = {"branch": "b", **record()}
+        reordered = {"branch": "b", **document()}
         assert "comes first" in check_run_log(PATH, reordered, VOCABULARIES)[0].message
         assert "YAML mapping" in check_run_log(PATH, [], VOCABULARIES)[0].message
-        missing = record()
+        missing = document()
         del missing["mode"]
         assert "missing fields ['mode']" in check_run_log(PATH, missing, VOCABULARIES)[0].message
 

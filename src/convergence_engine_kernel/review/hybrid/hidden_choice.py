@@ -1,6 +1,6 @@
 """The hybrid guardrail for `guardrail:hidden-choice`: one yes/no question per changed file, asked against that file's change
 and the description of what was asked. A confident yes is an escalation; anything uncertain goes to the guardrail's
-agent. The question restates the guardrail's test so the service needs nothing else; the record stays its owner."""
+agent. The question restates the guardrail's test so the service needs nothing else; the document stays its owner."""
 
 from collections.abc import Sequence
 

@@ -10,11 +10,11 @@ only where nothing selected there already fills the slot, so the workspace's own
 from dataclasses import dataclass
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.modules.manifest import MODULE_UUID_VERSION
 from convergence_engine_kernel.modules.selection import is_allowed_url, is_module_rev, is_rev
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 
 STANDARDS_SLOTS_FIELD = "standards_slots"
 STANDARDS_DEFAULT_BUNDLE_FIELD = "standards_default_bundle"
@@ -62,7 +62,7 @@ def _default_problems(value: Any, where: str) -> list[str]:
         (is_allowed_url(value["url"]), "url is an https://, ssh://, user@host:path or file:/// git URL"),
         (
             is_module_rev(str(value["module_slug"]), value["rev"]),
-            "rev is a full commit or the standard module's own release tag, {module_slug}-MAJOR.MINOR.PATCH",
+            "rev is a full commit or the standard module's own release tag, {module_slug}-vMAJOR.MINOR.PATCH",
         ),
     )
     return [f"{where}.default_module: {message}" for passes, message in checks if not passes]
@@ -108,7 +108,7 @@ def default_bundle_problems(raw: Any) -> list[str]:
 def parse_standards_slots(raw: Any, label: str) -> tuple[EngineSlot, ...]:
     problems = standards_slot_problems(raw)
     if problems:
-        raise MalformedRecord(f"{label}: " + "; ".join(problems))
+        raise MalformedDocument(f"{label}: " + "; ".join(problems))
     return tuple(
         EngineSlot(
             entry["slot_slug"],
@@ -122,5 +122,5 @@ def parse_standards_slots(raw: Any, label: str) -> tuple[EngineSlot, ...]:
 def parse_default_bundle(raw: Any, label: str) -> DefaultBundle:
     problems = default_bundle_problems(raw)
     if problems:
-        raise MalformedRecord(f"{label}: " + "; ".join(problems))
+        raise MalformedDocument(f"{label}: " + "; ".join(problems))
     return DefaultBundle(**raw)

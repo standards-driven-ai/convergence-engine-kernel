@@ -1,0 +1,14 @@
+---
+agent_definition_uuid: 00000000-0000-4000-8000-0000000000ad
+agent_definition_slug: schema-checker
+title: "Schema Checker"
+record_schema_version: 1
+description: "Checks that each changed item schema follows the engine's item-schema pattern."
+model_grade: standard
+tools: [read, grep, shell]
+shell_commands: ["task context -- *"]
+---
+
+# Schema Checker
+
+Read the review context first, then each changed schema file.

@@ -5,7 +5,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from posixpath import dirname, join, normpath
 
-from convergence_engine_kernel.lint.checks import ForbiddenTerm, RecordSummary
+from convergence_engine_kernel.lint.checks import DocumentSummary, ForbiddenTerm
+from convergence_engine_kernel.lint.code_hosts import DEFAULT_CODE_HOST, own_file_web_views
 from convergence_engine_kernel.lint.findings import Finding
 from convergence_engine_kernel.markdown import numbered_lines_outside_fences
 
@@ -23,12 +24,12 @@ _DATE = r"\d{4}-\d{2}-\d{2}"
 # A date right after a citation: "(2026-11-25)", "(read 2026-11-25)", ", read 2026-11-25" or ", 2026-11-25",
 # optionally after a cited section ("§ Decision (2026-11-25)").
 _DATE_BESIDE = rf"(?:\s*§\s*[A-Za-z][\w' -]*?)?(?:\s*\(\s*(?:read\s+)?{_DATE}\s*\)|,?\s+read\s+{_DATE}|,\s*{_DATE}\b)"
-_REFERENCE_OBJECT = r"\{record_kind:[^{}]*\}"
+_REFERENCE_OBJECT = r"\{document_kind:[^{}]*\}"
 
 
 @dataclass(frozen=True)
 class CitationIndex:
-    """What a prose citation `kind:slug` may name: current slugs, retired records, and pending citations."""
+    """What a prose citation `kind:slug` may name: current slugs, retired documents, and pending citations."""
 
     prefixes: frozenset[str]
     current: frozenset[tuple[str, str]]
@@ -46,16 +47,16 @@ class CitationIndex:
 
 def build_citation_index(
     prefixes: Iterable[str],
-    records: Iterable[RecordSummary],
+    documents: Iterable[DocumentSummary],
     retired: Iterable[tuple[str, str]] = (),
     pending: Iterable[tuple[str, str]] = (),
 ) -> CitationIndex:
-    current = frozenset((summary.cited_as, summary.slug) for summary in records)
+    current = frozenset((summary.cited_as, summary.slug) for summary in documents)
     return CitationIndex(frozenset(prefixes), current, frozenset(retired), frozenset(pending))
 
 
 def check_prose_citations(path: str, text: str, index: CitationIndex) -> list[Finding]:
-    """Every backticked `kind:slug` of a known kind names a record, a retired record, or a pending citation."""
+    """Every backticked `kind:slug` of a known kind names a document, a retired document, or a pending citation."""
     if not index.prefixes:
         return []
     pattern = index.pattern()
@@ -66,18 +67,18 @@ def check_prose_citations(path: str, text: str, index: CitationIndex) -> list[Fi
             if cited in index.current or cited in index.retired or cited in index.pending:
                 continue
             findings.append(
-                Finding("REF_RESOLVES", f"{path}:{line_number}", f"`{cited[0]}:{cited[1]}` names no record here or in the pinned kernel")
+                Finding("REF_RESOLVES", f"{path}:{line_number}", f"`{cited[0]}:{cited[1]}` names no document here or in the pinned kernel")
             )
     return findings
 
 
 def check_dates_beside_references(path: str, text: str, index: CitationIndex) -> list[Finding]:
-    """A citation of a record carries no date: the record holds its own (artifact-types/registry.md § Citing Sources)."""
+    """A citation of a document carries no date: the document holds its own (artifact-types/registry.md § Citing Sources)."""
     if not index.prefixes:
         return []
     pattern = index.dated_pattern()
     return [
-        Finding("DATE_BESIDE_REFERENCE", f"{path}:{line_number}", "a date beside a record citation; the record carries its own date")
+        Finding("DATE_BESIDE_REFERENCE", f"{path}:{line_number}", "a date beside a document citation; the document carries its own date")
         for line_number, line in numbered_lines_outside_fences(text)
         for _ in pattern.finditer(line)
     ]
@@ -88,21 +89,21 @@ _BACKTICKED = re.compile(r"`([a-z0-9][a-z0-9.-]*)`")
 
 @dataclass(frozen=True)
 class SlugIndex:
-    """What a bare slug may be mistaken for: each record slug's citation forms, and the backticked words that are not citations."""
+    """What a bare slug may be mistaken for: each document slug's citation forms, and the backticked words that are not citations."""
 
     cited_forms: Mapping[str, tuple[str, ...]]  # slug -> each `kind:slug` it names, sorted
     ordinary: frozenset[str]  # vocabulary values, field names and configuration keys that may equal a slug
 
 
-def build_slug_index(records: Iterable[RecordSummary], ordinary: Iterable[str]) -> SlugIndex:
+def build_slug_index(documents: Iterable[DocumentSummary], ordinary: Iterable[str]) -> SlugIndex:
     forms: dict[str, set[str]] = {}
-    for summary in records:
+    for summary in documents:
         forms.setdefault(summary.slug, set()).add(f"{summary.cited_as}:{summary.slug}")
     return SlugIndex({slug: tuple(sorted(cited)) for slug, cited in forms.items()}, frozenset(ordinary))
 
 
 def check_bare_slugs(path: str, text: str, index: SlugIndex) -> list[Finding]:
-    """A backticked word in prose that is a record's slug, without its kind, is a citation missing its `kind:` prefix."""
+    """A backticked word in prose that is a document's slug, without its kind, is a citation missing its `kind:` prefix."""
     findings: list[Finding] = []
     for line_number, line in numbered_lines_outside_fences(text):
         for match in _BACKTICKED.finditer(line):
@@ -112,13 +113,13 @@ def check_bare_slugs(path: str, text: str, index: SlugIndex) -> list[Finding]:
                 continue
             forms = " or ".join(f"`{form}`" for form in cited_forms)
             findings.append(
-                Finding("BARE_SLUG", f"{path}:{line_number}", f"`{slug}` is a record's slug without its kind; cite it as {forms}")
+                Finding("BARE_SLUG", f"{path}:{line_number}", f"`{slug}` is a document's slug without its kind; cite it as {forms}")
             )
     return findings
 
 
 def check_stale_pending(pending: Iterable[tuple[str, str]], index: CitationIndex, config_path: str) -> list[Finding]:
-    """A pending citation is listed only until its record exists."""
+    """A pending citation is listed only until its document exists."""
     return [
         Finding("REF_RESOLVES", config_path, f"pending citation `{prefix}:{slug}` now resolves; remove it from pending_citations")
         for prefix, slug in sorted(pending)
@@ -139,6 +140,21 @@ def check_links(path: str, text: str, exists: Callable[[str], bool]) -> list[Fin
             if target_path and not exists(normpath(join(base, target_path))):
                 findings.append(Finding("LINK_RESOLVES", f"{path}:{line_number}", f"link target `{target}` does not exist"))
     return findings
+
+
+def check_own_files_cited_by_path(path: str, text: str, code_host: str = DEFAULT_CODE_HOST) -> list[Finding]:
+    """OWN_FILE_BY_PATH. A file of the kernel, an engine or the standards repository is cited by repository and path, never
+    by web URL on the code host that serves them (decision:2026-12-28-our-own-files-are-cited-by-repository-and-path)."""
+    web_views = own_file_web_views(code_host)
+    return [
+        Finding(
+            "OWN_FILE_BY_PATH",
+            f"{path}:{line_number}",
+            f"`{match.group(0)}` names one of our own files by web URL; cite the repository's name and the file's path in it",
+        )
+        for line_number, line in enumerate(text.splitlines(), start=1)
+        for match in web_views.finditer(line)
+    ]
 
 
 def check_secrets(path: str, text: str) -> list[Finding]:

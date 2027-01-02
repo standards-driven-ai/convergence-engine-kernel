@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0  # the whole history: reviewer files count from it, and a mark's correcting commits are read in it
       # astral-sh/setup-uv v10.3.3, published 2026-10-28: https://github.com/astral-sh/setup-uv/releases/tag/v10.3.3
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
         with:
@@ -29,7 +30,22 @@ jobs:
       - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e
         with:
           version: "3.54.0"  # published 2026-10-01: https://github.com/go-task/task/releases/tag/v3.54.0
+      # The checkout leaves no origin/HEAD and no local default branch, and the version tools count from the default branch.
+      # Tested 2027-01-01 with actions/checkout v7.0.1 on ubuntu-latest: without this step, lint reported "the default branch
+      # refs/heads/main has no commit here" (https://github.com/standards-driven-ai/convergence-engine-kernel/actions/runs/53098387890).
+      - name: Name the default branch
+        run: git remote set-head origin "$$DEFAULT_BRANCH"
+        env:
+          DEFAULT_BRANCH: $${{ github.event.repository.default_branch }}
       - name: Install, frozen
         run: task install
       - name: Lint, type checks and reviewer files
         run: task pre-commit
+        # The hook checks the dates git would write on a commit, which needs an identity; the runner has none.
+        # Tested 2027-01-01 on ubuntu-latest: without it, lint failed with "Author identity unknown"
+        # (https://github.com/standards-driven-ai/convergence-engine-kernel/actions/runs/53097649396).
+        env:
+          GIT_AUTHOR_NAME: ci
+          GIT_AUTHOR_EMAIL: ci@invalid
+          GIT_COMMITTER_NAME: ci
+          GIT_COMMITTER_EMAIL: ci@invalid

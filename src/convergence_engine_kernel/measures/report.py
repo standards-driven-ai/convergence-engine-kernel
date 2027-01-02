@@ -1,4 +1,4 @@
-"""The seven measures, computed from what was recorded and what the repository holds. Pure."""
+"""The eight measures, computed from what was recorded and what the repository holds. Pure."""
 
 import datetime
 import statistics
@@ -33,6 +33,25 @@ class StandardUse:
     path: str
     loaded: bool  # the context tool gave its file in some call
     cited: bool  # another file cites it (an index row listing it does not count)
+
+
+@dataclass(frozen=True)
+class AskSummary:
+    asked_at: datetime.datetime
+    assumption_uuids: tuple[str, ...]  # the Assumptions it is about; none for an ask put before a gap is first filled
+    losses_found: bool  # its losses_if_wrong names a loss, not `none`
+    would_have_gone_ahead: bool  # the agent's own note
+    answer: str | None  # a value of registry:ask-answers, or None while unanswered
+
+
+@dataclass(frozen=True)
+class AskRecords:
+    asks: tuple[AskSummary, ...] = ()
+    assumption_losses_found: tuple[bool, ...] = ()  # for each Assumption: whether its losses_if_wrong names a loss
+
+
+# The answers that let the agent's recommendation stand; any other answer changed the outcome.
+ANSWERS_KEEPING_RECOMMENDATION = frozenset({"go-ahead", "no-view", "do-not-ask-again"})
 
 
 def _of(events: Iterable[MeasureEvent], name: str, since: datetime.datetime | None) -> list[MeasureEvent]:
@@ -125,6 +144,25 @@ def unused_standards(standards: list[StandardUse]) -> list[str]:
     return lines
 
 
+def assumption_asks(documents: AskRecords, since: datetime.datetime | None) -> list[str]:
+    """How often members are asked about gaps and overturns, how they answer, and how often the agent's own view was wrong."""
+    asks = [ask for ask in documents.asks if since is None or ask.asked_at >= since]
+    answered = [ask for ask in asks if ask.answer is not None]
+    by_answer = Counter(ask.answer for ask in answered)
+    per_assumption = Counter(uuid for ask in asks for uuid in ask.assumption_uuids)
+    first_fill_with_loss = sum(1 for ask in asks if not ask.assumption_uuids and ask.losses_found)
+    overruled = sum(1 for ask in answered if ask.would_have_gone_ahead and ask.answer not in ANSWERS_KEEPING_RECOMMENDATION)
+    lines = [
+        f"asks put: {len(asks)}; answered: {len(answered)}",
+        f"asks an Assumption, median: {_median(list(per_assumption.values()))}, most: {max(per_assumption.values(), default=0)}",
+        f"asks before a gap was first filled whose fill names a loss: {first_fill_with_loss}",
+        f"answered where the agent would have gone ahead and the answer changed the outcome: {overruled}",
+        f"Assumptions: {len(documents.assumption_losses_found)}; naming a loss: {sum(documents.assumption_losses_found)}",
+    ]
+    lines += [f"  {answer}: {count}" for answer, count in by_answer.most_common()]
+    return lines
+
+
 MEASURE_TITLES = {
     "intake-attestations": "1. Intake attestations, beside guardrail runs",
     "requests-and-outcomes": "2. Requests per session and what became of them",
@@ -133,6 +171,7 @@ MEASURE_TITLES = {
     "review-send-backs": "5. Work sent back by review",
     "blind-reader-agreement": "6. Blind readers' agreement",
     "unused-standards": "7. Standards never loaded or cited",
+    "assumption-asks": "8. Asks about gaps and overturns, and their answers",
 }
 
 
@@ -143,6 +182,7 @@ def render_report(
     standards: list[StandardUse],
     since: datetime.datetime | None,
     switched_on: Iterable[str],
+    asks: AskRecords | None = None,
 ) -> str:
     """Every measure switched on, computed; every other one named as off, with the switch that turns it on."""
     logs = [log for log in logs if since is None or log.ran_at >= since]
@@ -155,6 +195,7 @@ def render_report(
         "review-send-backs": review_send_backs(logs, since),
         "blind-reader-agreement": blind_reader_agreement(events, since),
         "unused-standards": unused_standards(standards),
+        "assumption-asks": assumption_asks(asks or AskRecords(), since),
     }
     out: list[str] = []
     for slug, lines in sections.items():

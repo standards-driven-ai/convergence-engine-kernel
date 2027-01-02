@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN, kernel_declared_kind
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.lint.checks import is_text
@@ -28,10 +29,9 @@ from convergence_engine_kernel.procedures.definitions import (
     Repeat,
     steps_in_order,
 )
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN, kernel_declared_kind
 from convergence_engine_kernel.utc_times import as_aware_time, is_utc, not_in_utc_message
 
-_PROCEDURE_RUN = kernel_declared_kind("procedure_run")  # the kind's fields and home: record-kinds.yaml
+_PROCEDURE_RUN = kernel_declared_kind("procedure_run")  # the kind's fields and home: document-kinds.yaml
 PROCEDURE_RUN_DIRECTORY = str(PurePosixPath(_PROCEDURE_RUN.homes[0]).parent)
 PROCEDURE_RUN_UUID_VERSION = _PROCEDURE_RUN.uuid_version
 PROCEDURE_RUN_FIELDS = _PROCEDURE_RUN.allowed_fields

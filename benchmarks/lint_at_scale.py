@@ -13,20 +13,18 @@ import uuid
 from pathlib import Path
 
 from convergence_engine_kernel import yaml_loading
+from convergence_engine_kernel.document_kinds import kernel_kinds
 from convergence_engine_kernel.lint.config import read_config
 from convergence_engine_kernel.lint.runner import kernel_vocabularies, lint_repository
-from convergence_engine_kernel.record_kinds import kernel_kinds
 
 SECTIONS = (
     "\n## Challenge Statement\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Rationale\n\nBecause.\n\n**When to revisit:** never.\n\n"
     "## Options Considered\n\n### One (chosen)\n\n## Consequences\n\nSome.\n"
 )
-CONFIG = (
-    "governed_dirs: [decisions]\nindex_registries:\n  decisions/registry.md: decision\nscanned_suffixes: ['.md']\nexcluded_dirs: ['.git']\n"
-)
+CONFIG = "governed_dirs: [decisions]\nscanned_suffixes: ['.md']\nexcluded_dirs: ['.git']\n"
 
 
-def record_uuid(number: int) -> str:
+def document_uuid(number: int) -> str:
     return str(uuid.UUID(int=number + 1, version=4))
 
 
@@ -38,15 +36,18 @@ def write_repository(root: Path, count: int) -> None:
         slug, title = f"2026-11-25-synthetic-record-{number}", f"Synthetic record {number}"
         extends = ""
         if number % 10 == 0 and number:
-            earlier = f'{{record_kind: decision, record_uuid: {record_uuid(number - 1)}, record_title: "Synthetic record {number - 1}"}}'
+            earlier = (
+                f'{{document_kind: decision, document_uuid: {document_uuid(number - 1)}, document_title: "Synthetic record {number - 1}"}}'
+            )
             extends = f"extends: [{earlier}]\n"
         front = (
-            f'decision_uuid: {record_uuid(number)}\ndecision_slug: {slug}\ntitle: "{title}"\nscope: repository\ndecided_on: 2026-11-25\n'
+            f'decision_uuid: {document_uuid(number)}\ndecision_slug: {slug}\ntitle: "{title}"\n'
+            "scope: {scope_kind: repository-wide}\ndecided_on: 2026-11-25\n"
             f"concerns: [decision-records]\n{extends}"
         )
         (root / "decisions/2026/11" / f"{slug}.md").write_text(f"---\n{front}---\n\n# {title}\n{SECTIONS}")
         rows.append(f"| `decision:{slug}` | {title} |")
-    header = f'---\nregistry_uuid: {record_uuid(10**9)}\nregistry_slug: decisions\ntitle: "Decision Registry"\nstanding: active\n---\n\n'
+    header = f'---\nregistry_uuid: {document_uuid(10**9)}\nregistry_slug: decisions\ntitle: "Decision Registry"\nstanding: active\n---\n\n'
     table = "# Decision Registry\n\nAll.\n\n| Decision | Title |\n| --- | --- |\n" + "\n".join(rows) + "\n"
     (root / "decisions" / "registry.md").write_text(header + table)
 

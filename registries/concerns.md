@@ -2,13 +2,13 @@
 registry_uuid: c9f0b19c-0748-4ba5-a8d2-5876e015040f
 registry_slug: concerns
 title: "Concerns"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
 # Concerns
 
-What a Decision or backlog item is about, stored in its `concerns` list (`decision:2026-11-26-the-kernel-record-kinds-and-their-fields`). These are the kernel's baseline values; an engine adds its own in its own registry.
+What a Decision or backlog item is about, stored in its `concerns` list (`decision:2026-11-26-the-kernel-document-kinds-and-their-fields`). These are the kernel's baseline values; an engine adds its own in its own registry.
 
 | Value | Meaning |
 | --- | --- |
@@ -18,8 +18,8 @@ What a Decision or backlog item is about, stored in its `concerns` list (`decisi
 | `guardrails` | Checks that run on a change, by a program or a reviewer |
 | `session-conduct` | How an agent session works: its first steps, its plan, when it asks |
 | `privacy` | Keeping personal and confidential data where it belongs |
-| `sourcing` | Citing where a fact or a record comes from, and checking that it resolves |
-| `standards-packages` | Selecting, combining and overriding standards |
+| `sourcing` | Citing where a fact or a document comes from, and checking that it resolves |
+| `standard-modules` | Writing, selecting, combining and overriding standard modules |
 | `vocabulary` | Terms, field names and closed vocabularies |
 | `documentation` | How documents are written, organized and linked |
 | `efficiency` | What work costs in time and tokens, and keeping it small |

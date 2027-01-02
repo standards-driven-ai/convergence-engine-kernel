@@ -1,0 +1,13 @@
+---
+decision_uuid: 00000000-0000-4000-8000-000000000301
+decision_slug: 2026-12-20-a-ruling
+title: "A ruling"
+record_schema_version: 3
+scope: {scope_kind: repository-wide}
+decided_on: 2026-12-20
+concerns: [vocabulary]
+---
+
+# A ruling
+
+The body mentions scope: repository and is left alone.

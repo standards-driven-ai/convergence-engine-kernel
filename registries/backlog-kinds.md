@@ -2,13 +2,13 @@
 registry_uuid: 25d8d160-d367-41da-9706-ad407e8ff954
 registry_slug: backlog-kinds
 title: "Backlog Kinds"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
 # Backlog Kinds
 
-The categories a backlog item belongs to, stored in its `categories` list. A slug never repeats them, so a category can change without renaming the item (`decision:2026-11-26-the-kernel-record-kinds-and-their-fields`).
+The categories a backlog item belongs to, stored in its `categories` list. A slug never repeats them, so a category can change without renaming the item (`decision:2026-11-26-the-kernel-document-kinds-and-their-fields`).
 
 | Value | Meaning |
 | --- | --- |

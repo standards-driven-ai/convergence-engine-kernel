@@ -1,0 +1,8 @@
+---
+pattern_uuid: 00000000-0000-4000-8000-000000000001
+pattern_slug: p
+title: "P"
+standing: active
+---
+
+# P

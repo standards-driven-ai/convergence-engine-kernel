@@ -12,7 +12,7 @@ from convergence_engine_kernel.configuration_cascade import (
     ResolvedSetting,
     governing_files,
 )
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.lint.configuration_checks import (
     check_configuration_described,
     parse_key_descriptions,
@@ -86,12 +86,12 @@ class TestResolve:
 
     def test_a_subdirectory_file_holding_a_key_that_does_not_cascade_is_refused(self) -> None:
         configuration = cascade({FILE: {"level": "low"}, f"docs/{FILE}": {"level": "high", "base": "other"}})
-        with pytest.raises(MalformedRecord, match=r"docs/settings.yaml: .*holds only keys that cascade.*it holds base"):
+        with pytest.raises(MalformedDocument, match=r"docs/settings.yaml: .*holds only keys that cascade.*it holds base"):
             configuration.resolve("docs/a.md")
 
     def test_a_file_that_is_not_a_mapping_is_refused(self) -> None:
         not_a_mapping: Any = ["level"]
-        with pytest.raises(MalformedRecord, match="must be a mapping"):
+        with pytest.raises(MalformedDocument, match="must be a mapping"):
             cascade({FILE: not_a_mapping}).resolve("a.md")
 
     def test_each_file_is_read_once(self) -> None:
@@ -161,11 +161,11 @@ class TestSignOffRequirement:
         assert requirement(files, "notes/a.md", "logs/b.md", "src/c.py").required
 
     def test_an_unknown_value_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match=r"notes/\.engine-review\.yaml: `robot`"):
+        with pytest.raises(MalformedDocument, match=r"notes/\.engine-review\.yaml: `robot`"):
             requirement({f"notes/{REVIEW}": {"change_signer": "robot"}}, "notes/a.md")
 
     def test_a_subdirectory_setting_a_key_that_does_not_cascade_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord, match="holds only keys that cascade"):
+        with pytest.raises(MalformedDocument, match="holds only keys that cascade"):
             requirement({f"notes/{REVIEW}": {"change_signer": "none", "guardrails": {}}}, "notes/a.md")
 
     def test_the_line_names_the_file_that_decided(self) -> None:

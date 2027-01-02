@@ -2,11 +2,11 @@
 guardrail_uuid: ece09fb1-77da-42ed-b88f-c8bf5d7605e3
 guardrail_slug: intake-completeness
 title: "Intake Completeness"
-record_schema_version: 1
+document_schema_version: 3
 standing: active
 review_pass: checklist
 enforces:
-  - {record_kind: decision, record_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, record_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
+  - {document_kind: decision, document_uuid: 0baed048-0768-4321-9a62-e7d455b096ac, document_title: "Agent sessions finish work they can finish now, run in parallel, and keep no hidden memory"}
 ---
 
 # Intake Completeness

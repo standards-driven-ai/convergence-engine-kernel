@@ -1,0 +1,22 @@
+---
+waiver_uuid: 00000000-0000-4000-8000-000000000081
+waiver_slug: 2026-12-08-allow-a-secret-shape
+title: "Allow a secret's shape in the example"
+record_schema_version: 3
+scope: repository
+waived_on: 2026-12-08
+waives_lint_check: SECRET_SHAPE
+applies_to_path: examples/notes.md
+finding_fingerprint: "0123456789ab"
+content_sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+
+# Allow a secret's shape in the example
+
+## Finding
+
+waives_check: SECRET_SHAPE, as the body says it, is not the header and stays.
+
+## Reason
+
+The example's string only looks like a secret.

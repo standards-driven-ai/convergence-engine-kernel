@@ -1,0 +1,13 @@
+---
+posture_uuid: 00000000-0000-4000-8000-0000000002bd
+posture_slug: careful
+title: "Careful"
+document_schema_version: 1
+standing: active
+---
+
+# Careful
+
+## Posture
+
+The body mentions document_schema_version: 1 and is left alone.

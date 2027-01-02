@@ -3,6 +3,7 @@
 import datetime
 import json
 import os
+import re
 import subprocess
 import tomllib
 from pathlib import Path, PurePosixPath
@@ -10,14 +11,21 @@ from pathlib import Path, PurePosixPath
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedRecord, TargetCollision
+from convergence_engine_kernel.errors import InvalidArgument, KernelError, MalformedDocument, TargetCollision
 from convergence_engine_kernel.harness.install import UNCHANGED, install
 from convergence_engine_kernel.harness.installations import CLAUDE_CODE, OPENCODE, merged_claude_code_settings
 from convergence_engine_kernel.identity import uuid_version
+from convergence_engine_kernel.lint.text_checks import check_own_files_cited_by_path
 from convergence_engine_kernel.review.battery import ReviewerFileDrift, read_review_config, reviewer_file_drift
 from convergence_engine_kernel.scaffold.cli import main as scaffold_main
-from convergence_engine_kernel.scaffold.create import Locker, create_engine_repository, lock_environment, workspace_only_templates
-from convergence_engine_kernel.scaffold.plan import exclude_newer_for, output_path
+from convergence_engine_kernel.scaffold.create import (
+    Locker,
+    create_engine_repository,
+    lock_environment,
+    use_repository_hooks,
+    workspace_only_templates,
+)
+from convergence_engine_kernel.scaffold.plan import EngineIdentity, exclude_newer_for, output_path, plan_engine_files
 from tests.conftest import KERNEL_REV
 
 KERNEL_ROOT = Path(__file__).resolve().parents[1]
@@ -46,7 +54,10 @@ EXPECTED_FILES = sorted(
         ".engine-lint.yaml",
         ".engine-review.yaml",
         ".gitattributes",
+        ".githooks/commit-msg",
         ".githooks/pre-commit",
+        ".githooks/pre-push",
+        ".github/workflows/commits.yml",
         ".github/workflows/pre-commit.yml",
         ".gitignore",
         ".opencode/plugins/engine-stop-guard.js",
@@ -63,20 +74,25 @@ EXPECTED_FILES = sorted(
         "guidelines/registry.md",
         "pyproject.toml",
         "registries/registry.md",
-        "templates/records/assumption.template.md",
-        "templates/records/backlog.template.md",
-        "templates/records/change.template.md",
-        "templates/records/checklist.template.md",
-        "templates/records/decision.template.md",
-        "templates/records/fact.template.md",
-        "templates/records/guardrail.template.md",
-        "templates/records/guideline.template.md",
-        "templates/records/objection.template.md",
-        "templates/records/pattern.template.md",
-        "templates/records/principle.template.md",
-        "templates/records/registry.template.md",
-        "templates/records/tension.template.md",
-        "templates/records/waiver.template.md",
+        "templates/documents/agent-definition.template.md",
+        "templates/documents/ask.template.md",
+        "templates/documents/assumption.template.md",
+        "templates/documents/attestation.template.md",
+        "templates/documents/backlog.template.md",
+        "templates/documents/change.template.md",
+        "templates/documents/checklist.template.md",
+        "templates/documents/decision.template.md",
+        "templates/documents/fact.template.md",
+        "templates/documents/guardrail.template.md",
+        "templates/documents/guideline.template.md",
+        "templates/documents/index-registry.template.md",
+        "templates/documents/objection.template.md",
+        "templates/documents/pattern.template.md",
+        "templates/documents/principle.template.md",
+        "templates/documents/registry.template.md",
+        "templates/documents/source.template.md",
+        "templates/documents/tension.template.md",
+        "templates/documents/waiver.template.md",
     ]
 )
 
@@ -141,7 +157,7 @@ class TestGeneratedRepository:
         assert f'rev = "{KERNEL_REV}"' in pyproject
         assert 'exclude-newer = "2026-11-11T00:00:00Z"' in pyproject
         assert 'requires-python = ">=3.14"' in pyproject
-        assert KERNEL_REV in (tmp_path / "README.md").read_text()
+        assert "`convergence-engine-kernel`" in (tmp_path / "README.md").read_text()
 
     def test_the_readme_and_the_agent_guide_take_the_repository_name_as_their_heading(self, tmp_path: Path) -> None:
         create(tmp_path)
@@ -152,9 +168,50 @@ class TestGeneratedRepository:
         create(tmp_path)
         guide = (tmp_path / "CLAUDE.md").read_text()
         assert "## Where a Change Belongs" in guide
-        assert f"/blob/{KERNEL_REV}/guidelines/repository-routing.md" in guide
+        assert "`convergence-engine-kernel` `guidelines/repository-routing.md`, at the pinned commit" in guide
         assert "`bookkeeping-convergence-engine`" in guide and "`convergence-engine-standards` |" in guide
         assert (Path(__file__).resolve().parents[1] / "guidelines" / "repository-routing.md").is_file()
+
+    def test_no_generated_file_cites_one_of_our_own_files_by_web_url(self, tmp_path: Path) -> None:
+        """decision:2026-12-28-our-own-files-are-cited-by-repository-and-path: the templates name the kernel's files by
+        repository and path, so no engine starts with a web citation the check would refuse."""
+        create(tmp_path)
+        generated = [path for path in tmp_path.rglob("*") if path.is_file() and ".git" not in path.parts]
+        found = [
+            finding
+            for path in generated
+            for finding in check_own_files_cited_by_path(str(path.relative_to(tmp_path)), path.read_text(encoding="utf-8"))
+        ]
+        assert found == []
+        assert "`convergence-engine-kernel` `artifact-types/registry.md`" in (tmp_path / "README.md").read_text()
+
+    def test_every_kernel_file_the_guides_name_ships_in_the_installed_kernel(self, tmp_path: Path) -> None:
+        """A cited kernel file is read through the tooling, so each one the guides name is in the installed package."""
+        create(tmp_path)
+        guides = "".join((tmp_path / name).read_text() for name in ("README.md", "CLAUDE.md"))
+        cited = set(re.findall(r"`convergence-engine-kernel` `([^`]+)`", guides))
+        cited |= set(
+            re.findall(r"`convergence-engine-kernel` at the pinned commit: ((?:`[^`]+`(?:, )?)+)", guides)[0].replace("`", "").split(", ")
+        )
+        shipped = tomllib.loads((KERNEL_ROOT / "pyproject.toml").read_text())["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+        assert {"artifact-types/registry.md", "document-kinds.yaml", "registries/terms.md", "guidelines/repository-routing.md"} <= cited
+        assert sorted(path for path in cited if path.split("/")[0] not in shipped and path not in shipped) == []
+        assert "benchmarks" not in shipped  # the comparison above can fail: not every kernel directory ships
+
+    def test_the_guides_say_how_to_read_a_kernel_file_locally(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        guide, readme = ((tmp_path / name).read_text() for name in ("CLAUDE.md", "README.md"))
+        installed = "`.venv/lib/python3.14/site-packages/convergence_engine_kernel/kernel_data/`"
+        assert "through the tooling" in guide and "`task context -- read KIND:SLUG [--section …]`" in guide and installed in guide
+        assert "`task context -- read KIND:SLUG`" in readme and installed in readme
+        tasks = yaml.safe_load((tmp_path / "Taskfile.yml").read_text())["tasks"]
+        assert tasks["context"]["cmds"] == ["uv run --frozen engine-context-retrieval {{.CLI_ARGS}}"]
+        assert (tmp_path / ".python-version").read_text().strip() == "3.14"
+
+    def test_a_template_naming_the_retired_web_url_placeholder_is_refused(self) -> None:
+        templates = {PurePosixPath("README.md.tmpl"): "See ${kernel_web_url}/blob/${kernel_rev}/registries/terms.md\n"}
+        with pytest.raises(MalformedDocument, match="unknown placeholder"):
+            plan_engine_files(EngineIdentity("0" * 32, "x", "X", "X."), KERNEL_REV, "2026-11-11T00:00:00Z", templates, {}, lambda: "0" * 32)
 
     def test_the_python_version_and_the_uv_cache_are_pinned_inside_the_repository(self, tmp_path: Path) -> None:
         create(tmp_path)
@@ -182,20 +239,21 @@ class TestGeneratedRepository:
         create(tmp_path)
         for path in tmp_path.rglob("*"):
             if path.is_file():
-                assert "${" not in path.read_text(), path
+                # `${{ … }}` is a GitHub Actions expression, not a placeholder left unfilled.
+                assert re.search(r"\$\{(?!\{)", path.read_text()) is None, path
                 assert not path.name.endswith(".tmpl") and not path.name.startswith("dot-")
 
-    def test_patterns_are_records_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
+    def test_patterns_are_documents_and_standard_form_reviews_patterns_and_guidelines(self, tmp_path: Path) -> None:
         create(tmp_path)
         raw = yaml.safe_load((tmp_path / ".engine-review.yaml").read_text(encoding="utf-8"))
-        assert "patterns/**" in raw["surfaces"]["records"] and "guidelines/**" in raw["surfaces"]["guidance"]
-        assert raw["guardrails"]["standard-form"] == ["records", "guidance"]
+        assert "patterns/**" in raw["surfaces"]["documents"] and "guidelines/**" in raw["surfaces"]["guidance"]
+        assert raw["guardrails"]["standard-form"] == ["documents", "guidance"]
 
-    def test_guardrails_are_governed_and_indexed_like_every_record_home(self, tmp_path: Path) -> None:
+    def test_guardrails_are_governed_and_indexed_like_every_document_home(self, tmp_path: Path) -> None:
         create(tmp_path)
         config = yaml.safe_load((tmp_path / ".engine-lint.yaml").read_text(encoding="utf-8"))
         assert "guardrails" in config["governed_dirs"]
-        assert config["index_registries"]["guardrails/registry.md"] == "guardrail"
+        assert "index_registries" not in config
         index = (tmp_path / "guardrails" / "registry.md").read_text(encoding="utf-8")
         assert "registry_slug: guardrails\n" in index and index.rstrip().endswith("| --- | --- |")
 
@@ -222,16 +280,49 @@ class TestGeneratedRepository:
         ]
         assert engine["jobs"]["pre-commit"]["steps"][-1]["run"] == "task pre-commit"
 
+    def test_the_commits_workflow_is_the_kernels_own(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        kernel = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "commits.yml"
+        assert (tmp_path / ".github" / "workflows" / "commits.yml").read_text() == kernel.read_text()
+
     def test_the_hook_is_executable_and_other_files_are_not(self, tmp_path: Path) -> None:
         create(tmp_path)
         assert os.access(tmp_path / ".githooks" / "pre-commit", os.X_OK)
+        assert os.access(tmp_path / ".githooks" / "commit-msg", os.X_OK)
+        assert os.access(tmp_path / ".githooks" / "pre-push", os.X_OK)
         assert not os.access(tmp_path / "README.md", os.X_OK)
+
+    def test_the_commit_msg_hook_runs_the_trailer_command_on_the_message(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        hook = (tmp_path / ".githooks" / "commit-msg").read_text()
+        assert 'exec uv run --frozen engine-document add-change-trailer "$message"' in hook and 'message="$PWD/$1"' in hook
+
+    def test_the_pre_push_hook_checks_what_a_push_sends_and_equals_the_kernels(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        hook = (tmp_path / ".githooks" / "pre-push").read_text()
+        assert "exec uv run --frozen engine-lint commits --pre-push" in hook
+        assert hook == (Path(__file__).resolve().parents[1] / ".githooks" / "pre-push").read_text()
+
+    def test_in_a_git_repository_the_scaffold_points_git_at_its_hooks(self, tmp_path: Path) -> None:
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        create(tmp_path)
+        configured = subprocess.run(["git", "-C", str(tmp_path), "config", "core.hooksPath"], capture_output=True, text=True, check=True)
+        assert configured.stdout.strip() == ".githooks"
+
+    def test_outside_git_the_scaffold_sets_no_hooks_path(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        assert not use_repository_hooks(tmp_path / "backlog")
+
+    def test_a_new_engine_requires_changes_and_keeps_squash_merging_off(self, tmp_path: Path) -> None:
+        create(tmp_path)
+        lint = yaml.safe_load((tmp_path / ".engine-lint.yaml").read_text())
+        assert lint["changes_required"] is True and lint["squash_merge_allowed"] is False
 
     def test_templates_are_the_kernels_own(self, tmp_path: Path) -> None:
         create(tmp_path)
-        kernel_templates = Path(__file__).resolve().parents[1] / "templates" / "records"
+        kernel_templates = Path(__file__).resolve().parents[1] / "templates" / "documents"
         for template in kernel_templates.iterdir():
-            copied = tmp_path / "templates" / "records" / template.name
+            copied = tmp_path / "templates" / "documents" / template.name
             if template.name in workspace_only_templates():
                 assert not copied.exists()
             else:
@@ -240,7 +331,11 @@ class TestGeneratedRepository:
     def test_every_harness_hook_is_written_and_committed_so_a_clone_needs_no_install(self, tmp_path: Path) -> None:
         create(tmp_path)
         settings = json.loads((tmp_path / ".claude" / "settings.json").read_text())
-        assert list(settings) == ["hooks"] and list(settings["hooks"]) == ["SessionStart", "Stop", "SubagentStart", "SubagentStop"]
+        assert (
+            list(settings) == ["hooks", "env"]
+            and settings["env"] == {"TZ": "UTC"}
+            and list(settings["hooks"]) == ["SessionStart", "Stop", "SubagentStart", "SubagentStop"]
+        )
         assert settings == merged_claude_code_settings({})  # exactly what engine-harness install writes
         plugin = KERNEL_ROOT / "templates" / "engine-repository" / "dot-opencode" / "plugins" / "engine-stop-guard.js.tmpl"
         assert (tmp_path / ".opencode" / "plugins" / "engine-stop-guard.js").read_text() == plugin.read_text()
@@ -333,7 +428,7 @@ class TestPlanning:
         assert output_path(PurePosixPath(template)) == PurePosixPath(output)
 
     def test_a_template_without_the_suffix_is_refused(self) -> None:
-        with pytest.raises(MalformedRecord):
+        with pytest.raises(MalformedDocument):
             output_path(PurePosixPath("README.md"))
 
     def test_a_failed_lock_is_raised(self, tmp_path: Path) -> None:

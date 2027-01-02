@@ -2,11 +2,11 @@
 guardrail_uuid: 3fae9897-5ac4-409c-a1c1-710365cf7e24
 guardrail_slug: privacy-and-forbidden-names
 title: "Privacy and Forbidden Names"
-record_schema_version: 1
+document_schema_version: 3
 standing: active
 review_pass: checklist
 enforces:
-  - {record_kind: registry, record_uuid: 423a5a7a-9e59-4f69-81bb-058f8205ff48, record_title: "Kernel Terms"}
+  - {document_kind: registry, document_uuid: 423a5a7a-9e59-4f69-81bb-058f8205ff48, document_title: "Kernel Terms"}
 ---
 
 # Privacy and Forbidden Names

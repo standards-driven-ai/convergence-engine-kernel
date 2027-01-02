@@ -60,7 +60,7 @@ def table_order_problems(text: str) -> list[str]:
         seen.add(key)
     for earlier, later in itertools.pairwise(rows):
         if order_key(later) < order_key(earlier):
-            problems.append(f"{row_key(later)} is out of order after {row_key(earlier)}; `engine-record sort-tables` re-sorts")
+            problems.append(f"{row_key(later)} is out of order after {row_key(earlier)}; `engine-document sort-tables` re-sorts")
     return problems
 
 

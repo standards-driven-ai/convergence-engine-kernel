@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.configuration_cascade import ReadConfiguration
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.grants.workspaces import (
     WORKSPACE_IDENTITY_FILE,
     LocatedWorkspace,
@@ -25,6 +25,7 @@ from convergence_engine_kernel.grants.workspaces import (
 )
 from convergence_engine_kernel.group_configuration.options import Option, parse_options
 from convergence_engine_kernel.group_configuration.settings import GroupConfiguration
+from convergence_engine_kernel.harness.local_settings import DELEGATE_BRIEFS_WORKSPACE_KEY, delegate_briefs_workspace_uuid
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_vocabulary
 from convergence_engine_kernel.lint.config import CONFIG_FILE
 from convergence_engine_kernel.lint.configuration_checks import CONFIGURATION_KEYS_REGISTRY
@@ -48,13 +49,56 @@ def _lint_settings(root: Path) -> Mapping[str, Any]:
     try:
         raw = load_yaml(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        raise MalformedRecord(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{CONFIG_FILE} does not parse: {str(error).splitlines()[0]}") from error
     return raw if isinstance(raw, Mapping) else {}
 
 
 def personal_data_permitted(root: Path) -> bool:
     """Whether the repository may hold personal data (`personal_data_permitted` in `.engine-lint.yaml`, false when unset)."""
     return _lint_settings(root).get("personal_data_permitted") is True
+
+
+def is_workspace_repository(root: Path) -> bool:
+    """Whether the repository is a workspace (its `.engine-lint.yaml` names `workspace_identity_file`); the kernel, the
+    standards repository, an engine and the steward are official repositories and are not."""
+    return _lint_settings(root).get("workspace_identity_file") is not None
+
+
+def forbidden_terms_of(root: Path) -> tuple[str, ...]:
+    """The terms the repository's `.engine-lint.yaml` rules out (`forbidden_terms`), each as written there."""
+    entries = _lint_settings(root).get("forbidden_terms") or []
+    return tuple(str(entry["term"]) for entry in entries if isinstance(entry, Mapping) and isinstance(entry.get("term"), str))
+
+
+# What a workspace records of a delegate's brief (registry:configuration-keys). An official repository reads no group's
+# settings for what it stores (guideline:configuration § Group Configuration): it records a delegate's full brief only
+# where the person's git-ignored local file names a workspace to keep it in, and none otherwise.
+DELEGATE_BRIEF_KEY = "advanced.recording.delegate_brief"
+
+
+def brief_recording_for(root: Path) -> str:
+    """What a delegate's record holds of its brief here: in a workspace, the group's setting; in an official repository,
+    `full-brief` where the person keeps its briefs in a workspace (`delegate_briefs_workspace_uuid` in
+    `.engine-harness.local.yaml`), else `off`."""
+    if not is_workspace_repository(root):
+        return "full-brief" if delegate_briefs_workspace_uuid(root) is not None else "off"
+    return str(read_group_settings(root).configuration.setting(DELEGATE_BRIEF_KEY).value)
+
+
+def brief_store_root(root: Path) -> Path:
+    """Where a delegate's full brief is stored, under `briefs/`: the repository itself in a workspace; in an official
+    repository, the checkout of the workspace the person names, which must be listed in this machine's workspace
+    directory and name the same `workspace_uuid` on its default branch. Refused, never guessed at, where it cannot be
+    found."""
+    if is_workspace_repository(root):
+        return root
+    workspace_uuid = delegate_briefs_workspace_uuid(root)
+    if workspace_uuid is None:
+        raise InvalidArgument("this repository records no delegate's brief: no workspace is named to keep it in")
+    located = locate_workspace(workspace_uuid, read_workspace_directory(workspace_directory_file()))
+    if located.root is None:
+        raise InvalidArgument(f"{DELEGATE_BRIEFS_WORKSPACE_KEY} in .engine-harness.local.yaml: {located.unresolved}")
+    return located.root
 
 
 def is_its_own_group_workspace(root: Path) -> bool:
@@ -86,9 +130,9 @@ def committed_reader(root: Path, revision: str) -> ReadConfiguration:
         try:
             parsed = load_yaml(text)
         except YAMLError as error:
-            raise MalformedRecord(f"{relative} on {revision} does not parse: {str(error).splitlines()[0]}") from error
+            raise MalformedDocument(f"{relative} on {revision} does not parse: {str(error).splitlines()[0]}") from error
         if parsed is not None and not isinstance(parsed, Mapping):
-            raise MalformedRecord(f"{relative} on {revision} is a mapping")
+            raise MalformedDocument(f"{relative} on {revision} is a mapping")
         return parsed
 
     return read

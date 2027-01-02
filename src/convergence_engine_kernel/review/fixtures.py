@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 
 DESCRIPTION_FILE = "description.md"
 DIFF_FILE = "change.diff"
@@ -70,10 +70,10 @@ def load_fixture(directory: Path) -> GuardrailFixture:
     paths = {name: directory / name for name in (DESCRIPTION_FILE, DIFF_FILE, EXPECTED_FILE)}
     missing = [name for name, path in paths.items() if not path.is_file()]
     if missing:
-        raise MalformedRecord(f"fixture {directory.name} lacks {', '.join(missing)}")
+        raise MalformedDocument(f"fixture {directory.name} lacks {', '.join(missing)}")
     expected = yaml.safe_load(paths[EXPECTED_FILE].read_text(encoding="utf-8"))
     if not isinstance(expected, dict) or set(expected) != {"expects_finding", "note"} or not isinstance(expected["expects_finding"], bool):
-        raise MalformedRecord(f"fixture {directory.name}: {EXPECTED_FILE} holds exactly expects_finding (true or false) and note")
+        raise MalformedDocument(f"fixture {directory.name}: {EXPECTED_FILE} holds exactly expects_finding (true or false) and note")
     return GuardrailFixture(
         directory.name,
         paths[DESCRIPTION_FILE].read_text(encoding="utf-8").strip(),
@@ -85,10 +85,10 @@ def load_fixture(directory: Path) -> GuardrailFixture:
 
 def load_fixtures(directory: Path) -> list[GuardrailFixture]:
     if not directory.is_dir():
-        raise MalformedRecord(f"{directory} is not a directory of fixtures")
+        raise MalformedDocument(f"{directory} is not a directory of fixtures")
     fixtures = [load_fixture(child) for child in sorted(directory.iterdir()) if child.is_dir()]
     if not fixtures:
-        raise MalformedRecord(f"{directory} holds no fixtures")
+        raise MalformedDocument(f"{directory} holds no fixtures")
     return fixtures
 
 
@@ -114,7 +114,7 @@ def scored_answers(fixtures: list[GuardrailFixture], answers_directory: Path) ->
     """Each fixture's saved answer scored by its verdict line; a fixture without an answer stops the run, naming every one."""
     missing = [fixture.name for fixture in fixtures if not (answers_directory / answer_file_name(fixture)).is_file()]
     if missing:
-        raise MalformedRecord(f"{answers_directory} has no answer for {', '.join(missing)}; launch the reviewer for each first")
+        raise MalformedDocument(f"{answers_directory} has no answer for {', '.join(missing)}; launch the reviewer for each first")
     outcomes = []
     for fixture in fixtures:
         answer = (answers_directory / answer_file_name(fixture)).read_text(encoding="utf-8")

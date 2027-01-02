@@ -10,6 +10,7 @@ the flat list of standard modules to resolve, with the bundle each came from.
 from dataclasses import dataclass, replace
 from typing import Any
 
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
 from convergence_engine_kernel.errors import ModuleResolutionFailed
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
@@ -22,7 +23,6 @@ from convergence_engine_kernel.modules.selection import (
     parse_facet_instance_entries,
     selection_problems,
 )
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 
 BUNDLE_FILE = "bundle.yaml"
 _REQUIRED_KEYS = (
@@ -63,7 +63,7 @@ def bundle_problems(raw: Any, standings: frozenset[str]) -> list[str]:
         return [f"missing keys {missing or 'none'}; unknown keys {unknown or 'none'}{hint}"]
     problems = []
     if uuid_version(raw["bundle_uuid"]) != MODULE_UUID_VERSION:
-        problems.append(f"bundle_uuid must be a lowercase version {MODULE_UUID_VERSION} UUID, minted by engine-record mint-uuid standing")
+        problems.append(f"bundle_uuid must be a lowercase version {MODULE_UUID_VERSION} UUID, minted by engine-document mint-uuid standing")
     if not isinstance(raw["bundle_slug"], str) or not SLUG_PATTERN.match(raw["bundle_slug"]):
         problems.append("bundle_slug is lowercase words joined by hyphens")
     for key in ("bundle_name", "bundle_purpose"):

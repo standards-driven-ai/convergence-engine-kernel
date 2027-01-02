@@ -11,13 +11,12 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from string import Template
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.document_kinds import ENGINE_IDENTITY_FILE, SLUG_PATTERN
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.front_matter import yaml_quoted
-from convergence_engine_kernel.kernel_data import RECORD_TEMPLATES
-from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE, SLUG_PATTERN
+from convergence_engine_kernel.kernel_data import DOCUMENT_TEMPLATES
 
 KERNEL_GIT_URL = "https://github.com/standards-driven-ai/convergence-engine-kernel.git"
-KERNEL_WEB_URL = "https://github.com/standards-driven-ai/convergence-engine-kernel"
 MINIMUM_RELEASE_AGE_DAYS = 14
 TEMPLATE_SUFFIX = ".tmpl"
 _DOT_PREFIX = "dot-"
@@ -66,7 +65,7 @@ def engine_package(engine_slug: str) -> str:
 
 def output_path(template_path: PurePosixPath, package: str = ENGINE_PACKAGE_PART) -> PurePosixPath:
     if not template_path.name.endswith(TEMPLATE_SUFFIX):
-        raise MalformedRecord(f"engine repository template {template_path} does not end in {TEMPLATE_SUFFIX}")
+        raise MalformedDocument(f"engine repository template {template_path} does not end in {TEMPLATE_SUFFIX}")
     parts = list(template_path.parts)
     parts[-1] = parts[-1][: -len(TEMPLATE_SUFFIX)]
     parts = [package if part == ENGINE_PACKAGE_PART else part for part in parts]
@@ -92,7 +91,7 @@ def plan_engine_files(
     kernel_rev: str,
     exclude_newer: str,
     repository_templates: dict[PurePosixPath, str],
-    record_templates: dict[str, str],
+    document_templates: dict[str, str],
     mint_registry_uuid: Callable[[], str],
 ) -> dict[PurePosixPath, PlannedFile]:
     planned: dict[PurePosixPath, PlannedFile] = {
@@ -107,17 +106,16 @@ def plan_engine_files(
             "engine_package": engine_package(identity.engine_slug),
             "kernel_rev": kernel_rev,
             "kernel_git_url": KERNEL_GIT_URL,
-            "kernel_web_url": KERNEL_WEB_URL,
             "exclude_newer": exclude_newer,
             "registry_uuid": mint_registry_uuid(),
         }
         try:
             content = Template(template_text).substitute(values)
         except (KeyError, ValueError) as error:
-            raise MalformedRecord(f"engine repository template {template_path} has an unknown placeholder: {error}") from error
+            raise MalformedDocument(f"engine repository template {template_path} has an unknown placeholder: {error}") from error
         planned[target] = PlannedFile(content, executable=target.parts[0] == _EXECUTABLE_DIRECTORY)
-    for template_name, template_text in sorted(record_templates.items()):
-        planned[PurePosixPath(RECORD_TEMPLATES) / template_name] = PlannedFile(template_text, executable=False)
+    for template_name, template_text in sorted(document_templates.items()):
+        planned[PurePosixPath(DOCUMENT_TEMPLATES) / template_name] = PlannedFile(template_text, executable=False)
     return planned
 
 

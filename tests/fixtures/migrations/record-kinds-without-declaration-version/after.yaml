@@ -15,6 +15,8 @@
 kinds:
   - name: registry
     cited_as: registry
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     record_schema_version: 1
     identity_class: standing
     shape: living
@@ -36,6 +38,8 @@ kinds:
 
   - name: decision
     cited_as: decision
+    is_record: false
+    record_reason: "A fixture kind, which states its side as every kind must."
     record_schema_version: 1
     identity_class: standing
     shape: sealed

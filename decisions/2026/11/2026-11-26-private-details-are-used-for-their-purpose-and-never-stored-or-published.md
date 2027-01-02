@@ -2,13 +2,13 @@
 decision_uuid: 5099ed48-0527-485c-ac91-165afc1eb69b
 decision_slug: 2026-11-26-private-details-are-used-for-their-purpose-and-never-stored-or-published
 title: "Private details in supplied material are used for their purpose in session, never stored or published, and kept from the closed-question service"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-26
 concerns: [privacy]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: backlog_item, record_uuid: 6f8adcee-bd6b-4530-baf4-62f524a4183b, record_title: "A privacy check for engine repositories that fails closed"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_backlog_items:
+  - {document_kind: backlog_item, document_uuid: 6f8adcee-bd6b-4530-baf4-62f524a4183b, document_title: "A privacy check for engine repositories that fails closed"}
 ---
 
 # Private details in supplied material are used for their purpose in session, never stored or published, and kept from the closed-question service
@@ -40,7 +40,7 @@ The two other rules follow from where text ends up. A provider that keeps what i
 
 This is a course correction, not an overhaul. The protection for people named in supplied material lies in what is stored, and the storage rules stay exactly as they were: nothing kept ties back to an individual, and often only an aggregate is needed, so individual details never had to be kept. Reading the material in session adds no risk under those rules, while skipping a whole source because one person is named costs the member the work they supplied it for. Changing only the instruction to skip, and stating that change exactly, removes the friction without loosening anything that protects privacy.
 
-**When to revisit:** when the model-privacy consideration's Decision binds sending to model routes; it may revise the closed-question point; if material used in session is found to leak into a stored record or a model that keeps it.
+**When to revisit:** when the model-privacy consideration's Decision binds sending to model routes; it may revise the closed-question point; if material used in session is found to leak into a stored document or a model that keeps it.
 
 ## Options Considered
 

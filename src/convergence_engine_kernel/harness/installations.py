@@ -2,7 +2,7 @@
 
 - Claude Code reads hooks from a project's `.claude/settings.json` (code.claude.com/docs/en/hooks § Configuration, read
   2026-12-05). The installer owns only its own hook handlers, those whose command runs `engine-stop-guard hook` or
-  `engine-harness install`; every other key and handler is kept as it was.
+  `engine-harness install`, and `env.TZ`; every other key and handler is kept as it was.
 - OpenCode loads every plugin in a project's `.opencode/plugins/` (opencode.ai/docs/plugins § Discover, read
   2026-12-02). The installer owns only the files it copies there.
 - Installs go only to those two project paths, committed so that a clone carries them: never to a person's own
@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.commit_timezone import DEFAULT_COMMIT_TIMEZONE
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 
 CLAUDE_CODE = "claude-code"
 OPENCODE = "opencode"
@@ -35,6 +36,7 @@ CLAUDE_CODE_SETTINGS = PurePosixPath(".claude/settings.json")
 OPENCODE_PLUGIN_TEMPLATE = PurePosixPath("templates/engine-repository/dot-opencode/plugins/engine-stop-guard.js.tmpl")
 OPENCODE_PLUGIN = PurePosixPath("plugins/engine-stop-guard.js")  # under `.opencode/`
 _OWNED_COMMANDS = ("engine-stop-guard hook", "engine-harness install")
+TIME_ZONE_VARIABLE = "TZ"  # the one `env` entry the installer owns
 # Each harness marks the shell commands it runs (code.claude.com/docs/en/env-vars § CLAUDECODE, read 2026-12-05;
 # OpenCode v2.4.4 source packages/core/src/tool/plugin/shell.ts sets OPENCODE=1, read 2026-12-05).
 _HARNESS_MARKERS = {CLAUDE_CODE: "CLAUDECODE", OPENCODE: "OPENCODE"}
@@ -71,16 +73,16 @@ def harness_config_from(raw: Any) -> HarnessConfig:
     """What a `.engine-harness.yaml` sets, validated; no model map when the file is empty."""
     if raw is None:
         return HarnessConfig({})
-    if not isinstance(raw, dict) or set(raw) - {"models", "model_grades", "standard_grade"}:
-        raise MalformedRecord(f"{CONFIG_FILE} is a mapping holding models, model_grades and standard_grade")
+    if not isinstance(raw, dict) or set(raw) - {"models", "model_grades", "standard_grade", "known_models"}:
+        raise MalformedDocument(f"{CONFIG_FILE} is a mapping holding models, model_grades, standard_grade and known_models")
     models = raw.get("models", {})
     if not isinstance(models, dict) or set(models) - set(HARNESSES):
-        raise MalformedRecord(f"{CONFIG_FILE}: models maps a harness ({', '.join(HARNESSES)}) to its model names")
+        raise MalformedDocument(f"{CONFIG_FILE}: models maps a harness ({', '.join(HARNESSES)}) to its model names")
     for harness, names in models.items():
         if not isinstance(names, dict) or not all(
             isinstance(key, str) and isinstance(value, str) and value for key, value in names.items()
         ):
-            raise MalformedRecord(f"{CONFIG_FILE}: models.{harness} maps each of the kernel's model IDs to {harness}'s name for it")
+            raise MalformedDocument(f"{CONFIG_FILE}: models.{harness} maps each of the kernel's model IDs to {harness}'s name for it")
     return HarnessConfig({harness: dict(names) for harness, names in models.items()})
 
 
@@ -107,15 +109,18 @@ def _group(handler: HookHandler) -> dict[str, Any]:
     return {"hooks": [{"type": "command", "command": hook_command(handler), "timeout": handler.timeout_seconds}]}
 
 
-def merged_claude_code_settings(current: Any) -> dict[str, Any]:
+def merged_claude_code_settings(current: Any, commit_timezone: str = DEFAULT_COMMIT_TIMEZONE) -> dict[str, Any]:
     """`current` settings with the kernel's hooks installed: its own earlier handlers removed wherever they are, every
-    other key and handler kept as it was, and the current handlers last in their events. A second install changes
-    nothing."""
+    other key and handler kept as it was, and the current handlers last in their events; and `env.TZ` set to the zone
+    commits here are dated in, so an agent's commits carry its offset (`guideline:changes-and-commits` § Commit Dates).
+    Claude Code applies a settings file's `env` to every session (code.claude.com, "Settings files and precedence" §
+    Settings files and who they affect, https://code.claude.com/docs/en/settings, read 2026-12-31). A second install
+    changes nothing."""
     if not isinstance(current, dict):
-        raise MalformedRecord(f"{CLAUDE_CODE_SETTINGS} is a JSON object")
+        raise MalformedDocument(f"{CLAUDE_CODE_SETTINGS} is a JSON object")
     hooks = current.get("hooks", {})
     if not isinstance(hooks, dict) or not all(isinstance(groups, list) for groups in hooks.values()):
-        raise MalformedRecord(f"{CLAUDE_CODE_SETTINGS}: hooks maps each event to a list of matcher groups")
+        raise MalformedDocument(f"{CLAUDE_CODE_SETTINGS}: hooks maps each event to a list of matcher groups")
     merged: dict[str, list[Any]] = {}
     for event, groups in hooks.items():
         kept = []
@@ -130,7 +135,10 @@ def merged_claude_code_settings(current: Any) -> dict[str, Any]:
             merged[event] = kept
     for handler in CLAUDE_CODE_HOOKS:
         merged.setdefault(handler.event, []).append(_group(handler))
-    return {**current, "hooks": merged}
+    environment = current.get("env", {})
+    if not isinstance(environment, dict):
+        raise MalformedDocument(f"{CLAUDE_CODE_SETTINGS}: env maps each variable's name to its value")
+    return {**current, "hooks": merged, "env": {**environment, TIME_ZONE_VARIABLE: commit_timezone}}
 
 
 def settings_text(settings: Mapping[str, Any]) -> str:

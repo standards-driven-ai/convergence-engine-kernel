@@ -1,0 +1,9 @@
+procedure_uuid: 00000000-0000-4000-8000-000000000511
+procedure_slug: release
+title: "Release"
+document_schema_version: 1
+governed_by:
+  - {document_kind: guideline, document_uuid: 00000000-0000-4000-8000-000000000512, document_title: "Releasing"}
+steps:
+  - step_slug: tag
+    says: "Tag the release; record_kind: stays in quoted text."

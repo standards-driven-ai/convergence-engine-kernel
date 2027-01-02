@@ -9,10 +9,12 @@ from typing import Any, ClassVar
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord
+from convergence_engine_kernel.context_retrieval.text_budget import read_text_budget
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument
 from convergence_engine_kernel.group_configuration.cli import main as config_main
 from convergence_engine_kernel.group_configuration.options import GROUP_CONFIGURATION_FILE, parse_options, tier_section
 from convergence_engine_kernel.group_configuration.reading import (
+    DELEGATE_BRIEF_KEY,
     kernel_options,
     locate_group_workspace,
     personal_data_permitted,
@@ -41,12 +43,13 @@ CITATION = "other.decision_citation"
 RATIFICATION = "set_at_initialization.ratification"
 POSTURE = "set_at_initialization.posture"
 BATTERY_COSTS = "advanced.measurement.battery_costs"
+TEXT_BUDGET = "advanced.context_text_budget_tokens"
 
 REGISTRY = """---
 registry_uuid: 00000000-0000-4000-8000-000000000001
 registry_slug: configuration-keys
 title: "Configuration Keys"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -69,6 +72,9 @@ standing: active
 | `other` | Mapping | Not set | r | Parent |
 | `other.colour` | `red` or `blue` | The value above it | r | The colour here |
 """
+
+
+ZONE_ROW = "| `other.zone` | `UTC` or an IANA time zone name | `UTC` | r | The zone |"
 
 
 def files_reader(files: Mapping[str, Any]) -> Any:
@@ -99,7 +105,31 @@ class TestOptions:
     def test_the_kernels_options_carry_tier_values_default_and_cascade(self) -> None:
         options = kernel_options()
         measure_switches = {switch_key(slug) for slug in MEASURE_TITLES}
-        assert set(options) == {RATIFICATION, POSTURE, CITATION, BATTERY_COSTS, GRADE_FALLBACK_ORDER_KEY, *measure_switches}
+        known = {
+            RATIFICATION,
+            POSTURE,
+            CITATION,
+            BATTERY_COSTS,
+            GRADE_FALLBACK_ORDER_KEY,
+            TEXT_BUDGET,
+            "advanced.context_manifest_budget_tokens",
+            DELEGATE_BRIEF_KEY,
+            "advanced.assumptions.gap_filling",
+            "advanced.assumptions.unasked_overturns",
+            "advanced.assumptions.unasked_overturns_of_accepted",
+            "advanced.assumptions.gap_in_optional",
+            "advanced.assumptions.gaps_proposed_as_standard_changes",
+            "advanced.assumptions.no_view_revisions",
+            "advanced.assumptions.settled_overturns_told",
+            "other.commit_timezone",
+            *measure_switches,
+        }
+        assert set(options) == known
+        assert (
+            options[DELEGATE_BRIEF_KEY].values == ("off", "purpose-summary", "full-brief") and options[DELEGATE_BRIEF_KEY].default == "off"
+        )
+        assert options[TEXT_BUDGET].values == (2000, 4000, 8000, 16000, 32000) and options[TEXT_BUDGET].default == 4000
+        assert options[TEXT_BUDGET].tier == "advanced" and not options[TEXT_BUDGET].cascades
         assert options[GRADE_FALLBACK_ORDER_KEY].tier == "advanced"
         assert all(options[key].default is False and options[key].tier == "advanced" for key in measure_switches)
         assert options[RATIFICATION].tier == "set-at-initialization"
@@ -107,6 +137,11 @@ class TestOptions:
         assert options[CITATION].default == "member-uuid-only" and options[CITATION].cascades
         assert options[BATTERY_COSTS].default is False and options[BATTERY_COSTS].tier == "advanced"
         assert not options[BATTERY_COSTS].cascades
+
+    def test_the_commit_timezone_takes_utc_or_any_zone(self) -> None:
+        option = kernel_options()["other.commit_timezone"]
+        assert (option.tier, option.default, option.open_kind) == ("other", "UTC", "an IANA time zone name")
+        assert option.accepts("Europe/Paris") and not option.accepts("Nowhere/Here")
 
     def test_every_tier_has_a_section_name(self) -> None:
         assert {tier_section(tier) for tier in TIERS} == {"set_at_initialization", "other", "advanced"}
@@ -128,12 +163,35 @@ class TestOptions:
     )
     def test_a_row_that_is_not_an_option_is_refused(self, row: str, expected: str) -> None:
         text = REGISTRY.replace("| `members` |", row + "\n| `members` |")
-        with pytest.raises(MalformedRecord, match=expected):
+        with pytest.raises(MalformedDocument, match=expected):
+            parse_options(text, TIERS)
+
+    def test_a_whole_number_value_reads_as_an_integer_and_a_word_as_text(self) -> None:
+        text = REGISTRY.replace("| `members` |", "| `advanced.size` | `10` or `20` | `20` | r | How big |\n| `members` |")
+        option = parse_options(text, TIERS)["advanced.size"]
+        assert (option.values, option.default) == ((10, 20), 20)
+        assert parse_options(text, TIERS)["other.colour"].values == ("red", "blue")
+
+    def test_an_open_kind_takes_any_value_of_its_kind_beside_those_listed(self) -> None:
+        text = REGISTRY.replace("| `members` |", f"{ZONE_ROW}\n| `members` |")
+        option = parse_options(text, TIERS)["other.zone"]
+        assert (option.open_kind, option.default) == ("an IANA time zone name", "UTC")
+        assert option.accepts("UTC") and option.accepts("Europe/Paris") and option.accepts("America/New_York")
+        assert not option.accepts("Mars/Olympus") and not option.accepts(True) and not option.accepts(3)
+
+    def test_a_closed_option_takes_only_its_listed_values(self) -> None:
+        option = parse_options(REGISTRY, TIERS)["other.colour"]
+        assert option.open_kind is None
+        assert option.accepts("red") and not option.accepts("Europe/Paris")
+
+    def test_an_option_listing_one_value_and_no_open_kind_is_refused(self) -> None:
+        text = REGISTRY.replace("| `members` |", "| `other.zone` | `UTC`, a zone | `UTC` | r | Zone |\n| `members` |")
+        with pytest.raises(MalformedDocument, match="names an open kind of value"):
             parse_options(text, TIERS)
 
     def test_a_cascading_row_must_be_an_option(self) -> None:
         text = REGISTRY.replace("| `other.colour` | `red` or `blue` | The value above it |", "| `other.size` | `s` or `m` | x |")
-        with pytest.raises(MalformedRecord, match=r"other\.size is not an option"):
+        with pytest.raises(MalformedDocument, match=r"other\.size is not an option"):
             parse_options(text, TIERS)
 
 
@@ -169,6 +227,22 @@ class TestChecking:
         found = self.problems(raw)
         assert [check_id for check_id, _ in found] == ["GROUP_CONFIGURATION"]
         assert "is one of" in found[0][1]
+
+    @pytest.mark.parametrize(("value", "problems"), [(8000, 0), ("8000", 1), (3000, 1), (True, 1)])
+    def test_a_whole_number_option_takes_only_its_listed_numbers(self, value: Any, problems: int) -> None:
+        found = group_configuration_problems({"advanced": {"context_text_budget_tokens": value}}, kernel_options(), "f", True)
+        assert len(found) == problems
+
+    def test_an_open_kinds_value_is_checked_by_its_kind(self) -> None:
+        options = parse_options(REGISTRY.replace("| `members` |", f"{ZONE_ROW}\n| `members` |"), TIERS)
+        assert group_configuration_problems({"other": {"zone": "Europe/Paris"}}, options, GROUP_CONFIGURATION_FILE, at_root=True) == []
+        problems = group_configuration_problems({"other": {"zone": "Nowhere/Here"}}, options, GROUP_CONFIGURATION_FILE, at_root=True)
+        assert [problem.message for problem in problems] == [
+            f"{GROUP_CONFIGURATION_FILE}: `other.zone` is one of `UTC` or an IANA time zone name, not `Nowhere/Here`"
+        ]
+        assert parse_answer(options["other.zone"], "Asia/Tokyo") == "Asia/Tokyo"
+        with pytest.raises(InvalidArgument):
+            parse_answer(options["other.zone"], "Nowhere/Here")
 
     def test_a_section_that_is_not_a_mapping_is_refused(self) -> None:
         assert [check_id for check_id, _ in self.problems({"other": "blue"})] == ["GROUP_CONFIGURATION"]
@@ -240,7 +314,7 @@ class TestResolution:
 
     def test_a_subdirectory_holding_an_option_that_does_not_cascade_is_refused(self) -> None:
         configuration = self.configuration({f"policies/{GROUP_CONFIGURATION_FILE}": {"advanced": {"loud": True}}})
-        with pytest.raises(MalformedRecord, match=r"`advanced` is not a setting"):
+        with pytest.raises(MalformedDocument, match=r"`advanced` is not a setting"):
             configuration.setting("other.colour", path="policies/a.md")
 
     def test_a_path_does_not_change_an_option_that_does_not_cascade(self) -> None:
@@ -252,7 +326,7 @@ class TestResolution:
             self.configuration().setting("other.size")
 
     def test_a_malformed_root_file_is_refused_when_read(self) -> None:
-        with pytest.raises(MalformedRecord, match="engine-migrate"):
+        with pytest.raises(MalformedDocument, match="engine-migrate"):
             GroupConfiguration(self.options, files_reader({GROUP_CONFIGURATION_FILE: {"other": {"color": "x"}}}))
 
     def test_a_repository_without_personal_data_cites_by_uuid_alone(self) -> None:
@@ -294,6 +368,11 @@ class TestSetup:
 
 
 class TestReading:
+    def test_the_context_tools_text_budget_is_read_from_the_groups_settings(self, tmp_path: Path) -> None:
+        root = group_workspace(tmp_path / "group", {"advanced": {"context_text_budget_tokens": 16000}})
+        budget = read_text_budget(root)
+        assert (budget.tokens, budget.defined_in, budget.unresolved) == (16000, GROUP_CONFIGURATION_FILE, None)
+
     def test_a_repository_naming_no_workspace_reads_its_own_default_branch(self, tmp_path: Path) -> None:
         root = group_workspace(tmp_path / "group", {"advanced": {"measurement": {"battery_costs": True}}})
         (root / GROUP_CONFIGURATION_FILE).write_text("advanced: {measurement: {battery_costs: false}}\n")
@@ -417,7 +496,7 @@ class TestLint:
         config.write_text(config.read_text() + "personal_data_permitted: true\n")
         assert lint(engine_repository) == []
         config.write_text(config.read_text().replace("personal_data_permitted: true", "personal_data_permitted: yes please"))
-        with pytest.raises(MalformedRecord, match="personal_data_permitted"):
+        with pytest.raises(MalformedDocument, match="personal_data_permitted"):
             lint(engine_repository)
 
     def test_an_undescribed_selection_key_is_found(self, engine_repository: Path) -> None:

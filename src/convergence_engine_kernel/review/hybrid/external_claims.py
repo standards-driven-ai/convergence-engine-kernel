@@ -19,7 +19,7 @@ MAXIMUM_STATE_CHARACTERS = 6_000
 PROSE_SUFFIXES = (".md",)
 COMMENTED_SUFFIXES = (".yaml", ".yml", ".toml")
 
-# A link or bare URL with its date read, a marker, or a reference to a record (which carries its own citation).
+# A link or bare URL with its date read, a marker, or a reference to a document (which carries its own citation).
 CITED = re.compile(
     r"(?:\]\(https?://[^)]+\)|https?://\S+|\bsame source\b)[^.]*?\bread\s+\d{4}-\d{2}-\d{2}|TODO\(verify\)|TODO\(owner:",
     re.IGNORECASE,

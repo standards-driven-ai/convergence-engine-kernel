@@ -22,10 +22,10 @@ from use_case_checks.domain.vocabulary import (
 
 SOURCE_ENTRY = re.compile(r"^(?P<type>[a-z-]+): (?P<locator>\S.*)$")
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-# definition.md § Sources: a record UUID, a reference object, a URL, a repository path, or the member's statement.
+# definition.md § Sources: a document UUID, a reference object, a URL, a repository path, or the member's statement.
 PERMITTED_LOCATORS = (
     re.compile(rf"`{_UUID}`"),
-    re.compile(rf"^\{{record_kind: [a-z_]+, record_uuid: {_UUID}, record_title: \".+\"(?:, (?:part|section): .+)?\}}$"),
+    re.compile(rf"^\{{document_kind: [a-z_]+, document_uuid: {_UUID}, document_title: \".+\"(?:, (?:part|section): .+)?\}}$"),
     re.compile(r"https?://\S+"),
     re.compile(r"`[\w.-]*[/.][\w./-]*`"),
     re.compile(r"^the member's statement of \d{4}-\d{2}-\d{2} \S.*$"),

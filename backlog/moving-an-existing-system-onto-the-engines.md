@@ -2,18 +2,19 @@
 backlog_item_uuid: 1bc0a9ab-deab-4d54-8c7d-512fd13078e1
 backlog_item_slug: moving-an-existing-system-onto-the-engines
 title: "A process for moving an existing system onto the convergence engines"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-12-16
-discovered_by: "The kernel's planning for Change records and versioning"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The first existing system moved onto the convergence engines"
 concerns: [change-control, repository-structure]
-related_records:
-  - {record_kind: guideline, record_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, record_title: "Versioning"}
-  - {record_kind: decision, record_uuid: f45700cb-86da-4e86-9b20-7ada6937c433, record_title: "A Change records one change to one thing, split by what it concerns"}
-  - {record_kind: decision, record_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, record_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
+cites_guidelines:
+  - {document_kind: guideline, document_uuid: cce0ca55-d384-480d-8ab7-71cc98bd7616, document_title: "Versioning"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: f45700cb-86da-4e86-9b20-7ada6937c433, document_title: "A Change records one change to one thing, split by what it concerns"}
+  - {document_kind: decision, document_uuid: 9a429bcd-ff4e-4548-aafe-3fc51735f58d, document_title: "Git holds version history; semver is for interfaces and packages, and every v0.x.x is a pre-release"}
 ---
 
 # A process for moving an existing system onto the convergence engines
@@ -27,6 +28,8 @@ A defined process for moving an existing system, built before the convergence en
 Every existing system moved onto the engines arrives with work that has no Change records. Without a defined process, each move decides for itself how that work is versioned and how the checks read it, so two moved systems would carry their history in two different shapes, and a check written for one could fail or pass the other wrongly.
 
 ## Context to Resume
+
+Found during: The kernel's planning for Change records and versioning.
 
 - **Prior work without Change records will always exist.** A record's number is 1 plus the Changes that altered it (`guideline:versioning` § A Record's Number, 3), and a Change records one change to one thing (`decision:2026-11-24-a-change-records-one-change-to-one-thing`). Work done before the move has no Change behind it, so versioning must stay valid for records and commits that have none.
 - **What the checks read today.** `task versions -- agreement` and `check-changes` report a commit touching a record no Change declares (`guideline:versioning` § The Index, 5). The process has to say how commits made before the move are read, so that they do not show as disagreements for ever.

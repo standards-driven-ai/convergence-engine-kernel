@@ -3,7 +3,7 @@
 Closed-question provider API version 1. The manifest names two entry points, each `package.module:function` imported
 from the provider's `python_path`:
 
-    def plan(root: str, module_root: str, record_paths: list[str]) -> dict
+    def plan(root: str, module_root: str, document_paths: list[str]) -> dict
     def conclude(root: str, module_root: str, decided: list[dict]) -> list[tuple[str, str, str]]
 
 `plan` returns plain data: `checks`, each `{check_id, question, yes, no, review_agent_instructions}` (the yes-or-no
@@ -105,7 +105,7 @@ def plan_from_reported(provider: ClosedQuestionProviderDeclaration, reported: An
 
 
 def plan_closed_questions(
-    module_directory: Path, provider: ClosedQuestionProviderDeclaration, root: Path, record_paths: tuple[str, ...]
+    module_directory: Path, provider: ClosedQuestionProviderDeclaration, root: Path, document_paths: tuple[str, ...]
 ) -> ClosedQuestionPlan:
     reported = call_entry_point(
         module_directory,
@@ -114,7 +114,7 @@ def plan_closed_questions(
         provider.provider_slug,
         root=str(root),
         module_root=str(module_directory),
-        record_paths=list(record_paths),
+        document_paths=list(document_paths),
     )
     return plan_from_reported(provider, reported)
 

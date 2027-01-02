@@ -2,11 +2,11 @@
 decision_uuid: 0acacf96-bf71-426a-ad1c-008902dc3601
 decision_slug: 2026-11-23-a-standard-is-a-ratified-item-in-the-standards-layer
 title: "A standard is an item of the standards layer, governed by ratified Decisions"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-11-23
 concerns: [vocabulary]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [da5c65098fce506c99e46bda0730e2cad24755c8]}
 ---
 
 # A standard is an item of the standards layer, governed by ratified Decisions
@@ -19,7 +19,7 @@ The word "standard" was used for any ratified item. Each of the three layers (ke
 
 - **A standard** is an item of the standards layer: a guideline, procedure, template, registry or other file an engine selects, between the kernel and a workspace. **The standards** means the layer itself. Principles belong to the standards layer, not to the kernel or an engine. The term is `standard` in `registry:terms`.
 - **Standards are governed by Decisions; Decisions are ratified, standards are not.** A standards file is not ratified on its own: the Decisions behind it are, and no standard is written without a Decision behind it (`decision:2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave`).
-- **A standards package** is the interchangeable unit: a modular, composable, reusable, extensible bundle, an instantiation of the standards layer for an engine at a point in time, which may hold standard modules and standalone standards. Its manifest is `standards-package.yaml`.
+- **A standard module** is the interchangeable unit: a modular, composable, reusable, extensible bundle, an instantiation of the standards layer for an engine at a point in time. Its manifest is `module.yaml`.
 - Precise names (a kernel Decision, a workspace Decision) are used wherever a specific kind is meant.
 
 ## Rationale
@@ -28,7 +28,7 @@ The word "standard" should point at what governs the work, and only the standard
 
 What makes a standard binding is the Decision behind it, not a mark on the file. A Decision states the ruling and the reasons, which is what a member weighs when ratifying; the standards file states the rule in the form a session uses. Ratifying the file as well would ask a member to sign the same ruling twice, and the two marks could disagree when the file is edited to follow a later Decision. Tying binding force to Decisions alone keeps one place where authority is recorded, and lint checks that every standard names the Decision behind it.
 
-The manifest name follows the same aim of one clear meaning: `standards-package.yaml` says what the file describes, where a bare `package.yaml` would be ambiguous and would sit uneasily beside `engine.yaml`.
+The manifest name follows the same aim of one clear meaning: `module.yaml` says what the file describes, a standard module, as `engine.yaml` does for an engine.
 
 **When to revisit:** if a ruling in the kernel or a workspace is found that no precise name fits, or if a group needs a standards file to bind before any Decision covers it.
 

@@ -1,34 +1,33 @@
 ---
 decision_uuid: 20de4edd-61ce-4074-9da9-8eb5cbad93ac
 decision_slug: 2026-12-03-a-decision-carries-the-reasons-its-ratifier-gave
-title: "A Decision carries its reasons in its options and Rationale, and records hold only what serves them"
-record_schema_version: 1
-scope: repository
+title: "A Decision carries its reasons in its options and Rationale, and documents hold only what serves them"
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-03
 concerns: [decision-records, documentation, efficiency]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: decision, record_uuid: f380b5b6-3310-4dea-a305-a71944883c33, record_title: "The kernel's record kinds and their fields"}
-  - {record_kind: decision, record_uuid: f6d405ed-53de-48f2-a8bc-d4b7b172ec33, record_title: "A Decision's slug is its date and words, and it is filed by scope, year and month"}
-related_paths: [templates/records/decision.template.md]
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_decisions:
+  - {document_kind: decision, document_uuid: f380b5b6-3310-4dea-a305-a71944883c33, document_title: "The kernel's document kinds and their fields"}
+  - {document_kind: decision, document_uuid: f6d405ed-53de-48f2-a8bc-d4b7b172ec33, document_title: "A Decision's slug is its date and words, and it is filed by scope, year and month"}
 ---
 
-# A Decision carries its reasons in its options and Rationale, and records hold only what serves them
+# A Decision carries its reasons in its options and Rationale, and documents hold only what serves them
 
 ## Challenge Statement
 
-A member who rules on a Decision often explains the ruling at length: the questions explored, the options weighed and why one wins. Those reasons are what a later reader needs when circumstances change and the ruling is reconsidered; without them an overturn is a guess, and the member's time spent explaining is wasted. A review of the kernel's Decisions found that many reasons never reached a record, and that where they did, the options' advantages and disadvantages often held a line or two on each side, never the full case. An attempt to fix this by adding a line quoting the ratifier's words to each Decision stood apart from the Rationale and the options instead of filling them, carried transcription errors into the record, and put a member's direct words from a working session into records that may be published. Over the same weeks the members also ruled on what records should leave out: names never released, template comment lines, long references to other repositories in backlog items, lint rules written against a mistake made once, and detail a Decision's point does not need. Decisions also drifted toward history: where a rule had first lived, which engine first built a mechanism, how content was moved between repositories. A reader years later needs none of that, but does need the circumstances that made the ruling necessary, and the two were being told apart by instinct alone.
+A member who rules on a Decision often explains the ruling at length: the questions explored, the options weighed and why one wins. Those reasons are what a later reader needs when circumstances change and the ruling is reconsidered; without them an overturn is a guess, and the member's time spent explaining is wasted. A review of the kernel's Decisions found that many reasons never reached a record, and that where they did, the options' advantages and disadvantages often held a line or two on each side, never the full case. An attempt to fix this by adding a line quoting the ratifier's words to each Decision stood apart from the Rationale and the options instead of filling them, carried transcription errors into the record, and put a member's direct words from a working session into records that may be published. Over the same weeks the members also ruled on what documents should leave out: names never released, template comment lines, long references to other repositories in backlog items, lint rules written against a mistake made once, and detail a Decision's point does not need. Decisions also drifted toward history: where a rule had first lived, which engine first built a mechanism, how content was moved between repositories. A reader years later needs none of that, but does need the circumstances that made the ruling necessary, and the two were being told apart by instinct alone.
 
 ## Decision
 
 - **The reasoning lives in the template's own sections.** Every reason a member gives for or against an option is written into that option's advantages or disadvantages, in full; the Rationale states the overall perspective and connects, compares and contrasts those reasons so the detail reads as one argument. The reasoning is rewritten as clear prose of the record's own, correcting transcription errors, and is never quoted, attributed or credited inline.
 - **Authors and Contributors names the members**, by `member_uuid`: the authors who made the ruling, and any contributors whose options or reasons were weighed.
-- **A session's words are not kept for later.** What should be recorded is recorded, in the record kind it belongs to; nothing else from a session is stored as a record for possible later use.
+- **A session's words are not kept for later.** What should be recorded is recorded, in the document kind it belongs to; nothing else from a session is stored as a record for possible later use.
 - **No standard is written without a Decision behind it**, and rulings reach Decisions through the usual practice of writing a Decision from the template, not a separate process.
-- **Records hold only what serves them:** no names never released, no template comment lines, short pointers in backlog items to other repositories, no lint rule for a mistake made once, and nothing in a Decision its point does not need.
+- **Documents hold only what serves them:** no names never released, no template comment lines, short pointers in backlog items to other repositories, no lint rule for a mistake made once, and nothing in a Decision its point does not need.
 - **A Decision gives the context a future reader needs, and leaves out history.** It says what made the ruling necessary in terms that still make sense when everything around it has changed ("the rules were spread across places that are about to disappear or were never meant to last"). It leaves out historical trivia: lists of where things came from, which engine something was first built in, the migration that moved it, who did what first. Its title names the ruling concisely.
 
-How each rule is applied: `guideline:writing-records`.
+How each rule is applied: `guideline:writing-documents`.
 
 ## Rationale
 
@@ -36,11 +35,11 @@ The Decision template already holds a member's reasoning when it is used fully. 
 
 Quoting is the wrong form for three further reasons. Spoken rulings are transcribed, and a transcript carries errors that a quotation preserves; rewriting the reasoning lets the record say what was meant. A record should stand on its own, persuading by its argument rather than by who made it, so it neither quotes nor credits anyone inline. And a member's direct words from a working session do not belong in records that may become public. Naming the members who made a ruling by their `member_uuid`, in one section, keeps the record traceable to its authors without any of these costs, and a member's own configuration can later choose whether a name appears beside the UUID.
 
-The same reasoning rules out keeping sessions' words for later. A record exists because someone will need it; a store of statements kept in case they prove useful grows without bound, costs output tokens to write, and holds words their speaker did not mean to publish. If a past statement is ever needed, the session's transcript can be read directly.
+The same reasoning rules out keeping sessions' words for later. A document exists because someone will need it; a store of statements kept in case they prove useful grows without bound, costs output tokens to write, and holds words their speaker did not mean to publish. If a past statement is ever needed, the session's transcript can be read directly.
 
 Context and history are told apart by what a future reader can use. That reader is weighing whether the ruling still holds, so the circumstances that made it necessary are part of the argument: if those circumstances return or vanish, the ruling should be revisited. Where an idea first appeared, which engine carried it before the kernel, and how files were moved are facts about the past the ruling does not rest on; they age into noise, invite a reader to treat an accident of history as a reason, and name engines the record need not depend on. Git holds that history for anyone who needs it. A concise title serves the same reader, who scans the registry of Decisions to find the one that bears on a question.
 
-The rules on what records leave out share one aim with the rest: every sentence in a record is read each time the record is loaded, so a sentence that serves no reader costs tokens and dilutes the point. A name never released has no holder of a reference to it and only records a change of mind; a template comment line repeats the template; a backlog item needs only a pointer to the repository it depends on; a lint rule against a one-off mistake becomes clutter that blocks courses of action nobody will take again.
+The rules on what documents leave out share one aim with the rest: every sentence in a document is read each time the document is loaded, so a sentence that serves no reader costs tokens and dilutes the point. A name never released has no holder of a reference to it and only records a change of mind; a template comment line repeats the template; a backlog item needs only a pointer to the repository it depends on; a lint rule against a one-off mistake becomes clutter that blocks courses of action nobody will take again.
 
 **When to revisit:** if Decisions written to this standard are still found to miss reasons their ratifier gave, which would call for a check; or if a recurring mistake calls for a lint rule this Decision would otherwise refuse.
 

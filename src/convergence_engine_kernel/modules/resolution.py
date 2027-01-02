@@ -7,7 +7,7 @@ moved since the lock, and an unmet requirement each stop resolution with a messa
 """
 
 import hashlib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, Protocol
@@ -27,9 +27,9 @@ class ModuleSourceReader(Protocol):
 
     def newest_release(self, module_slug: str) -> str | None: ...
 
-    def fetch(self, commit: str) -> None: ...
+    def fetch(self, commits: Iterable[str]) -> None: ...
 
-    def prefetch(self, commit: str, paths: list[str]) -> None: ...
+    def prefetch(self, directories: Mapping[str, Iterable[str]]) -> None: ...
 
     def manifest_paths(self, commit: str) -> tuple[str, ...]: ...
 
@@ -91,7 +91,7 @@ def find_module(
     if not named:
         raise ModuleNotFound(f"no standard module {module_slug} at {at}")
     manifest_path = named[0]
-    source.prefetch(commit, [str(PurePosixPath(manifest_path).parent)])
+    source.prefetch({commit: [str(PurePosixPath(manifest_path).parent)]})
     manifest = checked_manifest(_raw_manifest(source, commit, manifest_path), f"{manifest_path} at {at}", standings)
     if manifest.module_slug != module_slug:
         raise ModuleResolutionFailed(f"{manifest_path} at {at} declares the slug {manifest.module_slug}, not its directory's name")
@@ -155,7 +155,7 @@ def resolve_module(
             f"{selected.rev} named {previous.commit} when {selected.module_slug} was locked and names {commit} now; "
             f"if that is intended, run `engine-module lock --update {selected.module_slug}`"
         )
-    source.fetch(commit)
+    source.fetch([commit])
     directory, manifest = locate_module(source, commit, selected, standings)
     _check_pinned(manifest, selected, f"{url} at {selected.rev}")
     files = module_files(source, commit, directory, manifest)
@@ -197,28 +197,12 @@ def resolve_bundle(
             f"{wanted.rev} named {previous.commit} when the bundle {wanted.bundle_slug} was locked and names {commit} now; "
             f"if that is intended, run `engine-module lock --update {wanted.bundle_slug}`"
         )
-    source.fetch(commit)
-    named = [path for path in source.named_paths(commit, BUNDLE_FILE) if PurePosixPath(path).parent.name == wanted.bundle_slug]
-    if len(named) != 1:
-        found = "in several places: " + ", ".join(named) if named else "nowhere"
-        raise ModuleResolutionFailed(f"the bundle {wanted.label()} is {found} at {at}")
-    source.prefetch(commit, [str(PurePosixPath(named[0]).parent)])
-    text = source.read(commit, named[0])
-    raw = _raw_manifest(source, commit, named[0])
-    problems = bundle_problems(raw, standings)
-    if problems:
-        raise ModuleResolutionFailed(f"{named[0]} at {at}: " + "; ".join(problems))
-    manifest = parse_bundle(raw)
+    source.fetch([commit])
+    path, text, manifest = find_bundle(source, commit, wanted.bundle_slug, at, standings)
     if (manifest.bundle_uuid, manifest.bundle_slug) != (wanted.bundle_uuid, wanted.bundle_slug):
         raise ModuleResolutionFailed(
-            f"{named[0]} at {at} is the bundle {manifest.bundle_slug} ({manifest.bundle_uuid}), not the selected {wanted.label()}"
+            f"{path} at {at} is the bundle {manifest.bundle_slug} ({manifest.bundle_uuid}), not the selected {wanted.label()}"
         )
-    if manifest.standing == "superseded" and manifest.successor_bundle is not None:
-        raise ModuleResolutionFailed(
-            f"the bundle {wanted.bundle_slug} is superseded at {at} by {manifest.successor_bundle[1]}; select that"
-        )
-    if manifest.standing == "retired":
-        raise ModuleResolutionFailed(f"the bundle {wanted.bundle_slug} is retired at {at}; remove it from the selection")
     locked = LockedBundle(
         bundle_slug=wanted.bundle_slug,
         bundle_uuid=wanted.bundle_uuid,
@@ -226,7 +210,30 @@ def resolve_bundle(
         url=url,
         rev=wanted.rev,
         commit=commit,
-        path=str(PurePosixPath(named[0]).parent),
+        path=str(PurePosixPath(path).parent),
         content_sha256=hashlib.sha256(text).hexdigest(),
     )
     return ResolvedBundle(wanted=wanted, locked=locked, manifest=manifest)
+
+
+def find_bundle(
+    source: ModuleSourceReader, commit: str, bundle_slug: str, at: str, standings: frozenset[str]
+) -> tuple[str, bytes, BundleManifest]:
+    """The bundle named `bundle_slug` at a fetched commit, found by its directory's name: its `bundle.yaml`'s path, text
+    and manifest. Refused where it is in no place or several, malformed, superseded or retired."""
+    named = [path for path in source.named_paths(commit, BUNDLE_FILE) if PurePosixPath(path).parent.name == bundle_slug]
+    if len(named) != 1:
+        found = "in several places: " + ", ".join(named) if named else "nowhere"
+        raise ModuleResolutionFailed(f"the bundle {bundle_slug} is {found} at {at}")
+    source.prefetch({commit: [str(PurePosixPath(named[0]).parent)]})
+    text = source.read(commit, named[0])
+    raw = _raw_manifest(source, commit, named[0])
+    problems = bundle_problems(raw, standings)
+    if problems:
+        raise ModuleResolutionFailed(f"{named[0]} at {at}: " + "; ".join(problems))
+    manifest = parse_bundle(raw)
+    if manifest.standing == "superseded" and manifest.successor_bundle is not None:
+        raise ModuleResolutionFailed(f"the bundle {bundle_slug} is superseded at {at} by {manifest.successor_bundle[1]}; select that")
+    if manifest.standing == "retired":
+        raise ModuleResolutionFailed(f"the bundle {bundle_slug} is retired at {at}; remove it from the selection")
+    return named[0], text, manifest

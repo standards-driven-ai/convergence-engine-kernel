@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from convergence_engine_kernel.document_kinds import ENGINE_IDENTITY_FILE
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.messages.compose import (
     IDENTIFIER,
@@ -49,7 +50,6 @@ from convergence_engine_kernel.messages.framing_check import (
 from convergence_engine_kernel.messages.framing_service import FramingService, LeftToReviewAgent
 from convergence_engine_kernel.messages.kinds import ENGINE, STEWARD, MessageKind
 from convergence_engine_kernel.messages.transport import DirectoryQueue, MessageTransport, StoredMessage, StreamAddress, transport_at
-from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE
 from convergence_engine_kernel.tool_commands import runnable
 from convergence_engine_kernel.utc_times import UTCTimeDumper
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml

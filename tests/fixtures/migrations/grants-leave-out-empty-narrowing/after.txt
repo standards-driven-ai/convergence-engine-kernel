@@ -1,0 +1,20 @@
+---
+grant_uuid: 00000000-0000-4000-8000-000000000402
+grant_slug: 2026-12-28-writing-decisions
+title: "Writing Decisions"
+record_schema_version: 3
+member_uuid: 00000000-0000-4000-8000-000000000403
+basis: granted
+starts_on: 2026-12-28
+statements:
+  - {effect: allow, capabilities: [ratify-decision], within: {concerns: [vocabulary]}}
+  - {effect: allow, capabilities: [ratify-change]}
+  - {effect: deny, capabilities: [ratify-decision], conditions: [{attribute: a, operator: equals, values: [b]}]}
+  - {effect: allow, capabilities: [raise-objection], within: {scope_kinds: [repository-wide]}}
+---
+
+# Writing Decisions
+
+## Grant
+
+An empty within: {concerns: []} in prose stays.

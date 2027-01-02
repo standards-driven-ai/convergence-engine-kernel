@@ -2,14 +2,13 @@
 pattern_uuid: 2fc857cd-7ad6-4599-af8a-34ddeb5ab9ee
 pattern_slug: stop-guard-commands
 title: "The Stop Guard's Commands"
-record_schema_version: 2
-scope: repository
+document_schema_version: 5
+scope: {scope_kind: repository-wide}
 standing: active
 pattern_type: interface
-related_paths: [src/convergence_engine_kernel/stop_guard/cli.py]
 governed_by:
-  - {record_kind: decision, record_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, record_title: "A stop guard blocks a session that still owes work"}
-  - {record_kind: decision, record_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9, record_title: "An experiment's subjects receive only what the experiment gives them"}
+  - {document_kind: decision, document_uuid: a25e3e89-4fac-46a3-992e-5cb6ab74e43c, document_title: "A stop guard blocks a session that still owes work"}
+  - {document_kind: decision, document_uuid: 97df6b54-4db6-42e8-8677-e8cdc00a76a9, document_title: "An experiment's subjects receive only what the experiment gives them"}
 ---
 
 # The Stop Guard's Commands

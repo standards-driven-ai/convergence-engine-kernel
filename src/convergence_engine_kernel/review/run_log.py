@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
+from convergence_engine_kernel.document_kinds import RUN_LOG_DIRECTORY
 from convergence_engine_kernel.utc_times import UTCTimeDumper
 
 HEADER = (
@@ -50,7 +50,7 @@ def _guardrails(log: RunLog) -> dict[str, list[str]]:
 
 
 def render_run_log(log: RunLog) -> str:
-    record: dict[str, Any] = {
+    document: dict[str, Any] = {
         "run_log_uuid": log.run_log_uuid,
         "ran_at": log.ran_at,
         "branch": log.branch,
@@ -62,8 +62,8 @@ def render_run_log(log: RunLog) -> str:
         "catches": [dict(catch) for catch in log.catches],
     }
     if log.cost is not None:
-        record["cost"] = log.cost
-    return HEADER + yaml.dump(record, Dumper=UTCTimeDumper, sort_keys=False, allow_unicode=True)
+        document["cost"] = log.cost
+    return HEADER + yaml.dump(document, Dumper=UTCTimeDumper, sort_keys=False, allow_unicode=True)
 
 
 def minute_in_utc(moment: datetime.datetime) -> datetime.datetime:

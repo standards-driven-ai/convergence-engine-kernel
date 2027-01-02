@@ -5,11 +5,16 @@ Effect: one class of interaction, git against one source. Each source gets its o
 commit is fetched with its trees only (`--depth=1 --filter=blob:none`), so finding a standard module reads directory entries
 and no file contents; reading a manifest fetches that one file, and archiving a standard module fetches only its files, in one
 batch. A server that does not support filtering sends the commit's files whole, which is slower but still correct.
+
+A source is asked over the network as few times as the work allows, however many standard modules it serves: its tags and
+branches are listed once per run, the commits a step needs are fetched together, and their standard modules' files follow in
+one more fetch.
 """
 
 import hashlib
 import os
 import subprocess
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from convergence_engine_kernel.errors import ModuleResolutionFailed, ModuleSourceUnavailable
@@ -42,9 +47,8 @@ class GitSource:
             raise ModuleSourceUnavailable(f"{url} is not an allowed source URL")
         self.url = url
         self.repository = cache_root / REPOSITORIES_DIRECTORY / hashlib.sha256(url.encode("utf-8")).hexdigest()[:24]
-        self._commits: dict[str, str] = {}
+        self._refs: dict[str, str] | None = None
         self._listings: dict[str, tuple[str, ...]] = {}
-        self._releases: dict[str, str | None] = {}
 
     def _git(self, *arguments: str, stdin: bytes | None = None) -> bytes:
         if not (self.repository / ".git").is_dir():
@@ -53,22 +57,24 @@ class GitSource:
             _run_git(["remote", "add", "origin", self.url], cwd=self.repository)
         return _run_git(list(arguments), cwd=self.repository, stdin=stdin)
 
-    def resolve_rev(self, rev: str) -> str:
-        """The commit a tag or full commit names, asked of the source once per run. A branch moves, so it is refused."""
-        if rev not in self._commits:
-            self._commits[rev] = self._resolve_rev(rev)
-        return self._commits[rev]
+    def _remote_refs(self) -> dict[str, str]:
+        """Every tag and branch at the source, with each annotated tag's commit under `{tag}^{}`, listed once per run."""
+        if self._refs is None:
+            listing = self._git("ls-remote", "--tags", "--heads", "origin").decode("utf-8")
+            refs = {}
+            for line in listing.splitlines():
+                object_id, _, ref = line.partition("\t")
+                refs[ref] = object_id
+            self._refs = refs
+        return self._refs
 
-    def _resolve_rev(self, rev: str) -> str:
+    def resolve_rev(self, rev: str) -> str:
+        """The commit a tag or full commit names. A branch moves, so it is refused."""
         if not is_rev(rev):
             raise ModuleResolutionFailed(f"{rev} is not a tag or a full commit")
         if COMMIT_PATTERN.match(rev):
             return rev
-        listing = self._git("ls-remote", "origin", f"refs/tags/{rev}", f"refs/tags/{rev}^{{}}", f"refs/heads/{rev}").decode("utf-8")
-        refs = {}
-        for line in listing.splitlines():
-            object_id, _, ref = line.partition("\t")
-            refs[ref] = object_id
+        refs = self._remote_refs()
         peeled = refs.get(f"refs/tags/{rev}^{{}}") or refs.get(f"refs/tags/{rev}")
         if peeled:
             return peeled
@@ -77,38 +83,44 @@ class GitSource:
         raise ModuleResolutionFailed(f"no tag {rev} at {self.url}")
 
     def newest_release(self, module_slug: str) -> str | None:
-        """The standard module's newest release tag (`{module_slug}-{MAJOR.MINOR.PATCH}`) at the source, asked once per run."""
-        if module_slug not in self._releases:
-            listing = self._git("ls-remote", "--tags", "--refs", "origin", f"refs/tags/{module_slug}-*").decode("utf-8")
-            tags = [line.partition("\t")[2].removeprefix("refs/tags/") for line in listing.splitlines()]
-            releases = [
-                (tuple(int(part) for part in version.split(".")), tag) for tag in tags if (version := release_version(module_slug, tag))
-            ]
-            self._releases[module_slug] = max(releases)[1] if releases else None
-        return self._releases[module_slug]
+        """The standard module's newest release tag (`{module_slug}-v{MAJOR.MINOR.PATCH}`) at the source."""
+        tags = [ref.removeprefix("refs/tags/") for ref in self._remote_refs() if ref.startswith("refs/tags/") and not ref.endswith("^{}")]
+        releases = [
+            (tuple(int(part) for part in version.split(".")), tag) for tag in tags if (version := release_version(module_slug, tag))
+        ]
+        return max(releases)[1] if releases else None
 
-    def fetch(self, commit: str) -> None:
-        """The commit and its trees, unless already here."""
-        if not COMMIT_PATTERN.match(commit):
-            raise ModuleResolutionFailed(f"{commit} is not a full commit")
+    def fetch(self, commits: Iterable[str]) -> None:
+        """The commits and their trees, those not here yet in one fetch."""
+        wanted = sorted(set(commits))
+        malformed = [commit for commit in wanted if not COMMIT_PATTERN.match(commit)]
+        if malformed:
+            raise ModuleResolutionFailed(f"{malformed[0]} is not a full commit")
+        missing = [commit for commit in wanted if not self._has_tree(commit)]
+        if not missing:
+            return
+        try:
+            self._git("fetch", "--quiet", "--no-tags", "--depth=1", "--filter=blob:none", "origin", *missing)
+        except ModuleSourceUnavailable as error:
+            raise ModuleResolutionFailed(f"{', '.join(missing)} could not be fetched from {self.url} ({error})") from error
+        for commit in missing:
+            if self._git("rev-parse", "--verify", f"{commit}^{{commit}}").decode("utf-8").strip() != commit:
+                raise ModuleResolutionFailed(f"{commit} at {self.url} is not a commit")
+
+    def _has_tree(self, commit: str) -> bool:
         try:
             self._git("cat-file", "-e", f"{commit}^{{tree}}")
-            return
         except ModuleSourceUnavailable:
-            pass
-        try:
-            self._git("fetch", "--quiet", "--no-tags", "--depth=1", "--filter=blob:none", "origin", commit)
-        except ModuleSourceUnavailable as error:
-            raise ModuleResolutionFailed(f"commit {commit} could not be fetched from {self.url} ({error})") from error
-        if self._git("rev-parse", "--verify", f"{commit}^{{commit}}").decode("utf-8").strip() != commit:
-            raise ModuleResolutionFailed(f"{commit} at {self.url} is not a commit")
+            return False
+        return True
 
-    def prefetch(self, commit: str, paths: list[str]) -> None:
-        """Every file under these directories at the commit that is not here yet, in one fetch."""
-        if not paths:
+    def prefetch(self, directories: Mapping[str, Iterable[str]]) -> None:
+        """Every file under these directories, by commit, that is not here yet, in one fetch."""
+        specs = [f"{commit}:{path}" for commit, paths in directories.items() for path in paths]
+        if not specs:
             return
-        listing = self._git("rev-list", "--objects", "--missing=print", *(f"{commit}:{path}" for path in paths)).decode("utf-8")
-        self._fetch_objects([line[1:] for line in listing.splitlines() if line.startswith("?")])
+        listing = self._git("rev-list", "--objects", "--missing=print", *specs).decode("utf-8")
+        self._fetch_objects(sorted({line[1:] for line in listing.splitlines() if line.startswith("?")}))
 
     def prefetch_files(self, commit: str, paths: list[str]) -> None:
         """These files at the commit that are not here yet, in one fetch; their IDs come from directory entries."""

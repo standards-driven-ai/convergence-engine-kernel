@@ -1,4 +1,4 @@
-"""A small generated git repository for the version index's tests: records, Change records, and requests merged three ways."""
+"""A small generated git repository for the version index's tests: documents, Change records, and requests merged three ways."""
 
 import os
 import subprocess
@@ -26,23 +26,23 @@ def change_uuid(number: int, day: int = 0) -> str:
 
 @dataclass(frozen=True)
 class Covered:
-    record_uuid: str
+    document_uuid: str
     effect: str
-    record_kind: str = "decision"
-    record_title: str = "A record"
+    document_kind: str = "decision"
+    document_title: str = "A record"
 
 
-def record_text(record_uuid: str, slug: str, body: str, extra_front_matter: str = "") -> str:
-    return f'---\ndecision_uuid: {record_uuid}\ndecision_slug: {slug}\ntitle: "{slug}"\nrecord_schema_version: 1\n{extra_front_matter}---\n\n# {slug}\n\n{body}\n'  # noqa: E501
+def document_text(document_uuid: str, slug: str, body: str, extra_front_matter: str = "") -> str:
+    return f'---\ndecision_uuid: {document_uuid}\ndecision_slug: {slug}\ntitle: "{slug}"\ndocument_schema_version: 2\n{extra_front_matter}---\n\n# {slug}\n\n{body}\n'  # noqa: E501
 
 
-def change_text(change: str, covered: Sequence[Covered], note: str = "") -> str:
+def change_text(change: str, covered: Sequence[Covered], note: str = "", title: str = "A Change") -> str:
     entries = "".join(
-        f"  - {{record_kind: {item.record_kind}, record_uuid: {item.record_uuid}, "
-        f'record_title: "{item.record_title}", effect: {item.effect}}}\n'
+        f"  - {{document_kind: {item.document_kind}, document_uuid: {item.document_uuid}, "
+        f'document_title: "{item.document_title}", effect: {item.effect}}}\n'
         for item in covered
     )
-    return f'---\nchange_uuid: {change}\nchange_slug: change\ntitle: "A Change"\nrecord_schema_version: 1\ncovers_records:\n{entries}---\n\n# A Change\n\n{note}\n'  # noqa: E501
+    return f'---\nchange_uuid: {change}\nchange_slug: change\ntitle: "{title}"\ndocument_schema_version: 2\ncovers_documents:\n{entries}---\n\n# {title}\n\n{note}\n'  # noqa: E501
 
 
 class Repository:
@@ -73,9 +73,9 @@ class Repository:
         self.git("commit", "-q", "--allow-empty", "-m", message + trailer)
         return self.git("rev-parse", "HEAD")
 
-    def write_change(self, change: str, covered: Sequence[Covered], note: str = "") -> str:
+    def write_change(self, change: str, covered: Sequence[Covered], note: str = "", title: str = "A Change") -> str:
         path = f"{change_record_folder(change)}/{change}.md"
-        self.write(path, change_text(change, covered, note))
+        self.write(path, change_text(change, covered, note, title))
         return path
 
     def head(self) -> str:
@@ -99,11 +99,13 @@ class Repository:
             self.git("merge", "-q", "--no-ff", "-m", f"Merge {branch}", branch)
         return self.head()
 
-    def request(self, branch: str, method: str, change: str, covered: Sequence[Covered], edits: dict[str, str]) -> str:
+    def request(
+        self, branch: str, method: str, change: str, covered: Sequence[Covered], edits: dict[str, str], title: str = "A Change"
+    ) -> str:
         """One request: a branch with one commit of edits and the Change record, merged by `method`."""
         self.start_branch(branch)
         for relative, text in edits.items():
             self.write(relative, text)
-        self.write_change(change, covered)
+        self.write_change(change, covered, title=title)
         self.commit(f"Request {branch}", change)
         return self.merge(branch, method)

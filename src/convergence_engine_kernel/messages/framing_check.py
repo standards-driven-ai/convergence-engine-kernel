@@ -8,7 +8,7 @@ session, which reads the same question and material (its review-agent form).
 
 from dataclasses import dataclass
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.markdown import section_text
 from convergence_engine_kernel.messages.kinds import ENGINE_MESSAGE_PATTERN, SHAPE_PART_LEVEL, MessageKind
@@ -34,7 +34,7 @@ def framing_question(pattern_body: str) -> str:
     section = section_text(pattern_body, CHECK_SECTION, 2)
     quoted = [line.removeprefix(">").strip() for line in (section or "").splitlines() if line.startswith(">")]
     if not quoted:
-        raise MalformedRecord(f"{ENGINE_MESSAGE_PATTERN} § {CHECK_SECTION} quotes no closed question")
+        raise MalformedDocument(f"{ENGINE_MESSAGE_PATTERN} § {CHECK_SECTION} quotes no closed question")
     return " ".join(quoted)
 
 
@@ -45,7 +45,7 @@ def framing_standard(pattern_text: str, kind: MessageKind) -> FramingStandard:
     for heading in MATERIAL_SECTIONS:
         text = section_text(body, heading, SHAPE_PART_LEVEL)
         if text is None:
-            raise MalformedRecord(f"{ENGINE_MESSAGE_PATTERN} has no § {heading}")
+            raise MalformedDocument(f"{ENGINE_MESSAGE_PATTERN} has no § {heading}")
         parts.append(f"## {heading}\n\n{text}")
     rows = "\n".join(
         f"- `{field.name}` ({'always' if field.always_given else 'when it applies'}"

@@ -1,0 +1,8 @@
+governed_dirs:
+  - decisions
+  - guidelines
+
+# Terms ruled out.
+forbidden_terms:
+  - term: hullabaloo
+    say_instead: fuss

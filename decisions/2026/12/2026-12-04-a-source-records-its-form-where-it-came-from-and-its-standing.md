@@ -2,27 +2,27 @@
 decision_uuid: 0bfa7e9a-f571-4c60-8047-3cd5032f21c6
 decision_slug: 2026-12-04-a-source-records-its-form-where-it-came-from-and-its-standing
 title: "A source records its form, where its information came from, and a standing that lets it fade"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-04
 concerns: [sourcing, privacy]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: backlog_item, record_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, record_title: "Source records: a form, a source field, a template per form, and research management"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_backlog_items:
+  - {document_kind: backlog_item, document_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, document_title: "Source documents: a form, a source field, a template per form, and research management"}
 ---
 
 # A source records its form, where its information came from, and a standing that lets it fade
 
 ## Challenge Statement
 
-Sources (research reports, captures, statements, received documents) pile up in workspaces with uneven metadata. The context tool cannot pull them by what they are, information a source should carry goes missing, and agents cannot work with sources reliably. Sources also record where research stands, so research already done is redone when a source cannot be found. And a thought captured in a source and later discarded can resurface in context as if it were guidance. The design is held in `backlog:source-records`, which is the work, not the ruling.
+Sources (research reports, captures, statements, received documents) pile up in workspaces with uneven metadata. The context tool cannot pull them by what they are, information a source should carry goes missing, and agents cannot work with sources reliably. Sources also record where research stands, so research already done is redone when a source cannot be found. And a thought captured in a source and later discarded can resurface in context as if it were guidance. The design is held in `backlog:source-documents`, which is the work, not the ruling.
 
 ## Decision
 
 - **Form.** Every source has one `source_form`, from a starter list; a source that fits no form signals a form to consider adding.
 - **A template per form**, with the variation each form allows.
 - **A required `source` field** on every source: where its information came from (a URL or a section of a page at a time, something physical, a member's statement at a time, and so on).
-- **Subjects by links** to existing records, plus optional topics from a list each workspace owns, in flat fields.
+- **Subjects by links** to existing documents, plus optional topics from a list each workspace owns, in flat fields.
 - **Standing.** Sources fade from usual context requests unless relevant, and each carries a standing that says how far it may be relied on.
 - **Privacy.** Private information in a source stays private, under the rule the proposal set.
 - **Timing.** Built before launch, in parallel with the engine buildouts once the foundation merges.
@@ -67,7 +67,7 @@ Building it before launch matters because the context tool depends on it, and bu
 
 ## Consequences
 
-- `backlog:source-records` builds the kind to this Decision.
+- `backlog:source-documents` builds the kind to this Decision.
 - `backlog:prune-sources` prunes sources by form, once forms exist.
 
 ## Authors and Contributors

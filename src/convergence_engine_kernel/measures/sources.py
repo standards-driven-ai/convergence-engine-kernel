@@ -7,13 +7,16 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 from convergence_engine_kernel.context_retrieval.files import CALL_LOG_FILE, INDEX_DIRECTORY
+from convergence_engine_kernel.document_kinds import RUN_LOG_DIRECTORY
 from convergence_engine_kernel.front_matter import parse_front_matter, split_front_matter
-from convergence_engine_kernel.measures.report import AddedDecision, RunLogSummary, StandardUse
-from convergence_engine_kernel.record_kinds import RUN_LOG_DIRECTORY
+from convergence_engine_kernel.measures.report import AddedDecision, AskRecords, AskSummary, RunLogSummary, StandardUse
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 DECISIONS_DIRECTORY = "decisions"
-# Standards are guidelines, patterns, checklists and registries; each kind's index lists its records without citing them.
+ASKS_DIRECTORY = "asks"  # asks/{YYYY}/{MM}/{DD}/
+ASSUMPTIONS_DIRECTORY = "assumptions"  # assumptions/{YYYY}/{MM}/
+NO_LOSS = "none"
+# Standards are guidelines, patterns, checklists and registries; each kind's index lists its documents without citing them.
 STANDARD_HOMES = {
     "guideline": ("guidelines", "guidelines/registry.md"),
     "pattern": ("patterns", "patterns/registry.md"),
@@ -31,16 +34,16 @@ def run_log_summaries(root: Path) -> list[RunLogSummary]:
     summaries = []
     for path in sorted((root / RUN_LOG_DIRECTORY).glob("*.yaml")):
         try:
-            record = load_yaml(path.read_text(encoding="utf-8"))
+            document = load_yaml(path.read_text(encoding="utf-8"))
         except YAMLError:
             continue
-        if not isinstance(record, dict) or not isinstance(record.get("ran_at"), datetime.datetime):
+        if not isinstance(document, dict) or not isinstance(document.get("ran_at"), datetime.datetime):
             continue
         catches = tuple(
-            (str(catch.get("by", "")), str(catch.get("class", ""))) for catch in record.get("catches") or [] if isinstance(catch, dict)
+            (str(catch.get("by", "")), str(catch.get("class", ""))) for catch in document.get("catches") or [] if isinstance(catch, dict)
         )
-        ran_at = record["ran_at"] if record["ran_at"].tzinfo else record["ran_at"].replace(tzinfo=datetime.UTC)
-        summaries.append(RunLogSummary(str(record.get("branch", "")), ran_at, catches))
+        ran_at = document["ran_at"] if document["ran_at"].tzinfo else document["ran_at"].replace(tzinfo=datetime.UTC)
+        summaries.append(RunLogSummary(str(document.get("branch", "")), ran_at, catches))
     return summaries
 
 
@@ -58,6 +61,36 @@ def added_decisions(root: Path) -> list[AddedDecision]:
         if isinstance(decided_on, datetime.date) and isinstance(fields.get("decision_slug"), str):
             decisions.append(AddedDecision(decided_on, str(fields["decision_slug"]), "ratified" in fields))
     return decisions
+
+
+def _names_a_loss(value: object) -> bool:
+    return isinstance(value, list) and any(loss != NO_LOSS for loss in value)
+
+
+def ask_records(root: Path) -> AskRecords:
+    """Each ask, with what it is about, whether its fill names a loss, the agent's note on going ahead and the answer; and
+    for each Assumption, whether its fill names a loss. A document that cannot be read as one is left out; lint reports it."""
+    asks = []
+    for path in sorted((root / ASKS_DIRECTORY).glob("*/*/*/*.md")):
+        fields = _front_matter(path)
+        asked_at, view, answered = fields.get("asked_at"), fields.get("agent_view"), fields.get("answered")
+        if not isinstance(asked_at, datetime.datetime):
+            continue
+        cited = fields.get("cites_assumptions")
+        about = tuple(str(entry.get("document_uuid")) for entry in cited if isinstance(entry, dict)) if isinstance(cited, list) else ()
+        asks.append(
+            AskSummary(
+                asked_at if asked_at.tzinfo else asked_at.replace(tzinfo=datetime.UTC),
+                about,
+                _names_a_loss(fields.get("losses_if_wrong")),
+                isinstance(view, dict) and view.get("would_have_gone_ahead") is True,
+                str(answered["answer"]) if isinstance(answered, dict) and "answer" in answered else None,
+            )
+        )
+    losses = tuple(
+        _names_a_loss(_front_matter(path).get("losses_if_wrong")) for path in sorted((root / ASSUMPTIONS_DIRECTORY).glob("*/*/*.md"))
+    )
+    return AskRecords(tuple(asks), losses)
 
 
 def worktree_roots(root: Path) -> list[Path]:

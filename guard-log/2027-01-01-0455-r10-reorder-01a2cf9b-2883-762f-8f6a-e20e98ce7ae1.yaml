@@ -1,0 +1,41 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2cf9b-2883-762f-8f6a-e20e98ce7ae1
+ran_at: 2027-01-01T04:55:00Z
+branch: r10-reorder
+mode: agentic
+reviewed_head: 53dffc8b325b89a77ebe1fa53579b9b43cda122d
+reviewed_since: 973e1fac007306dde638d8665f10a5807729cb94
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: standards-conformance, class: violation, note: "identity_of repeated versions.change_records.document_uuid_of; the reslug check now uses the existing reader"}
+  - {by: standards-conformance, class: violation, note: "ratify's helper kept the old documents name; renamed for the grants and members it returns"}
+  - {by: standards-conformance, class: violation, note: "new backlog item named no resolvable origin; now names the merge Change and discovered_by_document"}
+  - {by: reference-semantics, class: violation, note: "merge backlog item misstated which code credits a resolving merge; restated against the version index"}
+  - {by: reference-semantics, class: violation, note: "launching-agent backlog item said harness-support covers only name and model"}
+  - {by: reference-semantics, class: violation, note: "point 7 cited the allowance's end date as its owner; now cites the foundation-work Decision"}
+  - {by: external-claims, class: violation, note: "TODO(verify) markers on a sealed Decision's own measurements; removed, the wording kept as ratified"}
+  - {by: ruling-conformance, class: violation, note: "a commit's trailer credited the reslug fix to a Change whose text did not describe it; the Change now does"}
+  - {by: intake-completeness, class: violation, note: "description said a ratified Decision awaited ratification"}
+  - {by: intake-completeness, class: violation, note: "description counted reslugged Decisions and backlog items as new"}
+  - {by: token-efficiency, class: violation, note: "survey sources listed twice in one parenthetical"}
+  - {by: decision-retrospective, class: advisory, note: "merge backlog item left out the versions precedent"}
+  - {by: token-efficiency, class: advisory, note: "point 7 lead and rule 4 body restated their next sentence"}

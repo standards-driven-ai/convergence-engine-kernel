@@ -12,11 +12,12 @@ from typing import Any
 import pytest
 import yaml
 
-from convergence_engine_kernel.errors import MalformedRecord, ModuleResolutionFailed
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument, ModuleResolutionFailed
 from convergence_engine_kernel.lint.checks import check_engine_identity
 from convergence_engine_kernel.lint.module_checks import check_bundles
+from convergence_engine_kernel.modules.cli import main as module_main
 from convergence_engine_kernel.modules.loading import load_selected_modules, module_standings, read_lock
-from convergence_engine_kernel.modules.operations import add_module, apply_engine_defaults, lock_modules
+from convergence_engine_kernel.modules.operations import add_bundle, add_module, apply_engine_defaults, lock_modules
 from convergence_engine_kernel.modules.selection import LOCK_FILE, SELECTION_FILE
 from tests.conftest import fixed_uuid
 from tests.test_modules import GIT, WORKSPACE_LINT, SourceRepository, manifest
@@ -37,7 +38,7 @@ SLOTS = f"""---
 registry_uuid: {fixed_uuid(812, 4)}
 registry_slug: slots
 title: "Slots"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -54,7 +55,7 @@ The jobs a standard does.
 
 
 def selected(slug: str, module_uuid: str, rev: str | None = None) -> dict[str, str]:
-    return {"module_slug": slug, "module_uuid": module_uuid, "source_slug": "standards", "rev": rev or f"{slug}-0.1.0"}
+    return {"module_slug": slug, "module_uuid": module_uuid, "source_slug": "standards", "rev": rev or f"{slug}-v0.1.0"}
 
 
 def in_ecosystem(ecosystem: str) -> dict[str, list[str]]:
@@ -134,14 +135,14 @@ def pristine_source(tmp_path_factory: pytest.TempPathFactory) -> Path:
     source.commit("Standards")
     source.git("tag", "v1")
     for slug in (*(PurePosixPath(directory).name for directory in modules), "standards-vocabulary"):
-        source.git("tag", f"{slug}-0.1.0")
+        source.git("tag", f"{slug}-v0.1.0")
     moved = [
-        {**member, "rev": "python-mechanics-0.2.0"} if member["module_slug"] == "python-mechanics" else member for member in stack_members
+        {**member, "rev": "python-mechanics-v0.2.0"} if member["module_slug"] == "python-mechanics" else member for member in stack_members
     ]
     source.write("bundles/strict-python/bundle.yaml", bundle("strict-python", OTHER_BUNDLE_UUID, url, [*other_members, moved[1]]))
     source.commit("Strict Python also pins the general Python mechanics, at another tag")
     source.git("tag", "v2")
-    source.git("tag", "python-mechanics-0.2.0")
+    source.git("tag", "python-mechanics-v0.2.0")
     return path
 
 
@@ -177,8 +178,8 @@ def stack_bundle(rev: str = "v1") -> dict[str, str]:
 
 class TestSlotRegistry:
     def test_a_module_in_force_defines_the_slots(self, workspace: Path, source: SourceRepository) -> None:
-        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-0.1.0", source.url)
-        add_module(workspace, "python-mechanics", "standards", "python-mechanics-0.1.0")
+        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-v0.1.0", source.url)
+        add_module(workspace, "python-mechanics", "standards", "python-mechanics-v0.1.0")
         assert in_force(workspace) == ["python-mechanics", "standards-vocabulary"]
 
     def test_what_fills_a_slot_brings_the_registry_that_defines_it(self, workspace: Path, source: SourceRepository) -> None:
@@ -198,7 +199,7 @@ class TestSlotRegistry:
         modules = [selected("standards-vocabulary", VOCABULARY_UUID), selected("unit-coverage", UNIT_UUID)]
         write_selection(workspace, a_selection(source.url, modules))
         with pytest.raises(
-            MalformedRecord, match=r"test-coverage takes one in .* this repository and many in .* standards-vocabulary; a slot has one"
+            MalformedDocument, match=r"test-coverage takes one in .* this repository and many in .* standards-vocabulary; a slot has one"
         ):
             lock_modules(workspace)
 
@@ -206,7 +207,7 @@ class TestSlotRegistry:
         (workspace / "registries").mkdir()
         (workspace / "registries" / "slots.md").write_text(SLOTS.replace("`many`", "`several`"), encoding="utf-8")
         write_selection(workspace, a_selection(source.url, [selected("standards-vocabulary", VOCABULARY_UUID)]))
-        with pytest.raises(MalformedRecord, match="test-coverage takes `several`, which is not in registry:slot-cardinalities"):
+        with pytest.raises(MalformedDocument, match="test-coverage takes `several`, which is not in registry:slot-cardinalities"):
             lock_modules(workspace)
 
 
@@ -285,13 +286,13 @@ class TestBundles:
         assert lock.bundles[0].commit == source.git("rev-parse", "v1")
 
     def test_a_module_line_settles_the_pin(self, workspace: Path, source: SourceRepository) -> None:
-        own = selected("python-mechanics", PYTHON_UUID, rev="python-mechanics-0.2.0")
+        own = selected("python-mechanics", PYTHON_UUID, rev="python-mechanics-v0.2.0")
         write_selection(workspace, a_selection(source.url, [own], bundles=[stack_bundle()]))
         lock_modules(workspace)
         lock = read_lock(workspace)
         assert lock is not None
         python = next(entry for entry in lock.modules if entry.module_slug == "python-mechanics")
-        assert (python.rev, python.from_bundle) == ("python-mechanics-0.2.0", None)
+        assert (python.rev, python.from_bundle) == ("python-mechanics-v0.2.0", None)
 
     def test_without_leaves_a_member_out(self, workspace: Path, source: SourceRepository) -> None:
         voice = {"module_uuid": VOICE_UUID, "module_slug": "plain-voice"}
@@ -331,6 +332,65 @@ class TestBundles:
             load_selected_modules(workspace)
 
 
+class TestAddingABundle:
+    def test_a_bundle_is_selected_by_slug_with_its_uuid_filled_in_and_locked(self, workspace: Path, source: SourceRepository) -> None:
+        locked = add_bundle(workspace, "python-stack", "v1", "standards", source.url)
+        assert (locked.bundle_uuid, locked.rev, locked.commit) == (STACK_BUNDLE_UUID, "v1", source.git("rev-parse", "v1"))
+        selection = yaml.safe_load((workspace / SELECTION_FILE).read_text(encoding="utf-8"))
+        assert selection["bundles"] == [stack_bundle()]
+        assert selection["sources"] == [{"source_slug": "standards", "url": source.url}]
+        assert in_force(workspace) == ["plain-voice", "python-mechanics", "standards-vocabulary", "unit-coverage"]
+
+    def test_the_rev_chooses_the_bundle_text(self, workspace: Path, source: SourceRepository, tmp_path: Path) -> None:
+        """At v1 strict-python holds its own mechanics; at v2 it adds the general Python mechanics, which fill the same slot."""
+        add_bundle(workspace, "strict-python", "v1", "standards", source.url)
+        assert in_force(workspace) == ["python-mechanics-strict", "standards-vocabulary"]
+        other = tmp_path / "other"
+        other.mkdir()
+        (other / ".engine-lint.yaml").write_text(WORKSPACE_LINT, encoding="utf-8")
+        with pytest.raises(ModuleResolutionFailed, match="python-mechanics and python-mechanics-strict fill it for python"):
+            add_bundle(other, "strict-python", "v2", "standards", source.url)
+        assert not (other / SELECTION_FILE).exists()
+
+    def test_a_project_selects_one_with_the_roots_source(self, workspace: Path, source: SourceRepository) -> None:
+        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-v0.1.0", source.url)
+        add_bundle(workspace, "python-stack", "v1", "standards", project="platform-a")
+        assert in_force(workspace, "platform-a") == ["plain-voice", "python-mechanics", "standards-vocabulary", "unit-coverage"]
+        assert in_force(workspace) == ["standards-vocabulary"]
+
+    def test_the_command_selects_it_and_says_so(
+        self, workspace: Path, source: SourceRepository, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        argv = ["--root", str(workspace), "add-bundle", "python-stack", "--rev", "v1", "--source", "standards", "--url", source.url]
+        assert module_main(argv) == 0
+        assert f"selected the bundle python-stack at v1 ({STACK_BUNDLE_UUID})" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        ("bundle_slug", "rev", "url", "refusal"),
+        [
+            ("python-stack", "v1", None, "the source standards is new; give its --url"),
+            ("python-stack", "v1", "http://example.invalid/standards", "must be an https://"),
+            ("python-stack", "a..b", "SOURCE", "is not a tag or a full commit"),
+        ],
+    )
+    def test_a_bad_source_or_rev_is_refused_before_anything_is_written(
+        self, workspace: Path, source: SourceRepository, bundle_slug: str, rev: str, url: str | None, refusal: str
+    ) -> None:
+        with pytest.raises(InvalidArgument, match=refusal):
+            add_bundle(workspace, bundle_slug, rev, "standards", source.url if url == "SOURCE" else url)
+        assert not (workspace / SELECTION_FILE).exists()
+
+    def test_a_bundle_already_selected_is_refused(self, workspace: Path, source: SourceRepository) -> None:
+        add_bundle(workspace, "python-stack", "v1", "standards", source.url)
+        with pytest.raises(InvalidArgument, match="already selected; change its rev"):
+            add_bundle(workspace, "python-stack", "v2", "standards")
+
+    def test_a_bundle_the_source_does_not_publish_is_refused(self, workspace: Path, source: SourceRepository) -> None:
+        with pytest.raises(ModuleResolutionFailed, match="the bundle no-such-bundle is nowhere"):
+            add_bundle(workspace, "no-such-bundle", "v1", "standards", source.url)
+        assert not (workspace / SELECTION_FILE).exists()
+
+
 class TestEngineDefaultBundle:
     def engine_file(self, tmp_path: Path, url: str) -> Path:
         raw = {
@@ -361,8 +421,8 @@ class TestEngineDefaultBundle:
         assert in_force(workspace) == ["plain-voice", "python-mechanics", "standards-vocabulary", "unit-coverage"]
 
     def test_a_member_whose_slot_is_filled_is_left_out(self, workspace: Path, source: SourceRepository, tmp_path: Path) -> None:
-        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-0.1.0", source.url)
-        add_module(workspace, "rust-mechanics", "standards", "rust-mechanics-0.1.0")
+        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-v0.1.0", source.url)
+        add_module(workspace, "rust-mechanics", "standards", "rust-mechanics-v0.1.0")
         applied = apply_engine_defaults(workspace, self.engine_file(tmp_path, source.url))
         assert applied.declined == ("python-mechanics",)
         assert "python-mechanics" not in in_force(workspace)
@@ -372,7 +432,7 @@ class TestEngineDefaultBundle:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         del raw["standards_default_bundle"]
         path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
-        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-0.1.0", source.url)
+        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-v0.1.0", source.url)
         before = (workspace / SELECTION_FILE).read_text(encoding="utf-8")
         with pytest.raises(ModuleResolutionFailed, match="software-design requires the slot language-mechanics"):
             apply_engine_defaults(workspace, path)
@@ -423,8 +483,8 @@ class TestWhenALockIsOutOfDate:
         return subprocess.run([*GIT, *arguments], cwd=root, check=True, capture_output=True, text=True).stdout.strip()
 
     def test_an_unrelated_change_at_the_root_or_a_merge_leaves_it_in_force(self, workspace: Path, source: SourceRepository) -> None:
-        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-0.1.0", source.url)
-        add_module(workspace, "plain-voice", "standards", "plain-voice-0.1.0", project="platform-a")
+        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-v0.1.0", source.url)
+        add_module(workspace, "plain-voice", "standards", "plain-voice-v0.1.0", project="platform-a")
         locks = {path: path.read_text(encoding="utf-8") for path in (workspace / LOCK_FILE, workspace / "platform-a" / LOCK_FILE)}
         (workspace / ".gitignore").write_text(".engine-modules/\n", encoding="utf-8")
         self.git(workspace, "init", "-q", "-b", "main")
@@ -446,7 +506,7 @@ class TestWhenALockIsOutOfDate:
         assert {path: path.read_text(encoding="utf-8") for path in locks} == locks
 
     def test_a_change_to_a_selection_file_makes_it_stale(self, workspace: Path, source: SourceRepository) -> None:
-        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-0.1.0", source.url)
+        add_module(workspace, "standards-vocabulary", "standards", "standards-vocabulary-v0.1.0", source.url)
         selection = workspace / SELECTION_FILE
         selection.write_text(selection.read_text(encoding="utf-8") + "# a comment changes the file\n", encoding="utf-8")
         with pytest.raises(ModuleResolutionFailed, match="a selection changed since the lock was written"):

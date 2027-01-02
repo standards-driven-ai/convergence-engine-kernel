@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from convergence_engine_kernel.documents.create import create_backlog_item
 from convergence_engine_kernel.lint import runner
 from convergence_engine_kernel.lint.changes import (
     UNCOMMITTED,
@@ -18,8 +19,8 @@ from convergence_engine_kernel.lint.changes import (
     deletions_from_log,
 )
 from convergence_engine_kernel.lint.cli import main as lint_main
-from convergence_engine_kernel.records.create import create_backlog_item
 from tests.conftest import check_ids, lint
+from tests.written_by_values import MADE_BY_MEMBER
 
 REGISTRY = "registries/registry.md"
 DAY = datetime.date(2026, 11, 25)
@@ -70,16 +71,16 @@ class TestChangedPaths:
 
 
 class TestTitleScope:
-    def test_an_untouched_record_is_not_title_checked(self, committed_engine: Path) -> None:
+    def test_an_untouched_document_is_not_title_checked(self, committed_engine: Path) -> None:
         retitle(committed_engine)
         git(committed_engine, "commit", "-q", "-am", "retitle")
         assert title_findings(committed_engine, changed_paths(committed_engine, "HEAD")) == []
 
-    def test_a_changed_record_is_title_checked(self, committed_engine: Path) -> None:
+    def test_a_changed_document_is_title_checked(self, committed_engine: Path) -> None:
         retitle(committed_engine)
         assert title_findings(committed_engine, changed_paths(committed_engine, "HEAD")) == [REGISTRY]
 
-    def test_without_a_change_set_every_record_is_title_checked(self, committed_engine: Path) -> None:
+    def test_without_a_change_set_every_document_is_title_checked(self, committed_engine: Path) -> None:
         retitle(committed_engine)
         git(committed_engine, "commit", "-q", "-am", "retitle")
         assert title_findings(committed_engine, None) == [REGISTRY]
@@ -98,10 +99,10 @@ class TestTitleScope:
         assert lint_main([root, "--all-titles"]) == 1
 
 
-class TestRetiredRecords:
+class TestRetiredDocuments:
     def item(self, root: Path) -> Path:
         index_uuid = (root / REGISTRY).read_text().splitlines()[1].split(": ")[1]
-        return create_backlog_item(root, "a-gap", "A gap", "on-request", ["gap"], ["privacy"], "a test", [index_uuid], DAY)
+        return create_backlog_item(root, "a-gap", "A gap", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [index_uuid], DAY)
 
     def test_deleted_files_are_read_from_history_and_the_tree(self, committed_engine: Path) -> None:
         self.item(committed_engine)
@@ -130,7 +131,9 @@ class TestRetiredRecords:
 
     def referring_item(self, root: Path) -> Path:
         retired_uuid = (root / "backlog" / "a-gap.md").read_text().splitlines()[1].split(": ")[1]
-        return create_backlog_item(root, "a-follow-up", "A follow-up", "on-request", ["gap"], ["privacy"], "a test", [retired_uuid], DAY)
+        return create_backlog_item(
+            root, "a-follow-up", "A follow-up", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [retired_uuid], DAY
+        )
 
     @pytest.mark.parametrize("commit_the_retirement", [True, False])
     def test_a_reference_object_to_a_retired_item_still_resolves(self, committed_engine: Path, commit_the_retirement: bool) -> None:
@@ -142,10 +145,10 @@ class TestRetiredRecords:
         if commit_the_retirement:
             git(committed_engine, "commit", "-q", "-m", "retire")
         assert lint(committed_engine) == []
-        follow_up.write_text(follow_up.read_text().replace('record_title: "A gap"', 'record_title: "Another gap"'))
+        follow_up.write_text(follow_up.read_text().replace('document_title: "A gap"', 'document_title: "Another gap"'))
         assert check_ids(lint(committed_engine)) == ["REFERENCE_TITLE"]
 
-    def test_a_reference_object_to_a_record_never_committed_does_not_resolve(self, committed_engine: Path) -> None:
+    def test_a_reference_object_to_a_document_never_committed_does_not_resolve(self, committed_engine: Path) -> None:
         self.item(committed_engine)
         self.referring_item(committed_engine)
         (committed_engine / "backlog" / "a-gap.md").unlink()
@@ -218,12 +221,14 @@ class TestHistoryReads:
 
 
 class TestRetiredReferences:
-    """A reference object naming a record deleted once its work was done resolves from history; a wrong one does not."""
+    """A reference object naming a document deleted once its work was done resolves from history; a wrong one does not."""
 
     def items(self, root: Path) -> tuple[Path, Path]:
         index_uuid = uuid_of(root / REGISTRY)
-        done = create_backlog_item(root, "done-work", "Done work", "on-request", ["gap"], ["privacy"], "a test", [index_uuid], DAY)
-        citing = create_backlog_item(root, "follow-up", "Follow-up", "on-request", ["gap"], ["privacy"], "a test", [uuid_of(done)], DAY)
+        done = create_backlog_item(root, "done-work", "Done work", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [index_uuid], DAY)
+        citing = create_backlog_item(
+            root, "follow-up", "Follow-up", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [uuid_of(done)], DAY
+        )
         git(root, "add", "-A")
         git(root, "commit", "-q", "-m", "add")
         return done, citing
@@ -245,22 +250,24 @@ class TestRetiredReferences:
         git(committed_engine, "rm", "-q", str(done.relative_to(committed_engine)))
         citing.write_text(citing.read_text().replace(done_uuid, "0" * 8 + done_uuid[8:]))
         findings = lint(committed_engine)
-        assert check_ids(findings) == ["REFERENCE_RESOLVES"] and "history of deleted records" in findings[0].message
+        assert check_ids(findings) == ["REFERENCE_RESOLVES"] and "history of deleted documents" in findings[0].message
 
     def test_a_reference_must_still_name_the_deleted_items_title(self, committed_engine: Path) -> None:
         done, citing = self.items(committed_engine)
         git(committed_engine, "rm", "-q", str(done.relative_to(committed_engine)))
-        citing.write_text(citing.read_text().replace('record_title: "Done work"', 'record_title: "Other work"'))
+        citing.write_text(citing.read_text().replace('document_title: "Done work"', 'document_title: "Other work"'))
         assert check_ids(lint(committed_engine)) == ["REFERENCE_TITLE"]
 
-    def test_every_record_a_reused_path_held_resolves(self, committed_engine: Path) -> None:
+    def test_every_document_a_reused_path_held_resolves(self, committed_engine: Path) -> None:
         done, citing = self.items(committed_engine)
         first_uuid = uuid_of(done)
         git(committed_engine, "rm", "-q", str(done.relative_to(committed_engine)))
         git(committed_engine, "commit", "-q", "-m", "retire")
         index_uuid = uuid_of(committed_engine / REGISTRY)
-        again = create_backlog_item(committed_engine, "done-work", "Done work", "on-request", ["gap"], ["privacy"], "x", [index_uuid], DAY)
-        assert uuid_of(again) != first_uuid  # the newest deletion of the path holds another record
+        again = create_backlog_item(
+            committed_engine, "done-work", "Done work", "on-request", ["gap"], ["privacy"], MADE_BY_MEMBER, [index_uuid], DAY
+        )
+        assert uuid_of(again) != first_uuid  # the newest deletion of the path holds another document
         git(committed_engine, "add", "-A")
         git(committed_engine, "commit", "-q", "-m", "again")
         git(committed_engine, "rm", "-q", str(again.relative_to(committed_engine)))

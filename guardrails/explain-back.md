@@ -2,11 +2,11 @@
 guardrail_uuid: 5097d03f-2e07-49fc-a253-dc5d1fb7f184
 guardrail_slug: explain-back
 title: "Explain-Back"
-record_schema_version: 1
+document_schema_version: 3
 standing: active
 review_pass: blind-reading
 governed_by:
-  - {record_kind: decision, record_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, record_title: "The two blind readers run on two different pinned models, and may run headless"}
+  - {document_kind: decision, document_uuid: b499ba2b-011d-4832-8c2a-deb83085e136, document_title: "The two blind readers run on two different pinned models, and may run headless"}
 mechanism: [src/convergence_engine_kernel/review/explain_back.py, templates/review-agents/blind-reader.md.tmpl]
 ---
 

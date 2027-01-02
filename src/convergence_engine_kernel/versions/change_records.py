@@ -1,8 +1,9 @@
 """Reading a Change record and placing it: pure functions over text and UUIDs.
 
 A Change record lives in `changes/{YYYY}/{MM}/{DD}/`, the UTC day its time-ordered UUID was minted, so no folder
-grows past one day of Changes and the folder is worked out from the UUID alone. It declares each record it covers in
-`covers_records`, reference objects with an `effect`; `altered` raises the record's number, every other effect does not.
+grows past one day of Changes and the folder is worked out from the UUID alone. It declares each document it covers in
+`covers_documents`, each with an `effect`; each version of a document lists its Changes with their effects, and only `altered`
+puts a citation out of date.
 """
 
 import datetime
@@ -16,22 +17,26 @@ from convergence_engine_kernel.identity import uuid_version
 
 CHANGE_RECORDS_DIRECTORY = "changes"
 CHANGE_UUID_FIELD = "change_uuid"
-COVERS_FIELD = "covers_records"
+COVERS_FIELD = "covers_documents"
 ALTERING_EFFECT = "altered"
-COVERING_EFFECTS = (ALTERING_EFFECT, "corrected")  # guideline:versioning § A Record's Number
+CORRECTING_EFFECT = "corrected"  # a fix that changes no ruling: a new version, never a citation out of date
+MIGRATING_EFFECT = "migrated"  # a mechanical rewrite by a migration: a new version, never a citation out of date
+# registry:change-effects holds every effect; `altered`, `corrected` and `migrated` are read for their meaning
+EFFECTS_VOCABULARY = "change-effects"
+MEMBER_REQUEST = "member-request"  # registry:change-origins: the one origin a request_uuid goes with
 CHANGE_UUID_VERSION = 7
 
 
 @dataclass(frozen=True)
-class CoveredRecord:
-    record_uuid: str
+class CoveredDocument:
+    document_uuid: str
     effect: str
 
 
 @dataclass(frozen=True)
 class ChangeDeclaration:
     change_uuid: str
-    covered: tuple[CoveredRecord, ...]
+    covered: tuple[CoveredDocument, ...]
 
 
 def minted_at(time_ordered_uuid: str) -> datetime.datetime:
@@ -56,8 +61,8 @@ def front_matter_fields(text: str) -> dict[str, Any] | None:
     return None if front_matter is None else parse_front_matter(front_matter).fields
 
 
-def record_uuid_of(text: str) -> str | None:
-    """A record's own UUID: the value of its first front-matter field when that field ends `_uuid`."""
+def document_uuid_of(text: str) -> str | None:
+    """A document's own UUID: the value of its first front-matter field when that field ends `_uuid`."""
     fields = front_matter_fields(text)
     if not fields:
         return None
@@ -72,8 +77,8 @@ def change_declaration(text: str) -> ChangeDeclaration | None:
         return None
     covered = []
     for entry in fields.get(COVERS_FIELD) or []:
-        if isinstance(entry, dict) and uuid_version(entry.get("record_uuid")) is not None and isinstance(entry.get("effect"), str):
-            covered.append(CoveredRecord(record_uuid=entry["record_uuid"], effect=entry["effect"]))
+        if isinstance(entry, dict) and uuid_version(entry.get("document_uuid")) is not None and isinstance(entry.get("effect"), str):
+            covered.append(CoveredDocument(document_uuid=entry["document_uuid"], effect=entry["effect"]))
     return ChangeDeclaration(change_uuid=fields[CHANGE_UUID_FIELD], covered=tuple(covered))
 
 

@@ -11,7 +11,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from convergence_engine_kernel.record_kinds import ENGINE_IDENTITY_FILE, RUN_LOG_DIRECTORY
+from convergence_engine_kernel.document_kinds import ENGINE_IDENTITY_FILE, RUN_LOG_DIRECTORY
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 KERNEL_DOMAIN = "kernel"
@@ -54,8 +54,8 @@ def repository_domain(root: Path) -> str:
     return KERNEL_DOMAIN
 
 
-def run_phases(path: str, record: Any, default_domain: str) -> RunPhases:
-    cost = record.get("cost") if isinstance(record, dict) else None
+def run_phases(path: str, document: Any, default_domain: str) -> RunPhases:
+    cost = document.get("cost") if isinstance(document, dict) else None
     if not isinstance(cost, dict):
         return RunPhases(path, default_domain, None)
     domain = str(cost["domain"]) if isinstance(cost.get("domain"), str) else default_domain
@@ -69,10 +69,10 @@ def read_run_logs(roots: list[Path]) -> list[RunPhases]:
         domain = repository_domain(root)
         for path in sorted((root / RUN_LOG_DIRECTORY).glob("*.yaml")):
             try:
-                record = load_yaml(path.read_text(encoding="utf-8"))
+                document = load_yaml(path.read_text(encoding="utf-8"))
             except YAMLError:
                 continue
-            runs.append(run_phases(str(path), record, domain))
+            runs.append(run_phases(str(path), document, domain))
     return runs
 
 

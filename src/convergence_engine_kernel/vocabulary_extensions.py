@@ -1,6 +1,6 @@
 """Vocabularies that standard modules and engines add to, such as the pattern types: the kernel's values, then each selected
 standard module's, each held standard module's and the repository's own registry of the same slug, read as one set. A value is declared
-in one place only, so two definitions of one type can never drift (guideline:record-kind-standard § Pattern Types).
+in one place only, so two definitions of one type can never drift (guideline:document-kind-standard § Pattern Types).
 
 Pure: takes the values each source declares and returns the merged set and any value declared twice.
 """

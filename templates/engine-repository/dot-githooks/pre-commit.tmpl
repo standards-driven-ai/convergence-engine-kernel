@@ -10,6 +10,7 @@ run() {
     "$$@" || failed=1
 }
 run uv run --frozen engine-lint .
+run uv run --frozen engine-lint commit-timezone
 run uv run --frozen engine-review write-reviewers --check
 run uv run --frozen ruff check .
 run uv run --frozen ruff format --check .

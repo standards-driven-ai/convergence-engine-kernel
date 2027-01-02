@@ -2,16 +2,17 @@
 registry_uuid: ae34c0f7-3af0-4c9c-a1be-b271cc45b826
 registry_slug: measures
 title: "Measures"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 governed_by:
-  - {record_kind: decision, record_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, record_title: "Measurement that costs tokens or time is an advanced opt-in"}
-  - {record_kind: guideline, record_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, record_title: "Configuration"}
+  - {document_kind: decision, document_uuid: 256900df-9fc1-4c6c-a2c8-37aae6f5a225, document_title: "Measurement that costs tokens or time is an advanced opt-in"}
+  - {document_kind: guideline, document_uuid: 54dd822a-4cee-476f-b3ad-f5b79ae80ec5, document_title: "Configuration"}
+  - {document_kind: decision, document_uuid: d32bf388-83f1-419a-b777-612071c43cf5, document_title: "A live Assumption is locked, and overturning it is asked"}
 ---
 
 # Measures
 
-The measures of intake, review and standards use, each with how it is recorded and the switch that turns it on; `engine-measure report` computes all seven, and nothing recorded leaves the machine (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). Each switch is an option under `advanced.measurement` in `group-configuration.yaml` (`registry:configuration-keys`; `guideline:configuration` § Measurement Settings), off by default; a member turns on the measures they want in their own `members.{member_uuid}` section, and `engine-measure --member-uuid` records and reports only those.
+The measures of intake, review, standards use and asks, each with how it is recorded and the switch that turns it on; `engine-measure report` computes all eight, and nothing recorded leaves the machine (`decision:2026-11-26-measurement-is-an-advanced-opt-in`). Each switch is an option under `advanced.measurement` in `group-configuration.yaml` (`registry:configuration-keys`; `guideline:configuration` § Measurement Settings), off by default; a member turns on the measures they want in their own `members.{member_uuid}` section, and `engine-measure --member-uuid` records and reports only those.
 
 | Value | Measures | Recorded from | Switch |
 | --- | --- | --- | --- |
@@ -22,3 +23,4 @@ The measures of intake, review and standards use, each with how it is recorded a
 | `review-send-backs` | Work review sent back on each branch: violations and escalations caught, and battery runs a branch | Run logs | `advanced.measurement.review_send_backs`: reports what review sent back from the run logs; records nothing |
 | `blind-reader-agreement` | How often the two blind readers agree | `engine-measure record blind-readers`, once per blind-reading comparison | `advanced.measurement.blind_reader_agreement`: records whether the two blind readers agreed each time they are compared |
 | `unused-standards` | Guidelines and registries the context tool never gave and no other file cites | The context tool's call logs in every worktree; tracked files | `advanced.measurement.unused_standards`: reports standards nobody loaded or cited, from the call logs; records nothing |
+| `assumption-asks` | Asks put about gaps and overturns and how they were answered: asks each Assumption drew (repeat asks), answers by kind (a range and a standard handed the choice among them), asks the six losses raised before a gap was first filled, asks where the agent would have gone ahead and the answer changed the outcome, and Assumptions naming a loss | Ask and Assumption records | `advanced.measurement.assumption_asks`: reports how members are asked about Assumptions and how they answer, from the records themselves; records nothing |

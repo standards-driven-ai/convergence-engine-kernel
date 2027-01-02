@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from convergence_engine_kernel.errors import CheckProviderFailed, MalformedRecord
+from convergence_engine_kernel.errors import CheckProviderFailed, MalformedDocument
 from convergence_engine_kernel.review.config import EngineGuardrails, config_from_mappings
 from convergence_engine_kernel.review.hybrid.engine_guardrails import hybrid_guardrails_in_force, load_engine_guardrails
 from convergence_engine_kernel.review.hybrid.guardrails import GuardrailContext, GuardrailOutput, kernel_hybrid_guardrails
@@ -53,7 +53,7 @@ class TestConfiguration:
         ],
     )
     def test_anything_else_is_refused(self, engine_guardrails: dict[str, str], message: str) -> None:
-        with pytest.raises(MalformedRecord, match=message):
+        with pytest.raises(MalformedDocument, match=message):
             config_from_mappings(base_config(engine_guardrails=engine_guardrails), ())
 
 

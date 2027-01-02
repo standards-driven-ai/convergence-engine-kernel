@@ -1,0 +1,8 @@
+#!/bin/sh
+# Installed by `task install` (git config core.hooksPath .githooks). Checks the commits a push sends against the Changes
+# they name (`engine-lint commits --pre-push`, guideline:changes-and-commits § The Checks); git passes the pushed refs on
+# standard input, and a failing check stops the push.
+cd "$$(git rev-parse --show-toplevel)" || exit 1
+UV_CACHE_DIR="$$PWD/.uv-cache"
+export UV_CACHE_DIR
+exec uv run --frozen engine-lint commits --pre-push

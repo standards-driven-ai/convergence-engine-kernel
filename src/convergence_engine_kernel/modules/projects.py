@@ -13,7 +13,7 @@ import os
 from collections.abc import Callable, Sequence
 from pathlib import Path, PurePosixPath
 
-from convergence_engine_kernel.errors import InvalidArgument, MalformedRecord, ModuleResolutionFailed
+from convergence_engine_kernel.errors import InvalidArgument, MalformedDocument, ModuleResolutionFailed
 from convergence_engine_kernel.modules.bundles import unused_without
 from convergence_engine_kernel.modules.cache import CACHE_DIRECTORY
 from convergence_engine_kernel.modules.manifest import ModuleManifest, ModuleReference
@@ -35,7 +35,7 @@ def project_directories(root: Path) -> tuple[str, ...]:
             found.append(relative)
     nested = [project for project in found if any(project.startswith(other + "/") for other in found)]
     if nested:
-        raise MalformedRecord(f"a project never sits inside another, but {', '.join(nested)} does; keep one {SELECTION_FILE}")
+        raise MalformedDocument(f"a project never sits inside another, but {', '.join(nested)} does; keep one {SELECTION_FILE}")
     return tuple(sorted(found))
 
 

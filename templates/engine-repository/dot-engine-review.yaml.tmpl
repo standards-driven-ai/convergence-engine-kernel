@@ -8,11 +8,11 @@ base: main
 generated_files: [uv.lock, .agent-definitions/agents/guard-*.md, .agent-definitions/skills/review-battery.md]
 
 surfaces:
-  records: [backlog/**, decisions/**, "guardrails/*.md", patterns/**, registries/**, engine.yaml]
+  documents: [backlog/**, decisions/**, "guardrails/*.md", patterns/**, registries/**, engine.yaml]
   templates: [templates/**]
   tooling:
     - .githooks/**
-    - "guardrails/*/**"  # this engine's own guardrail code; the guardrail records are under records
+    - "guardrails/*/**"  # this engine's own guardrail code; the guardrail documents are under documents
     - .github/**
     - pyproject.toml
     - Taskfile.yml
@@ -27,15 +27,15 @@ surfaces:
 # The kernel's selection for its own repository, as a starting point; select what applies here.
 guardrails:
   privacy-and-forbidden-names: [all]
-  standards-conformance: [records, templates, tooling, guidance]
-  reference-integrity: [records, templates, guidance]
-  reference-semantics: [records, templates, guidance]
-  ratification-backing: [records, guidance]
-  standard-form: [records, guidance]  # patterns are under records, guidelines under guidance
+  standards-conformance: [documents, templates, tooling, guidance]
+  reference-integrity: [documents, templates, guidance]
+  reference-semantics: [documents, templates, guidance]
+  ratification-backing: [documents, guidance]
+  standard-form: [documents, guidance]  # patterns are under documents, guidelines under guidance
   ruling-conformance: [all]
-  versioning-semantics: [records, tooling]
+  versioning-semantics: [documents, tooling]
   explain-back: [all]
-  token-efficiency: [records, templates, guidance]
+  token-efficiency: [documents, templates, guidance]
   decision-retrospective: [all]
   intake-completeness: [all]
   hidden-choice: [all]

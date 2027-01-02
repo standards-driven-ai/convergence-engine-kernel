@@ -1,4 +1,4 @@
-"""engine-measure: record the measures a session observes, and report all seven.
+"""engine-measure: record the measures a session observes, and report all eight.
 
 `record` appends one event to the main checkout's ignored measures log; `report` computes the measures from those
 events, the run logs, the git history and the context tool's call logs. Each measure is taken only when the member has
@@ -23,9 +23,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--root", default=".", help="the repository (default: the current directory)")
     parser.add_argument("--member-uuid", help="the member whose switches apply (default: the group's own settings)")
     commands = parser.add_subparsers(dest="command", required=True)
-    record = commands.add_parser("record", help="record one observed event")
-    record.add_argument("--session", help="the session's ID, when known, to count requests per session")
-    kinds = record.add_subparsers(dest="event", required=True)
+    document = commands.add_parser("record", help="record one observed event")
+    document.add_argument("--session", help="the session's ID, when known, to count requests per session")
+    kinds = document.add_subparsers(dest="event", required=True)
     intake = kinds.add_parser("intake", help="the session's intake attestation (measure 1)")
     intake.add_argument("--attested", required=True, choices=sorted(events.RECORDED_EVENTS["intake"]["attested"] or ()))
     intake.add_argument("--reminded-by", help="the guardrail that had to prompt the attestation, when one did")
@@ -38,12 +38,12 @@ def _parser() -> argparse.ArgumentParser:
     question.add_argument("--answered-by", required=True, help="the standard that answered it, as kind:slug")
     readers = kinds.add_parser("blind-readers", help="whether the two blind readers agreed (measure 6)")
     readers.add_argument("--agreed", required=True, choices=sorted(events.RECORDED_EVENTS["blind-readers"]["agreed"] or ()))
-    show = commands.add_parser("report", help="all seven measures")
+    show = commands.add_parser("report", help="all eight measures")
     show.add_argument("--since", type=datetime.date.fromisoformat, help="count only what happened on or after this date (YYYY-MM-DD)")
     return parser
 
 
-def _record(root: Path, arguments: argparse.Namespace) -> int:
+def _document(root: Path, arguments: argparse.Namespace) -> int:
     names = {
         "intake": ("attested", "reminded_by"),
         "request": ("outcome", "flagged_at"),
@@ -82,6 +82,7 @@ def _report(root: Path, arguments: argparse.Namespace) -> int:
             sources.standard_uses(root, given),
             since,
             on,
+            sources.ask_records(root),
         ),
         end="",
     )
@@ -92,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     try:
         root = repository_root(Path(arguments.root))
-        return _record(root, arguments) if arguments.command == "record" else _report(root, arguments)
+        return _document(root, arguments) if arguments.command == "record" else _report(root, arguments)
     except KernelError as error:
         print(f"engine-measure: {error}", file=sys.stderr)
         return EXIT_ERROR

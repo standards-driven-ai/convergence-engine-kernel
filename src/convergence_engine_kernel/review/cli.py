@@ -1,6 +1,6 @@
 """engine-review: the review battery's tooling. Scope a change, write the review context and the reviewer files, write the
 tasks the session's blind readers and fixture reviewers are launched with, run the hybrid guardrails and compare or evaluate
-them, run a standard module's closed-question guardrails on records, report what a run cost. Nothing here runs a model headless: every
+them, run a standard module's closed-question guardrails on documents, report what a run cost. Nothing here runs a model headless: every
 agent is a subagent of the session."""
 
 import argparse
@@ -12,6 +12,7 @@ from typing import Any
 
 import yaml
 
+from convergence_engine_kernel.clock import today as utc_today
 from convergence_engine_kernel.errors import KernelError
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.review import cost_phases, cost_trends, costs
@@ -43,7 +44,7 @@ from convergence_engine_kernel.review.git import WORKING_TREE, git, main_checkou
 from convergence_engine_kernel.review.hybrid import compare, evaluation
 from convergence_engine_kernel.review.hybrid.report import run_json, run_markdown
 from convergence_engine_kernel.review.module_checks import (
-    check_changed_records,
+    check_changed_documents,
     check_module_closed_questions,
     module_check_lines,
     owed_brief,
@@ -105,10 +106,10 @@ def _gate(root: Path, base: str | None, head: str) -> int:
 
 
 def _write_context(root: Path, base: str | None, head: str, session_id: str | None, since_reviewed_head: str | None) -> int:
-    """The review context, after asking the standard module closed-question guardrails of the change's records (every mode)."""
+    """The review context, after asking the standard module closed-question guardrails of the change's documents (every mode)."""
     scope = scope_change(root, base, head, since_reviewed_head=since_reviewed_head)
-    today = datetime.date.today()
-    reports = check_changed_records(root, scope.change_set, session_id)
+    today = utc_today()
+    reports = check_changed_documents(root, scope.change_set, session_id)
     briefs = {}
     for report in reports:
         if report.run.owed:
@@ -134,7 +135,7 @@ def _write_reviewers(root: Path, check: bool) -> int:
 
 def _explain_back(root: Path, base: str | None, head: str, guardrail_slug: str, since_reviewed_head: str | None) -> int:
     reading = explain_back(root, base, head, guardrail_slug, since_reviewed_head)
-    today = datetime.date.today()
+    today = utc_today()
     task_path = report_path(root, today, f"{guardrail_slug}.diff.md")
     task_path.write_text(reading.task, encoding="utf-8")
     for name in reading.reader_names:
@@ -234,7 +235,7 @@ def _run_hybrid(root: Path, arguments: argparse.Namespace) -> int:
         root, arguments.base, arguments.head, description, _slugs(arguments.guardrails), since_reviewed_head=arguments.since_reviewed_head
     )
     change_set, price = review.scope.change_set, review.closed_questions.input_price_per_million_tokens
-    today = datetime.date.today()
+    today = utc_today()
     extra: dict[str, object] = {"base": change_set.base, "head": change_set.head, "version_bump_only": list(change_set.version_bump_only)}
     json_path = report_path(root, today, "hybrid.json")
     json_path.write_text(run_json(review.run, price, extra) + "\n", encoding="utf-8")
@@ -249,14 +250,14 @@ PASSED, FINDINGS, OWED = 0, 1, 3  # a check owed to a review agent is never a pa
 
 
 def _closed_questions(root: Path, arguments: argparse.Namespace) -> int:
-    record_paths = []
+    document_paths = []
     for name in arguments.files:
         path = Path(name).resolve()
         if not path.is_relative_to(root):
             print(f"engine-review: {name} is not in the repository at {root}", file=sys.stderr)
             return 2
-        record_paths.append(path.relative_to(root).as_posix())
-    report = check_module_closed_questions(root, arguments.provider, tuple(record_paths), arguments.session_id)
+        document_paths.append(path.relative_to(root).as_posix())
+    report = check_module_closed_questions(root, arguments.provider, tuple(document_paths), arguments.session_id)
     run = report.run
     for finding in report.findings:
         print(f"{finding.path}: {finding.check_id} {finding.message}")
@@ -267,7 +268,7 @@ def _closed_questions(root: Path, arguments: argparse.Namespace) -> int:
         f"{run.failed_requests} failed, {run.withheld_requests} withheld), {len(run.owed)} owed to the session's review agents"
     )
     if run.owed:
-        brief = report_path(root, datetime.date.today(), f"closed-questions-{arguments.provider}.md")
+        brief = report_path(root, utc_today(), f"closed-questions-{arguments.provider}.md")
         brief.write_text(owed_brief(report), encoding="utf-8")
         print(f"Owed to a review agent, with each check's review-agent form: {brief}")
         if report.owed_run_path:
@@ -306,7 +307,7 @@ def _evaluate(root: Path, arguments: argparse.Namespace) -> int:
 
 def _write_fixture_tasks(root: Path, guardrail_slug: str, fixtures_directory: str, fixtures: list[GuardrailFixture]) -> int:
     reviewer = fixture_reviewer(root, guardrail_slug)
-    directory = report_path(root, datetime.date.today(), f"{guardrail_slug}.fixtures")
+    directory = report_path(root, utc_today(), f"{guardrail_slug}.fixtures")
     directory.mkdir(exist_ok=True)
     for fixture in fixtures:
         task_path = directory / task_file_name(fixture)
@@ -326,7 +327,7 @@ def _run_fixtures(root: Path, arguments: argparse.Namespace) -> int:
         fixture_reviewer(root, arguments.guardrail)
         outcomes = scored_answers(fixtures, Path(arguments.answers))
     report = render_outcomes(arguments.guardrail, arguments.mode, outcomes)
-    path = report_path(root, datetime.date.today(), f"{arguments.guardrail}.fixtures.{arguments.mode}.md")
+    path = report_path(root, utc_today(), f"{arguments.guardrail}.fixtures.{arguments.mode}.md")
     path.write_text(report, encoding="utf-8")
     print(hit_rate(outcomes).render())
     print(path)
@@ -366,7 +367,7 @@ def _parser() -> argparse.ArgumentParser:
     _since_reviewed_head_argument(scope)
     context = commands.add_parser(
         "write-context",
-        help="ask the standard module closed-question guardrails of the changed records, then write the review context "
+        help="ask the standard module closed-question guardrails of the changed documents, then write the review context "
         "every reviewer reads first",
     )
     context.add_argument("--session-id", help="record what is owed to a review agent as a run this session owes")
@@ -388,11 +389,11 @@ def _parser() -> argparse.ArgumentParser:
     _since_reviewed_head_argument(hybrid)
     questions = commands.add_parser(
         "closed-questions",
-        help="run a standard module's closed-question guardrails on records: the service where permitted, review agents otherwise",
+        help="run a standard module's closed-question guardrails on documents: the service where permitted, review agents otherwise",
     )
     questions.add_argument("--provider", required=True, help="the standard module's closed-question provider, by its slug")
     questions.add_argument("--session-id", help="record what is owed to a review agent as a run this session owes")
-    questions.add_argument("files", nargs="+", help="the records to check")
+    questions.add_argument("files", nargs="+", help="the documents to check")
     comparison = commands.add_parser("compare", help="set a hybrid report beside the agentic findings, or beside a fix commit")
     comparison.add_argument("hybrid_report", help="a run-hybrid report (JSON)")
     against = comparison.add_mutually_exclusive_group(required=True)

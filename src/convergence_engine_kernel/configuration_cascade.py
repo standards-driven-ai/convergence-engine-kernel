@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 
 # Reads one repository-relative configuration file: its parsed mapping, or None when the file does not exist.
 ReadConfiguration = Callable[[str], Mapping[str, Any] | None]
@@ -30,11 +30,11 @@ def governing_files(file_name: str, path: str) -> list[str]:
 
 def _cascading_values(file_path: str, configuration: Mapping[str, Any], cascading_keys: frozenset[str], at_root: bool) -> dict[str, Any]:
     if not isinstance(configuration, Mapping):
-        raise MalformedRecord(f"{file_path} must be a mapping")
+        raise MalformedDocument(f"{file_path} must be a mapping")
     if not at_root:
         others = sorted(str(key) for key in configuration if key not in cascading_keys)
         if others:
-            raise MalformedRecord(
+            raise MalformedDocument(
                 f"{file_path}: a subdirectory's file holds only keys that cascade ({', '.join(sorted(cascading_keys))}); "
                 f"it holds {', '.join(others)}"
             )

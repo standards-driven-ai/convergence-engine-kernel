@@ -2,16 +2,16 @@
 backlog_item_uuid: 8f6c7b76-bd18-43d4-8b21-9ae167dddac1
 backlog_item_slug: engine-review-template-names-whose-selection-it-starts-from
 title: "The engine review template's starting selection does not cite its owner"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [debt]
 discovered_on: 2026-12-09
-discovered_by: "A kernel session, on a maintainer's direction, 2026-12-09"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 42f35593-6673-4d15-a76c-0be0a732f322, document_title: "Engine Delegate", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The next change to templates/engine-repository/dot-engine-review.yaml.tmpl"
 concerns: [sourcing]
-related_records:
-  - {record_kind: decision, record_uuid: 10937579-5e30-42bf-afdb-15a37b226512, record_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: 10937579-5e30-42bf-afdb-15a37b226512, document_title: "Statements about the outside world are cited to the party that owns them, and a guardrail checks it"}
 ---
 
 # The engine review template's starting selection does not cite its owner
@@ -25,6 +25,8 @@ related_records:
 `decision:2026-12-08-statements-about-the-outside-world-are-cited-to-their-owner` puts configuration comments under the sourcing standard. Once the kernel's selection changes, an engine's copy says it is the kernel's selection when it no longer is.
 
 ## Context to Resume
+
+Found during: A kernel session, on a maintainer's direction, 2026-12-09.
 
 - The comment sits above `guardrails:` in the template, so every engine scaffolded from it carries the comment.
 

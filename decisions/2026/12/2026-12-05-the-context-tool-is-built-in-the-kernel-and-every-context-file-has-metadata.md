@@ -2,20 +2,20 @@
 decision_uuid: 9241613d-8b3e-4a41-92e3-679ec4791f24
 decision_slug: 2026-12-05-the-context-tool-is-built-in-the-kernel-and-every-context-file-has-metadata
 title: "The context tool is built in the kernel now, and every kind of file holding context has a template with metadata"
-record_schema_version: 1
-scope: repository
+document_schema_version: 4
+scope: {scope_kind: repository-wide}
 decided_on: 2026-12-05
 concerns: [efficiency, documentation]
-ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z"}
-related_records:
-  - {record_kind: backlog_item, record_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, record_title: "Source records: a form, a source field, a template per form, and research management"}
+ratified: {member_uuid: d34b098e-07cd-4331-9010-6bf509f0f0dc, capability: ratify-decision, ratified_on: 2026-12-08, stated_at: "2026-12-08T22:11:32Z", corrected_in: [5903f34815353606e49736009b6df79f1515201b]}
+cites_backlog_items:
+  - {document_kind: backlog_item, document_uuid: 8e958df6-3068-4f1a-8bb6-3fdb129b84f0, document_title: "Source documents: a form, a source field, a template per form, and research management"}
 ---
 
 # The context tool is built in the kernel now, and every kind of file holding context has a template with metadata
 
 ## Challenge Statement
 
-The context tool, `engine-context-retrieval`, was planned for the kernel only as a stretch item that could be cut, though a working version of it already existed. An audit of 2026-12-04 found over 360 Markdown files with no metadata the tool could use (`backlog:source-records`, Audit), so even a built tool could find them only by their text.
+The context tool, `engine-context-retrieval`, was planned for the kernel only as a stretch item that could be cut, though a working version of it already existed. An audit of 2026-12-04 found over 360 Markdown files with no metadata the tool could use (`backlog:source-documents`, Audit), so even a built tool could find them only by their text.
 
 ## Decision
 
@@ -27,7 +27,7 @@ The context tool, `engine-context-retrieval`, was planned for the kernel only as
 
 There was no reason to defer it. A working version already existed, so the cost of building it was known, while every engine launched without it would find its context by memory or guesswork, which is the variance the engines exist to remove. Building it now means every engine finds context the same way from the start.
 
-A tool is only as good as what it can see. A file without metadata can be found only by its text, so a search for a kind of record, a subject or a standing misses it. Giving every kind of context file a template with defined metadata is what lets the tool find each file when it is needed, and the audit shows the gap is large enough to need the rule.
+A tool is only as good as what it can see. A file without metadata can be found only by its text, so a search for a kind of document, a subject or a standing misses it. Giving every kind of context file a template with defined metadata is what lets the tool find each file when it is needed, and the audit shows the gap is large enough to need the rule.
 
 The goal bounds both choices: agents should find all the context they need in few turns and few tokens, and no search mechanism may ever hide relevant context from them. Efficiency is pursued through better ranking and narrower results, never by blocking an agent from context. The search methods themselves are left to the consideration on how the tool searches.
 

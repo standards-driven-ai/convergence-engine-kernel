@@ -1,7 +1,7 @@
 """What the review context tells reviewers about the files a change touches, answered by the index in one pass.
 
-Every reviewer would otherwise search for the same owners: what governs each changed file, what each newly cited record
-is, and what cites a record the change renames or removes. The answers are complete over what the files state, so they
+Every reviewer would otherwise search for the same owners: what governs each changed file, what each newly cited document
+is, and what cites a document the change renames or removes. The answers are complete over what the files state, so they
 go to the reviewers whole.
 """
 
@@ -17,15 +17,15 @@ from convergence_engine_kernel.tool_commands import runnable
 
 GOVERNANCE_TIERS = (relations.STATED, relations.BY_KIND)
 KIND_NAMED = re.compile(r"declared for every \w+")  # one reason serves files of several kinds
-TYPED_FIELD_MARK = "§ front matter"  # a governing record names the file in a typed field, not only in prose
+TYPED_FIELD_MARK = "§ front matter"  # a governing document names the file in a typed field, not only in prose
 CITED_BY_LISTED = 15
-# Files whose text cites records; in code and tests an ID is data (a fixture, a message), not a citation.
+# Files whose text cites documents; in code and tests an ID is data (a fixture, a message), not a citation.
 CITING_SUFFIXES = (
     ".md",
     ".yaml",
     ".yml",
     ".tmpl",
-)  # past this, a changed record's citing files are counted and the command that lists them is given
+)  # past this, a changed document's citing files are counted and the command that lists them is given
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,7 @@ def _governing(reader: relations.Reader, changed: Iterable[ChangedPath]) -> list
             continue
         for member in relations.governs(reader, document).members:
             if member.tier in GOVERNANCE_TIERS or (member.tier == relations.NAMES_IT and TYPED_FIELD_MARK in member.why):
-                reason = KIND_NAMED.sub("declared for every record of its kind", member.why)
+                reason = KIND_NAMED.sub("declared for every document of its kind", member.why)
                 why, files = governed_by.setdefault((member.path, member.section), (f"{member.tier}: {reason}", []))
                 files.append(change.path)
     lines = []
@@ -91,11 +91,11 @@ def _newly_cited(reader: relations.Reader, changed: Iterable[ChangedPath]) -> li
                     + f", added in {_short(change.path)}"
                 )
             elif not UUID.fullmatch(reference):
-                lines.append(f"- {reference} names no record here, added in {_short(change.path)}")
+                lines.append(f"- {reference} names no document here, added in {_short(change.path)}")
     return lines
 
 
-def _citing_changed_records(reader: relations.Reader, changed: Iterable[ChangedPath], command: str) -> list[str]:
+def _citing_changed_documents(reader: relations.Reader, changed: Iterable[ChangedPath], command: str) -> list[str]:
     lines = []
     for change in changed:
         if change.deleted or change.old_path:
@@ -107,15 +107,17 @@ def _citing_changed_records(reader: relations.Reader, changed: Iterable[ChangedP
                 lines.append(f"- {gone_id} ({verb}) is still cited by: " + ", ".join(_short(p) for p in answer.paths))
             continue
         document = reader.by_path(change.path)
-        if document is None or document.record_id is None:
+        if document is None or document.document_id is None:
             continue
         citing = relations.cited_by(reader, document).paths
         if not citing:
             continue
         if len(citing) <= CITED_BY_LISTED:
-            lines.append(f"- {document.record_id} is cited by: " + ", ".join(_short(p) for p in citing))
+            lines.append(f"- {document.document_id} is cited by: " + ", ".join(_short(p) for p in citing))
         else:
-            lines.append(f"- {document.record_id} is cited by {len(citing)} files: `{command} cited-by {document.record_id}` lists them")
+            lines.append(
+                f"- {document.document_id} is cited by {len(citing)} files: `{command} cited-by {document.document_id}` lists them"
+            )
     return lines
 
 
@@ -130,7 +132,7 @@ def reviewer_context_lines(root: Path, changed: list[ChangedPath]) -> list[str]:
         reader = relations.Reader(index.conn, index.catalog, index.declared_by_module)
         governing = _governing(reader, changed)
         cited = _newly_cited(reader, changed)
-        citing = _citing_changed_records(reader, changed, command)
+        citing = _citing_changed_documents(reader, changed, command)
     finally:
         index.conn.close()
     return [
@@ -141,11 +143,11 @@ def reviewer_context_lines(root: Path, changed: list[ChangedPath]) -> list[str]:
         "",
         *(governing or ["Nothing the files state."]),
         "",
-        "### Records the Change Newly Cites",
+        "### Documents the Change Newly Cites",
         "",
         *(cited or ["None."]),
         "",
-        "### What Cites the Changed Records",
+        "### What Cites the Changed Documents",
         "",
-        *(citing or ["Nothing cites a changed record."]),
+        *(citing or ["Nothing cites a changed document."]),
     ]

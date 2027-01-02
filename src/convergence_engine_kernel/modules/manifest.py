@@ -10,9 +10,10 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.migrations.steps import OLDER_SHAPE_HINT
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
+from convergence_engine_kernel.releases import RELEASE_TAG_PATTERN
 
 MANIFEST_FILE = "module.yaml"
 SUPPORTED_PROVIDER_API_VERSIONS = frozenset({1})
@@ -46,12 +47,11 @@ DOMAIN_KEY = "domain"
 _PROVIDED_TYPE_KEYS = frozenset({"type_slug", "acting_engine_slugs"})
 _FULFILMENT_KEYS = frozenset({"type_slug", "engine_slug"})
 _OPTIONAL_FULFILMENT_KEYS = frozenset({"variant_slug"})
-# A standard module is released at the tag `{module_slug}-{MAJOR.MINOR.PATCH}`; the version is read from the tag, never a file.
-RELEASE_TAG_PATTERN = re.compile(r"^(?P<module_slug>[a-z0-9]+(?:-[a-z0-9]+)*)-(?P<version>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$")
+# A standard module is released at the tag `{module_slug}-v{MAJOR.MINOR.PATCH}`; the version is read from the tag, never a file.
 _REFERENCE_KEYS = frozenset({"module_uuid", "module_slug"})
 _CONDITIONAL_PART_KEYS = frozenset({"facet_instance_slug"})
 _OPTIONAL_CONDITIONAL_PART_KEYS = frozenset({"cites_modules"})
-_PROVIDES_KEYS = frozenset({"record_kinds", "templates", "check_providers", "closed_question_providers", "guardrails", "procedures"})
+_PROVIDES_KEYS = frozenset({"document_kinds", "templates", "check_providers", "closed_question_providers", "guardrails", "procedures"})
 _PROVIDER_KEYS = frozenset({"provider_slug", "provider_api_version", "python_path", "entry_point", "check_ids"})
 _CLOSED_QUESTION_PROVIDER_KEYS = frozenset(
     {"provider_slug", "provider_api_version", "python_path", "plan_entry_point", "conclude_entry_point", "check_ids"}
@@ -155,7 +155,7 @@ class ModuleManifest:
     fills_slots: tuple[str, ...]  # the jobs this standard does; how many may fill one is the slot's cardinality
     classifications: tuple[tuple[str, tuple[str, ...]], ...]  # (`domain` or a sub-classification, its values), as written
     requires: tuple[ModuleReference, ...]
-    record_kinds: str | None  # module-relative path of its record-kinds declaration
+    document_kinds: str | None  # module-relative path of its document-kinds declaration
     templates: tuple[str, ...]
     check_providers: tuple[CheckProviderDeclaration, ...]
     guardrails: tuple[str, ...]
@@ -204,7 +204,7 @@ class ModuleManifest:
 
     def provided_paths(self) -> tuple[str, ...]:
         """Every file the manifest says the standard module holds."""
-        kinds = (self.record_kinds,) if self.record_kinds else ()
+        kinds = (self.document_kinds,) if self.document_kinds else ()
         programs = tuple(provider.program for provider in self.check_providers) + tuple(
             program for provider in self.closed_question_providers for program in provider.programs
         )
@@ -280,8 +280,8 @@ def _provides_problems(value: Any) -> list[str]:
     if not isinstance(value, dict) or not set(value) <= _PROVIDES_KEYS:
         return [f"provides holds only {', '.join(sorted(_PROVIDES_KEYS))}"]
     problems = []
-    if "record_kinds" in value and not is_module_relative_path(value["record_kinds"]):
-        problems.append("provides.record_kinds is the path of the standard module's record-kinds declaration")
+    if "document_kinds" in value and not is_module_relative_path(value["document_kinds"]):
+        problems.append("provides.document_kinds is the path of the standard module's document-kinds declaration")
     for key in ("templates", "guardrails", "procedures"):
         if key in value:
             problems.extend(_path_list_problems(value[key], f"provides.{key}"))
@@ -323,7 +323,7 @@ def _provides_problems(value: Any) -> list[str]:
 def _identity_problems(raw: dict[str, Any], standings: frozenset[str]) -> list[str]:
     problems = []
     if uuid_version(raw["module_uuid"]) != MODULE_UUID_VERSION:
-        problems.append(f"module_uuid must be a lowercase version {MODULE_UUID_VERSION} UUID, minted by engine-record mint-uuid standing")
+        problems.append(f"module_uuid must be a lowercase version {MODULE_UUID_VERSION} UUID, minted by engine-document mint-uuid standing")
     if not _is_slug(raw["module_slug"]):
         problems.append("module_slug is lowercase words joined by hyphens")
     for key in ("module_name", "module_purpose"):
@@ -514,7 +514,7 @@ def parse_manifest(raw: dict[str, Any]) -> ModuleManifest:
         fills_slots=tuple(raw.get("fills_slots", [])),
         classifications=tuple((key, tuple(values)) for key, values in raw.get("classifications", {}).items()),
         requires=tuple(_reference(entry) for entry in raw.get("requires", [])),
-        record_kinds=provides.get("record_kinds"),
+        document_kinds=provides.get("document_kinds"),
         templates=tuple(provides.get("templates", [])),
         check_providers=tuple(
             CheckProviderDeclaration(
@@ -561,4 +561,4 @@ def parse_manifest(raw: dict[str, Any]) -> ModuleManifest:
 def release_version(module_slug: str, rev: str) -> str | None:
     """The version a standard module's release tag carries; None for a commit, or a tag that is not this standard module's release."""
     match = RELEASE_TAG_PATTERN.match(rev)
-    return match.group("version") if match and match.group("module_slug") == module_slug else None
+    return match.group("version") if match and match.group("released_slug") == module_slug else None

@@ -1,0 +1,39 @@
+# A review-battery run (guideline:review-battery § Run Log). Written by `engine-review new-run-log`; add each catch
+# (a finding that led to a change) before committing, then never edit it.
+run_log_uuid: 01a2d611-5bd7-7235-946c-cbaccacac5af
+ran_at: 2027-01-02T11:02:00Z
+branch: r10-reorder
+mode: agentic
+reviewed_head: 06be67a40b5857bb2f11f3d882f0c9609af8e91f
+reviewed_since: 9b8442d09db305418aebeb8a60acbd682271ffbc
+lint:
+  findings: {}
+guardrails:
+  ran:
+  - decision-retrospective
+  - explain-back
+  - external-claims
+  - intake-completeness
+  - privacy-and-forbidden-names
+  - ratification-backing
+  - reference-integrity
+  - reference-semantics
+  - ruling-conformance
+  - standard-form
+  - standards-conformance
+  - token-efficiency
+  - versioning-semantics
+  not_applicable:
+  - hidden-choice
+catches:
+  - {by: token-efficiency, class: advisory, note: "guideline lead-in pointed at the workspace-source paragraph twice; cut"}
+  - {by: token-efficiency, class: advisory, note: "workspace-source paragraph said not built yet twice; said once"}
+  - {by: reference-integrity, class: violation, note: "workspace-source rule cited its Decision, not its owner; cites the registry's source section"}
+  - {by: decision-retrospective, class: advisory, note: "the context tool's refusal said to be unbuilt; arrives with the source-forms change"}
+  - {by: decision-retrospective, class: violation, note: "the working session not being a check cited nothing; cites the check-kinds Decision"}
+  - {by: standards-conformance, class: violation, note: "clearance item said no private information reaches a model; narrowed to sources"}
+  - {by: standards-conformance, class: violation, note: "clearance item named a flag and a refusal this branch lacks; says they are not built here"}
+  - {by: standards-conformance, class: violation, note: "missing-branch item gave no resolvable reference; cites its run log"}
+  - {by: standards-conformance, class: advisory, note: "missing-branch item left the guideline it would change out of its header; cited"}
+  - {by: standards-conformance, class: advisory, note: "absent-branch test pins the gap; names the item that may change it"}
+  - {by: ratification-backing, class: advisory, note: "replacing-rule item said the source-sealing Change no longer calls its Decision unratified; it still does"}

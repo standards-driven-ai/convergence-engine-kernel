@@ -2,16 +2,16 @@
 backlog_item_uuid: bc4b2234-bff5-45cf-8537-1f7d94d529a0
 backlog_item_slug: model-and-harness-support
 title: "Engines that state the models they were tested with, and models accepted by sample cases"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [gap]
 discovered_on: 2026-11-25
-discovered_by: "Planning, 2026-11-25"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "The first live run of a non-Claude model on OpenCode, or the open-source release"
 concerns: [guardrails, repository-structure]
-related_records:
-  - {record_kind: decision, record_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, record_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
+cites_decisions:
+  - {document_kind: decision, document_uuid: e3bac729-a027-4235-88ed-33ad12ddb359, document_title: "The review battery is a kernel tool, and each repository selects its guardrails"}
 ---
 
 # Engines that state the models they were tested with, and models accepted by sample cases
@@ -35,6 +35,8 @@ Remaining:
 More people can test and use convergence engines if the engines are not tied to one provider. A stated test record tells a member what to expect before they rely on an untested model, and `guideline:harness-support` counts a harness supported only once its models have been tested with the engines.
 
 ## Context to Resume
+
+Found during: Planning, 2026-11-25.
 
 - First end-to-end test of Kimi on OpenCode (2026-12-08): not run. OpenCode v2.4.4 is installed, but its only provider here is OpenCode's own free models (`opencode models`); `--model moonshotai/kimi-k3.1-pro` is refused (`Model unavailable`). What a maintainer sets up, with no key in any file:
   - A Moonshot AI API key, given to OpenCode either through `opencode auth login`, choosing Moonshot AI (stored in OpenCode's own credential store) or as `MOONSHOT_API_KEY` in the shell that starts OpenCode. The models.dev catalog OpenCode reads names provider `moonshotai`, that variable, base URL `https://api.moonshot.ai/v1`, and model `kimi-k3.1-pro` (github.com/anomalyco/models.dev `providers/moonshotai/provider.toml` and `models/`, read 2026-12-08); opencode.ai/docs/providers has no Moonshot section (read 2026-12-08).

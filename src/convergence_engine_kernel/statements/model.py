@@ -1,8 +1,8 @@
 """A signed statement: the file that makes a member's mark count (`guideline:members-and-grants` § Signed Statements).
 
-Pure. A statement names its member and, for each record it covers, the digest of the record's bytes before the request
-and after it (null where the record is absent), and the statement that last covered it. The member signs the
-statement's exact bytes with an SSH key their member record lists; the signature sits beside it, `{statement}.sig`.
+Pure. A statement names its member and, for each document it covers, the digest of the document's bytes before the request
+and after it (null where the document is absent), and the statement that last covered it. The member signs the
+statement's exact bytes with an SSH key their member document lists; the signature sits beside it, `{statement}.sig`.
 """
 
 import datetime
@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.identity import uuid_version
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
@@ -25,9 +25,9 @@ _STATEMENT_PATH = re.compile(r"^statements/\d{4}-\d{2}-\d{2}-\d{4}-[0-9a-f-]{36}
 
 
 @dataclass(frozen=True)
-class CoveredRecord:
+class CoveredDocument:
     path: str
-    before_sha256: str | None  # null: the record did not exist before the request
+    before_sha256: str | None  # null: the document did not exist before the request
     after_sha256: str | None  # null: the request removes it
     previous_statement_uuid: str | None  # the statement that last covered it; written now, checked once the chain is built
 
@@ -37,11 +37,11 @@ class Statement:
     statement_uuid: str
     member_uuid: str
     made_at: datetime.datetime
-    covers: tuple[CoveredRecord, ...]
+    covers: tuple[CoveredDocument, ...]
 
 
 def digest(data: bytes | None) -> str | None:
-    """The SHA-256 of a record's stored bytes, or None when it does not exist."""
+    """The SHA-256 of a document's stored bytes, or None when it does not exist."""
     return hashlib.sha256(data).hexdigest() if data is not None else None
 
 
@@ -56,24 +56,24 @@ def statement_path(statement_uuid: str, made_at: datetime.datetime) -> str:
 def _optional_sha(value: Any, where: str) -> str | None:
     if value is None or (isinstance(value, str) and _SHA256.match(value)):
         return value
-    raise MalformedRecord(f"{where} is null or a lowercase SHA-256 in hex")
+    raise MalformedDocument(f"{where} is null or a lowercase SHA-256 in hex")
 
 
-def _covered(raw: Any, position: int) -> CoveredRecord:
+def _covered(raw: Any, position: int) -> CoveredDocument:
     where = f"covers entry {position}"
     if not isinstance(raw, dict) or list(raw) != list(COVERED_FIELDS):
-        raise MalformedRecord(f"{where} holds {', '.join(COVERED_FIELDS)}, in that order")
+        raise MalformedDocument(f"{where} holds {', '.join(COVERED_FIELDS)}, in that order")
     path = raw["path"]
     if not isinstance(path, str) or not path or path.startswith("/") or ".." in path.split("/"):
-        raise MalformedRecord(f"{where}: path is a repository path")
+        raise MalformedDocument(f"{where}: path is a repository path")
     before = _optional_sha(raw["before_sha256"], f"{where}: before_sha256")
     after = _optional_sha(raw["after_sha256"], f"{where}: after_sha256")
     if before is None and after is None:
-        raise MalformedRecord(f"{where}: a record that exists neither before nor after is never covered")
+        raise MalformedDocument(f"{where}: a document that exists neither before nor after is never covered")
     previous = raw["previous_statement_uuid"]
     if previous is not None and uuid_version(previous) != 4:
-        raise MalformedRecord(f"{where}: previous_statement_uuid is null or a statement's UUID")
-    return CoveredRecord(path, before, after, previous)
+        raise MalformedDocument(f"{where}: previous_statement_uuid is null or a statement's UUID")
+    return CoveredDocument(path, before, after, previous)
 
 
 def parse_statement(text: str) -> Statement:
@@ -81,11 +81,11 @@ def parse_statement(text: str) -> Statement:
     try:
         raw = load_yaml(text)
     except YAMLError as error:
-        raise MalformedRecord(f"does not parse: {str(error).splitlines()[0]}") from None
+        raise MalformedDocument(f"does not parse: {str(error).splitlines()[0]}") from None
     if not isinstance(raw, dict) or list(raw) != list(STATEMENT_FIELDS):
-        raise MalformedRecord(f"holds {', '.join(STATEMENT_FIELDS)}, in that order")
+        raise MalformedDocument(f"holds {', '.join(STATEMENT_FIELDS)}, in that order")
     if uuid_version(raw["statement_uuid"]) != 4 or uuid_version(raw["member_uuid"]) != 4:
-        raise MalformedRecord("statement_uuid and member_uuid are lowercase version 4 UUIDs")
+        raise MalformedDocument("statement_uuid and member_uuid are lowercase version 4 UUIDs")
     made_at = raw["made_at"]
     if isinstance(made_at, str):
         try:
@@ -93,13 +93,13 @@ def parse_statement(text: str) -> Statement:
         except ValueError:
             made_at = None
     if not isinstance(made_at, datetime.datetime) or made_at.utcoffset() != datetime.timedelta(0):
-        raise MalformedRecord("made_at is a time in UTC, written with Z")
+        raise MalformedDocument("made_at is a time in UTC, written with Z")
     covers = raw["covers"]
     if not isinstance(covers, list) or not covers:
-        raise MalformedRecord("covers lists at least one record")
+        raise MalformedDocument("covers lists at least one document")
     entries = tuple(_covered(entry, position) for position, entry in enumerate(covers, start=1))
     if len({entry.path for entry in entries}) != len(entries):
-        raise MalformedRecord("covers names each path once")
+        raise MalformedDocument("covers names each path once")
     return Statement(raw["statement_uuid"], raw["member_uuid"], made_at, entries)
 
 

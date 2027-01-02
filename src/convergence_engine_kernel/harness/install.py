@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from convergence_engine_kernel.atomic_files import exclusive_lock, replace_atomically
-from convergence_engine_kernel.errors import KernelError, MalformedRecord
+from convergence_engine_kernel.commit_timezone import commit_timezone_for
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.group_configuration.reading import read_group_settings
 from convergence_engine_kernel.harness.definitions import (
@@ -32,6 +33,7 @@ from convergence_engine_kernel.harness.installations import (
     opencode_plugin_path,
     settings_text,
 )
+from convergence_engine_kernel.harness.local_settings import local_settings
 from convergence_engine_kernel.harness.model_grades import (
     GRADE_FALLBACK_ORDER_KEY,
     KERNEL_PINS_FILE,
@@ -39,6 +41,7 @@ from convergence_engine_kernel.harness.model_grades import (
     STANDARD_GRADE_KEY,
     UNAVAILABLE_MODELS_KEY,
     GradeModels,
+    GradePins,
     ResolvedGrade,
     grade_pins_from,
     merged_pins,
@@ -52,12 +55,12 @@ from convergence_engine_kernel.harness.renderers import (
     Gap,
     Rendered,
     is_rendered,
+    main_session_gaps,
     render_agent_files,
     render_skill,
 )
 from convergence_engine_kernel.kernel_data import kernel_data_root, read_kernel_file
 from convergence_engine_kernel.markdown import table_values
-from convergence_engine_kernel.review.git import main_checkout
 from convergence_engine_kernel.yaml_loading import YAMLError, load_yaml
 
 CREATED = "created"
@@ -86,21 +89,11 @@ def _read_yaml(path: Path, name: str) -> Any:
     try:
         return load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
     except YAMLError as error:
-        raise MalformedRecord(f"{name} does not parse: {str(error).splitlines()[0]}") from error
+        raise MalformedDocument(f"{name} does not parse: {str(error).splitlines()[0]}") from error
 
 
 def read_harness_config(root: Path) -> HarnessConfig:
     return harness_config_from(_read_yaml(root / CONFIG_FILE, CONFIG_FILE))
-
-
-def _local_config_paths(root: Path) -> list[Path]:
-    """The person's local files: the main checkout's, then a worktree's own, which adds to it."""
-    try:
-        checkout = main_checkout(root)
-    except KernelError:  # not a git repository: only its own file
-        checkout = root
-    directories = dict.fromkeys(directory.resolve() for directory in (checkout, root))
-    return [directory / LOCAL_CONFIG_FILE for directory in directories]
 
 
 def capability_grades() -> tuple[str, ...]:
@@ -112,28 +105,38 @@ def read_grade_models(root: Path) -> GradeModels:
     """The kernel's grade pins and standard grades with the repository's replacements, the models its person lists
     unavailable, and the direction the group has a grade with nothing available fall (`advanced.grade_fallback_order`)."""
     grades = capability_grades()
+    pins, standards = _pins_and_standard_grades(root, grades)
+    unavailable: dict[str, frozenset[str]] = {}
+    for _path, local in local_settings(root):
+        for harness, models in unavailable_models_from(
+            local.get(UNAVAILABLE_MODELS_KEY), f"{LOCAL_CONFIG_FILE}: {UNAVAILABLE_MODELS_KEY}"
+        ).items():
+            unavailable[harness] = unavailable.get(harness, frozenset()) | models
+    fallback_order = read_group_settings(root).configuration.setting(GRADE_FALLBACK_ORDER_KEY).value
+    return GradeModels(pins, standards, unavailable, grades, str(fallback_order))
+
+
+def _pins_and_standard_grades(root: Path, grades: tuple[str, ...]) -> tuple[GradePins, dict[str, str]]:
+    """The kernel's grade pins and standard grades, with the repository's replacements from its `.engine-harness.yaml`."""
     kernel_raw = load_yaml(read_kernel_file(KERNEL_PINS_FILE))
     if not isinstance(kernel_raw, dict) or set(kernel_raw) != {STANDARD_GRADE_KEY, MODEL_GRADES_KEY}:
-        raise MalformedRecord(f"the kernel's {KERNEL_PINS_FILE} holds {STANDARD_GRADE_KEY} and {MODEL_GRADES_KEY} only")
+        raise MalformedDocument(f"the kernel's {KERNEL_PINS_FILE} holds {STANDARD_GRADE_KEY} and {MODEL_GRADES_KEY} only")
     kernel = grade_pins_from(kernel_raw[MODEL_GRADES_KEY], f"{KERNEL_PINS_FILE}: {MODEL_GRADES_KEY}", grades)
     standards = standard_grades_from(kernel_raw[STANDARD_GRADE_KEY], f"{KERNEL_PINS_FILE}: {STANDARD_GRADE_KEY}", grades)
     repository_raw = _read_yaml(root / CONFIG_FILE, CONFIG_FILE)
     repository_raw = repository_raw if isinstance(repository_raw, dict) else {}
     repository = grade_pins_from(repository_raw.get(MODEL_GRADES_KEY), f"{CONFIG_FILE}: {MODEL_GRADES_KEY}", grades)
     standards |= standard_grades_from(repository_raw.get(STANDARD_GRADE_KEY), f"{CONFIG_FILE}: {STANDARD_GRADE_KEY}", grades)
-    unavailable: dict[str, frozenset[str]] = {}
-    for path in _local_config_paths(root):
-        local = _read_yaml(path, LOCAL_CONFIG_FILE)
-        if local is None:
-            continue
-        if not isinstance(local, dict) or set(local) - {UNAVAILABLE_MODELS_KEY}:
-            raise MalformedRecord(f"{path} holds {UNAVAILABLE_MODELS_KEY} only")
-        for harness, models in unavailable_models_from(
-            local.get(UNAVAILABLE_MODELS_KEY), f"{LOCAL_CONFIG_FILE}: {UNAVAILABLE_MODELS_KEY}"
-        ).items():
-            unavailable[harness] = unavailable.get(harness, frozenset()) | models
-    fallback_order = read_group_settings(root).configuration.setting(GRADE_FALLBACK_ORDER_KEY).value
-    return GradeModels(merged_pins(kernel, repository), standards, unavailable, grades, str(fallback_order))
+    return merged_pins(kernel, repository), standards
+
+
+def pinned_model_ids(root: Path) -> frozenset[str]:
+    """Every model ID the pins in force list, for any discipline, harness and grade: the kernel's `model-grades.yaml` with
+    the repository's replacements (guideline:model-pinning). A document names the model that made it from these."""
+    pins, _ = _pins_and_standard_grades(root, capability_grades())
+    return frozenset(
+        model for by_harness in pins.values() for by_grade in by_harness.values() for models in by_grade.values() for model in models
+    )
 
 
 @dataclass(frozen=True)
@@ -168,16 +171,17 @@ def _write_if_different(path: Path, text: str) -> str:
     return CREATED if existing is None else UPDATED
 
 
-def install_claude_code(path: Path) -> str:
-    """Merge the kernel's hooks into Claude Code's settings at `path`; a file that is not a JSON object is left as it is."""
+def install_claude_code(path: Path, commit_timezone: str) -> str:
+    """Merge the kernel's hooks, and `env.TZ` naming the zone commits are dated in, into Claude Code's settings at `path`;
+    a file that is not a JSON object is left as it is."""
     with exclusive_lock(path.parent):
         current = {}
         if path.is_file():
             try:
                 current = json.loads(path.read_text(encoding="utf-8"))
             except json.JSONDecodeError as error:
-                raise MalformedRecord(f"{path} is not JSON ({error}); fix it, then install again") from error
-        return _write_if_different(path, settings_text(merged_claude_code_settings(current)))
+                raise MalformedDocument(f"{path} is not JSON ({error}); fix it, then install again") from error
+        return _write_if_different(path, settings_text(merged_claude_code_settings(current, commit_timezone)))
 
 
 def install_opencode(path: Path) -> str:
@@ -205,7 +209,7 @@ def install_definitions(harness: str, directory: Path, rendered: list[Rendered])
     with exclusive_lock(directory):
         in_the_way = [str(directory / file.path) for file in rendered if not _ours_to_replace(directory / file.path)]
         if in_the_way:
-            raise MalformedRecord(
+            raise MalformedDocument(
                 f"not written by engine-harness install, so left as they are: {', '.join(in_the_way)}; move them, then install again"
             )
         installed = [Installed(harness, directory / file.path, _write_if_different(directory / file.path, file.text)) for file in rendered]
@@ -238,12 +242,13 @@ def install(root: Path, harnesses: list[str]) -> Installation:
     for harness in harnesses:
         if harness == CLAUDE_CODE:
             path = claude_code_settings_path(root)
-            installed.append(Installed(harness, path, install_claude_code(path)))
+            installed.append(Installed(harness, path, install_claude_code(path, commit_timezone_for(root))))
         else:
             path = opencode_plugin_path(root)
             installed.append(Installed(harness, path, install_opencode(path)))
         rendered = rendered_definitions(harness, definitions, config, grade_models)
         gaps += [gap for file in rendered for gap in file.gaps]
+        gaps += [gap for agent in definitions.agents for gap in main_session_gaps(harness, agent)]
         fallbacks += list(dict.fromkeys(file.resolved_grade for file in rendered if file.resolved_grade and file.resolved_grade.fell_back))
         installed += install_definitions(harness, harness_directory(harness, root), rendered)
     return Installation(installed, gaps, fallbacks)

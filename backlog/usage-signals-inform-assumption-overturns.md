@@ -2,17 +2,18 @@
 backlog_item_uuid: 088f9703-dda3-4431-99d7-886ee510960f
 backlog_item_slug: usage-signals-inform-assumption-overturns
 title: "Usage, feedback and metrics inform whether to ask before overturning an Assumption, and agents later run experiments under learned standards"
-record_schema_version: 1
-scope: repository
+document_schema_version: 6
+scope: {scope_kind: repository-wide}
 backlog_item_status: open
 categories: [idea]
 discovered_on: 2026-12-28
-discovered_by: "The maintainer's request, 2026-12-28"
+written_by: {engine_uuid: 0f63a40f-56d9-494f-82af-fbef5e8bc1bb, agent_definition: {document_kind: agent_definition, document_uuid: 945d12dd-eac2-4201-bdf7-7b4642cb93d1, document_title: "Engine Lead", version: v1+95da8a}, model: claude-opus-5-5, harness: claude-code, effort: medium, attested_in: {document_kind: attestation, document_uuid: 5ec64dcc-7127-4ad3-94e9-1e05313706aa, document_title: "What made this repository's earlier records"}}
 trigger: "Assumptions and the asks before overturning one are built and in use, and a repository has a source of usage, feedback or metric signals"
 concerns: [decision-records, session-conduct]
-related_records:
-  - {record_kind: guideline, record_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c, record_title: "Assumptions, Objections and Waivers"}
-  - {record_kind: backlog_item, record_uuid: 5ae25f4f-5710-4805-9d4e-3bae949c3e83, record_title: "Where a request is silent, an agent asks or records an assumption by the group's preference, and a recorded assumption reaches a person"}
+cites_guidelines:
+  - {document_kind: guideline, document_uuid: aeae9424-3d8c-472d-9b4b-d91c83391e5c, document_title: "Assumptions, Objections and Waivers"}
+cites_backlog_items:
+  - {document_kind: backlog_item, document_uuid: 5ae25f4f-5710-4805-9d4e-3bae949c3e83, document_title: "Where a request is silent, an agent asks or records an assumption by the group's preference, and a recorded assumption reaches a person"}
 ---
 
 # Usage, feedback and metrics inform whether to ask before overturning an Assumption, and agents later run experiments under learned standards
@@ -31,6 +32,8 @@ Two steps, the second after the first.
 - Experiments settle a user-experience question with evidence rather than an agent's guess, and running them under standards lets that happen without a person in each one.
 
 ## Context to Resume
+
+Found during: The maintainer's request, 2026-12-28.
 
 - From the maintainer's request 01a27cc1-6a21-72aa-b14b-cdf3a0253245.
 - What exists on the kernel's main: an Assumption records a gap filled without its owner, and is overruled when a later Decision or standard lists it in `retires` or `supersedes` (`guideline:assumptions-objections-and-waivers` § Assumptions, rule 6). Whether an agent asks before overturning one is not yet built; `backlog:a-recorded-assumption-reaches-a-person` covers asking or recording by the group's preference, and this backlog item builds on it.

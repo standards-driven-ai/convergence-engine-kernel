@@ -1,6 +1,6 @@
-"""Writing and signing a member's statement for the request in the working tree (`engine-record sign-statement`).
+"""Writing and signing a member's statement for the request in the working tree (`engine-document sign-statement`).
 
-The statement covers every record the request changes that needs this member's signature, with the digests of its
+The statement covers every document the request changes that needs this member's signature, with the digests of its
 bytes at the merge base and on disk, and names the statement that last covered each one.
 """
 
@@ -8,15 +8,15 @@ import datetime
 from collections.abc import Callable
 from pathlib import Path
 
+from convergence_engine_kernel.document_kinds import DocumentLocator
 from convergence_engine_kernel.errors import InvalidArgument
 from convergence_engine_kernel.identity import mint_standing_uuid
-from convergence_engine_kernel.record_kinds import RecordLocator
 from convergence_engine_kernel.review.git import WORKING_TREE, merge_base
 from convergence_engine_kernel.statements.coverage import requirements
 from convergence_engine_kernel.statements.gate import Members, bytes_at, changed_paths, last_statements, merged_statements
 from convergence_engine_kernel.statements.model import (
     STATEMENTS_DIRECTORY,
-    CoveredRecord,
+    CoveredDocument,
     Statement,
     digest,
     render_statement,
@@ -30,7 +30,7 @@ def sign_statement(
     base: str,
     member_uuid: str,
     key_path: Path,
-    kinds: RecordLocator,
+    kinds: DocumentLocator,
     members: Members,
     now: datetime.datetime,
     mint: Callable[[], str] = mint_standing_uuid,
@@ -50,7 +50,7 @@ def sign_statement(
         member_uuid,
         now.astimezone(datetime.UTC).replace(microsecond=0),
         tuple(
-            CoveredRecord(path, digest(bytes_at(root, start, path)), digest(bytes_at(root, WORKING_TREE, path)), previous.get(path))
+            CoveredDocument(path, digest(bytes_at(root, start, path)), digest(bytes_at(root, WORKING_TREE, path)), previous.get(path))
             for path in mine
         ),
     )

@@ -2,7 +2,7 @@
 registry_uuid: f08474f1-bad5-4b1c-a301-064b09226542
 registry_slug: registries
 title: "Vocabulary Registry Index"
-record_schema_version: 1
+document_schema_version: 2
 standing: active
 ---
 
@@ -31,9 +31,15 @@ Every closed vocabulary the kernel defines. Every engine reads these at the kern
 | `registry:member-statuses` | Member Statuses |
 | `registry:grant-bases` | Grant Bases |
 | `registry:grant-effects` | Grant Statement Effects |
-| `registry:grant-scopes` | Grant Scopes |
+| `registry:scope-kinds` | Scope Kinds |
 | `registry:configuration-option-tiers` | Configuration Option Tiers |
 | `registry:measures` | Measures |
 | `registry:pattern-types` | Pattern Types |
 | `registry:decision-forms` | Decision Forms |
 | `registry:gap-kinds` | Gap Kinds |
+| `registry:change-origins` | Change Origins |
+| `registry:change-effects` | Change Effects |
+| `registry:kept-relationship-field-names` | Kept Relationship Field Names |
+| `registry:loss-kinds` | Loss Kinds |
+| `registry:ask-answers` | Ask Answers |
+| `registry:source-forms` | Source Forms |

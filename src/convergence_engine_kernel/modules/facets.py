@@ -1,11 +1,11 @@
-"""Facets and conditional parts: which facet instances are in force, and which conditional parts of a record apply.
+"""Facets and conditional parts: which facet instances are in force, and which conditional parts of a document apply.
 
 A facet type is an axis of the work a standard is applied to (`payload-format`); a facet instance is one selected value
 of it (`payload-format-json`), seen once per item it applies to. Both are defined once, in a facet registry
 (`registries/facets.md`, in a standard module or the selecting repository): a level-2 heading per facet type, its
 definition, then its instances, each `{facet_type_slug}-{value}`. A standard module names the facet instances it
-asserts, requires and has conditional parts for; a conditional part is text of one record, kept at
-`conditional-parts/{facet_instance_slug}/{record path}` and applied only while its facet instance is in force
+asserts, requires and has conditional parts for; a conditional part is text of one document, kept at
+`conditional-parts/{facet_instance_slug}/{document path}` and applied only while its facet instance is in force
 (`artifact-types/registry.md` § Facets and Conditional Parts). Several instances of one facet type may be in force at
 once: each binds only the items it applies to.
 
@@ -17,12 +17,12 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from convergence_engine_kernel.errors import MalformedRecord
+from convergence_engine_kernel.document_kinds import SLUG_PATTERN
+from convergence_engine_kernel.errors import MalformedDocument
 from convergence_engine_kernel.front_matter import split_front_matter
 from convergence_engine_kernel.markdown import lines_outside_fences
 from convergence_engine_kernel.modules.manifest import ModuleManifest
 from convergence_engine_kernel.modules.statements import read_statements
-from convergence_engine_kernel.record_kinds import SLUG_PATTERN
 
 FACET_REGISTRY = "registries/facets.md"
 CONDITIONAL_PARTS_DIRECTORY = "conditional-parts"
@@ -124,7 +124,7 @@ def facet_registry_problems(text: str) -> tuple[FacetRegistry, list[str]]:
 def parse_facet_registry(text: str, label: str) -> FacetRegistry:
     registry, problems = facet_registry_problems(text)
     if problems:
-        raise MalformedRecord(f"{label}: " + "; ".join(problems))
+        raise MalformedDocument(f"{label}: " + "; ".join(problems))
     return FacetRegistry(
         tuple(FacetTypeDefinition(row.facet_type_slug, row.definition, label) for row in registry.facet_types),
         tuple(
@@ -136,14 +136,14 @@ def parse_facet_registry(text: str, label: str) -> FacetRegistry:
 
 @dataclass(frozen=True)
 class PartLocation:
-    """Where a file under `conditional-parts/` belongs: its facet instance and the record it extends."""
+    """Where a file under `conditional-parts/` belongs: its facet instance and the document it extends."""
 
     facet_instance_slug: str
-    record_path: str
+    document_path: str
 
 
 def part_location(module_relative: str) -> PartLocation | None:
-    """The facet instance and record of a conditional part's path; None for a path that is not one."""
+    """The facet instance and document of a conditional part's path; None for a path that is not one."""
     parts = PurePosixPath(module_relative).parts
     if len(parts) < 3 or parts[0] != CONDITIONAL_PARTS_DIRECTORY:
         return None
@@ -187,9 +187,9 @@ def applied_paths(paths: Iterable[str], in_force: Collection[str]) -> tuple[str,
     return (*(path for path in paths if is_core_path(path)), *applied_part_paths(paths, in_force))
 
 
-def record_with_parts(record_text: str, parts: Sequence[tuple[PartLocation, str]]) -> str:
-    """A record's text with each applied conditional part appended, its own heading kept, under a line saying why."""
-    pieces = [record_text.rstrip("\n")]
+def document_with_parts(document_text: str, parts: Sequence[tuple[PartLocation, str]]) -> str:
+    """A document's text with each applied conditional part appended, its own heading kept, under a line saying why."""
+    pieces = [document_text.rstrip("\n")]
     for location, text in parts:
         lines = text.strip("\n").splitlines()
         note = f"*Conditional part, in force while the facet instance `{location.facet_instance_slug}` is.*"
@@ -201,13 +201,13 @@ def record_with_parts(record_text: str, parts: Sequence[tuple[PartLocation, str]
 
 def applied_markdown(files: Mapping[str, str], in_force: Collection[str]) -> dict[str, str]:
     """A module's Markdown as a session is handed it: each core file, its applied parts appended."""
-    parts_by_record: dict[str, list[tuple[PartLocation, str]]] = {}
+    parts_by_document: dict[str, list[tuple[PartLocation, str]]] = {}
     for path in applied_part_paths(files, in_force):
         location = part_location(path)
         if location is not None:
-            parts_by_record.setdefault(location.record_path, []).append((location, files[path]))
+            parts_by_document.setdefault(location.document_path, []).append((location, files[path]))
     return {
-        path: record_with_parts(text, parts_by_record[path]) if path in parts_by_record else text
+        path: document_with_parts(text, parts_by_document[path]) if path in parts_by_document else text
         for path, text in files.items()
         if is_core_path(path)
     }
