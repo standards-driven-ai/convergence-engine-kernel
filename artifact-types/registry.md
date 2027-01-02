@@ -65,6 +65,7 @@ governed_by:
   - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Fact"}
   - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources", backs_section: "Kinds"}
   - {document_kind: decision, document_uuid: e9c8197c-157c-4585-bd4a-95747c5a034d, document_title: "A source is sealed once it reaches the default branch, and is checked in full before", backs_section: "Source"}
+  - {document_kind: decision, document_uuid: e2edbef0-5fb1-4f46-9aa9-91857558d348, document_title: "A source names no document it bears on, since links point one way", backs_section: "Source"}
 ---
 
 # Document Kinds and the Document Header
