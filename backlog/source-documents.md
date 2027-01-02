@@ -22,7 +22,7 @@ cites_backlog_items:
 
 1. **`source_form`**: one value saying what a source is, as stored, from a starter list of eight (`conversation-record`, `working-document`, `outbound-text`, `surface-capture`, `research-report`, `statement`, `compilation`, `received-document`), each with what it is and is not, tie-breaks, and invented examples. A source that fits no form signals a form to consider adding, not a gap to leave. A ninth form, for a **test result**, is added with them: the result of a test cited under `guideline:sourcing-and-citation` § Where No Documentation Says, Test, holding the date, the tool and its version, the steps and the outcome, so a test result is kept as a source and cited as one.
 2. **A template per form**, with the variation each form allows, so a source's information is not missing needlessly and agents work with sources reliably.
-3. **A required `source` field on every source document**: where the information came from. A URL, or a section of a page, with the time it was read; a physical item; a member's statement with its time; and so on.
+3. **A required `obtained_from` field on every source document**: where the information came from. A URL, or a section of a page, with the time it was read; a physical item; a member's statement with its time; and so on.
 4. **Subjects**: what a source is about is said by the documents that cite it, since a source names no document it bears on (`decision:2027-01-02-a-source-names-no-document-it-bears-on`), plus optional topics from a list each workspace owns. No shared topic list.
 5. **Pulled by the context tool**: `engine-context-retrieval` finds sources by form, topic and the documents that cite them.
 6. **Fading, with a standing**: sources drop out of usual context requests unless relevant, and each carries a status or framing that says how far it may be relied on, so a discarded thought never resurfaces as guidance.
@@ -31,7 +31,7 @@ cites_backlog_items:
 ## Why It Matters
 
 - **Templates** keep a source's information from going missing needlessly and let agents work with sources reliably; they let the context tool pull sources as needed, which is part of why this work started.
-- **The `source` field** is valuable for later overturning, by newer research, market data or a member's developed view. Sources also let research be reused rather than redone, and updated over time.
+- **The `obtained_from` field** is valuable for later overturning, by newer research, market data or a member's developed view. Sources also let research be reused rather than redone, and updated over time.
 - **Fading and standing:** sources are information as met at a point in time. They may be drawn from but do not lead the work; standards drive the work. Discarded rambling thoughts must not rise as ghosts in later context.
 - **Timing:** do not wait until after launch. Push the foundation through to the point the software engines are being built, then build this in parallel, aiming for before launch.
 
@@ -47,9 +47,9 @@ Of what stayed open then, standing and fading, the privacy gate, a template per 
 
 Built as the kind's second part, each under a Decision drafted for the maintainer's approval:
 
-- **A template per form over one base, and the ninth form** (`decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`): a template part per form, appended to the base's front matter, and `test-result` with `tested_on`, `tested_tool`, `tested_tool_version` and `test_steps`.
+- **A template per form over one base, and the ninth form** (`decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form`): a template part per form, appended to the base's front matter, and `test-result` with `tested_on`, `system_under_test`, `system_under_test_version` and `test_steps`.
 - **Standing and fading** (`decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades`): `current`, `superseded` (a later source names it in `supersedes`) and `discarded` (a record in force names it in `retires`), computed, never stored (`registry:source-standings`); the context tool leaves a source that is not current out of its usual answers unless asked (`--with-faded-sources`).
-- **The privacy gate** (`decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source`): a required `repository` marking on each source (`registry:repository-classes`), refused for a workspace outside one (`KIND_REPOSITORY`); no model-run check reads a workspace source, which lint and the forbidden strings check; the privacy rule below written into `artifact-types/registry.md` § Source; and the disclosure gate no longer takes a workspace's lint configuration for framework content.
+- **The privacy gate** (`decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-its-model-is-cleared`): a required `repository` marking on each source (`registry:repository-classes`), refused for a workspace outside one (`KIND_REPOSITORY`); no model-run check reads a workspace source, which lint and the forbidden strings check; the privacy rule below written into `artifact-types/registry.md` § Source; and the disclosure gate no longer takes a workspace's lint configuration for framework content.
 
 Open, each waiting on a ruling or on work named here:
 
@@ -60,6 +60,7 @@ Open, each waiting on a ruling or on work named here:
 - **The fetching command** (§ A fetched source is saved by the tool that fetched it) is not built: `--content-file` takes what another tool saved.
 - **The order of two sources** is not checked (`backlog:two-sources-are-ordered-by-their-time-ordered-uuids`).
 - **A standard module's template parts** are not checked as the kernel's are (`backlog:a-standard-modules-template-parts-are-checked`).
+- **Clearing a model for a workspace's private information**: no model is cleared, so no model-run check reads a workspace source (`backlog:a-workspace-owner-clears-models-for-its-private-information`).
 - **`SOURCE_UNEDITED` without a default branch** checks nothing (`backlog:source-unedited-checks-nothing-without-a-default-branch`).
 - **A reviewer's own file-reading tools** are kept from a workspace source by its instructions; its shell allows only `engine-context-retrieval --for-model-run-check`, which refuses one. A harness that can keep a tool from a path would remove the instruction.
 - **Research management** (What, 7): how research is recorded, reused, updated over time and overturned, generalized from the first engine built (what must come over is listed under § A fetched source is saved by the tool that fetched it).
@@ -76,7 +77,7 @@ Found during: Planning, 2026-12-04.
 
 ### A fetched source is saved by the tool that fetched it (2026-12-08)
 
-When a source is stored, the bytes a tool fetched are saved directly by that tool, never re-written by an agent at the cost of output tokens. Its time and the URL it came from go in the source document's `source` field. The first consumer is the use-case standard module's `USE_CASE_SOURCE_SUPPORTS` (the standards repository's `modules/result-kind/use-case/definition.md` § Closed-question), which reads a URL source only from a stored capture whose `source` holds that URL, and reports a source it cannot read as a finding.
+When a source is stored, the bytes a tool fetched are saved directly by that tool, never re-written by an agent at the cost of output tokens. Its time and the URL it came from go in the source document's `obtained_from` field. The first consumer is the use-case standard module's `USE_CASE_SOURCE_SUPPORTS` (the standards repository's `modules/result-kind/use-case/definition.md` § Closed-question), which reads a URL source only from a stored capture whose `obtained_from` holds that URL, and reports a source it cannot read as a finding.
 
 What exists (searched 2026-12-08, the kernel and the first engine built): no tool in either fetches a source and stores it. The only HTTP either makes is to the closed-question service (`review/hybrid/typesafe.py` here; `tooling/src/engine_review/typesafe.py` there). That engine stores sources "exactly as received" under `sources/{date}-{slug}/` with a `source.md` descriptor (its `artifact-types/workspace.md` § Source), but storing them is a session's work, not a tool's. The agent harness's web fetch saves a binary response's raw bytes to a local file, but returns a text page only as a model's summary, so it cannot store a page as received. A kernel command that fetches a URL and writes the response as received, with a descriptor holding the URL and the time, is the gap.
 
@@ -126,4 +127,4 @@ The context tool indexes Markdown and a few manifests; from front matter it read
 
 ## Intended Shape
 
-`source` declared in the kernel with `source_form`, the required `source` field and a workspace topic list, and a standing; one template per form; the privacy rule sealed; `engine-context-retrieval` pulling sources by form, topic and the documents that cite them and leaving them out of usual context unless relevant; the research process above generalized into the kernel or a shared standard; the group workspace's sources relabelled. The audit's gaps each go to the item or migration that owns that kind of file.
+`source` declared in the kernel with `source_form`, the required `obtained_from` field and a workspace topic list, and a standing; one template per form; the privacy rule sealed; `engine-context-retrieval` pulling sources by form, topic and the documents that cite them and leaving them out of usual context unless relevant; the research process above generalized into the kernel or a shared standard; the group workspace's sources relabelled. The audit's gaps each go to the item or migration that owns that kind of file.

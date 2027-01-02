@@ -14,10 +14,11 @@ Two gates, both fail-closed:
    both sides are normalized (Unicode NFC, case folded, every run of whitespace one space), so a detail written with
    a non-ASCII letter, a quote, a backslash, a line break, another case or another composition is still found.
 
-**A workspace source is never read by a model-run check** (`artifact-types/registry.md` § Source;
-`decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source`): a source
-in a workspace, or a source marked for a workspace (`repository: workspace` or `group`) wherever it sits, is left out of
-every reviewer's diff and every closed question, whatever the owner has permitted, and is checked by the program checks
+**A workspace source is never read by a model-run check while no model is cleared** (`artifact-types/registry.md` § Source;
+`decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-
+its-model-is-cleared`): a source in a workspace, or a source marked for a workspace (`repository: workspace` or `group`)
+wherever it sits, is left out of every reviewer's diff and every closed question, whatever else the owner has permitted,
+and is checked by the program checks
 alone (lint and the forbidden strings). `source_privacy.is_workspace_source` reads the marking, failing closed.
 
 The gates' inputs are read from the **base commit** (the merge base with the target branch), so a change cannot open

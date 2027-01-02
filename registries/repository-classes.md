@@ -8,7 +8,7 @@ standing: active
 
 # Repository Classes
 
-The classes of repository a document may be held in: a kind's declared `repository`, and the marking a source carries in its own `repository` field, which says where that source may be held (`decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source`).
+The classes of repository a document may be held in: a kind's declared `repository`, and the marking a source carries in its own `repository` field, which says where that source may be held (`decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-its-model-is-cleared`).
 
 | Value | Meaning |
 | --- | --- |

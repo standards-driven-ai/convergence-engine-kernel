@@ -1,5 +1,6 @@
 """A source's privacy marking and the rule that no model-run check reads a workspace source (artifact-types/registry.md
-§ Source; decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source).
+§ Source; decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-
+where-its-model-is-cleared).
 
 A workspace source is a source in a workspace, or one marked `repository: workspace` or `group` wherever it sits. The review
 battery holds it apart from the files it reviews: out of the diff and every closed question, listed by path, and still

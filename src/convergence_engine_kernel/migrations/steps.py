@@ -1768,10 +1768,11 @@ SOURCES_NAME_NO_SUBJECT = MigrationStep(
     applies_to=lambda path: not PurePosixPath(path).name.endswith(".template.md"),
 )
 
-# A source is marked for where it may be held (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-
-# run-check-reads-a-workspace-source): source rises from 2 to 3 with a required `repository`, written after its `scope`. A
-# source in a workspace is marked `workspace`, the narrowest, and one anywhere else `engine`, the only marking lint allows
-# there. Whether the repository is a workspace is engine-migrate's to say; lint's chain, which cannot, only reports the step.
+# A source is marked for where it may be held (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-
+# check-reads-a-workspace-source-only-where-its-model-is-cleared): source rises from 2 to 3 with a required `repository`,
+# written after its `scope`. A source in a workspace is marked `workspace`, the narrowest, and one anywhere else `engine`,
+# the only marking lint allows there. Whether the repository is a workspace is engine-migrate's to say; lint's chain,
+# which cannot, only reports the step.
 SOURCES_MARKED_STEP_SLUG = "sources-carry-a-repository-marking"
 _SOURCE_BEFORE_REPOSITORY_MARKING = 2  # after the kind dropped its subject fields
 _SOURCE_SCOPE_LINE = re.compile(r"^scope:[^\n]*\n", re.MULTILINE)

@@ -1,7 +1,7 @@
 ---
 decision_uuid: d786a9e5-76db-4770-ab23-ac8dc35026d6
-decision_slug: 2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source
-title: "A source is marked for where it may be held, and no model-run check reads a workspace source"
+decision_slug: 2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-its-model-is-cleared
+title: "A source is marked for where it may be held, and a model-run check reads a workspace source only where its model is cleared"
 document_schema_version: 4
 scope: {scope_kind: repository-wide}
 decided_on: 2027-01-02
@@ -11,7 +11,7 @@ extends:
   - {document_kind: decision, document_uuid: 302ff8b5-e6a3-4609-8231-f948de6c3b7c, document_title: "The kernel declares the source kind, never edited once saved, and a fact cites only sources"}
 ---
 
-# A source is marked for where it may be held, and no model-run check reads a workspace source
+# A source is marked for where it may be held, and a model-run check reads a workspace source only where its model is cleared
 
 ## Challenge Statement
 
@@ -20,7 +20,7 @@ A source holds what was received, as received, and a workspace's sources hold it
 ## Decision
 
 1. **Each source carries a `repository` marking**, one value of `registry:repository-classes`: `engine` (may be held anywhere, and holds no personal data), `workspace` or `group` (held only in a workspace). It is required, and `engine-document new source` writes `workspace` in a workspace and `engine` elsewhere unless `--repository` says otherwise. The source kind rises to version 3; `engine-migrate` marks an existing source the same way. A source marked `workspace` or `group` outside a workspace is refused, as a workspace kind's document is (`KIND_REPOSITORY`).
-2. **No model-run check reads a workspace source's content**: neither a review-battery reviewer nor any guardrail a model runs, nor the closed-question service, whatever a workspace's owner has permitted. A workspace source is a source in a workspace, or a source marked `workspace` or `group` wherever it sits. It is checked by the program checks alone: lint and the forbidden strings. A source in an official repository, marked `engine`, is read by the reviewers as any changed file is. The battery holds workspace sources apart from the files it reviews, leaves them out of the diff and of every closed question, lists them in the review context by path for the reviewers never to open, and still scans them for forbidden strings (`review/hybrid/disclosure.py`). A reviewer's shell allows the context tool only as `engine-context-retrieval --for-model-run-check`, which leaves every workspace source out of its answers and refuses an answer that would still carry one's text.
+2. **No reviewer or closed question whose model isn't cleared for that workspace's private information reads a workspace source. No model is cleared until a clearance is recorded** (`backlog:a-workspace-owner-clears-models-for-its-private-information`). This holds for a review-battery reviewer, any guardrail a model runs and the closed-question service alike, whatever else a workspace's owner has permitted: the permission to send a workspace's content clears no model for its sources. A workspace source is a source in a workspace, or a source marked `workspace` or `group` wherever it sits. It is checked by the program checks alone: lint and the forbidden strings. A source in an official repository, marked `engine`, is read by the reviewers as any changed file is. The battery holds workspace sources apart from the files it reviews, leaves them out of the diff and of every closed question, lists them in the review context by path for the reviewers never to open, and still scans them for forbidden strings (`review/hybrid/disclosure.py`). A reviewer's shell allows the context tool only as `engine-context-retrieval --for-model-run-check`, which leaves every workspace source out of its answers and refuses an answer that would still carry one's text.
 3. **The privacy rule, sealed with the kind:** a session may read a source to check or to learn; nothing derived from a source leaves its workspace except through a cleared document or, where the engine defines none, a result ratified by a member who can speak for that workspace; a program's sign-off never counts; whatever a session that read a source hands on is workspace content until then.
 
 The rules a session follows: `artifact-types/registry.md` § Source.
@@ -69,7 +69,7 @@ A model-run check reads what it is sent, and its output is a model's account, wh
 
 ## Consequences
 
-A workspace's sources reach no model through the battery, and an official repository cannot hold one marked for a workspace. Every source carries `repository`; the kernel's own is marked `engine`. The review context and `engine-review scope` list workspace sources by path. Since the battery must tell a workspace to hold its sources apart, the disclosure gate reads the same signal: a repository whose `.engine-lint.yaml` names a `workspace_identity_file`, at the base or in the change, is a workspace and no longer framework content, so it sends nothing to the closed-question service without its owner's permission.
+Until a clearance is recorded, a workspace's sources reach no model through the battery, and an official repository cannot hold one marked for a workspace. Every source carries `repository`; the kernel's own is marked `engine`. The review context and `engine-review scope` list workspace sources by path. Since the battery must tell a workspace to hold its sources apart, the disclosure gate reads the same signal: a repository whose `.engine-lint.yaml` names a `workspace_identity_file`, at the base or in the change, is a workspace and no longer framework content, so it sends nothing to the closed-question service without its owner's permission.
 
 ## Authors and Contributors
 

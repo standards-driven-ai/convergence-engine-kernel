@@ -683,8 +683,8 @@ kinds:
   # decision:2027-01-02-a-source-is-sealed-once-it-reaches-the-default-branch-and-is-checked-in-full-before). Its UUID is time-ordered, so
   # the moment it was saved is read from it and never stored. Each source is marked for where it may be held
   # (`repository`, registry:repository-classes): one marked `workspace` or `group` only a workspace holds (KIND_REPOSITORY),
-  # and no model-run check reads a workspace source
-  # (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source).
+  # and a model-run check reads a workspace source only where its model is cleared, none until a clearance is recorded
+  # (decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-its-model-is-cleared).
   - name: source
     cited_as: source
     document_schema_version: 4
@@ -719,7 +719,7 @@ kinds:
       - "decision:2027-01-02-a-source-names-no-document-it-bears-on"
       - "decision:2027-01-02-each-source-form-has-a-template-over-a-common-base-and-a-test-result-is-a-form"
       - "decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades"
-      - "decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source"
+      - "decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-its-model-is-cleared"
       - "artifact-types/registry.md § Source"
 
   - name: member

@@ -1,5 +1,5 @@
 """Which sources no model-run check may read (artifact-types/registry.md § Source;
-decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-no-model-run-check-reads-a-workspace-source).
+decision:2027-01-02-a-source-is-marked-for-where-it-may-be-held-and-a-model-run-check-reads-a-workspace-source-only-where-its-model-is-cleared).
 
 A workspace source is any source in a workspace, and a source marked for a workspace (`repository: workspace` or `group`)
 wherever it sits. The review battery holds one apart from what it sends to reviewers and the closed-question service, and
