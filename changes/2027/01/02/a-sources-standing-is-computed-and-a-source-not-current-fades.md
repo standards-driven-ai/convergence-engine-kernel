@@ -14,11 +14,11 @@ requested_in: member-request
 
 ## Change
 
-Adds `decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades`, unratified, and `registry:source-standings` (`current`, `superseded`, `discarded`). The source kind gains `supersedes`, sources alone, written by `engine-document new source --supersedes <uuid>`, which refuses any other kind; a record in force discards a source through its existing `retires`. A sealed kind signed by no capability is in force once on the default branch, in lint (`DocumentSummary.in_force_once_merged`, read by the relationship checks) and in the context index (whose schema moves to 10, so it rebuilds once). `standings.py` maps a computed standing to a source's. `engine-context-retrieval` shows a source's standing in its own words and leaves a source that is not current out of `governs`, `cited-by`, `reach`, `trace`, `gather`, `topic` and `find`, saying how many it left out, unless `--with-faded-sources` is given or the source is a subject. `artifact-types/registry.md` § Source and § Computed Standing say so. Tests: `tests/test_source_standing.py`.
+Adds `decision:2027-01-02-a-sources-standing-is-computed-from-later-records-and-a-source-not-current-fades` and `registry:source-standings` (`current`, `superseded`, `discarded`). The source kind gains `supersedes`, sources alone, written by `engine-document new source --supersedes <uuid>`, which refuses any other kind; a record in force discards a source through its existing `retires`. A sealed kind signed by no capability is in force once on the default branch, in lint (`DocumentSummary.in_force_once_merged`, read by the relationship checks) and in the context index (whose schema moves to 10, so it rebuilds once). `standings.py` maps a computed standing to a source's. `engine-context-retrieval` shows a source's standing in its own words and leaves a source that is not current out of `governs`, `cited-by`, `reach`, `trace`, `gather`, `topic` and `find`, saying how many it left out, unless `--with-faded-sources` is given or the source is a subject. `artifact-types/registry.md` § Source and § Computed Standing say so. Tests: `tests/test_source_standing.py`.
 
 ## Rationale
 
-The maintainer approved a computed standing for sources that fades them from usual answers, with the design reusing the kernel's relationship fields and standings where the meaning matches; the Decision's text waits for the maintainer's approval.
+The maintainer approved a computed standing for sources that fades them from usual answers, with the design reusing the kernel's relationship fields and standings where the meaning matches, and ratified the Decision.
 
 ## Consequences
 
